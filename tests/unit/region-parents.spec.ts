@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { parentlessReport } from '@/collections/Regions/parentlessRegions'
 import { ALLOWED_PARENT_LEVELS } from '@/collections/Regions/parentLevels'
 
+import { parentlessReport } from '../../scripts/region-parents'
+
 /**
- * The decision half of `scripts/audit-region-parents.ts`. What makes it worth
+ * The pure half of `scripts/audit-region-parents.ts`. What makes it worth
  * a spec is that the audit and `requireParent` must agree on which levels are
  * exempt: a level the audit forgives is a row the hook would refuse, reported
  * as healthy.

@@ -27,11 +27,8 @@ import type { Payload } from 'payload'
 
 import dotenv from 'dotenv'
 
-import {
-  parentlessReport,
-  type RegionParentRow,
-} from '../src/collections/Regions/parentlessRegions'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
+import { parentlessReport, type RegionParentRow } from './region-parents'
 
 async function loadPayload(): Promise<Payload> {
   dotenv.config({ path: ['.env.local', '.env'] })
