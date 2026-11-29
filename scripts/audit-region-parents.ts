@@ -23,20 +23,14 @@
  *
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET (as for any Payload CLI run).
  */
-import type { Payload } from 'payload'
-
 import dotenv from 'dotenv'
 
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 import { parentlessReport, type RegionParentRow } from './region-parents'
 
-async function loadPayload(): Promise<Payload> {
-  dotenv.config({ path: ['.env.local', '.env'] })
-  return loadPayloadWithoutSchemaChanges()
-}
-
 async function main(): Promise<void> {
-  const payload = await loadPayload()
+  dotenv.config({ path: ['.env.local', '.env'] })
+  const payload = await loadPayloadWithoutSchemaChanges()
 
   const { docs } = await payload.find({
     collection: 'regions',
