@@ -32,6 +32,16 @@ describe('Atlas collections', () => {
 
   describe('Regions slug', () => {
     it("auto-generates a slug in the name's own letters (Cyrillic)", async () => {
+      const country = await payload.create({
+        collection: 'regions',
+        overrideAccess: true,
+        data: createData<'regions'>({
+          name: 'Россия',
+          level: 'country',
+          mapboxId: 'slug-cyrillic-country',
+          managers: [managerId],
+        }),
+      })
       const region = await payload.create({
         collection: 'regions',
         overrideAccess: true,
@@ -39,6 +49,7 @@ describe('Atlas collections', () => {
           name: 'Москва',
           level: 'city',
           mapboxId: 'slug-cyrillic-city',
+          parent: country.id,
           managers: [managerId],
         }),
       })
@@ -114,12 +125,22 @@ describe('Atlas collections', () => {
     // the title, so these cases read the street.
     let regionId: number
     beforeAll(async () => {
+      const country = await payload.create({
+        collection: 'regions',
+        data: createData<'regions'>({
+          name: 'Title Country',
+          level: 'country',
+          mapboxId: 'title.country',
+          managers: [managerId],
+        }),
+      })
       const city = await payload.create({
         collection: 'regions',
         data: createData<'regions'>({
           name: 'Title City',
           level: 'city',
           mapboxId: 'title.city',
+          parent: country.id,
           managers: [managerId],
         }),
       })

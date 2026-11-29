@@ -100,10 +100,22 @@ describe('registrationsFull signal (#599)', () => {
       enabled: true,
       roles: ['sahaj-atlas-client'],
     }
+    // Only a country may be parentless (`requireParent`).
+    const fullCountry = await payload.create({
+      collection: 'regions',
+      overrideAccess: true,
+      data: { name: 'Fullland', level: 'country', mapboxId: 'full-country', slug: 'full' },
+    })
     const region = await payload.create({
       collection: 'regions',
       overrideAccess: true,
-      data: { name: 'Full City', level: 'city', mapboxId: 'full-city', slug: 'full-city' },
+      data: {
+        name: 'Full City',
+        level: 'city',
+        mapboxId: 'full-city',
+        slug: 'full-city',
+        parent: fullCountry.id,
+      },
     })
     regionId = region.id
     const user = await payload.create({

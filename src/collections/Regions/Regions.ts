@@ -13,6 +13,8 @@ import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/a
 
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireOwnedParentOnCreate } from './hooks/requireOwnedParentOnCreate'
+import { requireParent } from './hooks/requireParent'
+import { ALLOWED_PARENT_LEVELS } from './parentLevels'
 import { buildRegionWebPath } from './webPath'
 
 /**
@@ -39,19 +41,6 @@ export const REGION_LEVEL_OPTIONS = [
  */
 const isManualLocation = (data: Record<string, unknown>): boolean =>
   isManualMapboxId(data?.mapboxId)
-
-/**
- * Which levels may be a node's direct parent. A node nests exactly one level
- * up, except a City. A City may sit under a Region, or directly under a
- * Country, skipping the optional Region. A Country is the tree root, with no
- * parent. This is the single source of truth for both the `parent` picker
- * (filterOptions) and the reverse per-level children tabs (childLevelVisible).
- */
-const ALLOWED_PARENT_LEVELS: Record<string, string[]> = {
-  region: ['country'],
-  city: ['country', 'region'],
-  venue: ['city'],
-}
 
 /**
  * Condition for a per-level `children` join. It shows the tab only once the
@@ -210,6 +199,8 @@ export const Regions: CollectionConfig = {
                   type: 'relationship',
                   relationTo: 'regions',
                   maxDepth: 1,
+                  // Every level but Country needs one: see `requireParent`.
+                  hooks: { beforeValidate: [requireParent] },
                   filterOptions: async (args) => {
                     // Exactly one level up, except City (Country or Region).
                     // See ALLOWED_PARENT_LEVELS. A Country, or an unset

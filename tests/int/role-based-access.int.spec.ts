@@ -1058,6 +1058,54 @@ describe('Role-Based Access Control', () => {
       expect(relationId(created.region)).toBe(cityId)
     })
 
+    // A parentless non-country region sits outside every subtree above it, so
+    // only an admin could ever reach it or its events (`requireParent`).
+    it('refuses a region, city or venue created with no parent, for an admin too', async () => {
+      for (const user of [atlasManager, undefined]) {
+        for (const level of ['region', 'city', 'venue'] as const) {
+          await expect(createRegion({ level, name: `Rootless ${level}` }, user)).rejects.toThrow(
+            /invalid: parent/,
+          )
+        }
+      }
+      // Non-vacuous: a country is still created with no parent, as the root is.
+      const root = await createRegion({ level: 'country', name: 'Rootful Country' })
+      expect(relationId(root.parent)).toBeNull()
+    })
+
+    // #1313 refuses a region manager's clear at the access layer; this is the
+    // same refusal for an admin, who passes that layer.
+    it('refuses clearing a non-country region’s parent for an admin', async () => {
+      // Payload reads all three as empty, but only after access has run.
+      for (const parent of [null, '', 'none']) {
+        await expect(
+          payload.update({
+            collection: 'regions',
+            id: cityId,
+            data: { parent: parent as null },
+            overrideAccess: true,
+          }),
+        ).rejects.toThrow(/invalid: parent/)
+      }
+      const city = await payload.findByID({ collection: 'regions', id: cityId, depth: 0 })
+      expect(relationId(city.parent)).toBe(regionId)
+    })
+
+    // Bookkeeping and job writes name no parent, and must still land on a row
+    // stored before `requireParent` — production held one (city 1728, Kazan).
+    it('lets a write that leaves parent out save an older parentless region', async () => {
+      const legacy = await createRegion({ level: 'city', name: 'Legacy City', parent: regionId })
+      await payload.db.updateOne({ collection: 'regions', id: legacy.id, data: { parent: null } })
+      const saved = await payload.update({
+        collection: 'regions',
+        id: legacy.id,
+        data: { name: 'Legacy City edited' },
+        overrideAccess: true,
+      })
+      expect(saved.name).toBe('Legacy City edited')
+      expect(relationId(saved.parent)).toBeNull()
+    })
+
     // Bookkeeping and job writes name no region, and must still land on a row
     // stored before `requireRegion`.
     it('lets a write that leaves region out save an older regionless event', async () => {
@@ -1228,7 +1276,10 @@ describe('Role-Based Access Control', () => {
         })
       country = (await region({ level: 'country', name: 'Derivia' })).id
       city = (await region({ level: 'city', name: 'Derivia City', parent: country })).id
-      farCity = (await region({ level: 'city', name: 'Far Derivia City' })).id
+      // Outside Derivia's subtree, and under a country of its own: only a
+      // country may be parentless (`requireParent`).
+      const farCountry = (await region({ level: 'country', name: 'Far Derivia' })).id
+      farCity = (await region({ level: 'city', name: 'Far Derivia City', parent: farCountry })).id
     })
 
     it('holds the region role in every locale with nothing stored, and drops it when unlisted', async () => {

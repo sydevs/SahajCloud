@@ -4,6 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+import { ALLOWED_PARENT_LEVELS } from '@/collections/Regions/parentLevels'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import type { LocaleCode } from '@/lib/locales'
 import { withActor } from '@/lib/stateMachine/actor'
@@ -1099,11 +1100,24 @@ export const testData = {
    * Create a region (city-level) for testing
    * Regions require name, level, and mapboxId (unique)
    * For manual locations, also provide latitude, longitude, and radius
+   *
+   * Every level but `country` needs a parent (`requireParent`), and the parent
+   * must be a level `ALLOWED_PARENT_LEVELS` allows, so the ancestors a level
+   * needs are created for it — owned by nobody — whenever the caller names no
+   * `parent`. A spec that cares what sits above the row passes its own;
+   * one that does not gets a chain up to a country instead of a refusal.
    */
   async createRegion(payload: Payload, overrides: FixtureOverrides<Region> = {}): Promise<Region> {
     const uniqueId = Math.random().toString(36).substring(7)
-    const name = overrides.name || `Test City ${uniqueId}`
+    const level = overrides.level ?? 'city'
+    const name = overrides.name || `Test ${level} ${uniqueId}`
     const mapboxId = overrides.mapboxId || `manual-test-${Date.now()}-${uniqueId}`
+    const parentLevel = ALLOWED_PARENT_LEVELS[level]?.[0]
+    const parent =
+      overrides.parent ??
+      (parentLevel === undefined
+        ? undefined
+        : (await testData.createRegion(payload, { level: parentLevel as Region['level'] })).id)
 
     return (await payload.create({
       collection: 'regions',
@@ -1116,6 +1130,7 @@ export const testData = {
         longitude: 0,
         radius: 1000,
         ...overrides,
+        ...(parent === undefined ? {} : { parent }),
       }),
     })) as Region
   },

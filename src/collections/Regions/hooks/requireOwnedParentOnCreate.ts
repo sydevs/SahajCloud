@@ -19,6 +19,12 @@ import { isAdminManager, isManager } from '@/plugins/access'
  * fallback grants read/update only, and atlas-event-manager grants nothing on
  * regions), so a non-admin manager reaching this create is necessarily that
  * scoped manager.
+ *
+ * ⚠ **A parentless country create is the only case this still decides**, since
+ * `requireParent` refuses every other parentless write outright. It stays a
+ * collection hook because the refusal is about authority, not shape: a 403
+ * naming the manager's own area, rather than a field error on Parent that
+ * invites them to pick a parent a country cannot have.
  */
 export const requireOwnedParentOnCreate: CollectionBeforeValidateHook = ({
   data,

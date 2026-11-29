@@ -97,10 +97,22 @@ describe('client Origin/Referer enforcement', () => {
     const narrator = await testData.createNarrator(payload)
     narratorId = narrator.id
 
+    // Only a country may be parentless (`requireParent`).
+    const originCountry = await payload.create({
+      collection: 'regions',
+      overrideAccess: true,
+      data: { name: 'Originland', level: 'country', mapboxId: 'origin-country', slug: 'origin' },
+    })
     const region = await payload.create({
       collection: 'regions',
       overrideAccess: true,
-      data: { name: 'Origin City', level: 'city', mapboxId: 'origin-city', slug: 'origin-city' },
+      data: {
+        name: 'Origin City',
+        level: 'city',
+        mapboxId: 'origin-city',
+        slug: 'origin-city',
+        parent: originCountry.id,
+      },
     })
     const event = await payload.create({
       collection: 'events',

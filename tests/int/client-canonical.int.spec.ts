@@ -31,11 +31,16 @@ describe('client canonical ownership + embed metadata', () => {
   let czechiaId: number
   let finlandId: number
 
-  const createRegion = async (slug: string, level: 'country' | 'city' = 'country') =>
+  // Only a country may be parentless (`requireParent`), so a city names one.
+  const createRegion = async (
+    slug: string,
+    level: 'country' | 'city' = 'country',
+    parent?: number,
+  ) =>
     payload.create({
       collection: 'regions',
       overrideAccess: true,
-      data: { name: slug, level, mapboxId: `mb-${slug}`, slug },
+      data: { name: slug, level, mapboxId: `mb-${slug}`, slug, parent },
     })
 
   const createClient = async (label: string, overrides: FixtureOverrides<Client> = {}) =>
@@ -439,7 +444,7 @@ describe('client canonical ownership + embed metadata', () => {
 
   it('re-roots an event webUrl on the owner’s domain, leaving webPath alone', async () => {
     // Events are scoped to a city/venue region by `filterOptions`.
-    const region = await createRegion('weburl-city', 'city')
+    const region = await createRegion('weburl-city', 'city', czechiaId)
     const event = await payload.create({
       collection: 'events',
       overrideAccess: true,
