@@ -22,6 +22,11 @@ export const ALLOWED_PARENT_LEVELS: Partial<Record<RegionLevel, RegionLevel[]>> 
   venue: ['city'],
 }
 
-/** Whether a node at this level takes a parent. Only a Country does not. */
+/**
+ * Whether a node at this level takes a parent. Only a Country does not.
+ *
+ * ⚠ `Object.hasOwn`, not `in`, which walks the prototype chain and would
+ * answer `true` for a level named `toString` or `constructor`.
+ */
 export const levelTakesParent = (level: unknown): level is RegionLevel =>
-  typeof level === 'string' && level in ALLOWED_PARENT_LEVELS
+  typeof level === 'string' && Object.hasOwn(ALLOWED_PARENT_LEVELS, level)

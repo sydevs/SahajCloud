@@ -31,7 +31,7 @@ import {
   parentlessReport,
   type RegionParentRow,
 } from '../src/collections/Regions/parentlessRegions'
-import { loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
+import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 async function loadPayload(): Promise<Payload> {
   dotenv.config({ path: ['.env.local', '.env'] })
@@ -55,7 +55,7 @@ async function main(): Promise<void> {
   const report = parentlessReport(rows)
   if (report.rows.length === 0) {
     console.log(`All ${report.total} regions below country level have a parent. Nothing to fix.`)
-    process.exit(0)
+    return
   }
 
   const { docs: eventDocs } = await payload.find({
@@ -78,10 +78,14 @@ async function main(): Promise<void> {
     `\n${eventDocs.length} event(s) sit directly under them, reachable by no manager but an admin.`,
   )
   console.log('Fix: open each region above in the admin panel and choose its Parent.')
-  process.exit(0)
 }
 
-void main().catch((error) => {
-  console.error(error)
-  process.exit(1)
-})
+// ⚠ `exitAfterFlush` only from here: it is asynchronous, so a call inside
+// `main` would schedule the exit and carry on running.
+main().then(
+  () => exitAfterFlush(0),
+  (error) => {
+    console.error(error)
+    exitAfterFlush(1)
+  },
+)
