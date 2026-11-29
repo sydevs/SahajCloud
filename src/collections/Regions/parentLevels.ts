@@ -1,20 +1,26 @@
+import type { Region } from '@/payload-types'
+
+type RegionLevel = Region['level']
+
 /**
  * Which levels may be a node's direct parent. A node nests exactly one level
  * up, except a City. A City may sit under a Region, or directly under a
- * Country, skipping the optional Region. A Country is the tree root, with no
- * parent. This is the single source of truth for the `parent` picker
- * (filterOptions), the reverse per-level children tabs (childLevelVisible),
- * and the guard that refuses a parentless node (`requireParent`).
+ * Country, skipping the optional Region. A Country is the tree root, so it has
+ * no entry at all, which is what `levelTakesParent` reads.
  *
- * It sits in its own module because that guard is a hook `Regions.ts` imports,
- * so a constant kept there would be a cycle.
+ * ⚠ **Keyed on the generated level union, not `string`.** A renamed level then
+ * fails typecheck here rather than leaving a dead key that still compiles —
+ * the drift `center` → `venue` cost once (#605).
+ *
+ * It sits in its own module because one consumer is a hook `Regions.ts`
+ * imports, so a constant kept there would be a cycle.
  */
-export const ALLOWED_PARENT_LEVELS: Record<string, string[]> = {
+export const ALLOWED_PARENT_LEVELS: Partial<Record<RegionLevel, RegionLevel[]>> = {
   region: ['country'],
   city: ['country', 'region'],
   venue: ['city'],
 }
 
 /** Whether a node at this level takes a parent. Only a Country does not. */
-export const levelTakesParent = (level: unknown): boolean =>
+export const levelTakesParent = (level: unknown): level is RegionLevel =>
   typeof level === 'string' && level in ALLOWED_PARENT_LEVELS

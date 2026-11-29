@@ -9,12 +9,13 @@ import { deleteChildren } from '@/lib/cascadeDeletion'
 import { serverEnv } from '@/lib/env/server'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
+import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
 
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireOwnedParentOnCreate } from './hooks/requireOwnedParentOnCreate'
 import { requireParent } from './hooks/requireParent'
-import { ALLOWED_PARENT_LEVELS } from './parentLevels'
+import { ALLOWED_PARENT_LEVELS, levelTakesParent } from './parentLevels'
 import { buildRegionWebPath } from './webPath'
 
 /**
@@ -49,7 +50,7 @@ const isManualLocation = (data: Record<string, unknown>): boolean =>
  * Venues tab appears only under a City, never a Country or Region, and a
  * venue (a leaf) shows no child tabs at all.
  */
-const childLevelVisible = (childLevel: string) => {
+const childLevelVisible = (childLevel: Region['level']) => {
   const parentLevels: string[] = ALLOWED_PARENT_LEVELS[childLevel] ?? []
   return (data: Record<string, unknown>): boolean =>
     hideUntilCreated(data) && parentLevels.includes(data?.level as string)
@@ -199,14 +200,16 @@ export const Regions: CollectionConfig = {
                   type: 'relationship',
                   relationTo: 'regions',
                   maxDepth: 1,
-                  // Every level but Country needs one: see `requireParent`.
                   hooks: { beforeValidate: [requireParent] },
                   filterOptions: async (args) => {
                     // Exactly one level up, except City (Country or Region).
                     // See ALLOWED_PARENT_LEVELS. A Country, or an unset
                     // level, has no valid parent. This also prevents cycles:
                     // a parent is never the same level or lower.
-                    const allowed = ALLOWED_PARENT_LEVELS[args.data?.level as string]
+                    const level = args.data?.level
+                    const allowed = levelTakesParent(level)
+                      ? ALLOWED_PARENT_LEVELS[level]
+                      : undefined
                     if (!allowed) return false
                     // For a region manager, also restrict to their owned subtree.
                     const levelFilter = { level: { in: allowed } }
@@ -217,8 +220,9 @@ export const Regions: CollectionConfig = {
                   },
                   admin: {
                     // A country is the tree root, so it has no parent.
-                    condition: (data) => data?.level !== 'country',
-                    description: 'The geographic parent of this node (a higher level).',
+                    condition: (data) => levelTakesParent(data?.level),
+                    description:
+                      'The geographic parent of this node (a higher level). Every level but Country needs one.',
                   },
                 },
               ],

@@ -20,11 +20,11 @@ import { isAdminManager, isManager } from '@/plugins/access'
  * regions), so a non-admin manager reaching this create is necessarily that
  * scoped manager.
  *
- * ⚠ **A parentless country create is the only case this still decides**, since
- * `requireParent` refuses every other parentless write outright. It stays a
- * collection hook because the refusal is about authority, not shape: a 403
- * naming the manager's own area, rather than a field error on Parent that
- * invites them to pick a parent a country cannot have.
+ * ⚠ **In practice a parentless country create is the only write that reaches
+ * here**: `requireParent` is a field hook, which Payload runs first, and it
+ * refuses every other parentless write. The two are not interchangeable — this
+ * one is about authority, so it owes a 403 naming the manager's own area rather
+ * than a field error inviting them to pick a parent a country cannot have.
  */
 export const requireOwnedParentOnCreate: CollectionBeforeValidateHook = ({
   data,

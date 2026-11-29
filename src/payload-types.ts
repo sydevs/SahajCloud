@@ -1537,7 +1537,7 @@ export interface Region {
   id: number;
   level: 'country' | 'region' | 'city' | 'venue';
   /**
-   * The geographic parent of this node (a higher level).
+   * The geographic parent of this node (a higher level). Every level but Country needs one.
    */
   parent?: (number | null) | Region;
   /**

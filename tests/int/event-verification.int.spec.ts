@@ -104,15 +104,7 @@ describe('Event verification lifecycle', () => {
       email: 'event-manager@example.com',
       notificationPreferences: { event_verification: { frequency: 'Monthly', method: 'email' } },
     })
-    rootCountry = await payload.create({
-      collection: 'regions',
-      overrideAccess: true,
-      data: createData<'regions'>({
-        name: 'Verification Country',
-        level: 'country',
-        mapboxId: 'verification-country',
-      }),
-    })
+    rootCountry = await testData.createRegion(payload, { level: 'country' })
     defaultRegion = await payload.create({
       collection: 'regions',
       overrideAccess: true,

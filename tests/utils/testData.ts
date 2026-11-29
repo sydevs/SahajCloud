@@ -1104,8 +1104,10 @@ export const testData = {
    * Every level but `country` needs a parent (`requireParent`), and the parent
    * must be a level `ALLOWED_PARENT_LEVELS` allows, so the ancestors a level
    * needs are created for it — owned by nobody — whenever the caller names no
-   * `parent`. A spec that cares what sits above the row passes its own;
-   * one that does not gets a chain up to a country instead of a refusal.
+   * `parent` key at all. A spec that cares what sits above the row passes its
+   * own; one that does not gets a chain up to a country instead of a refusal.
+   * ⚠ Naming `parent: null` is an answer, not a gap, and is passed through to
+   * be refused — a spec asking for a parentless region wants the refusal.
    */
   async createRegion(payload: Payload, overrides: FixtureOverrides<Region> = {}): Promise<Region> {
     const uniqueId = Math.random().toString(36).substring(7)
@@ -1113,24 +1115,23 @@ export const testData = {
     const name = overrides.name || `Test ${level} ${uniqueId}`
     const mapboxId = overrides.mapboxId || `manual-test-${Date.now()}-${uniqueId}`
     const parentLevel = ALLOWED_PARENT_LEVELS[level]?.[0]
-    const parent =
-      overrides.parent ??
-      (parentLevel === undefined
-        ? undefined
-        : (await testData.createRegion(payload, { level: parentLevel as Region['level'] })).id)
+    let parent = overrides.parent
+    if (!('parent' in overrides) && parentLevel) {
+      parent = (await testData.createRegion(payload, { level: parentLevel })).id
+    }
 
     return (await payload.create({
       collection: 'regions',
       data: createData<'regions'>({
         name,
-        level: 'city',
+        level,
         mapboxId,
         // Required for manual locations (mapboxId starts with 'manual-')
         latitude: 0,
         longitude: 0,
         radius: 1000,
         ...overrides,
-        ...(parent === undefined ? {} : { parent }),
+        parent,
       }),
     })) as Region
   },

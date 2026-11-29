@@ -1106,6 +1106,30 @@ describe('Role-Based Access Control', () => {
       expect(relationId(saved.parent)).toBeNull()
     })
 
+    // The carve-out above is for a write that leaves the row's meaning alone. A
+    // level change leaves `parent` out too, and would store the very row the
+    // guard exists to refuse.
+    it('refuses promoting a parentless country to a level that needs a parent', async () => {
+      const root = await createRegion({ level: 'country', name: 'Promotable Country' })
+      await expect(
+        payload.update({
+          collection: 'regions',
+          id: root.id,
+          data: { level: 'city' },
+          overrideAccess: true,
+        }),
+      ).rejects.toThrow(/invalid: parent/)
+      // Naming a parent in the same write is how the promotion is meant to go.
+      const promoted = await payload.update({
+        collection: 'regions',
+        id: root.id,
+        data: { level: 'city', parent: countryId },
+        overrideAccess: true,
+      })
+      expect(promoted.level).toBe('city')
+      expect(relationId(promoted.parent)).toBe(countryId)
+    })
+
     // Bookkeeping and job writes name no region, and must still land on a row
     // stored before `requireRegion`.
     it('lets a write that leaves region out save an older regionless event', async () => {

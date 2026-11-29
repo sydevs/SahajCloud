@@ -93,18 +93,23 @@ describe('eventsGeoJson endpoint', () => {
     const geoCountry = await payload.create({
       collection: 'regions',
       overrideAccess: true,
-      data: { name: 'Geoland', level: 'country', mapboxId: 'geo-geoland', slug: 'zz' },
+      data: createData<'regions'>({
+        name: 'Geoland',
+        level: 'country',
+        mapboxId: 'geo-geoland',
+        slug: 'zz',
+      }),
     })
     const region = await payload.create({
       collection: 'regions',
       overrideAccess: true,
-      data: {
+      data: createData<'regions'>({
         name: 'Geo City',
         level: 'city',
         mapboxId: 'geo-city',
         slug: 'geo-city',
         parent: geoCountry.id,
-      },
+      }),
     })
     regionId = region.id
 
