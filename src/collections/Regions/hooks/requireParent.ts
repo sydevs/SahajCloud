@@ -4,7 +4,7 @@ import { ValidationError } from 'payload'
 
 import { relationId } from '@/plugins/access/documentManagers'
 
-import { levelTakesParent } from '../parentLevels'
+import { levelTakesParent } from '../regionLevels'
 
 /**
  * Refuses a region, city or venue with no parent. Such a node falls outside

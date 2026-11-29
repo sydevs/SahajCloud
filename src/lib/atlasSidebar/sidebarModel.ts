@@ -8,6 +8,7 @@
  * maps Payload docs onto these inputs; `StageIcon.tsx` maps buckets to glyphs.
  */
 
+import { REGION_LEVEL_OPTIONS } from '@/collections/Regions/regionLevels'
 import type { VerificationStage } from '@/lib/eventVerification/stages'
 import type { Region } from '@/payload-types'
 
@@ -131,7 +132,7 @@ export function sortEventsIntoBuckets(events: SidebarEventInput[]): SidebarEvent
 /**
  * A region's level in the geographic tree (Country → Region → City → Venue).
  *
- * Local shorthand — this file names the level nine times. Not exported: a
+ * Local shorthand — every signature below names the level. Not exported: a
  * caller naming it once should write `Region['level']`, so there is one
  * definition and no chain of re-exports to keep honest. Declaring a *second
  * union* here is what let the `center` → `venue` rename typecheck cleanly while
@@ -160,25 +161,14 @@ export function childLevelOf(level: RegionLevel): RegionLevel | null {
 }
 
 /**
- * Display label per level, matching the Regions collection's
- * `REGION_LEVEL_OPTIONS`. Duplicated because that array is a runtime value
- * inside a server collection config, so importing it would drag that config
- * (and its hooks, `serverEnv` and component paths) into the client bundle.
- * Keep the two in sync by hand.
+ * Human label for a region level (e.g. for an "add child" action/tooltip).
  *
- * TODO: `src/collections/Regions/parentLevels.ts` is now a client-safe leaf
- * module, so moving `REGION_LEVEL_OPTIONS` beside it would retire this copy.
+ * Read off the options the `level` field itself declares, so the editor's
+ * wording and this one cannot diverge. The level is the fallback: a label is
+ * missing only for a value the options no longer carry.
  */
-const REGION_LEVEL_LABEL: Record<RegionLevel, string> = {
-  country: 'Country',
-  region: 'Region',
-  city: 'City',
-  venue: 'Venue',
-}
-
-/** Human label for a region level (e.g. for an "add child" action/tooltip). */
 export function regionLevelLabel(level: RegionLevel): string {
-  return REGION_LEVEL_LABEL[level]
+  return REGION_LEVEL_OPTIONS.find((option) => option.value === level)?.label ?? level
 }
 
 /**

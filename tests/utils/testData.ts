@@ -4,7 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
-import { ALLOWED_PARENT_LEVELS } from '@/collections/Regions/parentLevels'
+import { ALLOWED_PARENT_LEVELS } from '@/collections/Regions/regionLevels'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import type { LocaleCode } from '@/lib/locales'
 import { withActor } from '@/lib/stateMachine/actor'

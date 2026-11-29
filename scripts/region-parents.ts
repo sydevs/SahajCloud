@@ -6,7 +6,7 @@
  */
 import type { Region } from '../src/payload-types'
 
-import { levelTakesParent } from '../src/collections/Regions/parentLevels'
+import { levelTakesParent } from '../src/collections/Regions/regionLevels'
 import { relationId } from '../src/plugins/access/documentManagers'
 
 /**

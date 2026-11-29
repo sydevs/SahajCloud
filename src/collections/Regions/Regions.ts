@@ -15,21 +15,8 @@ import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/a
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireOwnedParentOnCreate } from './hooks/requireOwnedParentOnCreate'
 import { requireParent } from './hooks/requireParent'
-import { ALLOWED_PARENT_LEVELS, levelTakesParent } from './parentLevels'
+import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { buildRegionWebPath } from './webPath'
-
-/**
- * The four geo levels of the Atlas region tree. Country, Region, and Area
- * form the administrative hierarchy. `venue` is a shared venue: a place
- * referenced by more than one event. A single-use venue is folded into the
- * event's own address instead.
- */
-export const REGION_LEVEL_OPTIONS = [
-  { label: 'Country', value: 'country' },
-  { label: 'Region', value: 'region' },
-  { label: 'City', value: 'city' },
-  { label: 'Venue', value: 'venue' },
-] as const
 
 /**
  * Manual coordinates apply only to nodes whose location was entered by

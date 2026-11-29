@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ALLOWED_PARENT_LEVELS } from '@/collections/Regions/parentLevels'
+import { ALLOWED_PARENT_LEVELS } from '@/collections/Regions/regionLevels'
 
 import { parentlessReport } from '../../scripts/region-parents'
 

@@ -2,7 +2,8 @@ import type { Condition, Field, JoinField, TabsField } from 'payload'
 
 import { describe, expect, it } from 'vitest'
 
-import { Regions, REGION_LEVEL_OPTIONS } from '@/collections/Regions/Regions'
+import { REGION_LEVEL_OPTIONS } from '@/collections/Regions/regionLevels'
+import { Regions } from '@/collections/Regions/Regions'
 
 const isTabs = (field: Field): field is TabsField => field.type === 'tabs'
 
