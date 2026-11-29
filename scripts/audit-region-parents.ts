@@ -37,18 +37,17 @@ async function main(): Promise<void> {
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { name: true, slug: true, level: true, parent: true },
+    select: { name: true, level: true, parent: true },
   })
   const rows = docs as RegionParentRow[]
 
-  // One `events` query covers the whole set, tallied in memory: a count per
-  // region would cost a round trip each.
   const report = parentlessReport(rows)
   if (report.rows.length === 0) {
     console.log(`All ${report.total} regions below country level have a parent. Nothing to fix.`)
     return
   }
 
+  // One query for the whole set: a count per region would cost a round trip each.
   const { docs: eventDocs } = await payload.find({
     collection: 'events',
     where: { region: { in: report.rows.map((row) => row.id) } },
