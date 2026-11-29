@@ -161,10 +161,13 @@ export function childLevelOf(level: RegionLevel): RegionLevel | null {
 
 /**
  * Display label per level, matching the Regions collection's
- * `REGION_LEVEL_OPTIONS`. This one genuinely must be duplicated: the options
- * array is a runtime value inside a server collection config, so importing it
- * would drag that config (and its hooks, `serverEnv` and component paths) into
- * the client bundle. Keep the two in sync by hand.
+ * `REGION_LEVEL_OPTIONS`. Duplicated because that array is a runtime value
+ * inside a server collection config, so importing it would drag that config
+ * (and its hooks, `serverEnv` and component paths) into the client bundle.
+ * Keep the two in sync by hand.
+ *
+ * TODO: `src/collections/Regions/parentLevels.ts` is now a client-safe leaf
+ * module, so moving `REGION_LEVEL_OPTIONS` beside it would retire this copy.
  */
 const REGION_LEVEL_LABEL: Record<RegionLevel, string> = {
   country: 'Country',

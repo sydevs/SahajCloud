@@ -3,10 +3,11 @@ import type { Region } from '@/payload-types'
 type RegionLevel = Region['level']
 
 /**
- * Which levels may be a node's direct parent. A node nests exactly one level
- * up, except a City. A City may sit under a Region, or directly under a
- * Country, skipping the optional Region. A Country is the tree root, so it has
- * no entry at all, which is what `levelTakesParent` reads.
+ * Which levels may be a node's direct parent, and the single source of truth
+ * for it. A node nests exactly one level up, except a City. A City may sit
+ * under a Region, or directly under a Country, skipping the optional Region. A
+ * Country is the tree root, so it has no entry at all, which is what
+ * `levelTakesParent` reads.
  *
  * ⚠ **Keyed on the generated level union, not `string`.** A renamed level then
  * fails typecheck here rather than leaving a dead key that still compiles —
