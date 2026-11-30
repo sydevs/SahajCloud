@@ -58,6 +58,31 @@ describe('mediaField', () => {
     })
   })
 
+  describe('description', () => {
+    it('stays absent where the field refuses nothing', () => {
+      expect(mediaField({ name: 'artwork' }).admin?.description).toBeUndefined()
+    })
+
+    it('names every refusal the field enforces', () => {
+      const field = mediaField({ name: 'thumbnail', tagName: 'meditation', requiredOnUpdate: true })
+
+      expect(field.admin?.description).toBe(
+        'Choose an image tagged “meditation”. Required once this document exists.',
+      )
+    })
+
+    it('yields to the one a caller writes', () => {
+      // `Lectures.thumbnail` carries its own, about the API fallback.
+      const field = mediaField({
+        name: 'thumbnail',
+        tagName: 'meditation',
+        admin: { description: 'Optional override.' },
+      })
+
+      expect(field.admin?.description).toBe('Optional override.')
+    })
+  })
+
   it('accepts an unchanged value, in either shape, without re-judging it', async () => {
     const field = mediaField({ name: 'thumbnail', tagName: 'meditation' })
 

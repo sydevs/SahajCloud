@@ -61,6 +61,16 @@ export function mediaField(options: MediaFieldOptions): UploadField {
         }
       : undefined
 
+  // Neither refusal is visible in the picker: `required` stays false, and a
+  // narrowed list reads as the whole library. A caller's own description wins.
+  const description =
+    [
+      tagName && `Choose an image tagged “${tagName}”.`,
+      requiredOnUpdate && 'Required once this document exists.',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
+
   return {
     name,
     label,
@@ -74,6 +84,7 @@ export function mediaField(options: MediaFieldOptions): UploadField {
       components: {
         Cell: '@/components/admin/ThumbnailCell/RelationshipThumbnailCell',
       },
+      description,
       ...(admin as Record<string, unknown>),
     },
   }
