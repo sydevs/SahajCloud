@@ -97,10 +97,17 @@ describe('client Origin/Referer enforcement', () => {
     const narrator = await testData.createNarrator(payload)
     narratorId = narrator.id
 
+    const originCountry = await testData.createRegion(payload, { level: 'country' })
     const region = await payload.create({
       collection: 'regions',
       overrideAccess: true,
-      data: { name: 'Origin City', level: 'city', mapboxId: 'origin-city', slug: 'origin-city' },
+      data: {
+        name: 'Origin City',
+        level: 'city',
+        mapboxId: 'origin-city',
+        slug: 'origin-city',
+        parent: originCountry.id,
+      },
     })
     const event = await payload.create({
       collection: 'events',

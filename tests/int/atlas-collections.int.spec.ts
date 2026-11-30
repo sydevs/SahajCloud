@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { Region } from '@/payload-types'
 
-import { createData } from '../utils/testData'
+import { createData, testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
@@ -32,6 +32,7 @@ describe('Atlas collections', () => {
 
   describe('Regions slug', () => {
     it("auto-generates a slug in the name's own letters (Cyrillic)", async () => {
+      const country = await testData.createRegion(payload, { level: 'country' })
       const region = await payload.create({
         collection: 'regions',
         overrideAccess: true,
@@ -39,6 +40,7 @@ describe('Atlas collections', () => {
           name: 'Москва',
           level: 'city',
           mapboxId: 'slug-cyrillic-city',
+          parent: country.id,
           managers: [managerId],
         }),
       })
@@ -114,12 +116,14 @@ describe('Atlas collections', () => {
     // the title, so these cases read the street.
     let regionId: number
     beforeAll(async () => {
+      const country = await testData.createRegion(payload, { level: 'country' })
       const city = await payload.create({
         collection: 'regions',
         data: createData<'regions'>({
           name: 'Title City',
           level: 'city',
           mapboxId: 'title.city',
+          parent: country.id,
           managers: [managerId],
         }),
       })
