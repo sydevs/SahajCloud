@@ -142,10 +142,9 @@ shared constant, so the picker and the validator cannot narrow differently.
 
 **`upload` carries the same trap**, and a field factory declaring
 `filterOptions` owns the composition, so no caller can disarm it from outside:
-`mediaField` (`src/fields/mediaField.ts`) composes `upload` and takes a
-caller's own rule as an option rather than as a `validate` override (#1314).
-Either validator returns `true` for an unchanged id first —
-`relationUnchanged` (`@/lib/utilities/relationId`) owns that rule and why.
+`mediaField` (`src/fields/mediaField.ts`), #1314. Either validator returns
+`true` for an unchanged id first — `relationUnchanged`
+(`@/lib/utilities/relationId`) owns that rule and why.
 
 ## `defaultPopulate`
 

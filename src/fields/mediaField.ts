@@ -42,8 +42,7 @@ export function mediaField(options: MediaFieldOptions): UploadField {
 
   /**
    * ⚠ **The `upload` tail is composed, never replaced**, and takes the same
-   * `filterOptions` the field declares (`src/collections/AGENTS.md`). A caller
-   * carrying neither rule supplies no `validate`, so Payload installs its own.
+   * `filterOptions` the field declares (`src/collections/AGENTS.md`).
    */
   const validate: UploadFieldValidation | undefined =
     tagName || requiredOnUpdate
