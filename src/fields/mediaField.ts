@@ -48,11 +48,7 @@ export function mediaField(options: MediaFieldOptions): UploadField {
   const validate: UploadFieldValidation | undefined =
     tagName || requiredOnUpdate
       ? async (value, validateOptions) => {
-          const { id, operation, previousValue, req } = validateOptions
-
-          if (requiredOnUpdate && !value && (operation === 'update' || id != null)) {
-            return req.t('validation:required')
-          }
+          const { id, operation, previousValue } = validateOptions
 
           if (relationUnchanged(value, previousValue)) return true
 
@@ -60,7 +56,7 @@ export function mediaField(options: MediaFieldOptions): UploadField {
             ...validateOptions,
             filterOptions,
             relationTo: 'images',
-            required,
+            required: required || (requiredOnUpdate && (operation === 'update' || id != null)),
           } as never)
         }
       : undefined

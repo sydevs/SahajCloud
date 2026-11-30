@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { mediaField } from '@/fields/mediaField'
 
 /**
- * The validator's own options, minus everything the composed `upload` tail
- * needs — every case here returns before that tail runs.
+ * The validator's own options. No case here reaches a read: the composed
+ * `upload` tail answers from `req.t`, or runs out of filter before it queries.
  */
 function validateOptions(overrides: Record<string, unknown> = {}) {
   return {
