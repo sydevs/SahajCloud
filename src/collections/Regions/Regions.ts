@@ -13,7 +13,6 @@ import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
 
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
-import { requireOwnedParentOnCreate } from './hooks/requireOwnedParentOnCreate'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { buildRegionWebPath } from './webPath'
@@ -123,10 +122,6 @@ export const Regions: CollectionConfig = {
     childrenVenues: false,
   },
   hooks: {
-    // Atlas managers can create regions only inside their owned subtree, a
-    // child of a region they own. This blocks rootless creates that the
-    // capability check must allow.
-    beforeValidate: [requireOwnedParentOnCreate],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [

@@ -808,10 +808,12 @@ describe('Role-Based Access Control', () => {
       ).rejects.toThrow()
     })
 
+    // A country takes no parent, so `requireParent` owes this one an authority
+    // message rather than the field error it gives every other level.
     it('cannot create a root region (no parent) — only children of owned regions', async () => {
       await expect(
         createRegion({ level: 'country', name: 'AtlasMgr Rogue Country' }, atlasManager),
-      ).rejects.toThrow()
+      ).rejects.toThrow(/inside your own area/)
     })
 
     it('lets admins create root regions despite the create hook', async () => {
