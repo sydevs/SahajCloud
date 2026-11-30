@@ -3030,6 +3030,9 @@ export interface Meditation {
    * Optional auto-generated fallback title (e.g. Meditation for Anahat), derived from this meditation's dominant subtle-system node. Front-end clients use it only when they have no composed label of their own.
    */
   title?: string | null;
+  /**
+   * Choose an image tagged “meditation”. Required once this document exists.
+   */
   thumbnail?: (number | null) | Image;
   type: 'daily' | 'lesson';
   /**
