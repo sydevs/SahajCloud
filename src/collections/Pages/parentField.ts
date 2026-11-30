@@ -2,7 +2,7 @@ import type { RelationshipField, RelationshipFieldValidation } from 'payload'
 
 import { relationship } from 'payload/shared'
 
-import { relationId } from '@/lib/utilities/relationId'
+import { relationId, relationUnchanged } from '@/lib/utilities/relationId'
 
 import { homePageId, PAGE_ANCESTOR_LIMIT, pageAncestry } from './webPath'
 
@@ -39,12 +39,7 @@ const validateParent: RelationshipFieldValidation = async (value, options) => {
     // form state as the editor types, and none of it decides a save.
     if (event === 'onChange') return true
 
-    // ⚠ **An unchanged parent is not this save's decision.** Payload re-runs
-    // every validator on every save, and `validateFilterOptions`' own read
-    // passes no `trash: true` — so re-judging a stored value made every page
-    // under a trashed section unsaveable. The stored value was judged when it
-    // was written; only a move is this save's to refuse.
-    if (parentId === relationId(previousValue)) return true
+    if (relationUnchanged(value, previousValue)) return true
 
     const homeId = await homePageId(req)
     if (parentId === homeId) {

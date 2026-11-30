@@ -2,7 +2,7 @@ import type { UploadField, UploadFieldValidation, Where } from 'payload'
 
 import { upload } from 'payload/shared'
 
-import { relationId } from '@/lib/utilities/relationId'
+import { relationUnchanged } from '@/lib/utilities/relationId'
 
 export type MediaFieldOptions = {
   name: string
@@ -11,7 +11,11 @@ export type MediaFieldOptions = {
   localized?: boolean
   /** Constrain selection to images carrying this tag, e.g. `thumbnail`. */
   tagName?: string
-  /** Refuse an empty value once the document exists, while a create may leave it unset. */
+  /**
+   * Refuse an empty value once the document exists, while a create may leave it
+   * unset — for a field a later save fills, such as a thumbnail chosen after the
+   * upload it belongs to.
+   */
   requiredOnUpdate?: boolean
   admin?: Partial<UploadField['admin']>
 }
@@ -31,18 +35,15 @@ export function mediaField(options: MediaFieldOptions): UploadField {
   const filterOptions = tagName
     ? async (): Promise<Where> => ({
         tags: {
-          contains: tagName,
+          in: [tagName],
         },
       })
     : undefined
 
   /**
-   * ⚠ **The `upload` tail is composed, never replaced.** Payload installs its
-   * own validator only for a field that declares none, and that validator is
-   * what applies `filterOptions` on save — so a field declaring both would
-   * narrow the picker and enforce nothing, and an API `PATCH` naming any image
-   * id would be accepted (`src/collections/AGENTS.md`). A caller needing neither
-   * rule gets no `validate`, and Payload's own stays in place.
+   * ⚠ **The `upload` tail is composed, never replaced**, and takes the same
+   * `filterOptions` the field declares (`src/collections/AGENTS.md`). A caller
+   * carrying neither rule supplies no `validate`, so Payload installs its own.
    */
   const validate: UploadFieldValidation | undefined =
     tagName || requiredOnUpdate
@@ -53,13 +54,7 @@ export function mediaField(options: MediaFieldOptions): UploadField {
             return req.t('validation:required')
           }
 
-          // ⚠ **An unchanged image is not this save's decision.** Payload re-runs
-          // every validator on every save, and `validateFilterOptions`' own read
-          // passes no `trash: true` — so re-judging a stored value would make a
-          // document unsaveable once its image is trashed or re-tagged. The
-          // stored value was judged when it was written.
-          const imageId = relationId(value)
-          if (imageId !== null && imageId === relationId(previousValue)) return true
+          if (relationUnchanged(value, previousValue)) return true
 
           return upload(value, {
             ...validateOptions,

@@ -18,12 +18,8 @@ function validateOptions(overrides: Record<string, unknown> = {}) {
   } as unknown as Parameters<UploadFieldSingleValidation>[1]
 }
 
-/** `UploadField['validate']` is a union over `hasMany`; this field is single. */
-function validatorOf(field: UploadField): UploadFieldSingleValidation {
-  const validate = field.validate as UploadFieldSingleValidation | undefined
-  if (!validate) throw new Error('the field supplies no validate')
-  return validate
-}
+/** `UploadField['validate']` is a union over `hasMany`; every field here is single. */
+const validatorOf = (field: UploadField) => field.validate as UploadFieldSingleValidation
 
 describe('mediaField', () => {
   it('supplies no validate when it carries no rule of its own', () => {
@@ -37,7 +33,7 @@ describe('mediaField', () => {
     const field = mediaField({ name: 'thumbnail', tagName: 'meditation' })
     const filterOptions = field.filterOptions as () => Promise<unknown>
 
-    await expect(filterOptions()).resolves.toEqual({ tags: { contains: 'meditation' } })
+    await expect(filterOptions()).resolves.toEqual({ tags: { in: ['meditation'] } })
   })
 
   describe('requiredOnUpdate', () => {
@@ -54,9 +50,6 @@ describe('mediaField', () => {
     })
 
     it('accepts an empty value on create', async () => {
-      // The create screen's first save is the audio upload alone. Reaching the
-      // composed tail here would need a booted Payload, so `upload`'s own
-      // `required` check is covered in the integration lane instead.
       const optional = mediaField({ name: 'thumbnail', requiredOnUpdate: true })
 
       await expect(
@@ -65,10 +58,7 @@ describe('mediaField', () => {
     })
   })
 
-  it('accepts an unchanged value without re-judging it', async () => {
-    // `validateFilterOptions`' own read passes no `trash: true`, so a stored
-    // image that was trashed or re-tagged would otherwise make the document
-    // unsaveable. Reaching the composed tail would need a booted Payload.
+  it('accepts an unchanged value, in either shape, without re-judging it', async () => {
     const field = mediaField({ name: 'thumbnail', tagName: 'meditation' })
 
     await expect(validatorOf(field)(4, validateOptions({ previousValue: 4 }))).resolves.toBe(true)

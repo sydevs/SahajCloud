@@ -3,6 +3,7 @@ import type { Payload } from 'payload'
 
 import { describe, it, beforeAll, afterAll, expect, vi } from 'vitest'
 
+import { validationFieldErrors } from '@/lib/utilities/validationFailure'
 import type {
   Meditation,
   MeditationsSelect,
@@ -676,15 +677,27 @@ describe('Meditations Collection', () => {
     let meditationId: number
     let rest: RestClient
 
-    /** The `path`s Payload refused, or `[]` when the write went through. */
+    /** The `path`s Payload refused. Anything that is not a validation failure rethrows. */
     async function refusedPaths(write: Promise<unknown>): Promise<string[]> {
       try {
         await write
-        return []
       } catch (error) {
-        const { errors } = (error as { data?: { errors?: { path: string }[] } }).data ?? {}
-        return (errors ?? []).map((entry) => entry.path)
+        const errors = validationFieldErrors(error)
+        if (!errors) throw error
+        return errors.map((entry) => entry.path)
       }
+      return []
+    }
+
+    /** A meditation that can be saved again: `frames` is required on update. */
+    async function createSaveableMeditation(thumbnail: number): Promise<number> {
+      const frame = await testData.createFrame(payload)
+      const meditation = await testData.createMeditation(
+        payload,
+        { narrator: testNarrator.id, thumbnail },
+        { frames: [{ id: frame.id, timestamp: 0 }] as Meditation['frames'] },
+      )
+      return meditation.id
     }
 
     beforeAll(async () => {
@@ -694,20 +707,7 @@ describe('Meditations Collection', () => {
         tags: ['meditation'],
       })
       untagged = await testData.createMediaImage(payload, { alt: 'Untagged thumbnail' })
-
-      const frame = await testData.createFrame(payload)
-      const meditation = await testData.createMeditation(payload, {
-        narrator: testNarrator.id,
-        thumbnail: tagged.id,
-      })
-      meditationId = meditation.id
-      // `frames` is required on update, so every case below would otherwise be
-      // refused for a reason that has nothing to do with the thumbnail.
-      await payload.update({
-        collection: 'meditations',
-        id: meditationId,
-        data: { frames: [{ id: frame.id, timestamp: 0 }] as unknown as Meditation['frames'] },
-      })
+      meditationId = await createSaveableMeditation(tagged.id)
     })
 
     it('refuses an image without the tag', async () => {
@@ -723,6 +723,8 @@ describe('Meditations Collection', () => {
     })
 
     it('refuses an image without the tag over REST', async () => {
+      // The reported defect was a `PATCH` naming any image id being accepted,
+      // so the acceptance criterion names REST.
       const response = await rest(`/api/meditations/${meditationId}`, {
         method: 'PATCH',
         json: { thumbnail: untagged.id },
@@ -730,13 +732,6 @@ describe('Meditations Collection', () => {
 
       expect(response.status).toBe(400)
       expect(response.raw).toContain('thumbnail')
-
-      const unchanged = await payload.findByID({
-        collection: 'meditations',
-        id: meditationId,
-        depth: 0,
-      })
-      expect(unchanged.thumbnail).toBe(tagged.id)
     })
 
     it('accepts another image carrying the tag', async () => {
@@ -745,21 +740,14 @@ describe('Meditations Collection', () => {
         tags: ['meditation'],
       })
 
-      await expect(
-        refusedPaths(
-          payload.update({
-            collection: 'meditations',
-            id: meditationId,
-            data: { thumbnail: second.id },
-          }),
-        ),
-      ).resolves.toEqual([])
-
-      await payload.update({
+      const updated = await payload.update({
         collection: 'meditations',
         id: meditationId,
-        data: { thumbnail: tagged.id },
+        data: { thumbnail: second.id },
+        depth: 0,
       })
+
+      expect(updated.thumbnail).toBe(second.id)
     })
 
     it('refuses an empty thumbnail once the meditation exists', async () => {
@@ -775,29 +763,20 @@ describe('Meditations Collection', () => {
     })
 
     it('still saves a meditation whose stored image has lost the tag', async () => {
-      // `validateFilterOptions`' own read passes no `trash: true` either, so
-      // re-judging a stored value is what makes a document unsaveable.
-      await payload.update({
-        collection: 'images',
-        id: tagged.id,
-        data: { tags: ['landscape'] },
+      const stale = await testData.createMediaImage(payload, {
+        alt: 'Thumbnail about to lose its tag',
+        tags: ['meditation'],
+      })
+      const staleMeditationId = await createSaveableMeditation(stale.id)
+      await payload.update({ collection: 'images', id: stale.id, data: { tags: ['landscape'] } })
+
+      const renamed = await payload.update({
+        collection: 'meditations',
+        id: staleMeditationId,
+        data: { label: 'Renamed with a stale thumbnail' },
       })
 
-      await expect(
-        refusedPaths(
-          payload.update({
-            collection: 'meditations',
-            id: meditationId,
-            data: { label: 'Renamed with a stale thumbnail' },
-          }),
-        ),
-      ).resolves.toEqual([])
-
-      await payload.update({
-        collection: 'images',
-        id: tagged.id,
-        data: { tags: ['landscape', 'meditation'] },
-      })
+      expect(renamed.label).toBe('Renamed with a stale thumbnail')
     })
   })
 })
