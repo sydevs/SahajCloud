@@ -70,13 +70,16 @@ function joinPhrases(phrases: string[]): string {
 }
 
 const redundancyCopy = createTranslator({
-  description: EVENT_QUALITY_COPY['description.quality'].detail,
-  title: EVENT_QUALITY_COPY['title.quality'].detail,
+  'description.quality': EVENT_QUALITY_COPY['description.quality'].detail,
+  'title.quality': EVENT_QUALITY_COPY['title.quality'].detail,
 })
 
 /** Turn the kinds found into the sentence the panel shows. */
-function redundancyDetail(field: 'description' | 'title', kinds: RedundancyKind[]): string {
-  return redundancyCopy(field, {
+function redundancyDetail(
+  check: 'description.quality' | 'title.quality',
+  kinds: RedundancyKind[],
+): string {
+  return redundancyCopy(check, {
     problems: joinPhrases(kinds.map((kind) => REDUNDANCY_PHRASES[kind])),
   })
 }
@@ -133,7 +136,8 @@ export const EVENT_QUALITY_CHECKS: readonly QualityCheck[] = [
     // there is one — so that check's own tick drops out. See `dependsOn`.
     dependsOn: 'description.missing',
     evaluate: (ctx) => redundantParts(ctx.descriptionText, ctx).length > 0,
-    detail: (ctx) => redundancyDetail('description', redundantParts(ctx.descriptionText, ctx)),
+    detail: (ctx) =>
+      redundancyDetail('description.quality', redundantParts(ctx.descriptionText, ctx)),
   },
   {
     key: 'title.quality',
@@ -148,7 +152,7 @@ export const EVENT_QUALITY_CHECKS: readonly QualityCheck[] = [
       const kinds = redundantTitleParts(ctx)
       return kinds.length === 0
         ? EVENT_QUALITY_COPY['title.quality'].genericDetail
-        : redundancyDetail('title', kinds)
+        : redundancyDetail('title.quality', kinds)
     },
   },
   {

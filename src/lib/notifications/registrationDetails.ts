@@ -62,7 +62,7 @@ function recurrenceLine(
   const interval = schedule.interval && schedule.interval > 1 ? schedule.interval : 1
   switch (schedule.recurrenceType) {
     case 'DAILY':
-      return interval > 1 ? t('recurrence_daily_n', { interval }) : strings.recurrence_daily
+      return t(interval > 1 ? 'recurrence_daily_n' : 'recurrence_daily', { interval })
     case 'WEEKLY': {
       const names = (schedule.weekdays ?? []).map((code) => weekdayName(code, locale))
       const weekday = new Intl.ListFormat(dateLocale(locale), {

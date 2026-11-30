@@ -8,30 +8,28 @@
 
 import i18next from 'i18next'
 
-import { DEFAULT_LOCALE } from '@/lib/locales'
+import { DEFAULT_LOCALE, type LocaleCode } from '@/lib/locales'
 
 import type { PluralCategory } from './pluralCategories'
 
 /** `sessions_count_one` → `sessions_count`; a non-plural key is unchanged. */
 type PluralBase<K extends string> = K extends `${infer Base}_${PluralCategory}` ? Base : K
 
-/** Values for a string's `%{name}` placeholders. `count` also selects a plural form. */
-export type TranslationValues = Record<string, string | number>
-
 /**
- * A plural family is read by its base key with a `count`: i18next picks
- * `<key>_<category>` by `Intl.PluralRules`, and falls back to `<key>_other`.
- * An unknown placeholder is left in place, and a missing key returns the key,
- * so either mistake shows in the output instead of rendering blank.
+ * A plural family is read by its base key with a `count` — never by one of its
+ * forms: i18next picks `<key>_<category>` by `Intl.PluralRules`, and falls back
+ * to `<key>_other`. `values` fill `%{name}` placeholders. An unknown placeholder
+ * is left in place, and a missing key returns the key, so either mistake shows
+ * in the output instead of rendering blank.
  */
-export type Translate<K extends string> = (
-  key: K | PluralBase<K>,
-  values?: TranslationValues,
+type Translate<K extends string> = (
+  key: PluralBase<K>,
+  values?: Record<string, string | number>,
 ) => string
 
 export function createTranslator<K extends string>(
   strings: Readonly<Record<K, string>>,
-  locale?: string | null,
+  locale?: LocaleCode | null,
 ): Translate<K> {
   const lng = locale ?? DEFAULT_LOCALE
   const instance = i18next.createInstance()
