@@ -173,11 +173,11 @@ export const Regions: CollectionConfig = {
                   },
                 },
                 {
-                  // Without this, the nested-docs plugin injects `parent`
-                  // into the sidebar with a default filter. Defining it here
-                  // moves it into the main area, and restricts it. The
-                  // plugin reuses an existing `parent` field, and keeps this
-                  // `filterOptions`.
+                  // Declared here so it sits in the main area rather than the
+                  // sidebar the nested-docs plugin would put it in, with this
+                  // `filterOptions` rather than the plugin's default. Unlike
+                  // `breadcrumbs` below, the plugin never finds this one — see
+                  // `parentFieldSlug` in REGION_NESTED_DOCS_CONFIG.
                   name: 'parent',
                   type: 'relationship',
                   relationTo: 'regions',
