@@ -22,6 +22,11 @@ describe('createTranslator — placeholders', () => {
     expect(t('greeting', { nope: 'Jo' })).toBe('Hi %{name}, welcome')
   })
 
+  it('fills a placeholder named like an i18next option instead of obeying it', () => {
+    const named = createTranslator({ line: '%{ns} %{lng} %{context}' })
+    expect(named('line', { ns: 'a', lng: 'b', context: 'c' })).toBe('a b c')
+  })
+
   it('returns the key for a key the table does not hold', () => {
     expect(t('missing' as 'greeting')).toBe('missing')
   })
@@ -92,7 +97,6 @@ describe('createTranslator — plurals', () => {
   })
 
   it('renders the real English defaults with correct singular/plural', () => {
-    // Also fixes the pre-plural bug where a single session read "1 sessions".
     const t = createTranslator(EMAIL_STRING_DEFAULTS, 'en')
     expect(t('sessions_count', { count: 1 })).toBe('1 session')
     expect(t('sessions_count', { count: 8 })).toBe('8 sessions')

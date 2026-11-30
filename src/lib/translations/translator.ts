@@ -2,8 +2,9 @@
  * `t()` over a flat table of `%{name}` strings, through i18next.
  *
  * SahajAtlasWeb and WeMeditateWeb read SahajCloud's translations through
- * i18next with the same options, so a string renders the same in an email, in
- * the admin and on either site.
+ * i18next too, with the same `%{`/`}` delimiters and `_one`/`_few`/`_many`/
+ * `_other` plural keys, so a string renders the same in an email, in the admin
+ * and on either site. Their fallback and key-nesting options are their own.
  */
 
 import type { PluralCategory } from './pluralCategories'
@@ -49,5 +50,10 @@ export function createTranslator<K extends string>(
     },
   })
 
-  return (key, values = {}) => instance.t(String(key), values)
+  return (key, values = {}) =>
+    instance.t(String(key), {
+      // Under `replace`, a placeholder named like an i18next option (`ns`, `lng`, `context`) is text.
+      replace: values,
+      ...(typeof values.count === 'number' && { count: values.count }),
+    })
 }
