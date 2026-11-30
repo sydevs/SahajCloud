@@ -6,11 +6,11 @@
  * the admin and on either site.
  */
 
+import type { PluralCategory } from './pluralCategories'
+
 import i18next from 'i18next'
 
 import { DEFAULT_LOCALE, type LocaleCode } from '@/lib/locales'
-
-import type { PluralCategory } from './pluralCategories'
 
 /** `sessions_count_one` → `sessions_count`; a non-plural key is unchanged. */
 type PluralBase<K extends string> = K extends `${infer Base}_${PluralCategory}` ? Base : K
