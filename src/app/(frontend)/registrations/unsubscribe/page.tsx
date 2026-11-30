@@ -6,7 +6,8 @@ import { getPayload } from 'payload'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import type { LocaleCode } from '@/lib/locales'
 import { readUnsubscribeToken } from '@/lib/registrations/unsubscribeToken'
-import { interpolate, resolveEmailStrings } from '@/lib/translations/emailStrings'
+import { resolveEmailStrings } from '@/lib/translations/emailStrings'
+import { createTranslator } from '@/lib/translations/translator'
 import type { Event } from '@/payload-types'
 import { getProjectEmailIcon } from '@/plugins/access'
 import { getEmailBrand } from '@/plugins/email'
@@ -89,7 +90,7 @@ export default async function UnsubscribePage({
       iconSrc={iconSrc}
       token={token}
       heading={strings.unsubscribe_heading}
-      intro={interpolate(strings.unsubscribe_intro, { event: eventTitle })}
+      intro={createTranslator(strings)('unsubscribe_intro', { event: eventTitle })}
       confirmLabel={strings.unsubscribe_confirm_cta}
       workingLabel={strings.unsubscribe_working}
     />

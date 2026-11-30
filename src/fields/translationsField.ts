@@ -43,7 +43,7 @@ interface StringPropertySchema {
    * Marks a quantity-dependent string. The one declared key expands into the
    * CLDR plural family for storage (`<key>_one`/`_few`/`_many`/`_other`), and
    * the admin renders one grouped row of per-category inputs sharing a single
-   * length counter. The resolver (`pluralize`) reads the same expanded keys —
+   * length counter. i18next reads the same expanded keys by their base key —
    * see `docs/rules/email.md`.
    */
   plural?: boolean

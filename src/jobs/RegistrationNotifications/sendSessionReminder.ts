@@ -18,7 +18,8 @@ import type { LocaleCode } from '@/lib/locales'
 import { buildReminderEmailDetails } from '@/lib/notifications/registrationDetails'
 import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
 import { signUnsubscribeToken } from '@/lib/registrations/unsubscribeToken'
-import { interpolate, resolveEmailStrings } from '@/lib/translations/emailStrings'
+import { resolveEmailStrings } from '@/lib/translations/emailStrings'
+import { createTranslator } from '@/lib/translations/translator'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { Event } from '@/payload-types'
 import { getClientEmailBrand, getEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
@@ -66,7 +67,9 @@ export async function sendSessionReminder(args: {
     ...(client?.supportEmail && { replyTo: client.supportEmail }),
     // The event title is manager-authored free text; strip line breaks so it
     // can't inject a second header off the Subject line.
-    subject: stripNewlines(interpolate(strings.reminder_subject, { event: details.eventTitle })),
+    subject: stripNewlines(
+      createTranslator(strings, locale)('reminder_subject', { event: details.eventTitle }),
+    ),
     ...(await renderEmail(
       createElement(SessionReminderEmail, {
         name: registrantName,

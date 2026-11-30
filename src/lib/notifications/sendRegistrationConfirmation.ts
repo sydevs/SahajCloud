@@ -19,7 +19,8 @@ import type { OwnershipFields } from '@/lib/clients/site'
 import { ownedHost } from '@/lib/clients/site'
 import type { LocaleCode } from '@/lib/locales'
 import { buildEventCalendar } from '@/lib/schedule/icsBuilder'
-import { interpolate, resolveEmailStrings } from '@/lib/translations/emailStrings'
+import { resolveEmailStrings } from '@/lib/translations/emailStrings'
+import { createTranslator } from '@/lib/translations/translator'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { Client, Event } from '@/payload-types'
 import { getClientEmailBrand, getEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
@@ -91,7 +92,7 @@ export async function sendRegistrationConfirmation(args: {
     // The event title is manager-authored free text; strip line breaks so it
     // can't inject a second header off the Subject line.
     subject: stripNewlines(
-      interpolate(strings.confirmation_subject, { event: details.eventTitle }),
+      createTranslator(strings, locale)('confirmation_subject', { event: details.eventTitle }),
     ),
     ...(await renderEmail(
       createElement(RegistrationConfirmationEmail, {

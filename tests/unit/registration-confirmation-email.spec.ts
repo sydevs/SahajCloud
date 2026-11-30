@@ -11,10 +11,12 @@ import { describe, expect, it } from 'vitest'
 import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmationEmail'
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import type { EmailStrings } from '@/lib/translations/emailStrings'
-import { EMAIL_STRING_DEFAULTS, interpolate } from '@/lib/translations/emailStrings'
+import { EMAIL_STRING_DEFAULTS } from '@/lib/translations/emailStrings'
+import { createTranslator } from '@/lib/translations/translator'
 import { getClientEmailBrand, getEmailBrand, renderEmail } from '@/plugins/email'
 
 const ONLINE_URL = 'https://meet.example/abc-def'
+const englishT = createTranslator(EMAIL_STRING_DEFAULTS)
 
 const baseDetails: RegistrationEmailDetails = {
   eventTitle: 'Tuesday Evening Meditation',
@@ -92,7 +94,7 @@ describe('RegistrationConfirmationEmail — online', () => {
     expect(html).toContain('Jo')
     expect(html).toContain('Tuesday Evening Meditation')
     expect(html).toContain(baseDetails.scheduleLine)
-    expect(html).toContain(interpolate(EMAIL_STRING_DEFAULTS.sessions_count_other, { count: 8 }))
+    expect(html).toContain(englishT('sessions_count', { count: 8 }))
   })
 
   it('renders host contact and the description', async () => {
@@ -179,7 +181,7 @@ describe('RegistrationConfirmationEmail — localization', () => {
   it('selects the locale-correct plural form for the session count', async () => {
     // Russian needs one/few/many. With 5 sessions the correct form is `many`.
     // An unthreaded locale would fall back to English rules (giving `other`),
-    // so this pins that the registrant `locale` actually reaches `pluralize`.
+    // so this pins that the registrant `locale` actually reaches the plural selection.
     const ruStrings: EmailStrings = {
       ...EMAIL_STRING_DEFAULTS,
       sessions_count_one: '%{count} занятие',
@@ -213,9 +215,7 @@ describe('RegistrationConfirmationEmail — client branding', () => {
     expect(html).toContain('Sahaja Yoga London')
     expect(html).toContain('#123456')
     expect(html).toContain('https://example.org')
-    expect(html).toContain(
-      interpolate(EMAIL_STRING_DEFAULTS.footer_website, { name: 'Sahaja Yoga London' }),
-    )
+    expect(html).toContain(englishT('footer_website', { name: 'Sahaja Yoga London' }))
   })
 
   it('names a service with no title by its site domain', () => {
@@ -252,7 +252,7 @@ describe('RegistrationConfirmationEmail — client branding', () => {
 
   it('omits the footer website link when the client has no website', async () => {
     const html = await render({ websiteUrl: null })
-    expect(html).not.toContain(interpolate(EMAIL_STRING_DEFAULTS.footer_website, { name: '' }))
+    expect(html).not.toContain(englishT('footer_website', { name: '' }))
   })
 })
 

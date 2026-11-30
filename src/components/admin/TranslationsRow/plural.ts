@@ -5,7 +5,7 @@
  * editing a locale, the row only needs the categories *that locale* actually
  * uses — English has one/other; Russian/Ukrainian/Czech add few/many — so we ask
  * `Intl.PluralRules` (the platform's CLDR data) rather than hardcoding per-
- * language rules. This mirrors the resolver-side `pluralize` in `emailStrings.ts`.
+ * language rules. Every reader selects a form by the same rules, through i18next.
  */
 
 /** Canonical display order (a superset; `Intl` returns them unordered). */

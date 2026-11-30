@@ -11,7 +11,8 @@ import { runClock } from '@/lib/jobs/runClock'
 import type { LocaleCode } from '@/lib/locales'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { buildFeedbackEmailLink, signFeedbackToken } from '@/lib/registrations/feedbackLinks'
-import { interpolate, resolveEmailStrings } from '@/lib/translations/emailStrings'
+import { resolveEmailStrings } from '@/lib/translations/emailStrings'
+import { createTranslator } from '@/lib/translations/translator'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { Event, UserSubmission } from '@/payload-types'
 import { getClientEmailBrand, getEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
@@ -117,7 +118,7 @@ async function sendFollowUp(
     // The event title is manager-authored free text; strip line breaks so it
     // can't inject a second header off the Subject line.
     subject: stripNewlines(
-      interpolate(strings.followup_subject, { event: templateProps.eventTitle }),
+      createTranslator(strings)('followup_subject', { event: templateProps.eventTitle }),
     ),
     ...(await renderEmail(createElement(PostEventFollowUpEmail, templateProps))),
   })
