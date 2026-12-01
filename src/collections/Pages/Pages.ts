@@ -84,6 +84,21 @@ export const Pages: CollectionConfig = {
         },
       ],
     },
+    {
+      // Where each service's configuration places this page, and which one to
+      // name it in. A table rather than a column: nothing stores it, and
+      // `webUrl` and `appUrl` are what a consumer reads the answer from.
+      //
+      // First among the sidebar fields, so the answer an editor opens the page
+      // for sits above the slug and the parent that decide its address.
+      name: 'availability',
+      type: 'ui',
+      label: 'Availability',
+      admin: {
+        position: 'sidebar',
+        components: { Field: '@/components/admin/PageAvailability/PageAvailability' },
+      },
+    },
     slugField({
       useAsSlug: 'title',
       collectionSlug: 'pages',
@@ -144,17 +159,6 @@ export const Pages: CollectionConfig = {
       options: PAGE_TAGS,
       admin: {
         position: 'sidebar',
-      },
-    },
-    {
-      // Where each service's configuration places this page, and which one to
-      // name it in. A table rather than a column: nothing stores it, and
-      // `webUrl` and `appUrl` are what a consumer reads the answer from.
-      name: 'availability',
-      type: 'ui',
-      admin: {
-        position: 'sidebar',
-        components: { Field: '@/components/admin/PageAvailability/PageAvailability' },
       },
     },
     {
