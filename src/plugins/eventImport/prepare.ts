@@ -16,7 +16,7 @@
 
 import type { UploadedRow } from './csv/upload'
 import type { Geocode } from './locate'
-import type { ImportRow, ImportRun, SkippedRow } from './run'
+import type { ImportRow, ImportRun } from './run'
 import type { PayloadRequest } from 'payload'
 
 import { Temporal } from '@js-temporal/polyfill'
@@ -33,7 +33,7 @@ import { checkRowFields } from './csv/fieldChecks'
 import { eventCreateData } from './eventData'
 import { locateRow, memoiseGeocode } from './locate'
 import { ensureManagers, managerKeyOf, managerRoster } from './managers'
-import { importWriteContext } from './run'
+import { importWriteContext, skipRow } from './run'
 import { timezoneAt } from './timezone'
 import { fieldErrors } from './validate'
 
@@ -71,9 +71,9 @@ export async function prepareRows(
     const { row } = entry
     const email = managerKeyOf(row.values)
     const failure = email ? managers.failures.get(email) : undefined
-    if (failure) return skip(run, row, [failure]) ?? []
+    if (failure) return skipRow(run, row, [failure]) ?? []
     const built = build(run, entry, email ? (managers.ids.get(email) ?? null) : null)
-    if (!built.ok) return skip(run, row, built.errors) ?? []
+    if (!built.ok) return skipRow(run, row, built.errors) ?? []
     return [{ row, data: built.data }]
   })
 }
@@ -92,7 +92,7 @@ async function planRows(
   const planned: Planned[] = []
   for (const entry of located) {
     if (!entry.ok) {
-      skip(run, entry.row, entry.errors)
+      skipRow(run, entry.row, entry.errors)
       continue
     }
     const placed = await placeRow(req, run, entry)
@@ -121,7 +121,7 @@ async function placeRow(
     location.placeId &&
     location.placeId !== run.target.mapboxId
   ) {
-    return skip(run, row, [`"${town}" is not in ${run.target.name}`])
+    return skipRow(run, row, [`"${town}" is not in ${run.target.name}`])
   }
 
   const regionId =
@@ -132,7 +132,7 @@ async function placeRow(
   else {
     const pending = planCity(run, location)
     if (!pending) {
-      return skip(
+      return skipRow(
         run,
         row,
         [`no city region for "${town}" under ${run.target.name} — create it first`],
@@ -145,24 +145,24 @@ async function placeRow(
   }
 
   const built = build(run, planned, null)
-  if (!built.ok) return skip(run, row, built.errors)
+  if (!built.ok) return skipRow(run, row, built.errors)
   // A city still to be created has no id to check yet; its create is that check.
   const ignore = planned.pending ? ['region'] : []
   const refused = await fieldErrors(req, built.data, importWriteContext(), ignore)
-  if (refused.length) return skip(run, row, refused)
+  if (refused.length) return skipRow(run, row, refused)
 
   const identity = classKey(built.data as Partial<Event>)
   const key = `${planned.pending ? `new:${planned.pending.placeId}` : planned.regionId}|${identity}`
   const earlier = run.claimed.get(key)
   if (earlier !== undefined) {
-    return skip(run, row, [`repeats row ${earlier} of this file`], {
+    return skipRow(run, row, [`repeats row ${earlier} of this file`], {
       duplicateOf: { row: earlier },
     })
   }
   // With no region yet — a city to create — this lists no class and asks nothing.
   const twin = await findDuplicateClass(req, built.data as Partial<Event>)
   if (twin) {
-    return skip(run, row, [`repeats the class "${twin.title}" already listed`], {
+    return skipRow(run, row, [`repeats the class "${twin.title}" already listed`], {
       duplicateOf: { eventId: twin.id, title: twin.title },
     })
   }
@@ -193,14 +193,4 @@ async function locate(row: Row, geocode: Geocode): Promise<Located> {
   const zone = timezoneAt(placed.location.latitude, placed.location.longitude)
   if (!zone.ok) return { row, ok: false, errors: [zone.error] }
   return { row, ok: true, location: placed.location, timezone: zone.timezone }
-}
-
-function skip(
-  run: ImportRun,
-  row: Row,
-  reasons: string[],
-  extra: Pick<SkippedRow, 'duplicateOf' | 'missingCity'> = {},
-): null {
-  run.skipped.push({ row: row.row, reasons, values: row.values, ...extra })
-  return null
 }

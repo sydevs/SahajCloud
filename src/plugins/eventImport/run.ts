@@ -53,6 +53,20 @@ export interface CreatedRow extends ImportRow {
   eventId: number
 }
 
+/**
+ * Record a row the run could not import. The one way a skip is written, so the
+ * page and the summary email read the same shape whichever step refused it.
+ */
+export function skipRow(
+  run: ImportRun,
+  row: ImportRow,
+  reasons: string[],
+  extra: Pick<SkippedRow, 'duplicateOf' | 'missingCity'> = {},
+): null {
+  run.skipped.push({ ...row, reasons, ...extra })
+  return null
+}
+
 export interface ImportRun {
   importId: number
   target: ImportTarget

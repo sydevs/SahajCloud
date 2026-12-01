@@ -26,6 +26,10 @@ import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
 
 import { regionsWhere } from './regions'
+import { skipRow } from './run'
+
+/** A region a created city is filed under. */
+type Parent = { id: number; name: string }
 
 /** A city region rows need, which the run creates once every row is checked. */
 export interface PendingCity {
@@ -38,21 +42,22 @@ export interface PendingCity {
 
 /** The city a row's town needs created, or null when the run may not create it. */
 export function planCity(run: ImportRun, location: GeocodedLocation): null | PendingCity {
-  const { target } = run
   const { placeId, placeName } = location
-  if (!placeId || !placeName || isManualMapboxId(target.mapboxId)) return null
+  if (!placeId || !placeName) return null
+  const parent = cityParent(run, location)
+  return parent && { placeId, name: placeName, parentId: parent.id, parentName: parent.name }
+}
 
-  if (target.level === 'region') {
-    if (location.stateId !== target.mapboxId) return null
-    return { placeId, name: placeName, parentId: target.id, parentName: target.name }
-  }
-  if (target.level === 'country') {
-    if (location.countryId !== target.mapboxId) return null
-    const state = location.stateId ? run.states.get(location.stateId) : undefined
-    const parent = state ?? { id: target.id, name: target.name }
-    return { placeId, name: placeName, parentId: parent.id, parentName: parent.name }
-  }
-  return null
+/**
+ * Where a created city is filed, and null wherever the target cannot be shown
+ * to contain the town — which is the whole condition on creating a region.
+ */
+function cityParent({ states, target }: ImportRun, location: GeocodedLocation): null | Parent {
+  if (isManualMapboxId(target.mapboxId)) return null
+  if (target.level === 'region') return location.stateId === target.mapboxId ? target : null
+  if (target.level !== 'country' || location.countryId !== target.mapboxId) return null
+  // Under its own state where the Atlas holds one, else under the country.
+  return (location.stateId && states.get(location.stateId)) || target
 }
 
 /**
@@ -67,28 +72,27 @@ export async function createCities(
   const byPlace = new Map<string, { city: PendingCity; rows: ImportRow[] }>()
   for (const { row, pending } of rows) {
     if (!pending) continue
-    const entry = byPlace.get(pending.placeId)
-    if (entry) entry.rows.push(row)
-    else byPlace.set(pending.placeId, { city: pending, rows: [row] })
+    const entry = byPlace.get(pending.placeId) ?? { city: pending, rows: [] }
+    entry.rows.push(row)
+    byPlace.set(pending.placeId, entry)
   }
   const created = new Map<string, number>()
   if (!byPlace.size) return created
 
+  const cities = [...byPlace.values()].map(({ city }) => city)
   // `mapboxId` is unique across the tree, so a town already held outside the
   // target cannot be created again under it.
-  const held = await regionsWhere(req, { mapboxId: { in: [...byPlace.keys()] } })
+  const [held, slugs] = await Promise.all([
+    regionsWhere(req, { mapboxId: { in: cities.map(({ placeId }) => placeId) } }),
+    slugAllocator(req, cities),
+  ])
   const heldElsewhere = new Map(held.map((region) => [region.mapboxId, region]))
-  const slugs = await slugAllocator(
-    req,
-    [...byPlace.values()].map(({ city }) => city),
-  )
 
   for (const [placeId, { city, rows: waiting }] of byPlace) {
-    // `missingCity` lets the page offer to create the town by hand.
-    const skipAll = (reason: string, missingCity?: { name: string }) => {
-      for (const row of waiting) {
-        run.skipped.push({ ...row, reasons: [reason], ...(missingCity && { missingCity }) })
-      }
+    // A `missingCity` lets the page offer to create the town by hand.
+    const skipAll = (reason: string, missingCity?: string) => {
+      const offer = missingCity === undefined ? {} : { missingCity: { name: missingCity } }
+      for (const row of waiting) skipRow(run, row, [reason], offer)
     }
     const existing = heldElsewhere.get(placeId)
     if (existing) {
@@ -121,9 +125,10 @@ export async function createCities(
         rows: waiting.map(({ row }) => row),
       })
     } catch (error) {
+      const why = refusalOf(error, city)
       skipAll(
-        `the city region "${city.name}" could not be created (${refusalOf(error, city)}) — create it first`,
-        { name: city.name },
+        `the city region "${city.name}" could not be created (${why}) — create it first`,
+        city.name,
       )
     }
   }
@@ -139,9 +144,9 @@ async function slugAllocator(
   req: PayloadRequest,
   cities: readonly PendingCity[],
 ): Promise<(city: PendingCity) => string> {
-  const candidatesOf = (city: PendingCity) => {
-    const base = slugify(city.name) || 'city'
-    return [base, `${base}-${slugify(city.parentName) || 'city'}`]
+  const candidatesOf = ({ name, parentName }: PendingCity) => {
+    const base = slugify(name) || 'city'
+    return [base, `${base}-${slugify(parentName) || 'city'}`]
   }
   const taken = new Set(
     (await regionsWhere(req, { slug: { in: cities.flatMap(candidatesOf) } })).map(
