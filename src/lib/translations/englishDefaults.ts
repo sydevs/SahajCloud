@@ -28,7 +28,7 @@ import { quotedDbSchema } from '@/plugins/usage'
 
 import {
   columnTargets,
-  dropKeys,
+  dropKey,
   type Executor,
   fillKey,
   readGroup,
@@ -277,8 +277,10 @@ export async function reconcileEnglishDefaults(
         }
       }
       for (const columnTarget of targetsFor(column)) {
-        await executor.execute(dropKeys(columnTarget, [...undeclared]))
-        statements += 1
+        for (const key of undeclared) {
+          await executor.execute(dropKey(columnTarget, key))
+          statements += 1
+        }
       }
     }
 

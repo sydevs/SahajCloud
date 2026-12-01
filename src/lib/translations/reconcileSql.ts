@@ -86,14 +86,21 @@ export async function readGroup(executor: Executor, target: ColumnTarget): Promi
   })
 }
 
-/** Drops `keys` from a leaf group, in every locale and every version row. */
-export function dropKeys(target: ColumnTarget, keys: string[]) {
+/**
+ * Drops one key from a leaf group, in every locale and every version row.
+ *
+ * ⚠ **One key per statement, not an array.** Drizzle binds a JS array as a
+ * single parameter, so `- ($1)::text[]` arrives as the comma-joined string
+ * `a,b` and the query fails outright. A key at a time is also the form
+ * `dropEnglishKey` has always used.
+ */
+export function dropKey(target: ColumnTarget, key: string) {
   const col = sql.raw(`"${target.column}"`)
   return sql`
     UPDATE ${sql.raw(target.table)}
-       SET ${col} = ${col} - ${keys}::text[]
+       SET ${col} = ${col} - ${key}::text
      WHERE jsonb_typeof(${col}) = 'object'
-       AND ${col} ?| ${keys}::text[]`
+       AND ${col} ? ${key}::text`
 }
 
 /**
