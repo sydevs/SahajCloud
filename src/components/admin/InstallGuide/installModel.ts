@@ -82,18 +82,19 @@ export interface InstallModel {
 }
 
 /**
- * What a volunteer is told about an element too small for the inline atlas.
+ * What a volunteer is told about an element too small for the inline atlas: the box it has, what
+ * that costs a visitor, and the box it needs.
  *
- * Both floors are named, because the marker carries the box and not which of the two it missed —
+ * Both floors are quoted, because the marker carries the box and not which of the two it missed —
  * the height counts only where the page cannot let the element grow, and only the widget knows
- * whether it could.
+ * whether it could. It names no fix: `SIZING_HELP`, at the foot of the tab, is where a volunteer
+ * acts, so a sentence of advice here would be the same words one scroll apart.
  */
 function sizeWarningFor(box: NonNullable<VerifiedEmbed['tooSmall']>): string {
   return (
-    `Your atlas is ${box.width}×${box.height} px on the page. The map needs ` +
-    `${MIN_EMBED_WIDTH_PX} px of width, and ${MIN_EMBED_HEIGHT_PX} px of height where the page ` +
-    `cannot let it grow. Visitors see only its heading and an Expand map button, so give the ` +
-    `element more room.`
+    `Your atlas is ${box.width}×${box.height} pixels on your page — too small for the map, so ` +
+    `visitors get its heading and an Expand map button instead. It needs at least ` +
+    `${MIN_EMBED_WIDTH_PX}×${MIN_EMBED_HEIGHT_PX} pixels.`
   )
 }
 

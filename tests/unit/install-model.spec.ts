@@ -597,7 +597,7 @@ describe('checkOutcome', () => {
       verify: { ...verified(), tooSmall: { width: 220, height: 640 } },
     })
     expect(banner).toMatchObject({ type: 'warning', title: 'Live, but too small to use' })
-    expect(banner.text).toContain('220×640 px')
+    expect(banner.text).toContain('220×640 pixels')
   })
 
   it('says the size and the search problems when both are standing', () => {
@@ -610,7 +610,7 @@ describe('checkOutcome', () => {
         tooSmall: { width: 220, height: 640 },
       },
     })
-    expect(banner.text).toContain('220×640 px')
+    expect(banner.text).toContain('220×640 pixels')
     expect(banner.text).toContain('1 search problem')
   })
 
@@ -623,8 +623,7 @@ describe('checkOutcome', () => {
       claim: { status: 'already', message: '' },
       verify: { ...verified(), tooSmall: { width: 220, height: 640 } },
     })
-    expect(banner.text).toContain('280 px')
-    expect(banner.text).toContain('360 px')
+    expect(banner.text).toContain('280×360 pixels')
   })
 })
 
@@ -829,9 +828,8 @@ describe('buildInstallModel — an embed too small to browse in', () => {
    */
   it('names the measured box and both floors the atlas needs', () => {
     const { sizeWarning } = build(narrow())
-    expect(sizeWarning).toContain('220×640 px')
-    expect(sizeWarning).toContain('280 px')
-    expect(sizeWarning).toContain('360 px')
+    expect(sizeWarning).toContain('220×640 pixels')
+    expect(sizeWarning).toContain('280×360 pixels')
   })
 
   // The box is the host page's own layout: no report and no check moves it, so the tab's poll
@@ -895,7 +893,7 @@ describe('buildInstallModel — an embed too small to browse in', () => {
      */
     it('carries the measured box, and no link out of the tab', () => {
       const [banner] = installBanners(build(narrow()))
-      expect(banner.text).toContain('220×640 px')
+      expect(banner.text).toContain('220×640 pixels')
       expect(banner.action).toBeUndefined()
     })
 
@@ -906,9 +904,9 @@ describe('buildInstallModel — an embed too small to browse in', () => {
       expect(rest).toEqual([])
       expect(headline.text).toContain('too small')
       expect(headline.text).toContain('search engines')
-      expect(headline.text).not.toContain('220×640 px')
+      expect(headline.text).not.toContain('220×640 pixels')
       expect(headline.action).toBeUndefined()
-      expect(notice.text).toContain('220×640 px')
+      expect(notice.text).toContain('220×640 pixels')
       expect(notice.action).toBeUndefined()
     })
 
