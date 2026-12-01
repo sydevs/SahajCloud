@@ -115,7 +115,7 @@ own `translationsSchema.json`.
 >
 > Since #1317 a site owns the keys it reads, and its declaration is copied here
 > on each of its merges (`contractSync` in sydevs/claude-workflow's
-> `loop-config.json`; `pnpm sync:translation-schemas` is what rewrites them, and
+> `loop-config.json`, whose `command` curls each producer's `main`, and
 > a contract check in CI refuses a hand edit):
 >
 > | Copy                                                | Declared in                                                 |
