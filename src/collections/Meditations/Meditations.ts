@@ -396,9 +396,10 @@ export const Meditations: CollectionConfig = {
             },
             mediaField({
               name: 'thumbnail',
-              // The create screen's first save is the audio upload alone, so the
-              // thumbnail is owed only once the meditation exists.
-              requiredOnUpdate: true,
+              // The Publishing tab's own condition is what lets the create
+              // screen's first save be the audio upload alone: Payload skips
+              // `required` for a field whose condition is false.
+              required: true,
               tagName: 'meditation',
             }),
             {

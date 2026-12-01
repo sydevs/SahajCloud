@@ -751,15 +751,15 @@ describe('Meditations Collection', () => {
     })
 
     it('refuses an empty thumbnail once the meditation exists', async () => {
-      await expect(
-        refusedPaths(
-          payload.update({
-            collection: 'meditations',
-            id: meditationId,
-            data: { thumbnail: null },
-          }),
-        ),
-      ).resolves.toContain('thumbnail')
+      // Over REST because `required` keeps `null` out of the generated input
+      // type, so this clear is one only an untyped caller can send.
+      const response = await rest(`/api/meditations/${meditationId}`, {
+        method: 'PATCH',
+        json: { thumbnail: null },
+      })
+
+      expect(response.status).toBe(400)
+      expect(response.raw).toContain('thumbnail')
     })
 
     it('still saves a meditation whose stored image has lost the tag', async () => {

@@ -10,8 +10,6 @@ import { mediaField } from '@/fields/mediaField'
  */
 function validateOptions(overrides: Record<string, unknown> = {}) {
   return {
-    id: 7,
-    operation: 'update',
     previousValue: undefined,
     req: { t: (key: string) => key },
     ...overrides,
@@ -36,25 +34,17 @@ describe('mediaField', () => {
     await expect(filterOptions()).resolves.toEqual({ tags: { in: ['meditation'] } })
   })
 
-  describe('requiredOnUpdate', () => {
-    const field = mediaField({ name: 'thumbnail', tagName: 'meditation', requiredOnUpdate: true })
+  describe('required', () => {
+    it('refuses an empty value where the caller declared the field required', async () => {
+      const field = mediaField({ name: 'thumbnail', tagName: 'meditation', required: true })
 
-    it('refuses an empty value once the document exists', async () => {
       await expect(validatorOf(field)(null, validateOptions())).resolves.toBe('validation:required')
     })
 
-    it('refuses an empty value on an update that carries no id', async () => {
-      await expect(validatorOf(field)(undefined, validateOptions({ id: undefined }))).resolves.toBe(
-        'validation:required',
-      )
-    })
+    it('accepts an empty value where the caller did not', async () => {
+      const field = mediaField({ name: 'thumbnail', tagName: 'meditation' })
 
-    it('accepts an empty value on create', async () => {
-      const optional = mediaField({ name: 'thumbnail', requiredOnUpdate: true })
-
-      await expect(
-        validatorOf(optional)(null, validateOptions({ id: undefined, operation: 'create' })),
-      ).resolves.toBe(true)
+      await expect(validatorOf(field)(null, validateOptions())).resolves.toBe(true)
     })
   })
 
@@ -63,12 +53,10 @@ describe('mediaField', () => {
       expect(mediaField({ name: 'artwork' }).admin?.description).toBeUndefined()
     })
 
-    it('names every refusal the field enforces', () => {
-      const field = mediaField({ name: 'thumbnail', tagName: 'meditation', requiredOnUpdate: true })
+    it('names the tag it demands', () => {
+      const field = mediaField({ name: 'thumbnail', tagName: 'meditation', required: true })
 
-      expect(field.admin?.description).toBe(
-        'Choose an image tagged “meditation”. Required once this document exists.',
-      )
+      expect(field.admin?.description).toBe('Choose an image tagged “meditation”.')
     })
 
     it('yields to the one a caller writes', () => {

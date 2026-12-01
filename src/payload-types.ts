@@ -3031,9 +3031,9 @@ export interface Meditation {
    */
   title?: string | null;
   /**
-   * Choose an image tagged “meditation”. Required once this document exists.
+   * Choose an image tagged “meditation”.
    */
-  thumbnail?: (number | null) | Image;
+  thumbnail: number | Image;
   type: 'daily' | 'lesson';
   /**
    * Shows which categories use this meditation for each time of day. Managed from the Categories collection.
