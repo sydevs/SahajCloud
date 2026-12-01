@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Section, Text } from 'react-email'
 
 import type { EmailStrings } from '@/lib/translations/emailStrings'
-import { interpolate } from '@/lib/translations/emailStrings'
+import { createTranslator } from '@/lib/translations/translator'
 import type { EmailBrand } from '@/plugins/email'
 
 import { BrandButtonRow, EmailLayout, SectionHeading, styles } from './EmailLayout'
@@ -87,7 +87,8 @@ export function PostEventFollowUpEmail({
   eventTitle,
   sections,
 }: PostEventFollowUpEmailProps) {
-  const heading = interpolate(strings.followup_heading, { event: eventTitle })
+  const t = createTranslator(strings)
+  const heading = t('followup_heading', { event: eventTitle })
   return (
     <EmailLayout
       brand={brand}
@@ -96,7 +97,7 @@ export function PostEventFollowUpEmail({
       previewText={heading}
     >
       <Text style={styles.paragraph}>
-        {interpolate(strings.followup_intro, { name: registrantName, event: eventTitle })}
+        {t('followup_intro', { name: registrantName, event: eventTitle })}
       </Text>
       {sections.map((section, index) => renderSection(brand, strings, section, index))}
     </EmailLayout>

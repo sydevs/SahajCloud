@@ -15,11 +15,8 @@ import type { LocaleCode } from '@/lib/locales'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { getLocalTimeHHMM } from '@/lib/schedule/scheduleHooks'
 import { minutesOfDay } from '@/lib/schedule/time'
-import {
-  EMAIL_STRING_DEFAULTS,
-  type EmailStrings,
-  interpolate,
-} from '@/lib/translations/emailStrings'
+import { EMAIL_STRING_DEFAULTS, type EmailStrings } from '@/lib/translations/emailStrings'
+import { createTranslator } from '@/lib/translations/translator'
 import type { Event } from '@/payload-types'
 
 import { addressOneLine } from './eventDetails'
@@ -61,23 +58,22 @@ function recurrenceLine(
   schedule: Schedule,
   { locale, strings = EMAIL_STRING_DEFAULTS }: ScheduleText,
 ): string {
+  const t = createTranslator(strings, locale)
   const interval = schedule.interval && schedule.interval > 1 ? schedule.interval : 1
   switch (schedule.recurrenceType) {
     case 'DAILY':
-      return interval > 1
-        ? interpolate(strings.recurrence_daily_n, { interval })
-        : strings.recurrence_daily
+      return t(interval > 1 ? 'recurrence_daily_n' : 'recurrence_daily', { interval })
     case 'WEEKLY': {
       const names = (schedule.weekdays ?? []).map((code) => weekdayName(code, locale))
       const weekday = new Intl.ListFormat(dateLocale(locale), {
         style: 'long',
         type: 'conjunction',
       }).format(names)
-      if (interval === 2) return interpolate(strings.recurrence_weekly_2, { weekday })
-      if (interval > 2) return interpolate(strings.recurrence_weekly_n, { interval, weekday })
+      if (interval === 2) return t('recurrence_weekly_2', { weekday })
+      if (interval > 2) return t('recurrence_weekly_n', { interval, weekday })
       return names.length > 1
-        ? interpolate(strings.recurrence_weekly_multi, { weekdays: weekday })
-        : interpolate(strings.recurrence_weekly_1, { weekday })
+        ? t('recurrence_weekly_multi', { weekdays: weekday })
+        : t('recurrence_weekly_1', { weekday })
     }
     case 'MONTHLY': {
       const key =
@@ -85,13 +81,11 @@ function recurrenceLine(
           ? MONTHLY_WEEK_KEYS[String(schedule.weekNumber) as keyof typeof MONTHLY_WEEK_KEYS]
           : undefined
       if (key) {
-        return interpolate(strings[key], {
+        return t(key, {
           weekday: weekdayName(schedule.weekdayOfMonth!, locale),
         })
       }
-      return schedule.monthDay
-        ? interpolate(strings.recurrence_monthly_date, { day: schedule.monthDay })
-        : ''
+      return schedule.monthDay ? t('recurrence_monthly_date', { day: schedule.monthDay }) : ''
     }
     default:
       return ''
@@ -207,7 +201,7 @@ export function sessionCount(schedule: Schedule | null | undefined): number | nu
  *
  * A one-off renders its full date instead of a recurrence phrase. The session
  * count is *not* appended here — it is a translated, pluralized string, so the
- * caller appends it via `pluralize(strings, 'sessions_count', …)`.
+ * caller appends it via `t('sessions_count', { count })`.
  */
 export function registrationScheduleLine(
   schedule: Schedule | null | undefined,

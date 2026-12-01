@@ -5,7 +5,7 @@ import { MigrateUpArgs, MigrateDownArgs } from '@payloadcms/db-postgres'
  *
  * 20261124_042718_import_created_regions already adds "imports"."created_regions". Every
  * migration from 20261125_152923_atlas_drop_compact_tab to
- * 20261128_010000_atlas_filter_more_area carries a later timestamp off a branch that never
+ * 20261201_180000_compose_region_slugs_nfc carries a later timestamp off a branch that never
  * saw that column, so the newest snapshot on disk described a schema without it. The next
  * migrate:create would have diffed against that and re-emitted the ADD COLUMN, which aborts
  * the boot migration on a database that already ran it (#566).
