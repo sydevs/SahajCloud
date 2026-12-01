@@ -404,14 +404,14 @@ write.
      takes the old key's words in every locale, from that record.
   3. **Restore** a declared key the record holds, so a key swept when a site
      stopped declaring it comes back with its translations when it returns.
-  4. **Add** a declared default where nothing is stored, as before.
-  5. **Reword**, replacing English that still holds the default a previous boot
+  4. **Reword**, replacing English that still holds the default a previous boot
      wrote. The record holds the **declared default last applied**, which is how
      it tells its own value from one an editor typed — that is the whole safety
      property, and the reason a rewording used to need a migration.
+  5. **Add** a declared default where nothing is stored, as before.
 
-  Steps 3 and 4 fill an absent key only, so neither can overwrite an editor.
-  Steps 2 and 5 do replace a value, and both are gated on it being exactly that
+  Steps 3 and 5 fill an absent key only, so neither can overwrite an editor.
+  Steps 2 and 4 do replace a value, and both are gated on it being exactly that
   recorded default. ⚠ **A rename is one-shot**, recorded per key: nothing prunes
   the swept record, so an ungated rename would find words to carry on every boot
   for good — hundreds of statements for work already done, and its one replacing

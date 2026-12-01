@@ -196,12 +196,16 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
  *    different one, swept in another turn of the loop.
  * 3. **Restore** a declared key the archive holds — a key swept when the site
  *    stopped declaring it, and declared again later.
- * 4. **Add** a declared English default where nothing is stored.
- * 5. **Reword**, where the declared default changed and English still holds
+ * 4. **Reword**, where the declared default changed and English still holds
  *    the one a previous boot wrote.
+ * 5. **Add** a declared English default where nothing is stored.
  *
- * Steps 3 and 4 fill only an absent or blank value, so neither can overwrite an
- * editor. Steps 2 and 5 do replace one, and both are gated on it being exactly
+ * Only the first three are ordered against each other. The last two are
+ * disjoint — one replaces a stored value, the other fills an absent key — so
+ * their order is free, and they run in the order above.
+ *
+ * Steps 3 and 5 fill only an absent value, so neither can overwrite an
+ * editor. Steps 2 and 4 do replace one, and both are gated on it being exactly
  * the declared default this function last applied — which is the whole job of
  * the archive's second document. Anything else is somebody's own words: a
  * translator's, or a translation a rename carried across, and neither is this
@@ -363,7 +367,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
         if (declaration.englishDefault === undefined) continue
         const declaredEnglish = declaration.englishDefault
 
-        // 5. Reword, before the addition: the addition cannot reach a key that
+        // 4. Reword, before the addition: the addition cannot reach a key that
         // is already stored, and this is the case where it is. Gated on the
         // stored value this pass already read, so a declaration that has not
         // moved costs no statement at all.
@@ -384,7 +388,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
       }
     }
 
-    // 4. Add every declared English the column still lacks, in one statement per
+    // 5. Add every declared English the column still lacks, in one statement per
     // table — the shape this function has always had. The input comes from
     // `declared` rather than a second walk of the schema, and a column English
     // already holds in full costs no statement.
