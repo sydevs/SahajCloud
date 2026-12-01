@@ -247,6 +247,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
     // 1. Sweep, recording first. Every column finishes before step 2 begins: an
     // old key's column is usually a different one, and the rename below reads
     // what this wrote.
+    const toDrop = new Map<string, Set<string>>()
     for (const [column, keys] of declared) {
       const groups = stored.get(column) ?? []
 
@@ -265,6 +266,18 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
           }
         }
       }
+      toDrop.set(column, undeclared)
+    }
+
+    // ⚠ **The record is durable before the first delete, not after the last.**
+    // It is the only copy of a translator's words once the key is gone, and
+    // `payload.config.ts` catches a throw from this pass — so a failure between
+    // the two would boot clean with the keys dropped and nothing holding them.
+    if (archiveChanged && toDrop.size > 0) {
+      await writeArchive(payload, target.slug, { swept, defaults: recorded, renames: applied })
+    }
+
+    for (const [column, undeclared] of toDrop) {
       for (const columnTarget of targetsFor(column)) {
         for (const key of undeclared) {
           await executor.execute(dropKey(columnTarget, key))

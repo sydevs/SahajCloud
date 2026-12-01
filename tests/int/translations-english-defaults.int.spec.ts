@@ -204,6 +204,51 @@ describe('reconcileEnglishDefaults', () => {
       expect((await blocksGeneral('en')).seconds).toBe('Seconds')
       expect((await blocksGeneral('fr')).seconds).toBe('Secondes')
     })
+
+    // ⚠ The record has to be durable before the first delete, not after the
+    // last statement of the pass. It is the only copy of a translator's words
+    // once the key is gone, `payload.config.ts` catches a throw from here, and
+    // a boot that died in between would come up clean with the words lost.
+    // This fails the pass right after its one read, which is where a dropped
+    // connection would land.
+    it('records the words before anything is deleted', async () => {
+      await resetArchive()
+      await writeBlocksGeneral('en', { hours: 'Hours', learn_more: 'Learn more' })
+      await writeBlocksGeneral('fr', { hours: 'Heures', learn_more: 'En savoir plus' })
+
+      let reads = 0
+      const failing = {
+        ...payload,
+        db: {
+          ...payload.db,
+          drizzle: {
+            execute: (query: unknown) => {
+              reads += 1
+              if (reads === 1) {
+                return (
+                  payload.db as unknown as { drizzle: { execute: (q: unknown) => unknown } }
+                ).drizzle.execute(query)
+              }
+              throw new Error('connection lost')
+            },
+          },
+        },
+      } as unknown as Payload
+
+      await expect(
+        reconcileEnglishDefaults(failing, [target({ hours: { type: 'string' } })]),
+      ).rejects.toThrow('connection lost')
+
+      const archive = await payload.kv.get<{ swept?: Record<string, Record<string, string>> }>(
+        `translations:archive:${SLUG}`,
+      )
+      expect(archive?.swept?.['blocks_general.learn_more']).toEqual({
+        en: 'Learn more',
+        fr: 'En savoir plus',
+      })
+
+      await resetArchive()
+    })
   })
 
   describe('renames', () => {
