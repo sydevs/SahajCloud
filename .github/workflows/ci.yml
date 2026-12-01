@@ -215,10 +215,19 @@ jobs:
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
 
       # --redact keeps a finding's value out of this public Actions log. The
-      # allowlist that keeps the committed defaults quiet is .gitleaks.toml.
+      # allowlist that keeps the committed defaults quiet is .gitleaks.toml,
+      # read from the checkout, so a pull request adding an entry takes effect
+      # in its own run.
+      #
+      # ⚠ An unset SHA has to fail the job. A third trigger added above would
+      # leave both empty, `--log-opts=..` resolves to an empty range, and the
+      # job would then report green having scanned nothing — the silent-skip
+      # shape that hid a dead smoke lane for weeks (#661).
       - name: Scan this change's commits
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: |
+          : "${BASE_SHA:?this event carries no base sha}"
+          : "${HEAD_SHA:?this event carries no head sha}"
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts="$BASE_SHA..$HEAD_SHA"
