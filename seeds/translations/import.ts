@@ -13,9 +13,10 @@
  * `generateExampleData` lost its last caller and went with them.
  *
  * Idempotent — re-running overwrites the seeded locales' values. For the atlas
- * global the two groups holding live production data (`emails` and
- * `event.title`) are never overwritten: no seed file carries them, and English
- * defaults fill only a key that is currently blank.
+ * global the `emails` group holds live production data and is never
+ * overwritten: no seed file carries it, and English defaults fill only a key
+ * that is currently blank. The auto-title templates (`event.auto_title`) are
+ * owned by the widget schema and not touched here.
  *
  * `wm-web-translations` is additionally **published in English** (#707), so
  * the CMS's own answer to "is English published?" matches the copy it holds.
@@ -44,7 +45,6 @@ import * as path from 'path'
 
 import { TRANSLATIONS_TARGETS } from '../../src/globals'
 import appSchema from '../../src/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
-import { EVENT_TITLE_DEFAULTS } from '../../src/lib/eventTitle/compose'
 import { EMAILS_GROUP_DEFAULTS } from '../../src/lib/translations/emailStrings'
 import { withEnglishDefaults } from '../../src/lib/translations/englishDefaults'
 import { BaseImporter, type BaseImportOptions } from '../lib'
@@ -178,13 +178,13 @@ export class TranslationsImporter extends BaseImporter<BaseImportOptions> {
       slug,
       locales: ATLAS_LOCALES,
       dataFile: atlasTranslationsDataFile,
-      // English alone carries the two live groups, and only to fill a key that
+      // English alone carries the live `emails` group, and only to fill a key that
       // is blank today. A translated value already in the CMS always wins, and
       // no other locale sends these groups at all.
       //
       // A read that FAILED is not a read that came back empty. Filling from
       // defaults on a failure would write English over an editor's own copy,
-      // wholesale — so a failed read omits both groups instead, exactly as
+      // wholesale — so a failed read omits the group instead, exactly as
       // every other locale does.
       prepare: async (data, locale) => {
         if (locale !== DEFAULT_LOCALE) return
@@ -194,12 +194,6 @@ export class TranslationsImporter extends BaseImporter<BaseImportOptions> {
 
         const emails = fillBlanks(stored.doc?.emails, EMAILS_GROUP_DEFAULTS)
         if (emails) data.emails = emails
-
-        const storedEvent = asRecord(stored.doc?.event)
-        const title = fillBlanks(storedEvent?.title, EVENT_TITLE_DEFAULTS)
-        if (title) {
-          data.event = { ...(asRecord(data.event) ?? {}), title }
-        }
       },
     })
   }
@@ -230,7 +224,7 @@ export class TranslationsImporter extends BaseImporter<BaseImportOptions> {
       // A global that has never been written reads as empty rather than
       // failing, so this only fires on a real database problem.
       this.addWarning(
-        `Could not read ${slug} (locale=${locale}); leaving its emails and event.title alone: ${
+        `Could not read ${slug} (locale=${locale}); leaving its emails alone: ${
           error instanceof Error ? error.message : String(error)
         }`,
       )

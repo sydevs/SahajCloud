@@ -34,7 +34,8 @@ export async function loadTitleTemplates(req: PayloadRequest): Promise<TitleTemp
         // request, and this runs during writes. See localeIsolatedReq.
         req: localeIsolatedReq(req),
       })
-      const stored = (translations as { event?: { title?: Record<string, unknown> } }).event?.title
+      const stored = (translations as { event?: { auto_title?: Record<string, unknown> } }).event
+        ?.auto_title
       const resolved = { ...EVENT_TITLE_DEFAULTS }
       for (const slot of EVENT_TITLE_SLOTS) {
         const value = (stored as Record<EventTitleSlot, unknown> | undefined)?.[slot]
@@ -43,7 +44,7 @@ export async function loadTitleTemplates(req: PayloadRequest): Promise<TitleTemp
       return resolved
     } catch (error) {
       req.payload.logger.debug({
-        msg: 'Failed to read sy-atlas-translations event.title for quality checks; using defaults',
+        msg: 'Failed to read sy-atlas-translations event.auto_title for quality checks; using defaults',
         error,
       })
       return { ...EVENT_TITLE_DEFAULTS }

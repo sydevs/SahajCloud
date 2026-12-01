@@ -198,7 +198,7 @@ them to `sy-atlas-translations` and `wm-web-translations`, #709 to
 
 ### ⚠ Two Atlas groups hold live production data
 
-`emails` (registrant mail) and `event.title` (the CMS auto-titles) are the
+`emails` (registrant mail) and `event.auto_title` (the CMS auto-titles, declared by the widget schema) are the
 only translations anywhere that an editor has actually written. Everything
 else is seeded copy. So `seeds/translations/import.ts` never sends either
 group for any locale but English, and for English it fills only a key that

@@ -48,7 +48,7 @@ describe('Event title memoization (#542 bulk-import stampede guard)', () => {
       const inflight = hookCalls.map((args) =>
         eventTitleBeforeChange(args as unknown as Parameters<typeof eventTitleBeforeChange>[0]),
       )
-      resolve({ event: { title: { evening: 'Custom Evening at %{place}' } } })
+      resolve({ event: { auto_title: { evening: 'Custom Evening at %{place}' } } })
       const results = await Promise.all(inflight)
 
       // A value cache would call findGlobal 8× — all 8 clear "not cached yet" before
@@ -71,7 +71,7 @@ describe('Event title memoization (#542 bulk-import stampede guard)', () => {
         calls += 1
         return calls === 1
           ? Promise.reject(new Error('network timeout'))
-          : Promise.resolve({ event: { title: { evening: 'Retry Success at %{place}' } } })
+          : Promise.resolve({ event: { auto_title: { evening: 'Retry Success at %{place}' } } })
       })
 
       const { eventTitleBeforeChange } = await import('@/collections/Events/hooks/eventTitle')
@@ -89,8 +89,8 @@ describe('Event title memoization (#542 bulk-import stampede guard)', () => {
     })
 
     it('does not share the cache across requests', async () => {
-      const a = makeReq(async () => ({ event: { title: { evening: 'A at %{place}' } } }))
-      const b = makeReq(async () => ({ event: { title: { evening: 'B at %{place}' } } }))
+      const a = makeReq(async () => ({ event: { auto_title: { evening: 'A at %{place}' } } }))
+      const b = makeReq(async () => ({ event: { auto_title: { evening: 'B at %{place}' } } }))
 
       const { eventTitleBeforeChange } = await import('@/collections/Events/hooks/eventTitle')
 
@@ -118,7 +118,7 @@ describe('Event title memoization (#542 bulk-import stampede guard)', () => {
       // Payload falls back per *field*, not per key, so a translated blob that
       // defines only some slots would otherwise yield undefined for the rest.
       const { req } = makeReq(async () => ({
-        event: { title: { morning: 'Ochtendmeditatie bij %{place}' } },
+        event: { auto_title: { morning: 'Ochtendmeditatie bij %{place}' } },
       }))
 
       const { eventTitleBeforeChange } = await import('@/collections/Events/hooks/eventTitle')
