@@ -21,6 +21,12 @@ type SingularKey<K extends string> = K extends `${string}_${PluralCategory}` ? n
 
 type Values = Record<string, string | number>
 
+/** Two call shapes: a plural base needs a `count`, any other key needs nothing. */
+type Translate<K extends string> = {
+  (key: PluralBase<K>, values: Values & { count: number }): string
+  (key: SingularKey<K>, values?: Values): string
+}
+
 /**
  * A plural family is read by its base key with a `count` — never by one of its
  * forms, and never without a `count`: i18next has no bare `<key>` to fall back
@@ -30,11 +36,6 @@ type Values = Record<string, string | number>
  * is left in place, and a missing key returns the key, so either mistake shows
  * in the output instead of rendering blank.
  */
-type Translate<K extends string> = {
-  (key: PluralBase<K>, values: Values & { count: number }): string
-  (key: SingularKey<K>, values?: Values): string
-}
-
 export function createTranslator<K extends string>(
   strings: Readonly<Record<K, string>>,
   locale?: LocaleCode | null,
