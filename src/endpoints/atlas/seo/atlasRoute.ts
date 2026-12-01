@@ -82,24 +82,24 @@ export type AtlasRouteTarget =
   { kind: 'root' } | { kind: 'region'; slug: string } | { kind: 'event'; id: number }
 
 /**
- * Decode one segment, composing it to NFC and tolerating a malformed `%` escape.
+ * Decode one segment and compose it to NFC, tolerating a malformed `%` escape.
  *
- * NFC because the same letter has two spellings — `ä` as one code point, or `a`
- * plus a combining mark — and a typed or pasted address may carry either. A
- * `slugify` composes every slug it writes (`src/fields/slugify.ts`), so composing
- * the inbound route is enough and the lookup side needs nothing. The widget and We
- * Meditate compose here too, and a parser that did not would refuse an NFD
- * address those two resolve.
- *
- * The `catch` composes as well, so a malformed escape answers the same whichever
- * spelling it arrives in.
+ * A slug keeps its native letters, and `ä` has two spellings — one code point,
+ * or `a` plus a combining mark — so a route and a slug can look identical and
+ * compare unequal. Composing here, after the decode, is what makes the inbound
+ * route comparable: a percent-encoded combining mark is ASCII until it is
+ * decoded. `slugField` composes what it stores, so the lookup side needs
+ * nothing. The widget and We Meditate compose too, and a parser that did not
+ * would refuse an address those two resolve.
  */
 function safeDecode(segment: string): string {
+  let decoded: string
   try {
-    return decodeURIComponent(segment).normalize('NFC')
+    decoded = decodeURIComponent(segment)
   } catch {
-    return segment.normalize('NFC')
+    decoded = segment
   }
+  return decoded.normalize('NFC')
 }
 
 /**
