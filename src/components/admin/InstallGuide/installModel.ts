@@ -72,8 +72,7 @@ export interface InstallModel {
  * the height counts only where the page cannot let the element grow, and only the widget knows
  * whether it could.
  */
-function sizeWarningFor(box: VerifiedEmbed['tooSmall']): string | null {
-  if (!box) return null
+function sizeWarningFor(box: NonNullable<VerifiedEmbed['tooSmall']>): string {
   return (
     `Your atlas is ${box.width}×${box.height} px on the page. The map needs ` +
     `${MIN_EMBED_WIDTH_PX} px of width, and ${MIN_EMBED_HEIGHT_PX} px of height where the page ` +
@@ -172,7 +171,8 @@ export function buildInstallModel(args: {
   const refused = verification?.attempts.some((attempt) => attempt.status === 'failed') ?? false
   // Only off a verification that still counts: a released service keeps its last-good snapshot,
   // and warning about the size of a box nobody confirmed is noise over a lost map.
-  const sizeWarning = live ? sizeWarningFor(verification?.verified?.tooSmall) : null
+  const tooSmall = live ? verification?.verified?.tooSmall : undefined
+  const sizeWarning = tooSmall ? sizeWarningFor(tooSmall) : null
 
   const stage: InstallStage = busy
     ? 'verifying'
@@ -300,11 +300,14 @@ const STAGE_BANNERS: Record<InstallStage, BannerContent> = {
   },
 }
 
+/** The headline for a box too small to browse in, on the tab and on the Check button's banner. */
+const TOO_SMALL_TITLE = 'Live, but too small to use'
+
 /** The `warnings` wordings for the other cause, so every banner's words sit in one place. */
 const SIZE_BANNERS: Record<'size' | 'both', BannerContent> = {
   size: {
     type: 'warning',
-    title: 'Live, but too small to use',
+    title: TOO_SMALL_TITLE,
     text: 'Your atlas is on your site, in a space too small to browse in.',
   },
   both: {
@@ -585,8 +588,8 @@ export function checkOutcome(args: {
           : ''
       return {
         type: 'warning',
-        title: 'Live, but too small to use',
-        text: `The atlas is on your site, in only ${verify.tooSmall.width}×${verify.tooSmall.height} px.${also} Give the element more room, then check again.`,
+        title: TOO_SMALL_TITLE,
+        text: `${sizeWarningFor(verify.tooSmall)}${also}`,
       }
     }
     return problems > 0

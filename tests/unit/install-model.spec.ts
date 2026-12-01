@@ -613,6 +613,19 @@ describe('checkOutcome', () => {
     expect(banner.text).toContain('220×640 px')
     expect(banner.text).toContain('1 search problem')
   })
+
+  // One formatter for the box, so this banner and the tab's own notice cannot describe the same
+  // element in different words — the floors are what a hand-written second sentence left out.
+  it('words the size as the tab does, floors included', () => {
+    const banner = checkOutcome({
+      path: '/classes',
+      reported: true,
+      claim: { status: 'already', message: '' },
+      verify: { ...verified(), tooSmall: { width: 220, height: 640 } },
+    })
+    expect(banner.text).toContain('280 px')
+    expect(banner.text).toContain('360 px')
+  })
 })
 
 describe('buildInstallModel — steps a later confirmation implies', () => {
