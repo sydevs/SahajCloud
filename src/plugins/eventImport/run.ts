@@ -49,6 +49,9 @@ export interface SkippedRow extends ImportRow {
   duplicateOf?: DuplicateOf
 }
 
+/** Why a row was skipped: what a skipped row carries beside the row itself. */
+export type Skip = Omit<SkippedRow, keyof ImportRow>
+
 export interface CreatedRow extends ImportRow {
   eventId: number
 }
@@ -57,14 +60,8 @@ export interface CreatedRow extends ImportRow {
  * Record a row the run could not import. The one way a skip is written, so the
  * page and the summary email read the same shape whichever step refused it.
  */
-export function skipRow(
-  run: ImportRun,
-  row: ImportRow,
-  reasons: string[],
-  extra: Pick<SkippedRow, 'duplicateOf' | 'missingCity'> = {},
-): null {
-  run.skipped.push({ ...row, reasons, ...extra })
-  return null
+export function skipRow(run: ImportRun, row: ImportRow, skip: Skip): void {
+  run.skipped.push({ ...row, ...skip })
 }
 
 export interface ImportRun {
@@ -83,6 +80,4 @@ export interface ImportRun {
   states: Map<string, { id: number; name: string }>
   /** The city regions this run created, in the order it created them. */
   createdRegions: EventImportCreatedRegions
-  /** Each class key a row of this file has claimed, and that row, so a later twin is caught. */
-  claimed: Map<string, number>
 }

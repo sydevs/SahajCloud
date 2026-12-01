@@ -623,6 +623,7 @@ describe('class imports', () => {
         Hubballi: inKarnataka,
         Hampi: inKarnataka,
         Bidar: inKarnataka,
+        Gokarna: inKarnataka,
         Kochi: { stateId: 'state.kl', countryId: 'country.in' },
         Panaji: { stateId: 'state.ga', countryId: 'country.in' },
       }
@@ -737,6 +738,32 @@ describe('class imports', () => {
       await run(created.id)
       expect(await cityHolding('place.hampi')).toMatchObject({ slug: 'hampi-karnataka' })
       expect((await read(created.id)).results?.[0]?.outcome).toBe('created')
+    })
+
+    it('rolls back the city and manager a row opened when its class is refused', async () => {
+      const created = await createImport(
+        [
+          indianLine({
+            title: 'Refused in Gokarna',
+            city: 'Gokarna',
+            contactEmail: 'not-an-email',
+            managerEmail: 'rolled.back@example.org',
+            startTime: nextTime(),
+          }),
+        ],
+        admin,
+        { targetRegion: karnataka },
+      )
+      await run(created.id)
+      const after = await read(created.id)
+      expect(after.results?.[0]?.reasons?.[0]).toMatch(/^contactEmail: /)
+      expect(after.createdRegions).toEqual([])
+      expect(await cityHolding('place.gokarna')).toBeUndefined()
+      const { totalDocs } = await payload.count({
+        collection: 'managers',
+        where: { email: { equals: 'rolled.back@example.org' } },
+      })
+      expect(totalDocs).toBe(0)
     })
 
     it('skips a town whose city is already held outside the target', async () => {
