@@ -8,14 +8,17 @@ import {
   buildInstallModel,
   buildMilestones,
   checkOutcome,
+  INSTALL_CONCERNS,
+  INSTALL_PROBLEMS,
   installBanners,
+  installForRecord,
+  installNeedsAttention,
   installProgress,
   installSettled,
   MILESTONE_STATUS,
-  milestonesForRecord,
   sectionConfirmed,
 } from '../../src/components/admin/InstallGuide/installModel'
-import { TRACK_META, tracksFor } from '../../src/components/admin/InstallGuide/steps'
+import { SIZING_HELP, TRACK_META, tracksFor } from '../../src/components/admin/InstallGuide/steps'
 import { reportedMountsFor } from '../../src/lib/clients/site'
 import { CANONICAL_FAILURE_LIMIT, EMPTY_VERIFICATION } from '../../src/lib/clients/verification'
 
@@ -377,10 +380,36 @@ describe('buildMilestones', () => {
     expect(states(milestones({ reported: false }))).toEqual({
       seen: 'todo',
       confirmed: 'todo',
+      room: 'todo',
       region: 'todo',
       routing: 'todo',
       search: 'todo',
     })
+  })
+
+  // The reviewer's ask: the size has to be visible where the volunteer reads how far the install
+  // got, not only in a banner above it (#1264).
+  it('marks the room row with the measured box when the widget called it too small', () => {
+    const list = milestones({
+      verification: verified({
+        verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } },
+      }),
+    })
+    expect(list.find((m) => m.id === 'room')).toMatchObject({
+      state: 'failed',
+      status: 'Needs fixing',
+      note: '220×640 pixels — too small for the map',
+    })
+  })
+
+  it('finishes the room row for a confirmed install the atlas has room in', () => {
+    expect(milestones({ verification: verified() }).find((m) => m.id === 'room')?.state).toBe(
+      'done',
+    )
+  })
+
+  it('lists the rows in the one concern order both the table and the banners read', () => {
+    expect(milestones({}).map((m) => m.id)).toEqual([...INSTALL_CONCERNS])
   })
 
   it('names where the atlas was found', () => {
@@ -868,10 +897,10 @@ describe('buildInstallModel — an embed too small to browse in', () => {
     ])
 
     it('names what is standing, so the banners read one answer and not the record', () => {
-      expect(build(narrow()).situation).toBe('live-too-small')
-      expect(build(narrow()).problems).toEqual(['too-small'])
-      expect(build(narrow({ seo: failing })).situation).toBe('live-too-small-and-search')
-      expect(build(narrow({ seo: failing })).problems).toEqual(['too-small', 'search'])
+      expect(build(narrow()).situation).toBe('live-no-room')
+      expect(build(narrow()).problems).toEqual(['room'])
+      expect(build(narrow({ seo: failing })).situation).toBe('live-no-room-and-search')
+      expect(build(narrow({ seo: failing })).problems).toEqual(['room', 'search'])
       expect(build(verified({ seo: failing })).situation).toBe('live-search-problems')
       expect(build(verified()).problems).toEqual([])
     })
@@ -891,10 +920,10 @@ describe('buildInstallModel — an embed too small to browse in', () => {
      * small to browse in" and then the numbers reads the news twice. The way out is no longer a
      * banner's control at all — `SIZING_HELP` is a section at the foot of the tab.
      */
-    it('carries the measured box, and no link out of the tab', () => {
+    it('carries the measured box, and leads to the section that says what to do', () => {
       const [banner] = installBanners(build(narrow()))
       expect(banner.text).toContain('220×640 pixels')
-      expect(banner.action).toBeUndefined()
+      expect(banner.anchor).toEqual({ id: 'install-sizing-help', label: SIZING_HELP.title })
     })
 
     // Beside a search problem the headline names both, so the numbers need a notice of their own
@@ -905,9 +934,9 @@ describe('buildInstallModel — an embed too small to browse in', () => {
       expect(headline.text).toContain('too small')
       expect(headline.text).toContain('search engines')
       expect(headline.text).not.toContain('220×640 pixels')
-      expect(headline.action).toBeUndefined()
+      expect(headline.anchor).toBeUndefined()
       expect(notice.text).toContain('220×640 pixels')
-      expect(notice.action).toBeUndefined()
+      expect(notice.anchor?.id).toBe('install-sizing-help')
     })
 
     it('keeps the search wording, in one banner, for a search problem on its own', () => {
@@ -919,12 +948,52 @@ describe('buildInstallModel — an embed too small to browse in', () => {
   })
 })
 
-describe('milestonesForRecord — progress off the stored record', () => {
+/**
+ * The two lists the reviewer asked to link: the progress table's order and the banners' order are
+ * one list, so the banner always leads with the highest row of the table (#1264).
+ */
+describe('INSTALL_PROBLEMS — the banner order is the progress order', () => {
+  it('names only concerns, in the order the progress table lists them', () => {
+    const ranks = INSTALL_PROBLEMS.map((problem) => INSTALL_CONCERNS.indexOf(problem))
+    expect(ranks).not.toContain(-1)
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b))
+  })
+})
+
+describe('installNeedsAttention — what a surface outside the tab raises', () => {
+  const build = (verification: CanonicalVerification | null) =>
+    buildInstallModel({
+      atlasUrl: '/free-classes',
+      track: TRACK,
+      embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
+      verification,
+    })
+
+  it('says nothing about an install that is live with nothing standing', () => {
+    expect(installNeedsAttention(build(verified()))).toBe(false)
+  })
+
+  it('raises an install that has not begun, and one with a problem standing', () => {
+    expect(installNeedsAttention(build(null))).toBe(true)
+    expect(
+      installNeedsAttention(
+        build(verified({ verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } } })),
+      ),
+    ).toBe(true)
+    expect(
+      installNeedsAttention(
+        build(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) })),
+      ),
+    ).toBe(true)
+  })
+})
+
+describe('installForRecord — what the stored record alone says', () => {
   const site = { domain: 'sahajayoga.ca', page: '/free-classes', track: 'custom' as const }
   const reported = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
 
   it('counts nothing done for a service with no page yet', () => {
-    const list = milestonesForRecord({
+    const { milestones: list } = installForRecord({
       site: null,
       embedMetadata: null,
       verification: null,
@@ -937,7 +1006,7 @@ describe('milestonesForRecord — progress off the stored record', () => {
   })
 
   it('is complete when every row it can reach is done', () => {
-    const list = milestonesForRecord({
+    const { milestones: list } = installForRecord({
       site,
       embedMetadata: reported,
       verification: verified({
@@ -951,8 +1020,25 @@ describe('milestonesForRecord — progress off the stored record', () => {
     expect(done).toBe(total)
   })
 
+  // One model behind both halves, so a banner on the edit form and the count beside it cannot
+  // disagree about the same row.
+  it('answers the banners and the progress table off one model', () => {
+    const { model, milestones } = installForRecord({
+      site,
+      embedMetadata: reported,
+      verification: verified({
+        verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } },
+      }),
+      owned: true,
+      regionName: 'Ontario',
+    })
+    expect(model.situation).toBe('live-no-room')
+    expect(milestones.find((m) => m.id === 'room')?.state).toBe('failed')
+    expect(installBanners(model)[0].title).toContain('too small')
+  })
+
   it('reads a reported page on another domain as not this site', () => {
-    const list = milestonesForRecord({
+    const { milestones: list } = installForRecord({
       site,
       embedMetadata: mount('https://elsewhere.example/free-classes', '2026-10-01T00:00:00.000Z'),
       verification: null,

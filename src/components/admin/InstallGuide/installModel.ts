@@ -1,7 +1,7 @@
 import type { Step, StepId, Track, TrackMeta } from './steps'
 
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
-import type { InfoBannerAction, InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
+import type { InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { ReportedMount } from '@/lib/clients/site'
 import {
@@ -19,7 +19,7 @@ import type {
 import { isAtFailureLimit } from '@/lib/clients/verification'
 import type { Client } from '@/payload-types'
 
-import { PLATFORM_LABELS, stepForCheck, TRACK_META } from './steps'
+import { PLATFORM_LABELS, SIZING_HELP, stepForCheck, TRACK_META } from './steps'
 
 /**
  * What the Install tab is showing, derived from the service's own record.
@@ -189,10 +189,11 @@ export function buildInstallModel(args: {
   // Only off a verification that still counts: a released service keeps its last-good snapshot,
   // and warning about the size of a box nobody confirmed is noise over a lost map.
   const tooSmall = live ? verification?.verified?.tooSmall : undefined
-  const problems: InstallProblem[] = [
-    ...(tooSmall ? (['too-small'] as const) : []),
-    ...(failures.length > 0 ? (['search'] as const) : []),
-  ]
+  const standing: Record<InstallProblem, boolean> = {
+    room: Boolean(tooSmall),
+    search: failures.length > 0,
+  }
+  const problems = INSTALL_PROBLEMS.filter((problem) => standing[problem])
 
   const situation: InstallSituation = busy
     ? 'verifying'
@@ -283,23 +284,53 @@ function inferEarlierSteps(stepStatus: Partial<Record<StepId, StepStatus>>, step
   }
 }
 
-/** A banner the tab shows: its colour, its title, and one or two sentences. */
+/**
+ * A banner about an install: its colour, its title, and one or two sentences.
+ *
+ * ⚠ **`anchor` and `linkLive` are what the banner points at, never how a surface draws it.**
+ * The Install tab and the edit form both show these banners, and the section an anchor names is
+ * on the tab — so a href is the surface's own composition and `InstallBanners` owns it. A table
+ * that spelled one would be right in one place and broken in the other.
+ */
 export interface BannerContent {
   type: InfoBannerType
   title: string
   text: string
-  /** The banner's one control, where its words leave the volunteer somewhere to go. */
-  action?: InfoBannerAction
+  /** The section of the Install tab this banner's words lead to, and the words of the link. */
+  anchor?: { id: string; label: string }
+  /** Set where the headline names the verified page, which only a surface holding it can link. */
+  linkLive?: true
 }
 
 /**
- * What is standing between a confirmed install and one that works for everybody.
+ * Every concern an install has, in the one order the tab uses.
  *
- * Ordered as the banners name them: a box nobody can browse in is news about visitors, a failing
- * check is news about Google. Two problems, so four live answers — {@link InstallSituation} is
- * that product, named.
+ * {@link buildMilestones} lists the progress table in it, and {@link INSTALL_PROBLEMS} names the
+ * banners in it, so a volunteer meets the same thing first wherever they look. A room nobody can
+ * browse in is news about visitors; a failing check is news about Google.
  */
-export type InstallProblem = 'too-small' | 'search'
+export const INSTALL_CONCERNS = [
+  'seen',
+  'confirmed',
+  'room',
+  'region',
+  'routing',
+  'search',
+] as const
+
+export type InstallConcern = (typeof INSTALL_CONCERNS)[number]
+
+/**
+ * What is standing between a confirmed install and one that works for everybody: the concerns a
+ * live install can still be failing, so the ones a banner names. Two problems, so four live
+ * answers — {@link InstallSituation} is that product, named.
+ *
+ * ⚠ **In {@link INSTALL_CONCERNS} order, which is what makes the lead banner the highest row of
+ * the progress table.** `install-model.spec.ts` fails the day the two disagree.
+ */
+export const INSTALL_PROBLEMS = ['room', 'search'] as const satisfies readonly InstallConcern[]
+
+export type InstallProblem = (typeof INSTALL_PROBLEMS)[number]
 
 /**
  * The one name for what the tab is showing. Every banner is a row in {@link SITUATION_BANNERS},
@@ -317,9 +348,9 @@ export type InstallSituation =
   | 'failed'
   | 'live'
   | 'live-unlisted'
-  | 'live-too-small'
+  | 'live-no-room'
   | 'live-search-problems'
-  | 'live-too-small-and-search'
+  | 'live-no-room-and-search'
 
 /** Which rung of the ladder each situation sits on. */
 const STAGE_OF: Record<InstallSituation, InstallStage> = {
@@ -329,9 +360,9 @@ const STAGE_OF: Record<InstallSituation, InstallStage> = {
   failed: 'failed',
   live: 'verified',
   'live-unlisted': 'verified',
-  'live-too-small': 'warnings',
+  'live-no-room': 'warnings',
   'live-search-problems': 'warnings',
-  'live-too-small-and-search': 'warnings',
+  'live-no-room-and-search': 'warnings',
 }
 
 /**
@@ -340,17 +371,23 @@ const STAGE_OF: Record<InstallSituation, InstallStage> = {
  * `live-unlisted` is the same news as `live` for a track whose search checks say nothing, so it
  * cannot carry a search problem — `buildInstallModel` reads no results for such a track.
  */
-function liveSituation(problems: InstallProblem[], searchListings: boolean): InstallSituation {
-  const tooSmall = problems.includes('too-small')
+function liveSituation(
+  problems: readonly InstallProblem[],
+  searchListings: boolean,
+): InstallSituation {
+  const room = problems.includes('room')
   const search = problems.includes('search')
-  if (tooSmall && search) return 'live-too-small-and-search'
-  if (tooSmall) return 'live-too-small'
+  if (room && search) return 'live-no-room-and-search'
+  if (room) return 'live-no-room'
   if (search) return 'live-search-problems'
   return searchListings ? 'live' : 'live-unlisted'
 }
 
 /** The headline for a box too small to browse in, on the tab and on the Check button's banner. */
-export const TOO_SMALL_TITLE = 'Live, but too small to use'
+export const NO_ROOM_TITLE = 'Live, but too small to use'
+
+/** Every banner about the box leads to the one section that says what to do, by its own name. */
+const SIZING_LINK = { id: SIZING_HELP.anchor, label: SIZING_HELP.title }
 
 /**
  * What the tab says, one row per situation — the whole vocabulary, with nothing patched after it.
@@ -360,11 +397,13 @@ export const TOO_SMALL_TITLE = 'Live, but too small to use'
  * show is this table's answer and never a condition in the view.
  */
 const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => BannerContent[]> = {
+  // No positional words in any row: the edit form shows these banners too, where "below" names
+  // nothing. What to go and do is the surface's own control.
   waiting: () => [
     {
       type: 'default',
       title: 'Not installed yet',
-      text: 'Follow the steps below. This page notices by itself when the atlas appears on your site.',
+      text: 'Follow the install steps. We notice by ourselves as soon as the atlas appears on your site.',
     },
   ],
   seen: () => [{ type: 'default', title: 'Atlas found on your site', text: 'Confirming it now.' }],
@@ -383,6 +422,7 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
       type: 'success',
       title: 'Your atlas is live',
       text: 'Visitors can use it, and search engines can read your class pages.',
+      linkLive: true,
     },
   ],
   'live-unlisted': () => [
@@ -390,6 +430,7 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
       type: 'success',
       title: 'Your atlas is live',
       text: 'Visitors can find classes on your site.',
+      linkLive: true,
     },
   ],
   'live-search-problems': () => [
@@ -401,16 +442,21 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
   ],
   // Alone, the size is one piece of news, so the headline is the notice: a summary above it would
   // say the same thing twice on one screen.
-  'live-too-small': ({ sizeWarning }) => [
-    { type: 'warning', title: TOO_SMALL_TITLE, text: sizeWarning },
+  'live-no-room': ({ sizeWarning }) => [
+    { type: 'warning', title: NO_ROOM_TITLE, text: sizeWarning, anchor: SIZING_LINK },
   ],
-  'live-too-small-and-search': ({ sizeWarning }) => [
+  'live-no-room-and-search': ({ sizeWarning }) => [
     {
       type: 'warning',
       title: 'Live, with problems to fix',
       text: 'Your atlas is too small for visitors to browse, and search engines cannot read part of it.',
     },
-    { type: 'warning', title: 'The atlas needs more room', text: sizeWarning },
+    {
+      type: 'warning',
+      title: 'The atlas needs more room',
+      text: sizeWarning,
+      anchor: SIZING_LINK,
+    },
   ],
 }
 
@@ -429,7 +475,8 @@ export function installBanners(model: InstallModel): BannerContent[] {
 export type MilestoneState = 'done' | 'failed' | 'todo' | 'na'
 
 export interface Milestone {
-  id: 'seen' | 'confirmed' | 'region' | 'routing' | 'search'
+  /** One of {@link INSTALL_CONCERNS}, and the rows are in that order. */
+  id: InstallConcern
   label: string
   state: MilestoneState
   /**
@@ -460,7 +507,8 @@ export const MILESTONE_STATUS: Record<MilestoneState, string> = {
  * ⚠ **A row the track can never finish is `na`**: shown, and out of the count.
  * An iframe has neither class addresses nor search listings; a Squarespace page
  * has addresses, as `?atlas=` links, but no listings (`TrackMeta.classAddresses`,
- * `TrackMeta.searchListings`).
+ * `TrackMeta.searchListings`). Every track needs room for the map, so that row is
+ * never `na`.
  *
  * **Class addresses are done in either shape.** A `?atlas=` link is an address a
  * visitor can share and land on; serving `/classes/ca/ontario` as well is what
@@ -514,6 +562,20 @@ export function buildMilestones(args: {
           ...(model.stage === 'verifying' ? { status: 'Checking…' } : {}),
         }
 
+  // The element's own box, which only a confirmed install has an answer about. An absent box on a
+  // live install is room — the same reading `problems` takes, so the row and the banner agree.
+  const box = verification?.verified?.tooSmall
+  const room: Milestone = model.problems.includes('room')
+    ? row(
+        'room',
+        'Enough room',
+        'failed',
+        box ? `${box.width}×${box.height} pixels — too small for the map` : undefined,
+      )
+    : ['verified', 'warnings'].includes(model.stage)
+      ? row('room', 'Enough room', 'done', `The map has room where you put it on ${site}`)
+      : row('room', 'Enough room', 'todo')
+
   const probe = verification?.routingProbe?.verdict
   return [
     first
@@ -525,6 +587,7 @@ export function buildMilestones(args: {
         )
       : row('seen', 'Atlas detected', 'todo'),
     confirmed,
+    room,
     owned
       ? row(
           'region',
@@ -578,26 +641,32 @@ export function buildMilestones(args: {
   ]
 }
 
-/**
- * The same milestones from a service's stored record alone, with no tab open.
- *
- * For the two surfaces that show how far an install has got without being the
- * Install tab — the edit form's banner and the Atlas tab's summary — so
- * all three count the same milestones the same way. Everything the tab adds on
- * top (an address still being typed, a check in flight) is this visit's, and
- * not here.
- */
-export function milestonesForRecord(args: {
+/** What the record alone says, for a surface that is not the tab. */
+interface RecordArgs {
   site: Client['site'] | null | undefined
   embedMetadata: EmbedMetadata | null | undefined
   verification: CanonicalVerification | null | undefined
   owned: boolean
   /** `null` for a worldwide map. */
   regionName: string | null
-}): Milestone[] {
+}
+
+/**
+ * What a service's stored record says about its install, with no tab open — one derivation for
+ * the surfaces outside the Install tab: the edit form's banners and the Atlas tab's summary.
+ *
+ * Both halves together, so a banner there and a progress count there cannot be read off
+ * different models of the same row.
+ *
+ * ⚠ **No steps to mark, so no track** — the situation reads the reports, the stored box and,
+ * only on a track with search listings, the failures. Everything the tab adds on top (an address
+ * still being typed, a check in flight) is this visit's, and not here.
+ */
+export function installForRecord(args: RecordArgs): {
+  model: InstallModel
+  milestones: Milestone[]
+} {
   const { site, embedMetadata, verification, owned, regionName } = args
-  // No steps to mark: the milestones read the reports, the stage and — only on
-  // a track with search listings — the failures, none of which needs the track.
   const model = buildInstallModel({
     embedMetadata,
     verification,
@@ -605,14 +674,17 @@ export function milestonesForRecord(args: {
     track: null,
     host: site?.domain,
   })
-  return buildMilestones({
+  return {
     model,
-    verification,
-    owned,
-    track: site?.track ? TRACK_META[site.track] : null,
-    regionName,
-    host: site?.domain,
-  })
+    milestones: buildMilestones({
+      model,
+      verification,
+      owned,
+      track: site?.track ? TRACK_META[site.track] : null,
+      regionName,
+      host: site?.domain,
+    }),
+  }
 }
 
 /** How many of the milestones a site can reach are done. A `na` row is in neither count. */
@@ -675,8 +747,9 @@ export function checkOutcome(args: {
           : ''
       return {
         type: 'warning',
-        title: TOO_SMALL_TITLE,
+        title: NO_ROOM_TITLE,
         text: `${sizeWarningFor(verify.tooSmall)}${also}`,
+        anchor: SIZING_LINK,
       }
     }
     return problems > 0
@@ -718,6 +791,17 @@ export function checkOutcome(args: {
 export function installSettled(model: InstallModel): boolean {
   const live = model.stage === 'verified' || model.stage === 'warnings'
   return live && !model.problems.includes('search')
+}
+
+/**
+ * Whether anything about this install is worth raising where the volunteer did not come to look.
+ *
+ * Everything but a live install with nothing standing — so a surface outside the Install tab
+ * shows the same banners the tab does, and shows none once there is nothing to say. `verifying`
+ * cannot reach such a surface: the busy flag is one visit's.
+ */
+export function installNeedsAttention(model: InstallModel): boolean {
+  return model.situation !== 'live' && model.situation !== 'live-unlisted'
 }
 
 /**

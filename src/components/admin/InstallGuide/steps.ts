@@ -89,7 +89,9 @@ export const WORDPRESS_DEFAULT_PATH = '/find-a-class'
  * this replaced is written for whoever writes the CSS, and the one volunteer per site is not
  * them. The numbers stay in the banner, which has measured them.
  */
-export const SIZING_HELP: { intro: string; steps: string[]; title: string } = {
+export const SIZING_HELP: { anchor: string; intro: string; steps: string[]; title: string } = {
+  /** The id of the section on the Install tab, so a banner about the box can lead to it. */
+  anchor: 'install-sizing-help',
   title: 'Give the atlas more room',
   intro:
     'Visitors see a heading and an **Expand map** button because the space the atlas sits in is too small for the map. Any one of these usually explains it.',

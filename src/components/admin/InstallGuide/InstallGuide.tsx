@@ -32,6 +32,7 @@ import { ownedHost, primaryPageUrl, reportedMountsFor } from '@/lib/clients/site
 import type { CanonicalVerification } from '@/lib/clients/verification'
 import type { Client } from '@/payload-types'
 
+import { InstallBanners } from './InstallBanners'
 import styles from './InstallGuide.module.css'
 import {
   alreadyVerified,
@@ -469,32 +470,9 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   return (
     <div className={styles.layout}>
       <div className={styles.main}>
-        <div className={styles.banners}>
-          {/* How many banners, and which words, is `installBanners`' answer — the view adds only
-              the live page's link, which is a node no table can carry. */}
-          {banners.map((banner) => (
-            <InfoBanner
-              action={banner.action}
-              key={banner.title}
-              title={
-                // Live means verified, so the verified page is the one to link.
-                model.stage === 'verified' && livePage ? (
-                  <>
-                    Your atlas is live at{' '}
-                    <a href={livePage} rel="noreferrer" target="_blank">
-                      {livePage.replace(/^https:\/\//, '')}
-                    </a>
-                  </>
-                ) : (
-                  banner.title
-                )
-              }
-              type={banner.type}
-            >
-              {banner.text}
-            </InfoBanner>
-          ))}
-          {apiKey === null ? (
+        <InstallBanners banners={banners} liveUrl={livePage} />
+        {apiKey === null ? (
+          <div className={styles.banners}>
             <InfoBanner
               action={{ href: editUrl, label: 'Generate one on the Edit tab' }}
               title="No API key yet"
@@ -502,8 +480,8 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
             >
               Every value below needs one.
             </InfoBanner>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
 
         <section className={styles.section}>
           <h3 className={styles.heading}>
@@ -676,8 +654,8 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
 
         {/* Last, and only while the widget reported a box too small to browse in: it is a
             problem to fix rather than a step in the install, so it carries no number. */}
-        {model.problems.includes('too-small') ? (
-          <section className={styles.section}>
+        {model.problems.includes('room') ? (
+          <section className={styles.section} id={SIZING_HELP.anchor}>
             <h3 className={styles.heading}>{SIZING_HELP.title}</h3>
             <p className={styles.intro}>
               <Inline text={SIZING_HELP.intro} />
@@ -806,9 +784,7 @@ function CheckButton({ busy, onClick }: { busy: boolean; onClick: () => void }) 
 function ResultBanner({ banner }: { banner: BannerContent }) {
   return (
     <div className={styles.result} role="status">
-      <InfoBanner title={banner.title} type={banner.type}>
-        {banner.text}
-      </InfoBanner>
+      <InstallBanners banners={[banner]} />
     </div>
   )
 }
