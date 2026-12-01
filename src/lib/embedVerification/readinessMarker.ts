@@ -45,9 +45,6 @@ export interface ReadinessMarker {
   /**
    * The element's box, in whole pixels, while it is too small for the inline atlas to browse in;
    * `null` while it fits, and **absent** until the widget has measured it.
-   *
-   * Three answers rather than two, which is what {@link READY_FIT_SELECTOR} exists for: a
-   * measurement that has not happened is not an embed that fits.
    */
   tooSmall?: { width: number; height: number } | null
 }

@@ -62,8 +62,7 @@ export function resultFromRender(mountKey: string, render: RenderResult): Verifi
       // `embedMetadata`.
       widgetVersion: marker.v,
       at: new Date().toISOString(),
-      // Only a box the widget called too small. An embed that fits stores nothing, so the key's
-      // presence is the whole verdict and no reader has to weigh the floors a second time.
+      // Only a box the widget refused, so the key's presence is the whole verdict (`Clients.ts`).
       ...(marker.tooSmall && { tooSmall: marker.tooSmall }),
     },
   }
