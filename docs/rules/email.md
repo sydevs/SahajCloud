@@ -184,7 +184,7 @@ Registrant-facing chrome is resolved **server-side** by `resolveEmailStrings()` 
 
 `PLURAL_CATEGORIES` now lives in `src/lib/translations/pluralCategories.ts`, re-exported from `@/fields/translationsField` for existing importers.
 
-**A template reads its strings through `createTranslator(strings, locale)`** (`src/lib/translations/translator.ts`): i18next, with the `%{name}` delimiters SahajAtlasWeb and WeMeditateWeb configure too, so a string renders alike in an email and on either site.
+**A template reads its strings through `createTranslator(strings, locale)`** (`src/lib/translations/translator.ts`): i18next, with the `%{name}` delimiters SahajAtlasWeb and WeMeditateWeb configure too, so a string renders alike in an email and on either site. **Bind it to a `t` first** — never `createTranslator(strings)(key, values)` at the use site.
 
 **A plural is read by its base key with a `count`.** A quantity-dependent string is a family of keys suffixed with CLDR categories (`sessions_count_one` / `_few` / `_many` / `_other`), selected at render time:
 
