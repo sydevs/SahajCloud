@@ -11,7 +11,7 @@
  * here, so a page field added to either configuration places its pages with no
  * change in this file. `docs/rules/access.md` carries the rule.
  */
-import type { FlattenedField, GlobalSlug, PayloadRequest, Where } from 'payload'
+import type { FlattenedField, GlobalSlug, PayloadRequest } from 'payload'
 
 import { valueIsValueWithRelation } from 'payload/shared'
 
@@ -127,30 +127,6 @@ export function pagePlacement(
   if (id != null && pages.ids.has(id)) return { by: 'name' }
   const tag = (page.tags ?? []).find((value) => pages.tags.includes(value))
   return tag ? { by: 'tag', tag } : null
-}
-
-/**
- * The same membership as a `Where`, for a read clause: a page any of these
- * services names, or one carrying a tag any of them lists. Taken together, so
- * a caller reading two services sends one id list and one tag list rather than
- * a clause each.
- *
- * ⚠ **Services placing nothing match nothing**, never everything — the
- * direction a missing configuration must fail, since the point of the clause
- * is that a page the website was not given never reaches it. `id` always
- * exists, so `exists: false` is the empty set without an empty `in` list,
- * whose SQL varies by adapter.
- */
-export function servicePagesWhere(services: readonly ServicePages[]): Where {
-  const ids = new Set(services.flatMap((pages) => [...pages.ids]))
-  const tags = new Set(services.flatMap((pages) => pages.tags))
-
-  const clauses: Where[] = []
-  if (ids.size) clauses.push({ id: { in: [...ids] } })
-  if (tags.size) clauses.push({ tags: { in: [...tags] } })
-
-  if (!clauses.length) return { id: { exists: false } }
-  return clauses.length === 1 ? clauses[0] : { or: clauses }
 }
 
 function namesPages(relationTo: string | string[]): boolean {

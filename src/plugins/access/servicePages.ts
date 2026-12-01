@@ -9,7 +9,7 @@
  */
 import type { PayloadRequest, Where } from 'payload'
 
-import { loadServicePages, servicePagesWhere, type PageService } from '@/lib/pageServices'
+import { loadServicePages, type PageService, type ServicePages } from '@/lib/pageServices'
 import type { ProjectSlug } from '@/payload-types'
 
 import { getProjectsFromRoles } from './config'
@@ -50,9 +50,31 @@ export async function servicePagesClause(
   )
   if (!services.size) return null
 
-  // One clause over every service the caller reads, so a key in two of them
-  // sends one id list and one tag list rather than a clause each.
   return servicePagesWhere(
     await Promise.all([...services].map((service) => loadServicePages(req, service))),
   )
+}
+
+/**
+ * That membership as a `Where`: a page any of these services names, or one
+ * carrying a tag any of them lists. Taken together, so a key reading two
+ * services sends one id list and one tag list rather than a clause each — the
+ * two forms match the same pages, and this one sends half the predicates.
+ *
+ * ⚠ **Services placing nothing match nothing**, never everything — the
+ * direction a missing configuration must fail, since the point of the clause
+ * is that a page the website was not given never reaches it. `id` always
+ * exists, so `exists: false` is the empty set without an empty `in` list,
+ * whose SQL varies by adapter.
+ */
+export function servicePagesWhere(services: readonly ServicePages[]): Where {
+  const ids = new Set(services.flatMap((pages) => [...pages.ids]))
+  const tags = new Set(services.flatMap((pages) => pages.tags))
+
+  const clauses: Where[] = []
+  if (ids.size) clauses.push({ id: { in: [...ids] } })
+  if (tags.size) clauses.push({ tags: { in: [...tags] } })
+
+  if (!clauses.length) return { id: { exists: false } }
+  return clauses.length === 1 ? clauses[0] : { or: clauses }
 }

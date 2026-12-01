@@ -2,12 +2,17 @@ import type { PayloadRequest } from 'payload'
 
 import { describe, expect, it, vi } from 'vitest'
 
+import type { ServicePages } from '@/lib/pageServices'
 import { getProjectCollections, getProjectSlugs } from '@/plugins/access/config/projects'
-import { PAGE_SERVICES_BY_PROJECT, servicePagesClause } from '@/plugins/access/servicePages'
+import {
+  PAGE_SERVICES_BY_PROJECT,
+  servicePagesClause,
+  servicePagesWhere,
+} from '@/plugins/access/servicePages'
 
 /**
  * A request whose two configurations each place one tag: the website
- * `wisdom`, the app `technique`. `servicePagesWhere` itself is
+ * `wisdom`, the app `technique`. Which configuration places a page is
  * `tests/unit/page-services.spec.ts`'s.
  */
 function clientReq(roles: string[]): PayloadRequest {
@@ -54,5 +59,34 @@ describe('servicePagesClause', () => {
   it('names every project whose clients read pages', () => {
     const readsPages = getProjectSlugs().filter((p) => getProjectCollections(p).includes('pages'))
     expect(readsPages.sort()).toEqual(Object.keys(PAGE_SERVICES_BY_PROJECT).sort())
+  })
+})
+
+/** A service's placed set, stated rather than walked out of a configuration. */
+const places = (ids: number[], tags: string[]): ServicePages => ({ ids: new Set(ids), tags })
+
+describe('servicePagesWhere', () => {
+  it('ORs the named ids with the listed tags', () => {
+    expect(servicePagesWhere([places([2, 3], ['wisdom'])])).toEqual({
+      or: [{ id: { in: [2, 3] } }, { tags: { in: ['wisdom'] } }],
+    })
+  })
+
+  it('keeps a single clause bare', () => {
+    expect(servicePagesWhere([places([], ['wisdom'])])).toEqual({ tags: { in: ['wisdom'] } })
+  })
+
+  // Two services are one id list and one tag list, not a clause each: the two
+  // forms match the same pages, and this one sends half the predicates.
+  it('unions several services into one pair of lists', () => {
+    expect(servicePagesWhere([places([1], ['wisdom']), places([1, 9], ['technique'])])).toEqual({
+      or: [{ id: { in: [1, 9] } }, { tags: { in: ['wisdom', 'technique'] } }],
+    })
+  })
+
+  // The fail-closed direction: an unconfigured website reads no page, rather
+  // than every page.
+  it('matches nothing for an unconfigured service', () => {
+    expect(servicePagesWhere([places([], [])])).toEqual({ id: { exists: false } })
   })
 })

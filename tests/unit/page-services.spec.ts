@@ -7,7 +7,6 @@ import {
   PAGE_SERVICE_GLOBALS,
   pagePlacement,
   servicePagesFromConfig,
-  servicePagesWhere,
   type ServicePages,
 } from '@/lib/pageServices'
 import { GLOBAL_DEPENDENT_TAGS } from '@/plugins/cache/policy'
@@ -97,38 +96,6 @@ describe('pagePlacement', () => {
 
   it('answers null where nothing places the page', () => {
     expect(pagePlacement({ id: 7, tags: ['technique'] }, pages)).toBeNull()
-  })
-})
-
-describe('servicePagesWhere', () => {
-  it('ORs the named ids with the listed tags', () => {
-    const pages = servicePagesFromConfig(FIELDS, { classPages: [2, 3], pageTags: ['wisdom'] })
-    expect(servicePagesWhere([pages])).toEqual({
-      or: [{ id: { in: [2, 3] } }, { tags: { in: ['wisdom'] } }],
-    })
-  })
-
-  it('keeps a single clause bare', () => {
-    const pages = servicePagesFromConfig(FIELDS, { pageTags: ['wisdom'] })
-    expect(servicePagesWhere([pages])).toEqual({ tags: { in: ['wisdom'] } })
-  })
-
-  // Two services are one id list and one tag list, not a clause each: the two
-  // forms match the same pages, and this one sends half the predicates.
-  it('unions several services into one pair of lists', () => {
-    const web = servicePagesFromConfig(FIELDS, { homePage: 1, pageTags: ['wisdom'] })
-    const app = servicePagesFromConfig(FIELDS, { classPages: [1, 9], pageTags: ['technique'] })
-    expect(servicePagesWhere([web, app])).toEqual({
-      or: [{ id: { in: [1, 9] } }, { tags: { in: ['wisdom', 'technique'] } }],
-    })
-  })
-
-  // The fail-closed direction: an unconfigured website reads no page, rather
-  // than every page.
-  it('matches nothing for an unconfigured service', () => {
-    expect(servicePagesWhere([servicePagesFromConfig(FIELDS, {})])).toEqual({
-      id: { exists: false },
-    })
   })
 })
 
