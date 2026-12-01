@@ -9,13 +9,26 @@
  * nesting rules change.
  */
 
-import { pluralStorageKeys } from './pluralCategories'
+import { pluralStorageKeys, type PluralCategory } from './pluralCategories'
+
+/**
+ * A plural key's declared English: one value per CLDR category.
+ *
+ * English needs only `one` and `other`. A category the declaration omits is
+ * left absent rather than guessed at — `pluralize()` resolves `few` and `many`
+ * to `other` at render.
+ */
+export type PluralDefault = Partial<Record<PluralCategory, string>>
 
 export type LeafProp = {
   type: 'string' | 'richText'
   plural?: boolean
-  /** The key's English copy, declared beside it. See {@link LeafLookup.englishDefault}. */
-  default?: string
+  /**
+   * The key's English copy, declared beside it. See
+   * {@link LeafLookup.englishDefault}. A `plural` key declares a
+   * {@link PluralDefault} instead of a string.
+   */
+  default?: string | PluralDefault
 }
 
 export type SchemaNode = {
@@ -43,9 +56,9 @@ export interface LeafLookup {
    * The English copy the schema declares for this key, where it declares one.
    *
    * A declared default is what reaches a database without a per-key migration
-   * (`src/lib/translations/englishDefaults.ts`). Only a plain `string` key may
-   * carry one: a plural key's English is a family, not a value, so a `default`
-   * beside `plural` is refused rather than guessed at.
+   * (`src/lib/translations/englishDefaults.ts`). A plural key declares one
+   * value per CLDR category, so each expanded storage key carries its own —
+   * and a category the declaration omits carries none.
    */
   englishDefault?: string
 }
@@ -64,6 +77,13 @@ export function isObjectNode(node: LeafProp | SchemaNode): node is SchemaNode {
   return node.type === 'object'
 }
 
+/** A plural key's per-category declaration, or null for anything else. */
+export function pluralDefault(prop: LeafProp): PluralDefault | null {
+  if (prop.plural !== true) return null
+  const declared = prop.default
+  return declared !== undefined && typeof declared !== 'string' ? declared : null
+}
+
 function stringLookups(
   groupField: string | null,
   fieldName: string,
@@ -71,14 +91,32 @@ function stringLookups(
   prop: LeafProp,
   expandPlurals: boolean,
 ): LeafLookup[] {
-  const keys = expandPlurals && prop.plural === true ? pluralStorageKeys(key) : [key]
-  const englishDefault = prop.plural === true ? undefined : prop.default
-  return keys.map((innerKey) => ({
-    groupField,
-    fieldName,
-    innerKey,
-    ...(typeof englishDefault === 'string' ? { englishDefault } : {}),
-  }))
+  if (prop.plural === true) {
+    const declared = pluralDefault(prop)
+    // Unexpanded, the family collapses to the declared name, which names no
+    // single category and so carries no value.
+    const keys = expandPlurals ? pluralStorageKeys(key) : [key]
+    return keys.map((innerKey) => {
+      const category = expandPlurals ? innerKey.slice(key.length + 1) : ''
+      const englishDefault = declared?.[category as PluralCategory]
+      return {
+        groupField,
+        fieldName,
+        innerKey,
+        ...(typeof englishDefault === 'string' ? { englishDefault } : {}),
+      }
+    })
+  }
+
+  const englishDefault = typeof prop.default === 'string' ? prop.default : undefined
+  return [
+    {
+      groupField,
+      fieldName,
+      innerKey: key,
+      ...(englishDefault !== undefined ? { englishDefault } : {}),
+    },
+  ]
 }
 
 export function collectLeafLookups(

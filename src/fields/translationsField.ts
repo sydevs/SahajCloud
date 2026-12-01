@@ -13,6 +13,7 @@ import { json as validateJson, toWords } from 'payload/shared'
 
 import { basicRichTextEditor } from '@/lib/richEditor'
 import { pluralStorageKeys } from '@/lib/translations/pluralCategories'
+import type { PluralDefault } from '@/lib/translations/schemaWalker'
 
 import { jsonField } from './jsonField'
 import { previewTargetField, type PreviewTarget } from './previewTargetField'
@@ -53,9 +54,12 @@ interface StringPropertySchema {
    * `reconcileEnglishDefaults` (`src/lib/translations/englishDefaults.ts`)
    * fills it into one that already exists.
    *
-   * Never on a `plural` key: its English is a family, not a value.
+   * A `plural` key declares an object of CLDR forms instead of a string —
+   * `{ "one": …, "other": … }`. English needs only those two; a category the
+   * declaration omits is left absent, and `pluralize()` resolves `few` and
+   * `many` to `other` at render.
    */
-  default?: string
+  default?: string | PluralDefault
 }
 
 interface RichTextPropertySchema {

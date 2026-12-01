@@ -1,11 +1,11 @@
 import type { GlobalConfig } from 'payload'
 
-import { buildTranslationTabs, type TranslationsSchema } from '@/fields/translationsField'
+import { buildTranslationTabs } from '@/fields/translationsField'
 import { serverEnv } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { clientEnglishFallback } from '@/lib/translations/clientEnglishFallback'
 
-import translationsSchema from './translationsSchema.json' with { type: 'json' }
+import { atlasTranslationsSchema } from './schema'
 
 export const SahajAtlasTranslations: GlobalConfig = {
   slug: 'sy-atlas-translations',
@@ -70,13 +70,13 @@ export const SahajAtlasTranslations: GlobalConfig = {
     },
   },
   hooks: {
-    afterRead: [clientEnglishFallback(translationsSchema as TranslationsSchema)],
+    afterRead: [clientEnglishFallback(atlasTranslationsSchema)],
   },
   label: 'Translations',
   fields: [
     {
       type: 'tabs',
-      tabs: buildTranslationTabs(translationsSchema as TranslationsSchema, 'sy-atlas-translations'),
+      tabs: buildTranslationTabs(atlasTranslationsSchema, 'sy-atlas-translations'),
     },
   ],
 }

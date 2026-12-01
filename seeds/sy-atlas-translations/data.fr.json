@@ -13,7 +13,6 @@
       "back_to": "Retour à %{title}",
       "close": "Fermer",
       "cancel": "Annuler",
-      "widget_label": "Cours de méditation gratuits",
       "all_classes_free": "Tous les cours sont gratuits",
       "copied": "Copié"
     },
@@ -32,7 +31,6 @@
       "not_found_region": "Nous n'avons pas trouvé ce lieu.",
       "config": "L'Atlas n'est pas correctement configuré sur cette page.",
       "unavailable": "Il n’est pas possible de rejoindre ce programme pour le moment.",
-      "back_to_region": "Voir les événements : %{region}",
       "browse_countries": "Voir tous les pays",
       "search_label": "Ou recherchez un lieu"
     },
@@ -41,21 +39,10 @@
       "description": "Dites-nous ce qui ne va pas et nous le transmettrons à l'équipe.",
       "message_label": "Qu'est-ce qui ne va pas ?",
       "message_placeholder": "Décrivez ce que vous faisiez et ce qui semblait incorrect.",
-      "email_label": "E-mail",
       "email_help": "Facultatif — nous ne pouvons répondre que si vous le renseignez.",
       "email_placeholder": "vous@exemple.com",
       "submit": "Envoyer le signalement",
-      "sent": "Merci — votre signalement est en route vers l’équipe.",
-      "blocked": "La vérification de sécurité n'a pas pu se charger, ce formulaire ne peut donc pas être envoyé."
-    },
-    "report_errors": {
-      "email": "Saisissez une adresse e-mail valide.",
-      "message": "Veuillez écrire au moins %{min} caractères.",
-      "message_max": "Veuillez rester sous %{max} caractères.",
-      "send_failed": "Votre signalement n'a pas été envoyé. Attendez que la vérification de sécurité se réactualise, puis réessayez.",
-      "captcha": "La vérification de sécurité doit être refaite. Attendez qu'elle se rafraîchisse, puis renvoyez.",
-      "disposable_email": "Ce fournisseur d’e-mail n’est pas accepté. Utilisez une adresse à laquelle nous pouvons répondre, ou laissez le champ vide.",
-      "urls_not_allowed": "Les liens ne sont pas autorisés dans le message. Supprimez-les et renvoyez-le."
+      "sent": "Merci — votre signalement est en route vers l’équipe."
     },
     "map": {
       "find_my_location": "Trouver ma position",
@@ -66,7 +53,6 @@
       "confirmed_body": "Nous informerons les autres que ce cours a toujours lieu.",
       "denied_title": "Merci de nous avoir prévenus",
       "denied_body": "Nous allons vérifier cette annonce et la mettre à jour. Désolés pour l'erreur.",
-      "nearby": "Voir d'autres cours à proximité",
       "below": "D'autres cours à proximité sont listés ci-dessous."
     }
   },
@@ -83,7 +69,6 @@
       "placeholder": "Saisissez votre ville ou code postal"
     },
     "results": {
-      "more": "Afficher plus",
       "farther": "Afficher les événements éloignés"
     },
     "sort": {
@@ -100,9 +85,7 @@
   "filters": {
     "chrome": {
       "title": "Filtres",
-      "apply": "Appliquer",
       "clear": "Effacer les filtres",
-      "clear_one": "Effacer",
       "any_time": "À toute heure",
       "show_classes_one": "Voir %{count} cours",
       "show_classes_other": "Voir %{count} cours",
@@ -123,22 +106,14 @@
       "count_other": "%{count} créneaux"
     },
     "format": {
-      "label": "Format",
-      "any": "Tous",
-      "offline": "En personne",
-      "online": "En ligne",
-      "question": "En ligne ou en personne"
+      "label": "Format"
     },
     "cadence": {
       "label": "Fréquence",
-      "any": "Tous",
       "daily": "Quotidien",
       "weekly": "Hebdomadaire",
       "monthly": "Mensuel",
       "once": "Ponctuel"
-    },
-    "days": {
-      "short_label": "Jour"
     },
     "time": {
       "label": "Heure de la journée",
@@ -184,7 +159,6 @@
       "contact_to_join_full": "Contactez quand même l'hôte",
       "contact_to_join_late": "Contactez l'hôte pour rejoindre en cours",
       "contact_for_timing": "Contactez l’hôte pour les horaires",
-      "online": "En ligne",
       "hosted_from": "Organisé depuis %{city}",
       "distance_away": "à %{distance}",
       "distance_from_place": "%{distance} de %{place}",
@@ -197,15 +171,7 @@
       "type_course": "Stage",
       "sessions_count_one": "%{count} séance",
       "sessions_count_other": "%{count} séances",
-      "see_nearby": "Voir les événements à proximité",
-      "register_now": "Inscrivez-vous maintenant",
-      "title_in_place": "%{title} à %{place}",
-      "fact_time": "Horaire du cours",
-      "fact_place": "Lieu",
-      "fact_cost": "Coût",
-      "fact_cost_free": "Toujours gratuit",
-      "share_title": "Partager ce cours",
-      "report_details": "Signaler des informations incorrectes sur le cours"
+      "register_now": "Inscrivez-vous maintenant"
     },
     "actions": {
       "contact": "Contacter",
@@ -241,35 +207,20 @@
     "more_other": "+ %{count} cours",
     "none": "Aucun cours",
     "next_7_days": "7 prochains jours",
-    "none_in_window": "Aucun cours à ces dates.",
-    "none_match_filters": "Aucun cours ne correspond à vos filtres à ces dates.",
-    "clear_filters": "Effacer les filtres",
     "next_class": "Prochain cours : %{date}",
-    "share_title": "Cours de méditation, %{dates}",
-    "see_calendar": "Voir le calendrier",
-    "see_list": "Voir la liste",
     "times_note": "Les cours en ligne sont à l’heure de votre fuseau (%{zone})."
   },
   "registration": {
     "form": {
       "name": "Votre nom",
-      "email": "Votre email",
-      "starting_date": "Date de début",
-      "show_more_dates": "Afficher plus de dates",
       "submit": "Continuer",
-      "okay": "D’accord",
       "followup": "Vous recevrez sous peu un e-mail de confirmation",
       "invite_friend": "Invitez un ami avec vous",
-      "online_notice": "Le lien vers ce cours vous sera envoyé par email.",
       "online_notice_title": "Séance en ligne",
-      "privacy_policy": "En soumettant, vous confirmez que vous acceptez de recevoir des messages de suivi à propos de cet événement et d’événements similaires, conformément à notre politique de confidentialité.",
-      "error_title": "Une erreur est survenue",
-      "captcha_retry": "La vérification de sécurité doit être refaite. Attendez qu'elle se réactualise, puis inscrivez-vous à nouveau."
+      "privacy_policy": "En soumettant, vous confirmez que vous acceptez de recevoir des messages de suivi à propos de cet événement et d’événements similaires, conformément à notre politique de confidentialité."
     },
     "errors": {
-      "email": "Entrez un email valide",
-      "name": "Entrez votre nom complet",
-      "starting_at": "Sélectionnez votre date de début"
+      "name": "Entrez votre nom complet"
     },
     "questions": {
       "experience": "Avez-vous déjà pratiqué la méditation Sahaja Yoga ?",
@@ -279,8 +230,7 @@
     }
   },
   "share": {
-    "native": "Partager…",
-    "more": "Plus"
+    "native": "Partager…"
   },
   "seo": {
     "root_title": "Cours de méditation gratuits près de chez vous",

@@ -2,7 +2,7 @@ import type { DefaultsSchema, TranslationsTarget } from '@/lib/translations/engl
 
 import { SahajAtlasConfig } from './SahajAtlasConfig/SahajAtlasConfig'
 import { SahajAtlasTranslations } from './SahajAtlasTranslations/SahajAtlasTranslations'
-import syAtlasTranslationsSchema from './SahajAtlasTranslations/translationsSchema.json' with { type: 'json' }
+import { atlasTranslationsSchema } from './SahajAtlasTranslations/schema'
 import { WeMeditateAppConfig } from './WeMeditateAppConfig/WeMeditateAppConfig'
 import { WeMeditateAppStatus } from './WeMeditateAppStatus/WeMeditateAppStatus'
 import wmAppTranslationsSchema from './WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
@@ -32,7 +32,7 @@ export const globals = [
 export const TRANSLATIONS_TARGETS: TranslationsTarget[] = [
   { slug: 'wm-web-translations', schema: wmWebTranslationsSchema as unknown as DefaultsSchema },
   { slug: 'wm-app-translations', schema: wmAppTranslationsSchema as unknown as DefaultsSchema },
-  { slug: 'sy-atlas-translations', schema: syAtlasTranslationsSchema as unknown as DefaultsSchema },
+  { slug: 'sy-atlas-translations', schema: atlasTranslationsSchema as unknown as DefaultsSchema },
 ]
 
 export {

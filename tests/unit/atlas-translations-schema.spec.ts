@@ -19,7 +19,7 @@ import path from 'path'
 
 import { describe, expect, it } from 'vitest'
 
-import schemaJson from '@/globals/SahajAtlasTranslations/translationsSchema.json' with { type: 'json' }
+import { atlasTranslationsSchema } from '@/globals/SahajAtlasTranslations/schema'
 import { EVENT_TITLE_SLOTS } from '@/lib/eventTitle/compose'
 import { EVENT_REGISTRATION_QUESTIONS } from '@/lib/registrations/questions'
 import { EMAIL_STRING_DEFAULTS, EMAILS_GROUP_DEFAULTS } from '@/lib/translations/emailStrings'
@@ -43,7 +43,7 @@ type Node = {
   additionalProperties?: boolean
 }
 
-const schema = schemaJson as unknown as Node
+const schema = atlasTranslationsSchema as unknown as Node
 
 const isNode = (n: Leaf | Node): n is Node => n.type === 'object'
 

@@ -1,0 +1,1343 @@
+{
+  "$comment": "The atlas widget's translation keys, in SahajCloud's translations-schema format (#559). This repo is the producer: on every merge that changes this file, sydevs/claude-workflow#335 copies it to SahajCloud as src/globals/SahajAtlasTranslations/widget.schema.json, where SahajCloud MERGES it with its own translationsSchema.json rather than replacing it, and reconciles the change on its next boot (sydevs/SahajCloud#1317). So sync it by raw GitHub URL, never by re-deriving the keys. The tabs here are the widget's own; emails, event.title and seo stay SahajCloud's, because its own server reads those and no widget surface does. A leaf's `default` is where a key STARTS — the English the widget boots with, and what SahajCloud writes for a key nobody has translated. Live wording in every language, English included, is edited in SahajCloud's admin, so editing a default retranslates nothing. `renamedFrom` names the key whose translations a renamed key takes.",
+  "type": "object",
+  "properties": {
+    "common": {
+      "type": "object",
+      "description": "Chrome shared by every view — the drawer stack, settings, error fallbacks, form labels and messages, the report form, map controls, and the post-event feedback banner.",
+      "properties": {
+        "chrome": {
+          "type": "object",
+          "description": "Drawer, Back, and widget-wide controls.",
+          "properties": {
+            "back": {
+              "type": "string",
+              "default": "Back",
+              "description": "Back control where its target has no name."
+            },
+            "back_to": {
+              "type": "string",
+              "default": "Back to %{title}",
+              "description": "Back control on every place and class page. `%{title}` = the place it returns to."
+            },
+            "back_to_class": {
+              "type": "string",
+              "default": "Back to class",
+              "description": "Back control on the registration and share pages, which open over the class they return to."
+            },
+            "back_to_world_map": {
+              "type": "string",
+              "default": "Back to the world map",
+              "description": "Back control on a country page, which returns to the map of every country."
+            },
+            "back_to_results_near": {
+              "type": "string",
+              "default": "Back to results near %{place}",
+              "description": "Back control on a class opened from a search, and the spoken name of the arrow beside the search box on the results. `%{place}` = the first part of the searched place, such as `Prague`."
+            },
+            "show_more": {
+              "type": "string",
+              "default": "Show more",
+              "description": "Button that reveals more of a list: the next page of search results, and the panel a phone visitor pulled down on the first screen and on every place and class page."
+            },
+            "close": {
+              "type": "string",
+              "default": "Close",
+              "description": "Close control on the filters, which sit over the page they narrow, the report modal, and the feedback banner."
+            },
+            "cancel": {
+              "type": "string",
+              "default": "Cancel",
+              "description": "Cancel button on the report form."
+            },
+            "all_classes_free": {
+              "type": "string",
+              "default": "All classes are free",
+              "description": "Subtitle under the Region and Online headers."
+            },
+            "copied": {
+              "type": "string",
+              "default": "Copied",
+              "description": "Confirmation after a visitor copies a phone number, an email, or a class’s address. Copying a share link answers with `share.link_copied` instead."
+            },
+            "optional": {
+              "type": "string",
+              "default": "optional",
+              "description": "Marker after a form field label that may be left empty, shown in brackets: “Your question (optional)”."
+            },
+            "see_nearby": {
+              "type": "string",
+              "renamedFrom": "common.feedback.nearby",
+              "default": "See other classes nearby",
+              "description": "Onward link to other classes near this one: the feedback banner on the Event and Region views, and the register slot of a class that cannot be joined."
+            }
+          },
+          "additionalProperties": false
+        },
+        "settings": {
+          "type": "object",
+          "description": "The settings drawer: theme choice.",
+          "properties": {
+            "theme_auto": {
+              "type": "string",
+              "default": "System (Auto)",
+              "description": "Theme row: follow the operating system’s light/dark setting."
+            },
+            "theme_dark": {
+              "type": "string",
+              "default": "Dark theme",
+              "description": "Theme row: always dark."
+            },
+            "theme_light": {
+              "type": "string",
+              "default": "Light theme",
+              "description": "Theme row: always light."
+            }
+          },
+          "additionalProperties": false
+        },
+        "format": {
+          "type": "object",
+          "description": "The two words for how a class is held, shared by the filters, a class’s where-line and a calendar entry.",
+          "properties": {
+            "online": {
+              "type": "string",
+              "renamedFrom": "filters.format.online",
+              "default": "Online",
+              "description": "Format word for a class held online: the Online filter option, the where-line badge on a class, and the badge on a calendar entry."
+            },
+            "offline": {
+              "type": "string",
+              "renamedFrom": "filters.format.offline",
+              "default": "In person",
+              "description": "Format word for a class with a physical venue: the In person filter option."
+            }
+          },
+          "additionalProperties": false
+        },
+        "form": {
+          "type": "object",
+          "description": "Field labels shared by every form the widget renders.",
+          "properties": {
+            "email": {
+              "type": "string",
+              "renamedFrom": "common.report.email_label",
+              "default": "Email",
+              "description": "Label of an email field a visitor may leave empty, on the report form."
+            },
+            "your_email": {
+              "type": "string",
+              "renamedFrom": "registration.form.email",
+              "default": "Your email",
+              "description": "Label of the email field a registrant must fill in."
+            }
+          },
+          "additionalProperties": false
+        },
+        "form_errors": {
+          "type": "object",
+          "description": "Validation messages and server refusals shared by every form the widget renders.",
+          "properties": {
+            "email": {
+              "type": "string",
+              "renamedFrom": "common.report_errors.email",
+              "default": "Enter a valid email address.",
+              "description": "Validation on any form: the email field holds something that is not an address."
+            },
+            "captcha": {
+              "type": "string",
+              "renamedFrom": "common.report_errors.captcha",
+              "default": "The security check needs doing again. Wait for it to refresh, then try again.",
+              "description": "Refusal on any form: the security check expired and must be redone before sending."
+            },
+            "send_failed": {
+              "type": "string",
+              "renamedFrom": "common.report_errors.send_failed",
+              "default": "Your report wasn't sent. Wait for the security check to refresh, then try again.",
+              "description": "Refusal on any form: the security check was unavailable, or the send failed for an unnamed reason."
+            },
+            "disposable_email": {
+              "type": "string",
+              "renamedFrom": "common.report_errors.disposable_email",
+              "default": "That email provider is not accepted. Use an address we can reply to, or leave it blank.",
+              "description": "Refusal on any form: the email address belongs to a disposable-address provider."
+            },
+            "urls_not_allowed": {
+              "type": "string",
+              "renamedFrom": "common.report_errors.urls_not_allowed",
+              "default": "Links are not allowed in the message. Please remove them and send again.",
+              "description": "Refusal on any form: the message contains links, which are rejected as spam."
+            },
+            "captcha_blocked": {
+              "type": "string",
+              "renamedFrom": "common.report.blocked",
+              "default": "The security check couldn't load, so this form can't be sent.",
+              "description": "Shown in place of a form, or above its disabled submit button, when the security check could not load at all. Browsing the rest of the Atlas still works."
+            }
+          },
+          "additionalProperties": false
+        },
+        "errors": {
+          "type": "object",
+          "description": "Failure copy and the onward links offered beside it. Each key maps to one ERROR_POLICY kind in the widget.",
+          "properties": {
+            "generic": {
+              "type": "string",
+              "default": "Something went wrong.",
+              "description": "Fallback message for an unclassified failure (ERROR_POLICY.unknown), and the heading of a form’s error state."
+            },
+            "retry": {
+              "type": "string",
+              "default": "Try again",
+              "description": "Retry action on an error fallback."
+            },
+            "offline": {
+              "type": "string",
+              "default": "You appear to be offline.",
+              "description": "Message when the browser reports no network (ERROR_POLICY.offline)."
+            },
+            "server": {
+              "type": "string",
+              "default": "Our servers are having trouble right now.",
+              "description": "Message for a 5xx response from the API (ERROR_POLICY.server)."
+            },
+            "not_found": {
+              "type": "string",
+              "default": "We couldn't find what you were looking for.",
+              "description": "Message for an unrecognised route (ERROR_POLICY['not-found'])."
+            },
+            "not_found_event": {
+              "type": "string",
+              "default": "We couldn't find that class.",
+              "description": "Message shown when an event link points at an event that no longer exists."
+            },
+            "not_found_region": {
+              "type": "string",
+              "default": "We couldn't find that place.",
+              "description": "Message shown when a region link points at a place that no longer exists."
+            },
+            "config": {
+              "type": "string",
+              "default": "This Atlas isn't set up correctly on this page.",
+              "description": "Message when the host page embedded the widget without a usable API key (ERROR_POLICY.config)."
+            },
+            "unavailable": {
+              "type": "string",
+              "default": "This class can’t be joined right now.",
+              "description": "Default reason shown in the registration-blocked row when no more specific reason applies."
+            },
+            "no_classes": {
+              "type": "string",
+              "default": "No classes found.",
+              "description": "Empty-list message in the Region and Online views, when the place itself has no classes."
+            },
+            "browse_countries": {
+              "type": "string",
+              "default": "Browse all countries",
+              "description": "Onward link to the country list — the last rung of every error fallback."
+            },
+            "search_label": {
+              "type": "string",
+              "default": "Or search for a place",
+              "description": "Placeholder of the geocoder offered inside an error fallback."
+            },
+            "see_region": {
+              "type": "string",
+              "renamedFrom": "common.errors.back_to_region",
+              "default": "See classes in %{region}",
+              "description": "Onward link to the containing region out of a failure. `%{region}` = region name."
+            }
+          },
+          "additionalProperties": false
+        },
+        "report": {
+          "type": "object",
+          "description": "The report-an-issue form: settings row, modal heading, fields, and its two end states.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "default": "Report an issue",
+              "description": "Settings row, error-fallback action, and the report modal’s heading."
+            },
+            "description": {
+              "type": "string",
+              "default": "Tell us what's wrong and we'll pass it on to the team.",
+              "description": "Introductory line under the report modal’s heading."
+            },
+            "message_label": {
+              "type": "string",
+              "default": "What went wrong?",
+              "description": "Label of the message textarea."
+            },
+            "message_placeholder": {
+              "type": "string",
+              "default": "Describe what you were doing and what looked wrong.",
+              "description": "Placeholder of the message textarea."
+            },
+            "email_help": {
+              "type": "string",
+              "default": "Optional — we can only reply if you leave one.",
+              "description": "Helper text under the email field, explaining it is optional."
+            },
+            "email_placeholder": {
+              "type": "string",
+              "default": "you@example.com",
+              "description": "Placeholder of the email field — an example address."
+            },
+            "submit": {
+              "type": "string",
+              "default": "Send report",
+              "description": "Submit button of the report form."
+            },
+            "sent": {
+              "type": "string",
+              "default": "Thank you — your report is on its way to the team.",
+              "description": "Thank-you state shown after the report is accepted."
+            },
+            "message_min": {
+              "type": "string",
+              "renamedFrom": "common.report_errors.message",
+              "default": "Please write at least %{min} characters.",
+              "description": "Validation: the report message is too short. `%{min}` = minimum character count."
+            },
+            "message_max": {
+              "type": "string",
+              "renamedFrom": "common.report_errors.message_max",
+              "default": "Please keep it under %{max} characters.",
+              "description": "Validation: the report message is too long. `%{max}` = maximum character count."
+            }
+          },
+          "additionalProperties": false
+        },
+        "map": {
+          "type": "object",
+          "description": "The map’s own controls — their labels, the message shown when one of them fails, and the pair that opens and closes the map.",
+          "properties": {
+            "find_my_location": {
+              "type": "string",
+              "default": "Find my location",
+              "description": "Label of the geolocate control."
+            },
+            "location_failed": {
+              "type": "string",
+              "default": "We couldn’t get your location. Search for a place instead.",
+              "description": "Introductory line under the heading of the dialog that opens when the geolocate control fails to supply a location. A full sentence, not a control label."
+            },
+            "location_not_available": {
+              "type": "string",
+              "default": "Location not available",
+              "description": "Label of the geolocate control once the browser has refused or failed to supply a location, and the heading of the dialog that reports that failure."
+            },
+            "expand": {
+              "type": "string",
+              "default": "Expand map",
+              "description": "Button on the inline map that opens the full map over the host’s page."
+            }
+          },
+          "additionalProperties": false
+        },
+        "feedback": {
+          "type": "object",
+          "description": "The banner shown after a registrant answers the post-event follow-up email, on the Event and Region views.",
+          "properties": {
+            "confirmed_title": {
+              "type": "string",
+              "strict": true,
+              "maxLength": 40,
+              "default": "Thank you for confirming",
+              "description": "Banner heading after the registrant confirms the class took place."
+            },
+            "confirmed_body": {
+              "type": "string",
+              "default": "We will let other users know this class is still running.",
+              "description": "Banner body after the registrant confirms the class took place."
+            },
+            "denied_title": {
+              "type": "string",
+              "strict": true,
+              "maxLength": 40,
+              "default": "Thank you for telling us",
+              "description": "Banner heading after the registrant reports the class could not be found."
+            },
+            "denied_body": {
+              "type": "string",
+              "default": "We will review this listing and update it. Sorry for the mistake.",
+              "description": "Banner body after the registrant reports the class could not be found."
+            },
+            "below": {
+              "type": "string",
+              "default": "You can find other nearby classes below.",
+              "description": "Banner line pointing at the list already on screen, on the Region view."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "countries": {
+      "type": "object",
+      "description": "The base view: the list of countries the atlas covers, plus the inline embed’s page heading for wherever the visitor is.",
+      "properties": {
+        "title": {
+          "type": "string",
+          "default": "Free meditation classes",
+          "description": "Heading of the base drawer, the drawer stack’s document title, the inline embed’s page heading, and the landmark name (role=\"region\") of the widget root. Must never be blank — it is how a screen-reader user finds the widget."
+        },
+        "browse_heading": {
+          "type": "string",
+          "default": "Or browse by country",
+          "description": "Small section heading above the country list on the first screen, after the Online classes row. It offers browsing by country as the alternative to online classes. Written in sentence case; the widget uppercases it."
+        },
+        "near_city": {
+          "type": "string",
+          "default": "Classes near %{city}",
+          "description": "One-tap line under the search box on the atlas’s first screen, and the onward link out of a failure, naming the town guessed for the visitor; it opens classes near that town. `%{city}` = the guessed town’s name."
+        },
+        "near_me": {
+          "type": "string",
+          "default": "Classes near me",
+          "description": "The same line on the first screen when no town is guessed; tapping it asks the browser for the visitor’s location."
+        },
+        "locating": {
+          "type": "string",
+          "default": "Finding your location…",
+          "description": "The same line while the browser’s location request is out."
+        }
+      },
+      "additionalProperties": false
+    },
+    "search": {
+      "type": "object",
+      "description": "The Search view: the geocoder, the paged result list, and the sort menu.",
+      "preview": {
+        "path": "/search"
+      },
+      "properties": {
+        "chrome": {
+          "type": "object",
+          "description": "The search header itself.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "default": "Search",
+              "description": "Search view heading, and the name Back says for it."
+            },
+            "placeholder": {
+              "type": "string",
+              "default": "Enter your city or postcode",
+              "description": "Hint (placeholder) in the atlas’s place search box, on every page."
+            }
+          },
+          "additionalProperties": false
+        },
+        "results": {
+          "type": "object",
+          "description": "The paged result list under a search.",
+          "properties": {
+            "farther": {
+              "type": "string",
+              "default": "Show distant classes",
+              "description": "Button that widens the search radius beyond the nearby band."
+            },
+            "no_nearby_classes": {
+              "type": "string",
+              "default": "No classes within %{km} km.",
+              "description": "Message when a search found no class inside the radius (ERROR_POLICY['no-nearby']). `%{km}` = radius in kilometres."
+            }
+          },
+          "additionalProperties": false
+        },
+        "sort": {
+          "type": "object",
+          "description": "The result sort menu. Each option key is looked up dynamically by its sort id.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "default": "Sort",
+              "description": "Label of the sort menu."
+            },
+            "recommended": {
+              "type": "string",
+              "default": "Recommended",
+              "description": "Sort option: the default blend of distance and imminence."
+            },
+            "closest": {
+              "type": "string",
+              "default": "Closest",
+              "description": "Sort option: nearest first."
+            },
+            "soonest": {
+              "type": "string",
+              "default": "Soonest",
+              "description": "Sort option: next to start first."
+            }
+          },
+          "additionalProperties": false
+        },
+        "country_site": {
+          "type": "object",
+          "description": "Shown when a search lands in a country the atlas does not list, and that country runs its own website (ERROR_POLICY['country-site']).",
+          "properties": {
+            "title": {
+              "type": "string",
+              "default": "No classes listed in %{country} yet.",
+              "description": "Message that the country has no listings here yet. `%{country}` = country name."
+            },
+            "cta": {
+              "type": "string",
+              "default": "Visit the %{country} website",
+              "description": "Onward link to that country’s own website. `%{country}` = country name."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "filters": {
+      "type": "object",
+      "description": "The Filter view: its chrome, and one sub-group per filter control.",
+      "preview": {
+        "path": "/filters"
+      },
+      "properties": {
+        "chrome": {
+          "type": "object",
+          "description": "The filter drawer’s own heading, actions, and chips.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "default": "Filters",
+              "description": "Filter view heading, and the name Back says for it."
+            },
+            "clear": {
+              "type": "string",
+              "default": "Clear filters",
+              "description": "Action that clears every filter at once: the filters' footer, the ways out under a filtered list of results, and the filter buttons on a computer (an icon, this as its hover label)."
+            },
+            "any_time": {
+              "type": "string",
+              "default": "Any time",
+              "description": "Chip text when no time-of-day filter is set."
+            },
+            "show_classes": {
+              "type": "string",
+              "plural": true,
+              "default": {
+                "one": "Show %{count} class",
+                "other": "Show %{count} classes"
+              },
+              "description": "Main button at the bottom of the filters once an answer is picked, entered per plural form. `%{count}` = number of matching classes."
+            },
+            "no_match": {
+              "type": "string",
+              "default": "No classes match your filters.",
+              "description": "Line when no class matches every answer picked: at the bottom of the filters, above the way out, and in place of a list of results."
+            },
+            "widen": {
+              "type": "string",
+              "plural": true,
+              "default": {
+                "one": "Remove %{label} (%{count} class)",
+                "other": "Remove %{label} (%{count} classes)"
+              },
+              "description": "Button offered when no class matches, removing one answer: at the bottom of the filters, and under an empty list of results. Entered per plural form. `%{label}` = that answer (“Sunday”, “Evening”); `%{count}` = classes that come back."
+            },
+            "more_area": {
+              "type": "string",
+              "plural": true,
+              "default": {
+                "one": "%{count} more class in this area.",
+                "other": "%{count} more classes in this area."
+              },
+              "description": "Line under a list of results when the filters hide in-person classes in the area searched, before the button that clears the filters. Entered per plural form. `%{count}` = in-person classes clearing the filters brings back."
+            },
+            "clear_question": {
+              "type": "string",
+              "renamedFrom": "filters.chrome.clear_one",
+              "default": "Clear",
+              "description": "Action that clears a single filter section. Named `_question` because `_one` is i18next’s own plural suffix."
+            }
+          },
+          "additionalProperties": false
+        },
+        "where": {
+          "type": "object",
+          "description": "The Where question at the top of the filters: finding classes near the visitor, and the place in scope.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "default": "Where",
+              "description": "Section label of the Where question, above Near me and the tag naming the place in scope."
+            },
+            "near_me": {
+              "type": "string",
+              "default": "Near me",
+              "description": "Button in the Where question that lists the classes around the visitor’s location."
+            },
+            "scope": {
+              "type": "string",
+              "default": "%{near} within %{distance}, plus %{online} online",
+              "description": "Line under a searched place or Near me in the Where question, saying what the results hold. `%{near}` = in-person classes nearby; `%{distance}` = the radius, already formatted (“16 mi”, “25 km”); `%{online}` = online classes."
+            }
+          },
+          "additionalProperties": false
+        },
+        "when": {
+          "type": "object",
+          "description": "The When question: the days, times of day, frequency and dates.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "default": "When",
+              "description": "Label of the When button above the map on a computer, which opens the days, times of day and More filters."
+            },
+            "count": {
+              "type": "string",
+              "plural": true,
+              "default": {
+                "one": "%{count} timing",
+                "other": "%{count} timings"
+              },
+              "description": "The When button's name once more than two answers are picked (days, times of day, frequency, dates), entered per plural form. `%{count}` = how many."
+            }
+          },
+          "additionalProperties": false
+        },
+        "format": {
+          "type": "object",
+          "description": "Filter: in-person or online. The option words themselves are `common.format`.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "renamedFrom": "filters.format.question",
+              "default": "Online or in person",
+              "description": "Section label of the format question in the filter drawer, above its Online and In person options."
+            }
+          },
+          "additionalProperties": false
+        },
+        "cadence": {
+          "type": "object",
+          "description": "Filter: how often a class repeats.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "default": "Frequency",
+              "description": "Section label of the frequency filter."
+            },
+            "daily": {
+              "type": "string",
+              "default": "Daily",
+              "description": "Frequency option: repeats every day."
+            },
+            "weekly": {
+              "type": "string",
+              "default": "Weekly",
+              "description": "Frequency option: repeats weekly."
+            },
+            "monthly": {
+              "type": "string",
+              "default": "Monthly",
+              "description": "Frequency option: repeats monthly."
+            },
+            "once": {
+              "type": "string",
+              "default": "One-time",
+              "description": "Frequency option: a single occasion, not a series."
+            }
+          },
+          "additionalProperties": false
+        },
+        "days": {
+          "type": "object",
+          "description": "Filter: which weekdays a class runs on. The day names themselves come from the browser, not from here.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "maxLength": 12,
+              "renamedFrom": "filters.days.short_label",
+              "default": "Day",
+              "description": "Section label of the day-of-week question in the filter drawer, above the seven day buttons."
+            }
+          },
+          "additionalProperties": false
+        },
+        "time": {
+          "type": "object",
+          "description": "Filter: time of day.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "default": "Time of day",
+              "description": "Section label of the time-of-day filter."
+            },
+            "morning": {
+              "type": "string",
+              "default": "Morning",
+              "description": "Time-of-day option: morning."
+            },
+            "afternoon": {
+              "type": "string",
+              "default": "Afternoon",
+              "description": "Time-of-day option: afternoon."
+            },
+            "evening": {
+              "type": "string",
+              "default": "Evening",
+              "description": "Time-of-day option: evening."
+            },
+            "night": {
+              "type": "string",
+              "default": "Night",
+              "description": "Time-of-day option: night."
+            }
+          },
+          "additionalProperties": false
+        },
+        "language": {
+          "type": "object",
+          "description": "Filter: the language a class is held in. The language names themselves come from the browser.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "default": "Language",
+              "description": "Section label of the language filter."
+            },
+            "all": {
+              "type": "string",
+              "default": "All languages",
+              "description": "Language option: no preference."
+            },
+            "count": {
+              "type": "string",
+              "plural": true,
+              "default": {
+                "one": "%{count} language",
+                "other": "%{count} languages"
+              },
+              "description": "The Language button's name once more than two languages are picked, entered per plural form. `%{count}` = how many."
+            }
+          },
+          "additionalProperties": false
+        },
+        "dates": {
+          "type": "object",
+          "description": "Filter: a date range, and the chips that summarise it.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "default": "Date",
+              "description": "Section label of the date filter."
+            },
+            "from": {
+              "type": "string",
+              "default": "From",
+              "description": "Label of the range’s start input."
+            },
+            "to": {
+              "type": "string",
+              "default": "To",
+              "description": "Label of the range’s end input."
+            },
+            "pill_from": {
+              "type": "string",
+              "default": "From %{date}",
+              "description": "Chip for an open-ended range with a start. `%{date}` = start date."
+            },
+            "pill_until": {
+              "type": "string",
+              "default": "Until %{date}",
+              "description": "Chip for an open-ended range with an end. `%{date}` = end date."
+            },
+            "pill_range": {
+              "type": "string",
+              "default": "%{start} – %{end}",
+              "description": "Chip for a closed range. `%{start}` = start date, `%{end}` = end date."
+            }
+          },
+          "additionalProperties": false
+        },
+        "more": {
+          "type": "object",
+          "description": "The fold at the bottom of the filters holding the less-used questions, Frequency and Dates.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "default": "More filters",
+              "description": "Disclosure at the bottom of the filter drawer that reveals the less-used questions."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "online": {
+      "type": "object",
+      "description": "The Online view: classes held online, which belong to no place.",
+      "properties": {
+        "title": {
+          "type": "string",
+          "default": "Online classes",
+          "description": "Online view heading, its row on the Countries list, its link on a Region, and the name Back says for it."
+        },
+        "subtitle": {
+          "type": "string",
+          "default": "Join from anywhere",
+          "description": "Short line under the Online classes row on the Countries list, saying these classes belong to no place."
+        }
+      },
+      "additionalProperties": false
+    },
+    "event": {
+      "type": "object",
+      "description": "One event: how it is described, the actions offered on it, its schedule, and its auto-generated CMS title.",
+      "properties": {
+        "display": {
+          "type": "object",
+          "description": "Everything that describes an event — the status chip, the when-line, the where-line, distances, the type label, and the registration slot. Shared by the list card, the Event view, and the Calendar entry.",
+          "properties": {
+            "about": {
+              "type": "string",
+              "default": "About this class",
+              "description": "Section heading above the event description."
+            },
+            "free_meditation_class": {
+              "type": "string",
+              "default": "Free meditation class",
+              "description": "Suffix appended after the event title in the standalone page <title>."
+            },
+            "unverified_title": {
+              "type": "string",
+              "default": "Unverified listing",
+              "description": "Unverified-listing badge heading. Event view only — the list card, the Calendar entry and the map marker never show it."
+            },
+            "unverified_note": {
+              "type": "string",
+              "default": "This listing has not been verified by a local coordinator yet.",
+              "description": "Unverified-listing badge body, saying no local coordinator has verified the listing yet. Event view only."
+            },
+            "chip_today": {
+              "type": "string",
+              "strict": true,
+              "maxLength": 14,
+              "default": "Today",
+              "description": "The Today chip on a list card, and the when-line: the next session is today."
+            },
+            "started_on": {
+              "type": "string",
+              "default": "Started %{date}",
+              "description": "When-line for a series already under way. `%{date}` = start date."
+            },
+            "first_session": {
+              "type": "string",
+              "default": "First session: %{date}",
+              "description": "When-line for a course that has not begun. `%{date}` = first session’s date and time."
+            },
+            "next_session": {
+              "type": "string",
+              "default": "Next session: %{date}",
+              "description": "When-line for a series under way. `%{date}` = next session’s date and time."
+            },
+            "class_ended": {
+              "type": "string",
+              "default": "This class is over",
+              "description": "When-line and registration-blocked message for a class that has finished."
+            },
+            "class_full": {
+              "type": "string",
+              "strict": true,
+              "maxLength": 36,
+              "default": "This class is full",
+              "description": "Microcopy and registration-blocked message when the class has no places left."
+            },
+            "registration_closed": {
+              "type": "string",
+              "default": "Registration closed",
+              "description": "Register-slot label and blocked message when registration has closed."
+            },
+            "registration_required": {
+              "type": "string",
+              "default": "Registration required",
+              "description": "Microcopy on a course, saying a place must be booked in advance."
+            },
+            "registration_external": {
+              "type": "string",
+              "default": "Registration for this class happens on another website",
+              "description": "Refusal shown when registration is handled on another website."
+            },
+            "online_joining_note": {
+              "type": "string",
+              "default": "Meeting link will be sent to you by email",
+              "description": "Microcopy on an online class, and the notice on its registration form, saying the joining link arrives by email."
+            },
+            "contact_to_join_full": {
+              "type": "string",
+              "strict": true,
+              "maxLength": 40,
+              "default": "Contact the host to join anyway",
+              "description": "Helper under a full event, offering the host as a way in."
+            },
+            "contact_to_join_late": {
+              "type": "string",
+              "default": "Contact the host to join late",
+              "description": "Helper under a series already under way, offering the host as a way in."
+            },
+            "contact_for_timing": {
+              "type": "string",
+              "default": "Contact host for timings",
+              "description": "When-line for a listing with no schedule, and the message shown when registration is hidden."
+            },
+            "room": {
+              "type": "string",
+              "default": "Room: %{room}",
+              "description": "Where-line addition naming the room within the venue. Event view only — the list card and the Calendar entry never show it. `%{room}` = room name."
+            },
+            "hosted_from": {
+              "type": "string",
+              "default": "Hosted from %{city}",
+              "description": "Where-line for an online class, naming the host’s city. `%{city}` = host city."
+            },
+            "zone_time": {
+              "type": "string",
+              "default": "%{city} time",
+              "description": "Placed after a time to name the clock it is in, e.g. “8:00 pm Prague time”. Every online class time carries it, and an in-person time does when the viewer’s clock differs from the venue’s. `%{city}` = the time zone’s city."
+            },
+            "distance_away": {
+              "type": "string",
+              "default": "%{distance} away",
+              "description": "List card distance from the visitor. `%{distance}` = formatted distance."
+            },
+            "distance_from_place": {
+              "type": "string",
+              "default": "%{distance} from %{place}",
+              "description": "List card distance from a named place. `%{distance}` = formatted distance, `%{place}` = place name."
+            },
+            "distance_from_search": {
+              "type": "string",
+              "default": "%{distance} from the searched location",
+              "description": "List card distance from the searched point. `%{distance}` = formatted distance."
+            },
+            "type_class": {
+              "type": "string",
+              "default": "Class",
+              "description": "Type label: a class with no stated cadence."
+            },
+            "type_class_daily": {
+              "type": "string",
+              "default": "Daily class",
+              "description": "Type label: a class held every day."
+            },
+            "type_class_weekly": {
+              "type": "string",
+              "default": "Weekly class",
+              "description": "Type label: a class held weekly."
+            },
+            "type_class_fortnightly": {
+              "type": "string",
+              "default": "Fortnightly class",
+              "description": "Type label: a class held every second week."
+            },
+            "type_class_monthly": {
+              "type": "string",
+              "default": "Monthly class",
+              "description": "Type label: a class held monthly."
+            },
+            "type_course": {
+              "type": "string",
+              "default": "Course",
+              "description": "Type label: a limited run of sessions."
+            },
+            "type_oneoff_class": {
+              "type": "string",
+              "default": "One-off class",
+              "description": "Type label: a class held once."
+            },
+            "sessions_count": {
+              "type": "string",
+              "plural": true,
+              "default": {
+                "one": "%{count} session",
+                "other": "%{count} sessions"
+              },
+              "description": "Session count beside a course’s schedule, entered per plural form. `%{count}` = number of sessions."
+            },
+            "register_now": {
+              "type": "string",
+              "default": "Register Now",
+              "description": "Label of the register button in the register slot."
+            }
+          },
+          "additionalProperties": false
+        },
+        "actions": {
+          "type": "object",
+          "description": "The circular action buttons on an event, and the controls inside its image carousel.",
+          "properties": {
+            "contact": {
+              "type": "string",
+              "default": "Contact",
+              "description": "Action circle that opens the host’s contact details; also the fallback contact label."
+            },
+            "directions": {
+              "type": "string",
+              "default": "Directions",
+              "description": "Action circle that opens directions to the venue."
+            },
+            "website": {
+              "type": "string",
+              "default": "Website",
+              "description": "Action circle that opens the event’s own website."
+            },
+            "share": {
+              "type": "string",
+              "default": "Share",
+              "description": "Action circle that opens the Share view."
+            },
+            "add_calendar": {
+              "type": "string",
+              "default": "Add to calendar",
+              "description": "Add-to-calendar action, offered on the registration thank-you screen."
+            },
+            "download_ics": {
+              "type": "string",
+              "default": "Download .ics file",
+              "description": "Add-to-calendar menu item that downloads an .ics file."
+            },
+            "copy_number": {
+              "type": "string",
+              "default": "Copy number",
+              "description": "Last row of an event’s Contact menu: copies the host’s phone number. The row then reads `common.chrome.copied`."
+            }
+          },
+          "additionalProperties": false
+        },
+        "recurrence": {
+          "type": "object",
+          "description": "Human-readable schedules. The weekday and list separators come from the browser — only the sentence around them is translated.",
+          "properties": {
+            "daily": {
+              "type": "string",
+              "default": "Every day",
+              "description": "Repeats every day."
+            },
+            "daily_n": {
+              "type": "string",
+              "default": "Every %{interval} days",
+              "description": "Repeats every few days. `%{interval}` = number of days."
+            },
+            "weekly_1": {
+              "type": "string",
+              "default": "Every %{weekday}",
+              "description": "Repeats every week on one weekday. `%{weekday}` = localized day name."
+            },
+            "weekly_2": {
+              "type": "string",
+              "default": "Every 2nd %{weekday}",
+              "description": "Repeats every second week. `%{weekday}` = localized day name."
+            },
+            "weekly_n": {
+              "type": "string",
+              "default": "Every %{interval} weeks on %{weekday}",
+              "description": "Repeats every few weeks. `%{interval}` = number of weeks, `%{weekday}` = localized day name."
+            },
+            "weekly_multi": {
+              "type": "string",
+              "default": "Every %{weekdays}",
+              "description": "Repeats on several weekdays. `%{weekdays}` = a browser-formatted list of day names."
+            },
+            "monthly_1st": {
+              "type": "string",
+              "default": "1st %{weekday} of every month",
+              "description": "Repeats on the first given weekday of each month. `%{weekday}` = localized day name."
+            },
+            "monthly_2nd": {
+              "type": "string",
+              "default": "2nd %{weekday} of every month",
+              "description": "Repeats on the second given weekday of each month. `%{weekday}` = localized day name."
+            },
+            "monthly_3rd": {
+              "type": "string",
+              "default": "3rd %{weekday} of every month",
+              "description": "Repeats on the third given weekday of each month. `%{weekday}` = localized day name."
+            },
+            "monthly_4th": {
+              "type": "string",
+              "default": "4th %{weekday} of every month",
+              "description": "Repeats on the fourth given weekday of each month. `%{weekday}` = localized day name."
+            },
+            "monthly_last": {
+              "type": "string",
+              "default": "Last %{weekday} of every month",
+              "description": "Repeats on the last given weekday of each month. `%{weekday}` = localized day name."
+            },
+            "monthly_date": {
+              "type": "string",
+              "default": "On day %{day} of every month",
+              "description": "Repeats on a fixed day number each month. `%{day}` = day of the month."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "calendar": {
+      "type": "object",
+      "description": "The Calendar view’s own words. The grid’s dates and day names come from the browser.",
+      "preview": {
+        "path": "/calendar"
+      },
+      "properties": {
+        "title": {
+          "type": "string",
+          "default": "Calendar",
+          "description": "Calendar view heading, and the name Back says for it."
+        },
+        "view_month": {
+          "type": "string",
+          "default": "Month",
+          "description": "View switch: the month grid."
+        },
+        "view_week": {
+          "type": "string",
+          "default": "Week",
+          "description": "View switch: the week grid."
+        },
+        "view_list": {
+          "type": "string",
+          "default": "List",
+          "description": "View switch: the agenda list."
+        },
+        "times_note": {
+          "type": "string",
+          "default": "Online class times are in your time zone (%{zone}).",
+          "description": "Line above the calendar, shown only while online classes are on screen. `%{zone}` = the viewer’s own time zone city."
+        },
+        "day_count": {
+          "type": "string",
+          "plural": true,
+          "default": {
+            "one": "%{count} class",
+            "other": "%{count} classes"
+          },
+          "description": "Phone month view: the count under the chosen day’s date (“Today · 4 classes”). Entered per plural form. `%{count}` = classes that day."
+        },
+        "more": {
+          "type": "string",
+          "plural": true,
+          "default": {
+            "one": "+ %{count} class",
+            "other": "+ %{count} classes"
+          },
+          "description": "Month grid: the button on a day with more classes than fit, opening that day’s list. Entered per plural form. `%{count}` = classes not shown."
+        },
+        "none": {
+          "type": "string",
+          "default": "No classes",
+          "description": "Phone month view and list: a day with no classes."
+        },
+        "next_7_days": {
+          "type": "string",
+          "default": "Next 7 days",
+          "description": "Week view: the dates label when the week shown is today and the six days after it."
+        },
+        "next_class": {
+          "type": "string",
+          "default": "Next class: %{date}",
+          "description": "Week view: button under an empty week that opens the week of the next class. `%{date}` = that class’s date (“Tue 8 Dec”)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "registration": {
+      "type": "object",
+      "description": "The registration form: its fields, its validation messages, and the optional questions an event may ask.",
+      "properties": {
+        "form": {
+          "type": "object",
+          "description": "Headings, field labels, notices, and buttons in the registration form.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "default": "Register for this class",
+              "description": "Registration view heading. Untranslated in every non-English locale today — the English merge serves English until a translator fills it."
+            },
+            "reassurance": {
+              "type": "string",
+              "default": "Free, with no account needed.",
+              "description": "Line under the registration heading, reassuring the visitor before they fill the form."
+            },
+            "name": {
+              "type": "string",
+              "default": "Your name",
+              "description": "Label of the name field."
+            },
+            "first_class": {
+              "type": "string",
+              "default": "Your first class",
+              "description": "Label of the date dropdown: the session the visitor will attend first. Replaces `starting_date`."
+            },
+            "submit": {
+              "type": "string",
+              "default": "Register",
+              "description": "Submit button of the registration form."
+            },
+            "checking": {
+              "type": "string",
+              "default": "Checking you’re not a robot…",
+              "description": "Line under the disabled Register button while the security check runs in the background."
+            },
+            "security_check": {
+              "type": "string",
+              "default": "Please complete the security check above.",
+              "description": "Line under the disabled Register button once the security check has waited a few seconds and may want a tick."
+            },
+            "confirmed_title": {
+              "type": "string",
+              "default": "You’re registered",
+              "description": "Registration view heading once the visitor has registered."
+            },
+            "see_you": {
+              "type": "string",
+              "default": "See you on %{date}.",
+              "description": "Confirmation line naming the session registered for. `%{date}` = the long date in the visitor’s own format, e.g. “Tuesday 17 November”."
+            },
+            "confirm_email": {
+              "type": "string",
+              "default": "We’ll email a confirmation to %{email} shortly.",
+              "description": "Confirmation line under `see_you`. `%{email}` = the address the visitor entered."
+            },
+            "followup": {
+              "type": "string",
+              "default": "Email confirmation sent",
+              "description": "Thank-you screen line promising a confirmation email."
+            },
+            "invite_friend": {
+              "type": "string",
+              "default": "Invite a friend along",
+              "description": "Thank-you screen line encouraging the registrant to bring someone."
+            },
+            "online_notice_title": {
+              "type": "string",
+              "default": "Online session",
+              "description": "Heading of the online-class notice."
+            },
+            "privacy_policy": {
+              "type": "string",
+              "default": "By registering you confirm you agree to receive follow up messages about this and similar events, in accordance with our <link>privacy policy</link>.",
+              "description": "Consent text beside the submit button. Wrap the words that open the privacy policy in `<link>…</link>`; without the tags, the sentence shows with no link."
+            }
+          },
+          "additionalProperties": false
+        },
+        "errors": {
+          "type": "object",
+          "description": "Validation messages for the registration form’s three required fields.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "default": "Enter your full name",
+              "description": "Validation: the name field is empty or incomplete."
+            },
+            "first_class": {
+              "type": "string",
+              "renamedFrom": "registration.errors.starting_at",
+              "default": "Choose your first class",
+              "description": "Validation: no first class was chosen."
+            }
+          },
+          "additionalProperties": false
+        },
+        "questions": {
+          "type": "object",
+          "description": "The optional questions an event may ask a registrant. These keys are exactly EVENT_REGISTRATION_QUESTIONS (src/lib/registrations/questions.ts), in order — a unit spec pins them.",
+          "properties": {
+            "experience": {
+              "type": "string",
+              "default": "Have you practised Sahaja Yoga meditation before?",
+              "description": "Question `experience`: whether the registrant has meditated with Sahaja Yoga before."
+            },
+            "referral": {
+              "type": "string",
+              "default": "How did you hear about this class?",
+              "description": "Question `referral`: how the registrant heard about the event."
+            },
+            "aspirations": {
+              "type": "string",
+              "default": "What are you hoping to get out of this?",
+              "description": "Question `aspirations`: what the registrant hopes to get out of it."
+            },
+            "questions": {
+              "type": "string",
+              "default": "Do you have any questions for us?",
+              "description": "Question `questions`: anything the registrant wants to ask beforehand."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "share": {
+      "type": "object",
+      "description": "The Share view: the share targets offered for one event.",
+      "properties": {
+        "native": {
+          "type": "string",
+          "default": "Share…",
+          "description": "Label of the device’s own share sheet."
+        },
+        "copy_link": {
+          "type": "string",
+          "default": "Copy link",
+          "description": "Button under Share that puts the class link on the clipboard."
+        },
+        "link_copied": {
+          "type": "string",
+          "default": "Link copied",
+          "description": "What the Copy link button says for a moment after it has put the class link on the clipboard."
+        },
+        "copy_failed_touch": {
+          "type": "string",
+          "default": "Couldn’t copy it. Press and hold the link below, then choose Copy.",
+          "description": "Shown on a phone or tablet when the page refused the clipboard: how to copy the link by hand."
+        },
+        "copy_failed_pointer": {
+          "type": "string",
+          "default": "Couldn’t copy it. The link below is selected: press Ctrl+C, or ⌘C on a Mac.",
+          "description": "Shown on a computer when the page refused the clipboard. The link is already selected; this says which keys copy it."
+        },
+        "qr_title": {
+          "type": "string",
+          "default": "QR code for posters",
+          "description": "Closed row at the bottom of a class page that opens a QR code of the class link, for hosts printing posters."
+        },
+        "qr_hint": {
+          "type": "string",
+          "default": "Print this on posters or flyers. People can point their phone camera at it to open this class.",
+          "description": "A short note under the opened QR code, saying what it is for and how to use it."
+        },
+        "qr_download": {
+          "type": "string",
+          "default": "Download for printing",
+          "description": "Button under the QR code that saves it as a large PNG image for printing."
+        },
+        "qr_failed": {
+          "type": "string",
+          "default": "The QR code didn’t load. Check your connection, then close and reopen this.",
+          "description": "Shown in place of the QR code when it could not be made, usually because the connection dropped. Closing and reopening the row tries again."
+        },
+        "email": {
+          "type": "string",
+          "default": "Email",
+          "description": "Label under the email icon in the Share popover. Brand names such as WhatsApp stay untranslated, so this is the only label there that needs copy."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
