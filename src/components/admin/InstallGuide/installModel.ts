@@ -1,7 +1,7 @@
 import type { Step, StepId, Track, TrackMeta } from './steps'
 
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
-import type { InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
+import type { InfoBannerAction, InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { ReportedMount } from '@/lib/clients/site'
 import {
@@ -19,7 +19,7 @@ import type {
 import { isAtFailureLimit } from '@/lib/clients/verification'
 import type { Client } from '@/payload-types'
 
-import { PLATFORM_LABELS, stepForCheck, TRACK_META } from './steps'
+import { PLATFORM_LABELS, SIZING_GUIDE_URL, stepForCheck, TRACK_META } from './steps'
 
 /**
  * What the Install tab is showing, derived from the service's own record.
@@ -261,6 +261,8 @@ export interface BannerContent {
   type: InfoBannerType
   title: string
   text: string
+  /** The banner's one control, where its words leave the volunteer somewhere to go. */
+  action?: InfoBannerAction
 }
 
 /**
@@ -303,18 +305,11 @@ const STAGE_BANNERS: Record<InstallStage, BannerContent> = {
 /** The headline for a box too small to browse in, on the tab and on the Check button's banner. */
 const TOO_SMALL_TITLE = 'Live, but too small to use'
 
-/** The `warnings` wordings for the other cause, so every banner's words sit in one place. */
-const SIZE_BANNERS: Record<'size' | 'both', BannerContent> = {
-  size: {
-    type: 'warning',
-    title: TOO_SMALL_TITLE,
-    text: 'Your atlas is on your site, in a space too small to browse in.',
-  },
-  both: {
-    type: 'warning',
-    title: 'Live, with problems to fix',
-    text: 'Your atlas is too small for visitors to browse, and search engines cannot read part of it.',
-  },
+/** The `warnings` wording where a search problem stands beside the size. */
+const SIZE_AND_SEARCH_BANNER: BannerContent = {
+  type: 'warning',
+  title: 'Live, with problems to fix',
+  text: 'Your atlas is too small for visitors to browse, and search engines cannot read part of it.',
 }
 
 /**
@@ -329,7 +324,15 @@ export function stageBanner(model: InstallModel, searchListings: boolean): Banne
     return { ...banner, text: 'Visitors can find classes on your site.' }
   }
   if (model.stage !== 'warnings' || model.sizeWarning === null) return banner
-  return SIZE_BANNERS[model.failures.length > 0 ? 'both' : 'size']
+  if (model.failures.length > 0) return SIZE_AND_SEARCH_BANNER
+  // The size on its own is one piece of news, so it is told once, here: a summary banner above
+  // the notice that carries the numbers says the same thing twice on one screen.
+  return {
+    type: 'warning',
+    title: TOO_SMALL_TITLE,
+    text: model.sizeWarning,
+    action: { href: SIZING_GUIDE_URL, label: 'How to size the element' },
+  }
 }
 
 /**

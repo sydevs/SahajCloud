@@ -471,6 +471,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
       <div className={styles.main}>
         <div className={styles.banners}>
           <InfoBanner
+            action={stage.action}
             title={
               // Live means verified, so the verified page is the one to link.
               model.stage === 'verified' && livePage ? (
@@ -488,7 +489,9 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
           >
             {stage.text}
           </InfoBanner>
-          {model.sizeWarning ? (
+          {/* Only beside another problem: where the size is all that is wrong the banner above
+              carries its words, and a second banner would repeat them with the numbers. */}
+          {model.sizeWarning && model.failures.length > 0 ? (
             <InfoBanner
               action={{ href: SIZING_GUIDE_URL, label: 'How to size the element' }}
               title="The atlas needs more room"
