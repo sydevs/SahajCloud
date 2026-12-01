@@ -15,7 +15,7 @@ import type { Payload } from 'payload'
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { atlasTranslationsSchema } from '@/globals/SahajAtlasTranslations/schema'
+import atlasSchemaJson from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { EVENT_TITLE_DEFAULTS } from '@/lib/eventTitle/compose'
 import { EMAIL_STRING_DEFAULTS } from '@/lib/translations/emailStrings'
 
@@ -23,13 +23,10 @@ import { createTestEnvironment } from 'tests/utils/testHelpers'
 
 import { TranslationsImporter } from '../translations/import'
 
-// SahajAtlasWeb declares this key's English, so reading it off the composed
-// schema is what keeps these cases from pinning copy the site owns — it
+// SahajAtlasWeb declares this key's English, so reading it off the synced
+// declaration is what keeps these cases from pinning copy the site owns — it
 // reworded it from title case to sentence case in #559.
-const EN_COUNTRIES_TITLE = (
-  atlasTranslationsSchema.properties?.countries as
-    { properties?: { title?: { default?: string } } } | undefined
-)?.properties?.title?.default
+const EN_COUNTRIES_TITLE = atlasSchemaJson.properties.countries.properties.title.default
 
 const SLUG = 'sy-atlas-translations'
 

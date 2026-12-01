@@ -83,6 +83,13 @@ interface GroupSchema {
   properties?: Record<string, LeafPropertySchema | GroupSchema>
   /** Declared by the producers, and deliberately unread — see `stringsSchema`. */
   additionalProperties?: boolean
+  /**
+   * Names the server that reads this group and the widget surface that does
+   * not. Declared by SahajAtlasWeb, which uses it to keep those keys out of its
+   * own bundle and `select`; this server renders every declared group alike, so
+   * it is unread here (sydevs/SahajAtlasWeb#583).
+   */
+  reader?: string
   screenshot?: string
   /**
    * Where the Live Preview panel points while this tab is open. Top-level

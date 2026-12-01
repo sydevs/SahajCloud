@@ -52,7 +52,7 @@ import { writeGuardPlugin } from '@/plugins/writeGuard'
 import { collections, Managers } from './collections'
 import { payloadJobsOverrides } from './collections/PayloadJobs/PayloadJobs'
 import { rootEndpoints } from './endpoints'
-import { atlasSchemaClashes, globals, TRANSLATIONS_TARGETS } from './globals'
+import { globals, TRANSLATIONS_TARGETS } from './globals'
 import { tasks } from './jobs'
 import { jobAutoRun } from './jobs/queues'
 import { migrations } from './migrations'
@@ -261,15 +261,6 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     // its progress, and CI waits for `loaded` (`src/fixture/AGENTS.md`).
     onInit: async (payload) => {
       await seedPreviewAdmin(payload)
-      // A leaf two atlas fragments both declare: the first one wins, and the
-      // two homes are then free to disagree about that key. Reported rather
-      // than thrown, because the composition runs at module load where a throw
-      // takes the whole app down (`SahajAtlasTranslations/schema.ts`).
-      if (atlasSchemaClashes.length > 0) {
-        payload.logger.error(
-          `sy-atlas-translations: ${atlasSchemaClashes.join(', ')} declared by more than one fragment. The first fragment's declaration is in use.`,
-        )
-      }
       try {
         await reconcileEnglishDefaults(payload, TRANSLATIONS_TARGETS)
       } catch (error) {

@@ -1,11 +1,21 @@
 import type { GlobalConfig } from 'payload'
 
-import { buildTranslationTabs } from '@/fields/translationsField'
+import { buildTranslationTabs, type TranslationsSchema } from '@/fields/translationsField'
 import { serverEnv } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { clientEnglishFallback } from '@/lib/translations/clientEnglishFallback'
 
-import { atlasTranslationsSchema } from './schema'
+import translationsSchema from './widget.schema.json' with { type: 'json' }
+
+/**
+ * Every atlas translation key, declared by SahajAtlasWeb and synced here.
+ *
+ * ⚠ **Never hand-edit it.** The contract check refuses a copy that differs
+ * from the producer, so a key change — the five groups only this server reads
+ * included — belongs in SahajAtlasWeb and arrives here on its merge
+ * (`contractSync` in sydevs/claude-workflow's `loop-config.json`).
+ */
+const atlasTranslationsSchema = translationsSchema as unknown as TranslationsSchema
 
 export const SahajAtlasTranslations: GlobalConfig = {
   slug: 'sy-atlas-translations',

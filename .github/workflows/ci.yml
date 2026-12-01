@@ -53,7 +53,8 @@ jobs:
         with:
           # ⚠ The two synced copies are absent on purpose: a change to one moves
           # columns and types, so it is never a translation-only edit (#1317).
-          narrow: '^src/globals/(SahajAtlasTranslations|WeMeditateAppTranslations)/translationsSchema\.json$|^seeds/[a-z-]+-translations/data\.[A-Za-z-]+\.json$|^src/payload-types\.ts$'
+          # `wm-app` is the one schema still declared here (#1324).
+          narrow: '^src/globals/WeMeditateAppTranslations/translationsSchema\.json$|^seeds/[a-z-]+-translations/data\.[A-Za-z-]+\.json$|^src/payload-types\.ts$'
 
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7

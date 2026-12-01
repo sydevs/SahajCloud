@@ -127,22 +127,23 @@ own `translationsSchema.json`.
 > site's repo, never here.** Wording in every language, English included, is an
 > editor's in this admin — a `default` is only where a key starts.
 >
-> `SahajAtlasTranslations/translationsSchema.json` is still ours, and holds only
-> what this server reads: `emails` (`@/lib/translations/emailStrings`),
-> `event.title` (`@/lib/eventTitle/autoTitle`, `@/lib/eventQuality/titleTemplates`),
-> `seo` and `common.chrome.widget_label` (`src/endpoints/atlas/seo/`), and
-> `submit`. `schema.ts` composes the two, and a leaf both declare is a defect:
-> the two homes are then free to disagree about that key's English, its length
-> limit and whether it is plural. It is **reported, not thrown** — the
-> composition runs at module load, where a throw takes the admin, the API, the
-> CLI and `prodMigrations` down together. The first fragment wins, `onInit` logs
-> the clash, and `tests/unit/atlas-translations-schema.spec.ts` is the gate that
-> keeps one from merging.
+> ⚠ **`widget.schema.json` is the whole atlas declaration, and this server
+> declares no atlas key of its own** (#1324). The five groups only it reads —
+> `emails` (`@/lib/translations/emailStrings`), `event.title`
+> (`@/lib/eventTitle/autoTitle`, `@/lib/eventQuality/titleTemplates`), `seo` and
+> `common.chrome.widget_label` (`src/endpoints/atlas/seo/`), and `submit` — are
+> declared upstream like the rest, each node marked `reader`. That mark is
+> SahajAtlasWeb's own: it keeps those keys out of the widget's bundle, key type
+> and `select`. Here it is unread, because this admin renders every declared
+> group alike, and `src/fields/translationsField.ts` holds it back from the
+> emitted JSON Schema with every other extension keyword.
 >
-> ⚠ **`submit` is ours only until SahajAtlasWeb declares it.** The widget reads
-> that tab, so it belongs upstream; it stays here because the admin renders tabs
-> from the declaration, so a tab neither fragment declares leaves 61 keys of live
-> copy stored with no row a translator can reach.
+> So **a second fragment, a composition and a clash report are all gone**, and
+> with them the question of which home won a key both declared. A key this
+> server needs is added in SahajAtlasWeb, marked, and arrives on its merge.
+> `tests/unit/atlas-translations-schema.spec.ts` holds the part still ours: that
+> the five groups are present, and that the three whose keys mirror code here
+> still match it.
 
 The Atlas set is **one tab per widget view** (#706), and the key inside it
 belongs to the component that owns it, not to whichever view reads it

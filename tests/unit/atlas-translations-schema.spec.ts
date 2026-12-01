@@ -19,13 +19,7 @@ import path from 'path'
 
 import { describe, expect, it } from 'vitest'
 
-import {
-  atlasSchemaClashes,
-  atlasTranslationsSchema,
-  composeTranslationsSchema,
-} from '@/globals/SahajAtlasTranslations/schema'
-import ownSchema from '@/globals/SahajAtlasTranslations/translationsSchema.json' with { type: 'json' }
-import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
+import atlasTranslationsSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { EVENT_TITLE_SLOTS } from '@/lib/eventTitle/compose'
 import { EVENT_REGISTRATION_QUESTIONS } from '@/lib/registrations/questions'
 import { EMAIL_STRING_DEFAULTS, EMAILS_GROUP_DEFAULTS } from '@/lib/translations/emailStrings'
@@ -157,62 +151,20 @@ function collapsePlurals(keys: Iterable<string>): Set<string> {
 }
 
 describe('atlas translations schema', () => {
-  // The widget's own tabs come first, in the order SahajAtlasWeb declares
-  // them, then the groups this server reads. Neither list is pinned here: the
-  // widget's is the site's to change, and a literal would red this lane on a
-  // sync commit rather than on a change to the composition. What is ours is
-  // that the two fragments appear in that order and that nothing is lost
-  // between them.
-  it('reads the widget tabs in the site’s order, then our own', () => {
-    expect(Object.keys(schema.properties ?? {})).toEqual([
-      ...Object.keys(widgetSchema.properties),
-      ...Object.keys(ownSchema.properties).filter((tab) => !(tab in widgetSchema.properties)),
-    ])
-  })
-
-  // `event` is the one tab both fragments declare — the widget's three
-  // sub-groups and our `title` — so it is the case that proves composition
-  // merges rather than overwrites.
-  it('merges the event tab from both fragments', () => {
-    const subGroups = Object.keys(group('event').properties ?? {})
-    expect(subGroups).toEqual(
-      expect.arrayContaining([
-        ...Object.keys(widgetSchema.properties.event.properties),
-        ...Object.keys(ownSchema.properties.event.properties),
-      ]),
+  // ⚠ **No tab list is pinned here, and that is deliberate.** Every atlas key
+  // is SahajAtlasWeb's since #1324, so a literal would red this lane on an
+  // ordinary sync commit rather than on anything this server decided. What the
+  // cases below hold is the part that is still ours: the groups whose keys
+  // mirror code here, and which this server would render blank on a rename.
+  it('declares the five groups only this server reads', () => {
+    // The declaration is upstream's, so the failure this catches is a sync that
+    // drops one: the widget renders none of these, so nothing else in this lane
+    // would notice until an email or a `<head>` came out empty.
+    expect(Object.keys(schema.properties ?? {})).toEqual(
+      expect.arrayContaining(['submit', 'seo', 'emails']),
     )
-    expect(subGroups).toContain('title')
-  })
-
-  // Reported, not thrown: the composition runs at module load, where a throw
-  // takes the admin, the API, the CLI and `prodMigrations` down together. This
-  // lane is the gate instead — the `narrow` lane in CI excludes both synced
-  // copies, so a sync PR runs this spec.
-  it('reports a leaf two fragments both declare, keeping the first', () => {
-    const leaf = (defaultEnglish: string) => ({
-      type: 'object' as const,
-      properties: {
-        seo: {
-          type: 'object' as const,
-          properties: { title: { type: 'string' as const, default: defaultEnglish } },
-        },
-      },
-    })
-
-    const { clashes, schema: composedSchema } = composeTranslationsSchema([
-      { name: 'first', schema: leaf('Ours') as never },
-      { name: 'second', schema: leaf('Theirs') as never },
-    ])
-
-    expect(clashes).toEqual(['seo.title'])
-    const seo = composedSchema.properties?.seo as { properties?: Record<string, Leaf> }
-    expect(seo.properties?.title?.default).toBe('Ours')
-  })
-
-  // The direction that matters on a sync commit: the two shipped fragments must
-  // not both declare anything, or one site's wording silently loses.
-  it('composes the shipped fragments with no clash', () => {
-    expect(atlasSchemaClashes).toEqual([])
+    expect(Object.keys(group('event').properties ?? {})).toContain('title')
+    expect(Object.keys(group('common', 'chrome').properties ?? {})).toContain('widget_label')
   })
 
   it('names registration.questions exactly after EVENT_REGISTRATION_QUESTIONS, in order', () => {

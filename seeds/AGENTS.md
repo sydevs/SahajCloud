@@ -136,10 +136,18 @@ and i18next falls back to `other`.
 including a plural key, which declares one value per form since #1317. The
 schema is that key's one English home, and the boot reconciliation is what puts
 it into a database — so a second copy here would be free to disagree with it.
-`sy-atlas-translations` and `wm-web-translations` are mostly in that position
-now: their schemas are the sites' own (`src/globals/AGENTS.md`), and what stays
-in a corpus file is the other locales' translations, plus English for the keys
+`sy-atlas-translations` and `wm-web-translations` are in that position now:
+their schemas are the sites' own (`src/globals/AGENTS.md`), and what stays in a
+corpus file is the other locales' translations, plus English for the keys
 declaring no default.
+
+⚠ **`sy-atlas-translations/data.en.json` therefore holds no key at all** since
+#1324, when the last 64 moved upstream and gained a declared default. It keeps
+its `_meta` rather than being deleted: the per-locale loop reads one file per
+locale and checks `_meta.locale` against the slot it came from, and English is
+published from that write like every other locale. The write is not empty —
+`withEnglishDefaults` fills it from the schema. The nine translation files beside
+it are untouched, because a schema default is English only.
 
 ⚠ **A key no schema declares reaches no translator**, so leaving one in a corpus
 file seeds copy the admin never renders a row for. It is not deleted — the

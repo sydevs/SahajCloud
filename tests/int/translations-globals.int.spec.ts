@@ -30,10 +30,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { composeTargetUrl } from '@/components/admin/PreviewTarget/composeTargetUrl'
 import type { PreviewTarget } from '@/fields/previewTargetField'
 import type { SchemaEntry } from '@/fields/translationsField'
-import { atlasTranslationsSchema } from '@/globals/SahajAtlasTranslations/schema'
+import atlasSchemaJson from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { PLURAL_CATEGORIES } from '@/lib/translations/pluralCategories'
 
 import { createTestEnvironment } from '../utils/testHelpers'
+
+/** The synced atlas declaration, under the shape this file reads it by. */
+const atlasSchema = atlasSchemaJson as unknown as { properties?: Record<string, SchemaEntry> }
 
 const TRANSLATION_GLOBAL_SLUGS = [
   'wm-web-translations',
@@ -178,7 +181,7 @@ describe('Translations Globals Configuration', () => {
           .join(' ')
 
       expect(tabsField.tabs.map((t) => t.label)).toEqual(
-        Object.keys(atlasTranslationsSchema.properties ?? {}).map(titleCase),
+        Object.keys(atlasSchema.properties ?? {}).map(titleCase),
       )
     })
   })
@@ -218,7 +221,7 @@ describe('Translations Globals Configuration', () => {
       ) as Array<{ name: string }>
 
       const expected: string[] = []
-      for (const [tab, node] of Object.entries(atlasTranslationsSchema.properties ?? {})) {
+      for (const [tab, node] of Object.entries(atlasSchema.properties ?? {})) {
         const props = (node as { properties?: Record<string, { type?: string }> }).properties ?? {}
         const subGroups = Object.entries(props).filter(([, child]) => child.type === 'object')
         if (subGroups.length === 0) expected.push(tab)

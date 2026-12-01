@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { atlasTranslationsSchema as atlasSchema } from '@/globals/SahajAtlasTranslations/schema'
+import atlasSchema from '@/globals/SahajAtlasTranslations/widget.schema.json'
 import appSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json'
 import webSchema from '@/globals/WeMeditateWebTranslations/translationsSchema.json'
 

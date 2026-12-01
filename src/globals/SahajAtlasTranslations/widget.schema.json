@@ -1,5 +1,5 @@
 {
-  "$comment": "The atlas widget's translation keys, in SahajCloud's translations-schema format (#559). This repo is the producer: on every merge that changes this file, sydevs/claude-workflow#335 copies it to SahajCloud as src/globals/SahajAtlasTranslations/widget.schema.json, where SahajCloud MERGES it with its own translationsSchema.json rather than replacing it, and reconciles the change on its next boot (sydevs/SahajCloud#1317). So sync it by raw GitHub URL, never by re-deriving the keys. The tabs here are the widget's own; emails, event.title and seo stay SahajCloud's, because its own server reads those and no widget surface does. A leaf's `default` is where a key STARTS — the English the widget boots with, and what SahajCloud writes for a key nobody has translated. Live wording in every language, English included, is edited in SahajCloud's admin, so editing a default retranslates nothing. `renamedFrom` names the key whose translations a renamed key takes.",
+  "$comment": "The atlas widget's translation keys, in SahajCloud's translations-schema format (#559). This repo is the producer: on every merge that changes this file, sydevs/claude-workflow#335 copies it to SahajCloud as src/globals/SahajAtlasTranslations/widget.schema.json, where it is the WHOLE declaration — SahajCloud composes nothing and declares no key of its own (sydevs/SahajCloud#1324). So sync it by raw GitHub URL, never by re-deriving the keys. A node carrying `reader` is read by that server and rendered by no widget surface, so it stays out of the boot English, out of the `t()` key type and out of the select the widget sends; `submit` is declared ahead of the views that will render it (#318). A leaf's `default` is where a key STARTS — the English the widget boots with, and what SahajCloud writes for a key nobody has translated. Live wording in every language, English included, is edited in SahajCloud's admin, so editing a default retranslates nothing. `renamedFrom` names the key whose translations a renamed key takes.",
   "type": "object",
   "properties": {
     "common": {
@@ -70,6 +70,12 @@
               "renamedFrom": "common.feedback.nearby",
               "default": "See other classes nearby",
               "description": "Onward link to other classes near this one: the feedback banner on the Event and Region views, and the register slot of a class that cannot be joined."
+            },
+            "widget_label": {
+              "type": "string",
+              "default": "Free meditation classes",
+              "description": "The atlas's own name in this language, used as the landing page's <title> when the locale carries no seo.root_title. Read by GET /api/atlas/seo, never by the widget.",
+              "reader": "sahajcloud"
             }
           },
           "additionalProperties": false
@@ -1080,6 +1086,33 @@
             }
           },
           "additionalProperties": false
+        },
+        "title": {
+          "type": "object",
+          "description": "Auto-generated event title, used when a manager leaves an event's title blank — preferred over a hand-written generic name, because it can be improved for every event at once. One complete sentence per time of day (not a shared prefix plus a separate word). `%{place}` = the venue name, or the first comma-segment of the street address. NOTE: the event title is no longer localized (#609) — only the default locale's set below is read, and the Atlas widget translates the composed title client-side.",
+          "properties": {
+            "morning": {
+              "type": "string",
+              "default": "Morning Meditation at %{place}",
+              "description": "Auto-title for an event starting between 05:00 and 11:59 local time. `%{place}` = venue or street."
+            },
+            "afternoon": {
+              "type": "string",
+              "default": "Afternoon Meditation at %{place}",
+              "description": "Auto-title for an event starting between 12:00 and 16:59 local time. `%{place}` = venue or street."
+            },
+            "evening": {
+              "type": "string",
+              "default": "Evening Meditation at %{place}",
+              "description": "Auto-title for an event starting between 17:00 and 21:59 local time. `%{place}` = venue or street."
+            },
+            "default": {
+              "type": "string",
+              "default": "Meditation at %{place}",
+              "description": "Auto-title used when the start time is late (22:00–04:59) or the event has no schedule at all. `%{place}` = venue or street."
+            }
+          },
+          "reader": "sahajcloud"
         }
       },
       "additionalProperties": false
@@ -1337,6 +1370,565 @@
         }
       },
       "additionalProperties": false
+    },
+    "submit": {
+      "type": "object",
+      "description": "The add-a-class and suggest-a-correction panel: its entry points, its five steps, the review bar and the confirmation.",
+      "properties": {
+        "chrome": {
+          "type": "object",
+          "description": "Entry points, panel headings and step navigation.",
+          "properties": {
+            "add_entry": {
+              "type": "string",
+              "default": "Don’t see your class? Add it",
+              "description": "Link at the foot of the event list and in its empty state. Opens the add-a-class panel with no place in context."
+            },
+            "add_here": {
+              "type": "string",
+              "default": "Add a class here",
+              "description": "Action on a region or venue page. Opens the add-a-class panel with the address search starting near that place."
+            },
+            "correct_entry": {
+              "type": "string",
+              "default": "Suggest a correction",
+              "description": "Action on a class page. Opens the panel on its review step, prefilled with the class."
+            },
+            "title_add": {
+              "type": "string",
+              "default": "Add a class",
+              "description": "Panel heading while adding a new class."
+            },
+            "title_correct": {
+              "type": "string",
+              "default": "Suggest a correction",
+              "description": "Panel heading while correcting a published class."
+            },
+            "step_progress": {
+              "type": "string",
+              "default": "Step %{step} of %{total}",
+              "description": "Progress line under the panel heading. `%{step}` = the current step, `%{total}` = the number of steps."
+            },
+            "next": {
+              "type": "string",
+              "default": "Next",
+              "description": "Button that moves to the next step."
+            },
+            "back": {
+              "type": "string",
+              "default": "Back",
+              "description": "Button that returns to the previous step."
+            },
+            "skip": {
+              "type": "string",
+              "default": "Skip",
+              "description": "Button on the Contact and About steps, moving on without filling them in."
+            },
+            "preview_note": {
+              "type": "string",
+              "default": "This is how your class will appear once a coordinator approves it.",
+              "description": "Note above the listing that fills in behind the panel as the visitor types."
+            }
+          }
+        },
+        "where": {
+          "type": "object",
+          "description": "Step 1: in person or online, and where.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "default": "Where does the class take place?",
+              "description": "Step heading."
+            },
+            "offline": {
+              "type": "string",
+              "default": "In person",
+              "description": "Toggle option for a class held at a venue."
+            },
+            "online": {
+              "type": "string",
+              "default": "Online",
+              "description": "Toggle option for a class held online."
+            },
+            "address_label": {
+              "type": "string",
+              "default": "Address",
+              "description": "Label of the address search, in person only."
+            },
+            "address_placeholder": {
+              "type": "string",
+              "default": "Search for the address",
+              "description": "Placeholder of the address search."
+            },
+            "room_label": {
+              "type": "string",
+              "default": "Room or floor (optional)",
+              "description": "Label of the room input under the address."
+            },
+            "online_url_label": {
+              "type": "string",
+              "default": "Link to join",
+              "description": "Label of the join-link input, online only."
+            },
+            "online_url_placeholder": {
+              "type": "string",
+              "default": "https://",
+              "description": "Placeholder of the join-link input."
+            },
+            "city_label": {
+              "type": "string",
+              "default": "City",
+              "description": "Label of the city search, online only."
+            },
+            "city_placeholder": {
+              "type": "string",
+              "default": "Search for a city",
+              "description": "Placeholder of the city search."
+            },
+            "city_help": {
+              "type": "string",
+              "default": "The city the class is hosted from, so the right coordinator reviews it.",
+              "description": "Help text under the city search, online only."
+            }
+          }
+        },
+        "when": {
+          "type": "object",
+          "description": "Step 2: the schedule. Repeat options reuse `filters.cadence`.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "default": "When does it meet?",
+              "description": "Step heading."
+            },
+            "first_date": {
+              "type": "string",
+              "default": "First date",
+              "description": "Label of the first-session date picker."
+            },
+            "start_time": {
+              "type": "string",
+              "default": "Starts at",
+              "description": "Label of the start-time input."
+            },
+            "end_time": {
+              "type": "string",
+              "default": "Ends at",
+              "description": "Label of the end-time input."
+            },
+            "repeats": {
+              "type": "string",
+              "default": "Repeats",
+              "description": "Label of the repeat choice (one-off, weekly, monthly)."
+            },
+            "end_date": {
+              "type": "string",
+              "default": "Last date (optional)",
+              "description": "Label of the optional end-date picker, shown for a repeating class."
+            },
+            "timezone_note": {
+              "type": "string",
+              "default": "Times are in %{timezone}.",
+              "description": "Note under the times. `%{timezone}` = the timezone read from the address or city."
+            }
+          }
+        },
+        "contact": {
+          "type": "object",
+          "description": "Step 3: contact details shown on the listing. Skippable.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "default": "Who can people contact?",
+              "description": "Step heading."
+            },
+            "help": {
+              "type": "string",
+              "default": "Shown on the listing so people can ask questions before they come.",
+              "description": "Help text under the heading."
+            },
+            "name_label": {
+              "type": "string",
+              "default": "Name",
+              "description": "Label of the contact name input."
+            },
+            "phone_label": {
+              "type": "string",
+              "default": "Phone",
+              "description": "Label of the contact phone input."
+            },
+            "email_label": {
+              "type": "string",
+              "default": "Email",
+              "description": "Label of the contact email input. Not the submitter’s own address, which `submit.review.email_label` asks for."
+            }
+          }
+        },
+        "about": {
+          "type": "object",
+          "description": "Step 4: the description. Skippable.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "default": "Tell people about the class",
+              "description": "Step heading."
+            },
+            "description_label": {
+              "type": "string",
+              "default": "Description",
+              "description": "Label of the description input."
+            },
+            "description_placeholder": {
+              "type": "string",
+              "default": "What to expect, who it is for, anything a newcomer should know.",
+              "description": "Placeholder of the description input."
+            }
+          }
+        },
+        "more": {
+          "type": "object",
+          "description": "Optional details reached from the review step’s “Add more details”.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "default": "More details",
+              "description": "Step heading."
+            },
+            "title_label": {
+              "type": "string",
+              "default": "Class name",
+              "description": "Label of the title input."
+            },
+            "title_help": {
+              "type": "string",
+              "default": "Leave blank to name it after the venue.",
+              "description": "Help text under the title input."
+            },
+            "languages_label": {
+              "type": "string",
+              "default": "Languages",
+              "description": "Label of the languages picker."
+            },
+            "website_label": {
+              "type": "string",
+              "default": "Website",
+              "description": "Label of the website input."
+            }
+          }
+        },
+        "review": {
+          "type": "object",
+          "description": "Step 5: the minimal bar under the finished listing.",
+          "properties": {
+            "edit": {
+              "type": "string",
+              "default": "Edit",
+              "description": "Link on each section of the listing, returning to the step that fills it."
+            },
+            "email_label": {
+              "type": "string",
+              "default": "Your email",
+              "description": "Label of the submitter’s own email input. Required."
+            },
+            "email_help": {
+              "type": "string",
+              "default": "We’ll only use this to tell you what happens to your submission.",
+              "description": "Help text under the submitter’s email."
+            },
+            "note_label": {
+              "type": "string",
+              "default": "Note for the coordinator (optional)",
+              "description": "Label of the optional note to the reviewer."
+            },
+            "submit": {
+              "type": "string",
+              "default": "Submit",
+              "description": "Button that sends the submission."
+            },
+            "add_more": {
+              "type": "string",
+              "default": "Add more details",
+              "description": "Button that opens the optional details step."
+            },
+            "no_changes": {
+              "type": "string",
+              "default": "Change at least one detail before submitting.",
+              "description": "Shown when a correction is submitted with nothing changed."
+            }
+          }
+        },
+        "done": {
+          "type": "object",
+          "description": "The confirmation after a submission is sent.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "default": "Thank you",
+              "description": "Confirmation heading."
+            },
+            "body": {
+              "type": "string",
+              "default": "A coordinator for %{city} will review it.",
+              "description": "Confirmation body. `%{city}` = the city the visitor chose."
+            },
+            "body_no_city": {
+              "type": "string",
+              "default": "A coordinator will review it.",
+              "description": "Confirmation body when no city name is known."
+            }
+          }
+        },
+        "errors": {
+          "type": "object",
+          "description": "Validation messages and server refusals for the panel.",
+          "properties": {
+            "email": {
+              "type": "string",
+              "default": "Enter a valid email address.",
+              "description": "Validation and refusal (`invalid_email`): the submitter’s email is not an address."
+            },
+            "address_required": {
+              "type": "string",
+              "default": "Choose an address from the search results.",
+              "description": "Validation: in person, no address was picked."
+            },
+            "city_required": {
+              "type": "string",
+              "default": "Choose a city from the search results.",
+              "description": "Validation: online, no city was picked."
+            },
+            "online_url": {
+              "type": "string",
+              "default": "Enter a link starting with https://",
+              "description": "Validation: the join link is not a web address."
+            },
+            "first_date": {
+              "type": "string",
+              "default": "Choose the first date.",
+              "description": "Validation: no first date was picked."
+            },
+            "start_time": {
+              "type": "string",
+              "default": "Choose a start time.",
+              "description": "Validation: no start time was entered."
+            },
+            "send_failed": {
+              "type": "string",
+              "default": "We couldn’t send your submission. Please try again.",
+              "description": "Refusal: the security check was unavailable, or the send failed for an unnamed reason."
+            },
+            "captcha": {
+              "type": "string",
+              "default": "The security check expired. Please try again.",
+              "description": "Refusal (`captcha_failed`): the security check must be redone before sending."
+            },
+            "disposable_email": {
+              "type": "string",
+              "default": "Please use a permanent email address.",
+              "description": "Refusal: the email address belongs to a disposable-address provider."
+            },
+            "urls_not_allowed": {
+              "type": "string",
+              "default": "Links aren’t allowed here. Please remove them.",
+              "description": "Refusal: a free-text field contains a link, which is rejected as spam."
+            }
+          }
+        }
+      },
+      "reader": "sahajcloud"
+    },
+    "seo": {
+      "type": "object",
+      "description": "Page metadata for the atlas landing page, served by `GET /api/atlas/seo` for `/` and every bare view route. Written into a host page's `<head>`, so it is read by search engines and by anyone who shares the link — not by a visitor using the widget. ⚠ This group is seeded: `pnpm seed translations` replaces all of it, so an edit here lasts only until the next run. New copy belongs in `seeds/sy-atlas-translations/data.<locale>.json`.",
+      "properties": {
+        "root_title": {
+          "type": "string",
+          "default": "Free Meditation Classes Near You",
+          "description": "`<title>` for the atlas landing page, e.g. \"Free Meditation Classes\". A result page shows roughly 60 characters."
+        },
+        "root_description": {
+          "type": "string",
+          "default": "Find Sahaja Yoga meditation classes and events near you, in person or online, anywhere in the world. Every class is free.",
+          "description": "`<meta name=\"description\">` for the atlas landing page — one or two sentences about what a visitor finds there. Seeded in all ten locales. Blank in a locale, the endpoint sends no description there rather than an English one, and the host writes its own."
+        }
+      },
+      "reader": "sahajcloud"
+    },
+    "emails": {
+      "type": "object",
+      "description": "Chrome for emails the CMS sends to registrants. Event data (title, address) is never translated; dates and times read in the registrant’s locale, and the schedule sentence comes from `event.recurrence`.",
+      "properties": {
+        "confirmation_subject": {
+          "type": "string",
+          "default": "You're registered for %{event}",
+          "description": "Subject line of the registration confirmation email. `%{event}` = event title."
+        },
+        "confirmation_heading": {
+          "type": "string",
+          "default": "You're registered",
+          "description": "Main heading inside the confirmation email, e.g. \"You're registered\"."
+        },
+        "confirmation_intro": {
+          "type": "string",
+          "default": "Hi %{name}, your place is confirmed. Here are the details.",
+          "description": "Opening line addressing the registrant. `%{name}` = registrant's name."
+        },
+        "when_label": {
+          "type": "string",
+          "default": "When",
+          "description": "Section label above the date/time of the class."
+        },
+        "where_label": {
+          "type": "string",
+          "default": "Where",
+          "description": "Section label above the address or joining link."
+        },
+        "online_cta": {
+          "type": "string",
+          "default": "Join the class online",
+          "description": "Call-to-action button label for joining an online class."
+        },
+        "online_link_hint": {
+          "type": "string",
+          "default": "If the button doesn't work, copy this link into your browser:",
+          "description": "Line introducing the plain-text join URL, shown for email clients that strip buttons."
+        },
+        "directions_cta": {
+          "type": "string",
+          "default": "Get Directions",
+          "description": "Call-to-action button label that opens the venue address in a maps app, for an in-person class."
+        },
+        "about_label": {
+          "type": "string",
+          "default": "What to expect",
+          "description": "Section label above the event description (\"What to expect\")."
+        },
+        "contact_label": {
+          "type": "string",
+          "default": "Your host",
+          "description": "Section label above the host's name and phone number."
+        },
+        "sessions_count": {
+          "type": "string",
+          "plural": true,
+          "default": {
+            "one": "%{count} session",
+            "other": "%{count} sessions"
+          },
+          "description": "Session count appended to a limited-run course's schedule, entered per plural form. `%{count}` = number of sessions."
+        },
+        "footer_reason": {
+          "type": "string",
+          "default": "You received this email because you registered for this class.",
+          "description": "Footer line explaining why the registrant received this email."
+        },
+        "footer_website": {
+          "type": "string",
+          "default": "Visit %{name}",
+          "description": "Footer link label pointing at the client service's website. `%{name}` = service name."
+        },
+        "reminder_subject": {
+          "type": "string",
+          "default": "Reminder: %{event} is tomorrow",
+          "description": "Subject line of the session reminder email (sent 24h before a class). `%{event}` = event title."
+        },
+        "reminder_heading": {
+          "type": "string",
+          "default": "Your class is tomorrow",
+          "description": "Main heading inside the reminder email, e.g. \"Your class is tomorrow\"."
+        },
+        "reminder_intro": {
+          "type": "string",
+          "default": "Hi %{name}, a quick reminder about your upcoming class.",
+          "description": "Opening line of the reminder email. `%{name}` = registrant's name."
+        },
+        "reminder_footer_reason": {
+          "type": "string",
+          "default": "You received this reminder because you registered for this class.",
+          "description": "Footer line explaining why the registrant received the reminder."
+        },
+        "followup_subject": {
+          "type": "string",
+          "default": "Did %{event} take place?",
+          "description": "Subject line of the post-event follow-up email. `%{event}` = event title."
+        },
+        "followup_heading": {
+          "type": "string",
+          "default": "How was %{event}?",
+          "description": "Main heading inside the follow-up email. `%{event}` = event title."
+        },
+        "followup_intro": {
+          "type": "string",
+          "default": "Hi %{name}, you recently registered for %{event}.",
+          "description": "Opening line of the follow-up email. `%{name}` = registrant, `%{event}` = event title."
+        },
+        "followup_ask": {
+          "type": "string",
+          "default": "This listing hasn’t been verified by a local coordinator yet, so your answer really helps: did this class actually take place?",
+          "description": "The confirm/deny question: why the registrant's answer matters for an unverified listing."
+        },
+        "followup_confirm_cta": {
+          "type": "string",
+          "default": "Yes, it took place",
+          "description": "Button label confirming the class took place."
+        },
+        "followup_deny_cta": {
+          "type": "string",
+          "default": "No — I couldn’t find it",
+          "description": "Button label reporting that the class could not be found."
+        },
+        "followup_footer_reason": {
+          "type": "string",
+          "default": "You received this because you registered for this class.",
+          "description": "Footer line explaining why the registrant received the follow-up."
+        },
+        "unsubscribe_cta": {
+          "type": "string",
+          "default": "Unsubscribe from these reminders",
+          "description": "Footer link label in the reminder email that opens the unsubscribe page."
+        },
+        "unsubscribe_heading": {
+          "type": "string",
+          "default": "Unsubscribe from reminders",
+          "description": "Heading on the unsubscribe landing page."
+        },
+        "unsubscribe_intro": {
+          "type": "string",
+          "default": "Stop receiving reminder emails for %{event}? You will stay registered — only the reminders stop.",
+          "description": "Prompt on the unsubscribe page confirming what stops. `%{event}` = event title."
+        },
+        "unsubscribe_confirm_cta": {
+          "type": "string",
+          "default": "Unsubscribe",
+          "description": "Button label that confirms unsubscribing from reminders."
+        },
+        "unsubscribe_working": {
+          "type": "string",
+          "default": "Unsubscribing…",
+          "description": "Button label shown while the unsubscribe request is in flight."
+        },
+        "unsubscribe_done_title": {
+          "type": "string",
+          "default": "You have been unsubscribed",
+          "description": "Title of the success card after unsubscribing."
+        },
+        "unsubscribe_done_message": {
+          "type": "string",
+          "default": "You will not receive any more reminders for this class. You are still registered.",
+          "description": "Body of the success card after unsubscribing."
+        },
+        "unsubscribe_error_title": {
+          "type": "string",
+          "default": "Something went wrong",
+          "description": "Title of the error card when unsubscribing fails."
+        },
+        "unsubscribe_error_message": {
+          "type": "string",
+          "default": "We could not process your request. Please try again in a little while.",
+          "description": "Body of the error card when unsubscribing fails."
+        }
+      },
+      "reader": "sahajcloud"
     }
   },
   "additionalProperties": false
