@@ -20,7 +20,8 @@
  * check runs this command up to three times (it re-reads a source that may be
  * cached) and then compares only the copies, so a Payload boot in here would be
  * three boots the check has no use for, and any environmental reason one failed
- * would red a required check as an infrastructure error. `contractSync`'s
+ * would red a required check as an infrastructure error. That is also why it
+ * retries nothing itself. `contractSync`'s
  * `generated` key is what names `src/payload-types.ts` as rebuilt from these
  * copies; run `pnpm generate:types` after a sync and commit it beside them.
  *
@@ -50,21 +51,13 @@ const COPIES: Copy[] = [
   },
 ]
 
-async function fetchCopy(url: string): Promise<string> {
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const response = await fetch(url)
-    if (response.ok) return await response.text()
-    if (attempt === 3) {
-      throw new Error(`${url} answered ${response.status} ${response.statusText}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, attempt * 1000))
-  }
-  throw new Error(`${url} could not be read`)
-}
-
 async function main(): Promise<void> {
   for (const { source, target } of COPIES) {
-    const body = await fetchCopy(source)
+    const response = await fetch(source)
+    if (!response.ok) {
+      throw new Error(`${source} answered ${response.status} ${response.statusText}`)
+    }
+    const body = await response.text()
     // Parsed only to refuse a proxy's error page or a truncated transfer; the
     // bytes written are the ones received.
     JSON.parse(body)
