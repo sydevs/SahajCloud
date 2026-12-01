@@ -202,4 +202,13 @@ describe('routeRelation', () => {
   it('is moved for stale ancestry or a re-slugged country', () => {
     expect(routeRelation('/canada/ontario', '/ca/ontario')).toBe('moved')
   })
+
+  // `parseAtlasRoute` composes, so a decomposed address resolves to the region.
+  // Through `normalizeAtlasPath`, which leaves the arrival spelling alone, that
+  // address is what sends the visitor on to the one canonical (#1274). Compose
+  // there and this answers `exact`, serving the document at both spellings.
+  it('is moved for another Unicode spelling of the resolved slug', () => {
+    const arrived = normalizeAtlasPath('/de/universita\u0308t-trier')
+    expect(routeRelation(arrived, '/de/universit\u00e4t-trier')).toBe('moved')
+  })
 })

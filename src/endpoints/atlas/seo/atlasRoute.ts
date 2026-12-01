@@ -81,13 +81,25 @@ const MAX_EVENT_ID = 2147483647
 export type AtlasRouteTarget =
   { kind: 'root' } | { kind: 'region'; slug: string } | { kind: 'event'; id: number }
 
-/** Decode one segment, tolerating a malformed `%` escape (returns it unchanged). */
+/**
+ * Decode one segment and compose it to NFC, tolerating a malformed `%` escape.
+ *
+ * A slug keeps its native letters, and `ä` has two spellings — one code point,
+ * or `a` plus a combining mark — so a route and a slug can look identical and
+ * compare unequal. Composing here, after the decode, is what makes the inbound
+ * route comparable: a percent-encoded combining mark is ASCII until it is
+ * decoded. `slugField` composes what it stores, so the lookup side needs
+ * nothing. The widget and We Meditate compose too, and a parser that did not
+ * would refuse an address those two resolve.
+ */
 function safeDecode(segment: string): string {
+  let decoded: string
   try {
-    return decodeURIComponent(segment)
+    decoded = decodeURIComponent(segment)
   } catch {
-    return segment
+    decoded = segment
   }
+  return decoded.normalize('NFC')
 }
 
 /**
