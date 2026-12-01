@@ -117,6 +117,7 @@ export type PagePlacement = { by: 'name' } | { by: 'tag'; tag: string }
  *
  * The sidebar table names it, so an editor reaches the one field or tag that
  * holds the page there rather than searching six page fields and a tag list.
+ * A caller that only needs whether compares against `null`.
  */
 export function pagePlacement(
   page: { id?: unknown; tags?: Page['tags'] },
@@ -126,14 +127,6 @@ export function pagePlacement(
   if (id != null && pages.ids.has(id)) return { by: 'name' }
   const tag = (page.tags ?? []).find((value) => pages.tags.includes(value))
   return tag ? { by: 'tag', tag } : null
-}
-
-/** Does a service place this page — by naming it, or by a tag it carries? */
-export function isPagePlaced(
-  page: { id?: unknown; tags?: Page['tags'] },
-  pages: ServicePages,
-): boolean {
-  return pagePlacement(page, pages) !== null
 }
 
 /**

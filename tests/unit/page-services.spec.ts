@@ -3,7 +3,6 @@ import type { FlattenedField, PayloadRequest } from 'payload'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
-  isPagePlaced,
   loadServicePages,
   PAGE_SERVICE_GLOBALS,
   pagePlacement,
@@ -79,22 +78,6 @@ describe('servicePagesFromConfig', () => {
     const empty = servicePagesFromConfig(FIELDS, {})
     expect(empty.ids.size).toBe(0)
     expect(empty.tags).toEqual([])
-  })
-})
-
-describe('isPagePlaced', () => {
-  const pages = servicePagesFromConfig(FIELDS, { homePage: 1, pageTags: ['wisdom'] })
-
-  it('places a page a page field names', () => {
-    expect(isPagePlaced({ id: 1, tags: ['event'] }, pages)).toBe(true)
-  })
-
-  it('places a page carrying a listed tag', () => {
-    expect(isPagePlaced({ id: 7, tags: ['event', 'wisdom'] }, pages)).toBe(true)
-  })
-
-  it('refuses a page neither named nor tagged with a listed tag', () => {
-    expect(isPagePlaced({ id: 7, tags: ['event'] }, pages)).toBe(false)
   })
 })
 
