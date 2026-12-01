@@ -27,6 +27,7 @@
 
 import type { Payload } from 'payload'
 
+import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import {
@@ -37,6 +38,7 @@ import {
 import type { LeafProp } from '@/lib/translations/schemaWalker'
 
 import { createTestEnvironment } from '../utils/testHelpers'
+import { withSchema } from '../utils/withSchema'
 
 const SLUG = 'wm-web-translations'
 
@@ -79,6 +81,12 @@ describe('reconcileEnglishDefaults', () => {
     general: Record<string, string>,
   ): Promise<void> {
     await payload.updateGlobal({ slug: SLUG, locale, data: { blocks: { general } } })
+  }
+
+  /** Both archive documents, emptied, for a case that must own its record. */
+  async function resetArchive(): Promise<void> {
+    await payload.kv.delete(`translations:swept:${SLUG}`)
+    await payload.kv.delete(`translations:reconciled-defaults:${SLUG}`)
   }
 
   describe('additions', () => {
@@ -161,6 +169,26 @@ describe('reconcileEnglishDefaults', () => {
       await expect(writeBlocksGeneral('en', { hours: 'Hours Again' })).resolves.toBeUndefined()
     })
 
+    // The version half of the sweep. A global's update loads the document it is
+    // about to write from the `latest: true` version row, so a key left there
+    // returns to the live column on the next save and refuses every save after
+    // it. Only a direct read proves the row: an ordinary save can clean it up
+    // on the way past, which makes an API-level assertion pass either way.
+    it('sweeps the version rows too', async () => {
+      const keys = await withSchema(payload, async (tx) => {
+        const result = (await tx.execute(sql`
+          SELECT jsonb_object_keys("version_blocks_general") AS key
+            FROM "_wm_web_translations_v_locales"
+           WHERE jsonb_typeof("version_blocks_general") = 'object'`)) as
+          { rows?: Array<{ key: string }> } | Array<{ key: string }>
+        const rows = Array.isArray(result) ? result : (result.rows ?? [])
+        return rows.map((row) => row.key)
+      })
+
+      expect(keys).not.toContain('seconds')
+      expect(keys.length).toBeGreaterThan(0)
+    })
+
     // The sweep above recorded what it removed, which is the whole reason it
     // records before deleting: a site PR that re-declares its keys loses no
     // translation. SahajAtlasWeb#466 is the first real case.
@@ -199,6 +227,81 @@ describe('reconcileEnglishDefaults', () => {
 
       expect((await blocksGeneral('en')).learn_more).toBe('Channels')
       expect((await blocksGeneral('fr')).learn_more).toBe('Canaux')
+    })
+
+    // The declared name is usually already stored, holding the English default
+    // an earlier boot wrote — so a rename that only filled an absent value
+    // would carry the other locales across and leave English reading the
+    // default.
+    //
+    // ⚠ The ticket asks for the carried value to be recorded "so a reworded
+    // default applies after it". It is deliberately not: the record holds the
+    // declared default last applied, and recording the carried words there
+    // would make the rewording undo the rename — in the same pass, and on every
+    // boot after it, which criterion 7 forbids. The last two cases hold both
+    // halves of that choice.
+    it('replaces the English default a boot wrote, in every locale', async () => {
+      // ⚠ This case owns its archive. The sweep records the first words it sees
+      // and keeps them, so `seconds` already carries the removals block's
+      // values — and reading those would make this case pass on the wrong ones.
+      await resetArchive()
+
+      // A boot fills the declared key from its default, and records that.
+      await writeBlocksGeneral('en', {})
+      await writeBlocksGeneral('fr', {})
+      const declared = { minutes: { type: 'string' as const, default: 'Minutes' } }
+      await reconcileEnglishDefaults(payload, [target(declared)])
+      expect((await blocksGeneral('en')).minutes).toBe('Minutes')
+
+      // Now the site says the key was renamed from one carrying real words.
+      await payload.updateGlobal({
+        slug: SLUG,
+        locale: 'en',
+        data: { blocks: { general: { minutes: 'Minutes', seconds: 'Seconds elapsed' } } },
+      })
+      await payload.updateGlobal({
+        slug: SLUG,
+        locale: 'fr',
+        data: { blocks: { general: { seconds: 'Secondes écoulées' } } },
+      })
+
+      await reconcileEnglishDefaults(payload, [
+        target({
+          minutes: { type: 'string', default: 'Minutes', renamedFrom: 'blocks.general.seconds' },
+        }),
+      ])
+
+      expect((await blocksGeneral('en')).minutes).toBe('Seconds elapsed')
+      expect((await blocksGeneral('fr')).minutes).toBe('Secondes écoulées')
+    })
+
+    it('carries the words across once, and not again on the next boot', async () => {
+      const declared = [
+        target({
+          minutes: { type: 'string', default: 'Minutes', renamedFrom: 'blocks.general.seconds' },
+        }),
+      ]
+      await reconcileEnglishDefaults(payload, declared)
+
+      expect((await blocksGeneral('en')).minutes).toBe('Seconds elapsed')
+      expect((await blocksGeneral('fr')).minutes).toBe('Secondes écoulées')
+    })
+
+    // A carried translation is a translator's words, not a default this
+    // function owns, so a later rewording of the declared English leaves it be.
+    it('leaves a carried translation alone when the declared default changes', async () => {
+      await reconcileEnglishDefaults(payload, [
+        target({
+          minutes: {
+            type: 'string',
+            default: 'Minutes, reworded',
+            renamedFrom: 'blocks.general.seconds',
+          },
+        }),
+      ])
+
+      expect((await blocksGeneral('en')).minutes).toBe('Seconds elapsed')
+      expect((await blocksGeneral('fr')).minutes).toBe('Secondes écoulées')
     })
   })
 

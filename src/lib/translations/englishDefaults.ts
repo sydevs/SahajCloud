@@ -232,9 +232,12 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
  * 5. **Reword**, where the declared default changed and English still holds
  *    the one a previous boot wrote.
  *
- * Steps 2 to 4 fill only an absent or blank value, so none can overwrite an
- * editor. Step 5 is the one write that replaces a value, and it is gated on
- * that value being exactly what this function last wrote there.
+ * Steps 3 and 4 fill only an absent or blank value, so neither can overwrite an
+ * editor. Steps 2 and 5 do replace one, and both are gated on it being exactly
+ * the declared default this function last applied — which is the whole job of
+ * the archive's second document. Anything else is somebody's own words: a
+ * translator's, or a translation a rename carried across, and neither is this
+ * function's to overwrite.
  *
  * Returns the number of statements it ran, for the caller's log line.
  */
@@ -307,17 +310,23 @@ export async function reconcileEnglishDefaults(
               await executor.execute(fillKey(columnTarget, locale, key, value))
               statements += 1
             }
-            // The declared name may already hold the English default a previous
-            // boot wrote. That is this function's own value, not an editor's,
-            // so the rename replaces it — and records what it wrote, so step 5
-            // can still reword the key afterwards.
-            const lastWritten = recorded[site]
-            if (locale === 'en' && lastWritten !== undefined && lastWritten !== value) {
+            // The declared name usually already holds the English default an
+            // earlier boot wrote, so filling only an absent value would carry
+            // every other locale across and leave English reading the default.
+            // That value is this function's own, so the rename replaces it.
+            //
+            // ⚠ **It must not record what it wrote.** `recorded` holds the
+            // declared default this function last applied, which is what step 5
+            // compares stored English against. Recording the carried words
+            // there instead would make step 5 see a record that differs from
+            // the declaration and "reword" the rename straight back — in this
+            // same pass, and again on every boot after it.
+            const lastApplied = recorded[site]
+            if (locale === 'en' && lastApplied !== undefined && lastApplied !== value) {
               for (const columnTarget of targetsFor(column)) {
-                await executor.execute(rewordKey(columnTarget, key, lastWritten, value))
+                await executor.execute(rewordKey(columnTarget, key, lastApplied, value))
                 statements += 1
               }
-              recorded = { ...recorded, [site]: value }
             }
           }
         }
