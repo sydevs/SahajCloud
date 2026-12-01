@@ -1389,6 +1389,65 @@ describe('client canonical ownership + embed metadata', () => {
     })
 
     /**
+     * `tooSmall` is the press's own answer about the element's box (#1264).
+     *
+     * A press that does not verify keeps the last-good snapshot, box and all
+     * (`nextVerificationState`), so answering off the stored fold would report a size this
+     * check never measured — and the field's own doc promises the opposite.
+     */
+    it('answers with no box when the check did not verify', async () => {
+      const region = await createRegion('verify-too-small-stale')
+      const client = await createClient('Verify Too Small Stale', {
+        region: region.id,
+        site: { domain: 'toosmall.example', page: '/classes' },
+        canonical: { owned: true },
+      })
+      await payload.update({
+        collection: 'clients',
+        id: client.id,
+        data: {
+          canonical: {
+            verification: {
+              verified: {
+                domain: 'toosmall.example',
+                mount: '/classes',
+                widgetVersion: 3,
+                at: '2026-11-01T00:00:00.000Z',
+                tooSmall: { width: 220, height: 640 },
+              },
+              failureCount: 0,
+              attempts: [],
+            },
+          },
+        },
+        overrideAccess: true,
+      })
+
+      const req = {
+        payload,
+        routeParams: { id: String(client.id) },
+        user: { id: managerId, collection: 'managers', type: 'admin' },
+      } as unknown as PayloadRequest
+      const response = await (
+        verifyEmbedOnDemand.handler as (r: PayloadRequest) => Promise<Response>
+      )(req)
+      expect(response.status).toBe(200)
+
+      const body = (await response.json()) as { status: string; tooSmall?: unknown }
+      expect(body.status).not.toBe('verified')
+      expect(body).not.toHaveProperty('tooSmall')
+
+      // The stored snapshot still carries it: the tab reads the row for its own notice.
+      const doc = await payload.findByID({
+        collection: 'clients',
+        id: client.id,
+        depth: 0,
+        overrideAccess: true,
+      })
+      expect(doc.canonical?.verification?.verified?.tooSmall).toEqual({ width: 220, height: 640 })
+    })
+
+    /**
      * The case that was broken, and that nothing covered.
      *
      * The SEO checks resolve as the client being checked, and the audit request

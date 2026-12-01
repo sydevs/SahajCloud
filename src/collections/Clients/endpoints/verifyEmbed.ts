@@ -169,7 +169,11 @@ export const verifyEmbedOnDemand: Endpoint = {
       // the `canonical.routing` hook's default is applied here by hand (#644).
       routing: verification.routingProbe?.verdict ?? 'query',
       seo,
-      ...(verification.verified?.tooSmall && { tooSmall: verification.verified.tooSmall }),
+      // Off this press's own result, never the stored fold: a failed or inconclusive check
+      // keeps the last-good snapshot (`nextVerificationState`), whose box this check never saw.
+      ...(result.status === 'verified' && result.embed.tooSmall
+        ? { tooSmall: result.embed.tooSmall }
+        : {}),
       claim,
     }
     return Response.json(body, { status: 200 })
