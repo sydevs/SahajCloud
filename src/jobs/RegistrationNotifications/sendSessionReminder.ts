@@ -55,6 +55,7 @@ export async function sendSessionReminder(args: {
   const brand = client ? getClientEmailBrand(client) : getEmailBrand('sahaj-atlas')
   const strings = await resolveEmailStrings({ payload, locale, req })
   const details = buildReminderEmailDetails(event, occurrenceIso, { locale, strings })
+  const t = createTranslator(strings, locale)
   const unsubscribeUrl = buildUnsubscribeEmailLink(
     await signUnsubscribeToken({ submissionId }, payload.secret),
   )
@@ -67,9 +68,7 @@ export async function sendSessionReminder(args: {
     ...(client?.supportEmail && { replyTo: client.supportEmail }),
     // The event title is manager-authored free text; strip line breaks so it
     // can't inject a second header off the Subject line.
-    subject: stripNewlines(
-      createTranslator(strings, locale)('reminder_subject', { event: details.eventTitle }),
-    ),
+    subject: stripNewlines(t('reminder_subject', { event: details.eventTitle })),
     ...(await renderEmail(
       createElement(SessionReminderEmail, {
         name: registrantName,

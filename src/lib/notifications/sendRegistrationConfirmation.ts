@@ -65,6 +65,7 @@ export async function sendRegistrationConfirmation(args: {
   const brand = client ? getClientEmailBrand(client) : getEmailBrand('sahaj-atlas')
   const strings = await resolveEmailStrings({ payload, locale, req })
   const details = buildRegistrationEmailDetails(event, { locale, strings })
+  const t = createTranslator(strings, locale)
 
   // The calendar is best-effort: an event whose schedule can't be resolved
   // still gets a confirmation, just without the invite attached.
@@ -91,9 +92,7 @@ export async function sendRegistrationConfirmation(args: {
     ...(client?.supportEmail && { replyTo: client.supportEmail }),
     // The event title is manager-authored free text; strip line breaks so it
     // can't inject a second header off the Subject line.
-    subject: stripNewlines(
-      createTranslator(strings, locale)('confirmation_subject', { event: details.eventTitle }),
-    ),
+    subject: stripNewlines(t('confirmation_subject', { event: details.eventTitle })),
     ...(await renderEmail(
       createElement(RegistrationConfirmationEmail, {
         name: registrantName,
