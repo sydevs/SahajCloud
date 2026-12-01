@@ -79,6 +79,20 @@ This replaces putting `SAHAJCLOUD_PREVIEW_SECRET` on the URL. A long-lived symme
 
 ⚠ **Rotating invalidates every outstanding token at once.** They live 45 minutes, so the blast radius is one editing session, but roll the consumers' public key in the same window or every panel shows the unavailable page until they catch up.
 
+## Secret scanning
+
+Two guards stand between a credential and this public repository, and neither covers the other.
+
+**GitHub push protection** refuses a push carrying a known provider token, before the token is ever published. Rotate the value at the provider first, then strip it from the commits and push again. Take GitHub's bypass only for a value you have confirmed is not a credential — and allowlist it below in the same change, or the second guard stops the pull request instead.
+
+**The `Secret Scan` job** (`.github/workflows/ci.yml`) runs gitleaks over the commits a pull request adds, so a secret committed and then deleted inside one branch still fails. It covers what push protection cannot: this repository's own secrets — `PAYLOAD_SECRET`, `LIVE_PREVIEW_SIGNING_KEY`, `PREVIEW_PROXY_SECRET`, `ADMIN_TOKEN` — any high-entropy string, and every provider GitHub has no pattern for.
+
+**To add a committed default the job flags**, put the value itself in `.gitleaks.toml`, as an anchored `regexes` entry under whichever allowlist it belongs to, with a one-line comment saying why publishing it costs nothing. ⚠ Never add `.env` under `paths`: that file is where a real credential is likeliest to land, so a path allowlist would blind the gate exactly where it matters most. Confirm the entry before you push — this exits 0 on a clean tree, and skips what `.gitignore` names:
+
+```bash
+gitleaks dir . --no-banner --redact
+```
+
 ## Environment Variable Validation
 
 Zod validates every variable in `src/lib/env/`: `ClientEnvSchema` (`src/lib/env/client.ts`) declares the `NEXT_PUBLIC_*` ones, and `ServerEnvSchema` (`src/lib/env/server.ts`) extends it with the secrets and API keys. Server code reads the lot through `serverEnv`, which parses lazily and caches. To add one: add it to the right schema with a Zod rule, update `.env.example`, and run `pnpm generate:types` if needed.

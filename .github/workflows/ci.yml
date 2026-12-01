@@ -178,3 +178,47 @@ jobs:
     uses: sydevs/claude-workflow/.github/workflows/dependency-review.yml@main
     permissions:
       contents: read
+
+  # Generic-secret gate, beside the dependency one rather than inside `test`:
+  # a leak names its own check instead of surfacing as a failure in a
+  # 30-minute lane. GitHub push protection (enabled 2026-11-30) already
+  # rejects a push carrying a known provider token, but it knows nothing
+  # about this repo's own secrets or about a high-entropy string, and its
+  # generic patterns need a licence this organization does not hold.
+  #
+  # ⚠ Scans the event's commit RANGE, never the working tree. A secret
+  # committed and then deleted inside one pull request is still published on
+  # the branch, and a tree scan misses it. The range also never reaches main's
+  # old history, where #877's tokens are public for good — scanning that would
+  # fail every pull request forever.
+  secret-scan:
+    name: Secret Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # both event SHAs have to be present for `git log <base>..<head>`
+
+      # Version and digest are both pinned, so the gate cannot change under a
+      # pull request. `gitleaks/gitleaks-action` is deliberately unused: it
+      # demands a GITLEAKS_LICENSE for an organization-owned repository, and
+      # the CLI needs no account at all.
+      - name: Install gitleaks
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+
+      # --redact keeps a finding's value out of this public Actions log. The
+      # allowlist that keeps the committed defaults quiet is .gitleaks.toml.
+      - name: Scan this change's commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts="$BASE_SHA..$HEAD_SHA"
