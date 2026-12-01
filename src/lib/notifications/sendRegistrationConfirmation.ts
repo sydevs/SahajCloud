@@ -19,7 +19,8 @@ import type { OwnershipFields } from '@/lib/clients/site'
 import { ownedHost } from '@/lib/clients/site'
 import type { LocaleCode } from '@/lib/locales'
 import { buildEventCalendar } from '@/lib/schedule/icsBuilder'
-import { interpolate, resolveEmailStrings } from '@/lib/translations/emailStrings'
+import { resolveEmailStrings } from '@/lib/translations/emailStrings'
+import { createTranslator } from '@/lib/translations/translator'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { Client, Event } from '@/payload-types'
 import { getClientEmailBrand, getEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
@@ -64,6 +65,7 @@ export async function sendRegistrationConfirmation(args: {
   const brand = client ? getClientEmailBrand(client) : getEmailBrand('sahaj-atlas')
   const strings = await resolveEmailStrings({ payload, locale, req })
   const details = buildRegistrationEmailDetails(event, { locale, strings })
+  const t = createTranslator(strings, locale)
 
   // The calendar is best-effort: an event whose schedule can't be resolved
   // still gets a confirmation, just without the invite attached.
@@ -90,9 +92,7 @@ export async function sendRegistrationConfirmation(args: {
     ...(client?.supportEmail && { replyTo: client.supportEmail }),
     // The event title is manager-authored free text; strip line breaks so it
     // can't inject a second header off the Subject line.
-    subject: stripNewlines(
-      interpolate(strings.confirmation_subject, { event: details.eventTitle }),
-    ),
+    subject: stripNewlines(t('confirmation_subject', { event: details.eventTitle })),
     ...(await renderEmail(
       createElement(RegistrationConfirmationEmail, {
         name: registrantName,

@@ -26,8 +26,10 @@ export type SlugFieldOptions = {
   position?: 'sidebar'
   overrides?: (field: RowField) => RowField
   /**
-   * Set it to check uniqueness before the write, so a duplicate answers 400
-   * rather than surfacing the constraint violation as a 500.
+   * Set it to check uniqueness before the write, so a duplicate is refused with
+   * this field's own message instead of the adapter's generic one. Both are
+   * 400s — `handleUpsertError` in `@payloadcms/drizzle` maps PostgreSQL `23505`
+   * to a `ValidationError`, so the constraint was never a 500.
    */
   collectionSlug?: string
   /** The documents allowed a blank slug, stored as `''`. */
@@ -132,6 +134,32 @@ function blankSlugHooks(options: {
   return { before: nullOnDrafts, after: settleBlank }
 }
 
+/**
+ * Composes a posted slug to NFC.
+ *
+ * `slugify` composes what it generates, but Payload runs it only on create and
+ * on a regenerate — an update posting a slug directly stores the bytes as
+ * typed, and the checkbox is off by default on `regions`. A slug is a lookup
+ * key: `regions.slug` answers every atlas route, Postgres compares text
+ * bytewise, and every reader of a route composes it now
+ * (`src/endpoints/atlas/seo/atlasRoute.ts`). So one decomposed spelling in the
+ * column makes a row unreachable by the only spelling anyone sends, while the
+ * sitemap goes on advertising it.
+ *
+ * ⚠ **At `beforeValidate`, so the uniqueness `validate` below reads the
+ * spelling that gets stored.** That validate runs in the later `beforeChange`
+ * phase, so composing there let a decomposed paste of a taken slug pass it and
+ * reach the UNIQUE index instead — answering the adapter's generic refusal
+ * rather than the message `collectionSlug` exists to give.
+ */
+const composeSlugHook =
+  (slugFieldName: string): FieldHook =>
+  ({ data }) => {
+    const value = data?.[slugFieldName]
+    if (data && typeof value === 'string') data[slugFieldName] = value.normalize('NFC')
+    return undefined
+  }
+
 /** Payload's own `slugField`, plus a description placeholder and the locks below. */
 export function slugField(options: SlugFieldOptions = {}): RowField {
   const {
@@ -166,6 +194,10 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
         const blank = blankSlugHooks({ blankAllowed, slugFieldName, sourceField })
         field.fields[0].hooks = {
           ...field.fields[0].hooks,
+          beforeValidate: [
+            ...(field.fields[0].hooks?.beforeValidate ?? []),
+            composeSlugHook(slugFieldName),
+          ],
           beforeChange: [blank.before, ...(field.fields[0].hooks?.beforeChange ?? []), blank.after],
         }
       }
@@ -186,7 +218,7 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
           },
         }
 
-        // Checked here so a UNIQUE violation answers 400, not 500.
+        // Refused here, so the message names this field rather than the column.
         if (collectionSlug) {
           field.fields[1].validate = (async (
             value: string | null | undefined,

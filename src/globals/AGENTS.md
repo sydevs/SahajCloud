@@ -423,8 +423,9 @@ sharing one `maxLength` counter.
 }
 ```
 
-Selection at render time is server-side, via `pluralize()`
-(`Intl.PluralRules` — see `docs/rules/email.md`), not in the CMS.
+A reader selects the form at render time through i18next, by
+`Intl.PluralRules` — `createTranslator` for registrant mail (see
+`docs/rules/email.md`), and each site's own i18next — never in the CMS.
 `EMAIL_STRING_DEFAULTS` must define the same expanded family (English
 suffices. `few`/`many` fall back to `other`).
 

@@ -1,7 +1,8 @@
 import { Link, Text } from 'react-email'
 
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
-import { type EmailStrings, interpolate } from '@/lib/translations/emailStrings'
+import type { EmailStrings } from '@/lib/translations/emailStrings'
+import { createTranslator } from '@/lib/translations/translator'
 import type { EmailBrand } from '@/plugins/email'
 
 import { EmailLayout, EventItinerary, styles } from './EmailLayout'
@@ -33,11 +34,13 @@ export function SessionReminderEmail({
   details,
   unsubscribeUrl,
 }: SessionReminderEmailProps) {
+  const t = createTranslator(strings)
+
   return (
     <EmailLayout
       brand={brand}
       heading={strings.reminder_heading}
-      previewText={interpolate(strings.reminder_subject, { event: details.eventTitle })}
+      previewText={t('reminder_subject', { event: details.eventTitle })}
       footer={
         <>
           {strings.reminder_footer_reason}
@@ -48,7 +51,7 @@ export function SessionReminderEmail({
         </>
       }
     >
-      <Text style={styles.paragraph}>{interpolate(strings.reminder_intro, { name })}</Text>
+      <Text style={styles.paragraph}>{t('reminder_intro', { name })}</Text>
       <EventItinerary brand={brand} details={details} strings={strings} />
     </EmailLayout>
   )

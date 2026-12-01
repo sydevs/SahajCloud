@@ -130,7 +130,7 @@ A `plural: true` key is stored as its CLDR family (`<key>_one`/`_few`/
 `_many`/`_other`), and since #705 the column's JSON Schema declares exactly
 those names — so seed data must write the expanded keys, never the declared
 one. English populates `_one` and `_other`; it has no `few` or `many` form,
-and `pluralize()` falls back to `other`.
+and i18next falls back to `other`.
 
 A key a locale has no translation for is **omitted, never blank**: the
 client-read English merge serves English for it, and a blank would defeat
