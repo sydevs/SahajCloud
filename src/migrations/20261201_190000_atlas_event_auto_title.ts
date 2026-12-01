@@ -1,10 +1,10 @@
 import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 
-// The auto-title templates move from the `event.title` leaf group to `event.auto_title`
-// (SahajAtlasWeb#318 declares the new name). A leaf group is one localized jsonb column, so the
-// rename keeps every editor-written template in place. The generated diff would drop one column
-// and add another, which loses them. Both the live and the version tables are renamed.
-// The `.json` is the prior snapshot with the two columns renamed.
+// The auto-title templates move from the `event.title` leaf group to `event.auto_title` (#1323).
+// A leaf group is one localized jsonb column, so the rename keeps every editor-written template
+// in place. The generated diff would drop one column and add another, which loses them. Both the
+// live and the version tables are renamed. The `.json` is the prior snapshot with the two
+// columns renamed.
 
 export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
