@@ -224,7 +224,10 @@ describe('reconcileEnglishDefaults', () => {
           drizzle: {
             execute: (query: unknown) => {
               reads += 1
-              if (reads === 1) {
+              // The two reads the pass opens with: the table's real columns,
+              // then every one of them. The throw lands where the first delete
+              // would have been.
+              if (reads <= 2) {
                 return (
                   payload.db as unknown as { drizzle: { execute: (q: unknown) => unknown } }
                 ).drizzle.execute(query)
@@ -404,15 +407,80 @@ describe('reconcileEnglishDefaults', () => {
     })
   })
 
+  // A whole leaf group a site stops declaring is the case a hand-written data
+  // migration used to own. The sweep reads the table's own columns, so the group
+  // is recorded and emptied on the boot that follows the sync commit — before
+  // any DDL drops the column, which is what put its words out of reach.
+  describe('a retired leaf group', () => {
+    const NAVIGATION = { about_meditation: 'About Meditation', featured_caption: 'Featured' }
+
+    it('sweeps a column the schema no longer declares, recording its words', async () => {
+      await resetArchive()
+      await payload.updateGlobal({ slug: SLUG, locale: 'en', data: { navigation: NAVIGATION } })
+      await payload.updateGlobal({
+        slug: SLUG,
+        locale: 'fr',
+        data: { navigation: { about_meditation: 'À propos de la méditation' } },
+      })
+
+      // The target declares `blocks.general` alone, so `navigation` is a column
+      // the declaration does not reach — exactly a retired group's shape.
+      await reconcileEnglishDefaults(payload, [target({ hours: { type: 'string' } })])
+
+      const archive = await payload.kv.get<{ swept?: Record<string, Record<string, string>> }>(
+        `translations:archive:${SLUG}`,
+      )
+      expect(archive?.swept?.['navigation.about_meditation']).toEqual({
+        en: 'About Meditation',
+        fr: 'À propos de la méditation',
+      })
+
+      const en = await payload.findGlobal({
+        slug: SLUG,
+        locale: 'en',
+        fallbackLocale: false,
+        depth: 0,
+      })
+      expect((en as { navigation?: Record<string, unknown> }).navigation ?? {}).toEqual({})
+      await resetArchive()
+    })
+
+    // ⚠ A richText field is a jsonb column too, and its Lexical tree reads as a
+    // group whose one undeclared key is `root`. Sweeping that would empty the
+    // field. Only a column holding strings is a leaf group's, which is the test
+    // the pass applies before it touches an undeclared column.
+    it('leaves an undeclared column alone when its values are not strings', async () => {
+      const tree = { root: { type: 'root', children: [] } }
+      await withSchema(payload, async (tx) => {
+        await tx.execute(sql`
+          UPDATE "wm_web_translations_locales"
+             SET "footer" = ${JSON.stringify(tree)}::jsonb
+           WHERE "_locale" = 'en'`)
+      })
+
+      await reconcileEnglishDefaults(payload, [target({ hours: { type: 'string' } })])
+
+      const stored = await withSchema(payload, async (tx) => {
+        const result = (await tx.execute(sql`
+          SELECT "footer" AS value FROM "wm_web_translations_locales" WHERE "_locale" = 'en'`)) as
+          { rows?: Array<{ value: unknown }> } | Array<{ value: unknown }>
+        const rows = Array.isArray(result) ? result : (result.rows ?? [])
+        return rows[0]?.value
+      })
+
+      expect(stored).toEqual(tree)
+    })
+  })
+
   describe('the whole pass', () => {
     // ⚠ The count is the point, not a performance nicety. This pass runs on
     // every boot, and each step reads the stored copy it already has in memory
     // before issuing anything — so a declaration that has not moved costs the
-    // one SELECT per table and nothing else. Writing unconditionally instead
-    // was measured at ~190 statements a boot across the three globals, rising
-    // permanently with every rename ever declared, because nothing prunes the
-    // swept record.
-    it('costs one read per table when nothing has changed', async () => {
+    // table's column list plus one SELECT over those columns, and nothing else.
+    // Writing unconditionally instead was measured at ~190 statements a boot
+    // across the three globals, rising permanently with every rename ever
+    // declared, because nothing prunes the swept record.
+    it('costs two reads per table when nothing has changed', async () => {
       const declared = [
         target({
           hours: { type: 'string', default: 'Hours' },
@@ -422,7 +490,7 @@ describe('reconcileEnglishDefaults', () => {
       ]
       await reconcileEnglishDefaults(payload, declared)
 
-      expect(await reconcileEnglishDefaults(payload, declared)).toBe(1)
+      expect(await reconcileEnglishDefaults(payload, declared)).toBe(2)
     })
 
     it('changes nothing on a second run', async () => {

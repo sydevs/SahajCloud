@@ -52,6 +52,43 @@ export function columnTargets(schema: string, base: string, column: string): Col
   ]
 }
 
+/**
+ * The leaf-group columns the table holds that the schema no longer declares.
+ *
+ * Read from the table rather than the schema, so a group a site stopped
+ * declaring is still swept: a sync commit carries no DDL, so the column
+ * outlives the declaration, and until a later deploy drops it that column holds
+ * the only copy of its translations.
+ *
+ * ⚠ **A richText column is jsonb too**, and a Lexical tree would read as a
+ * group whose one undeclared key is `root`. The caller is what keeps this
+ * answer safe: it sweeps such a column only where every stored value is a
+ * string, which is what a leaf group holds and no Lexical tree does.
+ */
+export async function retiredGroupColumns(
+  executor: Executor,
+  rawSchema: string,
+  base: string,
+  declared: string[],
+): Promise<string[]> {
+  const result = await executor.execute(sql`
+    SELECT "column_name" FROM "information_schema"."columns"
+     WHERE "table_schema" = ${rawSchema}
+       AND "table_name" = ${`${base}_locales`}
+       AND "data_type" = 'jsonb'`)
+
+  const known = new Set(declared)
+  const columns: string[] = []
+  for (const row of rowsOf(result)) {
+    const name = (row as { column_name?: unknown }).column_name
+    // A leading underscore is Payload's own (`_status`, `_locale`): never a leaf
+    // group, and never ours to sweep.
+    if (typeof name !== 'string' || name.startsWith('_') || known.has(name)) continue
+    columns.push(name)
+  }
+  return columns
+}
+
 /** Every declared column's stored copy, by column and then by locale. */
 export type StoredColumns = Map<string, Map<string, Record<string, string>>>
 

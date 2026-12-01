@@ -22,7 +22,7 @@
 
 import type { Payload } from 'payload'
 
-import { quotedDbSchema } from '@/plugins/usage'
+import { getDbSchema, quotedDbSchema } from '@/plugins/usage'
 
 import {
   columnTargets,
@@ -30,6 +30,7 @@ import {
   type Executor,
   fillKeys,
   readColumns,
+  retiredGroupColumns,
   rewordKey,
 } from './reconcileSql'
 import { readArchive, recordSwept, storageSite, writeArchive } from './schemaArchive'
@@ -89,6 +90,14 @@ export function withEnglishDefaults(
   }
 
   return merged
+}
+
+/** Whether every value stored in a column is a string, in every locale. */
+function holdsOnlyStrings(rows: Map<string, Record<string, string>>): boolean {
+  for (const values of rows.values()) {
+    for (const value of Object.values(values)) if (typeof value !== 'string') return false
+  }
+  return true
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -159,7 +168,10 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
  *    first. The sweep is not optional housekeeping — every leaf group declares
  *    `additionalProperties: false`, so a retired key left in the column makes
  *    the global refuse every later save, against a tab nobody opened
- *    (`src/globals/AGENTS.md`).
+ *    (`src/globals/AGENTS.md`). It walks the **table's** columns, not the
+ *    schema's, so a whole leaf group a site stopped declaring is recorded and
+ *    swept as well — the column outlives the declaration, because a sync commit
+ *    carries no DDL.
  * 2. **Rename**, so a key that moved keeps its translations. It reads the
  *    archive, which is why step 1 records before it deletes, and why the whole
  *    sweep finishes before any rename runs: the old key's column is often a
@@ -188,6 +200,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
 ): Promise<number> {
   const executor = (payload.db as unknown as { drizzle: Executor }).drizzle
   const schema = quotedDbSchema(payload)
+  const rawSchema = getDbSchema(payload)
   let statements = 0
 
   for (const target of targets) {
@@ -200,16 +213,38 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
     const applied = archive.renames
     let archiveChanged = false
 
-    /** Every declared column's live copy, read once and reused by every step. */
-    const stored = await readColumns(executor, schema, base, [...declared.keys()])
-    statements += declared.size === 0 ? 0 : 1
+    const declaredColumns = [...declared.keys()]
+    const retired = await retiredGroupColumns(executor, rawSchema, base, declaredColumns)
+    statements += 1
+
+    /** Every column's live copy, read once and reused by every step. */
+    const stored = await readColumns(executor, schema, base, [...declaredColumns, ...retired])
+    statements += declaredColumns.length + retired.length === 0 ? 0 : 1
+
+    /**
+     * What step 1 walks: every declared column, plus a retired one with no
+     * declared key left, so a group a site stopped declaring is swept too.
+     * Steps 2 to 5 stay on `declared` — a retired column has nothing to fill.
+     */
+    const sweepColumns = new Map(declared)
+    for (const column of retired) sweepColumns.set(column, new Map())
 
     // 1. Sweep, recording first. Every column finishes before step 2 begins: an
     // old key's column is usually a different one, and the rename below reads
     // what this wrote.
     const toDrop = new Map<string, Set<string>>()
-    for (const [column, keys] of declared) {
+    for (const [column, keys] of sweepColumns) {
       const rows = stored.get(column) ?? new Map<string, Record<string, string>>()
+
+      // ⚠ A richText column is jsonb too, so a retired column is only a leaf
+      // group's if every value in it is a string. A Lexical tree is not, and
+      // sweeping its `root` key would empty the field.
+      if (keys.size === 0 && !holdsOnlyStrings(rows)) {
+        payload.logger.warn(
+          `${target.slug}: "${column}" is stored but undeclared, and does not hold strings. Left alone.`,
+        )
+        continue
+      }
 
       const undeclared = new Set<string>()
       for (const values of rows.values()) {
