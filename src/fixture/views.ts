@@ -261,7 +261,7 @@ export const VIEWS: ViewRegistry = {
   '@/components/admin/TableOfContentsField#default': links(doc('pages', 1_014_001)),
   // Three tables, from the configurations the fixture seeds: a page both
   // services place, one each places by a different tag, and one neither places.
-  '@/components/admin/PageAvailability#default': links(
+  '@/components/admin/PageAvailability/PageAvailability#default': links(
     doc('pages', 1_014_004),
     doc('pages', 1_014_101),
     doc('pages', 1_014_003),

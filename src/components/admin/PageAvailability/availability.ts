@@ -1,12 +1,6 @@
 import type { Tone } from '@/components/admin/helpers/tones'
 import type { PagePlacement, PageService } from '@/lib/pageServices'
 
-/** One service that places the page, and what places it there. */
-export interface ServicePlacement {
-  service: PageService
-  placement: PagePlacement
-}
-
 /** One row of the availability table: a service, where it stands, and why. */
 export interface AvailabilityRow {
   service: PageService
@@ -25,17 +19,22 @@ export interface PageAvailabilityReport {
   hint?: string
 }
 
-/** The service's name, as the row's title reads it. */
-const SERVICE: Record<PageService, string> = {
-  web: 'Website',
-  app: 'App',
-}
+/** Where a page stands in each service: what places it, or nothing. */
+export type PagePlacements = Readonly<Record<PageService, PagePlacement | null>>
 
-/** The admin path an editor places a page from. */
-const CONFIGURATION: Record<PageService, string> = {
-  web: 'We Meditate Web › Configuration',
-  app: 'We Meditate App › Configuration',
-}
+/**
+ * Each service's own name, and the admin path an editor places a page from.
+ *
+ * ⚠ **`satisfies` is what keeps this complete**, so the key order below is the
+ * table's row order and no second list of services can disagree with it.
+ */
+const SERVICES = {
+  web: { label: 'Website', configuration: 'We Meditate Web › Configuration' },
+  app: { label: 'App', configuration: 'We Meditate App › Configuration' },
+} as const satisfies Record<PageService, { label: string; configuration: string }>
+
+/** Every service that places pages, in the order the table lists them. */
+export const PAGE_SERVICES = Object.keys(SERVICES) as PageService[]
 
 const because = (placement: PagePlacement): string =>
   placement.by === 'tag' ? `Tagged “${placement.tag}”` : 'Named in its configuration'
@@ -50,33 +49,25 @@ const because = (placement: PagePlacement): string =>
  */
 export function pageAvailability(
   published: boolean,
-  placed: readonly ServicePlacement[],
+  placements: PagePlacements,
 ): PageAvailabilityReport {
-  const services = Object.keys(SERVICE) as PageService[]
-  const missing = services.filter((service) => !placed.some((entry) => entry.service === service))
+  const unplaced = PAGE_SERVICES.filter((service) => !placements[service])
   // Amber only where nothing places the page: a page one service carries and
   // the other does not is an ordinary page, not a state to colour as a problem.
-  const unplaced: Tone = missing.length === services.length ? 'warning' : 'neutral'
+  const tone: Tone = unplaced.length === PAGE_SERVICES.length ? 'warning' : 'neutral'
 
-  const rows = services.map((service): AvailabilityRow => {
-    const entry = placed.find((candidate) => candidate.service === service)
-    const label = SERVICE[service]
-    if (!entry) return { service, label, status: 'Not placed', tone: unplaced }
-    if (!published) {
-      return {
-        service,
-        label,
-        status: 'Not published',
-        tone: 'warning',
-        note: because(entry.placement),
-      }
-    }
-    return { service, label, status: 'Available', tone: 'success', note: because(entry.placement) }
+  const rows = PAGE_SERVICES.map((service): AvailabilityRow => {
+    const { label } = SERVICES[service]
+    const placement = placements[service]
+    if (!placement) return { service, label, status: 'Not placed', tone }
+    const note = because(placement)
+    if (!published) return { service, label, status: 'Not published', tone: 'warning', note }
+    return { service, label, status: 'Available', tone: 'success', note }
   })
 
-  const hint = missing.length
-    ? `Name it in ${missing
-        .map((service) => CONFIGURATION[service])
+  const hint = unplaced.length
+    ? `Name it in ${unplaced
+        .map((service) => SERVICES[service].configuration)
         .join(' or ')}, or give it one of the Page tags listed there.`
     : undefined
 

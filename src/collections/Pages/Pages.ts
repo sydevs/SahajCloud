@@ -154,7 +154,7 @@ export const Pages: CollectionConfig = {
       type: 'ui',
       admin: {
         position: 'sidebar',
-        components: { Field: '@/components/admin/PageAvailability' },
+        components: { Field: '@/components/admin/PageAvailability/PageAvailability' },
       },
     },
     {

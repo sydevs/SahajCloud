@@ -5,15 +5,24 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { pageAvailability } from '@/components/admin/PageAvailability/availability'
+import {
+  pageAvailability,
+  type PagePlacements,
+} from '@/components/admin/PageAvailability/availability'
 
-const named = (service: 'app' | 'web') => ({ service, placement: { by: 'name' } }) as const
-const tagged = (service: 'app' | 'web', tag: string) =>
-  ({ service, placement: { by: 'tag', tag } }) as const
+/** Nothing placed, so each case names only the services it places. */
+const placed = (placements: Partial<PagePlacements>): PagePlacements => ({
+  app: null,
+  web: null,
+  ...placements,
+})
+
+const named = { by: 'name' } as const
+const tagged = (tag: string) => ({ by: 'tag', tag }) as const
 
 describe('the availability table', () => {
   it('names what placed a published page in each service, and asks for nothing', () => {
-    const { rows, hint } = pageAvailability(true, [tagged('web', 'wisdom'), named('app')])
+    const { rows, hint } = pageAvailability(true, placed({ web: tagged('wisdom'), app: named }))
     expect(rows).toEqual([
       {
         service: 'web',
@@ -35,14 +44,14 @@ describe('the availability table', () => {
   })
 
   it('leaves a service that carries the page alone, and says where to place the other', () => {
-    const { rows, hint } = pageAvailability(true, [named('web')])
+    const { rows, hint } = pageAvailability(true, placed({ web: named }))
     expect(rows[1]).toEqual({ service: 'app', label: 'App', status: 'Not placed', tone: 'neutral' })
     expect(hint).toContain('We Meditate App › Configuration')
     expect(hint).not.toContain('We Meditate Web')
   })
 
   it('colours both rows amber when no configuration places a published page', () => {
-    const { rows, hint } = pageAvailability(true, [])
+    const { rows, hint } = pageAvailability(true, placed({}))
     expect(rows.map((row) => [row.status, row.tone])).toEqual([
       ['Not placed', 'warning'],
       ['Not placed', 'warning'],
@@ -52,7 +61,7 @@ describe('the availability table', () => {
   })
 
   it('reports publish as the blocker on a placed row, and placement on the other', () => {
-    const { rows, hint } = pageAvailability(false, [tagged('app', 'technique')])
+    const { rows, hint } = pageAvailability(false, placed({ app: tagged('technique') }))
     expect(rows[0]).toEqual({
       service: 'web',
       label: 'Website',
@@ -70,7 +79,7 @@ describe('the availability table', () => {
   })
 
   it('asks for a placement first when a draft has none', () => {
-    const { rows, hint } = pageAvailability(false, [])
+    const { rows, hint } = pageAvailability(false, placed({}))
     expect(rows.every((row) => row.status === 'Not placed')).toBe(true)
     expect(hint).toContain('We Meditate Web › Configuration')
   })
