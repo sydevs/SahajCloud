@@ -848,14 +848,14 @@ describe('buildInstallModel — an embed too small to browse in', () => {
 
   it('warns about nothing for an embed the atlas has room in', () => {
     const model = build(verified())
-    expect(model.sizeWarning).toBeNull()
+    expect(model.sizeWarning).toBe('')
     expect(model.stage).toBe('verified')
   })
 
   // A service past its failure budget keeps its last-good snapshot, so the box in it is the size
   // of an embed nobody can reach. The missing map is the news, not its width.
   it('says nothing once the service has lost its verification', () => {
-    expect(build(narrow({ failureCount: CANONICAL_FAILURE_LIMIT })).sizeWarning).toBeNull()
+    expect(build(narrow({ failureCount: CANONICAL_FAILURE_LIMIT })).sizeWarning).toBe('')
   })
 
   /**

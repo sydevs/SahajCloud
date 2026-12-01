@@ -65,12 +65,18 @@ export interface InstallModel {
   /** Failures the volunteer has to act on, in step order. */
   failures: SeoCheckResult[]
   /**
-   * One line about an embed the widget verified in a box too small to browse in, or `null`.
+   * One line about an embed the widget verified in a box too small to browse in. Empty once
+   * there is no such box, which {@link problems} is what to test for.
    *
    * Not a step's message: the element's size is not a step any track names, and no check the
    * volunteer can redo answers it. It belongs to the page, so the tab shows it as its own notice.
+   *
+   * ⚠ **Not nullable, so {@link SITUATION_BANNERS} can read it as the text it is.** Every row
+   * that does is reached only for a situation derived from the same box, so a null would be a
+   * branch no row can take — and two rows guarding against it is what put a banner outside that
+   * table.
    */
-  sizeWarning: string | null
+  sizeWarning: string
   /** What is standing, in the order the banners name it. Empty once nothing is. */
   problems: InstallProblem[]
 }
@@ -182,10 +188,8 @@ export function buildInstallModel(args: {
   // Only off a verification that still counts: a released service keeps its last-good snapshot,
   // and warning about the size of a box nobody confirmed is noise over a lost map.
   const tooSmall = live ? verification?.verified?.tooSmall : undefined
-  const sizeWarning = tooSmall ? sizeWarningFor(tooSmall) : null
-
   const problems: InstallProblem[] = [
-    ...(sizeWarning === null ? [] : (['too-small'] as const)),
+    ...(tooSmall ? (['too-small'] as const) : []),
     ...(failures.length > 0 ? (['search'] as const) : []),
   ]
 
@@ -206,7 +210,7 @@ export function buildInstallModel(args: {
     reported,
     stepStatus,
     failures,
-    sizeWarning,
+    sizeWarning: tooSmall ? sizeWarningFor(tooSmall) : '',
     problems,
   }
 }
@@ -354,17 +358,6 @@ const SIZING_ACTION: InfoBannerAction = {
 }
 
 /**
- * The notice carrying the measured box and the way out of it, titled for where it sits.
- *
- * Empty where there is no box, which no row below reaches: a `too-small` situation is derived
- * from the very sentence this reads.
- */
-function sizeNotice(model: InstallModel, title: string): BannerContent[] {
-  if (model.sizeWarning === null) return []
-  return [{ type: 'warning', title, text: model.sizeWarning, action: SIZING_ACTION }]
-}
-
-/**
  * What the tab says, one row per situation — the whole vocabulary, with nothing patched after it.
  *
  * ⚠ **A row owns every banner its situation shows, the second one included.** The measured box
@@ -413,14 +406,21 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
   ],
   // Alone, the size is one piece of news, so the headline is the notice: a summary above it would
   // say the same thing twice on one screen.
-  'live-too-small': (model) => sizeNotice(model, TOO_SMALL_TITLE),
-  'live-too-small-and-search': (model) => [
+  'live-too-small': ({ sizeWarning }) => [
+    { type: 'warning', title: TOO_SMALL_TITLE, text: sizeWarning, action: SIZING_ACTION },
+  ],
+  'live-too-small-and-search': ({ sizeWarning }) => [
     {
       type: 'warning',
       title: 'Live, with problems to fix',
       text: 'Your atlas is too small for visitors to browse, and search engines cannot read part of it.',
     },
-    ...sizeNotice(model, 'The atlas needs more room'),
+    {
+      type: 'warning',
+      title: 'The atlas needs more room',
+      text: sizeWarning,
+      action: SIZING_ACTION,
+    },
   ],
 }
 
