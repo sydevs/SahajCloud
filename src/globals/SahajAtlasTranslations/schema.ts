@@ -44,18 +44,10 @@ export interface SchemaFragment {
   schema: TranslationsSchema
 }
 
-/** A leaf more than one fragment declares. */
-export interface SchemaClash {
-  key: string
-  /** The fragment whose declaration was kept — the earlier one. */
-  kept: string
-  /** The fragment whose declaration was dropped. */
-  dropped: string
-}
-
 export interface ComposedSchema {
   schema: TranslationsSchema
-  clashes: SchemaClash[]
+  /** The dotted path of every leaf more than one fragment declared. */
+  clashes: string[]
 }
 
 type Node = SchemaNode | { type: string }
@@ -72,14 +64,7 @@ function properties(node: Node): Record<string, Node> {
  * value. Only a **leaf** declared twice is a clash: a shared object node is
  * how the `event` tab is assembled at all.
  */
-function mergeNode(
-  base: Node,
-  incoming: Node,
-  path: string[],
-  name: string,
-  fragments: SchemaFragment[],
-  clashes: SchemaClash[],
-): Node {
+function mergeNode(base: Node, incoming: Node, path: string[], clashes: string[]): Node {
   const merged = { ...base, properties: { ...properties(base) } }
 
   for (const [key, node] of Object.entries(properties(incoming))) {
@@ -92,34 +77,14 @@ function mergeNode(
     }
 
     if (!isObjectNode(existing as SchemaNode) || !isObjectNode(node as SchemaNode)) {
-      clashes.push({
-        key: childPath.join('.'),
-        kept: owningFragment(fragments, childPath) ?? 'an earlier fragment',
-        dropped: name,
-      })
+      clashes.push(childPath.join('.'))
       continue
     }
 
-    merged.properties[key] = mergeNode(existing, node, childPath, name, fragments, clashes)
+    merged.properties[key] = mergeNode(existing, node, childPath, clashes)
   }
 
   return merged
-}
-
-/**
- * The first fragment declaring `path`, looked up only when reporting a clash.
- *
- * Indexing every leaf's owner up front would walk the whole schema a second
- * time on every boot, to decorate a message that is almost never produced.
- */
-function owningFragment(fragments: SchemaFragment[], path: string[]): string | undefined {
-  return fragments.find((fragment) => {
-    let node: Node | undefined = fragment.schema as unknown as Node
-    for (const segment of path) {
-      node = node === undefined ? undefined : properties(node)[segment]
-    }
-    return node !== undefined
-  })?.name
 }
 
 /**
@@ -129,18 +94,11 @@ function owningFragment(fragments: SchemaFragment[], path: string[]): string | u
  * have: the widget's nine, then SahajCloud's own.
  */
 export function composeTranslationsSchema(fragments: SchemaFragment[]): ComposedSchema {
-  const clashes: SchemaClash[] = []
+  const clashes: string[] = []
   let composed: Node = { type: 'object', properties: {} }
 
   for (const fragment of fragments) {
-    composed = mergeNode(
-      composed,
-      fragment.schema as unknown as Node,
-      [],
-      fragment.name,
-      fragments,
-      clashes,
-    )
+    composed = mergeNode(composed, fragment.schema as unknown as Node, [], clashes)
   }
 
   return {
@@ -161,4 +119,4 @@ const composed = composeTranslationsSchema([
 export const atlasTranslationsSchema: TranslationsSchema = composed.schema
 
 /** Any leaf both fragments declared. Logged by `onInit`, failed by the specs. */
-export const atlasSchemaClashes: SchemaClash[] = composed.clashes
+export const atlasSchemaClashes: string[] = composed.clashes

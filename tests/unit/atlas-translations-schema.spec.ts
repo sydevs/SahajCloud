@@ -204,7 +204,7 @@ describe('atlas translations schema', () => {
       { name: 'second', schema: leaf('Theirs') as never },
     ])
 
-    expect(clashes).toEqual([{ key: 'seo.title', kept: 'first', dropped: 'second' }])
+    expect(clashes).toEqual(['seo.title'])
     const seo = composedSchema.properties?.seo as { properties?: Record<string, Leaf> }
     expect(seo.properties?.title?.default).toBe('Ours')
   })

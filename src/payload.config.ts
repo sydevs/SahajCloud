@@ -265,9 +265,9 @@ const payloadConfig = (overrides?: Partial<Config>) => {
       // two homes are then free to disagree about that key. Reported rather
       // than thrown, because the composition runs at module load where a throw
       // takes the whole app down (`SahajAtlasTranslations/schema.ts`).
-      for (const clash of atlasSchemaClashes) {
+      if (atlasSchemaClashes.length > 0) {
         payload.logger.error(
-          `sy-atlas-translations: "${clash.key}" is declared by both ${clash.kept} and ${clash.dropped}. ${clash.kept}'s declaration is in use.`,
+          `sy-atlas-translations: ${atlasSchemaClashes.join(', ')} declared by more than one fragment. The first fragment's declaration is in use.`,
         )
       }
       try {
