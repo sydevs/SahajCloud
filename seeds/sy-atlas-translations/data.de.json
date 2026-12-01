@@ -3,7 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "de",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/de/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1256 (12 tabs, 42 leaf groups, grouped by widget view)",
+    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
     "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
@@ -32,10 +32,7 @@
       "not_found_region": "Wir konnten diesen Ort nicht finden.",
       "config": "Der Atlas ist auf dieser Seite nicht korrekt eingerichtet.",
       "unavailable": "Dieses Programm kann derzeit nicht besucht werden.",
-      "share_unavailable": "Für diese Meditation gibt es noch keinen Link zum Teilen.",
-      "no_events": "Keine Veranstaltungen gefunden.",
       "back_to_region": "Veranstaltungen in %{region} ansehen",
-      "near_city": "Veranstaltungen in der Nähe von %{city} ansehen",
       "browse_countries": "Alle Länder ansehen",
       "search_label": "Oder suche nach einem Ort"
     },
@@ -75,17 +72,19 @@
   },
   "countries": {
     "title": "Kostenlose Meditationskurse",
-    "browse_heading": "Oder nach Land stöbern"
+    "browse_heading": "Oder nach Land stöbern",
+    "near_city": "Kurse in der Nähe von %{city}",
+    "near_me": "Kurse in meiner Nähe",
+    "locating": "Standort wird ermittelt…"
   },
   "search": {
     "chrome": {
       "title": "Suchen",
-      "placeholder": "Veranstaltungen suchen in …"
+      "placeholder": "Ort oder Postleitzahl eingeben"
     },
     "results": {
       "more": "Mehr anzeigen",
-      "farther": "Entfernte Veranstaltungen anzeigen",
-      "no_nearby": "Keine Veranstaltungen innerhalb von %{km} km."
+      "farther": "Entfernte Veranstaltungen anzeigen"
     },
     "sort": {
       "label": "Sortieren",
@@ -96,25 +95,39 @@
     "country_site": {
       "title": "Für %{country} sind noch keine Kurse eingetragen.",
       "cta": "Website für %{country} besuchen"
-    },
-    "nearby_prompt": {
-      "title": "Suchst du Kurse in der Nähe von %{city}?"
     }
   },
   "filters": {
     "chrome": {
       "title": "Filter",
       "apply": "Anwenden",
-      "clear": "Alle zurücksetzen",
+      "clear": "Filter zurücksetzen",
       "clear_one": "Zurücksetzen",
       "any_time": "Jederzeit",
-      "no_results": "Keine Veranstaltungen entsprechen deinen Filtern."
+      "show_classes_one": "%{count} Kurs anzeigen",
+      "show_classes_other": "%{count} Kurse anzeigen",
+      "widen_one": "%{label} entfernen (%{count} Kurs)",
+      "widen_other": "%{label} entfernen (%{count} Kurse)",
+      "no_match": "Keine Kurse gefunden",
+      "more_area_one": "%{count} weiterer Kurs in dieser Gegend.",
+      "more_area_other": "%{count} weitere Kurse in dieser Gegend."
+    },
+    "where": {
+      "label": "Wo",
+      "near_me": "In meiner Nähe",
+      "scope": "%{near} im Umkreis von %{distance}, dazu %{online} online"
+    },
+    "when": {
+      "label": "Wann",
+      "count_one": "%{count} Zeit",
+      "count_other": "%{count} Zeiten"
     },
     "format": {
       "label": "Format",
       "any": "Alle",
       "offline": "Vor Ort",
-      "online": "Online"
+      "online": "Online",
+      "question": "Online oder vor Ort"
     },
     "cadence": {
       "label": "Häufigkeit",
@@ -125,7 +138,7 @@
       "once": "Einmalig"
     },
     "days": {
-      "label": "Wochentag"
+      "short_label": "Tag"
     },
     "time": {
       "label": "Uhrzeit",
@@ -137,7 +150,8 @@
     "language": {
       "label": "Sprache",
       "all": "Alle Sprachen",
-      "empty": "Keine Sprachen verfügbar"
+      "count_one": "%{count} Sprache",
+      "count_other": "%{count} Sprachen"
     },
     "dates": {
       "label": "Datum",
@@ -147,11 +161,8 @@
       "pill_until": "Bis %{date}",
       "pill_range": "%{start} – %{end}"
     },
-    "region": {
-      "label": "Region",
-      "all": "Alle Regionen",
-      "search": "Regionen suchen…",
-      "empty": "Keine Regionen gefunden"
+    "more": {
+      "label": "Weitere Filter"
     }
   },
   "online": {
@@ -162,15 +173,10 @@
     "display": {
       "about": "Über diesen Kurs",
       "free_meditation_class": "Kostenloser Meditationskurs",
-      "chip_full": "Ausgebucht",
       "chip_today": "Heute",
-      "chip_ended": "Beendet",
-      "chip_starts": "Beginnt am %{date}",
       "started_on": "Begonnen am %{date}",
       "first_session": "Erster Termin: %{date}",
       "next_session": "Nächster Termin: %{date}",
-      "event_ended": "Diese Veranstaltung ist beendet",
-      "event_full": "Diese Veranstaltung ist ausgebucht",
       "registration_closed": "Anmeldung geschlossen",
       "registration_required": "Anmeldung erforderlich",
       "registration_external": "Die Anmeldung für diese Veranstaltung erfolgt auf einer anderen Website",
@@ -189,11 +195,17 @@
       "type_class_fortnightly": "Kurs alle zwei Wochen",
       "type_class_monthly": "Monatlicher Kurs",
       "type_course": "Kursreihe",
-      "type_oneoff": "Einmalige Veranstaltung",
       "sessions_count_one": "%{count} Termin",
       "sessions_count_other": "%{count} Termine",
       "see_nearby": "Veranstaltungen in der Nähe ansehen",
-      "register_now": "Registrieren Sie sich jetzt"
+      "register_now": "Registrieren Sie sich jetzt",
+      "title_in_place": "%{title} in %{place}",
+      "fact_time": "Kurszeit",
+      "fact_place": "Ort",
+      "fact_cost": "Kosten",
+      "fact_cost_free": "Immer kostenlos",
+      "share_title": "Diesen Kurs teilen",
+      "report_details": "Falsche Kursangaben melden"
     },
     "actions": {
       "contact": "Kontakt",
@@ -222,7 +234,21 @@
     "title": "Kalender",
     "view_month": "Monat",
     "view_week": "Woche",
-    "view_list": "Liste"
+    "view_list": "Liste",
+    "day_count_one": "%{count} Kurs",
+    "day_count_other": "%{count} Kurse",
+    "more_one": "+ %{count} Kurs",
+    "more_other": "+ %{count} Kurse",
+    "none": "Keine Kurse",
+    "next_7_days": "Nächste 7 Tage",
+    "none_in_window": "An diesen Tagen gibt es keine Kurse.",
+    "none_match_filters": "An diesen Tagen passen keine Kurse zu deinen Filtern.",
+    "clear_filters": "Filter löschen",
+    "next_class": "Nächster Kurs: %{date}",
+    "share_title": "Meditationskurse, %{dates}",
+    "see_calendar": "Kalender ansehen",
+    "see_list": "Liste ansehen",
+    "times_note": "Online-Kurse stehen in deiner Zeitzone (%{zone})."
   },
   "registration": {
     "form": {
@@ -253,7 +279,8 @@
     }
   },
   "share": {
-    "native": "Teilen…"
+    "native": "Teilen…",
+    "more": "Mehr"
   },
   "seo": {
     "root_title": "Kostenlose Meditationskurse in deiner Nähe",

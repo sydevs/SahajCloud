@@ -3,7 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "fr",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/fr/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1256 (12 tabs, 42 leaf groups, grouped by widget view)",
+    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
     "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
@@ -32,10 +32,7 @@
       "not_found_region": "Nous n'avons pas trouvé ce lieu.",
       "config": "L'Atlas n'est pas correctement configuré sur cette page.",
       "unavailable": "Il n’est pas possible de rejoindre ce programme pour le moment.",
-      "share_unavailable": "Il n'y a pas encore de lien à partager pour cette méditation.",
-      "no_events": "Aucun événement trouvé.",
       "back_to_region": "Voir les événements : %{region}",
-      "near_city": "Voir les événements près de %{city}",
       "browse_countries": "Voir tous les pays",
       "search_label": "Ou recherchez un lieu"
     },
@@ -75,17 +72,19 @@
   },
   "countries": {
     "title": "Cours de méditation gratuits",
-    "browse_heading": "Ou parcourez par pays"
+    "browse_heading": "Ou parcourez par pays",
+    "near_city": "Cours près de %{city}",
+    "near_me": "Cours près de moi",
+    "locating": "Recherche de votre position…"
   },
   "search": {
     "chrome": {
       "title": "Rechercher",
-      "placeholder": "Rechercher des événements près de…"
+      "placeholder": "Saisissez votre ville ou code postal"
     },
     "results": {
       "more": "Afficher plus",
-      "farther": "Afficher les événements éloignés",
-      "no_nearby": "Aucun événement dans un rayon de %{km} km."
+      "farther": "Afficher les événements éloignés"
     },
     "sort": {
       "label": "Trier",
@@ -96,25 +95,39 @@
     "country_site": {
       "title": "Aucun cours n’est encore répertorié en %{country}.",
       "cta": "Voir le site de %{country}"
-    },
-    "nearby_prompt": {
-      "title": "Vous cherchez des cours près de %{city} ?"
     }
   },
   "filters": {
     "chrome": {
       "title": "Filtres",
       "apply": "Appliquer",
-      "clear": "Tout effacer",
+      "clear": "Effacer les filtres",
       "clear_one": "Effacer",
       "any_time": "À toute heure",
-      "no_results": "Aucun événement ne correspond à vos filtres."
+      "show_classes_one": "Voir %{count} cours",
+      "show_classes_other": "Voir %{count} cours",
+      "widen_one": "Retirer %{label} (%{count} cours)",
+      "widen_other": "Retirer %{label} (%{count} cours)",
+      "no_match": "Aucun cours ne correspond",
+      "more_area_one": "%{count} autre cours dans cette zone.",
+      "more_area_other": "%{count} autres cours dans cette zone."
+    },
+    "where": {
+      "label": "Où",
+      "near_me": "Près de moi",
+      "scope": "%{near} à moins de %{distance}, plus %{online} en ligne"
+    },
+    "when": {
+      "label": "Quand",
+      "count_one": "%{count} créneau",
+      "count_other": "%{count} créneaux"
     },
     "format": {
       "label": "Format",
       "any": "Tous",
       "offline": "En personne",
-      "online": "En ligne"
+      "online": "En ligne",
+      "question": "En ligne ou en personne"
     },
     "cadence": {
       "label": "Fréquence",
@@ -125,7 +138,7 @@
       "once": "Ponctuel"
     },
     "days": {
-      "label": "Jour de la semaine"
+      "short_label": "Jour"
     },
     "time": {
       "label": "Heure de la journée",
@@ -137,7 +150,8 @@
     "language": {
       "label": "Langue",
       "all": "Toutes les langues",
-      "empty": "Aucune langue disponible"
+      "count_one": "%{count} langue",
+      "count_other": "%{count} langues"
     },
     "dates": {
       "label": "Date",
@@ -147,11 +161,8 @@
       "pill_until": "Jusqu'au %{date}",
       "pill_range": "%{start} – %{end}"
     },
-    "region": {
-      "label": "Région",
-      "all": "Toutes les régions",
-      "search": "Rechercher une région…",
-      "empty": "Aucune région trouvée"
+    "more": {
+      "label": "Plus de filtres"
     }
   },
   "online": {
@@ -162,15 +173,10 @@
     "display": {
       "about": "À propos de ce cours",
       "free_meditation_class": "Cours de méditation gratuit",
-      "chip_full": "Complet",
       "chip_today": "Aujourd'hui",
-      "chip_ended": "Terminé",
-      "chip_starts": "Débute le %{date}",
       "started_on": "Commencé le %{date}",
       "first_session": "Première séance : %{date}",
       "next_session": "Prochaine séance : %{date}",
-      "event_ended": "Cet événement est terminé",
-      "event_full": "Cet événement est complet",
       "registration_closed": "Inscriptions closes",
       "registration_required": "Inscription requise",
       "registration_external": "L'inscription à cet événement se fait sur un autre site web",
@@ -189,11 +195,17 @@
       "type_class_fortnightly": "Cours bimensuel",
       "type_class_monthly": "Cours mensuel",
       "type_course": "Stage",
-      "type_oneoff": "Événement unique",
       "sessions_count_one": "%{count} séance",
       "sessions_count_other": "%{count} séances",
       "see_nearby": "Voir les événements à proximité",
-      "register_now": "Inscrivez-vous maintenant"
+      "register_now": "Inscrivez-vous maintenant",
+      "title_in_place": "%{title} à %{place}",
+      "fact_time": "Horaire du cours",
+      "fact_place": "Lieu",
+      "fact_cost": "Coût",
+      "fact_cost_free": "Toujours gratuit",
+      "share_title": "Partager ce cours",
+      "report_details": "Signaler des informations incorrectes sur le cours"
     },
     "actions": {
       "contact": "Contacter",
@@ -222,7 +234,21 @@
     "title": "Calendrier",
     "view_month": "Mois",
     "view_week": "Semaine",
-    "view_list": "Liste"
+    "view_list": "Liste",
+    "day_count_one": "%{count} cours",
+    "day_count_other": "%{count} cours",
+    "more_one": "+ %{count} cours",
+    "more_other": "+ %{count} cours",
+    "none": "Aucun cours",
+    "next_7_days": "7 prochains jours",
+    "none_in_window": "Aucun cours à ces dates.",
+    "none_match_filters": "Aucun cours ne correspond à vos filtres à ces dates.",
+    "clear_filters": "Effacer les filtres",
+    "next_class": "Prochain cours : %{date}",
+    "share_title": "Cours de méditation, %{dates}",
+    "see_calendar": "Voir le calendrier",
+    "see_list": "Voir la liste",
+    "times_note": "Les cours en ligne sont à l’heure de votre fuseau (%{zone})."
   },
   "registration": {
     "form": {
@@ -253,7 +279,8 @@
     }
   },
   "share": {
-    "native": "Partager…"
+    "native": "Partager…",
+    "more": "Plus"
   },
   "seo": {
     "root_title": "Cours de méditation gratuits près de chez vous",

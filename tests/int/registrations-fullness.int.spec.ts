@@ -100,10 +100,17 @@ describe('registrationsFull signal (#599)', () => {
       enabled: true,
       roles: ['sahaj-atlas-client'],
     }
+    const fullCountry = await testData.createRegion(payload, { level: 'country' })
     const region = await payload.create({
       collection: 'regions',
       overrideAccess: true,
-      data: { name: 'Full City', level: 'city', mapboxId: 'full-city', slug: 'full-city' },
+      data: {
+        name: 'Full City',
+        level: 'city',
+        mapboxId: 'full-city',
+        slug: 'full-city',
+        parent: fullCountry.id,
+      },
     })
     regionId = region.id
     const user = await payload.create({

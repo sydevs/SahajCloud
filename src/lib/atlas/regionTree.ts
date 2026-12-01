@@ -47,6 +47,10 @@ import { asTrustedReq } from '@/plugins/usage/hooks'
  */
 export const REGION_NESTED_DOCS_CONFIG = {
   collections: ['regions'],
+  // ⚠ Load-bearing, and not the no-op it reads as. The plugin looks for an
+  // existing parent field at the top level only, and `Regions.parent` sits in
+  // a tab — so without this key the plugin appends a second, hook-less
+  // `parent` beside it, and `requireParent` guards the field nobody writes.
   parentFieldSlug: 'parent',
   generateLabel: (_docs: Array<Record<string, unknown>>, currentDoc: Record<string, unknown>) =>
     String(currentDoc?.name ?? ''),

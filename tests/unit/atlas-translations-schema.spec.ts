@@ -193,18 +193,14 @@ describe('atlas translations schema', () => {
   })
 
   it('makes the widget’s own copy budgets blocking', () => {
-    // These seven are `i18n-budgets.test.ts` in sydevs/SahajAtlasWeb: each one
-    // sits in a slot that breaks rather than merely looking untidy. (#706's
-    // acceptance criteria say "six" while its own budget list names seven —
-    // the list is what the widget enforces, so the list is what is pinned.)
+    // These are `i18n-budgets.test.ts` in sydevs/SahajAtlasWeb: each one sits in
+    // a slot that breaks rather than merely looking untidy (#706).
     expect(
       Object.fromEntries(
         (
           [
-            'event.display.chip_full',
             'event.display.chip_today',
-            'event.display.chip_ended',
-            'event.display.event_full',
+            'event.display.class_full',
             'event.display.contact_to_join_full',
             'common.feedback.confirmed_title',
             'common.feedback.denied_title',
@@ -212,10 +208,8 @@ describe('atlas translations schema', () => {
         ).map((key) => [key, [leaf(key).maxLength, leaf(key).strict]]),
       ),
     ).toEqual({
-      'event.display.chip_full': [14, true],
       'event.display.chip_today': [14, true],
-      'event.display.chip_ended': [14, true],
-      'event.display.event_full': [36, true],
+      'event.display.class_full': [36, true],
       'event.display.contact_to_join_full': [40, true],
       'common.feedback.confirmed_title': [40, true],
       'common.feedback.denied_title': [40, true],
@@ -372,19 +366,15 @@ describe('atlas translations seeds', () => {
   const ENGLISH_VALUES_ALLOWED: Record<Exclude<(typeof SEED_LOCALES)[number], 'en'>, string[]> = {
     // `%{start} – %{end}` is a format string with no word in it, so every
     // locale shares it. `Online` is the same word in seven of these languages.
-    cs: [
-      'event.display.online',
-      'filters.dates.pill_range',
-      'filters.format.online',
-      // `Region` is the Czech word, not the English one.
-      'filters.region.label',
-    ],
+    // `%{title} in %{place}` is a plain pattern that German and Dutch both write
+    // the same way.
+    cs: ['event.display.online', 'filters.dates.pill_range', 'filters.format.online'],
     de: [
       'event.display.online',
+      'event.display.title_in_place',
       'filters.dates.pill_range',
       'filters.format.label',
       'filters.format.online',
-      'filters.region.label',
       'registration.form.okay',
     ],
     es: ['filters.dates.pill_range'],
@@ -395,6 +385,7 @@ describe('atlas translations seeds', () => {
       'event.actions.contact',
       'event.actions.website',
       'event.display.online',
+      'event.display.title_in_place',
       'filters.chrome.title',
       'filters.dates.pill_range',
       'filters.format.online',

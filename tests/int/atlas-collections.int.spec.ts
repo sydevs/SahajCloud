@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { Region } from '@/payload-types'
 
-import { createData } from '../utils/testData'
+import { createData, testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
@@ -32,6 +32,7 @@ describe('Atlas collections', () => {
 
   describe('Regions slug', () => {
     it("auto-generates a slug in the name's own letters (Cyrillic)", async () => {
+      const country = await testData.createRegion(payload, { level: 'country' })
       const region = await payload.create({
         collection: 'regions',
         overrideAccess: true,
@@ -39,6 +40,7 @@ describe('Atlas collections', () => {
           name: 'Москва',
           level: 'city',
           mapboxId: 'slug-cyrillic-city',
+          parent: country.id,
           managers: [managerId],
         }),
       })
@@ -110,6 +112,24 @@ describe('Atlas collections', () => {
   })
 
   describe('Events title auto-fill', () => {
+    // Every event names a region (`requireRegion`). An address outranks it in
+    // the title, so these cases read the street.
+    let regionId: number
+    beforeAll(async () => {
+      const country = await testData.createRegion(payload, { level: 'country' })
+      const city = await payload.create({
+        collection: 'regions',
+        data: createData<'regions'>({
+          name: 'Title City',
+          level: 'city',
+          mapboxId: 'title.city',
+          parent: country.id,
+          managers: [managerId],
+        }),
+      })
+      regionId = city.id
+    })
+
     it('auto-fills an empty title from the first segment of the street address', async () => {
       const event = await payload.create({
         collection: 'events',
@@ -120,6 +140,7 @@ describe('Atlas collections', () => {
           eventType: 'offline',
           registrationMode: 'sahaj-atlas',
           manager: managerId,
+          region: regionId,
           address: { street: 'Hall A, Wing 2' },
         }),
       })
@@ -136,25 +157,12 @@ describe('Atlas collections', () => {
           eventType: 'offline',
           registrationMode: 'sahaj-atlas',
           manager: managerId,
+          region: regionId,
           address: { street: 'Hall A' },
         }),
       })
 
       expect(event.title).toBe('Diwali Special')
-    })
-
-    it('leaves the title empty when there is no street to build from', async () => {
-      const event = await payload.create({
-        collection: 'events',
-        draft: true,
-        data: createData<'events'>({
-          eventType: 'online',
-          registrationMode: 'sahaj-atlas',
-          manager: managerId,
-        }),
-      })
-
-      expect(event.title ?? null).toBeNull()
     })
 
     // The auto-fill names the time of day, so a blank title is preferable to a
@@ -173,6 +181,7 @@ describe('Atlas collections', () => {
             eventType: 'offline',
             registrationMode: 'sahaj-atlas',
             manager: managerId,
+            region: regionId,
             address: { street },
             ...(schedule ? { schedule } : {}),
           }),
@@ -221,6 +230,7 @@ describe('Atlas collections', () => {
           eventType: 'offline',
           registrationMode: 'sahaj-atlas',
           manager: managerId,
+          region: regionId,
           address: { street: 'Hall A' },
           schedule: { firstDate: '2024-09-06T17:30:00.000Z', firstDate_tz: 'Europe/Berlin' },
         }),
@@ -302,10 +312,10 @@ describe('Atlas collections', () => {
     })
 
     it('sends an event with no region to the explanation, never to null', async () => {
-      // `region` is nominally required, but drafts skip validation — so a
-      // region-less event draft is ordinary, and it is exactly the document an
-      // editor is most likely to be previewing. Returning `null` here would
-      // close the panel AND persist "live preview off" as their preference.
+      // A row stored before `requireRegion` can still lack a region, and an
+      // editor is likely to be previewing it while they fix it. Returning
+      // `null` here would close the panel AND persist "live preview off" as
+      // their preference.
       // Root-relative: Payload resolves it against the admin window, so it is
       // same-origin wherever the admin is served. An absolute URL built from
       // `SAHAJCLOUD_URL` was refused by the CSP on a Railway PR preview, which
