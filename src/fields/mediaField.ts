@@ -1,12 +1,14 @@
-import type { UploadField, Where } from 'payload'
+import type { UploadField, UploadFieldValidation, Where } from 'payload'
+
+import { upload } from 'payload/shared'
+
+import { relationUnchanged } from '@/lib/utilities/relationId'
 
 export type MediaFieldOptions = {
   name: string
   label?: string
   required?: boolean
   localized?: boolean
-  /** ⚠ Read by nothing. Two blocks pass one and get an unfiltered picker (#1314). */
-  orientation?: 'landscape' | 'portrait' | 'square'
   /** Constrain selection to images carrying this tag, e.g. `thumbnail`. */
   tagName?: string
   admin?: Partial<UploadField['admin']>
@@ -19,10 +21,31 @@ export function mediaField(options: MediaFieldOptions): UploadField {
   const filterOptions = tagName
     ? async (): Promise<Where> => ({
         tags: {
-          contains: tagName,
+          in: [tagName],
         },
       })
     : undefined
+
+  /**
+   * ⚠ **The `upload` tail is composed, never replaced**, and takes the same
+   * `filterOptions` the field declares (`src/collections/AGENTS.md`).
+   */
+  const validate: UploadFieldValidation | undefined = tagName
+    ? async (value, validateOptions) => {
+        if (relationUnchanged(value, validateOptions.previousValue)) return true
+
+        return upload(value, {
+          ...validateOptions,
+          filterOptions,
+          relationTo: 'images',
+          required,
+        } as never)
+      }
+    : undefined
+
+  // A narrowed picker reads as the whole library, so nothing else tells an
+  // editor which tag it demands. A caller's own description wins.
+  const description = tagName ? `Choose an image tagged “${tagName}”.` : undefined
 
   return {
     name,
@@ -32,10 +55,12 @@ export function mediaField(options: MediaFieldOptions): UploadField {
     type: 'upload',
     relationTo: 'images',
     filterOptions,
+    validate,
     admin: {
       components: {
         Cell: '@/components/admin/ThumbnailCell/RelationshipThumbnailCell',
       },
+      description,
       ...(admin as Record<string, unknown>),
     },
   }
