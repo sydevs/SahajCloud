@@ -27,7 +27,6 @@ import { sql } from '@payloadcms/db-postgres/drizzle'
 import { quotedDbSchema } from '@/plugins/usage'
 
 import {
-  type ColumnTarget,
   columnTargets,
   dropKey,
   type Executor,
@@ -234,15 +233,6 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
     const stored = await readColumns(executor, schema, base, [...declared.keys()])
     statements += declared.size === 0 ? 0 : 1
 
-    const targetCache = new Map<string, ColumnTarget[]>()
-    const targetsFor = (column: string): ColumnTarget[] => {
-      const cached = targetCache.get(column)
-      if (cached !== undefined) return cached
-      const built = columnTargets(schema, base, column)
-      targetCache.set(column, built)
-      return built
-    }
-
     const liveValue = (column: string, locale: string, key: string): string | undefined =>
       stored.get(column)?.find((group) => group.locale === locale)?.values[key]
     const isStored = (column: string, locale: string, key: string): boolean =>
@@ -282,7 +272,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
     }
 
     for (const [column, undeclared] of toDrop) {
-      for (const columnTarget of targetsFor(column)) {
+      for (const columnTarget of columnTargets(schema, base, column)) {
         for (const key of undeclared) {
           await executor.execute(dropKey(columnTarget, key))
           statements += 1
@@ -293,6 +283,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
     for (const [column, keys] of declared) {
       const groups = stored.get(column) ?? []
       const locales = groups.map((group) => group.locale)
+      const targets = columnTargets(schema, base, column)
 
       for (const [key, declaration] of keys) {
         const site = storageSite(column, key)
@@ -323,7 +314,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
               if (isStored(column, locale, key)) continue
               const value = archived[locale] ?? liveValue(oldSite.column, locale, oldSite.key)
               if (typeof value !== 'string' || value.trim().length === 0) continue
-              for (const columnTarget of targetsFor(column)) {
+              for (const columnTarget of targets) {
                 await executor.execute(fillKey(columnTarget, locale, key, value))
                 statements += 1
               }
@@ -344,7 +335,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
               lastApplied !== english &&
               liveValue(column, 'en', key) === lastApplied
             ) {
-              for (const columnTarget of targetsFor(column)) {
+              for (const columnTarget of targets) {
                 await executor.execute(rewordKey(columnTarget, key, lastApplied, english))
                 statements += 1
               }
@@ -358,7 +349,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
         // 3. Restore: this key's own recorded words, from when it was swept.
         for (const [locale, value] of Object.entries(swept[site] ?? {})) {
           if (isStored(column, locale, key)) continue
-          for (const columnTarget of targetsFor(column)) {
+          for (const columnTarget of targets) {
             await executor.execute(fillKey(columnTarget, locale, key, value))
             statements += 1
           }
@@ -376,7 +367,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
           lastApplied !== declaredEnglish &&
           liveValue(column, 'en', key) === lastApplied
         ) {
-          for (const columnTarget of targetsFor(column)) {
+          for (const columnTarget of targets) {
             await executor.execute(rewordKey(columnTarget, key, lastApplied, declaredEnglish))
             statements += 1
           }
@@ -402,7 +393,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
       if (Object.keys(missing).length === 0) continue
 
       const json = JSON.stringify(missing)
-      for (const columnTarget of targetsFor(column)) {
+      for (const columnTarget of columnTargets(schema, base, column)) {
         await executor.execute(
           fillColumn(columnTarget.table, columnTarget.column, json, columnTarget.latestOnly),
         )
