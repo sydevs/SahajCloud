@@ -39,6 +39,10 @@ const REGION_NAME_KEY = 'eventTitleRegionName'
  * English default independently, so a partially translated locale still yields
  * a complete set.
  *
+ * The listing-quality tier reads the same set, to tell a title the auto-fill
+ * wrote from one a manager typed (#611), so one memo key serves both and a
+ * request that does each pays `findGlobal` once.
+ *
  * `memoizeOnRequest` is what collapses a bulk save's N concurrent hooks to one
  * `findGlobal` — see its own doc comment for why the in-flight promise, rather
  * than the resolved value, is the thing cached.
