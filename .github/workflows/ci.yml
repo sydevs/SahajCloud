@@ -63,7 +63,13 @@ jobs:
         id: scope
         uses: sydevs/claude-workflow/.github/actions/change-scope@main
         with:
-          narrow: '^src/globals/[A-Za-z]+Translations/translationsSchema\.json$|^seeds/[a-z-]+-translations/data\.[A-Za-z-]+\.json$|^src/payload-types\.ts$'
+          # ⚠ The two synced copies are deliberately absent. A site owns the keys it
+          # reads (#1317), so its schema arrives here as a contract copy, and a change
+          # to one moves columns and types — never a translation-only edit. Naming the
+          # two globals this server still authors is what keeps them out:
+          # `WeMeditateWebTranslations/translationsSchema.json` is WeMeditateWeb's copy,
+          # and `SahajAtlasTranslations/widget.schema.json` SahajAtlasWeb's.
+          narrow: '^src/globals/(SahajAtlasTranslations|WeMeditateAppTranslations)/translationsSchema\.json$|^seeds/[a-z-]+-translations/data\.[A-Za-z-]+\.json$|^src/payload-types\.ts$'
 
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -71,6 +77,15 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # A PR that changes a copied contract (SahajAtlasWeb's and WeMeditateWeb's
+      # translation schemas, `contractSync` in sydevs/claude-workflow's
+      # loop-config.json) must leave it exactly as its sync command writes it. A key is
+      # authored in the site's repo; a hand edit here is what this refuses. A PR that
+      # leaves the copies alone passes however far a site has moved — the contract sync
+      # fixes drift on main, never every open PR.
+      # why: sydevs/claude-workflow/docs/why.md#a-contract-check-checks-what-a-pr-changes
+      - name: Contract check
+        uses: sydevs/claude-workflow/.github/actions/contract-check@main
       - run: pnpm lint
         if: ${{ steps.scope.outputs.full == 'true' }}
       # Its own step, so a formatting failure names itself rather than

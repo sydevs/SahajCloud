@@ -111,6 +111,34 @@ All translations globals share a tab-based structure, built by
 the global. Versions: max 10. A global's tabs are the top-level keys of its
 own `translationsSchema.json`.
 
+> ### ⚠ Two of these schemas are not ours to edit
+>
+> Since #1317 a site owns the keys it reads, and its declaration is copied here
+> on each of its merges (`contractSync` in sydevs/claude-workflow's
+> `loop-config.json`; `pnpm sync:translation-schemas` is what rewrites them, and
+> a contract check in CI refuses a hand edit):
+>
+> | Copy                                                | Declared in                                                 |
+> | --------------------------------------------------- | ----------------------------------------------------------- |
+> | `SahajAtlasTranslations/widget.schema.json`         | sydevs/SahajAtlasWeb, `src/config/translations/schema.json` |
+> | `WeMeditateWebTranslations/translationsSchema.json` | sydevs/WeMeditateWeb, `lib/i18n/schema.json`                |
+>
+> **So a key either site reads is added, reworded, renamed or removed in that
+> site's repo, never here.** Wording in every language, English included, is an
+> editor's in this admin — a `default` is only where a key starts.
+>
+> `SahajAtlasTranslations/translationsSchema.json` is still ours, and holds only
+> what this server reads: `emails` (`@/lib/translations/emailStrings`),
+> `event.title` (`@/lib/eventTitle/autoTitle`, `@/lib/eventQuality/titleTemplates`),
+> `seo` and `common.chrome.widget_label` (`src/endpoints/atlas/seo/`), and
+> `submit`. `schema.ts` composes the two and **throws on a leaf both declare**,
+> because two homes for one key are free to disagree about its English, its
+> length limit and whether it is plural.
+>
+> ⚠ **`submit` is ours only until SahajAtlasWeb declares it.** The widget reads
+> that tab, so it belongs upstream; it stays here because a tab neither fragment
+> declares is swept, and 61 keys of live copy would go with it.
+
 The Atlas set is **one tab per widget view** (#706), and the key inside it
 belongs to the component that owns it, not to whichever view reads it
 first. There is deliberately no Region tab: `RegionView` owns no key of its
@@ -298,7 +326,11 @@ write.
 - **Every property is optional.** Payload validates a stored column on
   every save of its document, so a `required` key would strand a locale
   that predates it, on a save that never touched translations.
-- ⚠ **Retiring a key needs a data migration, or the global cannot be saved.**
+- ⚠ **A retired key must be swept, or the global cannot be saved.** Since #1317
+  the boot reconciliation sweeps it — see "A key's English is declared beside
+  it" below — so this is no longer a migration you write. It is still the
+  reason the sweep exists, and the guards below are still the guards, so read
+  it before you touch either.
   Deleting a key from a `translationsSchema.json` leaves every stored value
   holding it, and the group still declares `additionalProperties: false` — so
   the merge above validates the stored column and refuses the write. Payload
@@ -340,12 +372,16 @@ write.
   filling a _blank_ English value would overwrite an operator who emptied one,
   again at every restart. The seed is the one writer that treats blank as
   absent, because a seed run is a deliberate act.
-  ⚠ **English only, and never a plural key.** Every other locale resolves
-  through `clientEnglishFallback`, so a default written into `fr` would be a
-  translation nobody made; and a plural key's English is a CLDR family rather
-  than a value, so a `default` beside `plural` is ignored. A plural key's
-  English family ships through `addEnglishKey` in a data-only migration
-  instead, and in `data.en.json` for a fresh database.
+  ⚠ **English only.** Every other locale resolves through
+  `clientEnglishFallback`, so a default written into `fr` would be a translation
+  nobody made.
+  ⚠ **A plural key declares an object, not a string** (#1317): `{ "one": …,
+"other": … }`, one value per CLDR form, each filling its own storage key.
+  English needs those two — `pluralize()` resolves `few` and `many` to `other`
+  at render — and a form the declaration omits is left absent rather than
+  guessed at. A bare string beside `plural` names no storage key and is
+  ignored, which is what the family used to need `addEnglishKey` in a data-only
+  migration for.
   ⚠ **The corpus file must not carry a key that declares a `default`**, or the
   two copies are free to disagree. `tests/unit/wm-web-translations-seed.spec.ts`
   and `tests/unit/atlas-translations-schema.spec.ts` each hold both halves, for
@@ -354,9 +390,29 @@ write.
   two**, so it stops seeing a key whose copy moves into the schema — silently,
   since the lookup merely misses. The atlas placeholder and untranslated-value
   checks merge both homes for that reason.
-  ⚠ **A data migration is still what _retires_ a key**, and a rewording is
-  still a migration too: a default lands only where nothing is stored, so it
-  cannot replace copy somebody already has.
+  ⚠ **Since #1317 the boot applies every schema change, not only an addition.**
+  `reconcileEnglishDefaults` runs five steps in order, and a site's key change
+  therefore arrives as a sync commit with no migration beside it:
+
+  1. **Sweep** a stored key the schema no longer declares, recording its words
+     in `payload.kv` first (`@/lib/translations/schemaArchive`).
+  2. **Rename**, where a leaf declares `renamedFrom: "<old.dotted.key>"` — it
+     takes the old key's words in every locale, from that record.
+  3. **Restore** a declared key the record holds, so a key swept when a site
+     stopped declaring it comes back with its translations when it returns.
+  4. **Add** a declared default where nothing is stored, as before.
+  5. **Reword**, replacing English that still holds the default a previous boot
+     wrote. It records what it writes, which is how it tells its own value from
+     one an editor typed — that is the whole safety property, and the reason a
+     rewording used to need a migration.
+
+  ⚠ **One case still needs a migration ahead of the DDL: a rename whose old
+  column is dropped by the same deploy.** The migrations run first and the
+  reconciliation in `onInit`, so the column the rename would read is already
+  gone. `archiveGroupKeys` (`@/lib/migrations/translationArchive`) records the
+  words while the column exists;
+  `20261201_010000_atlas_archive_report_errors` is the worked example.
+
 - **Only standard JSON Schema keywords may appear.** Payload runs Ajv 8 in
   strict mode, where an unknown keyword throws at _validate_ time, not at
   boot — so `plural`, `preview`, `screenshot` and `strict` must never reach

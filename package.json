@@ -25,6 +25,7 @@
     "generate:importmap": "payload generate:importmap",
     "generate:types": "payload generate:types && pnpm generate:statusConfig",
     "generate:statusConfig": "tsx scripts/generate-status-config.ts",
+    "sync:translation-schemas": "tsx scripts/sync-translation-schemas.ts && pnpm generate:types",
     "generate:preview-keypair": "tsx scripts/generate-live-preview-keypair.ts",
     "payload": "payload",
     "db:migrate": "payload migrate",
