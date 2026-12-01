@@ -197,6 +197,7 @@ t('sessions_count', { count })
 
 - i18next selects the form via `Intl.PluralRules(locale)` — the platform's own CLDR data, so no per-language logic is hardcoded. A form a locale leaves out falls back to its `_other`.
 - English defaults define all four forms, so a locale missing a `few`/`many` translation still falls back to sensible English.
+- **The type enforces both halves**: a plural base key does not compile without a `count`, and one form of a family does not compile at all.
 - **Thread the registrant `locale` into the template.** Without it, `createTranslator` applies English plural rules for every locale.
 - To add a pluralized key: mark it `plural: true` in `translationsSchema.json`, add the four-form family to `EMAIL_STRING_DEFAULTS`, then call `t('<key>', { count })` at the use site.
 

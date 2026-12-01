@@ -96,6 +96,18 @@ describe('createTranslator — plurals', () => {
     expect(createTranslator(blankFew, 'ru')('sessions_count', { count: 2 })).toBe('OTHER:2')
   })
 
+  it('refuses a plural family read without a count, or by one of its forms', () => {
+    const t = createTranslator(forms, 'en')
+    // @ts-expect-error -- no `count`, so i18next would render the key itself
+    expect(t('sessions_count')).toBe('sessions_count')
+    // @ts-expect-error -- `values` carrying no `count` is no better
+    expect(t('sessions_count', { name: 'Jo' })).toBe('sessions_count')
+    // Resolves, but only the English form: a hand-picked category is wrong in
+    // every locale whose rules differ, so the type refuses it.
+    // @ts-expect-error -- a form is picked by `Intl.PluralRules`, never by hand
+    expect(t('sessions_count_one', { count: 1 })).toBe('ONE:1')
+  })
+
   it('renders the real English defaults with correct singular/plural', () => {
     const t = createTranslator(EMAIL_STRING_DEFAULTS, 'en')
     expect(t('sessions_count', { count: 1 })).toBe('1 session')
