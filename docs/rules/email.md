@@ -184,19 +184,22 @@ Registrant-facing chrome is resolved **server-side** by `resolveEmailStrings()` 
 
 `PLURAL_CATEGORIES` now lives in `src/lib/translations/pluralCategories.ts`, re-exported from `@/fields/translationsField` for existing importers.
 
-**Plurals go through `pluralize()`, not `interpolate()`.** A quantity-dependent string is a family of keys suffixed with CLDR categories (`sessions_count_one` / `_few` / `_many` / `_other`), selected at render time:
+**A template reads its strings through `createTranslator(strings, locale)`** (`src/lib/translations/translator.ts`): i18next, with the `%{name}` delimiters SahajAtlasWeb and WeMeditateWeb configure too, so a string renders alike in an email and on either site. **Bind it to a `t` first** — never `createTranslator(strings)(key, values)` at the use site.
+
+**A plural is read by its base key with a `count`.** A quantity-dependent string is a family of keys suffixed with CLDR categories (`sessions_count_one` / `_few` / `_many` / `_other`), selected at render time:
 
 ```tsx
-// ❌ flat key — reads "1 sessions", and can't spell Russian/Czech plurals
-interpolate(strings.sessions_count, { count })
-// ✅ locale-aware — Intl.PluralRules picks the form (ru 2 → few, 5 → many; cs 5 → other)
-pluralize(strings, 'sessions_count', count, locale)
+// ❌ one form picked by hand — reads "8 session", and can't spell Russian/Czech plurals
+t('sessions_count_one', { count })
+// ✅ locale-aware — i18next picks the form by Intl.PluralRules (ru 2 → few, 5 → many; cs 5 → other)
+t('sessions_count', { count })
 ```
 
-- The resolver selects the form via `Intl.PluralRules(locale)` — the platform's own CLDR data, so no per-language logic is hardcoded.
+- i18next selects the form via `Intl.PluralRules(locale)` — the platform's own CLDR data, so no per-language logic is hardcoded. A form a locale leaves out falls back to its `_other`.
 - English defaults define all four forms, so a locale missing a `few`/`many` translation still falls back to sensible English.
-- **Thread the registrant `locale` into the template.** Without it, `pluralize` defaults to English for every locale.
-- To add a pluralized key: mark it `plural: true` in `translationsSchema.json`, add the four-form family to `EMAIL_STRING_DEFAULTS`, then call `pluralize` at the use site.
+- **The type enforces both halves**: a plural base key does not compile without a `count`, and one form of a family does not compile at all.
+- **Thread the registrant `locale` into the template.** Without it, `createTranslator` applies English plural rules for every locale.
+- To add a pluralized key: mark it `plural: true` in `translationsSchema.json`, add the four-form family to `EMAIL_STRING_DEFAULTS`, then call `t('<key>', { count })` at the use site.
 
 ## Authentication features
 

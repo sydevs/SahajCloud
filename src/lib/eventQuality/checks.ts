@@ -2,8 +2,9 @@ import type { CheckContext, EventQualityInput, QualityCheck, RedundancyKind } fr
 
 import { addressPlaceName, firstAddressSegment } from '@/lib/eventTitle/compose'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
+import { createTranslator } from '@/lib/translations/translator'
 
-import { EVENT_QUALITY_COPY, fillCopy, REDUNDANCY_PHRASES } from './copy'
+import { EVENT_QUALITY_COPY, REDUNDANCY_PHRASES } from './copy'
 import {
   containsContactInfo,
   containsPhrase,
@@ -70,9 +71,8 @@ function joinPhrases(phrases: string[]): string {
 
 /** Turn the kinds found into the sentence the panel shows. */
 function redundancyDetail(template: string, kinds: RedundancyKind[]): string {
-  return fillCopy(template, {
-    problems: joinPhrases(kinds.map((kind) => REDUNDANCY_PHRASES[kind])),
-  })
+  const t = createTranslator({ detail: template })
+  return t('detail', { problems: joinPhrases(kinds.map((kind) => REDUNDANCY_PHRASES[kind])) })
 }
 
 /** What `text` repeats that the listing already shows for itself. */
