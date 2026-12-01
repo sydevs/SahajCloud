@@ -132,6 +132,27 @@ function blankSlugHooks(options: {
   return { before: nullOnDrafts, after: settleBlank }
 }
 
+/**
+ * Composes the settled slug to NFC, whatever produced it.
+ *
+ * `slugify` composes what it generates, but Payload runs it only on create and
+ * on a regenerate — an update posting a slug directly stores the bytes as
+ * typed, and the checkbox is off by default on `regions`. A slug is a lookup
+ * key: `regions.slug` answers every atlas route, Postgres compares text
+ * bytewise, and every reader of a route composes it now
+ * (`src/endpoints/atlas/seo/atlasRoute.ts`). So one decomposed spelling in the
+ * column makes a row unreachable by the only spelling anyone sends, while the
+ * sitemap goes on advertising it. Idempotent on anything already composed,
+ * which is every slug `slugify` wrote.
+ */
+const composeSlugHook =
+  (slugFieldName: string): FieldHook =>
+  ({ data }) => {
+    const value = data?.[slugFieldName]
+    if (data && typeof value === 'string') data[slugFieldName] = value.normalize('NFC')
+    return undefined
+  }
+
 /** Payload's own `slugField`, plus a description placeholder and the locks below. */
 export function slugField(options: SlugFieldOptions = {}): RowField {
   const {
@@ -166,7 +187,12 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
         const blank = blankSlugHooks({ blankAllowed, slugFieldName, sourceField })
         field.fields[0].hooks = {
           ...field.fields[0].hooks,
-          beforeChange: [blank.before, ...(field.fields[0].hooks?.beforeChange ?? []), blank.after],
+          beforeChange: [
+            blank.before,
+            ...(field.fields[0].hooks?.beforeChange ?? []),
+            blank.after,
+            composeSlugHook(slugFieldName),
+          ],
         }
       }
 

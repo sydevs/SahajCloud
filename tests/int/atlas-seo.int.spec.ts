@@ -23,6 +23,7 @@ import { createTestEnvironment } from '../utils/testHelpers'
  *       └─ meeting-hall     + one event   ← a shared venue under the city
  *   france              ← unowned, so it falls back to the We Meditate surface
  *   └─ sandbox-city         ← where cases that create their own class put it
+ *       └─ universität-trier  ← a native-letter slug, for the NFC cases
  *
  * Ownership at the country level and a venue under a city are both
  * load-bearing: the first proves the canonical is read per document rather than
@@ -378,6 +379,25 @@ describe('atlasSeo endpoint', () => {
       expect(decomposed.status).toBe(200)
       expect(decomposed.body.id).toBe(region.trier)
       expect(decomposed.body.canonical).toBe(composed.body.canonical)
+    })
+
+    // The read side composing is only half of it. `generateSlug` is off for
+    // regions, so an update posting a slug stores the bytes as typed — and a
+    // decomposed one would be reachable by no spelling the parser can produce,
+    // while the sitemap went on advertising its `webPath`.
+    it('stores a decomposed slug composed, so the column and the parser agree', async () => {
+      const updated = await payload.update({
+        collection: 'regions',
+        id: region.trier,
+        overrideAccess: true,
+        data: { slug: 'universita\u0308t-trier' } as never,
+      })
+
+      expect(updated.slug).toBe('universit\u00e4t-trier')
+      // The published route carries the composed spelling too, so the sitemap
+      // and this endpoint cannot disagree about the same region.
+      expect(updated.webPath).toBe('/france/sandbox-city/universit\u00e4t-trier')
+      expect((await callSeo({ route: updated.webPath! })).body.id).toBe(region.trier)
     })
   })
 
