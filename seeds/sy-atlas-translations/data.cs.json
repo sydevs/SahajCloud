@@ -14,7 +14,8 @@
       "close": "Zavřít",
       "cancel": "Zrušit",
       "all_classes_free": "Všechny lekce jsou zdarma",
-      "copied": "Zkopírováno"
+      "copied": "Zkopírováno",
+      "widget_label": "Bezplatné meditační kurzy"
     },
     "settings": {
       "theme_auto": "Systémový (auto)",

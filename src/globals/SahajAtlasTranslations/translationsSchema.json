@@ -1,6 +1,24 @@
 {
   "type": "object",
   "properties": {
+    "common": {
+      "type": "object",
+      "description": "Strings this server reads out of the widget’s Common tab.",
+      "properties": {
+        "chrome": {
+          "type": "object",
+          "description": "Shared chrome.",
+          "properties": {
+            "widget_label": {
+              "type": "string",
+              "description": "The atlas's own name in this language, used as the landing page's <title> when the locale carries no seo.root_title. Read by GET /api/atlas/seo, never by the widget."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "event": {
       "type": "object",
       "description": "One event: how it is described, the actions offered on it, its schedule, and its auto-generated CMS title.",

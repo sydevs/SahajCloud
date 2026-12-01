@@ -8914,6 +8914,10 @@ export interface SyAtlasTranslationsCommonChromeStrings {
    * Onward link to other classes near this one: the feedback banner on the Event and Region views, and the register slot of a class that cannot be joined.
    */
   see_nearby?: string;
+  /**
+   * The atlas's own name in this language, used as the landing page's <title> when the locale carries no seo.root_title. Read by GET /api/atlas/seo, never by the widget.
+   */
+  widget_label?: string;
 }
 export interface SyAtlasTranslationsCommonSettingsStrings {
   /**

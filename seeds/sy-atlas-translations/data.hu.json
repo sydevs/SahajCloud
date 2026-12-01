@@ -14,7 +14,8 @@
       "close": "Bezárás",
       "cancel": "Mégse",
       "all_classes_free": "Minden óra ingyenes",
-      "copied": "Másolva"
+      "copied": "Másolva",
+      "widget_label": "Ingyenes meditációs órák"
     },
     "settings": {
       "theme_auto": "Rendszer (automatikus)",

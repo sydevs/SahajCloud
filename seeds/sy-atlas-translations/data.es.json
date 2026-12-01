@@ -14,7 +14,8 @@
       "close": "Cerrar",
       "cancel": "Cancelar",
       "all_classes_free": "Todas las clases son gratuitas",
-      "copied": "Copiado"
+      "copied": "Copiado",
+      "widget_label": "Clases de meditación gratuitas"
     },
     "settings": {
       "theme_auto": "Sistema (automático)",

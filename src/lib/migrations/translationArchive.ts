@@ -1,0 +1,88 @@
+/**
+ * Puts a leaf group's stored words into the archive the boot reconciliation
+ * restores from.
+ *
+ * This exists for one case the reconciliation cannot reach on its own: a rename
+ * whose **old column is dropped by the same deploy**. The DDL runs first, then
+ * `reconcileEnglishDefaults` in `onInit` — so by the time the rename looks for
+ * the old key, the column holding it is gone, and every locale's translation
+ * with it. Recording the words while the column still exists hands them to the
+ * rename after the drop.
+ *
+ * ⚠ **The key and the shape are `@/lib/translations/schemaArchive`'s**, which
+ * reads what this writes. A migration freezes on merge, so this file cannot
+ * follow a change there: if that format moves, it moves to a new key and this
+ * one is simply never read again.
+ */
+
+import type { MigrateUpArgs } from '@payloadcms/db-postgres'
+
+import { sql } from '@payloadcms/db-postgres'
+
+/** A migration's own `db`, or a transaction a spec pins to one schema. */
+type Executor = Pick<MigrateUpArgs['db'], 'execute'>
+
+type SweptValues = Record<string, Record<string, string>>
+
+const SWEPT_PREFIX = 'translations:swept:'
+
+function rowsOf(result: unknown): unknown[] {
+  if (Array.isArray(result)) return result
+  const rows = (result as { rows?: unknown[] }).rows
+  return rows ?? []
+}
+
+/**
+ * Records `keys` from one leaf group, in every locale that holds a value.
+ *
+ * A blank value is skipped: it carries no words, and recording it would make
+ * the restore write an empty string over the English default that should fill
+ * the key instead. An already-recorded site and locale is left alone, so
+ * running this twice records the first words rather than the last.
+ */
+export async function archiveGroupKeys(
+  db: Executor,
+  {
+    slug,
+    table,
+    group,
+    keys,
+  }: { slug: string; table: string; group: string; keys: readonly string[] },
+): Promise<void> {
+  const col = sql.identifier(group)
+  const stored = rowsOf(
+    await db.execute(sql`
+      SELECT "_locale" AS locale, ${col} AS values
+        FROM ${sql.identifier(`${table}_locales`)}
+       WHERE jsonb_typeof(${col}) = 'object'`),
+  )
+
+  const kvKey = `${SWEPT_PREFIX}${slug}`
+  const existing = rowsOf(
+    await db.execute(sql`SELECT "data" FROM "payload_kv" WHERE "key" = ${kvKey}`),
+  )
+  const archive: SweptValues =
+    (existing[0] as { data?: SweptValues } | undefined)?.data ?? ({} as SweptValues)
+
+  for (const row of stored) {
+    const record = row as { locale?: unknown; values?: unknown }
+    if (typeof record.locale !== 'string') continue
+    const values = (record.values ?? {}) as Record<string, unknown>
+
+    for (const key of keys) {
+      const value = values[key]
+      if (typeof value !== 'string' || value.trim().length === 0) continue
+      const site = `${group}.${key}`
+      const forSite = archive[site] ?? {}
+      if (forSite[record.locale] !== undefined) continue
+      archive[site] = { ...forSite, [record.locale]: value }
+    }
+  }
+
+  const json = JSON.stringify(archive)
+  if (existing.length > 0) {
+    await db.execute(sql`UPDATE "payload_kv" SET "data" = ${json}::jsonb WHERE "key" = ${kvKey}`)
+    return
+  }
+  await db.execute(sql`INSERT INTO "payload_kv" ("key", "data") VALUES (${kvKey}, ${json}::jsonb)`)
+}

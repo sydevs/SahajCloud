@@ -14,7 +14,8 @@
       "close": "Schließen",
       "cancel": "Abbrechen",
       "all_classes_free": "Alle Kurse sind kostenlos",
-      "copied": "Kopiert"
+      "copied": "Kopiert",
+      "widget_label": "Kostenlose Meditationskurse"
     },
     "settings": {
       "theme_auto": "System (automatisch)",
