@@ -249,6 +249,30 @@ describe('reconcileEnglishDefaults', () => {
 
       await resetArchive()
     })
+
+    // ⚠ The record is not write-once. A restore writes these very words back,
+    // so whatever the key holds at the next sweep is a rewording of them — and
+    // keeping the first copy would return the stale words every time the key
+    // came back, with the translator's edit gone and nothing saying so.
+    it('records a rewording made after a restore', async () => {
+      await resetArchive()
+      await writeBlocksGeneral('fr', { hours: 'Heures', learn_more: 'En savoir plus' })
+
+      const withLearnMore = target({ hours: { type: 'string' }, learn_more: { type: 'string' } })
+      const withoutLearnMore = target({ hours: { type: 'string' } })
+
+      await reconcileEnglishDefaults(payload, [withoutLearnMore])
+      await reconcileEnglishDefaults(payload, [withLearnMore])
+      expect((await blocksGeneral('fr')).learn_more).toBe('En savoir plus')
+
+      await writeBlocksGeneral('fr', { hours: 'Heures', learn_more: 'En apprendre plus' })
+      await reconcileEnglishDefaults(payload, [withoutLearnMore])
+      await reconcileEnglishDefaults(payload, [withLearnMore])
+
+      expect((await blocksGeneral('fr')).learn_more).toBe('En apprendre plus')
+
+      await resetArchive()
+    })
   })
 
   describe('renames', () => {

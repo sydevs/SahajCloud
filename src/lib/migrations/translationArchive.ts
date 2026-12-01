@@ -39,8 +39,10 @@ function rowsOf(result: unknown): unknown[] {
  *
  * A blank value is skipped: it carries no words, and recording it would make
  * the restore write an empty string over the English default that should fill
- * the key instead. An already-recorded site and locale is left alone, so
- * running this twice records the first words rather than the last.
+ * the key instead. The column is the authority over an existing record, which
+ * is the rule `@/lib/translations/schemaArchive`'s `recordSwept` follows: the
+ * record is what a restore writes back, so a value differing from it is a
+ * rewording of those same words and the newer one is what the restore owes.
  */
 export async function archiveGroupKeys(
   db: Executor,
@@ -76,7 +78,7 @@ export async function archiveGroupKeys(
       if (typeof value !== 'string' || value.trim().length === 0) continue
       const site = `${group}.${key}`
       const forSite = archive[site] ?? {}
-      if (forSite[record.locale] !== undefined) continue
+      if (forSite[record.locale] === value) continue
       archive[site] = { ...forSite, [record.locale]: value }
     }
   }

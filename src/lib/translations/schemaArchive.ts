@@ -91,9 +91,11 @@ export async function writeArchive(
  * it would make a later restore write an empty string over the English default
  * that should fill the key instead.
  *
- * An existing record is kept. A key swept, re-declared and swept again holds
- * the words a translator actually wrote, not the English default the
- * intervening boot filled in.
+ * ⚠ **A value that differs from the record replaces it.** The record is what a
+ * restore writes back, so a key swept, declared again and swept a second time
+ * came back holding these very words — anything else stored on it now is a
+ * rewording of them, and the newer one is what the next restore owes. Keeping
+ * the first would drop every edit made after a restore, silently and for good.
  */
 export function recordSwept(
   archive: SweptValues,
@@ -103,6 +105,6 @@ export function recordSwept(
 ): SweptValues {
   if (typeof value !== 'string' || value.trim().length === 0) return archive
   const forSite = archive[site] ?? {}
-  if (forSite[locale] !== undefined) return archive
+  if (forSite[locale] === value) return archive
   return { ...archive, [site]: { ...forSite, [locale]: value } }
 }
