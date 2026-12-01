@@ -17,7 +17,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   collectDeclaredKeys,
-  columnOf,
   storageOfDotted,
   withEnglishDefaults,
   type DefaultsSchema,
@@ -178,21 +177,22 @@ describe('collectDeclaredKeys', () => {
 
 // A `renamedFrom` names a key the schema no longer declares, so there is
 // nothing left to read its nesting off and the column is derived from the
-// segment count instead. These cases pin that against `columnOf`, the one home
-// of the join, in both branches — and pin the refusal, because a path naming no
-// storage carries no translation across and that reads exactly like a key
-// nobody translated.
+// segment count instead. These cases pin the column each branch names — the
+// join itself is now one function both readers call, so they cannot disagree
+// about it. The refusal is pinned too, because a path naming no storage
+// carries no translation across and that reads exactly like a key nobody
+// translated.
 describe('storageOfDotted', () => {
-  it('reads a three-segment path as a sub-group, as columnOf spells it', () => {
+  it('reads a three-segment path as a sub-group', () => {
     expect(storageOfDotted('common.form_errors.email')).toEqual({
-      column: columnOf({ groupField: 'common', fieldName: 'form_errors' }),
+      column: 'common_form_errors',
       key: 'email',
     })
   })
 
-  it('reads a two-segment path as a flat tab, as columnOf spells it', () => {
+  it('reads a two-segment path as a flat tab', () => {
     expect(storageOfDotted('calendar.view_week')).toEqual({
-      column: columnOf({ groupField: null, fieldName: 'calendar' }),
+      column: 'calendar',
       key: 'view_week',
     })
   })

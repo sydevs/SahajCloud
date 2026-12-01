@@ -33,7 +33,7 @@ import {
   rewordKey,
 } from './reconcileSql'
 import { readArchive, recordSwept, storageSite, writeArchive } from './schemaArchive'
-import { collectLeafLookups, isObjectNode, type LeafLookup, type SchemaNode } from './schemaWalker'
+import { collectLeafLookups, isObjectNode, type SchemaNode } from './schemaWalker'
 
 export type DefaultsSchema = { properties?: Record<string, SchemaNode> }
 
@@ -44,14 +44,14 @@ export interface TranslationsTarget {
 }
 
 /**
- * The Drizzle column a leaf lookup's value lives in.
+ * The Drizzle column a leaf group's values live in: `<tab>_<sub-group>` for a
+ * nested tab, `<tab>` for a flat one.
  *
- * A nested tab stores `<tab>_<sub-group>`, a flat tab `<tab>`.
- * `collectLeafLookups` owns that nesting rule for every other reader, so this
- * is the one place the join is spelled.
+ * Both readers below spell it through here, so the lookup-driven path and
+ * {@link storageOfDotted}'s segment count cannot disagree about a column.
  */
-export function columnOf(lookup: Pick<LeafLookup, 'groupField' | 'fieldName'>): string {
-  return lookup.groupField === null ? lookup.fieldName : `${lookup.groupField}_${lookup.fieldName}`
+function joinColumn(group: string | null, field: string): string {
+  return group === null ? field : `${group}_${field}`
 }
 
 /**
@@ -111,7 +111,7 @@ export function collectDeclaredKeys(schema: DefaultsSchema): Map<string, Map<str
     if (!isObjectNode(node)) continue
     for (const lookup of collectLeafLookups(tabSlug, node, { expandPlurals: true })) {
       if (lookup.innerKey === null) continue
-      const column = columnOf(lookup)
+      const column = joinColumn(lookup.groupField, lookup.fieldName)
       const keys = byColumn.get(column) ?? new Map<string, DeclaredKey>()
       keys.set(lookup.innerKey, {
         ...(lookup.englishDefault !== undefined ? { englishDefault: lookup.englishDefault } : {}),
@@ -136,8 +136,10 @@ export function collectDeclaredKeys(schema: DefaultsSchema): Map<string, Map<str
  */
 export function storageOfDotted(dotted: string): { column: string; key: string } | null {
   const segments = dotted.split('.')
-  if (segments.length === 2) return { column: segments[0], key: segments[1] }
-  if (segments.length === 3) return { column: `${segments[0]}_${segments[1]}`, key: segments[2] }
+  if (segments.length === 2) return { column: joinColumn(null, segments[0]), key: segments[1] }
+  if (segments.length === 3) {
+    return { column: joinColumn(segments[0], segments[1]), key: segments[2] }
+  }
   return null
 }
 
