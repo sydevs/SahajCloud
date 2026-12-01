@@ -93,13 +93,6 @@ export function isObjectNode(node: LeafProp | SchemaNode): node is SchemaNode {
   return node.type === 'object'
 }
 
-/** A plural key's per-category declaration, or null for anything else. */
-export function pluralDefault(prop: LeafProp): PluralDefault | null {
-  if (prop.plural !== true) return null
-  const declared = prop.default
-  return declared !== undefined && typeof declared !== 'string' ? declared : null
-}
-
 function stringLookups(
   groupField: string | null,
   fieldName: string,
@@ -122,7 +115,9 @@ function stringLookups(
       ]
     }
 
-    const declared = pluralDefault(prop)
+    // `plural === true` holds here, so a string `default` names no CLDR
+    // category and declares nothing for any of the expanded keys.
+    const declared = typeof prop.default === 'string' ? undefined : prop.default
     return pluralStorageKeys(key).map((innerKey) => {
       const category = innerKey.slice(key.length + 1) as PluralCategory
       const englishDefault = declared?.[category]
