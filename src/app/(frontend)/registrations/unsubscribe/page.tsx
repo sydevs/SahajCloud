@@ -83,6 +83,7 @@ export default async function UnsubscribePage({
 
   const event = typeof registration.event === 'object' ? (registration.event as Event) : null
   const eventTitle = event && typeof event.title === 'string' ? event.title : 'your class'
+  const t = createTranslator(strings)
 
   return (
     <UnsubscribeForm
@@ -90,7 +91,7 @@ export default async function UnsubscribePage({
       iconSrc={iconSrc}
       token={token}
       heading={strings.unsubscribe_heading}
-      intro={createTranslator(strings)('unsubscribe_intro', { event: eventTitle })}
+      intro={t('unsubscribe_intro', { event: eventTitle })}
       confirmLabel={strings.unsubscribe_confirm_cta}
       workingLabel={strings.unsubscribe_working}
     />
