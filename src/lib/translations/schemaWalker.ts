@@ -29,6 +29,15 @@ export type LeafProp = {
    * {@link PluralDefault} instead of a string.
    */
   default?: string | PluralDefault
+  /**
+   * The key this one used to be called, as a dotted schema path.
+   *
+   * A rename is otherwise a removal and an addition: the sweep takes the old
+   * key's translations away and the new key fills from English in every
+   * locale. Declaring the old name carries them across instead, which is what
+   * the hand-written copy-translations migrations used to do one key at a time.
+   */
+  renamedFrom?: string
 }
 
 export type SchemaNode = {
@@ -61,6 +70,13 @@ export interface LeafLookup {
    * and a category the declaration omits carries none.
    */
   englishDefault?: string
+  /**
+   * The dotted schema path this key was renamed from, where it declares one.
+   *
+   * A plural key's family renames per category, so each expanded storage key
+   * names the matching old category rather than the bare old key.
+   */
+  renamedFrom?: string
 }
 
 export interface CollectOptions {
@@ -99,11 +115,18 @@ function stringLookups(
     return keys.map((innerKey) => {
       const category = expandPlurals ? innerKey.slice(key.length + 1) : ''
       const englishDefault = declared?.[category as PluralCategory]
+      const renamedFrom =
+        prop.renamedFrom === undefined
+          ? undefined
+          : expandPlurals
+            ? `${prop.renamedFrom}_${category}`
+            : prop.renamedFrom
       return {
         groupField,
         fieldName,
         innerKey,
         ...(typeof englishDefault === 'string' ? { englishDefault } : {}),
+        ...(renamedFrom !== undefined ? { renamedFrom } : {}),
       }
     })
   }
@@ -115,6 +138,7 @@ function stringLookups(
       fieldName,
       innerKey: key,
       ...(englishDefault !== undefined ? { englishDefault } : {}),
+      ...(prop.renamedFrom !== undefined ? { renamedFrom: prop.renamedFrom } : {}),
     },
   ]
 }

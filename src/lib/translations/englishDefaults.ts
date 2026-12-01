@@ -26,7 +26,29 @@ import { sql } from '@payloadcms/db-postgres/drizzle'
 
 import { quotedDbSchema } from '@/plugins/usage'
 
-import { collectLeafLookups, isObjectNode, type SchemaNode } from './schemaWalker'
+import {
+  columnTargets,
+  dropKeys,
+  type Executor,
+  fillKey,
+  readGroup,
+  rewordKey,
+  type StoredGroup,
+} from './reconcileSql'
+import {
+  readReconciledDefaults,
+  readSweptValues,
+  recordSwept,
+  storageSite,
+  writeReconciledDefaults,
+  writeSweptValues,
+} from './schemaArchive'
+import {
+  collectLeafLookups,
+  isObjectNode,
+  type LeafLookup,
+  type SchemaNode,
+} from './schemaWalker'
 
 export type DefaultsSchema = { properties?: Record<string, SchemaNode> }
 
@@ -51,18 +73,21 @@ export interface ColumnDefaults {
  * `<tab>_<sub-group>`, a flat tab stores `<tab>`. `collectLeafLookups` owns
  * that nesting rule for every other reader, so it owns it here too.
  */
+/** The Drizzle column a leaf lookup's value lives in. */
+export function columnOf(lookup: Pick<LeafLookup, 'groupField' | 'fieldName'>): string {
+  return lookup.groupField === null ? lookup.fieldName : `${lookup.groupField}_${lookup.fieldName}`
+}
+
 export function collectColumnDefaults(schema: DefaultsSchema): ColumnDefaults[] {
   const byColumn = new Map<string, Record<string, string>>()
 
   for (const [tabSlug, node] of Object.entries(schema.properties ?? {})) {
     if (!isObjectNode(node)) continue
-    for (const lookup of collectLeafLookups(tabSlug, node)) {
+    for (const lookup of collectLeafLookups(tabSlug, node, { expandPlurals: true })) {
       if (lookup.innerKey === null || lookup.englishDefault === undefined) continue
-      const column =
-        lookup.groupField === null ? lookup.fieldName : `${lookup.groupField}_${lookup.fieldName}`
-      const values = byColumn.get(column) ?? {}
+      const values = byColumn.get(columnOf(lookup)) ?? {}
       values[lookup.innerKey] = lookup.englishDefault
-      byColumn.set(column, values)
+      byColumn.set(columnOf(lookup), values)
     }
   }
 
@@ -88,7 +113,7 @@ export function withEnglishDefaults(
 
   for (const [tabSlug, node] of Object.entries(schema.properties ?? {})) {
     if (!isObjectNode(node)) continue
-    for (const lookup of collectLeafLookups(tabSlug, node)) {
+    for (const lookup of collectLeafLookups(tabSlug, node, { expandPlurals: true })) {
       if (lookup.innerKey === null || lookup.englishDefault === undefined) continue
 
       const parent =
@@ -112,11 +137,6 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {}
 }
 
-/** One statement's worth of Drizzle. */
-interface Executor {
-  execute: (query: ReturnType<typeof sql>) => Promise<unknown>
-}
-
 /**
  * Fill one column's absent keys, on the main row and on the version row a save
  * reloads from.
@@ -129,7 +149,12 @@ interface Executor {
  * `jsonb_typeof` keeps a scalar column out, where the concatenation would build
  * an array and void the whole group.
  */
-function fillColumn(table: string, column: string, json: string, latestOnly: string | null) {
+function fillColumn(
+  table: string,
+  column: string,
+  json: string,
+  latestOnly: ReturnType<typeof sql>,
+) {
   const col = sql.raw(`"${column}"`)
   const stored = sql`coalesce(${col}, '{}'::jsonb)`
   return sql`
@@ -138,15 +163,85 @@ function fillColumn(table: string, column: string, json: string, latestOnly: str
      WHERE "_locale" = 'en'
        AND jsonb_typeof(${stored}) = 'object'
        AND NOT ${stored} ?& ARRAY(SELECT jsonb_object_keys(${json}::jsonb))
-       ${latestOnly === null ? sql`` : sql.raw(latestOnly)}`
+       ${latestOnly}`
+}
+
+/** One declared storage key, and what the schema says about it. */
+interface DeclaredKey {
+  englishDefault?: string
+  renamedFrom?: string
+}
+
+/** Every declared storage key of one schema, by column. */
+export function collectDeclaredKeys(
+  schema: DefaultsSchema,
+): Map<string, Map<string, DeclaredKey>> {
+  const byColumn = new Map<string, Map<string, DeclaredKey>>()
+
+  for (const [tabSlug, node] of Object.entries(schema.properties ?? {})) {
+    if (!isObjectNode(node)) continue
+    for (const lookup of collectLeafLookups(tabSlug, node, { expandPlurals: true })) {
+      if (lookup.innerKey === null) continue
+      const column = columnOf(lookup)
+      const keys = byColumn.get(column) ?? new Map<string, DeclaredKey>()
+      keys.set(lookup.innerKey, {
+        ...(lookup.englishDefault !== undefined ? { englishDefault: lookup.englishDefault } : {}),
+        ...(lookup.renamedFrom !== undefined ? { renamedFrom: lookup.renamedFrom } : {}),
+      })
+      byColumn.set(column, keys)
+    }
+  }
+
+  return byColumn
 }
 
 /**
- * Write every schema-declared English value that the database does not hold.
+ * Where a dotted schema path's value is stored.
  *
- * Runs on every boot, after migrations, and is a no-op whenever the stored copy
- * is already complete — which is every boot but the one that follows a deploy
- * adding a key. A global with no `default` anywhere costs no statement at all.
+ * ⚠ **Derived from the segment count, not from the schema.** A `renamedFrom`
+ * names a key the schema no longer declares, so there is nothing left to read
+ * the nesting off: a three-segment path is a sub-group
+ * (`common.form_errors.email` → `common_form_errors`.`email`) and a
+ * two-segment one a flat tab (`calendar.view_week` → `calendar`.`view_week`),
+ * which is `collectLeafLookups`' own rule spelled out.
+ */
+export function storageOfDotted(dotted: string): { column: string; key: string } | null {
+  const segments = dotted.split('.')
+  if (segments.length === 2) return { column: segments[0], key: segments[1] }
+  if (segments.length === 3) return { column: `${segments[0]}_${segments[1]}`, key: segments[2] }
+  return null
+}
+
+/**
+ * Bring a translations global's stored copy up to what its schema declares.
+ *
+ * Runs on every boot, after the migrations, and is a no-op whenever the stored
+ * copy already matches — which is every boot but the one following a deploy
+ * that moved a key. It replaces the per-key data migrations entirely: a site
+ * owns the keys it reads now, so a schema change arrives here as a sync commit
+ * with no migration beside it, and whatever it did to the key set has to be
+ * applied from the declaration alone.
+ *
+ * The five steps run in this order, and the order is the whole design:
+ *
+ * 1. **Sweep** a stored key the schema no longer declares, recording its words
+ *    first. The sweep is not optional housekeeping — every leaf group declares
+ *    `additionalProperties: false`, so a retired key left in the column makes
+ *    the global refuse every later save, against a tab nobody opened
+ *    (`src/globals/AGENTS.md`).
+ * 2. **Rename**, so a key that moved keeps its translations. It reads the
+ *    archive, which is why step 1 records before it deletes, and why the whole
+ *    sweep finishes before any rename runs: the old key's column is often a
+ *    different one, swept in another turn of the loop.
+ * 3. **Restore** a declared key the archive holds — a key swept when the site
+ *    stopped declaring it, and declared again later.
+ * 4. **Add** a declared English default where nothing is stored.
+ * 5. **Reword**, where the declared default changed and English still holds
+ *    the one a previous boot wrote.
+ *
+ * Steps 2 to 4 fill only an absent or blank value, so none can overwrite an
+ * editor. Step 5 is the one write that replaces a value, and it is gated on
+ * that value being exactly what this function last wrote there.
  *
  * Returns the number of statements it ran, for the caller's log line.
  */
@@ -160,19 +255,118 @@ export async function reconcileEnglishDefaults(
 
   for (const target of targets) {
     const base = target.slug.replace(/-/g, '_')
+    const declared = collectDeclaredKeys(target.schema)
+
+    let swept = await readSweptValues(payload, target.slug)
+    let recorded = await readReconciledDefaults(payload, target.slug)
+    const sweptBefore = swept
+    const recordedBefore = recorded
+
+    /** Every declared column's live copy, read once and reused by every step. */
+    const stored = new Map<string, StoredGroup[]>()
+    const targetsFor = (column: string) => columnTargets(schema, base, column)
+
+    // 1. Sweep, recording first. Every column finishes before step 2 begins.
+    for (const [column, keys] of declared) {
+      const groups = await readGroup(executor, targetsFor(column)[0])
+      statements += 1
+      stored.set(column, groups)
+
+      const undeclared = new Set<string>()
+      for (const group of groups) {
+        for (const key of Object.keys(group.values)) if (!keys.has(key)) undeclared.add(key)
+      }
+      if (undeclared.size === 0) continue
+
+      for (const group of groups) {
+        for (const key of undeclared) {
+          swept = recordSwept(swept, storageSite(column, key), group.locale, group.values[key])
+        }
+      }
+      for (const columnTarget of targetsFor(column)) {
+        await executor.execute(dropKeys(columnTarget, [...undeclared]))
+        statements += 1
+      }
+    }
+
+    const liveValue = (column: string, locale: string, key: string): string | undefined =>
+      stored.get(column)?.find((group) => group.locale === locale)?.values[key]
+
+    // 2, 3, 4, 5 — per declared key, in the order the doc comment sets out.
+    for (const [column, keys] of declared) {
+      const groups = stored.get(column) ?? []
+      const locales = groups.map((group) => group.locale)
+
+      for (const [key, declaration] of keys) {
+        const site = storageSite(column, key)
+
+        // 2. Rename: the old key's words, from the archive the sweep just
+        // wrote, or from a value still stored where the old key is declared too.
+        const oldSite = declaration.renamedFrom
+          ? storageOfDotted(declaration.renamedFrom)
+          : null
+        if (oldSite !== null) {
+          const archived = swept[storageSite(oldSite.column, oldSite.key)] ?? {}
+          for (const locale of locales) {
+            const value = archived[locale] ?? liveValue(oldSite.column, locale, oldSite.key)
+            if (typeof value !== 'string' || value.trim().length === 0) continue
+            for (const columnTarget of targetsFor(column)) {
+              await executor.execute(fillKey(columnTarget, locale, key, value))
+              statements += 1
+            }
+            // The declared name may already hold the English default a previous
+            // boot wrote. That is this function's own value, not an editor's,
+            // so the rename replaces it — and records what it wrote, so step 5
+            // can still reword the key afterwards.
+            const lastWritten = recorded[site]
+            if (locale === 'en' && lastWritten !== undefined && lastWritten !== value) {
+              for (const columnTarget of targetsFor(column)) {
+                await executor.execute(rewordKey(columnTarget, key, lastWritten, value))
+                statements += 1
+              }
+              recorded = { ...recorded, [site]: value }
+            }
+          }
+        }
+
+        // 3. Restore: this key's own recorded words, from when it was swept.
+        for (const [locale, value] of Object.entries(swept[site] ?? {})) {
+          for (const columnTarget of targetsFor(column)) {
+            await executor.execute(fillKey(columnTarget, locale, key, value))
+            statements += 1
+          }
+        }
+
+        if (declaration.englishDefault === undefined) continue
+        const declaredEnglish = declaration.englishDefault
+
+        // 5. Reword, before the addition: the addition cannot reach a key that
+        // is already stored, and this is the case where it is.
+        const lastWritten = recorded[site]
+        if (lastWritten !== undefined && lastWritten !== declaredEnglish) {
+          for (const columnTarget of targetsFor(column)) {
+            await executor.execute(rewordKey(columnTarget, key, lastWritten, declaredEnglish))
+            statements += 1
+          }
+        }
+        if (lastWritten !== declaredEnglish) recorded = { ...recorded, [site]: declaredEnglish }
+      }
+    }
+
+    // 4. Add every declared English the column still lacks, in one statement
+    // per table — the shape this function has always had.
     for (const { column, values } of collectColumnDefaults(target.schema)) {
       const json = JSON.stringify(values)
-      await executor.execute(fillColumn(`${schema}."${base}_locales"`, column, json, null))
-      await executor.execute(
-        fillColumn(
-          `${schema}."_${base}_v_locales"`,
-          `version_${column}`,
-          json,
-          `AND "_parent_id" IN (SELECT "id" FROM ${schema}."_${base}_v" WHERE "latest")`,
-        ),
-      )
-      statements += 2
+      for (const columnTarget of targetsFor(column)) {
+        await executor.execute(
+          fillColumn(columnTarget.table, columnTarget.column, json, columnTarget.latestOnly),
+        )
+        statements += 1
+      }
     }
+
+    if (swept !== sweptBefore) await writeSweptValues(payload, target.slug, swept)
+    if (recorded !== recordedBefore) await writeReconciledDefaults(payload, target.slug, recorded)
   }
 
   return statements
