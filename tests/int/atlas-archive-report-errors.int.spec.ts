@@ -27,7 +27,7 @@ import { up } from '@/migrations/20261201_010000_atlas_archive_report_errors'
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
-const KV_KEY = 'translations:swept:sy-atlas-translations'
+const KV_KEY = 'translations:archive:sy-atlas-translations'
 
 describe('atlas translations: archiving the renamed-away report_errors keys', () => {
   let payload: Payload
@@ -81,8 +81,8 @@ describe('atlas translations: archiving the renamed-away report_errors keys', ()
   })
 
   async function archive(): Promise<Record<string, Record<string, string>>> {
-    const stored = await payload.kv.get<Record<string, Record<string, string>>>(KV_KEY)
-    return stored ?? {}
+    const stored = await payload.kv.get<{ swept?: Record<string, Record<string, string>> }>(KV_KEY)
+    return stored?.swept ?? {}
   }
 
   it('records every locale’s words for a renamed-away key', async () => {

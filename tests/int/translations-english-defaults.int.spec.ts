@@ -83,10 +83,9 @@ describe('reconcileEnglishDefaults', () => {
     await payload.updateGlobal({ slug: SLUG, locale, data: { blocks: { general } } })
   }
 
-  /** Both archive documents, emptied, for a case that must own its record. */
+  /** The archive document, emptied, for a case that must own its record. */
   async function resetArchive(): Promise<void> {
-    await payload.kv.delete(`translations:swept:${SLUG}`)
-    await payload.kv.delete(`translations:reconciled-defaults:${SLUG}`)
+    await payload.kv.delete(`translations:archive:${SLUG}`)
   }
 
   describe('additions', () => {

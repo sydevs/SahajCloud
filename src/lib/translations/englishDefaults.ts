@@ -35,16 +35,7 @@ import {
   readColumns,
   rewordKey,
 } from './reconcileSql'
-import {
-  readAppliedRenames,
-  readReconciledDefaults,
-  readSweptValues,
-  recordSwept,
-  storageSite,
-  writeAppliedRenames,
-  writeReconciledDefaults,
-  writeSweptValues,
-} from './schemaArchive'
+import { readArchive, recordSwept, storageSite, writeArchive } from './schemaArchive'
 import { collectLeafLookups, isObjectNode, type LeafLookup, type SchemaNode } from './schemaWalker'
 
 export type DefaultsSchema = { properties?: Record<string, SchemaNode> }
@@ -229,14 +220,10 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
     const base = target.slug.replace(/-/g, '_')
     const declared = collectDeclaredKeys(target.schema)
 
-    const [sweptBefore, recordedBefore, appliedBefore] = await Promise.all([
-      readSweptValues(payload, target.slug),
-      readReconciledDefaults(payload, target.slug),
-      readAppliedRenames(payload, target.slug),
-    ])
-    const swept = { ...sweptBefore }
-    const recorded = { ...recordedBefore }
-    const applied = { ...appliedBefore }
+    const archive = await readArchive(payload, target.slug)
+    let swept = archive.swept
+    const recorded = archive.defaults
+    const applied = archive.renames
     let archiveChanged = false
 
     /** Every declared column's live copy, read once and reused by every step. */
@@ -273,7 +260,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
         for (const key of undeclared) {
           const next = recordSwept(swept, storageSite(column, key), group.locale, group.values[key])
           if (next !== swept) {
-            Object.assign(swept, next)
+            swept = next
             archiveChanged = true
           }
         }
@@ -407,11 +394,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
     }
 
     if (archiveChanged) {
-      await Promise.all([
-        writeSweptValues(payload, target.slug, swept),
-        writeReconciledDefaults(payload, target.slug, recorded),
-        writeAppliedRenames(payload, target.slug, applied),
-      ])
+      await writeArchive(payload, target.slug, { swept, defaults: recorded, renames: applied })
     }
   }
 

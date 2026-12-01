@@ -10,7 +10,8 @@
  * rename after the drop.
  *
  * ⚠ **The key and the shape are `@/lib/translations/schemaArchive`'s**, which
- * reads what this writes. A migration freezes on merge, so this file cannot
+ * reads what this writes — one document per global, of which only the `swept`
+ * branch is this file's. A migration freezes on merge, so this file cannot
  * follow a change there: if that format moves, it moves to a new key and this
  * one is simply never read again.
  */
@@ -23,8 +24,9 @@ import { sql } from '@payloadcms/db-postgres'
 type Executor = Pick<MigrateUpArgs['db'], 'execute'>
 
 type SweptValues = Record<string, Record<string, string>>
+type SchemaArchive = { swept?: SweptValues }
 
-const SWEPT_PREFIX = 'translations:swept:'
+const ARCHIVE_PREFIX = 'translations:archive:'
 
 function rowsOf(result: unknown): unknown[] {
   if (Array.isArray(result)) return result
@@ -57,12 +59,12 @@ export async function archiveGroupKeys(
        WHERE jsonb_typeof(${col}) = 'object'`),
   )
 
-  const kvKey = `${SWEPT_PREFIX}${slug}`
+  const kvKey = `${ARCHIVE_PREFIX}${slug}`
   const existing = rowsOf(
     await db.execute(sql`SELECT "data" FROM "payload_kv" WHERE "key" = ${kvKey}`),
   )
-  const archive: SweptValues =
-    (existing[0] as { data?: SweptValues } | undefined)?.data ?? ({} as SweptValues)
+  const document = (existing[0] as { data?: SchemaArchive } | undefined)?.data ?? {}
+  const archive: SweptValues = document.swept ?? {}
 
   for (const row of stored) {
     const record = row as { locale?: unknown; values?: unknown }
@@ -79,7 +81,7 @@ export async function archiveGroupKeys(
     }
   }
 
-  const json = JSON.stringify(archive)
+  const json = JSON.stringify({ ...document, swept: archive })
   if (existing.length > 0) {
     await db.execute(sql`UPDATE "payload_kv" SET "data" = ${json}::jsonb WHERE "key" = ${kvKey}`)
     return

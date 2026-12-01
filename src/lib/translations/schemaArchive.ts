@@ -1,9 +1,10 @@
 /**
  * What a translations global remembers across a schema change: the words a
- * sweep took away, and the English default each key was last reconciled from.
+ * sweep took away, the English default each key was last reconciled from, and
+ * the rename each key has already been given.
  *
- * Both are read and written on every boot by
- * {@link import('./englishDefaults').reconcileEnglishDefaults}, and neither is
+ * All three are read and written on every boot by
+ * {@link import('./englishDefaults').reconcileEnglishDefaults}, and none is
  * derivable from anything else. A site now owns the keys it reads
  * (`src/globals/SahajAtlasTranslations/schema.ts`), so a key can leave the
  * schema and come back — SahajAtlasWeb#466's ten keys do exactly that — and a
@@ -17,10 +18,11 @@
  * migration chain, so a raw table would be absent locally and in every
  * integration run (`src/globals/AGENTS.md`).
  *
- * ⚠ **One entry per global, not per key.** A thousand single-value keys would
- * make `keys()` — which lists the whole store, with no prefix filter — the
- * boot's dominant cost. Each global's archive is one JSON document instead, so
- * a boot reads two keys and writes only what changed.
+ * ⚠ **One document per global, not per key and not per kind.** A thousand
+ * single-value keys would make `keys()` — which lists the whole store, with no
+ * prefix filter — the boot's dominant cost. The three records are always read
+ * and written together, so they are one document: a boot reads one key and
+ * writes it only if something changed.
  */
 
 import type { Payload } from 'payload'
@@ -51,60 +53,35 @@ export type ReconciledDefaults = Record<string, string>
  */
 export type AppliedRenames = Record<string, string>
 
-const SWEPT_PREFIX = 'translations:swept:'
-const DEFAULTS_PREFIX = 'translations:reconciled-defaults:'
-const RENAMES_PREFIX = 'translations:renames-applied:'
+/** One global's whole archive. */
+export interface SchemaArchive {
+  swept: SweptValues
+  defaults: ReconciledDefaults
+  renames: AppliedRenames
+}
+
+const ARCHIVE_PREFIX = 'translations:archive:'
 
 /** The storage site a record is keyed by. */
 export function storageSite(column: string, innerKey: string): string {
   return `${column}.${innerKey}`
 }
 
-async function readDocument<T extends NonNullable<unknown>>(
-  payload: Payload,
-  key: string,
-): Promise<T> {
-  const stored = await payload.kv.get<T>(key)
-  return stored ?? ({} as T)
+export async function readArchive(payload: Payload, slug: string): Promise<SchemaArchive> {
+  const stored = await payload.kv.get<Partial<SchemaArchive>>(`${ARCHIVE_PREFIX}${slug}`)
+  return {
+    swept: stored?.swept ?? {},
+    defaults: stored?.defaults ?? {},
+    renames: stored?.renames ?? {},
+  }
 }
 
-export function readSweptValues(payload: Payload, slug: string): Promise<SweptValues> {
-  return readDocument<SweptValues>(payload, `${SWEPT_PREFIX}${slug}`)
-}
-
-export function readReconciledDefaults(
+export async function writeArchive(
   payload: Payload,
   slug: string,
-): Promise<ReconciledDefaults> {
-  return readDocument<ReconciledDefaults>(payload, `${DEFAULTS_PREFIX}${slug}`)
-}
-
-export async function writeSweptValues(
-  payload: Payload,
-  slug: string,
-  values: SweptValues,
+  archive: SchemaArchive,
 ): Promise<void> {
-  await payload.kv.set(`${SWEPT_PREFIX}${slug}`, values)
-}
-
-export async function writeReconciledDefaults(
-  payload: Payload,
-  slug: string,
-  defaults: ReconciledDefaults,
-): Promise<void> {
-  await payload.kv.set(`${DEFAULTS_PREFIX}${slug}`, defaults)
-}
-
-export function readAppliedRenames(payload: Payload, slug: string): Promise<AppliedRenames> {
-  return readDocument<AppliedRenames>(payload, `${RENAMES_PREFIX}${slug}`)
-}
-
-export async function writeAppliedRenames(
-  payload: Payload,
-  slug: string,
-  applied: AppliedRenames,
-): Promise<void> {
-  await payload.kv.set(`${RENAMES_PREFIX}${slug}`, applied)
+  await payload.kv.set(`${ARCHIVE_PREFIX}${slug}`, archive)
 }
 
 /**
