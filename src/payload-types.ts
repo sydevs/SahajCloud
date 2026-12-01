@@ -2759,6 +2759,10 @@ export interface ClientCanonicalVerification {
     mount: string;
     widgetVersion: number;
     at: string;
+    tooSmall?: {
+      width: number;
+      height: number;
+    };
   } | null;
   failureCount: number;
   releasedAt?: string;
