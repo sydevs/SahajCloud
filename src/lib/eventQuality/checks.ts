@@ -71,9 +71,8 @@ function joinPhrases(phrases: string[]): string {
 
 /** Turn the kinds found into the sentence the panel shows. */
 function redundancyDetail(template: string, kinds: RedundancyKind[]): string {
-  return createTranslator({ detail: template })('detail', {
-    problems: joinPhrases(kinds.map((kind) => REDUNDANCY_PHRASES[kind])),
-  })
+  const t = createTranslator({ detail: template })
+  return t('detail', { problems: joinPhrases(kinds.map((kind) => REDUNDANCY_PHRASES[kind])) })
 }
 
 /** What `text` repeats that the listing already shows for itself. */
