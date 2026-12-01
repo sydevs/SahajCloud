@@ -233,27 +233,22 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
     const stored = await readColumns(executor, schema, base, [...declared.keys()])
     statements += declared.size === 0 ? 0 : 1
 
-    const liveValue = (column: string, locale: string, key: string): string | undefined =>
-      stored.get(column)?.find((group) => group.locale === locale)?.values[key]
-    const isStored = (column: string, locale: string, key: string): boolean =>
-      stored.get(column)?.find((group) => group.locale === locale)?.values[key] !== undefined
-
     // 1. Sweep, recording first. Every column finishes before step 2 begins: an
     // old key's column is usually a different one, and the rename below reads
     // what this wrote.
     const toDrop = new Map<string, Set<string>>()
     for (const [column, keys] of declared) {
-      const groups = stored.get(column) ?? []
+      const rows = stored.get(column) ?? new Map<string, Record<string, string>>()
 
       const undeclared = new Set<string>()
-      for (const group of groups) {
-        for (const key of Object.keys(group.values)) if (!keys.has(key)) undeclared.add(key)
+      for (const values of rows.values()) {
+        for (const key of Object.keys(values)) if (!keys.has(key)) undeclared.add(key)
       }
       if (undeclared.size === 0) continue
 
-      for (const group of groups) {
+      for (const [locale, values] of rows) {
         for (const key of undeclared) {
-          const next = recordSwept(swept, storageSite(column, key), group.locale, group.values[key])
+          const next = recordSwept(swept, storageSite(column, key), locale, values[key])
           if (next !== swept) {
             swept = next
             archiveChanged = true
@@ -281,8 +276,8 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
     }
 
     for (const [column, keys] of declared) {
-      const groups = stored.get(column) ?? []
-      const locales = groups.map((group) => group.locale)
+      const rows = stored.get(column) ?? new Map<string, Record<string, string>>()
+      const locales = [...rows.keys()]
       const targets = columnTargets(schema, base, column)
 
       for (const [key, declaration] of keys) {
@@ -311,8 +306,9 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
           if (applied[site] !== from) {
             const archived = swept[from] ?? {}
             for (const locale of locales) {
-              if (isStored(column, locale, key)) continue
-              const value = archived[locale] ?? liveValue(oldSite.column, locale, oldSite.key)
+              if (rows.get(locale)?.[key] !== undefined) continue
+              const value =
+                archived[locale] ?? stored.get(oldSite.column)?.get(locale)?.[oldSite.key]
               if (typeof value !== 'string' || value.trim().length === 0) continue
               for (const columnTarget of targets) {
                 await executor.execute(fillKey(columnTarget, locale, key, value))
@@ -327,13 +323,13 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
             // what it wrote: `recorded` holds the declared default last applied,
             // and the carried words there would make step 5 reword the rename
             // straight back.
-            const english = archived.en ?? liveValue(oldSite.column, 'en', oldSite.key)
+            const english = archived.en ?? stored.get(oldSite.column)?.get('en')?.[oldSite.key]
             if (
               typeof english === 'string' &&
               english.trim().length > 0 &&
               lastApplied !== undefined &&
               lastApplied !== english &&
-              liveValue(column, 'en', key) === lastApplied
+              rows.get('en')?.[key] === lastApplied
             ) {
               for (const columnTarget of targets) {
                 await executor.execute(rewordKey(columnTarget, key, lastApplied, english))
@@ -348,7 +344,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
 
         // 3. Restore: this key's own recorded words, from when it was swept.
         for (const [locale, value] of Object.entries(swept[site] ?? {})) {
-          if (isStored(column, locale, key)) continue
+          if (rows.get(locale)?.[key] !== undefined) continue
           for (const columnTarget of targets) {
             await executor.execute(fillKey(columnTarget, locale, key, value))
             statements += 1
@@ -365,7 +361,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
         if (
           lastApplied !== undefined &&
           lastApplied !== declaredEnglish &&
-          liveValue(column, 'en', key) === lastApplied
+          rows.get('en')?.[key] === lastApplied
         ) {
           for (const columnTarget of targets) {
             await executor.execute(rewordKey(columnTarget, key, lastApplied, declaredEnglish))
@@ -387,7 +383,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
       const missing: Record<string, string> = {}
       for (const [key, declaration] of keys) {
         if (declaration.englishDefault === undefined) continue
-        if (isStored(column, 'en', key)) continue
+        if (stored.get(column)?.get('en')?.[key] !== undefined) continue
         missing[key] = declaration.englishDefault
       }
       if (Object.keys(missing).length === 0) continue

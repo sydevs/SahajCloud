@@ -52,14 +52,8 @@ export function columnTargets(schema: string, base: string, column: string): Col
   ]
 }
 
-/** One locale's stored copy of a leaf group. */
-export interface StoredGroup {
-  locale: string
-  values: Record<string, string>
-}
-
 /** Every declared column's stored copy, by column and then by locale. */
-export type StoredColumns = Map<string, StoredGroup[]>
+export type StoredColumns = Map<string, Map<string, Record<string, string>>>
 
 /**
  * Every locale's stored copy of one leaf group, from the live table.
@@ -78,7 +72,7 @@ export async function readColumns(
   base: string,
   columns: string[],
 ): Promise<StoredColumns> {
-  const byColumn: StoredColumns = new Map(columns.map((column) => [column, []]))
+  const byColumn: StoredColumns = new Map(columns.map((column) => [column, new Map()]))
   if (columns.length === 0) return byColumn
 
   // ⚠ **One statement per table, not per column.** Every leaf group of a global
@@ -102,7 +96,7 @@ export async function readColumns(
     if (typeof record.locale !== 'string') continue
     // Drizzle keys each value by the column's own name, which `coalesce` keeps.
     for (const column of columns) {
-      byColumn.get(column)?.push({ locale: record.locale, values: asStringRecord(record[column]) })
+      byColumn.get(column)?.set(record.locale, asStringRecord(record[column]))
     }
   }
 
@@ -110,7 +104,7 @@ export async function readColumns(
 }
 
 /** The rows of a driver result, whichever shape it came back in. */
-export function rowsOf(result: unknown): unknown[] {
+function rowsOf(result: unknown): unknown[] {
   if (Array.isArray(result)) return result
   return (result as { rows?: unknown[] }).rows ?? []
 }
