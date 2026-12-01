@@ -2,7 +2,7 @@ import type { DefaultsSchema, TranslationsTarget } from '@/lib/translations/engl
 
 import { SahajAtlasConfig } from './SahajAtlasConfig/SahajAtlasConfig'
 import { SahajAtlasTranslations } from './SahajAtlasTranslations/SahajAtlasTranslations'
-import { atlasTranslationsSchema } from './SahajAtlasTranslations/schema'
+import { atlasSchemaClashes, atlasTranslationsSchema } from './SahajAtlasTranslations/schema'
 import { WeMeditateAppConfig } from './WeMeditateAppConfig/WeMeditateAppConfig'
 import { WeMeditateAppStatus } from './WeMeditateAppStatus/WeMeditateAppStatus'
 import wmAppTranslationsSchema from './WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
@@ -36,6 +36,7 @@ export const TRANSLATIONS_TARGETS: TranslationsTarget[] = [
 ]
 
 export {
+  atlasSchemaClashes,
   SahajAtlasConfig,
   SahajAtlasTranslations,
   WeMeditateAppConfig,

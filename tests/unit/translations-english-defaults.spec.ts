@@ -16,7 +16,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  collectColumnDefaults,
+  collectDeclaredKeys,
+  columnOf,
+  storageOfDotted,
   withEnglishDefaults,
   type DefaultsSchema,
 } from '@/lib/translations/englishDefaults'
@@ -57,24 +59,45 @@ const flat: DefaultsSchema = {
   },
 }
 
-describe('collectColumnDefaults', () => {
+/**
+ * `collectDeclaredKeys`' declared English, in the shape the column-oriented
+ * cases below read.
+ *
+ * The walk itself returns every declared key, defaulted or not, because the
+ * reconciliation needs the whole set to know what to sweep. These cases are
+ * about the English half, so they project it — deliberately here and not in the
+ * source, where a second walk was what this replaced.
+ */
+function declaredDefaults(
+  schema: DefaultsSchema,
+): Array<{ column: string; values: Record<string, string> }> {
+  const out: Array<{ column: string; values: Record<string, string> }> = []
+  for (const [column, keys] of collectDeclaredKeys(schema)) {
+    const values: Record<string, string> = {}
+    for (const [key, declaration] of keys) {
+      if (declaration.englishDefault !== undefined) values[key] = declaration.englishDefault
+    }
+    if (Object.keys(values).length > 0) out.push({ column, values })
+  }
+  return out
+}
+
+describe('collectDeclaredKeys', () => {
   it('names one column per leaf group, under its parent tab', () => {
-    expect(collectColumnDefaults(nested)).toEqual([
+    expect(declaredDefaults(nested)).toEqual([
       { column: 'blocks_general', values: { sidetext: 'Ancient Wisdom' } },
       { column: 'blocks_a11y', values: { label: 'Decorative' } },
     ])
   })
 
   it('names a flat tab by the tab itself', () => {
-    expect(collectColumnDefaults(flat)).toEqual([
-      { column: 'navigation', values: { about: 'About' } },
-    ])
+    expect(declaredDefaults(flat)).toEqual([{ column: 'navigation', values: { about: 'About' } }])
   })
 
   // A plural key stores a CLDR family, so a single string names no storage key
   // of it. A richText key is its own column, not a member of the group's blob.
   it('takes no default from a string on a plural key, or from a richText key', () => {
-    const [{ values }] = collectColumnDefaults(flat)
+    const [{ values }] = declaredDefaults(flat)
     expect(Object.keys(values)).toEqual(['about'])
   })
 
@@ -98,7 +121,7 @@ describe('collectColumnDefaults', () => {
       },
     }
 
-    expect(collectColumnDefaults(plural)).toEqual([
+    expect(declaredDefaults(plural)).toEqual([
       {
         column: 'calendar',
         values: { day_count_one: '%{count} class', day_count_other: '%{count} classes' },
@@ -107,7 +130,7 @@ describe('collectColumnDefaults', () => {
   })
 
   it('finds nothing in a schema that declares nothing', () => {
-    expect(collectColumnDefaults({ properties: { footer: { type: 'object' } } })).toEqual([])
+    expect(declaredDefaults({ properties: { footer: { type: 'object' } } })).toEqual([])
   })
 
   // The shipped schema is a synced copy of WeMeditateWeb's own declaration, so
@@ -119,7 +142,7 @@ describe('collectColumnDefaults', () => {
   // file does not carry the key too.
   it('reads every declared default off the shipped WeMeditate Web schema', () => {
     const schema = wmWebSchema as unknown as DefaultsSchema
-    const columns = collectColumnDefaults(schema)
+    const columns = declaredDefaults(schema)
     expect(columns.length).toBeGreaterThan(0)
 
     // The schema's own declarations, as `<leaf key>=<default>` pairs. Walking
@@ -150,6 +173,32 @@ describe('collectColumnDefaults', () => {
       Object.entries(values).map(([key, value]) => `${key}=${value}`),
     )
     expect(reported.sort()).toEqual(declared.sort())
+  })
+})
+
+// A `renamedFrom` names a key the schema no longer declares, so there is
+// nothing left to read its nesting off and the column is derived from the
+// segment count instead. These cases pin that against `columnOf`, the one home
+// of the join, in both branches — and pin the refusal, because a path naming no
+// storage carries no translation across and that reads exactly like a key
+// nobody translated.
+describe('storageOfDotted', () => {
+  it('reads a three-segment path as a sub-group, as columnOf spells it', () => {
+    expect(storageOfDotted('common.form_errors.email')).toEqual({
+      column: columnOf({ groupField: 'common', fieldName: 'form_errors' }),
+      key: 'email',
+    })
+  })
+
+  it('reads a two-segment path as a flat tab, as columnOf spells it', () => {
+    expect(storageOfDotted('calendar.view_week')).toEqual({
+      column: columnOf({ groupField: null, fieldName: 'calendar' }),
+      key: 'view_week',
+    })
+  })
+
+  it.each(['calendar', 'a.b.c.d', ''])('names no storage for %o', (path) => {
+    expect(storageOfDotted(path)).toBeNull()
   })
 })
 

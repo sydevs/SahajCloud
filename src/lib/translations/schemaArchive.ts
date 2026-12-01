@@ -38,8 +38,22 @@ export type SweptValues = Record<string, Record<string, string>>
 /** The English default each key was last reconciled from, by storage site. */
 export type ReconciledDefaults = Record<string, string>
 
+/**
+ * The rename each key has already been given, as `site → old site`.
+ *
+ * ⚠ **A rename is one-shot, and this is what makes it so.** Nothing prunes the
+ * swept record — a key swept once stays recorded, so a rename reading it would
+ * find words to carry on every boot thereafter. Two things go wrong then: the
+ * pass issues hundreds of statements for work already done, and the one write
+ * that replaces a value gets to run again and again, each time another chance
+ * to overwrite an editor who has since typed the declared English by hand.
+ * Recorded here, a rename runs on the one boot that follows its declaration.
+ */
+export type AppliedRenames = Record<string, string>
+
 const SWEPT_PREFIX = 'translations:swept:'
 const DEFAULTS_PREFIX = 'translations:reconciled-defaults:'
+const RENAMES_PREFIX = 'translations:renames-applied:'
 
 /** The storage site a record is keyed by. */
 export function storageSite(column: string, innerKey: string): string {
@@ -79,6 +93,18 @@ export async function writeReconciledDefaults(
   defaults: ReconciledDefaults,
 ): Promise<void> {
   await payload.kv.set(`${DEFAULTS_PREFIX}${slug}`, defaults)
+}
+
+export function readAppliedRenames(payload: Payload, slug: string): Promise<AppliedRenames> {
+  return readDocument<AppliedRenames>(payload, `${RENAMES_PREFIX}${slug}`)
+}
+
+export async function writeAppliedRenames(
+  payload: Payload,
+  slug: string,
+  applied: AppliedRenames,
+): Promise<void> {
+  await payload.kv.set(`${RENAMES_PREFIX}${slug}`, applied)
 }
 
 /**

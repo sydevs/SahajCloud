@@ -132,6 +132,21 @@ those names — so seed data must write the expanded keys, never the declared
 one. English populates `_one` and `_other`; it has no `few` or `many` form,
 and `pluralize()` falls back to `other`.
 
+⚠ **A key the schema declares a `default` for is not in `data.en.json` at all**,
+including a plural key, which declares one value per form since #1317. The
+schema is that key's one English home, and the boot reconciliation is what puts
+it into a database — so a second copy here would be free to disagree with it.
+`sy-atlas-translations` and `wm-web-translations` are mostly in that position
+now: their schemas are the sites' own (`src/globals/AGENTS.md`), and what stays
+in a corpus file is the other locales' translations, plus English for the keys
+declaring no default.
+
+⚠ **A key no schema declares is swept out of the database on the next boot**, so
+leaving one in a corpus file means seeding a value that is deleted minutes
+later. `tests/unit/atlas-translations-schema.spec.ts` and
+`tests/unit/wm-web-translations-seed.spec.ts` hold both rules for their own
+global.
+
 A key a locale has no translation for is **omitted, never blank**: the
 client-read English merge serves English for it, and a blank would defeat
 that merge.

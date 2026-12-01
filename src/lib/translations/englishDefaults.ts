@@ -27,19 +27,21 @@ import { sql } from '@payloadcms/db-postgres/drizzle'
 import { quotedDbSchema } from '@/plugins/usage'
 
 import {
+  type ColumnTarget,
   columnTargets,
   dropKey,
   type Executor,
   fillKey,
-  readGroup,
+  readColumns,
   rewordKey,
-  type StoredGroup,
 } from './reconcileSql'
 import {
+  readAppliedRenames,
   readReconciledDefaults,
   readSweptValues,
   recordSwept,
   storageSite,
+  writeAppliedRenames,
   writeReconciledDefaults,
   writeSweptValues,
 } from './schemaArchive'
@@ -53,40 +55,15 @@ export interface TranslationsTarget {
   schema: DefaultsSchema
 }
 
-/** One leaf group's declared English, keyed by storage key. */
-export interface ColumnDefaults {
-  /** The Drizzle column holding the group's JSON blob (`blocks_general`). */
-  column: string
-  values: Record<string, string>
-}
-
 /**
- * Every declared English value in one schema, grouped by the column that stores
- * it.
+ * The Drizzle column a leaf lookup's value lives in.
  *
- * The column name is the leaf group's field path: a nested tab stores
- * `<tab>_<sub-group>`, a flat tab stores `<tab>`. `collectLeafLookups` owns
- * that nesting rule for every other reader, so it owns it here too.
+ * A nested tab stores `<tab>_<sub-group>`, a flat tab `<tab>`.
+ * `collectLeafLookups` owns that nesting rule for every other reader, so this
+ * is the one place the join is spelled.
  */
-/** The Drizzle column a leaf lookup's value lives in. */
 export function columnOf(lookup: Pick<LeafLookup, 'groupField' | 'fieldName'>): string {
   return lookup.groupField === null ? lookup.fieldName : `${lookup.groupField}_${lookup.fieldName}`
-}
-
-export function collectColumnDefaults(schema: DefaultsSchema): ColumnDefaults[] {
-  const byColumn = new Map<string, Record<string, string>>()
-
-  for (const [tabSlug, node] of Object.entries(schema.properties ?? {})) {
-    if (!isObjectNode(node)) continue
-    for (const lookup of collectLeafLookups(tabSlug, node, { expandPlurals: true })) {
-      if (lookup.innerKey === null || lookup.englishDefault === undefined) continue
-      const values = byColumn.get(columnOf(lookup)) ?? {}
-      values[lookup.innerKey] = lookup.englishDefault
-      byColumn.set(columnOf(lookup), values)
-    }
-  }
-
-  return [...byColumn].map(([column, values]) => ({ column, values }))
 }
 
 /**
@@ -240,8 +217,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
  * function's to overwrite.
  *
  * Returns the number of statements it ran, for the caller's log line.
- */
-export async function reconcileEnglishDefaults(
+ */ export async function reconcileEnglishDefaults(
   payload: Payload,
   targets: TranslationsTarget[],
 ): Promise<number> {
@@ -253,20 +229,39 @@ export async function reconcileEnglishDefaults(
     const base = target.slug.replace(/-/g, '_')
     const declared = collectDeclaredKeys(target.schema)
 
-    let swept = await readSweptValues(payload, target.slug)
-    let recorded = await readReconciledDefaults(payload, target.slug)
-    const sweptBefore = swept
-    const recordedBefore = recorded
+    const [sweptBefore, recordedBefore, appliedBefore] = await Promise.all([
+      readSweptValues(payload, target.slug),
+      readReconciledDefaults(payload, target.slug),
+      readAppliedRenames(payload, target.slug),
+    ])
+    const swept = { ...sweptBefore }
+    const recorded = { ...recordedBefore }
+    const applied = { ...appliedBefore }
+    let archiveChanged = false
 
     /** Every declared column's live copy, read once and reused by every step. */
-    const stored = new Map<string, StoredGroup[]>()
-    const targetsFor = (column: string) => columnTargets(schema, base, column)
+    const stored = await readColumns(executor, schema, base, [...declared.keys()])
+    statements += declared.size === 0 ? 0 : 1
 
-    // 1. Sweep, recording first. Every column finishes before step 2 begins.
+    const targetCache = new Map<string, ColumnTarget[]>()
+    const targetsFor = (column: string): ColumnTarget[] => {
+      const cached = targetCache.get(column)
+      if (cached !== undefined) return cached
+      const built = columnTargets(schema, base, column)
+      targetCache.set(column, built)
+      return built
+    }
+
+    const liveValue = (column: string, locale: string, key: string): string | undefined =>
+      stored.get(column)?.find((group) => group.locale === locale)?.values[key]
+    const isStored = (column: string, locale: string, key: string): boolean =>
+      stored.get(column)?.find((group) => group.locale === locale)?.values[key] !== undefined
+
+    // 1. Sweep, recording first. Every column finishes before step 2 begins: an
+    // old key's column is usually a different one, and the rename below reads
+    // what this wrote.
     for (const [column, keys] of declared) {
-      const groups = await readGroup(executor, targetsFor(column)[0])
-      statements += 1
-      stored.set(column, groups)
+      const groups = stored.get(column) ?? []
 
       const undeclared = new Set<string>()
       for (const group of groups) {
@@ -276,7 +271,11 @@ export async function reconcileEnglishDefaults(
 
       for (const group of groups) {
         for (const key of undeclared) {
-          swept = recordSwept(swept, storageSite(column, key), group.locale, group.values[key])
+          const next = recordSwept(swept, storageSite(column, key), group.locale, group.values[key])
+          if (next !== swept) {
+            Object.assign(swept, next)
+            archiveChanged = true
+          }
         }
       }
       for (const columnTarget of targetsFor(column)) {
@@ -287,52 +286,74 @@ export async function reconcileEnglishDefaults(
       }
     }
 
-    const liveValue = (column: string, locale: string, key: string): string | undefined =>
-      stored.get(column)?.find((group) => group.locale === locale)?.values[key]
-
-    // 2, 3, 4, 5 — per declared key, in the order the doc comment sets out.
     for (const [column, keys] of declared) {
       const groups = stored.get(column) ?? []
       const locales = groups.map((group) => group.locale)
 
       for (const [key, declaration] of keys) {
         const site = storageSite(column, key)
+        const lastApplied = recorded[site]
 
-        // 2. Rename: the old key's words, from the archive the sweep just
-        // wrote, or from a value still stored where the old key is declared too.
+        // 2. Rename: the old key's words, from the archive the sweep just wrote.
+        //
+        // ⚠ **Once per declaration, and `applied` is what holds that.** Nothing
+        // prunes the swept record, so a rename left ungated would find words to
+        // carry on every boot for good: hundreds of statements for work already
+        // done, and the one write that replaces a value getting another chance,
+        // every restart, to overwrite an editor who has since typed the declared
+        // English by hand.
         const oldSite = declaration.renamedFrom ? storageOfDotted(declaration.renamedFrom) : null
+        if (declaration.renamedFrom !== undefined && oldSite === null) {
+          // A `renamedFrom` is a site's to write, and a path that names no
+          // storage silently carries nothing — which looks exactly like a key
+          // nobody translated.
+          payload.logger.error(
+            `${target.slug}: "${key}" declares renamedFrom "${declaration.renamedFrom}", which names no storage key. Its translations were not carried across.`,
+          )
+        }
         if (oldSite !== null) {
-          const archived = swept[storageSite(oldSite.column, oldSite.key)] ?? {}
-          for (const locale of locales) {
-            const value = archived[locale] ?? liveValue(oldSite.column, locale, oldSite.key)
-            if (typeof value !== 'string' || value.trim().length === 0) continue
-            for (const columnTarget of targetsFor(column)) {
-              await executor.execute(fillKey(columnTarget, locale, key, value))
-              statements += 1
-            }
-            // The declared name usually already holds the English default an
-            // earlier boot wrote, so filling only an absent value would carry
-            // every other locale across and leave English reading the default.
-            // That value is this function's own, so the rename replaces it.
-            //
-            // ⚠ **It must not record what it wrote.** `recorded` holds the
-            // declared default this function last applied, which is what step 5
-            // compares stored English against. Recording the carried words
-            // there instead would make step 5 see a record that differs from
-            // the declaration and "reword" the rename straight back — in this
-            // same pass, and again on every boot after it.
-            const lastApplied = recorded[site]
-            if (locale === 'en' && lastApplied !== undefined && lastApplied !== value) {
+          const from = storageSite(oldSite.column, oldSite.key)
+          if (applied[site] !== from) {
+            const archived = swept[from] ?? {}
+            for (const locale of locales) {
+              if (isStored(column, locale, key)) continue
+              const value = archived[locale] ?? liveValue(oldSite.column, locale, oldSite.key)
+              if (typeof value !== 'string' || value.trim().length === 0) continue
               for (const columnTarget of targetsFor(column)) {
-                await executor.execute(rewordKey(columnTarget, key, lastApplied, value))
+                await executor.execute(fillKey(columnTarget, locale, key, value))
                 statements += 1
               }
             }
+
+            // English usually already holds the default an earlier boot wrote,
+            // so filling only an absent value would carry every other locale
+            // across and leave English reading the default. That value is this
+            // function's own, so the rename replaces it — but it must not record
+            // what it wrote: `recorded` holds the declared default last applied,
+            // and the carried words there would make step 5 reword the rename
+            // straight back.
+            const english = archived.en ?? liveValue(oldSite.column, 'en', oldSite.key)
+            if (
+              typeof english === 'string' &&
+              english.trim().length > 0 &&
+              lastApplied !== undefined &&
+              lastApplied !== english &&
+              liveValue(column, 'en', key) === lastApplied
+            ) {
+              for (const columnTarget of targetsFor(column)) {
+                await executor.execute(rewordKey(columnTarget, key, lastApplied, english))
+                statements += 1
+              }
+            }
+
+            applied[site] = from
+            archiveChanged = true
           }
         }
 
         // 3. Restore: this key's own recorded words, from when it was swept.
         for (const [locale, value] of Object.entries(swept[site] ?? {})) {
+          if (isStored(column, locale, key)) continue
           for (const columnTarget of targetsFor(column)) {
             await executor.execute(fillKey(columnTarget, locale, key, value))
             statements += 1
@@ -343,22 +364,40 @@ export async function reconcileEnglishDefaults(
         const declaredEnglish = declaration.englishDefault
 
         // 5. Reword, before the addition: the addition cannot reach a key that
-        // is already stored, and this is the case where it is.
-        const lastWritten = recorded[site]
-        if (lastWritten !== undefined && lastWritten !== declaredEnglish) {
+        // is already stored, and this is the case where it is. Gated on the
+        // stored value this pass already read, so a declaration that has not
+        // moved costs no statement at all.
+        if (
+          lastApplied !== undefined &&
+          lastApplied !== declaredEnglish &&
+          liveValue(column, 'en', key) === lastApplied
+        ) {
           for (const columnTarget of targetsFor(column)) {
-            await executor.execute(rewordKey(columnTarget, key, lastWritten, declaredEnglish))
+            await executor.execute(rewordKey(columnTarget, key, lastApplied, declaredEnglish))
             statements += 1
           }
         }
-        if (lastWritten !== declaredEnglish) recorded = { ...recorded, [site]: declaredEnglish }
+        if (lastApplied !== declaredEnglish) {
+          recorded[site] = declaredEnglish
+          archiveChanged = true
+        }
       }
     }
 
-    // 4. Add every declared English the column still lacks, in one statement
-    // per table — the shape this function has always had.
-    for (const { column, values } of collectColumnDefaults(target.schema)) {
-      const json = JSON.stringify(values)
+    // 4. Add every declared English the column still lacks, in one statement per
+    // table — the shape this function has always had. The input comes from
+    // `declared` rather than a second walk of the schema, and a column English
+    // already holds in full costs no statement.
+    for (const [column, keys] of declared) {
+      const missing: Record<string, string> = {}
+      for (const [key, declaration] of keys) {
+        if (declaration.englishDefault === undefined) continue
+        if (isStored(column, 'en', key)) continue
+        missing[key] = declaration.englishDefault
+      }
+      if (Object.keys(missing).length === 0) continue
+
+      const json = JSON.stringify(missing)
       for (const columnTarget of targetsFor(column)) {
         await executor.execute(
           fillColumn(columnTarget.table, columnTarget.column, json, columnTarget.latestOnly),
@@ -367,8 +406,13 @@ export async function reconcileEnglishDefaults(
       }
     }
 
-    if (swept !== sweptBefore) await writeSweptValues(payload, target.slug, swept)
-    if (recorded !== recordedBefore) await writeReconciledDefaults(payload, target.slug, recorded)
+    if (archiveChanged) {
+      await Promise.all([
+        writeSweptValues(payload, target.slug, swept),
+        writeReconciledDefaults(payload, target.slug, recorded),
+        writeAppliedRenames(payload, target.slug, applied),
+      ])
+    }
   }
 
   return statements

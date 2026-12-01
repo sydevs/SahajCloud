@@ -16,7 +16,15 @@
  * producer byte for byte, so reformatting one — even re-indenting valid JSON —
  * is what the check reads as a hand edit.
  *
- * Usage: `pnpm sync:translation-schemas`
+ * ⚠ **It fetches, and nothing else — no `generate:types` chained on.** The
+ * check runs this command up to three times (it re-reads a source that may be
+ * cached) and then compares only the copies, so a Payload boot in here would be
+ * three boots the check has no use for, and any environmental reason one failed
+ * would red a required check as an infrastructure error. `contractSync`'s
+ * `generated` key is what names `src/payload-types.ts` as rebuilt from these
+ * copies; run `pnpm generate:types` after a sync and commit it beside them.
+ *
+ * Usage: `pnpm sync:translation-schemas && pnpm generate:types`
  */
 
 import { writeFile } from 'node:fs/promises'

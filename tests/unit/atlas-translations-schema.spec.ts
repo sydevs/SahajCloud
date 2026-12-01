@@ -20,6 +20,7 @@ import path from 'path'
 import { describe, expect, it } from 'vitest'
 
 import {
+  atlasSchemaClashes,
   atlasTranslationsSchema,
   composeTranslationsSchema,
 } from '@/globals/SahajAtlasTranslations/schema'
@@ -183,19 +184,35 @@ describe('atlas translations schema', () => {
     expect(subGroups).toContain('title')
   })
 
-  it('refuses a leaf two fragments both declare', () => {
-    const fragment = {
+  // Reported, not thrown: the composition runs at module load, where a throw
+  // takes the admin, the API, the CLI and `prodMigrations` down together. This
+  // lane is the gate instead — the `narrow` lane in CI excludes both synced
+  // copies, so a sync PR runs this spec.
+  it('reports a leaf two fragments both declare, keeping the first', () => {
+    const leaf = (defaultEnglish: string) => ({
       type: 'object' as const,
       properties: {
-        seo: { type: 'object' as const, properties: { title: { type: 'string' as const } } },
+        seo: {
+          type: 'object' as const,
+          properties: { title: { type: 'string' as const, default: defaultEnglish } },
+        },
       },
-    }
-    expect(() =>
-      composeTranslationsSchema([
-        { name: 'first', schema: fragment as never },
-        { name: 'second', schema: fragment as never },
-      ]),
-    ).toThrow(/seo\.title/)
+    })
+
+    const { clashes, schema: composedSchema } = composeTranslationsSchema([
+      { name: 'first', schema: leaf('Ours') as never },
+      { name: 'second', schema: leaf('Theirs') as never },
+    ])
+
+    expect(clashes).toEqual([{ key: 'seo.title', kept: 'first', dropped: 'second' }])
+    const seo = composedSchema.properties?.seo as { properties?: Record<string, Leaf> }
+    expect(seo.properties?.title?.default).toBe('Ours')
+  })
+
+  // The direction that matters on a sync commit: the two shipped fragments must
+  // not both declare anything, or one site's wording silently loses.
+  it('composes the shipped fragments with no clash', () => {
+    expect(atlasSchemaClashes).toEqual([])
   })
 
   it('names registration.questions exactly after EVENT_REGISTRATION_QUESTIONS, in order', () => {

@@ -253,7 +253,7 @@ describe('reconcileEnglishDefaults', () => {
       await reconcileEnglishDefaults(payload, [target(declared)])
       expect((await blocksGeneral('en')).minutes).toBe('Minutes')
 
-      // Now the site says the key was renamed from one carrying real words.
+      // The declaration now names an old key that carries real words.
       await payload.updateGlobal({
         slug: SLUG,
         locale: 'en',
@@ -337,6 +337,26 @@ describe('reconcileEnglishDefaults', () => {
   })
 
   describe('the whole pass', () => {
+    // ⚠ The count is the point, not a performance nicety. This pass runs on
+    // every boot, and each step reads the stored copy it already has in memory
+    // before issuing anything — so a declaration that has not moved costs the
+    // one SELECT per table and nothing else. Writing unconditionally instead
+    // was measured at ~190 statements a boot across the three globals, rising
+    // permanently with every rename ever declared, because nothing prunes the
+    // swept record.
+    it('costs one read per table when nothing has changed', async () => {
+      const declared = [
+        target({
+          hours: { type: 'string', default: 'Hours' },
+          chakras: { type: 'string', default: 'Chakras' },
+          minutes: { type: 'string', default: 'Minutes' },
+        }),
+      ]
+      await reconcileEnglishDefaults(payload, declared)
+
+      expect(await reconcileEnglishDefaults(payload, declared)).toBe(1)
+    })
+
     it('changes nothing on a second run', async () => {
       const declared = [
         target({

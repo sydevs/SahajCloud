@@ -131,9 +131,13 @@ own `translationsSchema.json`.
 > what this server reads: `emails` (`@/lib/translations/emailStrings`),
 > `event.title` (`@/lib/eventTitle/autoTitle`, `@/lib/eventQuality/titleTemplates`),
 > `seo` and `common.chrome.widget_label` (`src/endpoints/atlas/seo/`), and
-> `submit`. `schema.ts` composes the two and **throws on a leaf both declare**,
-> because two homes for one key are free to disagree about its English, its
-> length limit and whether it is plural.
+> `submit`. `schema.ts` composes the two, and a leaf both declare is a defect:
+> the two homes are then free to disagree about that key's English, its length
+> limit and whether it is plural. It is **reported, not thrown** — the
+> composition runs at module load, where a throw takes the admin, the API, the
+> CLI and `prodMigrations` down together. The first fragment wins, `onInit` logs
+> the clash, and `tests/unit/atlas-translations-schema.spec.ts` is the gate that
+> keeps one from merging.
 >
 > ⚠ **`submit` is ours only until SahajAtlasWeb declares it.** The widget reads
 > that tab, so it belongs upstream; it stays here because a tab neither fragment
@@ -402,9 +406,16 @@ write.
      stopped declaring it comes back with its translations when it returns.
   4. **Add** a declared default where nothing is stored, as before.
   5. **Reword**, replacing English that still holds the default a previous boot
-     wrote. It records what it writes, which is how it tells its own value from
-     one an editor typed — that is the whole safety property, and the reason a
-     rewording used to need a migration.
+     wrote. The record holds the **declared default last applied**, which is how
+     it tells its own value from one an editor typed — that is the whole safety
+     property, and the reason a rewording used to need a migration.
+
+  Steps 3 and 4 fill an absent key only, so neither can overwrite an editor.
+  Steps 2 and 5 do replace a value, and both are gated on it being exactly that
+  recorded default. ⚠ **A rename is one-shot**, recorded per key: nothing prunes
+  the swept record, so an ungated rename would find words to carry on every boot
+  for good — hundreds of statements for work already done, and its one replacing
+  write getting another chance, every restart, to overwrite an editor.
 
   ⚠ **One case still needs a migration ahead of the DDL: a rename whose old
   column is dropped by the same deploy.** The migrations run first and the

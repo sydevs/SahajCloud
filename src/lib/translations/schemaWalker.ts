@@ -71,7 +71,7 @@ export interface LeafLookup {
    */
   englishDefault?: string
   /**
-   * The dotted schema path this key was renamed from, where it declares one.
+   * The key this one replaces, as a dotted schema path, where it declares one.
    *
    * A plural key's family renames per category, so each expanded storage key
    * names the matching old category rather than the bare old key.
@@ -108,25 +108,32 @@ function stringLookups(
   expandPlurals: boolean,
 ): LeafLookup[] {
   if (prop.plural === true) {
-    const declared = pluralDefault(prop)
     // Unexpanded, the family collapses to the declared name, which names no
-    // single category and so carries no value.
-    const keys = expandPlurals ? pluralStorageKeys(key) : [key]
-    return keys.map((innerKey) => {
-      const category = expandPlurals ? innerKey.slice(key.length + 1) : ''
-      const englishDefault = declared?.[category as PluralCategory]
-      const renamedFrom =
-        prop.renamedFrom === undefined
-          ? undefined
-          : expandPlurals
-            ? `${prop.renamedFrom}_${category}`
-            : prop.renamedFrom
+    // single CLDR category — so it carries neither a value nor a renamed
+    // category, and the caller asking this way wants the one declared key.
+    if (!expandPlurals) {
+      return [
+        {
+          groupField,
+          fieldName,
+          innerKey: key,
+          ...(prop.renamedFrom !== undefined ? { renamedFrom: prop.renamedFrom } : {}),
+        },
+      ]
+    }
+
+    const declared = pluralDefault(prop)
+    return pluralStorageKeys(key).map((innerKey) => {
+      const category = innerKey.slice(key.length + 1) as PluralCategory
+      const englishDefault = declared?.[category]
       return {
         groupField,
         fieldName,
         innerKey,
         ...(typeof englishDefault === 'string' ? { englishDefault } : {}),
-        ...(renamedFrom !== undefined ? { renamedFrom } : {}),
+        ...(prop.renamedFrom !== undefined
+          ? { renamedFrom: `${prop.renamedFrom}_${category}` }
+          : {}),
       }
     })
   }

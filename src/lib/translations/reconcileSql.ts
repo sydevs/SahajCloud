@@ -6,9 +6,10 @@
  * the same four statements. Nothing outside `src/migrations/` may import that
  * folder (`src/AGENTS.md`): a migration is frozen when it merges, so its
  * helpers are frozen too, and a boot-time reader sharing them would be unable
- * to change either. The guards are what must stay identical, and
- * `tests/unit/translations-reconcile-sql.spec.ts` pins them against that
- * module's.
+ * to change either. What must stay identical is the guards below, and nothing
+ * checks that for you — `tests/int/translations-english-defaults.int.spec.ts`
+ * exercises these statements against a real database, and the ones over there
+ * have their own suites, but no spec compares the two sets.
  *
  * The guards, in one place because every statement here needs them:
  *
@@ -23,6 +24,8 @@
  */
 
 import { sql } from '@payloadcms/db-postgres/drizzle'
+
+import { isRecord } from '@/lib/utilities/isRecord'
 
 /** One statement's worth of Drizzle. */
 export interface Executor {
@@ -55,6 +58,9 @@ export interface StoredGroup {
   values: Record<string, string>
 }
 
+/** Every declared column's stored copy, by column and then by locale. */
+export type StoredColumns = Map<string, StoredGroup[]>
+
 /**
  * Every locale's stored copy of one leaf group, from the live table.
  *
@@ -66,24 +72,53 @@ export interface StoredGroup {
  * addition has to reach — filtering it out would leave it the only locale the
  * reconciliation never fills.
  */
-export async function readGroup(executor: Executor, target: ColumnTarget): Promise<StoredGroup[]> {
-  const col = sql.raw(`"${target.column}"`)
-  const stored = sql`coalesce(${col}, '{}'::jsonb)`
-  const result = (await executor.execute(sql`
-    SELECT "_locale" AS locale, ${stored} AS values
-      FROM ${sql.raw(target.table)}
-     WHERE jsonb_typeof(${stored}) = 'object'`)) as { rows?: unknown[] } | unknown[]
+export async function readColumns(
+  executor: Executor,
+  schema: string,
+  base: string,
+  columns: string[],
+): Promise<StoredColumns> {
+  const byColumn: StoredColumns = new Map(columns.map((column) => [column, []]))
+  if (columns.length === 0) return byColumn
 
-  const rows = Array.isArray(result) ? result : (result.rows ?? [])
-  return rows.flatMap((row) => {
-    const record = row as { locale?: unknown; values?: unknown }
-    if (typeof record.locale !== 'string') return []
-    const values =
-      typeof record.values === 'object' && record.values !== null && !Array.isArray(record.values)
-        ? (record.values as Record<string, string>)
-        : {}
-    return [{ locale: record.locale, values }]
-  })
+  // ⚠ **One statement per table, not per column.** Every leaf group of a global
+  // is a column on the same `_locales` table, so reading a column at a time cost
+  // one round trip each — 45 of them for the atlas global, on every boot, for an
+  // answer three statements give. A plain select list is safe at this width: the
+  // 100-argument cap `src/globals/AGENTS.md` records is `json_build_array()`'s,
+  // which is why a leaf group is one jsonb blob and not a column per key.
+  // ⚠ Each one needs its own alias. Postgres names an unaliased `coalesce()`
+  // output `coalesce`, so without these every column comes back under one key
+  // and the last wins — the sweep then sees no stored key at all.
+  const selected = columns.map((column) =>
+    sql.raw(`coalesce("${column}", '{}'::jsonb) AS "${column}"`),
+  )
+  const result = await executor.execute(sql`
+    SELECT "_locale" AS locale, ${sql.join(selected, sql.raw(', '))}
+      FROM ${sql.raw(`${schema}."${base}_locales"`)}`)
+
+  for (const row of rowsOf(result)) {
+    const record = row as Record<string, unknown>
+    if (typeof record.locale !== 'string') continue
+    // Drizzle keys each value by the column's own name, which `coalesce` keeps.
+    for (const column of columns) {
+      byColumn.get(column)?.push({ locale: record.locale, values: asStringRecord(record[column]) })
+    }
+  }
+
+  return byColumn
+}
+
+/** The rows of a driver result, whichever shape it came back in. */
+export function rowsOf(result: unknown): unknown[] {
+  if (Array.isArray(result)) return result
+  return (result as { rows?: unknown[] }).rows ?? []
+}
+
+// `isRecord` admits an array, so the array test stays: a jsonb array here would
+// otherwise read as a group whose keys are its indices.
+function asStringRecord(value: unknown): Record<string, string> {
+  return isRecord(value) && !Array.isArray(value) ? (value as Record<string, string>) : {}
 }
 
 /**
@@ -104,11 +139,17 @@ export function dropKey(target: ColumnTarget, key: string) {
 }
 
 /**
- * Writes one locale's value for one key, where the key is absent or blank.
+ * Writes one locale's value for one key, where the key is **absent**.
  *
- * `stored || incoming` — the right operand wins, so this is the statement that
- * replaces a value, and the `WHERE` is what keeps it off a value somebody
- * chose. A restore, a rename and an addition all want that shape.
+ * `stored || incoming` — the right operand wins, so this is a statement that
+ * could replace a value, and the `WHERE` is what keeps it off one somebody
+ * chose. A restore and a rename both want that shape.
+ *
+ * ⚠ **Absent, never blank.** `coalesce(… ->> key, '') = ''` would read an
+ * emptied value as a gap, and this pass runs on every boot — so an operator who
+ * deliberately cleared a key would have it refilled, again at every restart.
+ * `? key` tests for the key itself, which is the invariant this module's header
+ * states and `fillColumn`'s `?&` already honoured.
  */
 export function fillKey(target: ColumnTarget, locale: string, key: string, value: string) {
   const col = sql.raw(`"${target.column}"`)
@@ -118,7 +159,7 @@ export function fillKey(target: ColumnTarget, locale: string, key: string, value
        SET ${col} = ${stored} || jsonb_build_object(${key}::text, ${value}::text)
      WHERE "_locale" = ${locale}
        AND jsonb_typeof(${stored}) = 'object'
-       AND coalesce(${stored} ->> ${key}::text, '') = ''
+       AND NOT ${stored} ? ${key}::text
        ${target.latestOnly}`
 }
 
