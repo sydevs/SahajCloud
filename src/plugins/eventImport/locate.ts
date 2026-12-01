@@ -25,7 +25,7 @@ import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
 export type Geocode = (args: GeocodeLocationArgs) => Promise<GeocodeOutcome>
 
-export type LocateResult = { ok: true; location: GeocodedLocation } | { ok: false; error: string }
+type LocateResult = { ok: true; location: GeocodedLocation } | { ok: false; error: string }
 
 /** `Query too long - 21/20 tokens`, which v6 answers a long address with as a 422. */
 const TOO_LONG_RE = /too long\D+(\d+)\s*\/\s*(\d+)/i
@@ -70,11 +70,12 @@ export async function locateRow(
     return settle(town, `the city "${city}" could not be found — check the city and country`)
   }
   const townId = town.location.placeId
+  const inTown = (candidate: GeocodedLocation) => Boolean(townId) && candidate.placeId === townId
 
   // With no postcode to compare, the town decides. A doubtful address in the
   // right town is kept, and `addressFeatureMapboxId` stores it as approximate.
   if (!fallback) {
-    if (townId && answer.placeId === townId) return { ok: true, location: answer }
+    if (inTown(answer)) return { ok: true, location: answer }
     return {
       ok: false,
       error: `Mapbox found this address only in ${answer.placeName ?? 'another town'}, not ${city} (${supplied(['address', answer])}) — check the address, or add the postcode`,
@@ -87,9 +88,7 @@ export async function locateRow(
       `the address could not be found in ${city}, and neither could postcode ${postcode} (${supplied(['address', answer])}) — check the address, city and postcode`,
     )
   }
-  if (townId && fallback.location.placeId === townId) {
-    return { ok: true, location: fallback.location }
-  }
+  if (inTown(fallback.location)) return { ok: true, location: fallback.location }
   return {
     ok: false,
     error: `postcode ${postcode} is in ${fallback.location.placeName ?? 'another town'}, not ${city} (${supplied(['address', answer], ['postcode', fallback.location])}) — check the city and postcode`,
@@ -105,7 +104,9 @@ export async function locateRow(
  */
 export function vouches(answer: GeocodedLocation, postcode: string | undefined): boolean {
   if (answer.matchCode) return !isDoubtfulAddress(answer.matchCode)
-  return Boolean(postcode) && samePostcode(answer.postcode, postcode!)
+  if (!postcode || answer.postcode === null) return false
+  const bare = (code: string) => code.replace(/[\s-]/g, '').toUpperCase()
+  return bare(answer.postcode) === bare(postcode)
 }
 
 /** A lookup's outcome as the row reads it, throwing for the two that are not about the row. */
@@ -146,9 +147,4 @@ function supplied(...answers: [string, GeocodedLocation][]): string {
     return `${lookup} "${line.length > 90 ? `${line.slice(0, 87)}…` : line}"`
   })
   return `Mapbox gave ${quoted.join(', ')}`
-}
-
-function samePostcode(answer: null | string, row: string): boolean {
-  const bare = (code: string) => code.replace(/[\s-]/g, '').toUpperCase()
-  return answer !== null && bare(answer) === bare(row)
 }
