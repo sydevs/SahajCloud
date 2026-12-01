@@ -25,8 +25,8 @@
 
 import type { TranslationsSchema } from '@/fields/translationsField'
 
-import widgetSchema from './widget.schema.json' with { type: 'json' }
 import ownSchema from './translationsSchema.json' with { type: 'json' }
+import widgetSchema from './widget.schema.json' with { type: 'json' }
 
 /** One declared fragment, named for the error message a clash raises. */
 export interface SchemaFragment {
@@ -48,7 +48,13 @@ function isObject(node: Node): boolean {
  * value. Only a **leaf** declared twice is a clash: a shared object node is
  * how the `event` tab is assembled at all.
  */
-function mergeNode(base: Node, incoming: Node, path: string[], owners: Map<string, string>, name: string): Node {
+function mergeNode(
+  base: Node,
+  incoming: Node,
+  path: string[],
+  owners: Map<string, string>,
+  name: string,
+): Node {
   const merged: Node = { ...base, properties: { ...(base.properties ?? {}) } }
 
   for (const [key, node] of Object.entries(incoming.properties ?? {})) {

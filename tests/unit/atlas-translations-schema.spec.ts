@@ -19,7 +19,12 @@ import path from 'path'
 
 import { describe, expect, it } from 'vitest'
 
-import { atlasTranslationsSchema } from '@/globals/SahajAtlasTranslations/schema'
+import {
+  atlasTranslationsSchema,
+  composeTranslationsSchema,
+} from '@/globals/SahajAtlasTranslations/schema'
+import ownSchema from '@/globals/SahajAtlasTranslations/translationsSchema.json' with { type: 'json' }
+import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { EVENT_TITLE_SLOTS } from '@/lib/eventTitle/compose'
 import { EVENT_REGISTRATION_QUESTIONS } from '@/lib/registrations/questions'
 import { EMAIL_STRING_DEFAULTS, EMAILS_GROUP_DEFAULTS } from '@/lib/translations/emailStrings'
@@ -30,12 +35,13 @@ import { schemaShape } from '../utils/translationsSchemaShape'
 const SEED_LOCALES = ['cs', 'de', 'en', 'es', 'fr', 'hu', 'nl', 'pt-BR', 'ru', 'uk'] as const
 
 type Leaf = {
+  renamedFrom?: string
   type: 'string' | 'richText'
   maxLength?: number
   strict?: boolean
   plural?: boolean
   description?: string
-  default?: string
+  default?: string | Record<string, string>
 }
 type Node = {
   type: 'object'
@@ -90,14 +96,35 @@ function leaf(dotted: string): Leaf {
 }
 
 /**
- * Every key whose English the schema declares itself, as its dotted path.
+ * The English the schema declares itself, by **storage** key.
  *
- * Unexpanded: a plural key's English is a CLDR family rather than a value, so
- * `collectLeafLookups` refuses a `default` beside `plural` and none can appear
- * here.
+ * Expanded, like `storageKeys()`: a plural key declares one value per CLDR
+ * form, and each is the English for its own stored key. Keying this by the
+ * declared name instead would leave every plural form looking unseeded, which
+ * is the direction that reads as a missing translation rather than as a
+ * mismatched set.
  */
+function declaredEnglish(): Map<string, string> {
+  const out = new Map<string, string>()
+
+  for (const key of declaredKeys()) {
+    const prop = leaf(key)
+    if (prop.plural === true) {
+      const forms = typeof prop.default === 'object' && prop.default !== null ? prop.default : {}
+      for (const [form, value] of Object.entries(forms)) {
+        if (typeof value === 'string') out.set(`${key}_${form}`, value)
+      }
+    } else if (typeof prop.default === 'string') {
+      out.set(key, prop.default)
+    }
+  }
+
+  return out
+}
+
+/** Every storage key whose English the schema declares itself. */
 function defaultedKeys(): Set<string> {
-  return new Set(declaredKeys().filter((key) => leaf(key).default !== undefined))
+  return new Set(declaredEnglish().keys())
 }
 
 type SeedFile = Record<string, unknown>
@@ -129,23 +156,46 @@ function collapsePlurals(keys: Iterable<string>): Set<string> {
 }
 
 describe('atlas translations schema', () => {
-  // The widget views, plus the two groups no widget view reads: `seo` is the
-  // atlas landing page's `<head>` copy (#739), `emails` is registrant mail.
-  it('has the view tabs, then seo and emails, in order', () => {
+  // The widget's own tabs come first, in the order SahajAtlasWeb declares
+  // them, then the groups this server reads. Neither list is pinned here: the
+  // widget's is the site's to change, and a literal would red this lane on a
+  // sync commit rather than on a change to the composition. What is ours is
+  // that the two fragments appear in that order and that nothing is lost
+  // between them.
+  it('reads the widget tabs in the site’s order, then our own', () => {
     expect(Object.keys(schema.properties ?? {})).toEqual([
-      'common',
-      'countries',
-      'search',
-      'filters',
-      'online',
-      'event',
-      'calendar',
-      'registration',
-      'submit',
-      'share',
-      'seo',
-      'emails',
+      ...Object.keys(widgetSchema.properties),
+      ...Object.keys(ownSchema.properties).filter((tab) => !(tab in widgetSchema.properties)),
     ])
+  })
+
+  // `event` is the one tab both fragments declare — the widget's three
+  // sub-groups and our `title` — so it is the case that proves composition
+  // merges rather than overwrites.
+  it('merges the event tab from both fragments', () => {
+    const subGroups = Object.keys(group('event').properties ?? {})
+    expect(subGroups).toEqual(
+      expect.arrayContaining([
+        ...Object.keys(widgetSchema.properties.event.properties),
+        ...Object.keys(ownSchema.properties.event.properties),
+      ]),
+    )
+    expect(subGroups).toContain('title')
+  })
+
+  it('refuses a leaf two fragments both declare', () => {
+    const fragment = {
+      type: 'object' as const,
+      properties: {
+        seo: { type: 'object' as const, properties: { title: { type: 'string' as const } } },
+      },
+    }
+    expect(() =>
+      composeTranslationsSchema([
+        { name: 'first', schema: fragment as never },
+        { name: 'second', schema: fragment as never },
+      ]),
+    ).toThrow(/seo\.title/)
   })
 
   it('names registration.questions exactly after EVENT_REGISTRATION_QUESTIONS, in order', () => {
@@ -250,11 +300,17 @@ describe('atlas translations seeds', () => {
    * A plural key is left out of the schema half: `collectLeafLookups` ignores a
    * `default` beside one, since its English is a CLDR family rather than a value.
    */
+  /**
+   * English for every key, from both of its homes.
+   *
+   * A plural key declares one value per CLDR form, and each is the English for
+   * its own storage key — so the declaration expands here exactly as the field
+   * builder expands it. Reading only the corpus file would miss every key whose
+   * English moved into the schema, silently, since the lookup merely misses.
+   */
   const englishValues = (): Map<string, string> =>
     new Map<string, string>([
-      ...[...defaultedKeys()]
-        .filter((key) => leaf(key).plural !== true)
-        .map((key) => [key, leaf(key).default as string] as [string, string]),
+      ...declaredEnglish(),
       ...(seedEntries(readSeed('en')) as Array<[string, string]>),
     ])
 
@@ -303,7 +359,10 @@ describe('atlas translations seeds', () => {
         !/_(few|many)$/.test(key),
     )
     expect(missing).toEqual([])
-    expect(seeded.size).toBeGreaterThan(150)
+    // English now has two homes, so the floor that keeps this case from
+    // passing over nothing spans both: most of the widget's keys declare their
+    // own default and are deliberately absent from the corpus file.
+    expect(englishValues().size).toBeGreaterThan(150)
   })
 
   // One home per key. A `default` in `translationsSchema.json` is what reaches
@@ -368,32 +427,22 @@ describe('atlas translations seeds', () => {
     // locale shares it. `Online` is the same word in seven of these languages.
     // `%{title} in %{place}` is a plain pattern that German and Dutch both write
     // the same way.
-    cs: ['event.display.online', 'filters.dates.pill_range', 'filters.format.online'],
-    de: [
-      'event.display.online',
-      'event.display.title_in_place',
-      'filters.dates.pill_range',
-      'filters.format.label',
-      'filters.format.online',
-      'registration.form.okay',
-    ],
+    cs: ['filters.dates.pill_range'],
+    de: ['filters.dates.pill_range'],
     es: ['filters.dates.pill_range'],
-    fr: ['filters.dates.label', 'filters.dates.pill_range', 'filters.format.label'],
-    hu: ['event.display.online', 'filters.dates.pill_range', 'filters.format.online'],
+    fr: ['filters.dates.label', 'filters.dates.pill_range'],
+    hu: ['filters.dates.pill_range'],
     nl: [
       'calendar.view_week',
       'event.actions.contact',
       'event.actions.website',
-      'event.display.online',
-      'event.display.title_in_place',
       'filters.chrome.title',
       'filters.dates.pill_range',
-      'filters.format.online',
       // ⚠ NOT a loanword. Dutch for this button is `Aanmelden`, and this is
       // #782's own defect in another file. Pinned so it is named, not hidden.
       'registration.form.submit',
     ],
-    'pt-BR': ['filters.dates.pill_range', 'filters.format.online'],
+    'pt-BR': ['filters.dates.pill_range'],
     ru: ['filters.dates.pill_range'],
     uk: ['filters.dates.pill_range'],
   }

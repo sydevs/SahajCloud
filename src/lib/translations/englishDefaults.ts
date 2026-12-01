@@ -43,12 +43,7 @@ import {
   writeReconciledDefaults,
   writeSweptValues,
 } from './schemaArchive'
-import {
-  collectLeafLookups,
-  isObjectNode,
-  type LeafLookup,
-  type SchemaNode,
-} from './schemaWalker'
+import { collectLeafLookups, isObjectNode, type LeafLookup, type SchemaNode } from './schemaWalker'
 
 export type DefaultsSchema = { properties?: Record<string, SchemaNode> }
 
@@ -173,9 +168,7 @@ interface DeclaredKey {
 }
 
 /** Every declared storage key of one schema, by column. */
-export function collectDeclaredKeys(
-  schema: DefaultsSchema,
-): Map<string, Map<string, DeclaredKey>> {
+export function collectDeclaredKeys(schema: DefaultsSchema): Map<string, Map<string, DeclaredKey>> {
   const byColumn = new Map<string, Map<string, DeclaredKey>>()
 
   for (const [tabSlug, node] of Object.entries(schema.properties ?? {})) {
@@ -302,9 +295,7 @@ export async function reconcileEnglishDefaults(
 
         // 2. Rename: the old key's words, from the archive the sweep just
         // wrote, or from a value still stored where the old key is declared too.
-        const oldSite = declaration.renamedFrom
-          ? storageOfDotted(declaration.renamedFrom)
-          : null
+        const oldSite = declaration.renamedFrom ? storageOfDotted(declaration.renamedFrom) : null
         if (oldSite !== null) {
           const archived = swept[storageSite(oldSite.column, oldSite.key)] ?? {}
           for (const locale of locales) {

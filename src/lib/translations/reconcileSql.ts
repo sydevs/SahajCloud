@@ -66,10 +66,7 @@ export interface StoredGroup {
  * addition has to reach — filtering it out would leave it the only locale the
  * reconciliation never fills.
  */
-export async function readGroup(
-  executor: Executor,
-  target: ColumnTarget,
-): Promise<StoredGroup[]> {
+export async function readGroup(executor: Executor, target: ColumnTarget): Promise<StoredGroup[]> {
   const col = sql.raw(`"${target.column}"`)
   const stored = sql`coalesce(${col}, '{}'::jsonb)`
   const result = (await executor.execute(sql`
@@ -106,12 +103,7 @@ export function dropKeys(target: ColumnTarget, keys: string[]) {
  * replaces a value, and the `WHERE` is what keeps it off a value somebody
  * chose. A restore, a rename and an addition all want that shape.
  */
-export function fillKey(
-  target: ColumnTarget,
-  locale: string,
-  key: string,
-  value: string,
-) {
+export function fillKey(target: ColumnTarget, locale: string, key: string, value: string) {
   const col = sql.raw(`"${target.column}"`)
   const stored = sql`coalesce(${col}, '{}'::jsonb)`
   return sql`
@@ -131,12 +123,7 @@ export function fillKey(
  * against `expected` is the whole safety property — a value that differs is
  * somebody's own wording and is left alone.
  */
-export function rewordKey(
-  target: ColumnTarget,
-  key: string,
-  expected: string,
-  value: string,
-) {
+export function rewordKey(target: ColumnTarget, key: string, expected: string, value: string) {
   const col = sql.raw(`"${target.column}"`)
   const stored = sql`coalesce(${col}, '{}'::jsonb)`
   return sql`

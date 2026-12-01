@@ -12,7 +12,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import atlasSchema from '@/globals/SahajAtlasTranslations/translationsSchema.json' with { type: 'json' }
+import { atlasTranslationsSchema as atlasSchema } from '@/globals/SahajAtlasTranslations/schema'
 import appSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
 import webSchema from '@/globals/WeMeditateWebTranslations/translationsSchema.json' with { type: 'json' }
 

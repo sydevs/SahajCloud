@@ -58,7 +58,10 @@ export function readSweptValues(payload: Payload, slug: string): Promise<SweptVa
   return readDocument<SweptValues>(payload, `${SWEPT_PREFIX}${slug}`)
 }
 
-export function readReconciledDefaults(payload: Payload, slug: string): Promise<ReconciledDefaults> {
+export function readReconciledDefaults(
+  payload: Payload,
+  slug: string,
+): Promise<ReconciledDefaults> {
   return readDocument<ReconciledDefaults>(payload, `${DEFAULTS_PREFIX}${slug}`)
 }
 
