@@ -399,6 +399,32 @@ describe('atlasSeo endpoint', () => {
       expect(updated.webPath).toBe('/france/sandbox-city/universit\u00e4t-trier')
       expect((await callSeo({ route: updated.webPath! })).body.id).toBe(region.trier)
     })
+
+    // The compose runs at `beforeValidate`, ahead of the slug's own uniqueness
+    // `validate`, so a decomposed paste of a slug already taken is refused with
+    // the 400 that check exists to give rather than the UNIQUE index's 500.
+    it('refuses a decomposed slug that composes onto one already taken, as a 400', async () => {
+      const neighbour = await createRegion({
+        name: 'Trier Nachbar',
+        slug: 'trier-nachbar',
+        level: 'venue',
+        parent: region.sandbox,
+      })
+
+      await expect(
+        payload.update({
+          collection: 'regions',
+          id: neighbour,
+          overrideAccess: true,
+          data: { slug: 'universita\u0308t-trier' } as never,
+        }),
+      ).rejects.toMatchObject({
+        status: 400,
+        data: { errors: [{ path: 'slug', message: expect.stringContaining('already in use') }] },
+      })
+
+      expect((await readRegion(neighbour)).slug).toBe('trier-nachbar')
+    })
   })
 
   describe('event routes', () => {
