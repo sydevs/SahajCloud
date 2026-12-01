@@ -399,7 +399,12 @@ write.
   therefore arrives as a sync commit with no migration beside it:
 
   1. **Sweep** a stored key the schema no longer declares, recording its words
-     in `payload.kv` first (`@/lib/translations/schemaArchive`).
+     in `payload.kv` first (`@/lib/translations/schemaArchive`). It walks the
+     `_locales` table's own jsonb columns, not the schema's, so a whole leaf
+     group a site stopped declaring is recorded and emptied too — that column
+     outlives its declaration, because a sync commit carries no DDL. ⚠ A
+     richText field is a jsonb column as well, so an **undeclared** column is
+     swept only where every stored value is a string.
   2. **Rename**, where a leaf declares `renamedFrom: "<old.dotted.key>"` — it
      takes the old key's words in every locale, from that record.
   3. **Restore** a declared key the record holds, so a key swept when a site
@@ -418,11 +423,13 @@ write.
   write getting another chance, every restart, to overwrite an editor.
 
   ⚠ **One case still needs a migration ahead of the DDL: a rename whose old
-  column is dropped by the same deploy.** The migrations run first and the
-  reconciliation in `onInit`, so the column the rename would read is already
-  gone. `archiveGroupKeys` (`@/lib/migrations/translationArchive`) records the
-  words while the column exists;
-  `20261201_010000_atlas_archive_report_errors` is the worked example.
+  column is dropped by the same deploy.** Migrations run before `onInit`, so the
+  column the sweep would read is already gone — and locally `push: !isProduction`
+  drops it before `onInit` too, whatever the migration chain says. Split the two
+  across deploys and step 1 covers it; land them together and
+  `archiveGroupKeys` (`@/lib/migrations/translationArchive`) has to record the
+  words while the column exists. `20261201_010000_atlas_archive_report_errors`
+  is the worked example.
 
 - **Only standard JSON Schema keywords may appear.** Payload runs Ajv 8 in
   strict mode, where an unknown keyword throws at _validate_ time, not at

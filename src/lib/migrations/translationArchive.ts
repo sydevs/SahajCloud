@@ -2,12 +2,13 @@
  * Puts a leaf group's stored words into the archive the boot reconciliation
  * restores from.
  *
- * This exists for one case the reconciliation cannot reach on its own: a rename
- * whose **old column is dropped by the same deploy**. The DDL runs first, then
- * `reconcileEnglishDefaults` in `onInit` — so by the time the rename looks for
- * the old key, the column holding it is gone, and every locale's translation
- * with it. Recording the words while the column still exists hands them to the
- * rename after the drop.
+ * This exists for the one case the reconciliation cannot reach on its own: a
+ * rename whose **old column is dropped by the same deploy**. The boot's sweep
+ * reads the table's real columns, so a group retired by a sync commit is
+ * recorded without any help from here — but migrations run before `onInit`, and
+ * locally `push: !isProduction` syncs the schema before it too, so a column the
+ * same deploy drops is gone either way. Recording the words while it still
+ * exists hands them to the rename after the drop.
  *
  * ⚠ **The key and the shape are `@/lib/translations/schemaArchive`'s**, which
  * reads what this writes — one document per global, of which only the `swept`
