@@ -3,7 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "en",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/en/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
+    "schema_version": "post-#1323 (12 tabs, 42 leaf groups, grouped by widget view)",
     "excluded": "emails is omitted on purpose — it holds live production data and is never overwritten by a seed. event.auto_title (the auto-title templates) is owned by the widget schema, not seeded. A key whose English is declared as a schema default is omitted too: translationsSchema.json is its one home, and the importer merges it in.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
