@@ -484,13 +484,15 @@ boot, after the migrations. Writing any of those by hand is the convention #1218
 and #1317 retired between them — three near-identical copies in 48 hours
 started it. `src/globals/AGENTS.md` owns the five steps and their guards.
 
-**One exception, and it is about ordering, not about keys:** a `renamedFrom`
-whose old column the same deploy **drops**. The migrations run first, so the
-column the rename would read is gone before `onInit`. A data-only migration
-records the words ahead of the DDL, through `archiveGroupKeys`
-(`@/lib/migrations/translationArchive`);
-`20261201_010000_atlas_archive_report_errors` is the worked example. It carries
-no DDL, so none of the above applies to it.
+⚠ **One ordering trap, and the answer is a deploy boundary rather than a
+migration:** a `renamedFrom` whose old column the same deploy **drops**. The
+migrations run first, so the column the rename would read is gone before
+`onInit` — and locally `push: !isProduction` drops it before `onInit` too,
+whatever the chain says. So **never drop a retired group's column in the deploy
+that retires it.** Leave the column, let that boot's sweep record and empty it
+(it reads `information_schema`, not the schema file, so an undeclared column is
+still swept), and drop it in a later deploy. The snapshot keeps the column until
+that deploy, which is what makes `db:migrations:create` emit the drop then.
 
 ⚠ **A new leaf _group_ is still DDL**: it is one jsonb column on both
 `<global>_locales` tables, which `push` adds locally and only a generated

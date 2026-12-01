@@ -29,7 +29,6 @@ import * as migration_20261127_220000_atlas_filter_counts from './20261127_22000
 import * as migration_20261127_230000_atlas_clear_filters from './20261127_230000_atlas_clear_filters';
 import * as migration_20261128_000000_atlas_times_note from './20261128_000000_atlas_times_note';
 import * as migration_20261128_010000_atlas_filter_more_area from './20261128_010000_atlas_filter_more_area';
-import * as migration_20261201_010000_atlas_archive_report_errors from './20261201_010000_atlas_archive_report_errors';
 import * as migration_20261201_012019_atlas_sync_widget_schema from './20261201_012019_atlas_sync_widget_schema';
 
 export const migrations = [
@@ -187,11 +186,6 @@ export const migrations = [
     up: migration_20261128_010000_atlas_filter_more_area.up,
     down: migration_20261128_010000_atlas_filter_more_area.down,
     name: '20261128_010000_atlas_filter_more_area',
-  },
-  {
-    up: migration_20261201_010000_atlas_archive_report_errors.up,
-    down: migration_20261201_010000_atlas_archive_report_errors.down,
-    name: '20261201_010000_atlas_archive_report_errors',
   },
   {
     up: migration_20261201_012019_atlas_sync_widget_schema.up,

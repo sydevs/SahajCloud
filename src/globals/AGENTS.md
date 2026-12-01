@@ -422,14 +422,15 @@ write.
   for good — hundreds of statements for work already done, and its one replacing
   write getting another chance, every restart, to overwrite an editor.
 
-  ⚠ **One case still needs a migration ahead of the DDL: a rename whose old
-  column is dropped by the same deploy.** Migrations run before `onInit`, so the
-  column the sweep would read is already gone — and locally `push: !isProduction`
-  drops it before `onInit` too, whatever the migration chain says. Split the two
-  across deploys and step 1 covers it; land them together and
-  `archiveGroupKeys` (`@/lib/migrations/translationArchive`) has to record the
-  words while the column exists. `20261201_010000_atlas_archive_report_errors`
-  is the worked example.
+  ⚠ **A retired group's column is dropped a deploy later than the keys, never in
+  the same one.** Migrations run before `onInit`, so a column this deploy drops
+  is gone before the sweep could read it — and locally `push: !isProduction`
+  drops it before `onInit` too, whatever the migration chain says. Leaving it one
+  deploy costs an unread column and lets step 1 do the whole job: it walks
+  `information_schema`, so a column no schema declares is still swept, and a
+  `renamedFrom` in the same boot then finds the words. A drop landing with the
+  retirement would instead need the words copied out by hand first, ahead of the
+  DDL.
 
 - **Only standard JSON Schema keywords may appear.** Payload runs Ajv 8 in
   strict mode, where an unknown keyword throws at _validate_ time, not at

@@ -22954,6 +22954,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "common_report_errors": {
+          "name": "common_report_errors",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "common_map": {
           "name": "common_map",
           "type": "jsonb",
@@ -23472,6 +23478,12 @@
         },
         "version_common_report": {
           "name": "version_common_report",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_common_report_errors": {
+          "name": "version_common_report_errors",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
