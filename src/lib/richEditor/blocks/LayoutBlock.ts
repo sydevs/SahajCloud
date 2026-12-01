@@ -132,7 +132,6 @@ export const LayoutBlock: Block = {
       fields: [
         mediaField({
           name: 'image',
-          orientation: 'landscape',
           admin: {
             condition: (_, _siblingData, { blockData }) =>
               !['textList', 'tabs'].includes((blockData as { style?: string })?.style ?? ''),
