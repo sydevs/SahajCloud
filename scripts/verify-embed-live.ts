@@ -25,8 +25,14 @@
  */
 import dotenv from 'dotenv'
 
-/** The marker contract from sydevs/SahajAtlasWeb `src/lib/readiness.ts`. */
-const MARKER = { v: 2, routing: 'query', topLevel: true, urlWritable: true }
+/**
+ * The marker contract from sydevs/SahajAtlasWeb `src/lib/readiness.ts`.
+ *
+ * `tooSmall: null` is an element the widget measured and found room in. The key has to be here:
+ * a mount verification waits for it, so a probe page without one proves the timeout rather than
+ * the success path.
+ */
+const MARKER = { v: 3, routing: 'query', topLevel: true, urlWritable: true, tooSmall: null }
 
 /**
  * A `data:` page that writes the marker from JS after load, the same
@@ -54,7 +60,7 @@ async function main(): Promise<void> {
   // Imported after dotenv: these modules read `serverEnv`, which validates on access.
   const { verifyEmbed, resultFromRender } = await import('../src/lib/embedVerification/verifyEmbed')
   const { renderPage } = await import('../src/lib/embedVerification/browserRendering')
-  const { READY_ATTR } = await import('../src/lib/embedVerification/readinessMarker')
+  const { READY_FIT_SELECTOR } = await import('../src/lib/embedVerification/readinessMarker')
 
   /**
    * The success case goes one level below `verifyEmbed`, on purpose.
@@ -67,7 +73,7 @@ async function main(): Promise<void> {
    * bypassed, and that guard has its own unit test.
    */
   const verifyProbePage = async (url: string) =>
-    resultFromRender(url, await renderPage(url, `[${READY_ATTR}]`))
+    resultFromRender(url, await renderPage(url, READY_FIT_SELECTOR))
 
   const args = process.argv.slice(2)
   const selfTest = args.includes('--self-test')
@@ -105,8 +111,9 @@ async function main(): Promise<void> {
 
     console.log(`${ok ? '✓' : '✗'} ${testCase.label}  →  ${outcome}  (${elapsed})`)
     if (result.status === 'verified') {
-      const { domain, mount, widgetVersion } = result.embed
-      console.log(`    domain=${domain} mount=${mount} v=${widgetVersion}`)
+      const { domain, mount, widgetVersion, tooSmall } = result.embed
+      const fit = tooSmall ? ` tooSmall=${tooSmall.width}x${tooSmall.height}` : ''
+      console.log(`    domain=${domain} mount=${mount} v=${widgetVersion}${fit}`)
     } else if (result.detail) {
       console.log(`    ${result.detail}`)
     }

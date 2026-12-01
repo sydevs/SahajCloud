@@ -19,6 +19,19 @@ import { ROUTING_MODES } from '@/lib/clients/canonical'
 /** The attribute the widget writes. Changing it is a cross-repo break. */
 export const READY_ATTR = 'data-sahaj-atlas-ready'
 
+/**
+ * What a mount verification waits for: the marker carrying its `tooSmall` key.
+ *
+ * ⚠ **The key, not the attribute.** The widget attests the mount before its lazy inline view has
+ * measured the element's box, so a render that waited on the attribute alone would usually sample
+ * the page before the box is known — and an absent `tooSmall` would then be read as an embed that
+ * fits. A widget older than contract v3 never writes the key, so it times out as `marker-absent`.
+ *
+ * The routing probe keeps waiting on the attribute: it asks only whether the host serves the
+ * widget under the mount's subtree, and the element's size says nothing about that.
+ */
+export const READY_FIT_SELECTOR = `html[${READY_ATTR}*='"tooSmall"']`
+
 /** What the marker attests. Mirrors `ReadinessMarker` in SahajAtlasWeb. */
 export interface ReadinessMarker {
   /** Contract version of this JSON's shape — stored as `widgetVersion`. */
@@ -26,6 +39,31 @@ export interface ReadinessMarker {
   routing: RoutingMode
   topLevel: boolean
   urlWritable: boolean
+  /**
+   * The element's box, in whole pixels, while it is too small for the inline atlas to browse in;
+   * `null` while it fits, and **absent** until the widget has measured it.
+   *
+   * Three answers rather than two, which is what {@link READY_FIT_SELECTOR} exists for: a
+   * measurement that has not happened is not an embed that fits.
+   */
+  tooSmall?: { width: number; height: number } | null
+}
+
+/**
+ * The marker's `tooSmall`, keeping only a box whose sides are finite numbers.
+ *
+ * Anything else reads as `undefined` — unmeasured — including a half-written box. A malformed
+ * field is no evidence about the element's size, and the whole marker stays usable: the mount
+ * either booted or it did not, which is what the other three fields answer.
+ */
+function parseTooSmall(value: unknown): ReadinessMarker['tooSmall'] | undefined {
+  if (value === null) return null
+  if (typeof value !== 'object') return undefined
+
+  const { width, height } = value as Record<string, unknown>
+  if (typeof width !== 'number' || !Number.isFinite(width)) return undefined
+  if (typeof height !== 'number' || !Number.isFinite(height)) return undefined
+  return { width, height }
 }
 
 /**
@@ -104,10 +142,14 @@ export function parseReadinessMarker(html: string): ReadinessMarker | null {
     return null
   }
 
+  const tooSmall = parseTooSmall(marker.tooSmall)
+
   return {
     v: typeof marker.v === 'number' ? marker.v : 0,
     routing: routing as RoutingMode,
     topLevel: marker.topLevel === true,
     urlWritable: marker.urlWritable === true,
+    // Spread, so an unmeasured box leaves the key off rather than carrying `undefined` into it.
+    ...(tooSmall !== undefined && { tooSmall }),
   }
 }
