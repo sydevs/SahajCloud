@@ -39,9 +39,9 @@ import {
   buildInstallModel,
   buildMilestones,
   checkOutcome,
+  installBanners,
   installSettled,
   sectionConfirmed,
-  stageBanner,
   type StepStatus,
 } from './installModel'
 import { InstallProgress } from './InstallProgress'
@@ -50,7 +50,6 @@ import {
   PLATFORM_LABELS,
   PLATFORM_RECOGNISE,
   readAtlasAddress,
-  SIZING_GUIDE_URL,
   TRACK_META,
   TRACKS_BY_PLATFORM,
   tracksFor,
@@ -446,7 +445,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const tracksHere = platform ? TRACKS_BY_PLATFORM[platform] : []
   const showProblem = addressInput.trim() !== '' && address.problem !== null
   const ready = activeTrack !== null && atlasPath !== null
-  const stage = stageBanner(model, activeTrack?.searchListings !== false)
+  const banners = installBanners(model)
   const verifiedPage = verification?.verified
   const livePage = verifiedPage
     ? `https://${verifiedPage.domain}${verifiedPage.mount}`
@@ -470,36 +469,30 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
     <div className={styles.layout}>
       <div className={styles.main}>
         <div className={styles.banners}>
-          <InfoBanner
-            action={stage.action}
-            title={
-              // Live means verified, so the verified page is the one to link.
-              model.stage === 'verified' && livePage ? (
-                <>
-                  Your atlas is live at{' '}
-                  <a href={livePage} rel="noreferrer" target="_blank">
-                    {livePage.replace(/^https:\/\//, '')}
-                  </a>
-                </>
-              ) : (
-                stage.title
-              )
-            }
-            type={stage.type}
-          >
-            {stage.text}
-          </InfoBanner>
-          {/* Only beside another problem: where the size is all that is wrong the banner above
-              carries its words, and a second banner would repeat them with the numbers. */}
-          {model.sizeWarning && model.failures.length > 0 ? (
+          {/* How many banners, and which words, is `installBanners`' answer — the view adds only
+              the live page's link, which is a node no table can carry. */}
+          {banners.map((banner) => (
             <InfoBanner
-              action={{ href: SIZING_GUIDE_URL, label: 'How to size the element' }}
-              title="The atlas needs more room"
-              type="warning"
+              action={banner.action}
+              key={banner.title}
+              title={
+                // Live means verified, so the verified page is the one to link.
+                model.stage === 'verified' && livePage ? (
+                  <>
+                    Your atlas is live at{' '}
+                    <a href={livePage} rel="noreferrer" target="_blank">
+                      {livePage.replace(/^https:\/\//, '')}
+                    </a>
+                  </>
+                ) : (
+                  banner.title
+                )
+              }
+              type={banner.type}
             >
-              {model.sizeWarning}
+              {banner.text}
             </InfoBanner>
-          ) : null}
+          ))}
           {apiKey === null ? (
             <InfoBanner
               action={{ href: editUrl, label: 'Generate one on the Edit tab' }}

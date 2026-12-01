@@ -8,12 +8,12 @@ import {
   buildInstallModel,
   buildMilestones,
   checkOutcome,
+  installBanners,
   installProgress,
   installSettled,
   MILESTONE_STATUS,
   milestonesForRecord,
   sectionConfirmed,
-  stageBanner,
 } from '../../src/components/admin/InstallGuide/installModel'
 import { TRACK_META, tracksFor } from '../../src/components/admin/InstallGuide/steps'
 import { reportedMountsFor } from '../../src/lib/clients/site'
@@ -729,6 +729,24 @@ describe('a track with no search listings', () => {
     expect(model.stepStatus.snippet?.state).toBe('pass')
   })
 
+  // A row of its own in the banner table, rather than a sentence swapped into the live one: an
+  // iframe's success promises nothing about search engines, because its checks say nothing.
+  it('promises nothing about search engines in its live banner', () => {
+    const model = buildInstallModel({
+      atlasUrl: '/free-classes',
+      track: iframe,
+      embedMetadata,
+      verification: failing,
+    })
+    expect(model.situation).toBe('live-unlisted')
+    const [banner, ...rest] = installBanners(model)
+    expect(rest).toEqual([])
+    expect(banner).toMatchObject({
+      type: 'success',
+      text: 'Visitors can find classes on your site.',
+    })
+  })
+
   it('reports a clean check, not search problems', () => {
     const banner = checkOutcome({
       path: '/free-classes',
@@ -840,13 +858,29 @@ describe('buildInstallModel — an embed too small to browse in', () => {
     expect(build(narrow({ failureCount: CANONICAL_FAILURE_LIMIT })).sizeWarning).toBeNull()
   })
 
-  describe('stageBanner — which problem the top banner names', () => {
+  /**
+   * The banners, read off the situation alone.
+   *
+   * Each case pins **how many** banners as well as their words: the count is what the view used
+   * to decide for itself, beside a table that had already decided the words.
+   */
+  describe('installBanners — what the tab says, and how many banners say it', () => {
     const failing = seo([
       { route: '/', check: 'title', status: 'fail', detail: 'The title is the theme’s.' },
     ])
 
-    it('names the size when the size is all that is wrong', () => {
-      const banner = stageBanner(build(narrow()), true)
+    it('names what is standing, so the banners read one answer and not the record', () => {
+      expect(build(narrow()).situation).toBe('live-too-small')
+      expect(build(narrow()).problems).toEqual(['too-small'])
+      expect(build(narrow({ seo: failing })).situation).toBe('live-too-small-and-search')
+      expect(build(narrow({ seo: failing })).problems).toEqual(['too-small', 'search'])
+      expect(build(verified({ seo: failing })).situation).toBe('live-search-problems')
+      expect(build(verified()).problems).toEqual([])
+    })
+
+    it('names the size in one banner when the size is all that is wrong', () => {
+      const [banner, ...rest] = installBanners(build(narrow()))
+      expect(rest).toEqual([])
       expect(banner.type).toBe('warning')
       expect(banner.title).toContain('too small')
       expect(banner.text).not.toContain('search engines')
@@ -859,26 +893,27 @@ describe('buildInstallModel — an embed too small to browse in', () => {
      * "in a space too small to browse in" and then the numbers reads the news twice.
      */
     it('carries the measured box and the way out, so nothing repeats it', () => {
-      const banner = stageBanner(build(narrow()), true)
+      const [banner] = installBanners(build(narrow()))
       expect(banner.text).toContain('220×640 px')
       expect(banner.action).toMatchObject({ label: expect.stringContaining('size') })
     })
 
-    // Beside a search problem the headline names both, so the numbers still need a notice.
-    it('leaves the box to its own notice when a search check failed too', () => {
-      const banner = stageBanner(build(narrow({ seo: failing })), true)
-      expect(banner.text).not.toContain('220×640 px')
-      expect(banner.action).toBeUndefined()
+    // Beside a search problem the headline names both, so the numbers need a notice of their own
+    // — and that second banner is this table's answer, not a condition in the view.
+    it('splits into a headline and the box’s own notice when a search check failed too', () => {
+      const [headline, notice, ...rest] = installBanners(build(narrow({ seo: failing })))
+      expect(rest).toEqual([])
+      expect(headline.text).toContain('too small')
+      expect(headline.text).toContain('search engines')
+      expect(headline.text).not.toContain('220×640 px')
+      expect(headline.action).toBeUndefined()
+      expect(notice.text).toContain('220×640 px')
+      expect(notice.action).toMatchObject({ label: expect.stringContaining('size') })
     })
 
-    it('names both when a search check failed too', () => {
-      const banner = stageBanner(build(narrow({ seo: failing })), true)
-      expect(banner.text).toContain('too small')
-      expect(banner.text).toContain('search engines')
-    })
-
-    it('keeps the search wording for a search problem on its own', () => {
-      const banner = stageBanner(build(verified({ seo: failing })), true)
+    it('keeps the search wording, in one banner, for a search problem on its own', () => {
+      const [banner, ...rest] = installBanners(build(verified({ seo: failing })))
+      expect(rest).toEqual([])
       expect(banner.text).toContain('search engines')
       expect(banner.title).not.toContain('too small')
     })

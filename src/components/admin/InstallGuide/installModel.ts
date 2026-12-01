@@ -30,7 +30,12 @@ import { PLATFORM_LABELS, SIZING_GUIDE_URL, stepForCheck, TRACK_META } from './s
  * page and passing on another.
  */
 
-/** How far along the install is. One answer, for the banner at the top. */
+/**
+ * How far along the install is, for the progress table and the poll.
+ *
+ * The coarse half of {@link InstallSituation}: `warnings` is "live, with something standing", and
+ * which thing is {@link InstallModel.problems}. Nothing words a banner off this.
+ */
 type InstallStage = 'waiting' | 'seen' | 'verifying' | 'verified' | 'warnings' | 'failed'
 
 /**
@@ -47,6 +52,9 @@ export interface StepStatus {
 }
 
 export interface InstallModel {
+  /** What the tab is showing. {@link installBanners} is a table on it, and nothing else decides. */
+  situation: InstallSituation
+  /** How far along the install is — {@link STAGE_OF} of {@link situation}, for the progress table. */
   stage: InstallStage
   /** The mount this install will claim as canonical, newest report first. */
   candidate: ReportedMount | null
@@ -63,6 +71,8 @@ export interface InstallModel {
    * volunteer can redo answers it. It belongs to the page, so the tab shows it as its own notice.
    */
   sizeWarning: string | null
+  /** What is standing, in the order the banners name it. Empty once nothing is. */
+  problems: InstallProblem[]
 }
 
 /**
@@ -174,7 +184,12 @@ export function buildInstallModel(args: {
   const tooSmall = live ? verification?.verified?.tooSmall : undefined
   const sizeWarning = tooSmall ? sizeWarningFor(tooSmall) : null
 
-  const stage: InstallStage = busy
+  const problems: InstallProblem[] = [
+    ...(sizeWarning === null ? [] : (['too-small'] as const)),
+    ...(failures.length > 0 ? (['search'] as const) : []),
+  ]
+
+  const situation: InstallSituation = busy
     ? 'verifying'
     : candidate === null
       ? 'waiting'
@@ -182,11 +197,18 @@ export function buildInstallModel(args: {
         ? refused
           ? 'failed'
           : 'seen'
-        : failures.length > 0 || sizeWarning !== null
-          ? 'warnings'
-          : 'verified'
+        : liveSituation(problems, track?.searchListings !== false)
 
-  return { stage, candidate, reported, stepStatus, failures, sizeWarning }
+  return {
+    situation,
+    stage: STAGE_OF[situation],
+    candidate,
+    reported,
+    stepStatus,
+    failures,
+    sizeWarning,
+    problems,
+  }
 }
 
 /**
@@ -266,73 +288,145 @@ export interface BannerContent {
 }
 
 /**
- * The banner at the top of the tab, per stage.
+ * What is standing between a confirmed install and one that works for everybody.
  *
- * ⚠ **`warnings` has two causes, and they are not the same news.** A search problem still leaves
- * visitors a working map and a red step to redo; a box too small to browse in leaves them nothing
- * to use and no step at all. So the `warnings` words here are the search case, and
- * {@link stageBanner} replaces them wherever the size is what is standing.
+ * Ordered as the banners name them: a box nobody can browse in is news about visitors, a failing
+ * check is news about Google. Two problems, so four live answers — {@link InstallSituation} is
+ * that product, named.
  */
-const STAGE_BANNERS: Record<InstallStage, BannerContent> = {
-  waiting: {
-    type: 'default',
-    title: 'Not installed yet',
-    text: 'Follow the steps below. This page notices by itself when the atlas appears on your site.',
-  },
-  seen: {
-    type: 'default',
-    title: 'Atlas found on your site',
-    text: 'Confirming it now.',
-  },
-  verifying: { type: 'default', title: 'Checking your site…', text: 'This takes a few seconds.' },
-  verified: {
-    type: 'success',
-    title: 'Your atlas is live',
-    text: 'Visitors can use it, and search engines can read your class pages.',
-  },
-  warnings: {
-    type: 'warning',
-    title: 'Live, with search problems',
-    text: 'Your atlas works for visitors, but search engines cannot read part of it. Redo the steps marked in red.',
-  },
-  failed: {
-    type: 'error',
-    title: 'Could not confirm the install',
-    text: 'Your page reported the atlas, but we could not open the page ourselves. See the step marked in red.',
-  },
-}
+export type InstallProblem = 'too-small' | 'search'
 
-/** The headline for a box too small to browse in, on the tab and on the Check button's banner. */
-const TOO_SMALL_TITLE = 'Live, but too small to use'
+/**
+ * The one name for what the tab is showing. Every banner is a row in {@link SITUATION_BANNERS},
+ * so nothing downstream re-derives which problem leads.
+ *
+ * ⚠ **This is the derivation, and {@link InstallModel.stage} is its projection.** The ladder
+ * groups the four live answers under `verified` and `warnings` for the progress table, which asks
+ * how far the install got and not what is wrong with it. Add a situation and {@link STAGE_OF}
+ * makes you say which rung it sits on.
+ */
+export type InstallSituation =
+  | 'waiting'
+  | 'seen'
+  | 'verifying'
+  | 'failed'
+  | 'live'
+  | 'live-unlisted'
+  | 'live-too-small'
+  | 'live-search-problems'
+  | 'live-too-small-and-search'
 
-/** The `warnings` wording where a search problem stands beside the size. */
-const SIZE_AND_SEARCH_BANNER: BannerContent = {
-  type: 'warning',
-  title: 'Live, with problems to fix',
-  text: 'Your atlas is too small for visitors to browse, and search engines cannot read part of it.',
+/** Which rung of the ladder each situation sits on. */
+const STAGE_OF: Record<InstallSituation, InstallStage> = {
+  waiting: 'waiting',
+  seen: 'seen',
+  verifying: 'verifying',
+  failed: 'failed',
+  live: 'verified',
+  'live-unlisted': 'verified',
+  'live-too-small': 'warnings',
+  'live-search-problems': 'warnings',
+  'live-too-small-and-search': 'warnings',
 }
 
 /**
- * The top banner, worded for what is actually standing.
+ * Which of the four live answers a confirmed install has come to.
  *
- * Takes the model rather than the stage alone, so the banner and the notices under it cannot
- * disagree about which problem the volunteer has.
+ * `live-unlisted` is the same news as `live` for a track whose search checks say nothing, so it
+ * cannot carry a search problem — `buildInstallModel` reads no results for such a track.
  */
-export function stageBanner(model: InstallModel, searchListings: boolean): BannerContent {
-  const banner = STAGE_BANNERS[model.stage]
-  if (model.stage === 'verified' && !searchListings) {
-    return { ...banner, text: 'Visitors can find classes on your site.' }
-  }
-  if (model.stage !== 'warnings' || model.sizeWarning === null) return banner
-  if (model.failures.length > 0) return SIZE_AND_SEARCH_BANNER
-  // The size on its own is one piece of news, so it is told once, here: a summary banner above
-  // the notice that carries the numbers says the same thing twice on one screen.
-  return {
-    type: 'warning',
-    title: TOO_SMALL_TITLE,
-    text: model.sizeWarning,
-    action: { href: SIZING_GUIDE_URL, label: 'How to size the element' },
-  }
+function liveSituation(problems: InstallProblem[], searchListings: boolean): InstallSituation {
+  const tooSmall = problems.includes('too-small')
+  const search = problems.includes('search')
+  if (tooSmall && search) return 'live-too-small-and-search'
+  if (tooSmall) return 'live-too-small'
+  if (search) return 'live-search-problems'
+  return searchListings ? 'live' : 'live-unlisted'
+}
+
+/** The headline for a box too small to browse in, on the tab and on the Check button's banner. */
+export const TOO_SMALL_TITLE = 'Live, but too small to use'
+
+/** The one way out of a box too small to browse in. */
+const SIZING_ACTION: InfoBannerAction = {
+  href: SIZING_GUIDE_URL,
+  label: 'How to size the element',
+}
+
+/**
+ * The notice carrying the measured box and the way out of it, titled for where it sits.
+ *
+ * Empty where there is no box, which no row below reaches: a `too-small` situation is derived
+ * from the very sentence this reads.
+ */
+function sizeNotice(model: InstallModel, title: string): BannerContent[] {
+  if (model.sizeWarning === null) return []
+  return [{ type: 'warning', title, text: model.sizeWarning, action: SIZING_ACTION }]
+}
+
+/**
+ * What the tab says, one row per situation — the whole vocabulary, with nothing patched after it.
+ *
+ * ⚠ **A row owns every banner its situation shows, the second one included.** The measured box
+ * belongs under a headline that does not carry it and inside one that does, so how many banners
+ * show is this table's answer and never a condition in the view.
+ */
+const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => BannerContent[]> = {
+  waiting: () => [
+    {
+      type: 'default',
+      title: 'Not installed yet',
+      text: 'Follow the steps below. This page notices by itself when the atlas appears on your site.',
+    },
+  ],
+  seen: () => [{ type: 'default', title: 'Atlas found on your site', text: 'Confirming it now.' }],
+  verifying: () => [
+    { type: 'default', title: 'Checking your site…', text: 'This takes a few seconds.' },
+  ],
+  failed: () => [
+    {
+      type: 'error',
+      title: 'Could not confirm the install',
+      text: 'Your page reported the atlas, but we could not open the page ourselves. See the step marked in red.',
+    },
+  ],
+  live: () => [
+    {
+      type: 'success',
+      title: 'Your atlas is live',
+      text: 'Visitors can use it, and search engines can read your class pages.',
+    },
+  ],
+  'live-unlisted': () => [
+    {
+      type: 'success',
+      title: 'Your atlas is live',
+      text: 'Visitors can find classes on your site.',
+    },
+  ],
+  'live-search-problems': () => [
+    {
+      type: 'warning',
+      title: 'Live, with search problems',
+      text: 'Your atlas works for visitors, but search engines cannot read part of it. Redo the steps marked in red.',
+    },
+  ],
+  // Alone, the size is one piece of news, so the headline is the notice: a summary above it would
+  // say the same thing twice on one screen.
+  'live-too-small': (model) => sizeNotice(model, TOO_SMALL_TITLE),
+  'live-too-small-and-search': (model) => [
+    {
+      type: 'warning',
+      title: 'Live, with problems to fix',
+      text: 'Your atlas is too small for visitors to browse, and search engines cannot read part of it.',
+    },
+    ...sizeNotice(model, 'The atlas needs more room'),
+  ],
+}
+
+/** Every banner at the top of the tab, in the order it shows them. */
+export function installBanners(model: InstallModel): BannerContent[] {
+  return SITUATION_BANNERS[model.situation](model)
 }
 
 /**
@@ -632,7 +726,8 @@ export function checkOutcome(args: {
  * avoid. "Check again" is the way back from either.
  */
 export function installSettled(model: InstallModel): boolean {
-  return model.stage === 'verified' || (model.stage === 'warnings' && model.failures.length === 0)
+  const live = model.stage === 'verified' || model.stage === 'warnings'
+  return live && !model.problems.includes('search')
 }
 
 /**
