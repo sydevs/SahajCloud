@@ -1,15 +1,13 @@
 /**
- * The #1286 sweep: `20261126_224500_atlas_drop_filter_labels`. Why a retired
- * key refuses every save of its global is `src/globals/AGENTS.md`'s rule.
+ * The #1286 sweep: `20261126_224500_atlas_drop_filter_labels`.
  *
- * ⚠ **One of its two keys has come back.** SahajAtlasWeb declares
- * `filters.days.label` again (#1317 made the widget's schema the synced copy),
- * so a stored copy of it no longer refuses anything — while
- * `filters.language.empty` is still declared nowhere and still does. The
- * migration is frozen and sweeps both regardless, so the cases below separate
- * what it answers from what it merely tidies, and the last one is the
- * re-declared key coming back through the boot reconciliation rather than
- * through this migration.
+ * ⚠ **This migration no longer answers anything, and the cases say so.** It was
+ * written because a stored key the schema had retired made the global refuse
+ * every later save; #1317 opened the validated shape instead
+ * (`src/fields/translationsField.ts`), so the refusal is gone and the sweep is
+ * tidying. What is still worth holding is that the frozen statements run against
+ * today's schema, and that `filters.days.label` — which SahajAtlasWeb declares
+ * again — comes back through the boot reconciliation rather than through here.
  */
 import type { MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
@@ -62,14 +60,14 @@ describe('atlas translations: the retired filters.days.label and filters.languag
   const saveAnotherTab = () =>
     payload.updateGlobal({ slug: SLUG, data: { countries: { title: 'Countries' } } })
 
-  it('refuses a save of any other tab while the undeclared key is there', async () => {
-    await expect(saveAnotherTab()).rejects.toThrow(/invalid: .*Filters > Language/)
+  // The defect this migration was written for. `filters.language.empty` is
+  // declared nowhere, and the save names a tab that never held it.
+  it('no longer refuses a save of another tab', async () => {
+    await expect(saveAnotherTab()).resolves.toBeTruthy()
   })
 
   it('is swept by the migration, leaving the keys beside it in place', async () => {
     await withSchema(payload, (tx) => up({ db: tx, payload } as unknown as MigrateUpArgs))
-
-    await expect(saveAnotherTab()).resolves.toBeTruthy()
 
     const stored = await payload.findGlobal({ slug: SLUG })
     expect(stored.filters?.language).not.toHaveProperty('empty')

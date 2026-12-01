@@ -232,9 +232,9 @@ describe('atlas translations schema', () => {
 
   /**
    * ⚠ Against `EMAILS_GROUP_DEFAULTS`, not a filter spelled here: that export is
-   * what `seeds/translations/import.ts` fills the group from, and the group
-   * declares `additionalProperties: false`. A key in it the schema does not
-   * declare makes every seed run 400 on `Emails > Emails`.
+   * what `seeds/translations/import.ts` fills the group from. A key in it the
+   * schema does not declare is stored and never rendered, so its copy stays
+   * English in every locale with no row a translator could reach.
    */
   it('names emails exactly after EMAILS_GROUP_DEFAULTS, plural families collapsed', () => {
     expect([...collapsePlurals(Object.keys(group('emails').properties ?? {}))].sort()).toEqual(

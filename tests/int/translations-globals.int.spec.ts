@@ -419,7 +419,10 @@ describe('Translations Globals Configuration', () => {
   // The JSON columns carry a `jsonSchema` and no `validate` of their own, so
   // Payload's built-in validator enforces the schema. These assertions exist
   // because a `validate` accidentally reintroduced anywhere would REPLACE that
-  // validator, and every shape check would silently stop running.
+  // validator, and every shape check would silently stop running. The value
+  // checks are what carry that now: the shape itself is open on purpose, so a
+  // site can retire a key without making its global unsaveable
+  // (`src/fields/translationsField.ts`).
   describe('the JSON columns enforce their schema on write', () => {
     const write = (data: Record<string, unknown>) =>
       payload.updateGlobal({
@@ -429,8 +432,8 @@ describe('Translations Globals Configuration', () => {
         overrideAccess: true,
       })
 
-    it('rejects a key the schema does not declare', async () => {
-      await expect(write({ online: { mystery: 'nope' } })).rejects.toThrow()
+    it('accepts a key the schema does not declare', async () => {
+      await expect(write({ online: { mystery: 'nope' } })).resolves.toBeTruthy()
     })
 
     it('rejects a non-string value for a declared key', async () => {

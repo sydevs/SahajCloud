@@ -140,8 +140,9 @@ own `translationsSchema.json`.
 > keeps one from merging.
 >
 > ⚠ **`submit` is ours only until SahajAtlasWeb declares it.** The widget reads
-> that tab, so it belongs upstream; it stays here because a tab neither fragment
-> declares is swept, and 61 keys of live copy would go with it.
+> that tab, so it belongs upstream; it stays here because the admin renders tabs
+> from the declaration, so a tab neither fragment declares leaves 61 keys of live
+> copy stored with no row a translator can reach.
 
 The Atlas set is **one tab per widget view** (#706), and the key inside it
 belongs to the component that owns it, not to whichever view reads it
@@ -330,39 +331,30 @@ write.
 - **Every property is optional.** Payload validates a stored column on
   every save of its document, so a `required` key would strand a locale
   that predates it, on a save that never touched translations.
-- ⚠ **A retired key must be swept, or the global cannot be saved.** Since #1317
-  the boot reconciliation sweeps it — see "A key's English is declared beside
-  it" below — so this is no longer a migration you write. It is still the
-  reason the sweep exists, and the guards below are still the guards, so read
-  it before you touch either.
-  Deleting a key from a `translationsSchema.json` leaves every stored value
-  holding it, and the group still declares `additionalProperties: false` — so
-  the merge above validates the stored column and refuses the write. Payload
-  reports `The following field is invalid: <Tab> > <Group>` against a tab the
-  editor never opened, and only a write that replaces that whole group escapes
-  it, which is why the retired key's own tab is the one place that looks fine.
-  Sweep both `<global>_locales` and `_<global>_v_locales` — a global's update
-  loads the document from the `latest: true` version row, so a key left there
-  returns on the next save. Guard the delete with
-  `jsonb_typeof(<col>) = 'object'`: `jsonb - text` raises
-  `cannot delete from scalar`, which would abort the boot migration, and on an
-  array it removes the matching element instead. ⚠ **`? '<key>'` does not stand
-  in for that**: it is true for a string scalar equal to the key, and true for
-  an array holding one, so it excludes neither shape.
-  `20261118_231500_wm_web_a11y_landmark_keys.ts`'s `dropKey` guards on `?`
-  alone, so a `migrate:down` through it can abort. Import from
-  `@/lib/migrations/englishKeyBackfill`, which carries both guards, rather than
-  re-typing the nearest predecessor.
-  `20261101_191500_atlas_drop_time_in_place` is the worked example (#1057; squashed away, read it at `c70081c0`), and
-  this holds for all three translations globals — `stringsSchema` sets
-  `additionalProperties` from the group, and every leaf group in all three
-  declares it `false`.
-  ⚠ **A local database never runs that sweep.** `push: !isProduction` syncs the
-  schema and never replays the chain, so a checkout seeded before the
-  retirement keeps the key and refuses every save in the local admin.
-  Re-seed it — `pnpm db:migrate` is not the recovery, since an empty
-  `payload_migrations` replays the whole chain and fails on its first
-  `CREATE TABLE`.
+- ⚠ **A retired key is left where it is, and the shape is open so that it can
+  be.** `stringsSchema` emits `additionalProperties: true` for every leaf group,
+  whatever the group declares — the producers' `additionalProperties: false` is
+  theirs, not this server's, and deleting a key from a `translationsSchema.json`
+  leaves every stored value holding it.
+  Closed, the merge above validated the stored column and refused the write:
+  Payload reported `The following field is invalid: <Tab> > <Group>` against a
+  tab the editor never opened, and only a write that replaced that whole group
+  escaped it, so the retired key's own tab was the one place that looked fine.
+  #1317 opened the shape rather than sweeping, and the sweep, the restore and
+  the record of every word either took away went with it. The cost is an unread
+  key in a jsonb blob the admin renders from the schema.
+  A key retired and then declared again therefore keeps its translations with
+  nothing to read them back from.
+  ⚠ **A frozen migration that dropped such a key still runs**, and its guards
+  are still its guards: `jsonb_typeof(<col>) = 'object'`, because `jsonb - text`
+  raises `cannot delete from scalar` and on an array removes the matching
+  element instead. ⚠ **`? '<key>'` does not stand in for that**: it is true for
+  a string scalar equal to the key, and true for an array holding one, so it
+  excludes neither shape. `20261118_231500_wm_web_a11y_landmark_keys.ts`'s
+  `dropKey` guards on `?` alone, so a `migrate:down` through it can abort.
+  Import from `@/lib/migrations/englishKeyBackfill`, which carries both guards,
+  rather than re-typing the nearest predecessor. Do not write a new one: a
+  retired key needs no migration, and no sweep.
 - **A key's English is declared beside it, as `default`.** The seed files reach
   only a fresh database, so a new key would otherwise be blank in production
   until someone typed it into the admin — which it was, through one hand-written
@@ -395,42 +387,37 @@ write.
   since the lookup merely misses. The atlas placeholder and untranslated-value
   checks merge both homes for that reason.
   ⚠ **Since #1317 the boot applies every schema change, not only an addition.**
-  `reconcileEnglishDefaults` runs five steps in order, and a site's key change
-  therefore arrives as a sync commit with no migration beside it:
+  `reconcileEnglishDefaults` runs three steps, and a site's key change therefore
+  arrives as a sync commit with no migration beside it:
 
-  1. **Sweep** a stored key the schema no longer declares, recording its words
-     in `payload.kv` first (`@/lib/translations/schemaArchive`). It walks the
-     `_locales` table's own jsonb columns, not the schema's, so a whole leaf
-     group a site stopped declaring is recorded and emptied too — that column
-     outlives its declaration, because a sync commit carries no DDL. ⚠ A
-     richText field is a jsonb column as well, so an **undeclared** column is
-     swept only where every stored value is a string.
-  2. **Rename**, where a leaf declares `renamedFrom: "<old.dotted.key>"` — it
-     takes the old key's words in every locale, from that record.
-  3. **Restore** a declared key the record holds, so a key swept when a site
-     stopped declaring it comes back with its translations when it returns.
-  4. **Reword**, replacing English that still holds the default a previous boot
-     wrote. The record holds the **declared default last applied**, which is how
-     it tells its own value from one an editor typed — that is the whole safety
-     property, and the reason a rewording used to need a migration.
-  5. **Add** a declared default where nothing is stored, as before.
+  1. **Rename**, where a leaf declares `renamedFrom: "<old.dotted.key>"` — it
+     takes the old key's words in every locale, read from the column that still
+     holds them. Nothing deletes a retired key, which is what makes that read
+     possible.
+  2. **Reword**, replacing English that still holds the default a previous boot
+     wrote. The record in `payload.kv`
+     (`@/lib/translations/schemaArchive`) holds the **declared default last
+     applied**, which is how it tells its own value from one an editor typed —
+     that is the whole safety property, and the reason a rewording used to need
+     a migration.
+  3. **Add** a declared default where nothing is stored, as before.
 
-  Steps 3 and 5 fill an absent key only, so neither can overwrite an editor.
-  Steps 2 and 4 do replace a value, and both are gated on it being exactly that
-  recorded default. ⚠ **A rename is one-shot**, recorded per key: nothing prunes
-  the swept record, so an ungated rename would find words to carry on every boot
-  for good — hundreds of statements for work already done, and its one replacing
-  write getting another chance, every restart, to overwrite an editor.
+  Step 3 fills an absent key only, so it cannot overwrite an editor. Steps 1 and
+  2 do replace a value, and both are gated on it being exactly that recorded
+  default. ⚠ **A rename is one-shot**, recorded per key: the old key keeps its
+  words, so an ungated rename would find words to carry on every boot for good —
+  hundreds of statements for work already done, and its one replacing write
+  getting another chance, every restart, to overwrite an editor.
 
   ⚠ **A retired group's column is dropped a deploy later than the keys, never in
-  the same one.** Migrations run before `onInit`, so a column this deploy drops
-  is gone before the sweep could read it — and locally `push: !isProduction`
-  drops it before `onInit` too, whatever the migration chain says. Leaving it one
-  deploy costs an unread column and lets step 1 do the whole job: it walks
-  `information_schema`, so a column no schema declares is still swept, and a
-  `renamedFrom` in the same boot then finds the words. A drop landing with the
-  retirement would instead need the words copied out by hand first, ahead of the
-  DDL.
+  the same one.** A `renamedFrom` reads that column, migrations run before
+  `onInit`, and locally `push: !isProduction` drops it before `onInit` too,
+  whatever the migration chain says — so a drop landing with the retirement puts
+  the words out of reach before anything can carry them. Leaving the column one
+  deploy costs one unread column. Past that deploy the declaration outlives the
+  column, and the pass reads `information_schema` first for exactly that reason:
+  selecting a column that is gone would throw and stop the whole pass, on every
+  boot.
 
 - **Only standard JSON Schema keywords may appear.** Payload runs Ajv 8 in
   strict mode, where an unknown keyword throws at _validate_ time, not at

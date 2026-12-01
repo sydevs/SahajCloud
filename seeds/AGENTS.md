@@ -141,9 +141,11 @@ now: their schemas are the sites' own (`src/globals/AGENTS.md`), and what stays
 in a corpus file is the other locales' translations, plus English for the keys
 declaring no default.
 
-⚠ **A key no schema declares is swept out of the database on the next boot**, so
-leaving one in a corpus file means seeding a value that is deleted minutes
-later. `tests/unit/atlas-translations-schema.spec.ts` and
+⚠ **A key no schema declares reaches no translator**, so leaving one in a corpus
+file seeds copy the admin never renders a row for. It is not deleted — the
+validated shape is open (`src/fields/translationsField.ts`) — which makes it
+quieter than it sounds and no more useful.
+`tests/unit/atlas-translations-schema.spec.ts` and
 `tests/unit/wm-web-translations-seed.spec.ts` hold both rules for their own
 global.
 

@@ -13,11 +13,8 @@
  *
  * The guards, in one place because every statement here needs them:
  *
- * - `jsonb_typeof(col) = 'object'` keeps a scalar or array column out. `-` on a
- *   scalar raises `cannot delete from scalar`, which would abort the boot; `||`
- *   on one builds an array and voids the whole group.
- * - `? key` does **not** stand in for that test: it is true for a string scalar
- *   equal to the key and for an array holding one (`src/globals/AGENTS.md`).
+ * - `jsonb_typeof(col) = 'object'` keeps a scalar or array column out. `||` on
+ *   one builds an array and voids the whole group.
  * - The versions' copy of a column is prefixed `version_`, and only the
  *   `latest` row matters — a global's own update loads the document it is about
  *   to change from that row, so a key left there returns on the next save.
@@ -53,38 +50,30 @@ export function columnTargets(schema: string, base: string, column: string): Col
 }
 
 /**
- * The leaf-group columns the table holds that the schema no longer declares.
+ * Every jsonb column the live `_locales` table holds.
  *
- * Read from the table rather than the schema, so a group a site stopped
- * declaring is still swept: a sync commit carries no DDL, so the column
- * outlives the declaration, and until a later deploy drops it that column holds
- * the only copy of its translations.
- *
- * ⚠ **A richText column is jsonb too**, and a Lexical tree would read as a
- * group whose one undeclared key is `root`. The caller is what keeps this
- * answer safe: it sweeps such a column only where every stored value is a
- * string, which is what a leaf group holds and no Lexical tree does.
+ * One statement, and its whole job is to keep {@link readColumns} off a column
+ * that is not there. A `renamedFrom` names a key the schema no longer declares,
+ * so the rename reads the retired group's own column — and that column is
+ * dropped a deploy after the keys retire, while the declaration upstream
+ * outlives it. Selecting a dropped column would throw and take the pass with
+ * it, on every boot thereafter.
  */
-export async function retiredGroupColumns(
+export async function existingJsonbColumns(
   executor: Executor,
   rawSchema: string,
   base: string,
-  declared: string[],
-): Promise<string[]> {
+): Promise<Set<string>> {
   const result = await executor.execute(sql`
     SELECT "column_name" FROM "information_schema"."columns"
      WHERE "table_schema" = ${rawSchema}
        AND "table_name" = ${`${base}_locales`}
        AND "data_type" = 'jsonb'`)
 
-  const known = new Set(declared)
-  const columns: string[] = []
+  const columns = new Set<string>()
   for (const row of rowsOf(result)) {
     const name = (row as { column_name?: unknown }).column_name
-    // A leading underscore is Payload's own (`_status`, `_locale`): never a leaf
-    // group, and never ours to sweep.
-    if (typeof name !== 'string' || name.startsWith('_') || known.has(name)) continue
-    columns.push(name)
+    if (typeof name === 'string') columns.add(name)
   }
   return columns
 }
@@ -95,7 +84,7 @@ export type StoredColumns = Map<string, Map<string, Record<string, string>>>
 /**
  * Every locale's stored copy of one leaf group, from the live table.
  *
- * The live table alone: the sweep and the rewording both decide from what an
+ * The live table alone: the rename and the rewording both decide from what an
  * editor sees, and the version rows are written to match rather than read.
  *
  * ⚠ **A NULL column reads as `{}`, and must.** A locale that has never been
@@ -120,7 +109,7 @@ export async function readColumns(
   // which is why a leaf group is one jsonb blob and not a column per key.
   // ⚠ Each one needs its own alias. Postgres names an unaliased `coalesce()`
   // output `coalesce`, so without these every column comes back under one key
-  // and the last wins — the sweep then sees no stored key at all.
+  // and the last wins — the pass then sees no stored key at all.
   const selected = columns.map((column) =>
     sql.raw(`coalesce("${column}", '{}'::jsonb) AS "${column}"`),
   )
@@ -150,23 +139,6 @@ function rowsOf(result: unknown): unknown[] {
 // otherwise read as a group whose keys are its indices.
 function asStringRecord(value: unknown): Record<string, string> {
   return isRecord(value) && !Array.isArray(value) ? (value as Record<string, string>) : {}
-}
-
-/**
- * Drops one key from a leaf group, in every locale and every version row.
- *
- * ⚠ **One key per statement, not an array.** Drizzle binds a JS array as a
- * single parameter, so `- ($1)::text[]` arrives as the comma-joined string
- * `a,b` and the query fails outright. A key at a time is also the form
- * `dropEnglishKey` has always used.
- */
-export function dropKey(target: ColumnTarget, key: string) {
-  const col = sql.raw(`"${target.column}"`)
-  return sql`
-    UPDATE ${sql.raw(target.table)}
-       SET ${col} = ${col} - ${key}::text
-     WHERE jsonb_typeof(${col}) = 'object'
-       AND ${col} ? ${key}::text`
 }
 
 /**

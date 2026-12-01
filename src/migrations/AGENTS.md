@@ -476,23 +476,26 @@ yourself — backfills-in-migration have historically caused FK issues. A
 post-deploy sync/job is often safer.
 
 ⚠ **A translation key change needs no migration at all** — since #1317, not
-only an addition. `reconcileEnglishDefaults` sweeps a retired key, carries a
-`renamedFrom` key's words across, restores one the schema declares again, fills
-an absent default (a plural key's forms included) and replaces English that
-still holds the default a previous boot wrote. It runs from `onInit` on every
-boot, after the migrations. Writing any of those by hand is the convention #1218
-and #1317 retired between them — three near-identical copies in 48 hours
-started it. `src/globals/AGENTS.md` owns the five steps and their guards.
+only an addition. `reconcileEnglishDefaults` carries a `renamedFrom` key's words
+across, fills an absent default (a plural key's forms included) and replaces
+English that still holds the default a previous boot wrote. It runs from `onInit`
+on every boot, after the migrations. A **retired** key needs nothing at all: the
+validated shape is open, so it is left where it is
+(`src/fields/translationsField.ts`). Writing any of this by hand is the
+convention #1218 and #1317 retired between them — three near-identical copies in
+48 hours started it. `src/globals/AGENTS.md` owns the three steps and their
+guards.
 
 ⚠ **One ordering trap, and the answer is a deploy boundary rather than a
 migration:** a `renamedFrom` whose old column the same deploy **drops**. The
 migrations run first, so the column the rename would read is gone before
 `onInit` — and locally `push: !isProduction` drops it before `onInit` too,
 whatever the chain says. So **never drop a retired group's column in the deploy
-that retires it.** Leave the column, let that boot's sweep record and empty it
-(it reads `information_schema`, not the schema file, so an undeclared column is
-still swept), and drop it in a later deploy. The snapshot keeps the column until
-that deploy, which is what makes `db:migrations:create` emit the drop then.
+that retires it.** Leave the column, let that boot's rename read it, and drop it
+in a later deploy. The snapshot keeps the column until that deploy, which is what
+makes `db:migrations:create` emit the drop then. Past that deploy the
+declaration outlives the column, which is why the pass checks
+`information_schema` before it selects one.
 
 ⚠ **A new leaf _group_ is still DDL**: it is one jsonb column on both
 `<global>_locales` tables, which `push` adds locally and only a generated

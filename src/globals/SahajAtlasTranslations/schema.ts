@@ -64,10 +64,9 @@ function asNode(schema: TranslationsSchema): SchemaNode {
 /**
  * Merge `incoming` into `base`, recursing through object nodes.
  *
- * Metadata on a node both fragments declare — its description, its
- * `additionalProperties`, a tab's `preview` — keeps the first fragment's
- * value. Only a **leaf** declared twice is a clash: a shared object node is
- * how the `event` tab is assembled at all.
+ * Metadata on a node both fragments declare — its description, a tab's
+ * `preview` — keeps the first fragment's value. Only a **leaf** declared twice
+ * is a clash: a shared object node is how the `event` tab is assembled at all.
  */
 function mergeNode(
   base: SchemaNode,

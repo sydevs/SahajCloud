@@ -14,15 +14,15 @@
  *
  * ⚠ **Every case declares its own schema, over a real column.** The shipped
  * schemas are synced copies of what SahajAtlasWeb and WeMeditateWeb declare, so
- * a case driven by one would change meaning on a sync commit — and the five
+ * a case driven by one would change meaning on a sync commit — and the three
  * steps need a declaration this file controls: a key present then absent, a
  * `renamedFrom`, a plural family, a default that changes between two runs.
  * `blocks.general` on `wm-web-translations` is the column they all write to,
  * and its six keys are real, so `updateGlobal` can seed them.
  *
- * ⚠ **The cases share `payload.kv`, deliberately.** The sweep records what it
- * removes and the restore reads that record back, so those two cases are one
- * mechanism observed twice and run in order.
+ * ⚠ **The cases share `payload.kv`, deliberately.** The archive is what makes a
+ * rename one-shot and a rewording safe, so the cases that observe either run in
+ * order and a case owning its record resets it.
  */
 
 import type { Payload } from 'payload'
@@ -149,139 +149,62 @@ describe('reconcileEnglishDefaults', () => {
     })
   })
 
-  describe('removals', () => {
-    // The sweep is not housekeeping. Every leaf group declares
-    // `additionalProperties: false`, so a key the schema dropped but the column
-    // still holds makes the global refuse every later save, against a tab
-    // nobody opened (`src/globals/AGENTS.md`).
-    it('sweeps a stored key the schema no longer declares, in every locale', async () => {
+  describe('a retired key', () => {
+    // ⚠ **The stored copy is left as it is.** The shape Payload validates
+    // against is open (`src/fields/translationsField.ts`), so a key the schema
+    // stopped declaring costs an unread entry in a blob the admin renders from
+    // the schema — and deleting it instead cost a sweep, a restore, and a
+    // durable record of every word either had taken away.
+    it('leaves a stored key the schema no longer declares, in every locale', async () => {
       await writeBlocksGeneral('en', { hours: 'Hours', seconds: 'Seconds' })
       await writeBlocksGeneral('fr', { hours: 'Heures', seconds: 'Secondes' })
 
       await reconcileEnglishDefaults(payload, [target({ hours: { type: 'string' } })])
 
-      expect(await blocksGeneral('en')).not.toHaveProperty('seconds')
-      expect(await blocksGeneral('fr')).not.toHaveProperty('seconds')
+      expect((await blocksGeneral('en')).seconds).toBe('Seconds')
+      expect((await blocksGeneral('fr')).seconds).toBe('Secondes')
     })
 
-    it('leaves the global saveable after a sweep', async () => {
-      await expect(writeBlocksGeneral('en', { hours: 'Hours Again' })).resolves.toBeUndefined()
+    // The refusal the sweep existed to avoid, and the whole reason the shape is
+    // open: a closed one validated the stored column on every save of the
+    // document, so an undeclared key refused a save of a tab nobody opened.
+    // Saving `blocks.general` itself would replace the key and prove nothing.
+    it('leaves the global saveable from a tab that never held it', async () => {
+      await expect(
+        payload.updateGlobal({
+          slug: SLUG,
+          locale: 'en',
+          data: { navigation: { about_meditation: 'About Meditation' } },
+        }),
+      ).resolves.toBeDefined()
+
+      expect((await blocksGeneral('en')).seconds).toBe('Seconds')
     })
 
-    // The version half of the sweep. A global's update loads the document it is
-    // about to write from the `latest: true` version row, so a key left there
-    // returns to the live column on the next save and refuses every save after
-    // it. Only a direct read proves the row: an ordinary save can clean it up
-    // on the way past, which makes an API-level assertion pass either way.
-    it('sweeps the version rows too', async () => {
-      const keys = await withSchema(payload, async (tx) => {
-        const result = (await tx.execute(sql`
-          SELECT jsonb_object_keys("version_blocks_general") AS key
-            FROM "_wm_web_translations_v_locales"
-           WHERE jsonb_typeof("version_blocks_general") = 'object'`)) as
-          { rows?: Array<{ key: string }> } | Array<{ key: string }>
-        const rows = Array.isArray(result) ? result : (result.rows ?? [])
-        return rows.map((row) => row.key)
-      })
+    // A site re-declaring a key it dropped needs no restore: the words were
+    // never taken away. SahajAtlasWeb#466's ten keys are the first real case.
+    // The empty archive is the point — nothing is read back.
+    it('gives a re-declared key its words back, with no record to read', async () => {
+      await resetArchive()
 
-      expect(keys).not.toContain('seconds')
-      expect(keys.length).toBeGreaterThan(0)
-    })
-
-    // The sweep above recorded what it removed, which is the whole reason it
-    // records before deleting: a site PR that re-declares its keys loses no
-    // translation. SahajAtlasWeb#466 is the first real case.
-    it('restores a swept key, with every locale’s recorded words', async () => {
       await reconcileEnglishDefaults(payload, [
         target({
           hours: { type: 'string' },
-          // The recorded words must win over this, or a restore would hand
-          // every locale the English default instead of its own translation.
-          seconds: { type: 'string', default: 'Seconds' },
+          // The stored words must win over this, or the key would come back
+          // reading the English default in every locale.
+          seconds: { type: 'string', default: 'Seconds, declared' },
         }),
       ])
 
       expect((await blocksGeneral('en')).seconds).toBe('Seconds')
       expect((await blocksGeneral('fr')).seconds).toBe('Secondes')
     })
-
-    // ⚠ The record has to be durable before the first delete, not after the
-    // last statement of the pass. It is the only copy of a translator's words
-    // once the key is gone, `payload.config.ts` catches a throw from here, and
-    // a boot that died in between would come up clean with the words lost.
-    // This fails the pass right after its one read, which is where a dropped
-    // connection would land.
-    it('records the words before anything is deleted', async () => {
-      await resetArchive()
-      await writeBlocksGeneral('en', { hours: 'Hours', learn_more: 'Learn more' })
-      await writeBlocksGeneral('fr', { hours: 'Heures', learn_more: 'En savoir plus' })
-
-      let reads = 0
-      const failing = {
-        ...payload,
-        db: {
-          ...payload.db,
-          drizzle: {
-            execute: (query: unknown) => {
-              reads += 1
-              // The two reads the pass opens with: the table's real columns,
-              // then every one of them. The throw lands where the first delete
-              // would have been.
-              if (reads <= 2) {
-                return (
-                  payload.db as unknown as { drizzle: { execute: (q: unknown) => unknown } }
-                ).drizzle.execute(query)
-              }
-              throw new Error('connection lost')
-            },
-          },
-        },
-      } as unknown as Payload
-
-      await expect(
-        reconcileEnglishDefaults(failing, [target({ hours: { type: 'string' } })]),
-      ).rejects.toThrow('connection lost')
-
-      const archive = await payload.kv.get<{ swept?: Record<string, Record<string, string>> }>(
-        `translations:archive:${SLUG}`,
-      )
-      expect(archive?.swept?.['blocks_general.learn_more']).toEqual({
-        en: 'Learn more',
-        fr: 'En savoir plus',
-      })
-
-      await resetArchive()
-    })
-
-    // ⚠ The record is not write-once. A restore writes these very words back,
-    // so whatever the key holds at the next sweep is a rewording of them — and
-    // keeping the first copy would return the stale words every time the key
-    // came back, with the translator's edit gone and nothing saying so.
-    it('records a rewording made after a restore', async () => {
-      await resetArchive()
-      await writeBlocksGeneral('fr', { hours: 'Heures', learn_more: 'En savoir plus' })
-
-      const withLearnMore = target({ hours: { type: 'string' }, learn_more: { type: 'string' } })
-      const withoutLearnMore = target({ hours: { type: 'string' } })
-
-      await reconcileEnglishDefaults(payload, [withoutLearnMore])
-      await reconcileEnglishDefaults(payload, [withLearnMore])
-      expect((await blocksGeneral('fr')).learn_more).toBe('En savoir plus')
-
-      await writeBlocksGeneral('fr', { hours: 'Heures', learn_more: 'En apprendre plus' })
-      await reconcileEnglishDefaults(payload, [withoutLearnMore])
-      await reconcileEnglishDefaults(payload, [withLearnMore])
-
-      expect((await blocksGeneral('fr')).learn_more).toBe('En apprendre plus')
-
-      await resetArchive()
-    })
   })
 
   describe('renames', () => {
     // This replaces the copy-translations migrations. Without it a rename is a
-    // removal and an addition: the old key's translations are swept and the new
-    // key renders English in every locale until somebody re-translates it.
+    // removal and an addition: the new key renders English in every locale
+    // while the old key's translations sit unread under a name nothing reads.
     it('takes the old key’s words in every locale', async () => {
       await writeBlocksGeneral('en', { channels: 'Channels' })
       await writeBlocksGeneral('fr', { channels: 'Canaux' })
@@ -312,9 +235,9 @@ describe('reconcileEnglishDefaults', () => {
     // boot after it, which criterion 7 forbids. The last two cases hold both
     // halves of that choice.
     it('replaces the English default a boot wrote, in every locale', async () => {
-      // ⚠ This case owns its archive. The sweep records the first words it sees
-      // and keeps them, so `seconds` already carries the removals block's
-      // values — and reading those would make this case pass on the wrong ones.
+      // ⚠ This case owns its archive: an earlier case has already recorded a
+      // declared default for `minutes`, and the rename's one replacing write is
+      // gated on exactly that record.
       await resetArchive()
 
       // A boot fills the declared key from its default, and records that.
@@ -407,15 +330,14 @@ describe('reconcileEnglishDefaults', () => {
     })
   })
 
-  // A whole leaf group a site stops declaring is the case a hand-written data
-  // migration used to own. The sweep reads the table's own columns, so the group
-  // is recorded and emptied on the boot that follows the sync commit — before
-  // any DDL drops the column, which is what put its words out of reach.
+  // A whole leaf group a site stops declaring, whose column therefore outlives
+  // its declaration: a sync commit carries no DDL. The column is left alone, and
+  // a `renamedFrom` reads it — which is why the retiring deploy must not drop it
+  // (`src/migrations/AGENTS.md`).
   describe('a retired leaf group', () => {
     const NAVIGATION = { about_meditation: 'About Meditation', featured_caption: 'Featured' }
 
-    it('sweeps a column the schema no longer declares, recording its words', async () => {
-      await resetArchive()
+    it('leaves a column the schema no longer declares alone', async () => {
       await payload.updateGlobal({ slug: SLUG, locale: 'en', data: { navigation: NAVIGATION } })
       await payload.updateGlobal({
         slug: SLUG,
@@ -427,60 +349,78 @@ describe('reconcileEnglishDefaults', () => {
       // the declaration does not reach — exactly a retired group's shape.
       await reconcileEnglishDefaults(payload, [target({ hours: { type: 'string' } })])
 
-      const archive = await payload.kv.get<{ swept?: Record<string, Record<string, string>> }>(
-        `translations:archive:${SLUG}`,
-      )
-      expect(archive?.swept?.['navigation.about_meditation']).toEqual({
-        en: 'About Meditation',
-        fr: 'À propos de la méditation',
-      })
-
       const en = await payload.findGlobal({
         slug: SLUG,
         locale: 'en',
         fallbackLocale: false,
         depth: 0,
       })
-      expect((en as { navigation?: Record<string, unknown> }).navigation ?? {}).toEqual({})
-      await resetArchive()
+      expect((en as { navigation?: Record<string, unknown> }).navigation).toMatchObject(NAVIGATION)
     })
 
-    // ⚠ A richText field is a jsonb column too, and its Lexical tree reads as a
-    // group whose one undeclared key is `root`. Sweeping that would empty the
-    // field. Only a column holding strings is a leaf group's, which is the test
-    // the pass applies before it touches an undeclared column.
-    it('leaves an undeclared column alone when its values are not strings', async () => {
-      const tree = { root: { type: 'root', children: [] } }
-      await withSchema(payload, async (tx) => {
-        await tx.execute(sql`
-          UPDATE "wm_web_translations_locales"
-             SET "footer" = ${JSON.stringify(tree)}::jsonb
-           WHERE "_locale" = 'en'`)
-      })
+    it('carries its words to a key declaring renamedFrom across groups', async () => {
+      await resetArchive()
+      await writeBlocksGeneral('en', { hours: 'Hours' })
+      await writeBlocksGeneral('fr', { hours: 'Heures' })
 
-      await reconcileEnglishDefaults(payload, [target({ hours: { type: 'string' } })])
+      await reconcileEnglishDefaults(payload, [
+        target({
+          hours: { type: 'string' },
+          about: { type: 'string', default: 'About', renamedFrom: 'navigation.about_meditation' },
+        }),
+      ])
 
+      expect((await blocksGeneral('en')).about).toBe('About Meditation')
+      expect((await blocksGeneral('fr')).about).toBe('À propos de la méditation')
+    })
+
+    // The version half. A global's update loads the document it is about to
+    // write from the `latest: true` version row, so a carried value missing
+    // there is undone by the next ordinary save. Only a direct read proves the
+    // row: an ordinary save writes it on the way past either way.
+    it('carries them into the version rows too', async () => {
       const stored = await withSchema(payload, async (tx) => {
         const result = (await tx.execute(sql`
-          SELECT "footer" AS value FROM "wm_web_translations_locales" WHERE "_locale" = 'en'`)) as
+          SELECT "version_blocks_general" ->> 'about' AS value
+            FROM "_wm_web_translations_v_locales"
+           WHERE "_locale" = 'fr'
+             AND "_parent_id" IN (SELECT "id" FROM "_wm_web_translations_v" WHERE "latest")`)) as
           { rows?: Array<{ value: unknown }> } | Array<{ value: unknown }>
         const rows = Array.isArray(result) ? result : (result.rows ?? [])
         return rows[0]?.value
       })
 
-      expect(stored).toEqual(tree)
+      expect(stored).toBe('À propos de la méditation')
+    })
+
+    // ⚠ **The declaration outlives the column.** A later deploy drops a retired
+    // group's column while upstream keeps its `renamedFrom`, and selecting a
+    // column that is gone throws — `payload.config.ts` catches that, so the
+    // whole pass would stop, on this boot and every one after it.
+    it('reports a renamedFrom whose column is gone, and finishes the pass', async () => {
+      await resetArchive()
+      await writeBlocksGeneral('en', { hours: 'Hours' })
+
+      await reconcileEnglishDefaults(payload, [
+        target({
+          hours: { type: 'string' },
+          dropped: { type: 'string', default: 'Dropped', renamedFrom: 'gone_group.email' },
+        }),
+      ])
+
+      expect((await blocksGeneral('en')).dropped).toBe('Dropped')
     })
   })
 
   describe('the whole pass', () => {
     // ⚠ The count is the point, not a performance nicety. This pass runs on
     // every boot, and each step reads the stored copy it already has in memory
-    // before issuing anything — so a declaration that has not moved costs the
-    // table's column list plus one SELECT over those columns, and nothing else.
-    // Writing unconditionally instead was measured at ~190 statements a boot
-    // across the three globals, rising permanently with every rename ever
-    // declared, because nothing prunes the swept record.
-    it('costs two reads per table when nothing has changed', async () => {
+    // before issuing anything — so a declaration that has not moved costs one
+    // SELECT over the table's declared columns and nothing else. The column list
+    // is a second read, asked for only where a `renamedFrom` names a group no
+    // leaf declares. Writing unconditionally instead was measured at ~190
+    // statements a boot across the three globals.
+    it('costs one read per table when nothing has changed', async () => {
       const declared = [
         target({
           hours: { type: 'string', default: 'Hours' },
@@ -490,7 +430,7 @@ describe('reconcileEnglishDefaults', () => {
       ]
       await reconcileEnglishDefaults(payload, declared)
 
-      expect(await reconcileEnglishDefaults(payload, declared)).toBe(2)
+      expect(await reconcileEnglishDefaults(payload, declared)).toBe(1)
     })
 
     it('changes nothing on a second run', async () => {

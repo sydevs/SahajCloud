@@ -81,6 +81,7 @@ interface GroupSchema {
   type: 'object'
   description?: string
   properties?: Record<string, LeafPropertySchema | GroupSchema>
+  /** Declared by the producers, and deliberately unread — see `stringsSchema`. */
   additionalProperties?: boolean
   screenshot?: string
   /**
@@ -182,15 +183,21 @@ function pascalCase(...segments: (string | undefined)[]): string {
  *   `useDefaults` Ajv writes a declared default into the data it validates, so
  *   emitting it would store copy nobody typed. `reconcileEnglishDefaults` is
  *   what delivers one instead.
+ * - ⚠ **The shape stays open, whatever the group declares.** A site owns the
+ *   keys it reads, so its sync commit can retire one while every locale still
+ *   holds it — and a closed shape makes Payload refuse *every* later save of
+ *   the global, against a tab nobody opened, the save that would remove the key
+ *   included. The stored copy is not ours to validate against somebody else's
+ *   declaration. The named interface and the per-key types survive; only the
+ *   refusal goes, and with it the sweep that existed to avoid it
+ *   (`src/globals/AGENTS.md`).
  */
 export function stringsSchema({
-  allowAdditional,
   fieldName,
   globalSlug,
   parentGroup,
   stringProps,
 }: {
-  allowAdditional: boolean
   fieldName: string
   globalSlug: string
   parentGroup?: string
@@ -219,7 +226,7 @@ export function stringsSchema({
     schemaTitle,
     schema: {
       type: 'object',
-      additionalProperties: allowAdditional,
+      additionalProperties: true,
       properties,
     },
   }
@@ -261,7 +268,6 @@ function createStringsJsonField(
   return jsonField({
     name: fieldName,
     ...stringsSchema({
-      allowAdditional: group.additionalProperties === true,
       fieldName,
       globalSlug,
       parentGroup,
