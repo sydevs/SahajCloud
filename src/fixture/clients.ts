@@ -10,6 +10,7 @@ export const CLIENT_IDS = {
   dormant: 1_022_006,
   hosted: 1_022_007,
   emptyRegion: 1_022_008,
+  tooSmall: 1_022_009,
 } as const
 
 export default fixture('clients', [
@@ -254,6 +255,65 @@ export default fixture('clients', [
         embedHeight: 'fixed',
       },
       canonical: { owned: false },
+    },
+  },
+  // Verified in a box too small to browse in (#1264): the Install tab's size warning, which is
+  // the one thing wrong with an otherwise finished install.
+  {
+    id: CLIENT_IDS.tooSmall,
+    data: {
+      label: 'Fixture Narrowfield Sidebar Site',
+      enabled: true,
+      enableAPIKey: true,
+      notes: 'Install complete, but the embed is 220x640 px — too narrow for the atlas.',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+      primaryContact: ID.managers.regionManager,
+      region: REGION_IDS.unmanagedCountry,
+      title: 'Narrowfield Meditation',
+      language: 'en',
+      site: {
+        domain: 'narrowfield-classes.example.invalid',
+        page: '/meditation-classes',
+        track: 'wp-selfhosted',
+        embedHeight: 'fixed',
+      },
+      canonical: {
+        owned: true,
+        nextVerifyAt: at({ days: 1, hour: 3 }),
+        verification: {
+          verified: {
+            domain: 'narrowfield-classes.example.invalid',
+            mount: 'https://narrowfield-classes.example.invalid/meditation-classes',
+            widgetVersion: 3,
+            tooSmall: { width: 220, height: 640 },
+            at: at({ days: -1, hour: 3 }),
+          },
+          failureCount: 0,
+          attempts: [{ at: at({ days: -1, hour: 3 }), status: 'verified' }],
+          routingProbe: { at: at({ days: -1, hour: 3 }), verdict: 'path', failedAttempts: 0 },
+          seo: {
+            at: at({ days: -1, hour: 3 }),
+            results: [
+              { route: '/', check: 'title', status: 'pass' },
+              { route: '/', check: 'canonical', status: 'pass' },
+              { route: '/', check: 'json-ld', status: 'pass' },
+              { route: '/', check: 'body', status: 'pass' },
+            ],
+          },
+        },
+      },
+      embedMetadata: {
+        'https://narrowfield-classes.example.invalid/meditation-classes': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          lastSeen: at({ days: 0, hour: 7 }),
+        },
+      },
+      usage: { dailyRequests: 31, totalRequests: 2400, firstRequestAt: at({ days: -40, hour: 9 }) },
     },
   },
   // Set up before its first class: the Atlas tab's preview has nothing to draw.

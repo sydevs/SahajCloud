@@ -40,6 +40,7 @@ import {
   buildMilestones,
   checkOutcome,
   sectionConfirmed,
+  SIZING_GUIDE_URL,
   stageBanner,
   type StepStatus,
 } from './installModel'
@@ -445,7 +446,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const tracksHere = platform ? TRACKS_BY_PLATFORM[platform] : []
   const showProblem = addressInput.trim() !== '' && address.problem !== null
   const ready = activeTrack !== null && atlasPath !== null
-  const stage = stageBanner(model.stage, activeTrack?.searchListings !== false)
+  const stage = stageBanner(model, activeTrack?.searchListings !== false)
   const verifiedPage = verification?.verified
   const livePage = verifiedPage
     ? `https://${verifiedPage.domain}${verifiedPage.mount}`
@@ -487,6 +488,15 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
           >
             {stage.text}
           </InfoBanner>
+          {model.sizeWarning ? (
+            <InfoBanner
+              action={{ href: SIZING_GUIDE_URL, label: 'How to size the element' }}
+              title="The atlas needs more room"
+              type="warning"
+            >
+              {model.sizeWarning}
+            </InfoBanner>
+          ) : null}
           {apiKey === null ? (
             <InfoBanner
               action={{ href: editUrl, label: 'Generate one on the Edit tab' }}

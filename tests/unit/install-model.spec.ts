@@ -11,7 +11,10 @@ import {
   installProgress,
   MILESTONE_STATUS,
   milestonesForRecord,
+  MIN_EMBED_HEIGHT_PX,
+  MIN_EMBED_WIDTH_PX,
   sectionConfirmed,
+  stageBanner,
 } from '../../src/components/admin/InstallGuide/installModel'
 import { TRACK_META, tracksFor } from '../../src/components/admin/InstallGuide/steps'
 import { reportedMountsFor } from '../../src/lib/clients/site'
@@ -52,14 +55,16 @@ const mount = (key: string, lastSeen: string): EmbedMetadata => ({
   },
 })
 
+const VERIFIED_EMBED = {
+  domain: 'sahajayoga.ca',
+  mount: '/free-classes',
+  widgetVersion: 3,
+  at: '2026-10-01T00:00:00.000Z',
+} satisfies NonNullable<CanonicalVerification['verified']>
+
 const verified = (overrides: Partial<CanonicalVerification> = {}): CanonicalVerification => ({
   ...EMPTY_VERIFICATION,
-  verified: {
-    domain: 'sahajayoga.ca',
-    mount: '/free-classes',
-    widgetVersion: 3,
-    at: '2026-10-01T00:00:00.000Z',
-  },
+  verified: VERIFIED_EMBED,
   ...overrides,
 })
 
@@ -731,6 +736,79 @@ describe('sectionConfirmed — when a section stops offering Check my site', () 
       }),
     )
     expect(sectionConfirmed(step4, after.stepStatus)).toBe(true)
+  })
+})
+
+/**
+ * An embed the widget verified in a box too small to browse in (#1264).
+ *
+ * The one problem on this tab that no step can be redone to fix and no check can confirm: the
+ * element's size is the host page's, so the warning is the page's too, not a step's message.
+ */
+describe('buildInstallModel — an embed too small to browse in', () => {
+  const BOX = { width: 220, height: 640 }
+
+  const build = (verification: CanonicalVerification) =>
+    buildInstallModel({
+      atlasUrl: '/free-classes',
+      track: TRACK,
+      embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
+      verification,
+    })
+
+  const narrow = (overrides: Partial<CanonicalVerification> = {}) =>
+    verified({ verified: { ...VERIFIED_EMBED, tooSmall: BOX }, ...overrides })
+
+  it('raises warnings with no search problem to redo', () => {
+    const model = build(narrow())
+    expect(model.stage).toBe('warnings')
+    expect(model.failures).toEqual([])
+  })
+
+  // The floors are quoted from the widget, never decided here, so the line reads them off the
+  // same two constants `src/views/InlineEmbedView/fit.ts` in SahajAtlasWeb owns.
+  it('names the measured box and both floors the atlas needs', () => {
+    const { sizeWarning } = build(narrow())
+    expect(sizeWarning).toContain('220×640 px')
+    expect(sizeWarning).toContain(`${MIN_EMBED_WIDTH_PX} px`)
+    expect(sizeWarning).toContain(`${MIN_EMBED_HEIGHT_PX} px`)
+  })
+
+  it('warns about nothing for an embed the atlas has room in', () => {
+    const model = build(verified())
+    expect(model.sizeWarning).toBeNull()
+    expect(model.stage).toBe('verified')
+  })
+
+  // A service past its failure budget keeps its last-good snapshot, so the box in it is the size
+  // of an embed nobody can reach. The missing map is the news, not its width.
+  it('says nothing once the service has lost its verification', () => {
+    expect(build(narrow({ failureCount: CANONICAL_FAILURE_LIMIT })).sizeWarning).toBeNull()
+  })
+
+  describe('stageBanner — which problem the top banner names', () => {
+    const failing = seo([
+      { route: '/', check: 'title', status: 'fail', detail: 'The title is the theme’s.' },
+    ])
+
+    it('names the size when the size is all that is wrong', () => {
+      const banner = stageBanner(build(narrow()), true)
+      expect(banner.type).toBe('warning')
+      expect(banner.title).toContain('too small')
+      expect(banner.text).not.toContain('search engines')
+    })
+
+    it('names both when a search check failed too', () => {
+      const banner = stageBanner(build(narrow({ seo: failing })), true)
+      expect(banner.text).toContain('too small')
+      expect(banner.text).toContain('search engines')
+    })
+
+    it('keeps the search wording for a search problem on its own', () => {
+      const banner = stageBanner(build(verified({ seo: failing })), true)
+      expect(banner.text).toContain('search engines')
+      expect(banner.title).not.toContain('too small')
+    })
   })
 })
 

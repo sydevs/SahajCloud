@@ -5,7 +5,11 @@ import type { InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { ReportedMount } from '@/lib/clients/site'
 import { isPrimaryPage, normalizeMountPath, reportedMountsFor } from '@/lib/clients/site'
-import type { CanonicalVerification, SeoCheckResult } from '@/lib/clients/verification'
+import type {
+  CanonicalVerification,
+  SeoCheckResult,
+  VerifiedEmbed,
+} from '@/lib/clients/verification'
 import { isAtFailureLimit } from '@/lib/clients/verification'
 import type { Client } from '@/payload-types'
 
@@ -22,6 +26,20 @@ import { PLATFORM_LABELS, stepForCheck, TRACK_META } from './steps'
 
 /** How far along the install is. One answer, for the banner at the top. */
 type InstallStage = 'waiting' | 'seen' | 'verifying' | 'verified' | 'warnings' | 'failed'
+
+/**
+ * The widget's own floors, quoted in the size warning.
+ *
+ * ⚠ **Quoted, never decided here.** `src/views/InlineEmbedView/fit.ts` in SahajAtlasWeb is what
+ * measures the element and what `tooSmall` means; these two numbers only let the warning say how
+ * much room to give it. A copy that drifts warns about a box the atlas is happy with.
+ */
+export const MIN_EMBED_WIDTH_PX = 280
+export const MIN_EMBED_HEIGHT_PX = 360
+
+/** Where a volunteer reads what to change. */
+export const SIZING_GUIDE_URL =
+  'https://github.com/sydevs/SahajAtlasWeb/blob/main/docs/embedding.md#sizing-the-element'
 
 /**
  * What one step's light says, and why.
@@ -46,6 +64,30 @@ export interface InstallModel {
   stepStatus: Partial<Record<StepId, StepStatus>>
   /** Failures the volunteer has to act on, in step order. */
   failures: SeoCheckResult[]
+  /**
+   * One line about an embed the widget verified in a box too small to browse in, or `null`.
+   *
+   * Not a step's message: the element's size is not a step any track names, and no check the
+   * volunteer can redo answers it. It belongs to the page, so the tab shows it as its own notice.
+   */
+  sizeWarning: string | null
+}
+
+/**
+ * What a volunteer is told about an element too small for the inline atlas.
+ *
+ * Both floors are named, because the marker carries the box and not which of the two it missed —
+ * the height counts only where the page cannot let the element grow, and only the widget knows
+ * whether it could.
+ */
+function sizeWarningFor(box: VerifiedEmbed['tooSmall']): string | null {
+  if (!box) return null
+  return (
+    `Your atlas is ${box.width}×${box.height} px on the page. The map needs ` +
+    `${MIN_EMBED_WIDTH_PX} px of width, and ${MIN_EMBED_HEIGHT_PX} px of height where the page ` +
+    `cannot let it grow. Visitors see only its heading and an Expand map button, so give the ` +
+    `element more room.`
+  )
 }
 
 /**
@@ -136,6 +178,9 @@ export function buildInstallModel(args: {
   // this half: a press of Check never spends the budget, so a volunteer whose
   // own press just failed would be told nothing had happened.
   const refused = verification?.attempts.some((attempt) => attempt.status === 'failed') ?? false
+  // Only off a verification that still counts: a released service keeps its last-good snapshot,
+  // and warning about the size of a box nobody confirmed is noise over a lost map.
+  const sizeWarning = live ? sizeWarningFor(verification?.verified?.tooSmall) : null
 
   const stage: InstallStage = busy
     ? 'verifying'
@@ -145,11 +190,11 @@ export function buildInstallModel(args: {
         ? refused
           ? 'failed'
           : 'seen'
-        : failures.length > 0
+        : failures.length > 0 || sizeWarning !== null
           ? 'warnings'
           : 'verified'
 
-  return { stage, candidate, reported, stepStatus, failures }
+  return { stage, candidate, reported, stepStatus, failures, sizeWarning }
 }
 
 /**
@@ -226,7 +271,14 @@ export interface BannerContent {
   text: string
 }
 
-/** The banner at the top of the tab, per stage. */
+/**
+ * The banner at the top of the tab, per stage.
+ *
+ * ⚠ **`warnings` has two causes, and they are not the same news.** A search problem still leaves
+ * visitors a working map and a red step to redo; a box too small to browse in leaves them nothing
+ * to use and no step at all. So the `warnings` words here are the search case, and
+ * {@link stageBanner} replaces them wherever the size is what is standing.
+ */
 const STAGE_BANNERS: Record<InstallStage, BannerContent> = {
   waiting: {
     type: 'default',
@@ -256,12 +308,29 @@ const STAGE_BANNERS: Record<InstallStage, BannerContent> = {
   },
 }
 
-/** The top banner for a stage, worded for a track with no search listings where that differs. */
-export function stageBanner(stage: InstallStage, searchListings: boolean): BannerContent {
-  const banner = STAGE_BANNERS[stage]
-  return stage === 'verified' && !searchListings
-    ? { ...banner, text: 'Visitors can find classes on your site.' }
-    : banner
+/**
+ * The top banner, worded for what is actually standing.
+ *
+ * Takes the model rather than the stage alone, so the banner and the notices under it cannot
+ * disagree about which problem the volunteer has.
+ */
+export function stageBanner(model: InstallModel, searchListings: boolean): BannerContent {
+  const banner = STAGE_BANNERS[model.stage]
+  if (model.stage === 'verified') {
+    return searchListings ? banner : { ...banner, text: 'Visitors can find classes on your site.' }
+  }
+  if (model.stage !== 'warnings' || model.sizeWarning === null) return banner
+  return model.failures.length > 0
+    ? {
+        ...banner,
+        title: 'Live, with problems to fix',
+        text: 'Your atlas is too small for visitors to browse, and search engines cannot read part of it.',
+      }
+    : {
+        ...banner,
+        title: 'Live, but too small to use',
+        text: 'Your atlas is on your site, in a space too small to browse in.',
+      }
 }
 
 /**
