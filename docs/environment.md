@@ -83,15 +83,17 @@ This replaces putting `SAHAJCLOUD_PREVIEW_SECRET` on the URL. A long-lived symme
 
 Two guards stand between a credential and this public repository, and neither covers the other.
 
-**GitHub push protection** refuses a push carrying a known provider token, before the token is ever published. Rotate the value at the provider first, then strip it from the commits and push again. Take GitHub's bypass only for a value you have confirmed is not a credential — and allowlist it below in the same change, or the second guard stops the pull request instead.
+**GitHub push protection** refuses a push carrying a known provider token, before the token is ever published. Rotate the value at the provider first, then strip it from the commits and push again. Take GitHub's bypass only for a value you have confirmed is not a credential — and allowlist it below in the same change, or the second guard turns the pull request's checks red.
 
-**The `Secret Scan` job** (`.github/workflows/ci.yml`) runs gitleaks over the commits a pull request adds, so a secret committed and then deleted inside one branch still fails. It covers what push protection cannot: this repository's own secrets — `PAYLOAD_SECRET`, `LIVE_PREVIEW_SIGNING_KEY`, `PREVIEW_PROXY_SECRET`, `ADMIN_TOKEN` — any high-entropy string, and every provider GitHub has no pattern for.
+**The `Secret Scan` job** (`.github/workflows/ci.yml`) runs gitleaks over the commits a pull request adds, so a secret committed and then deleted inside one branch still fails. It covers what push protection cannot: this repository's own secrets — `PAYLOAD_SECRET`, `LIVE_PREVIEW_SIGNING_KEY`, `PREVIEW_PROXY_SECRET`, `ADMIN_TOKEN` — any high-entropy string, and every provider GitHub has no pattern for. ⚠ **It reports; it does not yet block.** Only a check named in the "Protect Main Branch" ruleset stops a merge, as `Dependency Review / review` is, so until a repository admin adds `Secret Scan` there a red scan is advisory and a human has to read it.
 
-**To add a committed default the job flags**, put the value itself in `.gitleaks.toml`, as an anchored `regexes` entry under whichever allowlist it belongs to, with a one-line comment saying why publishing it costs nothing. ⚠ Never add `.env` under `paths`: that file is where a real credential is likeliest to land, so a path allowlist would blind the gate exactly where it matters most. Confirm the entry before you push — this exits 0 on a clean tree, and skips what `.gitignore` names:
+**To add a committed default the job flags**, put the value itself in `.gitleaks.toml`, as an anchored `regexes` entry under whichever allowlist it belongs to, with a one-line comment saying why publishing it costs nothing. ⚠ Never add `.env` under `paths`: that file is where a real credential is likeliest to land, so a path allowlist would blind the gate exactly where it matters most. Confirm the entry before you push, with the range the job itself scans:
 
 ```bash
-gitleaks dir . --no-banner --redact
+gitleaks git --no-banner --redact --log-opts="origin/main..HEAD"
 ```
+
+`gitleaks dir . --no-banner --redact` sweeps the working tree instead, which is the check for a fresh clone. ⚠ It reads **gitignored** files too, `.env.local` and `.env.claude.local` among them, so on a configured checkout it reports the real credentials there. Rotate or move one of those; never allowlist it.
 
 ## Environment Variable Validation
 

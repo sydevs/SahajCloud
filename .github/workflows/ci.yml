@@ -200,10 +200,12 @@ jobs:
         with:
           fetch-depth: 0 # both event SHAs have to be present for `git log <base>..<head>`
 
-      # Version and digest are both pinned, so the gate cannot change under a
-      # pull request. `gitleaks/gitleaks-action` is deliberately unused: it
-      # demands a GITLEAKS_LICENSE for an organization-owned repository, and
-      # the CLI needs no account at all.
+      # Version and digest are both pinned, so the SCANNER cannot change under
+      # a pull request. Its rules still can: `.gitleaks.toml` is read from the
+      # branch, so a diff touching that file is part of what a reviewer checks.
+      # `gitleaks/gitleaks-action` is deliberately unused: it demands a
+      # GITLEAKS_LICENSE for an organization-owned repository, and the CLI
+      # needs no account at all.
       - name: Install gitleaks
         env:
           VERSION: 8.30.1
