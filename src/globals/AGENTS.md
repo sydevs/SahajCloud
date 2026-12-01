@@ -198,7 +198,7 @@ them to `sy-atlas-translations` and `wm-web-translations`, #709 to
 
 ### ⚠ Two Atlas groups hold live production data
 
-`emails` (registrant mail) and `event.auto_title` (the CMS auto-titles, declared by the widget schema) are the
+`emails` (registrant mail) and `event.auto_title` (the CMS auto-titles) are the
 only translations anywhere that an editor has actually written. Everything
 else is seeded copy. So `seeds/translations/import.ts` never sends either
 group for any locale but English, and for English it fills only a key that
@@ -423,8 +423,9 @@ sharing one `maxLength` counter.
 }
 ```
 
-Selection at render time is server-side, via `pluralize()`
-(`Intl.PluralRules` — see `docs/rules/email.md`), not in the CMS.
+A reader selects the form at render time through i18next, by
+`Intl.PluralRules` — `createTranslator` for registrant mail (see
+`docs/rules/email.md`), and each site's own i18next — never in the CMS.
 `EMAIL_STRING_DEFAULTS` must define the same expanded family (English
 suffices. `few`/`many` fall back to `other`).
 

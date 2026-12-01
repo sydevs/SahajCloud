@@ -245,7 +245,7 @@ describe('Translations Globals Configuration', () => {
         'display',
         'actions',
         'recurrence',
-        'title',
+        'auto_title',
         'calendar',
         'form',
         'errors',

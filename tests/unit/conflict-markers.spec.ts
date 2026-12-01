@@ -5,6 +5,8 @@ import { join, resolve } from 'node:path'
 
 import { describe, expect, it, onTestFinished } from 'vitest'
 
+import { GIT_SPEC_TIMEOUT_MS } from '../utils/gitSpecTimeout'
+
 /**
  * **Markdown is the one place a conflict marker is silent.** Every other tracked
  * format breaks a parser or the type-checker, and no lint covers `docs/`, so a
@@ -55,9 +57,13 @@ function grepConflictMarkers(cwd: string): string[] {
 }
 
 describe('no tracked file carries an unresolved conflict block', () => {
-  it('finds no conflict marker in the tree', () => {
-    expect(grepConflictMarkers(ROOT)).toEqual([])
-  })
+  it(
+    'finds no conflict marker in the tree',
+    () => {
+      expect(grepConflictMarkers(ROOT)).toEqual([])
+    },
+    GIT_SPEC_TIMEOUT_MS,
+  )
 
   /**
    * A guard that has never matched anything has not been tested: a pattern
@@ -70,22 +76,26 @@ describe('no tracked file carries an unresolved conflict block', () => {
    * enumeration, the pathspec and `.gitattributes` — every structural way the
    * scan can come back empty.
    */
-  it('matches all three marker lines in a tracked file', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'conflict-markers-'))
-    onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+  it(
+    'matches all three marker lines in a tracked file',
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), 'conflict-markers-'))
+      onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
 
-    writeFileSync(
-      join(dir, 'sample.md'),
-      `${OURS} HEAD\nours\n${SEPARATOR}\ntheirs\n${THEIRS} main\n`,
-    )
-    // `-f` on the add, in case a contributor's global excludes file ignores it.
-    execFileSync('git', ['-c', 'init.defaultBranch=main', 'init', '-q'], { cwd: dir })
-    execFileSync('git', ['add', '-f', 'sample.md'], { cwd: dir })
+      writeFileSync(
+        join(dir, 'sample.md'),
+        `${OURS} HEAD\nours\n${SEPARATOR}\ntheirs\n${THEIRS} main\n`,
+      )
+      // `-f` on the add, in case a contributor's global excludes file ignores it.
+      execFileSync('git', ['-c', 'init.defaultBranch=main', 'init', '-q'], { cwd: dir })
+      execFileSync('git', ['add', '-f', 'sample.md'], { cwd: dir })
 
-    expect(grepConflictMarkers(dir)).toEqual([
-      `sample.md:1:${OURS} HEAD`,
-      `sample.md:3:${SEPARATOR}`,
-      `sample.md:5:${THEIRS} main`,
-    ])
-  })
+      expect(grepConflictMarkers(dir)).toEqual([
+        `sample.md:1:${OURS} HEAD`,
+        `sample.md:3:${SEPARATOR}`,
+        `sample.md:5:${THEIRS} main`,
+      ])
+    },
+    GIT_SPEC_TIMEOUT_MS,
+  )
 })

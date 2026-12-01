@@ -3,9 +3,10 @@
  *
  * Three contracts, none of which any type can express:
  *
- * 1. **Two groups mirror code, not copy.** `registration.questions` keys are
- *    the question names a registration is stored under, and `emails` keys are
- *    what the email resolver reads. A key renamed on one side alone renders blank, or silently stops matching.
+ * 1. **Three groups mirror code, not copy.** `registration.questions` keys are
+ *    the question names a registration is stored under, `event.auto_title` keys are
+ *    the auto-title slots, and `emails` keys are what the email resolver reads.
+ *    A key renamed on one side alone renders blank, or silently stops matching.
  * 2. **A seed may only write keys the schema declares.** Since #705 each JSON
  *    column validates against its own schema on write, so an undeclared key
  *    fails the seed run rather than the review.
@@ -19,6 +20,7 @@ import path from 'path'
 import { describe, expect, it } from 'vitest'
 
 import schemaJson from '@/globals/SahajAtlasTranslations/translationsSchema.json' with { type: 'json' }
+import { EVENT_TITLE_SLOTS } from '@/lib/eventTitle/compose'
 import { EVENT_REGISTRATION_QUESTIONS } from '@/lib/registrations/questions'
 import { EMAIL_STRING_DEFAULTS, EMAILS_GROUP_DEFAULTS } from '@/lib/translations/emailStrings'
 import { PLURAL_CATEGORIES } from '@/lib/translations/pluralCategories'
@@ -152,6 +154,12 @@ describe('atlas translations schema', () => {
     )
   })
 
+  it('names event.auto_title exactly after EVENT_TITLE_SLOTS', () => {
+    expect(Object.keys(group('event', 'auto_title').properties ?? {}).sort()).toEqual(
+      [...EVENT_TITLE_SLOTS].sort(),
+    )
+  })
+
   const emailKeys = Object.keys(EMAIL_STRING_DEFAULTS)
   const isRecurrence = (key: string) => key.startsWith('recurrence_')
 
@@ -217,7 +225,12 @@ describe('atlas translations schema', () => {
   it('declares widget-facing keys across many leaf groups', () => {
     expect(schemaShape(schema).leafGroups).toBeGreaterThanOrEqual(30)
     expect(
-      declaredKeys().filter((key) => !key.startsWith('emails.') && !key.startsWith('seo.')).length,
+      declaredKeys().filter(
+        (key) =>
+          !key.startsWith('emails.') &&
+          !key.startsWith('event.auto_title.') &&
+          !key.startsWith('seo.'),
+      ).length,
     ).toBeGreaterThanOrEqual(200)
   })
 
@@ -263,10 +276,10 @@ describe('atlas translations seeds', () => {
 
   // Both groups hold live production data. A seed that carried either would
   // overwrite registrant email chrome, or the CMS auto-titles, on every run.
-  it.each(SEED_LOCALES)('data.%s.json carries no emails', (locale) => {
+  it.each(SEED_LOCALES)('data.%s.json carries neither emails nor event.auto_title', (locale) => {
     const owned = seedEntries(readSeed(locale))
       .map(([key]) => key)
-      .filter((key) => key.startsWith('emails.'))
+      .filter((key) => key.startsWith('emails.') || key.startsWith('event.auto_title.'))
     expect(owned).toEqual([])
   })
 
@@ -274,8 +287,8 @@ describe('atlas translations seeds', () => {
   // it misses is a key nothing can render. `seo` is the one group no widget
   // view reads, and it is covered here anyway: the seed owns it, and English is
   // the one locale where a blank landing description is an omission rather than
-  // the deliberate `null` the endpoint answers with (#778). `emails` is
-  // seeded too, but from the English defaults the importer
+  // the deliberate `null` the endpoint answers with (#778). `emails` and
+  // `event.auto_title` are seeded too, but from the English defaults the importer
   // merges into blank keys, never from this file. `few` and `many` are exempt:
   // English has no such plural category, and a value there would be invented.
   // A key declaring its own `default` is exempt for the reason the case below
@@ -288,6 +301,7 @@ describe('atlas translations seeds', () => {
         !seeded.has(key) &&
         !defaulted.has(key) &&
         !key.startsWith('emails.') &&
+        !key.startsWith('event.auto_title.') &&
         !/_(few|many)$/.test(key),
     )
     expect(missing).toEqual([])

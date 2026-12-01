@@ -699,7 +699,7 @@
     },
     "event": {
       "type": "object",
-      "description": "One event: how it is described, the actions offered on it, and its schedule.",
+      "description": "One event: how it is described, the actions offered on it, its schedule, and its auto-generated CMS title.",
       "properties": {
         "display": {
           "type": "object",
@@ -976,6 +976,33 @@
             "monthly_date": {
               "type": "string",
               "description": "Repeats on a fixed day number each month. `%{day}` = day of the month."
+            }
+          },
+          "additionalProperties": false
+        },
+        "auto_title": {
+          "type": "object",
+          "description": "Auto-generated event title, used when a manager leaves an event's title blank — preferred over a hand-written generic name, because it can be improved for every event at once. One complete sentence per time of day (not a shared prefix plus a separate word). `%{place}` = the venue name, or the first comma-segment of the street address. NOTE: the event title is no longer localized (#609) — only the default locale's set below is read, and the Atlas widget translates the composed title client-side.",
+          "properties": {
+            "morning": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Auto-title for an event starting between 05:00 and 11:59 local time. `%{place}` = venue or street."
+            },
+            "afternoon": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Auto-title for an event starting between 12:00 and 16:59 local time. `%{place}` = venue or street."
+            },
+            "evening": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Auto-title for an event starting between 17:00 and 21:59 local time. `%{place}` = venue or street."
+            },
+            "default": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Auto-title used when the start time is late (22:00–04:59) or the event has no schedule at all. `%{place}` = venue or street."
             }
           },
           "additionalProperties": false

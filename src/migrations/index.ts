@@ -29,7 +29,8 @@ import * as migration_20261127_220000_atlas_filter_counts from './20261127_22000
 import * as migration_20261127_230000_atlas_clear_filters from './20261127_230000_atlas_clear_filters';
 import * as migration_20261128_000000_atlas_times_note from './20261128_000000_atlas_times_note';
 import * as migration_20261128_010000_atlas_filter_more_area from './20261128_010000_atlas_filter_more_area';
-import * as migration_20261201_000000_atlas_event_auto_title from './20261201_000000_atlas_event_auto_title';
+import * as migration_20261201_180000_compose_region_slugs_nfc from './20261201_180000_compose_region_slugs_nfc';
+import * as migration_20261201_190000_atlas_event_auto_title from './20261201_190000_atlas_event_auto_title';
 
 export const migrations = [
   {
@@ -188,8 +189,13 @@ export const migrations = [
     name: '20261128_010000_atlas_filter_more_area',
   },
   {
-    up: migration_20261201_000000_atlas_event_auto_title.up,
-    down: migration_20261201_000000_atlas_event_auto_title.down,
-    name: '20261201_000000_atlas_event_auto_title',
+    up: migration_20261201_180000_compose_region_slugs_nfc.up,
+    down: migration_20261201_180000_compose_region_slugs_nfc.down,
+    name: '20261201_180000_compose_region_slugs_nfc',
+  },
+  {
+    up: migration_20261201_190000_atlas_event_auto_title.up,
+    down: migration_20261201_190000_atlas_event_auto_title.down,
+    name: '20261201_190000_atlas_event_auto_title',
   },
 ];

@@ -15,6 +15,7 @@ import type { Payload } from 'payload'
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { EVENT_TITLE_DEFAULTS } from '@/lib/eventTitle/compose'
 import { EMAIL_STRING_DEFAULTS } from '@/lib/translations/emailStrings'
 
 import { createTestEnvironment } from 'tests/utils/testHelpers'
@@ -124,11 +125,12 @@ describe('seed: sy-atlas-translations', () => {
     expect((fr.emails as Record<string, string>).when_label).toBe(FR_WHEN_LABEL)
   })
 
-  it('leaves a filled event.auto_title alone', async () => {
+  it('leaves a filled event.auto_title alone, and fills only the blank slots', async () => {
     const en = await read('en')
     const title = (en.event as Record<string, Record<string, string>>).auto_title
 
     expect(title.morning).toBe(EN_MORNING_TITLE)
+    expect(title.evening).toBe(EVENT_TITLE_DEFAULTS.evening)
   })
 
   it('fills blank English email chrome from the defaults the resolver reads', async () => {
