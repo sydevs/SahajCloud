@@ -101,6 +101,7 @@ async function sendFollowUp(
     req,
   })
 
+  const t = createTranslator(strings)
   const templateProps = {
     brand,
     strings,
@@ -117,9 +118,7 @@ async function sendFollowUp(
     ...(client?.supportEmail && { replyTo: client.supportEmail }),
     // The event title is manager-authored free text; strip line breaks so it
     // can't inject a second header off the Subject line.
-    subject: stripNewlines(
-      createTranslator(strings)('followup_subject', { event: templateProps.eventTitle }),
-    ),
+    subject: stripNewlines(t('followup_subject', { event: templateProps.eventTitle })),
     ...(await renderEmail(createElement(PostEventFollowUpEmail, templateProps))),
   })
 
