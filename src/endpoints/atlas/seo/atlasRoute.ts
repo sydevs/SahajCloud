@@ -86,8 +86,8 @@ export type AtlasRouteTarget =
  *
  * NFC because the same letter has two spellings — `ä` as one code point, or `a`
  * plus a combining mark — and a typed or pasted address may carry either. A
- * stored slug is already composed (`src/fields/slugify.ts`), so composing the
- * inbound route is enough and the lookup side needs nothing. The widget and We
+ * `slugify` composes every slug it writes (`src/fields/slugify.ts`), so composing
+ * the inbound route is enough and the lookup side needs nothing. The widget and We
  * Meditate compose here too, and a parser that did not would refuse an NFD
  * address those two resolve.
  *

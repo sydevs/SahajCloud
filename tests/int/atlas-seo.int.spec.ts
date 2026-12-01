@@ -170,6 +170,15 @@ describe('atlasSeo endpoint', () => {
       parent: region.france,
     })
 
+    // A native-letter slug, for the NFD route case below. It hangs under France
+    // so the `united-kingdom` subtree counts above stay untouched.
+    region.trier = await createRegion({
+      name: 'Universit\u00e4t Trier',
+      slug: 'universit\u00e4t-trier',
+      level: 'venue',
+      parent: region.sandbox,
+    })
+
     // The host/mount/routing a canonical is built from live in
     // `canonical.verification.verified` — job-written from what the CMS observed
     // on the live page — so both halves have to be set for a client to own
@@ -349,6 +358,26 @@ describe('atlasSeo endpoint', () => {
       const { body } = await callSeo({ route: '/united-kingdom' })
       expect(body.description).toBeNull()
       expect(body.openGraph['og:description']).toBeUndefined()
+    })
+
+    // The parser composes a decoded segment and `slugify` composed the stored
+    // slug, so the two spellings of one word meet. The widget and We Meditate
+    // resolve the decomposed form; this endpoint answering nothing where they
+    // answer a region is what makes a canonical describe a document its own page
+    // does not (#1274). The matrix of spellings is the unit spec's.
+    it('resolves a decomposed (NFD) slug to the same region as its composed spelling', async () => {
+      // The fixture's own assumption, asserted rather than trusted: Payload runs
+      // a posted slug through `slugify` on create.
+      expect((await readRegion(region.trier)).slug).toBe('universit\u00e4t-trier')
+
+      const composed = await callSeo({ route: '/france/sandbox-city/universit\u00e4t-trier' })
+      const decomposed = await callSeo({ route: '/france/sandbox-city/universita\u0308t-trier' })
+
+      expect(composed.status).toBe(200)
+      expect(composed.body.id).toBe(region.trier)
+      expect(decomposed.status).toBe(200)
+      expect(decomposed.body.id).toBe(region.trier)
+      expect(decomposed.body.canonical).toBe(composed.body.canonical)
     })
   })
 
