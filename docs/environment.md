@@ -87,7 +87,7 @@ Two guards stand between a credential and this public repository, and neither co
 
 **The `Secret Scan` job** (`.github/workflows/ci.yml`) runs gitleaks over the commits a pull request adds, so a secret committed and then deleted inside one branch still fails. It covers what push protection cannot: this repository's own secrets — `PAYLOAD_SECRET`, `LIVE_PREVIEW_SIGNING_KEY`, `PREVIEW_PROXY_SECRET`, `ADMIN_TOKEN` — any high-entropy string, and every provider GitHub has no pattern for. ⚠ **It reports; it does not yet block.** Only a check named in the "Protect Main Branch" ruleset stops a merge, as `Dependency Review / review` is, so until a repository admin adds `Secret Scan` there a red scan is advisory and a human has to read it.
 
-**To add a committed default the job flags**, put the value itself in `.gitleaks.toml`, as an anchored `regexes` entry under whichever allowlist it belongs to, with a one-line comment saying why publishing it costs nothing. ⚠ Never add `.env` under `paths`: that file is where a real credential is likeliest to land, so a path allowlist would blind the gate exactly where it matters most. Confirm the entry before you push, with the range the job itself scans:
+**To add a committed default the job flags**, put the value itself in `.gitleaks.toml`, as an anchored `regexes` entry under whichever allowlist it belongs to, with a one-line comment saying why publishing it costs nothing — never a `paths` entry, for the reason that file's own header gives. Confirm the entry before you push, with the range the job itself scans:
 
 ```bash
 gitleaks git --no-banner --redact --log-opts="origin/main..HEAD"
