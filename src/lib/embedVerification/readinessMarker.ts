@@ -1,5 +1,8 @@
+import type { JSONSchema4 } from 'json-schema'
+
 import type { RoutingMode } from '@/lib/clients/canonical'
 import { ROUTING_MODES } from '@/lib/clients/canonical'
+import type { ReadinessMarker } from '@/payload-types'
 
 /**
  * Reading the widget's readiness marker out of a rendered page.
@@ -35,18 +38,45 @@ export const READY_ATTR_SELECTOR = `[${READY_ATTR}]`
  */
 export const READY_FIT_SELECTOR = `html[${READY_ATTR}*='"tooSmall"']`
 
-/** What the marker attests. Mirrors `ReadinessMarker` in SahajAtlasWeb. */
-export interface ReadinessMarker {
-  /** Contract version of this JSON's shape — stored as `widgetVersion`. */
-  v: number
-  routing: RoutingMode
-  topLevel: boolean
-  urlWritable: boolean
-  /**
-   * The element's box, in whole pixels, while it is too small for the inline atlas to browse in;
-   * `null` while it fits, and **absent** until the widget has measured it.
-   */
-  tooSmall?: { width: number; height: number } | null
+/**
+ * What the marker attests, generated into `payload-types.ts` as `ReadinessMarker`.
+ *
+ * ⚠ **A wire shape, not a column.** Nothing stores the marker, so this reaches no validator —
+ * `typescript.schema` in `src/payload.config.ts` injects it, and `generate:types` is what writes
+ * the interface. That file is the one SahajAtlasWeb already syncs (`contractSync`), so declaring
+ * the shape here leaves the widget's copy and ours one copy instead of two hand-written halves
+ * that drift a release apart.
+ *
+ * Raw JSON Schema rather than Zod, for the reason `canonicalVerificationSchema` is:
+ * `routing` is an `enum` spliced from {@link ROUTING_MODES}.
+ */
+export const readinessMarkerSchema: JSONSchema4 = {
+  title: 'ReadinessMarker',
+  type: 'object',
+  additionalProperties: false,
+  required: ['v', 'routing', 'topLevel', 'urlWritable'],
+  properties: {
+    v: {
+      type: 'number',
+      description: "Contract version of this JSON's shape — stored as `widgetVersion`.",
+    },
+    routing: { enum: [...ROUTING_MODES] },
+    topLevel: { type: 'boolean' },
+    urlWritable: { type: 'boolean' },
+    tooSmall: {
+      description:
+        "The element's box, in whole pixels, while it is too small for the inline atlas to browse in; `null` while it fits, and **absent** until the widget has measured it.",
+      anyOf: [
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['width', 'height'],
+          properties: { width: { type: 'number' }, height: { type: 'number' } },
+        },
+        { type: 'null' },
+      ],
+    },
+  },
 }
 
 /**
