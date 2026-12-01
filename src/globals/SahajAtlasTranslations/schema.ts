@@ -50,10 +50,15 @@ export interface ComposedSchema {
   clashes: string[]
 }
 
-type Node = SchemaNode | { type: string }
-
-function properties(node: Node): Record<string, Node> {
-  return (node as SchemaNode).properties ?? {}
+/**
+ * The same tree under schemaWalker's name for it.
+ *
+ * `TranslationsSchema` carries the admin's own extras — a tab's `preview`, a
+ * key's `maxLength` — which the merge neither reads nor drops, so the two
+ * describe one JSON shape and this is the only place that has to say so.
+ */
+function asNode(schema: TranslationsSchema): SchemaNode {
+  return schema as unknown as SchemaNode
 }
 
 /**
@@ -64,24 +69,30 @@ function properties(node: Node): Record<string, Node> {
  * value. Only a **leaf** declared twice is a clash: a shared object node is
  * how the `event` tab is assembled at all.
  */
-function mergeNode(base: Node, incoming: Node, path: string[], clashes: string[]): Node {
-  const merged = { ...base, properties: { ...properties(base) } }
+function mergeNode(
+  base: SchemaNode,
+  incoming: SchemaNode,
+  path: string[],
+  clashes: string[],
+): SchemaNode {
+  const merged: SchemaNode = { ...base, properties: { ...base.properties } }
+  const properties = merged.properties ?? {}
 
-  for (const [key, node] of Object.entries(properties(incoming))) {
+  for (const [key, node] of Object.entries(incoming.properties ?? {})) {
     const childPath = [...path, key]
-    const existing = merged.properties[key]
+    const existing = properties[key]
 
     if (existing === undefined) {
-      merged.properties[key] = node
+      properties[key] = node
       continue
     }
 
-    if (!isObjectNode(existing as SchemaNode) || !isObjectNode(node as SchemaNode)) {
+    if (!isObjectNode(existing) || !isObjectNode(node)) {
       clashes.push(childPath.join('.'))
       continue
     }
 
-    merged.properties[key] = mergeNode(existing, node, childPath, clashes)
+    properties[key] = mergeNode(existing, node, childPath, clashes)
   }
 
   return merged
@@ -95,10 +106,10 @@ function mergeNode(base: Node, incoming: Node, path: string[], clashes: string[]
  */
 export function composeTranslationsSchema(fragments: SchemaFragment[]): ComposedSchema {
   const clashes: string[] = []
-  let composed: Node = { type: 'object', properties: {} }
+  let composed: SchemaNode = { type: 'object', properties: {} }
 
   for (const fragment of fragments) {
-    composed = mergeNode(composed, fragment.schema as unknown as Node, [], clashes)
+    composed = mergeNode(composed, asNode(fragment.schema), [], clashes)
   }
 
   return {
