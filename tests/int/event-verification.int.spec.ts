@@ -16,7 +16,7 @@ import {
 } from '@/lib/eventVerification/log'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { withActor } from '@/lib/stateMachine/actor'
-import type { Event, Manager } from '@/payload-types'
+import type { Event, Manager, Region } from '@/payload-types'
 import { readLinkToken, signLinkToken } from '@/plugins/login'
 
 import { setLifecycleState } from '../utils/lifecycleFixtures'
@@ -84,6 +84,8 @@ describe('Event verification lifecycle', () => {
   let adminUser: Manager
   let eventManager: Manager
   let defaultRegion: { id: number }
+  /** Only a country may be parentless (`requireParent`), so every city here names this one. */
+  let rootCountry: Region
   let verifyPageAction: (typeof import('@/app/(frontend)/events/verify/actions'))['verifyEventAction']
   let anon: RestClient
 
@@ -102,6 +104,7 @@ describe('Event verification lifecycle', () => {
       email: 'event-manager@example.com',
       notificationPreferences: { event_verification: { frequency: 'Monthly', method: 'email' } },
     })
+    rootCountry = await testData.createRegion(payload, { level: 'country' })
     defaultRegion = await payload.create({
       collection: 'regions',
       overrideAccess: true,
@@ -109,6 +112,7 @@ describe('Event verification lifecycle', () => {
         name: 'Default City',
         level: 'city',
         mapboxId: 'default-city',
+        parent: rootCountry.id,
         managers: [eventManager.id],
       }),
     })
@@ -274,13 +278,14 @@ describe('Event verification lifecycle', () => {
         payload.findByID({ collection: 'events', id: event.id, overrideAccess: true }),
         payload.findByID({ collection: 'regions', id: defaultRegion.id, overrideAccess: true }),
       ])
-      // "Default City" has no parent → its path is `/<slug>`. The event's path
-      // appends its id, and webUrl joins that to the Atlas host.
-      expect(region.webPath).toBe(`/${region.slug}`)
-      expect(fetched.webPath).toBe(`/${region.slug}/${event.id}`)
+      // "Default City" sits under this suite's country, so its path is that
+      // ancestor chain. The event's path appends its id, and webUrl joins that
+      // to the Atlas host.
+      expect(region.webPath).toBe(`/${rootCountry.slug}/${region.slug}`)
+      expect(fetched.webPath).toBe(`${region.webPath}/${event.id}`)
       // Rooted at the We Meditate surface, not the (noindex) Atlas host — no
       // client owns this region, so the canonical falls all the way back (#634).
-      expect(fetched.webUrl).toBe(`${CANONICAL_FALLBACK}/${region.slug}/${event.id}`)
+      expect(fetched.webUrl).toBe(`${CANONICAL_FALLBACK}${region.webPath}/${event.id}`)
       // appUrl is always emitted but null — there's no Atlas app deep-link base.
       expect(fetched.appUrl).toBeNull()
     })
@@ -298,10 +303,10 @@ describe('Event verification lifecycle', () => {
         }),
         payload.findByID({ collection: 'regions', id: defaultRegion.id, overrideAccess: true }),
       ])
-      expect(fetched.webPath).toBe(`/${region.slug}/${event.id}`)
+      expect(fetched.webPath).toBe(`${region.webPath}/${event.id}`)
       // Rooted at the We Meditate surface, not the (noindex) Atlas host — no
       // client owns this region, so the canonical falls all the way back (#634).
-      expect(fetched.webUrl).toBe(`${CANONICAL_FALLBACK}/${region.slug}/${event.id}`)
+      expect(fetched.webUrl).toBe(`${CANONICAL_FALLBACK}${region.webPath}/${event.id}`)
     })
 
     it('exposes neither webPath nor webUrl while unpublished', async () => {
@@ -677,6 +682,7 @@ describe('Event verification lifecycle', () => {
           name: 'Escalation City',
           level: 'city',
           mapboxId: 'escalation-city',
+          parent: rootCountry.id,
           managers: [regionManager.id],
         }),
       })
@@ -829,6 +835,7 @@ describe('Event verification lifecycle', () => {
         name: 'Colleague City',
         level: 'city',
         mapboxId: 'colleague-city',
+        parent: rootCountry.id,
         managers: [otherManager.id],
       }),
     })

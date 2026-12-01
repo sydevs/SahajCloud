@@ -3,7 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "pt-BR",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/pt-BR/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1256 (12 tabs, 42 leaf groups, grouped by widget view)",
+    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
     "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
@@ -32,10 +32,7 @@
       "not_found_region": "Não encontramos esse lugar.",
       "config": "O Atlas não está configurado corretamente nesta página.",
       "unavailable": "Não é possível participar deste programa no momento.",
-      "share_unavailable": "Ainda não há um link para compartilhar esta meditação.",
-      "no_events": "Nenhum evento encontrado.",
       "back_to_region": "Ver eventos em %{region}",
-      "near_city": "Ver eventos perto de %{city}",
       "browse_countries": "Ver todos os países",
       "search_label": "Ou busque um lugar"
     },
@@ -75,17 +72,19 @@
   },
   "countries": {
     "title": "Aulas gratuitas de meditação",
-    "browse_heading": "Ou navegue por país"
+    "browse_heading": "Ou navegue por país",
+    "near_city": "Aulas perto de %{city}",
+    "near_me": "Aulas perto de mim",
+    "locating": "Buscando sua localização…"
   },
   "search": {
     "chrome": {
       "title": "Buscar",
-      "placeholder": "Buscar eventos perto de…"
+      "placeholder": "Digite sua cidade ou CEP"
     },
     "results": {
       "more": "Mostrar mais",
-      "farther": "Mostrar eventos distantes",
-      "no_nearby": "Nenhum evento num raio de %{km} km."
+      "farther": "Mostrar eventos distantes"
     },
     "sort": {
       "label": "Ordenar",
@@ -96,25 +95,39 @@
     "country_site": {
       "title": "Ainda não há aulas cadastradas em %{country}.",
       "cta": "Acessar o site de %{country}"
-    },
-    "nearby_prompt": {
-      "title": "Procurando aulas perto de %{city}?"
     }
   },
   "filters": {
     "chrome": {
       "title": "Filtros",
       "apply": "Aplicar",
-      "clear": "Limpar tudo",
+      "clear": "Limpar filtros",
       "clear_one": "Limpar",
       "any_time": "Qualquer horário",
-      "no_results": "Nenhum evento corresponde aos seus filtros."
+      "show_classes_one": "Ver %{count} aula",
+      "show_classes_other": "Ver %{count} aulas",
+      "widen_one": "Remover %{label} (%{count} aula)",
+      "widen_other": "Remover %{label} (%{count} aulas)",
+      "no_match": "Nenhuma aula encontrada",
+      "more_area_one": "Mais %{count} aula nesta região.",
+      "more_area_other": "Mais %{count} aulas nesta região."
+    },
+    "where": {
+      "label": "Onde",
+      "near_me": "Perto de mim",
+      "scope": "%{near} a até %{distance}, mais %{online} online"
+    },
+    "when": {
+      "label": "Quando",
+      "count_one": "%{count} horário",
+      "count_other": "%{count} horários"
     },
     "format": {
       "label": "Formato",
       "any": "Qualquer",
       "offline": "Presencial",
-      "online": "Online"
+      "online": "Online",
+      "question": "Online ou presencial"
     },
     "cadence": {
       "label": "Frequência",
@@ -125,7 +138,7 @@
       "once": "Única vez"
     },
     "days": {
-      "label": "Dia da semana"
+      "short_label": "Dia"
     },
     "time": {
       "label": "Horário",
@@ -137,7 +150,8 @@
     "language": {
       "label": "Idioma",
       "all": "Todos os idiomas",
-      "empty": "Nenhum idioma disponível"
+      "count_one": "%{count} idioma",
+      "count_other": "%{count} idiomas"
     },
     "dates": {
       "label": "Data",
@@ -147,11 +161,8 @@
       "pill_until": "Até %{date}",
       "pill_range": "%{start} – %{end}"
     },
-    "region": {
-      "label": "Região",
-      "all": "Todas as regiões",
-      "search": "Buscar regiões…",
-      "empty": "Nenhuma região encontrada"
+    "more": {
+      "label": "Mais filtros"
     }
   },
   "online": {
@@ -162,15 +173,10 @@
     "display": {
       "about": "Sobre esta aula",
       "free_meditation_class": "Aula de meditação gratuita",
-      "chip_full": "Lotado",
       "chip_today": "Hoje",
-      "chip_ended": "Encerrado",
-      "chip_starts": "Começa em %{date}",
       "started_on": "Começou em %{date}",
       "first_session": "Primeira sessão: %{date}",
       "next_session": "Próxima sessão: %{date}",
-      "event_ended": "Este evento foi encerrado",
-      "event_full": "Este evento está lotado",
       "registration_closed": "Inscrições encerradas",
       "registration_required": "Inscrição obrigatória",
       "registration_external": "A inscrição neste evento é feita em outro site",
@@ -189,11 +195,17 @@
       "type_class_fortnightly": "Aula quinzenal",
       "type_class_monthly": "Aula mensal",
       "type_course": "Curso",
-      "type_oneoff": "Evento único",
       "sessions_count_one": "%{count} sessão",
       "sessions_count_other": "%{count} sessões",
       "see_nearby": "Ver eventos próximos",
-      "register_now": "Cadastre-se agora"
+      "register_now": "Cadastre-se agora",
+      "title_in_place": "%{title} em %{place}",
+      "fact_time": "Horário da aula",
+      "fact_place": "Local",
+      "fact_cost": "Custo",
+      "fact_cost_free": "Sempre gratuito",
+      "share_title": "Compartilhar esta aula",
+      "report_details": "Informar dados incorretos da aula"
     },
     "actions": {
       "contact": "Contato",
@@ -222,7 +234,21 @@
     "title": "Calendário",
     "view_month": "Mês",
     "view_week": "Semana",
-    "view_list": "Lista"
+    "view_list": "Lista",
+    "day_count_one": "%{count} aula",
+    "day_count_other": "%{count} aulas",
+    "more_one": "+ %{count} aula",
+    "more_other": "+ %{count} aulas",
+    "none": "Nenhuma aula",
+    "next_7_days": "Próximos 7 dias",
+    "none_in_window": "Nenhuma aula nessas datas.",
+    "none_match_filters": "Nenhuma aula corresponde aos seus filtros nessas datas.",
+    "clear_filters": "Limpar filtros",
+    "next_class": "Próxima aula: %{date}",
+    "share_title": "Aulas de meditação, %{dates}",
+    "see_calendar": "Ver calendário",
+    "see_list": "Ver lista",
+    "times_note": "As aulas online estão no seu fuso horário (%{zone})."
   },
   "registration": {
     "form": {
@@ -253,7 +279,8 @@
     }
   },
   "share": {
-    "native": "Compartilhar…"
+    "native": "Compartilhar…",
+    "more": "Mais"
   },
   "seo": {
     "root_title": "Aulas gratuitas de meditação perto de você",
