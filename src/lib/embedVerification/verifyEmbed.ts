@@ -6,7 +6,7 @@ import type { RoutingProbeResult, VerificationResult } from '@/lib/clients/verif
 import { PROBE_SEGMENT_PREFIX, splitMountKey } from '@/lib/clients/verification'
 
 import { renderPage } from './browserRendering'
-import { parseReadinessMarker, READY_ATTR, READY_FIT_SELECTOR } from './readinessMarker'
+import { parseReadinessMarker, READY_ATTR_SELECTOR, READY_FIT_SELECTOR } from './readinessMarker'
 
 /**
  * Verify that the embed an operator nominated is really on the page and working.
@@ -175,7 +175,7 @@ export async function probeRouting(
     return { status: 'negative', detail: `Mount cannot carry path routing: ${mountKey}` }
   }
 
-  const render = deps.render ?? ((url: string) => renderPage(url, `[${READY_ATTR}]`, deps))
+  const render = deps.render ?? ((url: string) => renderPage(url, READY_ATTR_SELECTOR, deps))
 
   const [probeRender, controlRender] = await Promise.all([render(urls.probe), render(urls.control)])
 

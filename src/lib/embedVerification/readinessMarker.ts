@@ -19,6 +19,9 @@ import { ROUTING_MODES } from '@/lib/clients/canonical'
 /** The attribute the widget writes. Changing it is a cross-repo break. */
 export const READY_ATTR = 'data-sahaj-atlas-ready'
 
+/** What a routing probe waits for: the marker at all, whatever it says. */
+export const READY_ATTR_SELECTOR = `[${READY_ATTR}]`
+
 /**
  * What a mount verification waits for: the marker carrying its `tooSmall` key.
  *
@@ -27,8 +30,8 @@ export const READY_ATTR = 'data-sahaj-atlas-ready'
  * the page before the box is known — and an absent `tooSmall` would then be read as an embed that
  * fits. A widget older than contract v3 never writes the key, so it times out as `marker-absent`.
  *
- * The routing probe keeps waiting on the attribute: it asks only whether the host serves the
- * widget under the mount's subtree, and the element's size says nothing about that.
+ * The routing probe keeps waiting on {@link READY_ATTR_SELECTOR}: it asks only whether the host
+ * serves the widget under the mount's subtree, and the element's size says nothing about that.
  */
 export const READY_FIT_SELECTOR = `html[${READY_ATTR}*='"tooSmall"']`
 

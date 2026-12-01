@@ -81,6 +81,10 @@ export const WORDPRESS_PLUGIN_ZIP_URL =
 /** Where the plugin puts the page it creates, before anyone renames it. */
 export const WORDPRESS_DEFAULT_PATH = '/find-a-class'
 
+/** Where a volunteer reads how much room to give the element (#1264). */
+export const SIZING_GUIDE_URL =
+  'https://github.com/sydevs/SahajAtlasWeb/blob/main/docs/embedding.md#sizing-the-element'
+
 /** One instruction, with the value or file it needs right beside it. */
 export type Action =
   | string

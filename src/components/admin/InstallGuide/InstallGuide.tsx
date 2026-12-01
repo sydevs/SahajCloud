@@ -39,8 +39,8 @@ import {
   buildInstallModel,
   buildMilestones,
   checkOutcome,
+  installSettled,
   sectionConfirmed,
-  SIZING_GUIDE_URL,
   stageBanner,
   type StepStatus,
 } from './installModel'
@@ -50,6 +50,7 @@ import {
   PLATFORM_LABELS,
   PLATFORM_RECOGNISE,
   readAtlasAddress,
+  SIZING_GUIDE_URL,
   TRACK_META,
   TRACKS_BY_PLATFORM,
   tracksFor,
@@ -374,11 +375,10 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   // The poll. Re-reading the record is what turns a report arriving on the
   // volunteer's own site into a confirmed install with nothing clicked.
   //
-  // ⚠ **It stops once the install is finished and clean.** Nothing the tab
-  // reads can change from there without a person, and a volunteer leaves this
-  // page open — so polling on would be 360 document reads an hour saying the
-  // same thing. "Check again" is the way back.
-  const settled = model.stage === 'verified'
+  // ⚠ **It stops once nothing it reads can change without a person** — see
+  // `installSettled`. A volunteer leaves this page open, so polling on would be
+  // 360 document reads an hour saying the same thing.
+  const settled = installSettled(model)
   useEffect(() => {
     if (settled) return
     const timer = setInterval(() => void reread(), POLL_MS)

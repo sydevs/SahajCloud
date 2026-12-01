@@ -51,7 +51,7 @@ export default fixture('clients', [
         verification: {
           verified: {
             domain: 'classes.fixture-vasanta.example.invalid',
-            mount: 'https://classes.fixture-vasanta.example.invalid/classes',
+            mount: '/classes',
             widgetVersion: 12,
             at: at({ days: -2, hour: 3 }),
           },
@@ -284,7 +284,7 @@ export default fixture('clients', [
         verification: {
           verified: {
             domain: 'narrowfield-classes.example.invalid',
-            mount: 'https://narrowfield-classes.example.invalid/meditation-classes',
+            mount: '/meditation-classes',
             widgetVersion: 3,
             tooSmall: { width: 220, height: 640 },
             at: at({ days: -1, hour: 3 }),

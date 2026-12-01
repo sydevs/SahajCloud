@@ -9,10 +9,9 @@ import {
   buildMilestones,
   checkOutcome,
   installProgress,
+  installSettled,
   MILESTONE_STATUS,
   milestonesForRecord,
-  MIN_EMBED_HEIGHT_PX,
-  MIN_EMBED_WIDTH_PX,
   sectionConfirmed,
   stageBanner,
 } from '../../src/components/admin/InstallGuide/installModel'
@@ -587,6 +586,33 @@ describe('checkOutcome', () => {
       'error',
     )
   })
+
+  // The press's own banner sits beside the tab's size warning, so a green "Everything checks
+  // out" there contradicts it on one screen (#1264).
+  it('leads with the size when the check found the element too small', () => {
+    const banner = checkOutcome({
+      path: '/classes',
+      reported: true,
+      claim: { status: 'already', message: '' },
+      verify: { ...verified(), tooSmall: { width: 220, height: 640 } },
+    })
+    expect(banner).toMatchObject({ type: 'warning', title: 'Live, but too small to use' })
+    expect(banner.text).toContain('220×640 px')
+  })
+
+  it('says the size and the search problems when both are standing', () => {
+    const banner = checkOutcome({
+      path: '/classes',
+      reported: true,
+      claim: { status: 'already', message: '' },
+      verify: {
+        ...verified([{ route: '/', check: 'title', status: 'fail' }]),
+        tooSmall: { width: 220, height: 640 },
+      },
+    })
+    expect(banner.text).toContain('220×640 px')
+    expect(banner.text).toContain('1 search problem')
+  })
 })
 
 describe('buildInstallModel — steps a later confirmation implies', () => {
@@ -765,13 +791,28 @@ describe('buildInstallModel — an embed too small to browse in', () => {
     expect(model.failures).toEqual([])
   })
 
-  // The floors are quoted from the widget, never decided here, so the line reads them off the
-  // same two constants `src/views/InlineEmbedView/fit.ts` in SahajAtlasWeb owns.
+  /**
+   * The floors are literals here on purpose. `src/views/InlineEmbedView/fit.ts` in SahajAtlasWeb
+   * owns them, and reading them off our own constant would pass for any value — including one
+   * that has drifted from the widget, which is the whole hazard.
+   */
   it('names the measured box and both floors the atlas needs', () => {
     const { sizeWarning } = build(narrow())
     expect(sizeWarning).toContain('220×640 px')
-    expect(sizeWarning).toContain(`${MIN_EMBED_WIDTH_PX} px`)
-    expect(sizeWarning).toContain(`${MIN_EMBED_HEIGHT_PX} px`)
+    expect(sizeWarning).toContain('280 px')
+    expect(sizeWarning).toContain('360 px')
+  })
+
+  // The box is the host page's own layout: no report and no check moves it, so the tab's poll
+  // has nothing left to find and must stop, as it does for a clean install.
+  it('lets the tab stop polling, since nothing it reads can change the box', () => {
+    expect(installSettled(build(narrow()))).toBe(true)
+    expect(installSettled(build(verified()))).toBe(true)
+  })
+
+  it('keeps polling while a search check is failing', () => {
+    const model = build(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) }))
+    expect(installSettled(model)).toBe(false)
   })
 
   it('warns about nothing for an embed the atlas has room in', () => {

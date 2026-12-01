@@ -4,7 +4,13 @@ import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/end
 import type { InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { ReportedMount } from '@/lib/clients/site'
-import { isPrimaryPage, normalizeMountPath, reportedMountsFor } from '@/lib/clients/site'
+import {
+  isPrimaryPage,
+  MIN_EMBED_HEIGHT_PX,
+  MIN_EMBED_WIDTH_PX,
+  normalizeMountPath,
+  reportedMountsFor,
+} from '@/lib/clients/site'
 import type {
   CanonicalVerification,
   SeoCheckResult,
@@ -26,20 +32,6 @@ import { PLATFORM_LABELS, stepForCheck, TRACK_META } from './steps'
 
 /** How far along the install is. One answer, for the banner at the top. */
 type InstallStage = 'waiting' | 'seen' | 'verifying' | 'verified' | 'warnings' | 'failed'
-
-/**
- * The widget's own floors, quoted in the size warning.
- *
- * ⚠ **Quoted, never decided here.** `src/views/InlineEmbedView/fit.ts` in SahajAtlasWeb is what
- * measures the element and what `tooSmall` means; these two numbers only let the warning say how
- * much room to give it. A copy that drifts warns about a box the atlas is happy with.
- */
-export const MIN_EMBED_WIDTH_PX = 280
-export const MIN_EMBED_HEIGHT_PX = 360
-
-/** Where a volunteer reads what to change. */
-export const SIZING_GUIDE_URL =
-  'https://github.com/sydevs/SahajAtlasWeb/blob/main/docs/embedding.md#sizing-the-element'
 
 /**
  * What one step's light says, and why.
@@ -308,6 +300,20 @@ const STAGE_BANNERS: Record<InstallStage, BannerContent> = {
   },
 }
 
+/** The `warnings` wordings for the other cause, so every banner's words sit in one place. */
+const SIZE_BANNERS: Record<'size' | 'both', BannerContent> = {
+  size: {
+    type: 'warning',
+    title: 'Live, but too small to use',
+    text: 'Your atlas is on your site, in a space too small to browse in.',
+  },
+  both: {
+    type: 'warning',
+    title: 'Live, with problems to fix',
+    text: 'Your atlas is too small for visitors to browse, and search engines cannot read part of it.',
+  },
+}
+
 /**
  * The top banner, worded for what is actually standing.
  *
@@ -316,21 +322,11 @@ const STAGE_BANNERS: Record<InstallStage, BannerContent> = {
  */
 export function stageBanner(model: InstallModel, searchListings: boolean): BannerContent {
   const banner = STAGE_BANNERS[model.stage]
-  if (model.stage === 'verified') {
-    return searchListings ? banner : { ...banner, text: 'Visitors can find classes on your site.' }
+  if (model.stage === 'verified' && !searchListings) {
+    return { ...banner, text: 'Visitors can find classes on your site.' }
   }
   if (model.stage !== 'warnings' || model.sizeWarning === null) return banner
-  return model.failures.length > 0
-    ? {
-        ...banner,
-        title: 'Live, with problems to fix',
-        text: 'Your atlas is too small for visitors to browse, and search engines cannot read part of it.',
-      }
-    : {
-        ...banner,
-        title: 'Live, but too small to use',
-        text: 'Your atlas is on your site, in a space too small to browse in.',
-      }
+  return SIZE_BANNERS[model.failures.length > 0 ? 'both' : 'size']
 }
 
 /**
@@ -560,7 +556,7 @@ export function checkOutcome(args: {
   path: string | null
   reported: boolean
   claim: ClaimResult | null
-  verify: Pick<VerifyEmbedResponse, 'status' | 'message' | 'seo'> | null
+  verify: Pick<VerifyEmbedResponse, 'status' | 'message' | 'seo' | 'tooSmall'> | null
   /** `false` for a track whose search checks say nothing (`TrackMeta.searchListings`). */
   searchListings?: boolean
 }): BannerContent {
@@ -580,6 +576,19 @@ export function checkOutcome(args: {
       ? verify.seo.filter((result) => result.status === 'fail').length
       : 0
     if (claimTitle && claim) return { type: 'warning', title: claimTitle, text: claim.message }
+    // The size leads any search problem: a box nobody can browse in is the news for visitors,
+    // and a green "Everything checks out" beside the tab's own size warning reads as a bug.
+    if (verify.tooSmall) {
+      const also =
+        problems > 0
+          ? ` There ${problems === 1 ? 'is' : 'are'} also ${problems} search problem${problems === 1 ? '' : 's'}.`
+          : ''
+      return {
+        type: 'warning',
+        title: 'Live, but too small to use',
+        text: `The atlas is on your site, in only ${verify.tooSmall.width}×${verify.tooSmall.height} px.${also} Give the element more room, then check again.`,
+      }
+    }
     return problems > 0
       ? {
           type: 'warning',
@@ -606,6 +615,18 @@ export function checkOutcome(args: {
     title: 'Could not run the check',
     text: 'Nothing was changed. Try again in a moment.',
   }
+}
+
+/**
+ * Whether nothing the tab reads can change without a person, so its poll may stop.
+ *
+ * A confirmed install, or one whose only problem is the element's size — which no report and no
+ * check can move, since it is the host page's own layout. Polling on would be hundreds of
+ * document reads an hour saying the same thing, which is what the poll's settle test exists to
+ * avoid. "Check again" is the way back from either.
+ */
+export function installSettled(model: InstallModel): boolean {
+  return model.stage === 'verified' || (model.stage === 'warnings' && model.failures.length === 0)
 }
 
 /**

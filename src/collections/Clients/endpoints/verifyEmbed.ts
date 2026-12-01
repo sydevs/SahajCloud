@@ -38,6 +38,14 @@ export interface VerifyEmbedResponse {
   routing: RoutingMode
   /** Empty until the embed is verified. Every entry is a warning, never a failure. */
   seo: SeoCheckResult[]
+  /**
+   * The element's box, where this check found it too small to browse in (#1264).
+   *
+   * Absent for an embed with room, and for one that did not verify. The press's own answer rather
+   * than a re-read, for the reason `routing` above is: the record the caller re-reads afterwards
+   * can lag this response.
+   */
+  tooSmall?: { width: number; height: number }
   /** The region claim this check tried first. */
   claim: ClaimResult
 }
@@ -161,6 +169,7 @@ export const verifyEmbedOnDemand: Endpoint = {
       // the `canonical.routing` hook's default is applied here by hand (#644).
       routing: verification.routingProbe?.verdict ?? 'query',
       seo,
+      ...(verification.verified?.tooSmall && { tooSmall: verification.verified.tooSmall }),
       claim,
     }
     return Response.json(body, { status: 200 })

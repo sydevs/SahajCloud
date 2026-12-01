@@ -33,9 +33,9 @@ const pageWith = (attrValue: string) =>
 const MARKER =
   '{&quot;v&quot;:2,&quot;routing&quot;:&quot;query&quot;,&quot;topLevel&quot;:true,&quot;urlWritable&quot;:true}'
 
-/** A page whose attribute is single-quoted, so a marker can be written as plain JSON. */
+/** A marker written as an object, escaped the way a host's serializer writes the attribute. */
 const pageWithMarker = (marker: Record<string, unknown>) =>
-  `<!doctype html><html ${READY_ATTR}='${JSON.stringify(marker)}'><body>…</body></html>`
+  pageWith(JSON.stringify(marker).replaceAll('"', '&quot;'))
 
 /** Contract v3, which carries the measured box. */
 const V3 = { v: 3, routing: 'query', topLevel: true, urlWritable: true }
@@ -98,7 +98,6 @@ describe('parseReadinessMarker — the measured box (#1264)', () => {
    * `toEqual` cannot see this — it treats an `undefined` value as an absent key.
    */
   it.each([
-    ['the key is absent', {}],
     ['a side arrived as a string', { tooSmall: { width: '220', height: 640 } }],
     ['a side is missing', { tooSmall: { width: 220 } }],
     ['it is not an object at all', { tooSmall: 220 }],
@@ -265,6 +264,10 @@ describe('what a render waits for (#1264)', () => {
    * Spelled out rather than read off the export: this is the cross-repo contract with
    * sydevs/SahajAtlasWeb's `src/lib/readiness.ts`, and a selector that drifts costs every
    * verification a 15-second timeout.
+   *
+   * ⚠ The quotes the fit selector names are the **decoded** ones. A host's serializer writes the
+   * attribute escaped (`&quot;tooSmall&quot;`), and an attribute selector matches the parsed DOM
+   * value, so the two agree — which is also why the parse cases above go through that form.
    */
   it('waits for the marker’s tooSmall key on a mount, and the bare attribute on a probe', async () => {
     vi.resetModules()
