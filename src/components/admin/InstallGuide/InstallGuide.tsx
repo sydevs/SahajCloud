@@ -50,6 +50,7 @@ import {
   PLATFORM_LABELS,
   PLATFORM_RECOGNISE,
   readAtlasAddress,
+  SIZING_HELP,
   TRACK_META,
   TRACKS_BY_PLATFORM,
   tracksFor,
@@ -670,6 +671,24 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
                 Customize Atlas appearance
               </Button>
             </div>
+          </section>
+        ) : null}
+
+        {/* Last, and only while the widget reported a box too small to browse in: it is a
+            problem to fix rather than a step in the install, so it carries no number. */}
+        {model.problems.includes('too-small') ? (
+          <section className={styles.section}>
+            <h3 className={styles.heading}>{SIZING_HELP.title}</h3>
+            <p className={styles.intro}>
+              <Inline text={SIZING_HELP.intro} />
+            </p>
+            <ol className={styles.actions}>
+              {SIZING_HELP.steps.map((step) => (
+                <li key={step}>
+                  <Inline text={step} />
+                </li>
+              ))}
+            </ol>
           </section>
         ) : null}
       </div>

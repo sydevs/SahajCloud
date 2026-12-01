@@ -7,6 +7,7 @@ import {
   PLATFORM_LABELS,
   readAtlasAddress,
   signalFor,
+  SIZING_HELP,
   type Step,
   stepForCheck,
   type Track,
@@ -388,6 +389,24 @@ describe('stepForCheck', () => {
     expect(signalFor('json-ld')).toBe('head')
     expect(signalFor('body')).toBe('body')
     expect(signalFor('sitemap')).toBe('sitemap')
+  })
+})
+
+/**
+ * The too-small section at the foot of the tab (#1264).
+ *
+ * One wording case, because the wording is the contract: the section replaced a link to the
+ * widget's own sizing guide, which is written for whoever writes the CSS. A line naming a CSS
+ * property or a pixel count has drifted back towards that guide — the banner carries the numbers.
+ */
+describe('SIZING_HELP', () => {
+  it('sends the volunteer back to the Check button, or the fix is never confirmed', () => {
+    expect(SIZING_HELP.steps.at(-1)).toContain('**Check again**')
+  })
+
+  it('asks for nothing a volunteer would need a developer for', () => {
+    const prose = [SIZING_HELP.intro, ...SIZING_HELP.steps].join(' ')
+    expect(prose).not.toMatch(/px|pixel|CSS|height:|min-height|<|iframe/i)
   })
 })
 

@@ -889,13 +889,14 @@ describe('buildInstallModel — an embed too small to browse in', () => {
     /**
      * The whole size notice, so the tab renders one banner rather than a summary above it.
      *
-     * The measured box and the way out are what a second banner used to carry; a reader given
-     * "in a space too small to browse in" and then the numbers reads the news twice.
+     * The measured box is what a second banner used to carry; a reader given "in a space too
+     * small to browse in" and then the numbers reads the news twice. The way out is no longer a
+     * banner's control at all — `SIZING_HELP` is a section at the foot of the tab.
      */
-    it('carries the measured box and the way out, so nothing repeats it', () => {
+    it('carries the measured box, and no link out of the tab', () => {
       const [banner] = installBanners(build(narrow()))
       expect(banner.text).toContain('220×640 px')
-      expect(banner.action).toMatchObject({ label: expect.stringContaining('size') })
+      expect(banner.action).toBeUndefined()
     })
 
     // Beside a search problem the headline names both, so the numbers need a notice of their own
@@ -908,7 +909,7 @@ describe('buildInstallModel — an embed too small to browse in', () => {
       expect(headline.text).not.toContain('220×640 px')
       expect(headline.action).toBeUndefined()
       expect(notice.text).toContain('220×640 px')
-      expect(notice.action).toMatchObject({ label: expect.stringContaining('size') })
+      expect(notice.action).toBeUndefined()
     })
 
     it('keeps the search wording, in one banner, for a search problem on its own', () => {

@@ -19,7 +19,7 @@ import type {
 import { isAtFailureLimit } from '@/lib/clients/verification'
 import type { Client } from '@/payload-types'
 
-import { PLATFORM_LABELS, SIZING_GUIDE_URL, stepForCheck, TRACK_META } from './steps'
+import { PLATFORM_LABELS, stepForCheck, TRACK_META } from './steps'
 
 /**
  * What the Install tab is showing, derived from the service's own record.
@@ -351,12 +351,6 @@ function liveSituation(problems: InstallProblem[], searchListings: boolean): Ins
 /** The headline for a box too small to browse in, on the tab and on the Check button's banner. */
 export const TOO_SMALL_TITLE = 'Live, but too small to use'
 
-/** The one way out of a box too small to browse in. */
-const SIZING_ACTION: InfoBannerAction = {
-  href: SIZING_GUIDE_URL,
-  label: 'How to size the element',
-}
-
 /**
  * What the tab says, one row per situation — the whole vocabulary, with nothing patched after it.
  *
@@ -407,7 +401,7 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
   // Alone, the size is one piece of news, so the headline is the notice: a summary above it would
   // say the same thing twice on one screen.
   'live-too-small': ({ sizeWarning }) => [
-    { type: 'warning', title: TOO_SMALL_TITLE, text: sizeWarning, action: SIZING_ACTION },
+    { type: 'warning', title: TOO_SMALL_TITLE, text: sizeWarning },
   ],
   'live-too-small-and-search': ({ sizeWarning }) => [
     {
@@ -415,12 +409,7 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
       title: 'Live, with problems to fix',
       text: 'Your atlas is too small for visitors to browse, and search engines cannot read part of it.',
     },
-    {
-      type: 'warning',
-      title: 'The atlas needs more room',
-      text: sizeWarning,
-      action: SIZING_ACTION,
-    },
+    { type: 'warning', title: 'The atlas needs more room', text: sizeWarning },
   ],
 }
 
