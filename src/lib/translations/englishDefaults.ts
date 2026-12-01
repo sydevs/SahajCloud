@@ -22,15 +22,13 @@
 
 import type { Payload } from 'payload'
 
-import { sql } from '@payloadcms/db-postgres/drizzle'
-
 import { quotedDbSchema } from '@/plugins/usage'
 
 import {
   columnTargets,
   dropKey,
   type Executor,
-  fillKey,
+  fillKeys,
   readColumns,
   rewordKey,
 } from './reconcileSql'
@@ -97,35 +95,6 @@ function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {}
-}
-
-/**
- * Fill one column's absent keys, on the main row and on the version row a save
- * reloads from.
- *
- * `defaults || stored` keeps every stored key: the right operand of `||` wins,
- * so a value somebody typed survives and an absent one takes the default. The
- * `?&` test is what keeps the write off rows with nothing to gain, since a
- * no-op `UPDATE` still writes a row version.
- *
- * `jsonb_typeof` keeps a scalar column out, where the concatenation would build
- * an array and void the whole group.
- */
-function fillColumn(
-  table: string,
-  column: string,
-  json: string,
-  latestOnly: ReturnType<typeof sql>,
-) {
-  const col = sql.raw(`"${column}"`)
-  const stored = sql`coalesce(${col}, '{}'::jsonb)`
-  return sql`
-    UPDATE ${sql.raw(table)}
-       SET ${col} = ${json}::jsonb || ${stored}
-     WHERE "_locale" = 'en'
-       AND jsonb_typeof(${stored}) = 'object'
-       AND NOT ${stored} ?& ARRAY(SELECT jsonb_object_keys(${json}::jsonb))
-       ${latestOnly}`
 }
 
 /** One declared storage key, and what the schema says about it. */
@@ -280,6 +249,14 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
       const locales = [...rows.keys()]
       const targets = columnTargets(schema, base, column)
 
+      // Every absent key a rename or a restore offers this column, by locale.
+      // Issued together below, so a site that moved a whole group costs one
+      // statement per locale rather than one per key.
+      const fills = new Map<string, Record<string, string>>()
+      const offer = (locale: string, key: string, value: string): void => {
+        fills.set(locale, { ...fills.get(locale), [key]: value })
+      }
+
       for (const [key, declaration] of keys) {
         const site = storageSite(column, key)
         const lastApplied = recorded[site]
@@ -310,10 +287,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
               const value =
                 archived[locale] ?? stored.get(oldSite.column)?.get(locale)?.[oldSite.key]
               if (typeof value !== 'string' || value.trim().length === 0) continue
-              for (const columnTarget of targets) {
-                await executor.execute(fillKey(columnTarget, locale, key, value))
-                statements += 1
-              }
+              offer(locale, key, value)
             }
 
             // English usually already holds the default an earlier boot wrote,
@@ -345,10 +319,7 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
         // 3. Restore: this key's own recorded words, from when it was swept.
         for (const [locale, value] of Object.entries(swept[site] ?? {})) {
           if (rows.get(locale)?.[key] !== undefined) continue
-          for (const columnTarget of targets) {
-            await executor.execute(fillKey(columnTarget, locale, key, value))
-            statements += 1
-          }
+          offer(locale, key, value)
         }
 
         if (declaration.englishDefault === undefined) continue
@@ -373,6 +344,13 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
           archiveChanged = true
         }
       }
+
+      for (const [locale, values] of fills) {
+        for (const columnTarget of targets) {
+          await executor.execute(fillKeys(columnTarget, locale, values))
+          statements += 1
+        }
+      }
     }
 
     // 5. Add every declared English the column still lacks, in one statement per
@@ -388,11 +366,8 @@ export function storageOfDotted(dotted: string): { column: string; key: string }
       }
       if (Object.keys(missing).length === 0) continue
 
-      const json = JSON.stringify(missing)
       for (const columnTarget of columnTargets(schema, base, column)) {
-        await executor.execute(
-          fillColumn(columnTarget.table, columnTarget.column, json, columnTarget.latestOnly),
-        )
+        await executor.execute(fillKeys(columnTarget, 'en', missing))
         statements += 1
       }
     }

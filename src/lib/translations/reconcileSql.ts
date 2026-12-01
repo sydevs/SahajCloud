@@ -133,27 +133,29 @@ export function dropKey(target: ColumnTarget, key: string) {
 }
 
 /**
- * Writes one locale's value for one key, where the key is **absent**.
+ * Writes one locale's values for the keys it does **not** already hold.
  *
- * `stored || incoming` — the right operand wins, so this is a statement that
- * could replace a value, and the `WHERE` is what keeps it off one somebody
- * chose. A restore and a rename both want that shape.
+ * `incoming || stored` — the right operand wins, so every key somebody typed
+ * survives and only an absent one takes the value offered. The `?&` test keeps
+ * the write off a row with nothing to gain, since a no-op `UPDATE` still writes
+ * a row version. The add, the restore and the rename all want that shape.
  *
  * ⚠ **Absent, never blank.** `coalesce(… ->> key, '') = ''` would read an
  * emptied value as a gap, and this pass runs on every boot — so an operator who
  * deliberately cleared a key would have it refilled, again at every restart.
- * `? key` tests for the key itself, which is the invariant this module's header
- * states and `fillColumn`'s `?&` already honoured.
+ * `?&` tests for the keys themselves, which is the invariant this module's
+ * header states.
  */
-export function fillKey(target: ColumnTarget, locale: string, key: string, value: string) {
+export function fillKeys(target: ColumnTarget, locale: string, values: Record<string, string>) {
   const col = sql.raw(`"${target.column}"`)
   const stored = sql`coalesce(${col}, '{}'::jsonb)`
+  const json = JSON.stringify(values)
   return sql`
     UPDATE ${sql.raw(target.table)}
-       SET ${col} = ${stored} || jsonb_build_object(${key}::text, ${value}::text)
+       SET ${col} = ${json}::jsonb || ${stored}
      WHERE "_locale" = ${locale}
        AND jsonb_typeof(${stored}) = 'object'
-       AND NOT ${stored} ? ${key}::text
+       AND NOT ${stored} ?& ARRAY(SELECT jsonb_object_keys(${json}::jsonb))
        ${target.latestOnly}`
 }
 
