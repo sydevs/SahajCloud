@@ -35,6 +35,7 @@ import * as migration_20261201_180000_compose_region_slugs_nfc from './20261201_
 import * as migration_20261201_233540_merge_snapshot_heal from './20261201_233540_merge_snapshot_heal';
 import * as migration_20261202_090000_atlas_event_auto_title from './20261202_090000_atlas_event_auto_title';
 import * as migration_20261202_165243_merge_snapshot_heal from './20261202_165243_merge_snapshot_heal';
+import * as migration_20261202_194718_atlas_drop_common_report_errors from './20261202_194718_atlas_drop_common_report_errors';
 
 export const migrations = [
   {
@@ -221,5 +222,10 @@ export const migrations = [
     up: migration_20261202_165243_merge_snapshot_heal.up,
     down: migration_20261202_165243_merge_snapshot_heal.down,
     name: '20261202_165243_merge_snapshot_heal',
+  },
+  {
+    up: migration_20261202_194718_atlas_drop_common_report_errors.up,
+    down: migration_20261202_194718_atlas_drop_common_report_errors.down,
+    name: '20261202_194718_atlas_drop_common_report_errors',
   },
 ];
