@@ -16,11 +16,6 @@
       "copied": "Kopiert",
       "widget_label": "Kostenlose Meditationskurse"
     },
-    "settings": {
-      "theme_auto": "System (automatisch)",
-      "theme_dark": "Dunkles Design",
-      "theme_light": "Helles Design"
-    },
     "errors": {
       "generic": "Etwas ist schiefgelaufen.",
       "retry": "Erneut versuchen",
