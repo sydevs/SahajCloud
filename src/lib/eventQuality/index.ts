@@ -24,7 +24,6 @@ export { URL_RE } from './heuristics'
 export { buildEventQualityReport, countOpenDocumentIssues, type BuildReportOptions } from './report'
 export { eventQualityReportZodSchema } from './schema'
 export { SKIP_REASON_LABELS, shouldSkipQualityChecks } from './skip'
-export { loadTitleTemplates } from './titleTemplates'
 export type {
   CheckStatus,
   EventQualityInput,

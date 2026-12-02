@@ -14,7 +14,7 @@
  *
  * Idempotent — re-running overwrites the seeded locales' values. For the atlas
  * global the two groups holding live production data (`emails` and
- * `event.title`) are never overwritten: no seed file carries them, and English
+ * `event.auto_title`) are never overwritten: no seed file carries them, and English
  * defaults fill only a key that is currently blank.
  *
  * `wm-web-translations` is additionally **published in English** (#707), so
@@ -92,7 +92,7 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
  *
  * Returns a copy, trimmed at the dotted paths the caller named. An intermediate
  * object the merge created for other reasons is left standing: `event` holds the
- * widget's three sub-groups whether or not `event.title` is written.
+ * widget's three sub-groups whether or not `event.auto_title` is written.
  */
 function withoutAbsentLiveGroups(
   merged: Record<string, unknown>,
@@ -236,7 +236,7 @@ export class TranslationsImporter extends BaseImporter<BaseImportOptions> {
       dataFile: atlasTranslationsDataFile,
       // Both hold copy an editor wrote, so a declared default fills a blank key
       // inside one and never conjures the group — see `withoutAbsentLiveGroups`.
-      liveGroups: ['emails', 'event.title'],
+      liveGroups: ['emails', 'event.auto_title'],
       // English alone carries the two live groups, and only to fill a key that
       // is blank today. A translated value already in the CMS always wins, and
       // no other locale sends these groups at all.
@@ -255,9 +255,9 @@ export class TranslationsImporter extends BaseImporter<BaseImportOptions> {
         if (emails) data.emails = emails
 
         const storedEvent = asRecord(stored.doc?.event)
-        const title = fillBlanks(storedEvent?.title, EVENT_TITLE_DEFAULTS)
+        const title = fillBlanks(storedEvent?.auto_title, EVENT_TITLE_DEFAULTS)
         if (title) {
-          data.event = { ...(asRecord(data.event) ?? {}), title }
+          data.event = { ...(asRecord(data.event) ?? {}), auto_title: title }
         }
       },
     })
@@ -289,7 +289,7 @@ export class TranslationsImporter extends BaseImporter<BaseImportOptions> {
       // A global that has never been written reads as empty rather than
       // failing, so this only fires on a real database problem.
       this.addWarning(
-        `Could not read ${slug} (locale=${locale}); leaving its emails and event.title alone: ${
+        `Could not read ${slug} (locale=${locale}); leaving its emails and event.auto_title alone: ${
           error instanceof Error ? error.message : String(error)
         }`,
       )

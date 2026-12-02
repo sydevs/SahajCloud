@@ -9,7 +9,8 @@ import { OPEN_REVIEW_STATUSES, VERDICT_LABELS } from '@/collections/UserSubmissi
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import { getRegionManagers, getRegionTree, type RegionTree } from '@/lib/atlas/regionTree'
 import { hasSearchListings, ownedHost, primaryPageUrl, reportedMountsFor } from '@/lib/clients/site'
-import { buildEventQualityReport, loadTitleTemplates } from '@/lib/eventQuality'
+import { buildEventQualityReport } from '@/lib/eventQuality'
+import { resolveTitleTemplates } from '@/lib/eventTitle/autoTitle'
 import { listingProgressFromReport } from '@/lib/notifications/listingProgress'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
@@ -604,7 +605,7 @@ export async function withRecommendations(
   if (!ids.length) return items
 
   const [templates, events] = await Promise.all([
-    loadTitleTemplates(req),
+    resolveTitleTemplates(req),
     req.payload.find({
       collection: 'events',
       where: { id: { in: ids } },

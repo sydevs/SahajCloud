@@ -4,7 +4,7 @@
  * Three contracts, none of which any type can express:
  *
  * 1. **Three groups mirror code, not copy.** `registration.questions` keys are
- *    the question names a registration is stored under, `event.title` keys are
+ *    the question names a registration is stored under, `event.auto_title` keys are
  *    the auto-title slots, and `emails` keys are what the email resolver reads.
  *    A key renamed on one side alone renders blank, or silently stops matching.
  * 2. **A seed may only write keys the schema declares.** Since #705 each JSON
@@ -173,8 +173,8 @@ describe('atlas translations schema', () => {
     )
   })
 
-  it('names event.title exactly after EVENT_TITLE_SLOTS', () => {
-    expect(Object.keys(group('event', 'title').properties ?? {}).sort()).toEqual(
+  it('names event.auto_title exactly after EVENT_TITLE_SLOTS', () => {
+    expect(Object.keys(group('event', 'auto_title').properties ?? {}).sort()).toEqual(
       [...EVENT_TITLE_SLOTS].sort(),
     )
   })
@@ -246,7 +246,9 @@ describe('atlas translations schema', () => {
     expect(
       declaredKeys().filter(
         (key) =>
-          !key.startsWith('emails.') && !key.startsWith('event.title.') && !key.startsWith('seo.'),
+          !key.startsWith('emails.') &&
+          !key.startsWith('event.auto_title.') &&
+          !key.startsWith('seo.'),
       ).length,
     ).toBeGreaterThanOrEqual(200)
   })
@@ -299,10 +301,10 @@ describe('atlas translations seeds', () => {
 
   // Both groups hold live production data. A seed that carried either would
   // overwrite registrant email chrome, or the CMS auto-titles, on every run.
-  it.each(SEED_LOCALES)('data.%s.json carries neither emails nor event.title', (locale) => {
+  it.each(SEED_LOCALES)('data.%s.json carries neither emails nor event.auto_title', (locale) => {
     const owned = seedEntries(readSeed(locale))
       .map(([key]) => key)
-      .filter((key) => key.startsWith('emails.') || key.startsWith('event.title.'))
+      .filter((key) => key.startsWith('emails.') || key.startsWith('event.auto_title.'))
     expect(owned).toEqual([])
   })
 
@@ -311,7 +313,7 @@ describe('atlas translations seeds', () => {
   // view reads, and it is covered here anyway: the seed owns it, and English is
   // the one locale where a blank landing description is an omission rather than
   // the deliberate `null` the endpoint answers with (#778). `emails` and
-  // `event.title` are seeded too, but from the English defaults the importer
+  // `event.auto_title` are seeded too, but from the English defaults the importer
   // merges into blank keys, never from this file. `few` and `many` are exempt:
   // English has no such plural category, and a value there would be invented.
   // A key declaring its own `default` is exempt for the reason the case below
@@ -324,7 +326,7 @@ describe('atlas translations seeds', () => {
         !seeded.has(key) &&
         !defaulted.has(key) &&
         !key.startsWith('emails.') &&
-        !key.startsWith('event.title.') &&
+        !key.startsWith('event.auto_title.') &&
         !/_(few|many)$/.test(key),
     )
     expect(missing).toEqual([])

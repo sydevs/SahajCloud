@@ -2,11 +2,8 @@ import type { PayloadRequest } from 'payload'
 
 import type { EventListingProgress, EventSuggestion } from '@/emails/EventVerificationEmail'
 import type { EventQualityInput } from '@/lib/eventQuality'
-import {
-  buildEventQualityReport,
-  EVENT_QUALITY_CHECK_METADATA,
-  loadTitleTemplates,
-} from '@/lib/eventQuality'
+import { buildEventQualityReport, EVENT_QUALITY_CHECK_METADATA } from '@/lib/eventQuality'
+import { resolveTitleTemplates } from '@/lib/eventTitle/autoTitle'
 import type { EventQualityReport } from '@/payload-types'
 
 /**
@@ -80,7 +77,7 @@ export async function buildEventListingProgress(args: {
 }): Promise<EventListingProgress | null> {
   const { event, req, now } = args
   const report = buildEventQualityReport(event, {
-    templates: await loadTitleTemplates(req),
+    templates: await resolveTitleTemplates(req),
     now,
   })
   return listingProgressFromReport(report)

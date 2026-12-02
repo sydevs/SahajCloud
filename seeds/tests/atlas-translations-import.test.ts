@@ -68,7 +68,7 @@ describe('seed: sy-atlas-translations', () => {
     await payload.updateGlobal({
       slug: SLUG,
       locale: 'en',
-      data: { event: { title: { morning: EN_MORNING_TITLE } } } as never,
+      data: { event: { auto_title: { morning: EN_MORNING_TITLE } } } as never,
       overrideAccess: true,
     })
 
@@ -131,9 +131,9 @@ describe('seed: sy-atlas-translations', () => {
     expect((fr.emails as Record<string, string>).when_label).toBe(FR_WHEN_LABEL)
   })
 
-  it('leaves a filled event.title alone, and fills only the blank slots', async () => {
+  it('leaves a filled event.auto_title alone, and fills only the blank slots', async () => {
     const en = await read('en')
-    const title = (en.event as Record<string, Record<string, string>>).title
+    const title = (en.event as Record<string, Record<string, string>>).auto_title
 
     expect(title.morning).toBe(EN_MORNING_TITLE)
     expect(title.evening).toBe(EVENT_TITLE_DEFAULTS.evening)
@@ -154,7 +154,7 @@ describe('seed: sy-atlas-translations', () => {
     const en = await read('en')
 
     expect((fr.emails as Record<string, string>).when_label).toBe(FR_WHEN_LABEL)
-    expect((en.event as Record<string, Record<string, string>>).title.morning).toBe(
+    expect((en.event as Record<string, Record<string, string>>).auto_title.morning).toBe(
       EN_MORNING_TITLE,
     )
     expect((fr.registration as Record<string, Record<string, string>>).form.title).toBeUndefined()
@@ -203,7 +203,7 @@ describe('seed: sy-atlas-translations', () => {
 
     const en = await read('en')
     expect((en.emails as Record<string, string>).confirmation_heading).toBe(CUSTOM_HEADING)
-    expect((en.event as Record<string, Record<string, string>>).title.morning).toBe(
+    expect((en.event as Record<string, Record<string, string>>).auto_title.morning).toBe(
       EN_MORNING_TITLE,
     )
     // The locale's own translations still landed — only the two live groups

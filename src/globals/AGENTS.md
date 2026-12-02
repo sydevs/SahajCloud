@@ -129,8 +129,8 @@ own `translationsSchema.json`.
 >
 > ⚠ **`widget.schema.json` is the whole atlas declaration, and this server
 > declares no atlas key of its own** (#1324). The five groups only it reads —
-> `emails` (`@/lib/translations/emailStrings`), `event.title`
-> (`@/lib/eventTitle/autoTitle`, `@/lib/eventQuality/titleTemplates`), `seo` and
+> `emails` (`@/lib/translations/emailStrings`), `event.auto_title`
+> (`@/lib/eventTitle/autoTitle`), `seo` and
 > `common.chrome.widget_label` (`src/endpoints/atlas/seo/`), and `submit` — are
 > declared upstream like the rest, each node marked `reader`. That mark is
 > SahajAtlasWeb's own: it keeps those keys out of the widget's bundle, key type
@@ -232,7 +232,7 @@ them to `sy-atlas-translations` and `wm-web-translations`, #709 to
 
 ### ⚠ Two Atlas groups hold live production data
 
-`emails` (registrant mail) and `event.title` (the CMS auto-titles) are the
+`emails` (registrant mail) and `event.auto_title` (the CMS auto-titles) are the
 only translations anywhere that an editor has actually written. Everything
 else is seeded copy. So `seeds/translations/import.ts` never sends either
 group for any locale but English, and for English it fills only a key that
