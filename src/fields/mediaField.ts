@@ -1,4 +1,4 @@
-import type { FieldHook, UploadField, UploadFieldValidation, Where } from 'payload'
+import type { UploadField, UploadFieldValidation, Where } from 'payload'
 
 import { ValidationError } from 'payload'
 import { upload } from 'payload/shared'
@@ -14,38 +14,6 @@ export type MediaFieldOptions = {
   tagName?: string
   admin?: Partial<UploadField['admin']>
 }
-
-/**
- * ⚠ **The tag is enforced here, not in `validate`** — a validator is skipped
- * under a false `admin.condition`, a field hook is not, and the full argument is
- * in `src/collections/AGENTS.md` (#1314, #1329).
- *
- * Two consequences of living in a hook. A refusal aborts the save instead of
- * joining Payload's error pass, so a caller with two bad fields hears about one
- * at a time. And a duplicate is a create with no `previousValue`, so a row whose
- * stored image has since lost the tag is copied only after the tag is restored.
- */
-const enforceTag =
-  (filterOptions: UploadField['filterOptions']): FieldHook =>
-  async (args) => {
-    const { collection, path, previousValue, req, value } = args
-    if (relationUnchanged(value, previousValue)) return undefined
-
-    const refusal = await upload(value, {
-      ...args,
-      filterOptions,
-      relationTo: 'images',
-      // An absent value is `required`'s to refuse, under the caller's condition.
-      required: false,
-    } as never)
-
-    if (refusal === true) return undefined
-
-    throw new ValidationError(
-      { collection: collection?.slug, errors: [{ message: refusal, path: path.join('.') }] },
-      req.t,
-    )
-  }
 
 /** An `images` upload field, with the shared ThumbnailCell in the list view. */
 export function mediaField(options: MediaFieldOptions): UploadField {
@@ -81,7 +49,44 @@ export function mediaField(options: MediaFieldOptions): UploadField {
       }
     : undefined
 
-  const hooks = tagName ? { beforeValidate: [enforceTag(filterOptions)] } : undefined
+  /**
+   * ⚠ **The tag is enforced here, not in `validate`** — a validator is skipped
+   * under a false `admin.condition`, a field hook is not, and the full argument is
+   * in `src/collections/AGENTS.md` (#1314, #1329).
+   *
+   * Two consequences of living in a hook. A refusal aborts the save instead of
+   * joining Payload's error pass, so a caller with two bad fields hears about one
+   * at a time. And a duplicate is a create with no `previousValue`, so a row whose
+   * stored image has since lost the tag is copied only after the tag is restored.
+   */
+  const hooks: UploadField['hooks'] | undefined = tagName
+    ? {
+        beforeValidate: [
+          async (args) => {
+            const { collection, path, previousValue, req, value } = args
+            if (relationUnchanged(value, previousValue)) return undefined
+
+            const refusal = await upload(value, {
+              ...args,
+              filterOptions,
+              relationTo: 'images',
+              // An absent value is `required`'s to refuse, under the caller's condition.
+              required: false,
+            } as never)
+
+            if (refusal === true) return undefined
+
+            throw new ValidationError(
+              {
+                collection: collection?.slug,
+                errors: [{ message: refusal, path: path.join('.') }],
+              },
+              req.t,
+            )
+          },
+        ],
+      }
+    : undefined
 
   // A narrowed picker reads as the whole library, so nothing else tells an
   // editor which tag it demands. A caller's own description wins.
