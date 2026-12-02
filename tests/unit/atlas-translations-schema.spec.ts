@@ -163,7 +163,7 @@ describe('atlas translations schema', () => {
     expect(Object.keys(schema.properties ?? {})).toEqual(
       expect.arrayContaining(['submit', 'seo', 'emails']),
     )
-    expect(Object.keys(group('event').properties ?? {})).toContain('title')
+    expect(Object.keys(group('event').properties ?? {})).toContain('auto_title')
     expect(Object.keys(group('common', 'chrome').properties ?? {})).toContain('widget_label')
   })
 
