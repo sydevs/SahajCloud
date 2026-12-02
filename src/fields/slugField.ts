@@ -135,16 +135,26 @@ function blankSlugHooks(options: {
 }
 
 /**
- * Composes a posted slug to NFC.
+ * Composes a posted slug to NFC, in every collection that uses `slugField`:
+ * `regions`, `pages`, `authors`, `song-tags` and `user-choices`.
  *
  * `slugify` composes what it generates, but Payload runs it only on create and
  * on a regenerate — an update posting a slug directly stores the bytes as
- * typed, and the checkbox is off by default on `regions`. A slug is a lookup
- * key: `regions.slug` answers every atlas route, Postgres compares text
- * bytewise, and every reader of a route composes it now
- * (`src/endpoints/atlas/seo/atlasRoute.ts`). So one decomposed spelling in the
- * column makes a row unreachable by the only spelling anyone sends, while the
- * sitemap goes on advertising it.
+ * typed, and the checkbox is off by default on `regions`. Each of these slugs
+ * is a lookup key, Postgres compares text bytewise, and NFC is the first step
+ * of the slug recipe every repo shares (#1269). So one decomposed spelling in a
+ * column makes a row unreachable by the spelling every reader sends.
+ * `regions.slug` is the sharpest case: it answers every atlas route, every
+ * reader of a route composes it (`src/endpoints/atlas/seo/atlasRoute.ts`), and
+ * the sitemap goes on advertising a row nothing reaches.
+ *
+ * The stored slugs are composed in all five, so posting one back unchanged — as
+ * every admin save of an unrelated field does — stores the same bytes and moves
+ * no URL. `regions` got there through the backfill
+ * `20261201_180000_compose_region_slugs_nfc`. The other four held no decomposed
+ * slug in production when checked on 2026-12-02 (#1330), so they needed none.
+ * A slug written underneath this hook, by raw SQL, is composed on its row's
+ * next save.
  *
  * ⚠ **At `beforeValidate`, so the uniqueness `validate` below reads the
  * spelling that gets stored.** That validate runs in the later `beforeChange`
