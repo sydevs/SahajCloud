@@ -11,22 +11,27 @@
           "properties": {
             "skip_to_main": {
               "type": "string",
+              "default": "Skip to main content",
               "description": "The link at the very top of every page that jumps past the menus to the page's own content. Hidden until a keyboard reaches it, then shown on screen."
             },
             "loading": {
               "type": "string",
+              "default": "Loading...",
               "description": "Shown beside a spinner while content is still loading."
             },
             "show_more": {
               "type": "string",
+              "default": "Show More",
               "description": "Button that reveals the rest of a truncated grid of cards."
             },
             "site_title": {
               "type": "string",
+              "default": "We Meditate",
               "description": "The browser tab title on any page that carries no title of its own. Also the site name search engines show."
             },
             "site_description": {
               "type": "string",
+              "default": "Discover free guided meditations, music, and articles to learn and deepen your meditation practice.",
               "description": "The search-result and social-preview summary for any page that carries no description of its own. Around 160 characters reads best."
             }
           },
@@ -41,10 +46,12 @@
       "properties": {
         "about_meditation": {
           "type": "string",
+          "default": "About Meditation",
           "description": "Header menu item opening the section that explains meditation. Repeated as a footer column heading."
         },
         "featured_caption": {
           "type": "string",
+          "default": "Inspiration comes from within",
           "description": "Caption under the featured image inside an open header menu. A short evocative line, not a sentence."
         }
       },
@@ -56,15 +63,18 @@
       "properties": {
         "info": {
           "type": "string",
+          "default": "Info",
           "description": "Heading of the footer column listing informational pages (about, contact, privacy)."
         },
         "languages": {
           "type": "string",
           "maxLength": 20,
+          "default": "Languages",
           "description": "Label of the footer's language picker."
         },
         "copyright": {
           "type": "string",
+          "default": "© WeMeditate, %{year}",
           "description": "The copyright line at the very bottom. `%{year}` = the current year. Keep the © symbol."
         }
       },
@@ -80,54 +90,67 @@
           "properties": {
             "heading": {
               "type": "string",
+              "default": "Error",
               "description": "Heading above an error shown in place of a meditation or lecture player."
             },
             "network_title": {
               "type": "string",
+              "default": "Connection Issue",
               "description": "Error heading when the visitor's device cannot reach the site's servers."
             },
             "server_title": {
               "type": "string",
+              "default": "Service Temporarily Unavailable",
               "description": "Error heading when the servers are reachable but failing."
             },
             "not_found_title": {
               "type": "string",
+              "default": "Content Not Found",
               "description": "Error heading when the requested page or content does not exist."
             },
             "unknown_title": {
               "type": "string",
+              "default": "Oops! Something went wrong",
               "description": "Error heading for a failure that fits none of the other cases."
             },
             "network_message": {
               "type": "string",
+              "default": "Unable to connect to our content servers. Please check your internet connection and try again.",
               "description": "Explanation under `network_title`. Asks the visitor to check their internet connection."
             },
             "server_message": {
               "type": "string",
+              "default": "Our content servers are experiencing issues. We're working to resolve this.",
               "description": "Explanation under `server_title`. Says the problem is ours and is being worked on."
             },
             "not_found_message": {
               "type": "string",
+              "default": "This content is not available. It may have been moved or deleted.",
               "description": "Explanation under `not_found_title`. Says the content may have moved or been deleted."
             },
             "unknown_message": {
               "type": "string",
+              "default": "Something went wrong while loading this page. Please try again.",
               "description": "Explanation under `unknown_title`. Asks the visitor to try again."
             },
             "status_page_hint": {
               "type": "string",
+              "default": "Check our %{link} for updates.",
               "description": "Line pointing at the service status page. `%{link}` = a link whose text is `status_page_link`."
             },
             "status_page_link": {
               "type": "string",
+              "default": "status page",
               "description": "The clickable words inside `status_page_hint`. Translate as a noun phrase, not a sentence."
             },
             "try_again": {
               "type": "string",
+              "default": "Try Again",
               "description": "Button that reloads the page after an error."
             },
             "back_to_home": {
               "type": "string",
+              "default": "Back to Home",
               "description": "Button that leaves an error page for the home page."
             }
           },
@@ -146,38 +169,13 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "Discover it for yourself!",
               "description": "Heading of the call to action that closes the home page. Invites the visitor to try meditation instead of taking the site's word for it."
             },
             "subtitle": {
               "type": "string",
+              "default": "Don't just take our word for it. Try meditating and see how you feel!",
               "description": "The sentence under that heading, encouraging the visitor to meditate and judge by how it feels."
-            },
-            "meditate_now": {
-              "type": "string",
-              "maxLength": 24,
-              "description": "First of three choices: recorded meditations to play straight away. The three cards sit on one centred row, each sized to its own text — a long title widens its card and can wrap the row."
-            },
-            "meditate_now_subtitle": {
-              "type": "string",
-              "description": "The line under the first choice, naming what it leads to. It gets one line on screen."
-            },
-            "live_guidance": {
-              "type": "string",
-              "maxLength": 24,
-              "description": "Second of three choices: meditations a person leads live online. The three cards sit on one centred row, each sized to its own text — a long title widens its card and can wrap the row."
-            },
-            "live_guidance_subtitle": {
-              "type": "string",
-              "description": "The line under the second choice, naming what it leads to. It gets one line on screen."
-            },
-            "classes_near_me": {
-              "type": "string",
-              "maxLength": 24,
-              "description": "Third of three choices: free classes to attend in person nearby. The three cards sit on one centred row, each sized to its own text — a long title widens its card and can wrap the row."
-            },
-            "classes_near_me_subtitle": {
-              "type": "string",
-              "description": "The line under the third choice, naming what it leads to. It gets one line on screen."
             }
           },
           "additionalProperties": false
@@ -195,50 +193,67 @@
           "properties": {
             "written_by": {
               "type": "string",
+              "default": "Written by %{name}",
               "description": "Byline above an article's author box. `%{name}` = the author's name, rendered in italics."
             },
             "name_with_country": {
               "type": "string",
+              "default": "%{name}, %{country}",
               "description": "An author's name and country on one line. `%{name}` = the author's name, `%{country}` = their country. Adjust the separator to suit the language."
             },
             "meditating_years": {
               "type": "string",
               "plural": true,
+              "default": {
+                "one": "Meditating for %{count} year",
+                "other": "Meditating for %{count} years"
+              },
               "description": "How long an author has meditated, in their author box. `%{count}` = number of years, and selects the plural form."
             },
             "reading_time": {
               "type": "string",
               "plural": true,
+              "default": {
+                "one": "%{count} minute read",
+                "other": "%{count} minute read"
+              },
               "description": "Estimated time to read an article. `%{count}` = number of minutes, and selects the plural form."
             },
             "about_the_author": {
               "type": "string",
+              "default": "About the author",
               "description": "Heading above an author's biography at the end of an article."
             },
             "filter_all": {
               "type": "string",
               "maxLength": 12,
               "strict": true,
+              "default": "All",
               "description": "The filter chip that clears every tag and shows all articles. Sits in a row of chips, so it must stay short."
             },
             "tag_wisdom": {
               "type": "string",
+              "default": "Wisdom",
               "description": "Name of the \"Wisdom\" article category, shown as a filter chip and on article cards."
             },
             "tag_lifestyle": {
               "type": "string",
+              "default": "Lifestyle",
               "description": "Name of the \"Lifestyle\" article category, shown as a filter chip and on article cards."
             },
             "tag_creativity": {
               "type": "string",
+              "default": "Creativity",
               "description": "Name of the \"Creativity\" article category, shown as a filter chip and on article cards."
             },
             "tag_event": {
               "type": "string",
+              "default": "Event",
               "description": "Name of the \"Event\" article category, shown as a filter chip and on article cards."
             },
             "tag_technique": {
               "type": "string",
+              "default": "Technique",
               "description": "Name of the \"Technique\" article category, shown as a filter chip and on article cards."
             }
           },
@@ -258,50 +273,62 @@
             "label": {
               "type": "string",
               "maxLength": 20,
+              "default": "Meditation",
               "description": "Word marking the current track as a guided meditation, shown above its title."
             },
             "founder_name": {
               "type": "string",
+              "default": "Shri Mataji Nirmala Devi",
               "description": "The name of the founder whose portrait appears in the player. A personal name — transliterate rather than translate."
             },
             "founder_role": {
               "type": "string",
+              "default": "founder",
               "description": "The word under the founder's name describing who she was. Lowercase in English."
             },
             "voice": {
               "type": "string",
+              "default": "Voice",
               "description": "Label of the volume slider for the spoken guidance."
             },
             "music": {
               "type": "string",
+              "default": "Music",
               "description": "Label of the volume slider for the background music."
             },
             "change_music": {
               "type": "string",
+              "default": "Change background music track",
               "description": "Tooltip on the button that swaps the background music for another track."
             },
             "untitled": {
               "type": "string",
+              "default": "Untitled Meditation",
               "description": "Stands in for a meditation's title when it has none."
             },
             "missing_audio": {
               "type": "string",
+              "default": "This meditation is missing a required audio URL.",
               "description": "Shown in place of the player when a meditation has no audio to play."
             },
             "related_lectures": {
               "type": "string",
+              "default": "Related lectures",
               "description": "Heading above the talks suggested at the end of a meditation."
             },
             "upsell_web": {
               "type": "string",
+              "default": "Find more meditations on %{link}",
               "description": "Line under an embedded player, sending the visitor to the full site for more meditations. `%{link}` = a link whose text is the domain wemeditate.com, which stays as it is."
             },
             "upsell_app": {
               "type": "string",
+              "default": "Find interactive meditations with meditation music in our %{link}",
               "description": "The same line where the embedded player points at the mobile app instead. `%{link}` = a link whose text is `upsell_app_link`."
             },
             "upsell_app_link": {
               "type": "string",
+              "default": "free app",
               "description": "The clickable words inside `upsell_app`, naming the mobile app and that it costs nothing. Translate as a noun phrase, not a sentence. `upsell_app` ends in a possessive, so inflect this phrase to follow it."
             }
           },
@@ -320,10 +347,12 @@
           "properties": {
             "missing_video": {
               "type": "string",
+              "default": "This lecture is missing a playable video source.",
               "description": "Shown in place of the video player when a talk has no video to play."
             },
             "related_meditations": {
               "type": "string",
+              "default": "Related meditations",
               "description": "Heading above the meditations suggested at the end of a talk."
             }
           },
@@ -347,23 +376,31 @@
               "type": "string",
               "maxLength": 12,
               "strict": true,
+              "default": "Online",
               "description": "Marks a class that meets over video rather than in a venue. Sits in a narrow badge, so an over-long translation will not save."
             },
             "classes_shown": {
               "type": "string",
               "plural": true,
+              "default": {
+                "one": "Showing %{shown} of %{count} class.",
+                "other": "Showing %{shown} of %{count} classes."
+              },
               "description": "Says how much of a region's class list is on the page. `%{shown}` = how many are listed, `%{count}` = how many exist in total and selects the plural form."
             },
             "no_classes": {
               "type": "string",
+              "default": "No meditation classes are listed here yet.",
               "description": "Shown instead of a class list when a region has none yet."
             },
             "join_online": {
               "type": "string",
+              "default": "Join online",
               "description": "Link that takes a visitor to an online class's meeting room."
             },
             "visit_website": {
               "type": "string",
+              "default": "Visit the website",
               "description": "Link that takes a visitor to a class's own website."
             }
           },
@@ -382,26 +419,32 @@
           "properties": {
             "field_required": {
               "type": "string",
+              "default": "%{field} is required",
               "description": "Validation message under a mandatory field left empty. `%{field}` = that field's own label, which the editor writes and which is translated separately."
             },
             "select_placeholder": {
               "type": "string",
+              "default": "Select an option",
               "description": "Shown in a dropdown before the visitor picks anything."
             },
             "submit_error": {
               "type": "string",
+              "default": "An unexpected error occurred. Please try again.",
               "description": "Shown when sending a form fails for a reason the site cannot name."
             },
             "thank_you": {
               "type": "string",
+              "default": "Thank You!",
               "description": "Heading of the confirmation screen after a form is sent."
             },
             "submitted": {
               "type": "string",
+              "default": "Your form has been submitted successfully.",
               "description": "Line under `thank_you` confirming the form arrived."
             },
             "submit": {
               "type": "string",
+              "default": "Submit",
               "description": "The button that sends a form, unless the editor gave it its own label."
             }
           },
@@ -420,6 +463,7 @@
           "properties": {
             "playlist": {
               "type": "string",
+              "default": "Playlist",
               "description": "Heading above the list of tracks in the music player."
             },
             "duration_minutes": {
@@ -427,6 +471,10 @@
               "plural": true,
               "maxLength": 18,
               "strict": true,
+              "default": {
+                "one": "%{count} min",
+                "other": "%{count} min"
+              },
               "description": "A length in minutes, on a card or under a talk. `%{count}` = number of minutes, and selects the plural form. Abbreviate — the slot is tiny, and the limit counts `%{count}` itself, so about nine characters are left for your own words."
             },
             "duration_seconds": {
@@ -434,26 +482,35 @@
               "plural": true,
               "maxLength": 18,
               "strict": true,
+              "default": {
+                "one": "%{count} sec",
+                "other": "%{count} sec"
+              },
               "description": "A length in seconds, for anything under a minute. `%{count}` = number of seconds, and selects the plural form. Abbreviate — the slot is tiny, and the limit counts `%{count}` itself, so about nine characters are left for your own words."
             },
             "embed": {
               "type": "string",
+              "default": "Embed",
               "description": "Button that opens the panel for putting this player on another website."
             },
             "embed_title": {
               "type": "string",
+              "default": "Embed “%{title}”",
               "description": "Heading of that panel when the item has a title. `%{title}` = the item's own title. Use the quotation marks your language uses."
             },
             "embed_player": {
               "type": "string",
+              "default": "Embed this player",
               "description": "Heading of that panel when the item has no title."
             },
             "copy": {
               "type": "string",
+              "default": "Copy",
               "description": "Button that copies the embed code to the clipboard."
             },
             "copied": {
               "type": "string",
+              "default": "Copied!",
               "description": "Replaces `copy` for a moment after the code is copied."
             }
           },
@@ -472,66 +529,82 @@
           "properties": {
             "search_placeholder": {
               "type": "string",
+              "default": "Search for a location...",
               "description": "Shown in the empty search box, before the visitor types a place."
             },
             "change": {
               "type": "string",
+              "default": "Change",
               "description": "Button that clears the chosen place and reopens the search box."
             },
             "getting_coordinates": {
               "type": "string",
+              "default": "Getting coordinates...",
               "description": "Shown while the site looks up the exact position of the place just chosen."
             },
             "searching": {
               "type": "string",
+              "default": "Searching...",
               "description": "Shown while place suggestions are being fetched."
             },
             "type_to_search": {
               "type": "string",
+              "default": "Type to search for a location",
               "description": "Hint in the empty suggestion list, inviting the visitor to start typing."
             },
             "no_results": {
               "type": "string",
+              "default": "No results found",
               "description": "Shown when no place matches what the visitor typed."
             },
             "suggestions_failed": {
               "type": "string",
+              "default": "Failed to fetch location suggestions",
               "description": "Error shown when the place suggestions cannot be fetched."
             },
             "coordinates_failed": {
               "type": "string",
+              "default": "Failed to retrieve location coordinates",
               "description": "Error shown when the position of the chosen place cannot be fetched."
             },
             "nearby": {
               "type": "string",
+              "default": "Nearby",
               "description": "The option that searches around the visitor's own position instead of a typed place."
             },
             "getting_location": {
               "type": "string",
+              "default": "Getting location...",
               "description": "Shown while the browser is working out where the visitor is."
             },
             "current_location": {
               "type": "string",
+              "default": "Current Location",
               "description": "Stands in for a place name once the visitor's own position is used."
             },
             "geolocation_unsupported": {
               "type": "string",
+              "default": "Geolocation is not supported by your browser",
               "description": "Error shown when the visitor's browser cannot report a position at all."
             },
             "permission_denied": {
               "type": "string",
+              "default": "Location access denied",
               "description": "Error shown when the visitor refused the browser's request for their position."
             },
             "position_unavailable": {
               "type": "string",
+              "default": "Location unavailable",
               "description": "Error shown when the browser tried but could not work out a position."
             },
             "timed_out": {
               "type": "string",
+              "default": "Location request timed out",
               "description": "Error shown when working out the visitor's position took too long."
             },
             "location_failed": {
               "type": "string",
+              "default": "Unable to retrieve location",
               "description": "Error shown when finding the visitor's position failed for some other reason."
             }
           },
@@ -542,7 +615,7 @@
     },
     "blocks": {
       "type": "object",
-      "description": "Blocks an editor drops into a page: the subtle-system diagram, countdowns, carousels, quotes, contents lists, sharing, and the ornate \u201cAncient Wisdom\u201d text box",
+      "description": "Blocks an editor drops into a page: the subtle-system diagram, countdowns, carousels, quotes, contents lists, sharing, and the ornate “Ancient Wisdom” text box",
       "properties": {
         "general": {
           "type": "object",
@@ -551,34 +624,34 @@
             "chakras": {
               "type": "string",
               "maxLength": 20,
+              "default": "Chakras",
               "description": "Tab of the subtle-system diagram showing the energy centres. A Sanskrit term — keep it if your language uses it."
             },
             "channels": {
               "type": "string",
               "maxLength": 20,
+              "default": "Channels",
               "description": "Tab of the subtle-system diagram showing the energy channels."
             },
             "learn_more": {
               "type": "string",
+              "default": "Learn More →",
               "description": "Link from a chakra or channel to its full explanation. Keep the trailing arrow."
             },
             "hours": {
               "type": "string",
+              "default": "Hours",
               "description": "Label under the hours figure of a countdown."
             },
             "minutes": {
               "type": "string",
+              "default": "Minutes",
               "description": "Label under the minutes figure of a countdown."
             },
             "seconds": {
               "type": "string",
+              "default": "Seconds",
               "description": "Label under the seconds figure of a countdown."
-            },
-            "wisdom_sidetext": {
-              "type": "string",
-              "maxLength": 24,
-              "default": "Ancient Wisdom",
-              "description": "Ornamental words set on their side along the outer edge of an \u201cAncient Wisdom\u201d text box. Decorative, so an evocative short phrase beats a literal translation \u2014 and it stands vertically in one line, which is what the limit is for."
             }
           },
           "additionalProperties": false

@@ -525,7 +525,9 @@ describe('class imports', () => {
 
     it(
       'imports a file at the row limit, every row a class with its line',
-      { timeout: 300_000 },
+      // The 500 rows measured 183s and 263s on two CI runners within one hour, and a third
+      // ran every int file 1.33x slower again — a spread 300_000 had no room for.
+      { timeout: 480_000 },
       async () => {
         const lines = Array.from({ length: MAX_IMPORT_ROWS }, (_, at) => {
           const minutes = 6 * 60 + at
