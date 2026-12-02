@@ -155,17 +155,13 @@ rode on `validate` for that reason and accepted an untagged image on
 `POST /api/meditations` (#1329).
 
 A refusal that must hold whatever the condition says belongs in a
-**`beforeValidate` field hook**, which Payload runs either way, throwing a
-`ValidationError` whose `path` names the field. Keep the validator — supplying
-one is still what displaces Payload's own — and leave it only what is meant to
-follow the condition, usually `required` alone. Do not state the rule in both:
-a copy in the validator is unreachable, since the hook stage precedes
-validation.
+**`beforeValidate` field hook**, which Payload runs either way. Leave the
+validator only what is meant to follow the condition, usually `required` alone,
+and do not state the rule in both: the hook stage precedes validation, so a
+copy in the validator is unreachable.
 
 The split is **which rules follow the admin's visibility**, not server versus
-browser. No field hook runs in the browser, so a hook's refusal surfaces on Save
-rather than as you type — fine where `filterOptions` already stops the admin
-offering a value the hook would refuse.
+browser.
 
 ## `defaultPopulate`
 
