@@ -13,6 +13,7 @@ import * as migration_20261122_213300_place_service_pages from './20261122_21330
 import * as migration_20261123_001950_add_app_live_reminder_page from './20261123_001950_add_app_live_reminder_page';
 import * as migration_20261123_002000_fill_app_live_reminder_page from './20261123_002000_fill_app_live_reminder_page';
 import * as migration_20261123_185218_pages_parent_index_pages from './20261123_185218_pages_parent_index_pages';
+import * as migration_20261124_042718_import_created_regions from './20261124_042718_import_created_regions';
 import * as migration_20261125_152923_atlas_drop_compact_tab from './20261125_152923_atlas_drop_compact_tab';
 import * as migration_20261125_191100_require_app_live_reminder_page from './20261125_191100_require_app_live_reminder_page';
 import * as migration_20261125_191844_merge_snapshot_heal from './20261125_191844_merge_snapshot_heal';
@@ -37,8 +38,12 @@ import * as migration_20261127_230000_atlas_clear_filters from './20261127_23000
 import * as migration_20261128_000000_atlas_times_note from './20261128_000000_atlas_times_note';
 import * as migration_20261128_010000_atlas_filter_more_area from './20261128_010000_atlas_filter_more_area';
 import * as migration_20261201_001955_merge_snapshot_heal from './20261201_001955_merge_snapshot_heal';
+import * as migration_20261201_012019_atlas_sync_widget_schema from './20261201_012019_atlas_sync_widget_schema';
 import * as migration_20261201_180000_compose_region_slugs_nfc from './20261201_180000_compose_region_slugs_nfc';
+import * as migration_20261201_233540_merge_snapshot_heal from './20261201_233540_merge_snapshot_heal';
+import * as migration_20261202_090000_atlas_event_auto_title from './20261202_090000_atlas_event_auto_title';
 import * as migration_20261202_133625_merge_snapshot_heal from './20261202_133625_merge_snapshot_heal';
+import * as migration_20261202_165243_merge_snapshot_heal from './20261202_165243_merge_snapshot_heal';
 
 export const migrations = [
   {
@@ -115,6 +120,11 @@ export const migrations = [
     up: migration_20261123_185218_pages_parent_index_pages.up,
     down: migration_20261123_185218_pages_parent_index_pages.down,
     name: '20261123_185218_pages_parent_index_pages',
+  },
+  {
+    up: migration_20261124_042718_import_created_regions.up,
+    down: migration_20261124_042718_import_created_regions.down,
+    name: '20261124_042718_import_created_regions',
   },
   {
     up: migration_20261125_152923_atlas_drop_compact_tab.up,
@@ -231,10 +241,15 @@ export const migrations = [
     down: migration_20261128_010000_atlas_filter_more_area.down,
     name: '20261128_010000_atlas_filter_more_area',
   },
-  {
+    {
     up: migration_20261201_001955_merge_snapshot_heal.up,
     down: migration_20261201_001955_merge_snapshot_heal.down,
     name: '20261201_001955_merge_snapshot_heal',
+  },
+  {
+    up: migration_20261201_012019_atlas_sync_widget_schema.up,
+    down: migration_20261201_012019_atlas_sync_widget_schema.down,
+    name: '20261201_012019_atlas_sync_widget_schema',
   },
   {
     up: migration_20261201_180000_compose_region_slugs_nfc.up,
@@ -242,8 +257,23 @@ export const migrations = [
     name: '20261201_180000_compose_region_slugs_nfc',
   },
   {
+    up: migration_20261201_233540_merge_snapshot_heal.up,
+    down: migration_20261201_233540_merge_snapshot_heal.down,
+    name: '20261201_233540_merge_snapshot_heal',
+  },
+  {
+    up: migration_20261202_090000_atlas_event_auto_title.up,
+    down: migration_20261202_090000_atlas_event_auto_title.down,
+    name: '20261202_090000_atlas_event_auto_title',
+  },
+  {
     up: migration_20261202_133625_merge_snapshot_heal.up,
     down: migration_20261202_133625_merge_snapshot_heal.down,
-    name: '20261202_133625_merge_snapshot_heal'
+    name: '20261202_133625_merge_snapshot_heal',
+  },
+  {
+    up: migration_20261202_165243_merge_snapshot_heal.up,
+    down: migration_20261202_165243_merge_snapshot_heal.down,
+    name: '20261202_165243_merge_snapshot_heal',
   },
 ];

@@ -39,10 +39,7 @@ const MAIN_LOCALES = 'wm_web_translations_locales'
 const VERSION_LOCALES = '_wm_web_translations_v_locales'
 const VERSIONS = '_wm_web_translations_v'
 
-/**
- * A key the seeded group holds, and one it does not. Both are declared, so the
- * seed below is a write `additionalProperties: false` accepts.
- */
+/** A key the seeded group holds, and one it does not. Both are declared. */
 const CHOSEN = 'loading'
 const ADDED = 'show_more'
 

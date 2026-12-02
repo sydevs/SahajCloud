@@ -3,8 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "pt-BR",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/pt-BR/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
-    "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
+    "excluded": "emails and event.auto_title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
   "common": {
@@ -13,9 +12,9 @@
       "back_to": "Voltar para %{title}",
       "close": "Fechar",
       "cancel": "Cancelar",
-      "widget_label": "Aulas de meditação gratuitas",
       "all_classes_free": "Todas as aulas são gratuitas",
-      "copied": "Copiado"
+      "copied": "Copiado",
+      "widget_label": "Aulas de meditação gratuitas"
     },
     "settings": {
       "theme_auto": "Sistema (automático)",
@@ -32,7 +31,6 @@
       "not_found_region": "Não encontramos esse lugar.",
       "config": "O Atlas não está configurado corretamente nesta página.",
       "unavailable": "Não é possível participar deste programa no momento.",
-      "back_to_region": "Ver eventos em %{region}",
       "browse_countries": "Ver todos os países",
       "search_label": "Ou busque um lugar"
     },
@@ -41,21 +39,10 @@
       "description": "Conte-nos o que está errado e repassaremos à equipe.",
       "message_label": "O que deu errado?",
       "message_placeholder": "Descreva o que você estava fazendo e o que pareceu errado.",
-      "email_label": "E-mail",
       "email_help": "Opcional — só podemos responder se você preencher.",
       "email_placeholder": "voce@exemplo.com",
       "submit": "Enviar relato",
-      "sent": "Obrigado — seu relato está a caminho da equipe.",
-      "blocked": "A verificação de segurança não pôde ser carregada, portanto este formulário não pode ser enviado."
-    },
-    "report_errors": {
-      "email": "Digite um endereço de e-mail válido.",
-      "message": "Escreva pelo menos %{min} caracteres.",
-      "message_max": "Use menos de %{max} caracteres.",
-      "send_failed": "Seu relato não foi enviado. Aguarde a atualização da verificação de segurança e tente novamente.",
-      "captcha": "A verificação de segurança precisa ser refeita. Aguarde a atualização e envie novamente.",
-      "disposable_email": "Esse provedor de e-mail não é aceito. Use um endereço para o qual possamos responder, ou deixe em branco.",
-      "urls_not_allowed": "Não são permitidos links na mensagem. Remova-os e envie novamente."
+      "sent": "Obrigado — seu relato está a caminho da equipe."
     },
     "map": {
       "find_my_location": "Encontrar minha localização",
@@ -66,7 +53,6 @@
       "confirmed_body": "Vamos avisar outras pessoas de que esta aula continua acontecendo.",
       "denied_title": "Obrigado por nos avisar",
       "denied_body": "Vamos revisar este anúncio e atualizá-lo. Desculpe pelo erro.",
-      "nearby": "Ver outras aulas por perto",
       "below": "Outras aulas por perto estão listadas abaixo."
     }
   },
@@ -83,7 +69,6 @@
       "placeholder": "Digite sua cidade ou CEP"
     },
     "results": {
-      "more": "Mostrar mais",
       "farther": "Mostrar eventos distantes"
     },
     "sort": {
@@ -100,9 +85,7 @@
   "filters": {
     "chrome": {
       "title": "Filtros",
-      "apply": "Aplicar",
       "clear": "Limpar filtros",
-      "clear_one": "Limpar",
       "any_time": "Qualquer horário",
       "show_classes_one": "Ver %{count} aula",
       "show_classes_other": "Ver %{count} aulas",
@@ -123,22 +106,14 @@
       "count_other": "%{count} horários"
     },
     "format": {
-      "label": "Formato",
-      "any": "Qualquer",
-      "offline": "Presencial",
-      "online": "Online",
-      "question": "Online ou presencial"
+      "label": "Formato"
     },
     "cadence": {
       "label": "Frequência",
-      "any": "Qualquer",
       "daily": "Diário",
       "weekly": "Semanal",
       "monthly": "Mensal",
       "once": "Única vez"
-    },
-    "days": {
-      "short_label": "Dia"
     },
     "time": {
       "label": "Horário",
@@ -184,7 +159,6 @@
       "contact_to_join_full": "Fale com o anfitrião mesmo assim",
       "contact_to_join_late": "Fale com o anfitrião para entrar depois",
       "contact_for_timing": "Entre em contato com o anfitrião para saber os horários",
-      "online": "On-line",
       "hosted_from": "Hospedado em %{city}",
       "distance_away": "a %{distance}",
       "distance_from_place": "a %{distance} de %{place}",
@@ -197,15 +171,7 @@
       "type_course": "Curso",
       "sessions_count_one": "%{count} sessão",
       "sessions_count_other": "%{count} sessões",
-      "see_nearby": "Ver eventos próximos",
-      "register_now": "Cadastre-se agora",
-      "title_in_place": "%{title} em %{place}",
-      "fact_time": "Horário da aula",
-      "fact_place": "Local",
-      "fact_cost": "Custo",
-      "fact_cost_free": "Sempre gratuito",
-      "share_title": "Compartilhar esta aula",
-      "report_details": "Informar dados incorretos da aula"
+      "register_now": "Cadastre-se agora"
     },
     "actions": {
       "contact": "Contato",
@@ -241,35 +207,20 @@
     "more_other": "+ %{count} aulas",
     "none": "Nenhuma aula",
     "next_7_days": "Próximos 7 dias",
-    "none_in_window": "Nenhuma aula nessas datas.",
-    "none_match_filters": "Nenhuma aula corresponde aos seus filtros nessas datas.",
-    "clear_filters": "Limpar filtros",
     "next_class": "Próxima aula: %{date}",
-    "share_title": "Aulas de meditação, %{dates}",
-    "see_calendar": "Ver calendário",
-    "see_list": "Ver lista",
     "times_note": "As aulas online estão no seu fuso horário (%{zone})."
   },
   "registration": {
     "form": {
       "name": "Seu nome",
-      "email": "Seu e-mail",
-      "starting_date": "Data de início",
-      "show_more_dates": "Mostrar mais datas",
       "submit": "Cadastre-se",
-      "okay": "OK",
       "followup": "Você receberá um e-mail de confirmação em breve",
       "invite_friend": "Convide um amigo junto",
-      "online_notice": "O link para esta aula será enviado para você por e-mail.",
       "online_notice_title": "Sessão On-line",
-      "privacy_policy": "Ao enviar você confirma que concorda em receber mensagens de acompanhamento sobre este e eventos semelhantes, de acordo com nossa política de privacidade.",
-      "error_title": "Algo deu errado",
-      "captcha_retry": "A verificação de segurança precisa ser refeita. Aguarde a atualização e inscreva-se novamente."
+      "privacy_policy": "Ao enviar você confirma que concorda em receber mensagens de acompanhamento sobre este e eventos semelhantes, de acordo com nossa política de privacidade."
     },
     "errors": {
-      "email": "Insira um e-mail válido",
-      "name": "Digite seu nome completo",
-      "starting_at": "Selecione sua data de início"
+      "name": "Digite seu nome completo"
     },
     "questions": {
       "experience": "Você já praticou a meditação Sahaja Yoga antes?",
@@ -279,8 +230,7 @@
     }
   },
   "share": {
-    "native": "Compartilhar…",
-    "more": "Mais"
+    "native": "Compartilhar…"
   },
   "seo": {
     "root_title": "Aulas gratuitas de meditação perto de você",

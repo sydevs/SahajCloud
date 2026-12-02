@@ -5,7 +5,17 @@ import { serverEnv } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { clientEnglishFallback } from '@/lib/translations/clientEnglishFallback'
 
-import translationsSchema from './translationsSchema.json' with { type: 'json' }
+import translationsSchema from './widget.schema.json' with { type: 'json' }
+
+/**
+ * Every atlas translation key, declared by SahajAtlasWeb and synced here.
+ *
+ * ⚠ **Never hand-edit it.** The contract check refuses a copy that differs
+ * from the producer, so a key change — the five groups only this server reads
+ * included — belongs in SahajAtlasWeb and arrives here on its merge
+ * (`contractSync` in sydevs/claude-workflow's `loop-config.json`).
+ */
+const atlasTranslationsSchema = translationsSchema as unknown as TranslationsSchema
 
 export const SahajAtlasTranslations: GlobalConfig = {
   slug: 'sy-atlas-translations',
@@ -70,13 +80,13 @@ export const SahajAtlasTranslations: GlobalConfig = {
     },
   },
   hooks: {
-    afterRead: [clientEnglishFallback(translationsSchema as TranslationsSchema)],
+    afterRead: [clientEnglishFallback(atlasTranslationsSchema)],
   },
   label: 'Translations',
   fields: [
     {
       type: 'tabs',
-      tabs: buildTranslationTabs(translationsSchema as TranslationsSchema, 'sy-atlas-translations'),
+      tabs: buildTranslationTabs(atlasTranslationsSchema, 'sy-atlas-translations'),
     },
   ],
 }

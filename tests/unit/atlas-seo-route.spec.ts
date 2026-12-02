@@ -105,6 +105,10 @@ describe('parseAtlasRoute', () => {
       ['/gb/london/1204/share', { kind: 'event', id: 1204 }],
       ['/gb/london/online', { kind: 'region', slug: 'london' }],
       ['/gb/london/calendar', { kind: 'region', slug: 'london' }],
+      // The calendar's week is its own route in the widget (sydevs/SahajAtlasWeb#576), so the
+      // segment is a view like `calendar` itself and names no region.
+      ['/calendar/week/gb/london', { kind: 'region', slug: 'london' }],
+      ['/gb/london/WEEK', { kind: 'region', slug: 'london' }],
       // The add-a-class and suggest-a-correction panels (sydevs/SahajAtlasWeb#147).
       ['/gb/london/add', { kind: 'region', slug: 'london' }],
       ['/gb/london/1204/correct', { kind: 'event', id: 1204 }],
@@ -131,6 +135,7 @@ describe('parseAtlasRoute', () => {
       ['an empty string', ''],
       ['a bare search view', '/search'],
       ['a bare calendar view', '/calendar'],
+      ['the calendar’s week view', '/calendar/week'],
       ['a bare filters view', '/filters'],
       ['a bare online view', '/online'],
       ['a bare share view', '/share'],

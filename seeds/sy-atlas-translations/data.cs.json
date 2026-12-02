@@ -3,8 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "cs",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/cs/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
-    "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
+    "excluded": "emails and event.auto_title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
   "common": {
@@ -13,9 +12,9 @@
       "back_to": "Zpět na %{title}",
       "close": "Zavřít",
       "cancel": "Zrušit",
-      "widget_label": "Bezplatné meditační kurzy",
       "all_classes_free": "Všechny lekce jsou zdarma",
-      "copied": "Zkopírováno"
+      "copied": "Zkopírováno",
+      "widget_label": "Bezplatné meditační kurzy"
     },
     "settings": {
       "theme_auto": "Systémový (auto)",
@@ -32,7 +31,6 @@
       "not_found_region": "Toto místo se nepodařilo najít.",
       "config": "Atlas není na této stránce správně nastaven.",
       "unavailable": "Tento program teď není možné navštívit.",
-      "back_to_region": "Zobrazit události: %{region}",
       "browse_countries": "Procházet všechny země",
       "search_label": "Nebo vyhledejte místo"
     },
@@ -41,21 +39,10 @@
       "description": "Napište nám, co je špatně, a my to předáme týmu.",
       "message_label": "Co se pokazilo?",
       "message_placeholder": "Popište, co jste dělali a co vypadalo špatně.",
-      "email_label": "E-mail",
       "email_help": "Nepovinné — odpovědět můžeme jen tehdy, pokud jej vyplníte.",
       "email_placeholder": "vy@example.com",
       "submit": "Odeslat hlášení",
-      "sent": "Děkujeme — vaše hlášení je na cestě k týmu.",
-      "blocked": "Bezpečnostní kontrolu se nepodařilo načíst, takže tento formulář nelze odeslat."
-    },
-    "report_errors": {
-      "email": "Zadejte platnou e-mailovou adresu.",
-      "message": "Napište prosím alespoň %{min} znaků.",
-      "message_max": "Zkraťte prosím text pod %{max} znaků.",
-      "send_failed": "Vaše hlášení nebylo odesláno. Počkejte na obnovení bezpečnostní kontroly a zkuste to znovu.",
-      "captcha": "Bezpečnostní kontrolu je třeba provést znovu. Počkejte na její obnovení a odešlete znovu.",
-      "disposable_email": "Tento poskytovatel e-mailu není přijímán. Použijte adresu, na kterou vám můžeme odpovědět, nebo ji nechte prázdnou.",
-      "urls_not_allowed": "Ve zprávě nejsou povoleny odkazy. Odeberte je prosím a odešlete znovu."
+      "sent": "Děkujeme — vaše hlášení je na cestě k týmu."
     },
     "map": {
       "find_my_location": "Najít mou polohu",
@@ -66,7 +53,6 @@
       "confirmed_body": "Dáme ostatním vědět, že tato lekce stále probíhá.",
       "denied_title": "Děkujeme za upozornění",
       "denied_body": "Tento záznam prověříme a upravíme. Omlouváme se za chybu.",
-      "nearby": "Zobrazit další lekce v okolí",
       "below": "Další lekce v okolí najdete níže."
     }
   },
@@ -83,7 +69,6 @@
       "placeholder": "Zadejte město nebo PSČ"
     },
     "results": {
-      "more": "Zobrazit více",
       "farther": "Zobrazit vzdálené události"
     },
     "sort": {
@@ -100,9 +85,7 @@
   "filters": {
     "chrome": {
       "title": "Filtry",
-      "apply": "Použít",
       "clear": "Zrušit filtry",
-      "clear_one": "Vymazat",
       "any_time": "Kdykoli",
       "show_classes_one": "Zobrazit %{count} lekci",
       "show_classes_few": "Zobrazit %{count} lekce",
@@ -131,22 +114,14 @@
       "count_other": "%{count} termínů"
     },
     "format": {
-      "label": "Formát",
-      "any": "Libovolný",
-      "offline": "Osobně",
-      "online": "Online",
-      "question": "Online nebo osobně"
+      "label": "Formát"
     },
     "cadence": {
       "label": "Frekvence",
-      "any": "Libovolná",
       "daily": "Denně",
       "weekly": "Týdně",
       "monthly": "Měsíčně",
       "once": "Jednorázově"
-    },
-    "days": {
-      "short_label": "Den"
     },
     "time": {
       "label": "Denní doba",
@@ -194,7 +169,6 @@
       "contact_to_join_full": "Zkuste kontaktovat pořadatele",
       "contact_to_join_late": "Pro pozdější připojení kontaktujte pořadatele",
       "contact_for_timing": "Kontaktujte hostitele pro načasování",
-      "online": "Online",
       "hosted_from": "Hostováno z %{city}",
       "distance_away": "%{distance} daleko",
       "distance_from_place": "%{distance} od %{place}",
@@ -209,15 +183,7 @@
       "sessions_count_few": "%{count} lekce",
       "sessions_count_many": "%{count} lekce",
       "sessions_count_other": "%{count} lekcí",
-      "see_nearby": "Zobrazit akce v okolí",
-      "register_now": "Zaregistrujte se nyní",
-      "title_in_place": "%{title} v místě %{place}",
-      "fact_time": "Čas kurzu",
-      "fact_place": "Místo konání",
-      "fact_cost": "Cena",
-      "fact_cost_free": "Vždy zdarma",
-      "share_title": "Sdílet tuto lekci",
-      "report_details": "Nahlásit nesprávné údaje o lekci"
+      "register_now": "Zaregistrujte se nyní"
     },
     "actions": {
       "contact": "Kontakt",
@@ -257,35 +223,20 @@
     "more_other": "+ %{count} lekcí",
     "none": "Žádné lekce",
     "next_7_days": "Příštích 7 dní",
-    "none_in_window": "Na tato data nejsou žádné lekce.",
-    "none_match_filters": "Na tato data žádné lekce neodpovídají vašim filtrům.",
-    "clear_filters": "Zrušit filtry",
     "next_class": "Další lekce: %{date}",
-    "share_title": "Lekce meditace, %{dates}",
-    "see_calendar": "Zobrazit kalendář",
-    "see_list": "Zobrazit seznam",
     "times_note": "Časy online lekcí jsou ve vašem časovém pásmu (%{zone})."
   },
   "registration": {
     "form": {
       "name": "Vaše jméno",
-      "email": "Váš email",
-      "starting_date": "Datum zahájení",
-      "show_more_dates": "Zobrazit další termíny",
       "submit": "Rejstřík",
-      "okay": "Dobře",
       "followup": "Brzy obdržíte potvrzení e-mailem",
       "invite_friend": "Pozvěte přítele",
-      "online_notice": "Odkaz na tento kurz vám bude zaslán e-mailem.",
       "online_notice_title": "Online relace",
-      "privacy_policy": "Odesláním potvrzujete, že souhlasíte s přijímáním následných zpráv o této a podobných událostech v souladu s našimi zásadami ochrany osobních údajů.",
-      "error_title": "Něco se pokazilo",
-      "captcha_retry": "Bezpečnostní kontrolu je třeba provést znovu. Počkejte na její obnovení a poté se zaregistrujte ještě jednou."
+      "privacy_policy": "Odesláním potvrzujete, že souhlasíte s přijímáním následných zpráv o této a podobných událostech v souladu s našimi zásadami ochrany osobních údajů."
     },
     "errors": {
-      "email": "Zadejte platný e-mail",
-      "name": "Zadejte své celé jméno",
-      "starting_at": "Vyberte datum zahájení"
+      "name": "Zadejte své celé jméno"
     },
     "questions": {
       "experience": "Praktikovali jste již meditaci Sahadža jóga?",
@@ -295,8 +246,7 @@
     }
   },
   "share": {
-    "native": "Sdílet…",
-    "more": "Více"
+    "native": "Sdílet…"
   },
   "seo": {
     "root_title": "Bezplatné kurzy meditace ve vašem okolí",

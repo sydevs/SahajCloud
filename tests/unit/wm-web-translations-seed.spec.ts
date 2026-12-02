@@ -13,9 +13,6 @@
  * rather than re-deriving the data path here. A second copy of the nesting
  * rules is a second thing to get wrong.
  *
- * `_meta.schema_version` is pinned in `translations-seed-meta.spec.ts`, from
- * that same walker, alongside the other two translations seeds.
- *
  * Unit lane: pure JSON in, no Payload bootstrap.
  */
 
