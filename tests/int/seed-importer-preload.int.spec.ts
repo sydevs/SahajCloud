@@ -102,7 +102,10 @@ describe('BaseImporter.preloadCollection', () => {
 
     // One image and one narrator for all three fixtures below: each
     // `createMeditation` would otherwise upload its own resized thumbnail.
-    const thumbnail = (await testData.createMediaImage(payload, { alt: 'Probe thumbnail' })).id
+    // Tagged: `meditations.thumbnail` demands it on a create too (#1329).
+    const thumbnail = (
+      await testData.createMediaImage(payload, { alt: 'Probe thumbnail', tags: ['meditation'] })
+    ).id
     const narrator = (await testData.createNarrator(payload, { name: 'Probe Narrator' })).id
     sharedImageId = thumbnail
 

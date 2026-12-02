@@ -568,7 +568,7 @@ export const testData = {
    */
   async createMeditation(
     payload: Payload,
-    deps?: { narrator?: number; thumbnail?: number },
+    deps?: { narrator?: number; thumbnail?: null | number },
     overrides: FixtureOverrides<Meditation> = {},
     sampleFile = 'audio-42s.mp3',
     as?: {
@@ -589,7 +589,9 @@ export const testData = {
     let thumbnail = deps?.thumbnail
     let narrator = deps?.narrator
 
-    if (!thumbnail) {
+    // An explicit `null` is the audio-only first save the create screen makes,
+    // so it must not fall through to a thumbnail of its own.
+    if (thumbnail === undefined) {
       const thumbMedia = await testData.createMediaImage(
         payload,
         {

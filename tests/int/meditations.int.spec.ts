@@ -34,7 +34,9 @@ describe('Meditations Collection', () => {
 
     // Create test dependencies
     testNarrator = await testData.createNarrator(payload)
-    testImageMedia = await testData.createMediaImage(payload)
+    // Every meditation below names it as a thumbnail, which demands the tag on
+    // a create as well as an update (#1329).
+    testImageMedia = await testData.createMediaImage(payload, { tags: ['meditation'] })
     testSongTag = await testData.createSongTag(payload)
     testAlbum = await testData.createAlbum(payload)
 
@@ -662,16 +664,20 @@ describe('Meditations Collection', () => {
 
   /**
    * `thumbnail` declares `tagName: 'meditation'`. `filterOptions` narrows the
-   * admin picker; Payload's own `upload` validator is what applies it on save,
-   * and it is installed only for a field declaring no `validate` of its own
-   * (#1314).
+   * admin picker; `mediaField`'s own `beforeValidate` field hook is what applies
+   * it on save (#1314, #1329).
    *
-   * ⚠ The Publishing tab's `admin.condition` reads `data.id`, and Payload skips
-   * both `required` and `validate` for a field whose condition is false — so an
-   * ordinary create is not judged here, while a create naming its own id is
-   * (`src/fixture/`, which is how `fixture-load.int.spec.ts` covers the create).
+   * ⚠ The gate cannot live in `validate`. Payload skips a validator for a field
+   * whose `admin.condition` — or an ancestor tab's — is false, and `thumbnail`
+   * sits behind `!!id`, so every create took that branch. `required` still does
+   * ride on the condition, deliberately: the create screen's first save is the
+   * audio upload alone.
+   *
+   * The create cases go through the local API and the update cases over REST:
+   * `meditations` is an upload collection, so a REST create is multipart, which
+   * `createRestClient` does not send. Both reach the same operation.
    */
-  describe('thumbnail tag enforcement (#1314)', () => {
+  describe('thumbnail tag enforcement (#1314, #1329)', () => {
     let tagged: Image
     let untagged: Image
     let meditationId: number
@@ -708,6 +714,33 @@ describe('Meditations Collection', () => {
       })
       untagged = await testData.createMediaImage(payload, { alt: 'Untagged thumbnail' })
       meditationId = await createSaveableMeditation(tagged.id)
+    })
+
+    it('refuses an image without the tag on a create', async () => {
+      // The bypass class #1314 was filed for: before #1329 this create was
+      // accepted, because the Publishing tab's condition is false without an id.
+      await expect(
+        refusedPaths(
+          testData.createMeditation(payload, {
+            narrator: testNarrator.id,
+            thumbnail: untagged.id,
+          }),
+        ),
+      ).resolves.toContain('thumbnail')
+    })
+
+    it('still creates a meditation with the audio upload alone', async () => {
+      // `required` rides on the tab's condition on purpose, so the create
+      // screen's first save carries no thumbnail. Only the tag gate changed.
+      const audioOnly = await testData.createMeditation(
+        payload,
+        { narrator: testNarrator.id, thumbnail: null },
+        {},
+        'audio-42s.mp3',
+      )
+
+      expect(audioOnly.thumbnail).toBeFalsy()
+      expect(audioOnly.filename).toBeTruthy()
     })
 
     it('refuses an image without the tag', async () => {
