@@ -17,7 +17,7 @@ export default fixture('images', [
     data: {
       alt: 'A tall gradient of magenta and amber',
       credit: 'Fixture Studio',
-      tags: ['portrait', 'author', 'technique'],
+      tags: ['portrait', 'author', 'technique', 'meditation'],
     },
   },
   {
@@ -25,7 +25,7 @@ export default fixture('images', [
     file: 'fixture-square.png',
     data: {
       alt: 'A square gradient of green and yellow',
-      tags: ['square', 'thumbnail', 'lesson'],
+      tags: ['square', 'thumbnail', 'lesson', 'meditation'],
     },
   },
   // A service logo, an SVG, which skips orientation tagging.

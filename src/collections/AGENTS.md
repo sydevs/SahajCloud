@@ -140,6 +140,12 @@ is the smallest worked example: it composes `relationship` on create only, and
 keeps Payload's own "invalid selection" wording. Pass `filterOptions` from one
 shared constant, so the picker and the validator cannot narrow differently.
 
+**`upload` carries the same trap**, and a field factory declaring
+`filterOptions` owns the composition, so no caller can disarm it from outside:
+`mediaField` (`src/fields/mediaField.ts`), #1314. Either validator returns
+`true` for an unchanged id first — `relationUnchanged`
+(`@/lib/utilities/relationId`) owns that rule and why.
+
 ## `defaultPopulate`
 
 `defaultPopulate` controls what's included **only when a doc is loaded

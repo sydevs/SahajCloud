@@ -595,6 +595,8 @@ export const testData = {
         {
           alt: 'Meditation thumbnail',
           hidden: false, // Explicitly ensure it's not hidden
+          // `thumbnail` declares `tagName: 'meditation'`, enforced on save.
+          tags: ['meditation'],
         },
         'image-1050x700.webp',
       ) // Use landscape image

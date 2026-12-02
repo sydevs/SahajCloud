@@ -39,8 +39,12 @@ export const WIX_CACHE_SECONDS = 300
 const EMPTY_HEAD: WixHead = { title: '', metaTags: [], links: [], structuredData: [] }
 
 /**
- * The route spelled the way `webPath` spells it, so `requested === seo.route`
- * means "the host is already serving the right address".
+ * The inbound path with its slashes settled, and its letters left as they came.
+ *
+ * ⚠ **It does not compose to NFC, deliberately.** `parseAtlasRoute` composes,
+ * so a decomposed address still resolves — and comparing the arrival spelling
+ * is what makes `routeRelation` call it `moved` and redirect to the one
+ * canonical. Composing here would serve the same document at both spellings.
  */
 export function normalizeAtlasPath(path: string): string {
   const segments = path.split('/').filter(Boolean)
@@ -69,8 +73,9 @@ export function isProbePath(path: string): boolean {
  * - **`view`** — the same document through one of the widget's own view
  *   segments (`/gb/london/calendar`, a bare `/search`). The widget writes these
  *   links itself, so it renders and publishes the canonical instead.
- * - **`moved`** — a legacy prefix (`/events/1204`), stale ancestry, or a
- *   re-slugged country (#556). Nothing links there on purpose, so a `301`.
+ * - **`moved`** — a legacy prefix (`/events/1204`), stale ancestry, a
+ *   re-slugged country (#556), or the same slug in another Unicode spelling
+ *   (#1274). No canonical claims any of them, so a `301`.
  *
  * Compared on the **non-view segments**, which are what `parseAtlasRoute` keys
  * a document on.
