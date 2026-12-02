@@ -69,10 +69,29 @@ function joinPhrases(phrases: string[]): string {
   return `${phrases.slice(0, -1).join(', ')} and ${phrases[phrases.length - 1]}`
 }
 
+const REDUNDANCY_DETAIL_TEMPLATES = {
+  'description.quality': EVENT_QUALITY_COPY['description.quality'].detail,
+  'title.quality': EVENT_QUALITY_COPY['title.quality'].detail,
+} as const
+
+/**
+ * One translator for both redundancy sentences, built once.
+ *
+ * `createTranslator` builds an i18next instance per call — about 86 µs — and
+ * the panel renders these sentences for every event in a listing, so a
+ * per-sentence translator costs that twice per row (#1331). Hoisting is safe
+ * because both templates are module constants and neither carries a locale.
+ */
+const translateRedundancy = createTranslator(REDUNDANCY_DETAIL_TEMPLATES)
+
 /** Turn the kinds found into the sentence the panel shows. */
-function redundancyDetail(template: string, kinds: RedundancyKind[]): string {
-  const t = createTranslator({ detail: template })
-  return t('detail', { problems: joinPhrases(kinds.map((kind) => REDUNDANCY_PHRASES[kind])) })
+function redundancyDetail(
+  key: keyof typeof REDUNDANCY_DETAIL_TEMPLATES,
+  kinds: RedundancyKind[],
+): string {
+  return translateRedundancy(key, {
+    problems: joinPhrases(kinds.map((kind) => REDUNDANCY_PHRASES[kind])),
+  })
 }
 
 /** What `text` repeats that the listing already shows for itself. */
@@ -128,10 +147,7 @@ export const EVENT_QUALITY_CHECKS: readonly QualityCheck[] = [
     dependsOn: 'description.missing',
     evaluate: (ctx) => redundantParts(ctx.descriptionText, ctx).length > 0,
     detail: (ctx) =>
-      redundancyDetail(
-        EVENT_QUALITY_COPY['description.quality'].detail,
-        redundantParts(ctx.descriptionText, ctx),
-      ),
+      redundancyDetail('description.quality', redundantParts(ctx.descriptionText, ctx)),
   },
   {
     key: 'title.quality',
@@ -146,7 +162,7 @@ export const EVENT_QUALITY_CHECKS: readonly QualityCheck[] = [
       const kinds = redundantTitleParts(ctx)
       return kinds.length === 0
         ? EVENT_QUALITY_COPY['title.quality'].genericDetail
-        : redundancyDetail(EVENT_QUALITY_COPY['title.quality'].detail, kinds)
+        : redundancyDetail('title.quality', kinds)
     },
   },
   {
