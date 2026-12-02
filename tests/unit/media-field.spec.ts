@@ -160,7 +160,9 @@ describe('mediaField', () => {
       // The create screen's first save names no thumbnail, and whether that is
       // allowed is the caller's `required` under the caller's condition.
       await expect(hookOf(field)(hookArgs({ matches: false }))).resolves.toBeUndefined()
-      await expect(hookOf(field)(hookArgs({ matches: false, value: null }))).resolves.toBeUndefined()
+      await expect(
+        hookOf(field)(hookArgs({ matches: false, value: null })),
+      ).resolves.toBeUndefined()
     })
   })
 })

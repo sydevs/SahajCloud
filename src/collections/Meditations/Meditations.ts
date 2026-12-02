@@ -396,13 +396,13 @@ export const Meditations: CollectionConfig = {
             },
             mediaField({
               name: 'thumbnail',
-              // Required from the second save on. A false condition makes
-              // Payload skip `required`, which is what lets the create screen's
-              // first save be the audio upload alone — so a row can hold `null`
-              // and the generated type says so, which `fieldIsRequired` derives
-              // from the condition sitting on the field rather than on the tab.
-              // The tag gate does not ride on this: `mediaField` enforces it in
-              // a hook no condition can skip (#1329).
+              // Required from the second save on: a false condition makes
+              // Payload skip `required`, so the create screen's first save is
+              // the audio upload alone. The condition is repeated from the tab
+              // because `fieldIsRequired` reads only the field's own, and a row
+              // that can hold `null` must generate a type that says so.
+              // Nothing else rides on it — `mediaField` enforces the tag in a
+              // hook no condition can skip (#1329).
               required: true,
               tagName: 'meditation',
               admin: { condition: hideUntilCreated },

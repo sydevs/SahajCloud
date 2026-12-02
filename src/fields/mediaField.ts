@@ -65,10 +65,12 @@ export function mediaField(options: MediaFieldOptions): UploadField {
 
   /**
    * Supplying a validator at all is what stops Payload installing its own,
-   * which re-judges a stored id (`relationUnchanged`). It passes no
-   * `filterOptions`: by the time any validator runs, `enforceTag` has already
-   * refused a changed value, so a second copy of that rule here could only
-   * disagree with it.
+   * which re-judges a stored id (`relationUnchanged`).
+   *
+   * ⚠ `filterOptions: undefined` is load-bearing: Payload spreads the whole
+   * field into the validator's options, so omitting the key would pass the
+   * field's own. `enforceTag` has already refused a changed value by the time
+   * any validator runs, and a second copy of that rule could only disagree.
    */
   const validate: UploadFieldValidation | undefined = tagName
     ? async (value, validateOptions) => {
