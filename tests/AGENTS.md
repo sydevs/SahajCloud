@@ -312,9 +312,8 @@ expect(song.filename).toMatch(new RegExp(`^${escapedName}$`))
 
 ### An image a meditation will name comes from `createMeditationThumbnail`
 
-`meditations.thumbnail` demands the `meditation` tag on a create as well as an update (#1329), so
-a plain `createMediaImage` takes down the whole suite's `beforeAll`. The helper states the tag
-where the image is built, so no caller has to remember it.
+A plain `createMediaImage` leaves it untagged, so the gate refuses the create and the suite's
+`beforeAll` dies with it (#1329).
 
 ### Upload fixtures pass a raw `Buffer`, never a `Uint8Array` view
 
