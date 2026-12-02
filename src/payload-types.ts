@@ -8885,7 +8885,7 @@ export interface SyAtlasTranslation {
     display?: SyAtlasTranslationsEventDisplayStrings;
     actions?: SyAtlasTranslationsEventActionsStrings;
     recurrence?: SyAtlasTranslationsEventRecurrenceStrings;
-    title?: SyAtlasTranslationsEventTitleStrings;
+    auto_title?: SyAtlasTranslationsEventAutoTitleStrings;
   };
   calendar?: SyAtlasTranslationsCalendarStrings;
   registration?: {
@@ -9747,7 +9747,7 @@ export interface SyAtlasTranslationsEventRecurrenceStrings {
    */
   monthly_date?: string;
 }
-export interface SyAtlasTranslationsEventTitleStrings {
+export interface SyAtlasTranslationsEventAutoTitleStrings {
   /**
    * Auto-title for an event starting between 05:00 and 11:59 local time. `%{place}` = venue or street.
    */
@@ -10765,7 +10765,7 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
         display?: T;
         actions?: T;
         recurrence?: T;
-        title?: T;
+        auto_title?: T;
       };
   calendar?: T;
   registration?:

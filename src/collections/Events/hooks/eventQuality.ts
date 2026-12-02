@@ -4,10 +4,10 @@ import type { EventQualityInput } from '@/lib/eventQuality'
 import {
   buildEventQualityReport,
   countOpenDocumentIssues,
-  loadTitleTemplates,
   QUALITY_CHECK_VERSION,
   shouldSkipQualityChecks,
 } from '@/lib/eventQuality'
+import { resolveTitleTemplates } from '@/lib/eventTitle/autoTitle'
 import type { EventQualityReport } from '@/payload-types'
 
 /**
@@ -35,7 +35,7 @@ export const computeEventQualityReport: FieldHook = async ({ data, req, findMany
   if (reason) return { skipped: true, reason }
 
   return buildEventQualityReport(event, {
-    templates: await loadTitleTemplates(req),
+    templates: await resolveTitleTemplates(req),
   }) satisfies EventQualityReport
 }
 

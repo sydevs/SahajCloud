@@ -110,7 +110,7 @@ Four properties to preserve when you touch it:
 - **`publishAllLocales` is not an option here.** It scopes itself through
   `filterAvailableLocales`, which answers `['en']` for a request with no
   user — every seed request.
-- **`emails` and `event.title` hold live production data.** No seed file
+- **`emails` and `event.auto_title` hold live production data.** No seed file
   carries them, and English alone fills a key that is blank today. See
   `src/globals/AGENTS.md`.
 - **Do not copy the publish onto `wm-app-translations`.** One `_status`
