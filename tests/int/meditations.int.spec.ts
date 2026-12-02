@@ -34,9 +34,7 @@ describe('Meditations Collection', () => {
 
     // Create test dependencies
     testNarrator = await testData.createNarrator(payload)
-    // Every meditation below names it as a thumbnail, which demands the tag on
-    // a create as well as an update (#1329).
-    testImageMedia = await testData.createMediaImage(payload, { tags: ['meditation'] })
+    testImageMedia = await testData.createMeditationThumbnail(payload)
     testSongTag = await testData.createSongTag(payload)
     testAlbum = await testData.createAlbum(payload)
 
@@ -665,17 +663,13 @@ describe('Meditations Collection', () => {
   /**
    * `thumbnail` declares `tagName: 'meditation'`. `filterOptions` narrows the
    * admin picker; `mediaField`'s own `beforeValidate` field hook is what applies
-   * it on save (#1314, #1329).
+   * it on save, because a validator is skipped under a false `admin.condition`
+   * and `thumbnail` sits behind `!!id` — see `src/collections/AGENTS.md`
+   * (#1314, #1329). `required` still rides on that condition, deliberately.
    *
-   * ⚠ The gate cannot live in `validate`. Payload skips a validator for a field
-   * whose `admin.condition` — or an ancestor tab's — is false, and `thumbnail`
-   * sits behind `!!id`, so every create took that branch. `required` still does
-   * ride on the condition, deliberately: the create screen's first save is the
-   * audio upload alone.
-   *
-   * The create cases go through the local API and the update cases over REST:
-   * `meditations` is an upload collection, so a REST create is multipart, which
-   * `createRestClient` does not send. Both reach the same operation.
+   * No create case goes over REST: `meditations` is an upload collection, so a
+   * REST create is multipart, which `createRestClient` does not send. The local
+   * API reaches the same operation.
    */
   describe('thumbnail tag enforcement (#1314, #1329)', () => {
     let tagged: Image
@@ -708,10 +702,7 @@ describe('Meditations Collection', () => {
 
     beforeAll(async () => {
       rest = await createRestClient(testEnv)
-      tagged = await testData.createMediaImage(payload, {
-        alt: 'Tagged thumbnail',
-        tags: ['meditation'],
-      })
+      tagged = await testData.createMeditationThumbnail(payload, { alt: 'Tagged thumbnail' })
       untagged = await testData.createMediaImage(payload, { alt: 'Untagged thumbnail' })
       meditationId = await createSaveableMeditation(tagged.id)
     })
@@ -732,12 +723,10 @@ describe('Meditations Collection', () => {
     it('still creates a meditation with the audio upload alone', async () => {
       // `required` rides on the tab's condition on purpose, so the create
       // screen's first save carries no thumbnail. Only the tag gate changed.
-      const audioOnly = await testData.createMeditation(
-        payload,
-        { narrator: testNarrator.id, thumbnail: null },
-        {},
-        'audio-42s.mp3',
-      )
+      const audioOnly = await testData.createMeditation(payload, {
+        narrator: testNarrator.id,
+        thumbnail: null,
+      })
 
       expect(audioOnly.thumbnail).toBeFalsy()
       expect(audioOnly.filename).toBeTruthy()
@@ -768,9 +757,8 @@ describe('Meditations Collection', () => {
     })
 
     it('accepts another image carrying the tag', async () => {
-      const second = await testData.createMediaImage(payload, {
+      const second = await testData.createMeditationThumbnail(payload, {
         alt: 'Second tagged thumbnail',
-        tags: ['meditation'],
       })
 
       const updated = await payload.update({
@@ -784,21 +772,20 @@ describe('Meditations Collection', () => {
     })
 
     it('refuses an empty thumbnail once the meditation exists', async () => {
-      // Over REST because `required` keeps `null` out of the generated input
-      // type, so this clear is one only an untyped caller can send.
-      const response = await rest(`/api/meditations/${meditationId}`, {
-        method: 'PATCH',
-        json: { thumbnail: null },
-      })
-
-      expect(response.status).toBe(400)
-      expect(response.raw).toContain('thumbnail')
+      await expect(
+        refusedPaths(
+          payload.update({
+            collection: 'meditations',
+            id: meditationId,
+            data: { thumbnail: null },
+          }),
+        ),
+      ).resolves.toContain('thumbnail')
     })
 
     it('still saves a meditation whose stored image has lost the tag', async () => {
-      const stale = await testData.createMediaImage(payload, {
+      const stale = await testData.createMeditationThumbnail(payload, {
         alt: 'Thumbnail about to lose its tag',
-        tags: ['meditation'],
       })
       const staleMeditationId = await createSaveableMeditation(stale.id)
       await payload.update({ collection: 'images', id: stale.id, data: { tags: ['landscape'] } })

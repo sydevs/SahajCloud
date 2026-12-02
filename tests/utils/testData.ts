@@ -241,6 +241,20 @@ export const testData = {
     })) as Narrator
   },
 
+  /**
+   * An image a meditation may name as its `thumbnail`. `mediaField({ tagName })`
+   * refuses an untagged one on a create as well as an update (#1329), so the tag
+   * lives here rather than at each fixture that wants one. `tags` is the point of
+   * the helper, so it is not overridable.
+   */
+  async createMeditationThumbnail(
+    payload: Payload,
+    overrides = {},
+    sampleFile = 'image-1050x700.jpg',
+  ): Promise<Image> {
+    return testData.createMediaImage(payload, { ...overrides, tags: ['meditation'] }, sampleFile)
+  },
+
   /** Create image media using sample file */
   async createMediaImage(
     payload: Payload,
@@ -592,13 +606,11 @@ export const testData = {
     // An explicit `null` is the audio-only first save the create screen makes,
     // so it must not fall through to a thumbnail of its own.
     if (thumbnail === undefined) {
-      const thumbMedia = await testData.createMediaImage(
+      const thumbMedia = await testData.createMeditationThumbnail(
         payload,
         {
           alt: 'Meditation thumbnail',
           hidden: false, // Explicitly ensure it's not hidden
-          // `thumbnail` declares `tagName: 'meditation'`, enforced on save.
-          tags: ['meditation'],
         },
         'image-1050x700.webp',
       ) // Use landscape image

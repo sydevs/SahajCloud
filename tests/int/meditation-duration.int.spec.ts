@@ -22,7 +22,9 @@ describe('Meditation Duration Extraction', () => {
     // Create shared dependencies
     const narrator = await testData.createNarrator(payload, { name: 'Duration Test Narrator' })
     narratorId = narrator.id
-    const thumbnail = await testData.createMediaImage(payload, { alt: 'Duration test thumbnail' })
+    const thumbnail = await testData.createMeditationThumbnail(payload, {
+      alt: 'Duration test thumbnail',
+    })
     thumbnailId = thumbnail.id
   })
 

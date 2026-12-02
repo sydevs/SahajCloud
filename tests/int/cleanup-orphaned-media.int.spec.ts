@@ -398,9 +398,8 @@ describe('CleanupOrphanedMedia Job', () => {
     })
 
     it('preserves images referenced by meditations.thumbnail', async () => {
-      // Create an image for meditation thumbnail. `meditations.thumbnail`
-      // demands the `meditation` tag on a create too (#1329).
-      const image = await testData.createMediaImage(payload, { tags: ['meditation'] })
+      // Create an image for meditation thumbnail
+      const image = await testData.createMeditationThumbnail(payload)
       await backdateCreatedAt(payload, 'images', image.id)
 
       // Create meditation with this thumbnail (auto-creates narrator)

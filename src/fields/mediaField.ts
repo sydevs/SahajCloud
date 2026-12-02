@@ -16,30 +16,26 @@ export type MediaFieldOptions = {
 }
 
 /**
- * ⚠ **The tag is enforced here, not in `validate`.** Payload skips a field's
- * validator wherever an ancestor's `admin.condition` is false, and a create is
- * that case for any field behind `!!id` — so the validator never judged the
- * operation #1314 was filed about (#1329). A field hook runs whatever the
- * condition says, so this is the gate; `validate` keeps `required`, which is
- * meant to follow the condition.
+ * ⚠ **The tag is enforced here, not in `validate`** — a validator is skipped
+ * under a false `admin.condition`, a field hook is not, and the full argument is
+ * in `src/collections/AGENTS.md` (#1314, #1329).
  *
- * The `upload` tail is composed, never replaced, and takes the same
- * `filterOptions` the field declares (`src/collections/AGENTS.md`).
+ * Two consequences of living in a hook. A refusal aborts the save instead of
+ * joining Payload's error pass, so a caller with two bad fields hears about one
+ * at a time. And a duplicate is a create with no `previousValue`, so a row whose
+ * stored image has since lost the tag is copied only after the tag is restored.
  */
 const enforceTag =
   (filterOptions: UploadField['filterOptions']): FieldHook =>
-  async ({ collection, data, overrideAccess, path, previousValue, req, siblingData, value }) => {
+  async (args) => {
+    const { collection, path, previousValue, req, value } = args
     if (relationUnchanged(value, previousValue)) return undefined
 
     const refusal = await upload(value, {
-      data,
+      ...args,
       filterOptions,
-      overrideAccess,
       relationTo: 'images',
-      req,
-      siblingData,
-      // An absent value is `required`'s to refuse, under the condition its
-      // caller gave it. This hook judges only the image a save names.
+      // An absent value is `required`'s to refuse, under the caller's condition.
       required: false,
     } as never)
 
@@ -65,12 +61,12 @@ export function mediaField(options: MediaFieldOptions): UploadField {
 
   /**
    * Supplying a validator at all is what stops Payload installing its own,
-   * which re-judges a stored id (`relationUnchanged`).
+   * which re-judges a stored id (`relationUnchanged`). It is left only
+   * `required`, which is meant to follow the condition.
    *
    * ⚠ `filterOptions: undefined` is load-bearing: Payload spreads the whole
-   * field into the validator's options, so omitting the key would pass the
-   * field's own. `enforceTag` has already refused a changed value by the time
-   * any validator runs, and a second copy of that rule could only disagree.
+   * field into a validator's options, so omitting the key would pass the field's
+   * own and state the tag rule a second time.
    */
   const validate: UploadFieldValidation | undefined = tagName
     ? async (value, validateOptions) => {
@@ -85,6 +81,8 @@ export function mediaField(options: MediaFieldOptions): UploadField {
       }
     : undefined
 
+  const hooks = tagName ? { beforeValidate: [enforceTag(filterOptions)] } : undefined
+
   // A narrowed picker reads as the whole library, so nothing else tells an
   // editor which tag it demands. A caller's own description wins.
   const description = tagName ? `Choose an image tagged “${tagName}”.` : undefined
@@ -98,7 +96,7 @@ export function mediaField(options: MediaFieldOptions): UploadField {
     relationTo: 'images',
     filterOptions,
     validate,
-    ...(tagName ? { hooks: { beforeValidate: [enforceTag(filterOptions)] } } : {}),
+    hooks,
     admin: {
       components: {
         Cell: '@/components/admin/ThumbnailCell/RelationshipThumbnailCell',

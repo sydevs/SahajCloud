@@ -5,6 +5,12 @@ import { describe, expect, it } from 'vitest'
 
 import { mediaField } from '@/fields/mediaField'
 
+/** `upload` reads the id type off the collection before it reads anything. */
+const stubReq = {
+  t: (key: string) => key,
+  payload: { collections: {}, db: { defaultIDType: 'number' } },
+}
+
 /**
  * The validator's own options. No case here reaches a read: the composed
  * `upload` tail answers from `req.t`, or carries no filter to query with.
@@ -12,11 +18,7 @@ import { mediaField } from '@/fields/mediaField'
 function validateOptions(overrides: Record<string, unknown> = {}) {
   return {
     previousValue: undefined,
-    req: {
-      t: (key: string) => key,
-      // `upload` reads the id type off the collection before it reads anything.
-      payload: { collections: {}, db: { defaultIDType: 'number' } },
-    },
+    req: stubReq,
     ...overrides,
   } as unknown as Parameters<UploadFieldSingleValidation>[1]
 }
@@ -32,21 +34,15 @@ const hookOf = (field: UploadField) => field.hooks?.beforeValidate?.[0] as Field
  * calls to resolve `filterOptions`, so `matches` decides whether the id the
  * save names carries the tag.
  */
-function hookArgs(
-  overrides: { matches?: boolean; path?: string[] } & Partial<FieldHookArgs> = {},
-): FieldHookArgs {
-  const { matches = true, path = ['thumbnail'], ...rest } = overrides
+function hookArgs(overrides: { matches?: boolean } & Partial<FieldHookArgs> = {}): FieldHookArgs {
+  const { matches = true, ...rest } = overrides
   return {
     collection: { slug: 'meditations' },
-    path,
+    path: ['thumbnail'],
     previousValue: undefined,
     req: {
-      t: (key: string) => key,
-      // `upload` reads the id type off the collection before it reads anything.
-      payload: { collections: {}, db: { defaultIDType: 'number' } },
-      payloadDataLoader: {
-        find: async () => ({ docs: matches ? [{ id: 4 }] : [] }),
-      },
+      ...stubReq,
+      payloadDataLoader: { find: async () => ({ docs: matches ? [{ id: 4 }] : [] }) },
     },
     ...rest,
   } as unknown as FieldHookArgs
@@ -115,30 +111,19 @@ describe('mediaField', () => {
   })
 
   it('leaves the tag to the hook, so the validator refuses nothing for it', async () => {
-    // Two copies of one rule could disagree, and the validator's copy would
-    // never be reached: the hook has already run by the time it does.
     const field = mediaField({ name: 'thumbnail', tagName: 'meditation', required: true })
 
     await expect(validatorOf(field)(4, validateOptions())).resolves.toBe(true)
   })
 
-  /**
-   * The gate a false `admin.condition` cannot skip. Payload runs a field's
-   * `beforeValidate` hooks whatever the condition says, and skips its validator
-   * — which is every create of a field behind `!!id` (#1329).
-   */
+  /** The gate a false `admin.condition` cannot skip (#1329). */
   describe('tag enforcement', () => {
     const field = mediaField({ name: 'thumbnail', tagName: 'meditation' })
 
-    it('refuses an image the tag filter does not match', async () => {
-      await expect(hookOf(field)(hookArgs({ matches: false, value: 9 }))).rejects.toThrow(
-        ValidationError,
-      )
-    })
+    it('refuses an image the tag filter does not match, naming the field', async () => {
+      const refused = hookOf(field)(hookArgs({ matches: false, value: 9 }))
 
-    it('names the field it refused', async () => {
-      const refused = hookOf(field)(hookArgs({ matches: false, path: ['thumbnail'], value: 9 }))
-
+      await expect(refused).rejects.toThrow(ValidationError)
       await expect(refused).rejects.toMatchObject({
         data: { errors: [expect.objectContaining({ path: 'thumbnail' })] },
       })
