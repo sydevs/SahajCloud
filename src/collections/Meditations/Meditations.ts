@@ -412,21 +412,14 @@ export const Meditations: CollectionConfig = {
                 afterRead: [titleNodeAfterRead],
               },
             },
-            {
-              ...mediaField({
-                name: 'thumbnail',
-                required: false, // Conditionally required via validation
-                tagName: 'meditation',
-              }),
-              validate: ((value, options) => {
-                // Only required during update
-                const isUpdate = options.operation === 'update' || !!options.id
-                if (isUpdate && !value) {
-                  return 'Thumbnail is required'
-                }
-                return true
-              }) as Validate,
-            },
+            mediaField({
+              name: 'thumbnail',
+              // The Publishing tab's own condition is what lets the create
+              // screen's first save be the audio upload alone: Payload skips
+              // `required` for a field whose condition is false.
+              required: true,
+              tagName: 'meditation',
+            }),
             {
               name: 'type',
               type: 'select',

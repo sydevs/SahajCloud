@@ -4,7 +4,8 @@ import { Heading, Link, Text } from 'react-email'
 
 import type { LocaleCode } from '@/lib/locales'
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
-import { type EmailStrings, interpolate, pluralize } from '@/lib/translations/emailStrings'
+import type { EmailStrings } from '@/lib/translations/emailStrings'
+import { createTranslator } from '@/lib/translations/translator'
 import type { EmailBrand } from '@/plugins/email'
 
 import { EmailLayout, EventItinerary, styles } from './EmailLayout'
@@ -39,11 +40,13 @@ export function RegistrationConfirmationEmail({
   locale,
   websiteUrl,
 }: RegistrationConfirmationEmailProps) {
+  const t = createTranslator(strings, locale)
+
   return (
     <EmailLayout
       brand={brand}
       heading={strings.confirmation_heading}
-      previewText={interpolate(strings.confirmation_subject, { event: details.eventTitle })}
+      previewText={t('confirmation_subject', { event: details.eventTitle })}
       footer={
         <>
           {strings.footer_reason}
@@ -51,14 +54,14 @@ export function RegistrationConfirmationEmail({
             <>
               <br />
               <Link href={websiteUrl} style={{ color: brand.colors.primary }}>
-                {interpolate(strings.footer_website, { name: brand.productName })}
+                {t('footer_website', { name: brand.productName })}
               </Link>
             </>
           ) : null}
         </>
       }
     >
-      <Text style={styles.paragraph}>{interpolate(strings.confirmation_intro, { name })}</Text>
+      <Text style={styles.paragraph}>{t('confirmation_intro', { name })}</Text>
 
       <EventItinerary
         brand={brand}
@@ -70,7 +73,7 @@ export function RegistrationConfirmationEmail({
             {details.sessions ? (
               <>
                 {' · '}
-                {pluralize(strings, 'sessions_count', details.sessions, locale)}
+                {t('sessions_count', { count: details.sessions })}
               </>
             ) : null}
           </>

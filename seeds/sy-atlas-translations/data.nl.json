@@ -3,7 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "nl",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/nl/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1023 (13 tabs, 43 leaf groups, grouped by widget view)",
+    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
     "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
@@ -14,7 +14,8 @@
       "close": "Sluiten",
       "cancel": "Annuleren",
       "widget_label": "Gratis meditatielessen",
-      "all_classes_free": "Alle lessen zijn gratis"
+      "all_classes_free": "Alle lessen zijn gratis",
+      "copied": "Gekopieerd"
     },
     "settings": {
       "theme_auto": "Systeem (automatisch)",
@@ -31,11 +32,7 @@
       "not_found_region": "We konden die plaats niet vinden.",
       "config": "De Atlas is op deze pagina niet juist ingesteld.",
       "unavailable": "Je kunt op dit moment niet deelnemen aan dit programma.",
-      "share_unavailable": "Er is nog geen link om deze meditatie te delen.",
-      "captcha_blocked": "Deze Atlas kan niet werken op deze pagina: de beveiligingscontrole is geblokkeerd.",
-      "no_events": "Geen evenementen gevonden.",
       "back_to_region": "Evenementen in %{region} bekijken",
-      "near_city": "Evenementen in de buurt van %{city} bekijken",
       "browse_countries": "Alle landen bekijken",
       "search_label": "Of zoek een plaats"
     },
@@ -74,17 +71,20 @@
     }
   },
   "countries": {
-    "title": "Gratis meditatielessen"
+    "title": "Gratis meditatielessen",
+    "browse_heading": "Of blader per land",
+    "near_city": "Lessen bij %{city} in de buurt",
+    "near_me": "Lessen bij mij in de buurt",
+    "locating": "Je locatie zoeken…"
   },
   "search": {
     "chrome": {
       "title": "Zoeken",
-      "placeholder": "Zoek evenementen in de buurt van…"
+      "placeholder": "Voer je plaats of postcode in"
     },
     "results": {
       "more": "Meer tonen",
-      "farther": "Verre evenementen tonen",
-      "no_nearby": "Geen evenementen binnen %{km} km."
+      "farther": "Verre evenementen tonen"
     },
     "sort": {
       "label": "Sorteren",
@@ -95,25 +95,39 @@
     "country_site": {
       "title": "Er zijn nog geen lessen vermeld in %{country}.",
       "cta": "Bezoek de website van %{country}"
-    },
-    "nearby_prompt": {
-      "title": "Op zoek naar lessen in de buurt van %{city}?"
     }
   },
   "filters": {
     "chrome": {
       "title": "Filters",
       "apply": "Toepassen",
-      "clear": "Alles wissen",
+      "clear": "Filters wissen",
       "clear_one": "Wissen",
       "any_time": "Elk tijdstip",
-      "no_results": "Geen evenementen komen overeen met je filters."
+      "show_classes_one": "%{count} les tonen",
+      "show_classes_other": "%{count} lessen tonen",
+      "widen_one": "%{label} verwijderen (%{count} les)",
+      "widen_other": "%{label} verwijderen (%{count} lessen)",
+      "no_match": "Geen lessen gevonden",
+      "more_area_one": "Nog %{count} les in deze omgeving.",
+      "more_area_other": "Nog %{count} lessen in deze omgeving."
+    },
+    "where": {
+      "label": "Waar",
+      "near_me": "Bij mij in de buurt",
+      "scope": "%{near} binnen %{distance}, plus %{online} online"
+    },
+    "when": {
+      "label": "Wanneer",
+      "count_one": "%{count} tijd",
+      "count_other": "%{count} tijden"
     },
     "format": {
       "label": "Vorm",
       "any": "Alle",
       "offline": "Op locatie",
-      "online": "Online"
+      "online": "Online",
+      "question": "Online of op locatie"
     },
     "cadence": {
       "label": "Frequentie",
@@ -124,7 +138,7 @@
       "once": "Eenmalig"
     },
     "days": {
-      "label": "Dag van de week"
+      "short_label": "Dag"
     },
     "time": {
       "label": "Tijdstip",
@@ -136,7 +150,8 @@
     "language": {
       "label": "Taal",
       "all": "Alle talen",
-      "empty": "Geen talen beschikbaar"
+      "count_one": "%{count} taal",
+      "count_other": "%{count} talen"
     },
     "dates": {
       "label": "Datum",
@@ -146,29 +161,22 @@
       "pill_until": "Tot %{date}",
       "pill_range": "%{start} – %{end}"
     },
-    "region": {
-      "label": "Regio",
-      "all": "Alle regio's",
-      "search": "Regio's zoeken…",
-      "empty": "Geen regio's gevonden"
+    "more": {
+      "label": "Meer filters"
     }
   },
   "online": {
-    "title": "Online lessen"
+    "title": "Online lessen",
+    "subtitle": "Doe mee vanaf elke plek"
   },
   "event": {
     "display": {
       "about": "Over deze les",
       "free_meditation_class": "Gratis meditatieles",
-      "chip_full": "Vol",
       "chip_today": "Vandaag",
-      "chip_ended": "Afgelopen",
-      "chip_starts": "Start %{date}",
       "started_on": "Gestart op %{date}",
       "first_session": "Eerste les: %{date}",
       "next_session": "Volgende les: %{date}",
-      "event_ended": "Dit evenement is afgelopen",
-      "event_full": "Dit evenement is vol",
       "registration_closed": "Aanmelden gesloten",
       "registration_required": "Aanmelden verplicht",
       "registration_external": "Aanmelden voor dit evenement gebeurt op een andere website",
@@ -187,11 +195,17 @@
       "type_class_fortnightly": "Tweewekelijkse les",
       "type_class_monthly": "Maandelijkse les",
       "type_course": "Cursus",
-      "type_oneoff": "Eenmalig evenement",
       "sessions_count_one": "%{count} les",
       "sessions_count_other": "%{count} lessen",
       "see_nearby": "Bekijk evenementen in de buurt",
-      "register_now": "Registreer nu"
+      "register_now": "Registreer nu",
+      "title_in_place": "%{title} in %{place}",
+      "fact_time": "Lestijd",
+      "fact_place": "Locatie",
+      "fact_cost": "Kosten",
+      "fact_cost_free": "Altijd gratis",
+      "share_title": "Deel deze les",
+      "report_details": "Onjuiste lesgegevens melden"
     },
     "actions": {
       "contact": "Contact",
@@ -220,7 +234,21 @@
     "title": "Kalender",
     "view_month": "Maand",
     "view_week": "Week",
-    "view_list": "Lijst"
+    "view_list": "Lijst",
+    "day_count_one": "%{count} les",
+    "day_count_other": "%{count} lessen",
+    "more_one": "+ %{count} les",
+    "more_other": "+ %{count} lessen",
+    "none": "Geen lessen",
+    "next_7_days": "Komende 7 dagen",
+    "none_in_window": "Geen lessen op deze data.",
+    "none_match_filters": "Geen lessen die passen bij je filters op deze data.",
+    "clear_filters": "Filters wissen",
+    "next_class": "Volgende les: %{date}",
+    "share_title": "Meditatielessen, %{dates}",
+    "see_calendar": "Bekijk kalender",
+    "see_list": "Bekijk lijst",
+    "times_note": "Online lessen staan in je eigen tijdzone (%{zone})."
   },
   "registration": {
     "form": {
@@ -252,10 +280,7 @@
   },
   "share": {
     "native": "Delen…",
-    "copied": "Gekopieerd"
-  },
-  "compact": {
-    "open": "Vind een les bij jou in de buurt"
+    "more": "Meer"
   },
   "seo": {
     "root_title": "Gratis meditatielessen bij jou in de buurt",

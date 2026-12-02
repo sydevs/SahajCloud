@@ -4,18 +4,13 @@ import { slugField as payloadSlugField, ValidationError } from 'payload'
 import { hasDraftsEnabled } from 'payload/shared'
 
 import { isPublished } from '@/fields/publicUrlFields'
-import { slugifyValue } from '@/fields/slugify'
+import { slugify } from '@/fields/slugify'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { adminOnlyCondition, adminOnlyFieldAccess } from '@/plugins/access/adminOnly'
 
-/**
- * Options for creating a slug field.
- * Based on Payload's internal SlugFieldArgs type.
- */
 export type SlugFieldOptions = {
-  /** Field to use for generating the slug */
+  /** The field the slug is generated from. Default `title`. */
   useAsSlug?: string
-  /** Enable localization for the slug field */
   localized?: TextField['localized']
   /**
    * Whether the slug is required (defaults to Payload's `true`). Pass `false`
@@ -23,26 +18,25 @@ export type SlugFieldOptions = {
    * after the field is added, so the migration needn't enforce NOT NULL.
    */
   required?: TextField['required']
-  /** Override for the slug field name (default: 'slug') */
+  /** Default `slug`. */
   name?: string
-  /** Override for the checkbox field name (default: 'generateSlug') */
+  /** Default `generateSlug`. */
   checkboxName?: string
-  /** Position of the slug field in admin UI (default: 'sidebar') */
+  /** Default `sidebar`. */
   position?: 'sidebar'
-  /** Custom overrides function for granular field customization */
   overrides?: (field: RowField) => RowField
   /**
-   * Collection slug to enable application-layer uniqueness validation.
-   * When set, a validate function is added that checks for duplicate slugs
-   * before the DB write, converting 500 constraint errors into 400 validation errors.
+   * Set it to check uniqueness before the write, so a duplicate is refused with
+   * this field's own message instead of the adapter's generic one. Both are
+   * 400s — `handleUpsertError` in `@payloadcms/drizzle` maps PostgreSQL `23505`
+   * to a `ValidationError`, so the constraint was never a 500.
    */
   collectionSlug?: string
   /** The documents allowed a blank slug, stored as `''`. */
   blankAllowed?: (args: FieldHookArgs) => boolean | Promise<boolean>
 } & {
   /**
-   * Description text for the slug field.
-   * Use {sourceField} as a placeholder that will be replaced with the useAsSlug value.
+   * `{sourceField}` in it is replaced with the `useAsSlug` value.
    * @example 'URL-friendly identifier (auto-generated from {sourceField})'
    */
   description?: string
@@ -118,7 +112,7 @@ function blankSlugHooks(options: {
       return undefined
     }
     if (collection && hasDraftsEnabled(collection) && !(await isLive(args))) {
-      const generated = slugifyValue(data[sourceField] as string | undefined)
+      const generated = slugify(data[sourceField] as string | undefined)
       if (generated) {
         data[slugFieldName] = generated
         return undefined
@@ -141,23 +135,32 @@ function blankSlugHooks(options: {
 }
 
 /**
- * Creates a slug field with simplified description handling.
- * Wraps Payload's built-in slugField to provide an easier API for adding field descriptions.
+ * Composes a posted slug to NFC.
  *
- * @example Basic usage (same as Payload's slugField)
- * ```typescript
- * slugField({ useAsSlug: 'title' })
- * ```
+ * `slugify` composes what it generates, but Payload runs it only on create and
+ * on a regenerate — an update posting a slug directly stores the bytes as
+ * typed, and the checkbox is off by default on `regions`. A slug is a lookup
+ * key: `regions.slug` answers every atlas route, Postgres compares text
+ * bytewise, and every reader of a route composes it now
+ * (`src/endpoints/atlas/seo/atlasRoute.ts`). So one decomposed spelling in the
+ * column makes a row unreachable by the only spelling anyone sends, while the
+ * sitemap goes on advertising it.
  *
- * @example With description using placeholder
- * ```typescript
- * slugField({
- *   useAsSlug: 'title',
- *   description: 'URL-friendly identifier (auto-generated from {sourceField})',
- * })
- * // Results in: "URL-friendly identifier (auto-generated from title)"
- * ```
+ * ⚠ **At `beforeValidate`, so the uniqueness `validate` below reads the
+ * spelling that gets stored.** That validate runs in the later `beforeChange`
+ * phase, so composing there let a decomposed paste of a taken slug pass it and
+ * reach the UNIQUE index instead — answering the adapter's generic refusal
+ * rather than the message `collectionSlug` exists to give.
  */
+const composeSlugHook =
+  (slugFieldName: string): FieldHook =>
+  ({ data }) => {
+    const value = data?.[slugFieldName]
+    if (data && typeof value === 'string') data[slugFieldName] = value.normalize('NFC')
+    return undefined
+  }
+
+/** Payload's own `slugField`, plus a description placeholder and the locks below. */
 export function slugField(options: SlugFieldOptions = {}): RowField {
   const {
     blankAllowed,
@@ -171,13 +174,11 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
   const slugFieldName = options.name ?? 'slug'
 
   return payloadSlugField({
-    // Default for every slugField: transliterating slugify so non-Latin titles /
-    // names (Cyrillic, …) produce readable ASCII slugs instead of collapsing to
-    // empty under Payload's ASCII-only default.
-    slugify: ({ valueToSlugify }) => slugifyValue(valueToSlugify),
+    // Default for every slugField: native letters in any script, where
+    // Payload's ASCII-only default would collapse a non-Latin title to empty.
+    slugify: ({ valueToSlugify }) => slugify(valueToSlugify),
     ...payloadOptions,
     overrides: (field) => {
-      // Apply description if provided
       if (resolvedDescription && field.fields[1].type === 'text') {
         field.fields[1].admin = {
           ...field.fields[1].admin,
@@ -185,22 +186,24 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
         }
       }
 
-      // Lock the generateSlug checkbox: hide from non-admins in UI, and block
-      // update via the API. create is intentionally left open so non-admin
-      // editors can choose whether to auto-generate on first save.
+      // `create` stays open so a non-admin editor can choose whether to
+      // auto-generate on the first save.
       if (field.fields[0].type === 'checkbox') {
         field.fields[0].access = { ...field.fields[0].access, update: adminOnlyFieldAccess }
         field.fields[0].admin = { ...field.fields[0].admin, condition: adminOnlyCondition }
         const blank = blankSlugHooks({ blankAllowed, slugFieldName, sourceField })
         field.fields[0].hooks = {
           ...field.fields[0].hooks,
+          beforeValidate: [
+            ...(field.fields[0].hooks?.beforeValidate ?? []),
+            composeSlugHook(slugFieldName),
+          ],
           beforeChange: [blank.before, ...(field.fields[0].hooks?.beforeChange ?? []), blank.after],
         }
       }
 
-      // Lock the slug text field on update. create is intentionally left open
-      // so non-admin editors can still populate the slug when creating a doc.
-      // The custom Field component hides unlock/generate buttons for non-admins.
+      // `create` stays open so a non-admin editor can set the slug on the
+      // first save.
       if (field.fields[1].type === 'text') {
         field.fields[1].access = { ...field.fields[1].access, update: adminOnlyFieldAccess }
         field.fields[1].admin = {
@@ -215,8 +218,7 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
           },
         }
 
-        // Application-layer uniqueness check so D1 UNIQUE constraint violations
-        // surface as 400 validation errors instead of 500 DB errors.
+        // Refused here, so the message names this field rather than the column.
         if (collectionSlug) {
           field.fields[1].validate = (async (
             value: string | null | undefined,

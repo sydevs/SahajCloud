@@ -9,7 +9,7 @@
  *   the tab slug so the API response is namespaced: `{ onboarding: { welcome:
  *   {…} } }` instead of `{ onboarding_welcome: {…} }`.
  * - Sy-atlas and wm-web both mix leaf tabs with nested ones. Sy-atlas's leaf
- *   tabs are Countries, Online, Calendar, Share, Compact, Seo and Emails;
+ *   tabs are Countries, Online, Calendar, Share, Seo and Emails;
  *   Common, Search, Filters, Event and Registration nest (#706). Every nested
  *   wm-web tab declares a `general` sub-group, so its field names repeat
  *   across tabs and only the `<group>.<field>` PAIR identifies a leaf group.
@@ -178,7 +178,6 @@ describe('Translations Globals Configuration', () => {
         'Registration',
         'Submit',
         'Share',
-        'Compact',
         'Seo',
         'Emails',
       ])
@@ -232,15 +231,16 @@ describe('Translations Globals Configuration', () => {
         'results',
         'sort',
         'country_site',
-        'nearby_prompt',
         'chrome',
+        'where',
+        'when',
         'format',
         'cadence',
         'days',
         'time',
         'language',
         'dates',
-        'region',
+        'more',
         'online',
         'display',
         'actions',
@@ -260,7 +260,6 @@ describe('Translations Globals Configuration', () => {
         'done',
         'errors',
         'share',
-        'compact',
         'seo',
         'emails',
       ])
@@ -361,7 +360,7 @@ describe('Translations Globals Configuration', () => {
             label,
           ).toBe(true)
         } else {
-          // Leaf tabs (Countries, Online, Calendar, Share, Compact, Emails)
+          // Leaf tabs (Countries, Online, Calendar, Share, Seo, Emails)
           // have no group wrapper.
           expect(groups, label).toHaveLength(0)
         }
@@ -468,33 +467,33 @@ describe('Translations Globals Configuration', () => {
       })
 
     it('rejects a key the schema does not declare', async () => {
-      await expect(write({ compact: { mystery: 'nope' } })).rejects.toThrow()
+      await expect(write({ online: { mystery: 'nope' } })).rejects.toThrow()
     })
 
     it('rejects a non-string value for a declared key', async () => {
-      await expect(write({ compact: { open: 42 } })).rejects.toThrow()
+      await expect(write({ online: { title: 42 } })).rejects.toThrow()
     })
 
     it('accepts a partial object, and null', async () => {
-      await expect(write({ compact: { open: 'Find a class near you' } })).resolves.toBeDefined()
-      await expect(write({ compact: null })).resolves.toBeDefined()
+      await expect(write({ online: { title: 'Online classes' } })).resolves.toBeDefined()
+      await expect(write({ online: null })).resolves.toBeDefined()
     })
 
-    // #706 turned seven advisory budgets strict, so the limit is emitted into
+    // #706 turned the advisory budgets strict, so the limit is emitted into
     // the column's JSON Schema and Payload refuses the write itself.
     it('rejects a strict key over its maxLength', async () => {
       await expect(
-        write({ event: { display: { chip_full: 'Completely full up' } } }),
+        write({ event: { display: { chip_today: 'Today, this very evening' } } }),
       ).rejects.toThrow()
-      await expect(write({ event: { display: { chip_full: 'Full' } } })).resolves.toBeDefined()
+      await expect(write({ event: { display: { chip_today: 'Today' } } })).resolves.toBeDefined()
     })
 
     // Payload's built-in validator short-circuits on an "empty" value and
     // counts `[]` as empty, so the schema never sees it. The composed check
     // ahead of the delegation is what refuses it.
     it('rejects an array, which the built-in validator alone lets through', async () => {
-      await expect(write({ compact: [] })).rejects.toThrow()
-      await expect(write({ compact: ['a'] })).rejects.toThrow()
+      await expect(write({ online: [] })).rejects.toThrow()
+      await expect(write({ online: ['a'] })).rejects.toThrow()
     })
   })
   /**

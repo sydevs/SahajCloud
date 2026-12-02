@@ -9,24 +9,13 @@ import { deleteChildren } from '@/lib/cascadeDeletion'
 import { serverEnv } from '@/lib/env/server'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
+import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
 
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
-import { requireOwnedParentOnCreate } from './hooks/requireOwnedParentOnCreate'
+import { requireParent } from './hooks/requireParent'
+import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { buildRegionWebPath } from './webPath'
-
-/**
- * The four geo levels of the Atlas region tree. Country, Region, and Area
- * form the administrative hierarchy. `venue` is a shared venue: a place
- * referenced by more than one event. A single-use venue is folded into the
- * event's own address instead.
- */
-export const REGION_LEVEL_OPTIONS = [
-  { label: 'Country', value: 'country' },
-  { label: 'Region', value: 'region' },
-  { label: 'City', value: 'city' },
-  { label: 'Venue', value: 'venue' },
-] as const
 
 /**
  * Manual coordinates apply only to nodes whose location was entered by
@@ -41,26 +30,13 @@ const isManualLocation = (data: Record<string, unknown>): boolean =>
   isManualMapboxId(data?.mapboxId)
 
 /**
- * Which levels may be a node's direct parent. A node nests exactly one level
- * up, except a City. A City may sit under a Region, or directly under a
- * Country, skipping the optional Region. A Country is the tree root, with no
- * parent. This is the single source of truth for both the `parent` picker
- * (filterOptions) and the reverse per-level children tabs (childLevelVisible).
- */
-const ALLOWED_PARENT_LEVELS: Record<string, string[]> = {
-  region: ['country'],
-  city: ['country', 'region'],
-  venue: ['city'],
-}
-
-/**
  * Condition for a per-level `children` join. It shows the tab only once the
  * document exists, and only when the current node's level is an allowed
  * parent of `childLevel` (the inverse of ALLOWED_PARENT_LEVELS). So the
  * Venues tab appears only under a City, never a Country or Region, and a
  * venue (a leaf) shows no child tabs at all.
  */
-const childLevelVisible = (childLevel: string) => {
+const childLevelVisible = (childLevel: Region['level']) => {
   const parentLevels: string[] = ALLOWED_PARENT_LEVELS[childLevel] ?? []
   return (data: Record<string, unknown>): boolean =>
     hideUntilCreated(data) && parentLevels.includes(data?.level as string)
@@ -146,10 +122,6 @@ export const Regions: CollectionConfig = {
     childrenVenues: false,
   },
   hooks: {
-    // Atlas managers can create regions only inside their owned subtree, a
-    // child of a region they own. This blocks rootless creates that the
-    // capability check must allow.
-    beforeValidate: [requireOwnedParentOnCreate],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [
@@ -201,21 +173,25 @@ export const Regions: CollectionConfig = {
                   },
                 },
                 {
-                  // Without this, the nested-docs plugin injects `parent`
-                  // into the sidebar with a default filter. Defining it here
-                  // moves it into the main area, and restricts it. The
-                  // plugin reuses an existing `parent` field, and keeps this
-                  // `filterOptions`.
+                  // Declared here so it sits in the main area rather than the
+                  // sidebar the nested-docs plugin would put it in, with this
+                  // `filterOptions` rather than the plugin's default. Unlike
+                  // `breadcrumbs` below, the plugin never finds this one — see
+                  // `parentFieldSlug` in REGION_NESTED_DOCS_CONFIG.
                   name: 'parent',
                   type: 'relationship',
                   relationTo: 'regions',
                   maxDepth: 1,
+                  hooks: { beforeValidate: [requireParent] },
                   filterOptions: async (args) => {
                     // Exactly one level up, except City (Country or Region).
                     // See ALLOWED_PARENT_LEVELS. A Country, or an unset
                     // level, has no valid parent. This also prevents cycles:
                     // a parent is never the same level or lower.
-                    const allowed = ALLOWED_PARENT_LEVELS[args.data?.level as string]
+                    const level = args.data?.level
+                    const allowed = levelTakesParent(level)
+                      ? ALLOWED_PARENT_LEVELS[level]
+                      : undefined
                     if (!allowed) return false
                     // For a region manager, also restrict to their owned subtree.
                     const levelFilter = { level: { in: allowed } }
@@ -226,8 +202,9 @@ export const Regions: CollectionConfig = {
                   },
                   admin: {
                     // A country is the tree root, so it has no parent.
-                    condition: (data) => data?.level !== 'country',
-                    description: 'The geographic parent of this node (a higher level).',
+                    condition: (data) => levelTakesParent(data?.level),
+                    description:
+                      'The geographic parent of this node (a higher level). Every level but Country needs one.',
                   },
                 },
               ],
@@ -450,16 +427,16 @@ export const Regions: CollectionConfig = {
       collectionSlug: 'regions',
       description: 'Stable identifier for Atlas routing (auto-generated from {sourceField}).',
       overrides: (field) => {
-        // generateSlug defaults OFF for regions. The slugField default
-        // slugify now transliterates non-Latin names (Москва → "moskva"), so
-        // this is not about empty slugs. The importer assigns
+        // generateSlug defaults OFF for regions. The slugField default keeps
+        // native letters (Москва → "москва"), so this is not about empty
+        // slugs. The importer assigns
         // *disambiguated* slugs for duplicate names (Georgia the country
         // versus the US state → `georgia` / `georgia-united-states`), and an
         // on-by-default checkbox would rewrite those back to the bare,
         // colliding `slugify(name)` on any save, including the nested-docs
         // breadcrumb cascade that re-saves descendants. New regions still
-        // get an auto-slug: the create hook fills it from `name`
-        // (transliterated), regardless of the checkbox. Off also keeps the
+        // get an auto-slug: the create hook fills it from `name`,
+        // regardless of the checkbox. Off also keeps the
         // column default off, so the production backfill of existing rows
         // stays cascade-safe.
         if (field.fields[0].type === 'checkbox') field.fields[0].defaultValue = false

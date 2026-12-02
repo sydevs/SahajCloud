@@ -3,7 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "cs",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/cs/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1023 (13 tabs, 43 leaf groups, grouped by widget view)",
+    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
     "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
@@ -14,7 +14,8 @@
       "close": "Zavřít",
       "cancel": "Zrušit",
       "widget_label": "Bezplatné meditační kurzy",
-      "all_classes_free": "Všechny lekce jsou zdarma"
+      "all_classes_free": "Všechny lekce jsou zdarma",
+      "copied": "Zkopírováno"
     },
     "settings": {
       "theme_auto": "Systémový (auto)",
@@ -31,11 +32,7 @@
       "not_found_region": "Toto místo se nepodařilo najít.",
       "config": "Atlas není na této stránce správně nastaven.",
       "unavailable": "Tento program teď není možné navštívit.",
-      "share_unavailable": "Pro tuto meditaci zatím není odkaz ke sdílení.",
-      "captcha_blocked": "Tento Atlas na této stránce nefunguje: jeho bezpečnostní kontrola byla zablokována.",
-      "no_events": "Nebyly nalezeny žádné události.",
       "back_to_region": "Zobrazit události: %{region}",
-      "near_city": "Zobrazit události poblíž: %{city}",
       "browse_countries": "Procházet všechny země",
       "search_label": "Nebo vyhledejte místo"
     },
@@ -74,17 +71,20 @@
     }
   },
   "countries": {
-    "title": "Bezplatné kurzy meditace"
+    "title": "Bezplatné kurzy meditace",
+    "browse_heading": "Nebo procházejte podle země",
+    "near_city": "Kurzy poblíž: %{city}",
+    "near_me": "Kurzy v mém okolí",
+    "locating": "Zjišťuji vaši polohu…"
   },
   "search": {
     "chrome": {
       "title": "Hledat",
-      "placeholder": "Hledat události poblíž…"
+      "placeholder": "Zadejte město nebo PSČ"
     },
     "results": {
       "more": "Zobrazit více",
-      "farther": "Zobrazit vzdálené události",
-      "no_nearby": "Žádné události do %{km} km."
+      "farther": "Zobrazit vzdálené události"
     },
     "sort": {
       "label": "Seřadit",
@@ -95,25 +95,47 @@
     "country_site": {
       "title": "V %{country} zatím nejsou uvedeny žádné kurzy.",
       "cta": "Přejít na web %{country}"
-    },
-    "nearby_prompt": {
-      "title": "Hledáte kurzy poblíž: %{city}?"
     }
   },
   "filters": {
     "chrome": {
       "title": "Filtry",
       "apply": "Použít",
-      "clear": "Vymazat vše",
+      "clear": "Zrušit filtry",
       "clear_one": "Vymazat",
       "any_time": "Kdykoli",
-      "no_results": "Žádné události neodpovídají vašim filtrům."
+      "show_classes_one": "Zobrazit %{count} lekci",
+      "show_classes_few": "Zobrazit %{count} lekce",
+      "show_classes_many": "Zobrazit %{count} lekce",
+      "show_classes_other": "Zobrazit %{count} lekcí",
+      "widen_one": "Odebrat %{label} (%{count} lekce)",
+      "widen_few": "Odebrat %{label} (%{count} lekce)",
+      "widen_many": "Odebrat %{label} (%{count} lekce)",
+      "widen_other": "Odebrat %{label} (%{count} lekcí)",
+      "no_match": "Žádné lekce neodpovídají",
+      "more_area_one": "V této oblasti je ještě %{count} lekce.",
+      "more_area_few": "V této oblasti jsou ještě %{count} lekce.",
+      "more_area_many": "V této oblasti je ještě %{count} lekce.",
+      "more_area_other": "V této oblasti je ještě %{count} lekcí."
+    },
+    "where": {
+      "label": "Kde",
+      "near_me": "V mém okolí",
+      "scope": "%{near} do %{distance} a %{online} online"
+    },
+    "when": {
+      "label": "Kdy",
+      "count_one": "%{count} termín",
+      "count_few": "%{count} termíny",
+      "count_many": "%{count} termínu",
+      "count_other": "%{count} termínů"
     },
     "format": {
       "label": "Formát",
       "any": "Libovolný",
       "offline": "Osobně",
-      "online": "Online"
+      "online": "Online",
+      "question": "Online nebo osobně"
     },
     "cadence": {
       "label": "Frekvence",
@@ -124,7 +146,7 @@
       "once": "Jednorázově"
     },
     "days": {
-      "label": "Den v týdnu"
+      "short_label": "Den"
     },
     "time": {
       "label": "Denní doba",
@@ -136,7 +158,10 @@
     "language": {
       "label": "Jazyk",
       "all": "Všechny jazyky",
-      "empty": "Nejsou dostupné žádné jazyky"
+      "count_one": "%{count} jazyk",
+      "count_few": "%{count} jazyky",
+      "count_many": "%{count} jazyka",
+      "count_other": "%{count} jazyků"
     },
     "dates": {
       "label": "Datum",
@@ -146,29 +171,22 @@
       "pill_until": "Do %{date}",
       "pill_range": "%{start} – %{end}"
     },
-    "region": {
-      "label": "Region",
-      "all": "Všechny regiony",
-      "search": "Hledat regiony…",
-      "empty": "Žádné regiony nenalezeny"
+    "more": {
+      "label": "Další filtry"
     }
   },
   "online": {
-    "title": "Online kurzy"
+    "title": "Online kurzy",
+    "subtitle": "Připojte se odkudkoli"
   },
   "event": {
     "display": {
       "about": "O této lekci",
       "free_meditation_class": "Kurz meditace zdarma",
-      "chip_full": "Obsazeno",
       "chip_today": "Dnes",
-      "chip_ended": "Ukončeno",
-      "chip_starts": "Začíná %{date}",
       "started_on": "Zahájeno %{date}",
       "first_session": "První lekce: %{date}",
       "next_session": "Další lekce: %{date}",
-      "event_ended": "Tato akce již skončila",
-      "event_full": "Tato akce je obsazená",
       "registration_closed": "Registrace uzavřena",
       "registration_required": "Nutná registrace",
       "registration_external": "Registrace na tuto akci probíhá na jiném webu",
@@ -187,13 +205,19 @@
       "type_class_fortnightly": "Lekce jednou za dva týdny",
       "type_class_monthly": "Měsíční lekce",
       "type_course": "Kurz",
-      "type_oneoff": "Jednorázová akce",
       "sessions_count_one": "%{count} lekce",
       "sessions_count_few": "%{count} lekce",
       "sessions_count_many": "%{count} lekce",
       "sessions_count_other": "%{count} lekcí",
       "see_nearby": "Zobrazit akce v okolí",
-      "register_now": "Zaregistrujte se nyní"
+      "register_now": "Zaregistrujte se nyní",
+      "title_in_place": "%{title} v místě %{place}",
+      "fact_time": "Čas kurzu",
+      "fact_place": "Místo konání",
+      "fact_cost": "Cena",
+      "fact_cost_free": "Vždy zdarma",
+      "share_title": "Sdílet tuto lekci",
+      "report_details": "Nahlásit nesprávné údaje o lekci"
     },
     "actions": {
       "contact": "Kontakt",
@@ -222,7 +246,25 @@
     "title": "Kalendář",
     "view_month": "Měsíc",
     "view_week": "Týden",
-    "view_list": "Seznam"
+    "view_list": "Seznam",
+    "day_count_one": "%{count} lekce",
+    "day_count_few": "%{count} lekce",
+    "day_count_many": "%{count} lekce",
+    "day_count_other": "%{count} lekcí",
+    "more_one": "+ %{count} lekce",
+    "more_few": "+ %{count} lekce",
+    "more_many": "+ %{count} lekce",
+    "more_other": "+ %{count} lekcí",
+    "none": "Žádné lekce",
+    "next_7_days": "Příštích 7 dní",
+    "none_in_window": "Na tato data nejsou žádné lekce.",
+    "none_match_filters": "Na tato data žádné lekce neodpovídají vašim filtrům.",
+    "clear_filters": "Zrušit filtry",
+    "next_class": "Další lekce: %{date}",
+    "share_title": "Lekce meditace, %{dates}",
+    "see_calendar": "Zobrazit kalendář",
+    "see_list": "Zobrazit seznam",
+    "times_note": "Časy online lekcí jsou ve vašem časovém pásmu (%{zone})."
   },
   "registration": {
     "form": {
@@ -254,10 +296,7 @@
   },
   "share": {
     "native": "Sdílet…",
-    "copied": "Zkopírováno"
-  },
-  "compact": {
-    "open": "Najděte kurz ve svém okolí"
+    "more": "Více"
   },
   "seo": {
     "root_title": "Bezplatné kurzy meditace ve vašem okolí",

@@ -302,7 +302,13 @@ describe('Client query parameter validation', () => {
   // `globals-client-reads.int.spec.ts`, which pins that refusal.
   describe("SahajCloud's own unpaginated reads on a client req", () => {
     beforeAll(async () => {
-      await testData.createRegion(payload, { name: 'Boundland', slug: 'boundland' })
+      // A country, so its `webPath` is its own slug alone: the assertion below
+      // reads the resolved path, and an ancestor would prefix it.
+      await testData.createRegion(payload, {
+        name: 'Boundland',
+        slug: 'boundland',
+        level: 'country',
+      })
     })
 
     // `webPath`/`webUrl`'s afterRead resolves the whole region tree through

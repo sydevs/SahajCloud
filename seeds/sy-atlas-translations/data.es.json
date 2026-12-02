@@ -3,7 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "es",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/es/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1023 (13 tabs, 43 leaf groups, grouped by widget view)",
+    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
     "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
@@ -14,7 +14,8 @@
       "close": "Cerrar",
       "cancel": "Cancelar",
       "widget_label": "Clases de meditación gratuitas",
-      "all_classes_free": "Todas las clases son gratuitas"
+      "all_classes_free": "Todas las clases son gratuitas",
+      "copied": "Copiado"
     },
     "settings": {
       "theme_auto": "Sistema (automático)",
@@ -31,11 +32,7 @@
       "not_found_region": "No hemos encontrado ese lugar.",
       "config": "El Atlas no está configurado correctamente en esta página.",
       "unavailable": "Ahora mismo no es posible unirse a este programa.",
-      "share_unavailable": "Todavía no hay un enlace para compartir esta meditación.",
-      "captcha_blocked": "Este Atlas no puede funcionar en esta página: su comprobación de seguridad fue bloqueada.",
-      "no_events": "No se encontraron eventos.",
       "back_to_region": "Ver eventos en %{region}",
-      "near_city": "Ver eventos cerca de %{city}",
       "browse_countries": "Ver todos los países",
       "search_label": "O busca un lugar"
     },
@@ -74,17 +71,20 @@
     }
   },
   "countries": {
-    "title": "Clases gratuitas de meditación"
+    "title": "Clases gratuitas de meditación",
+    "browse_heading": "O explora por país",
+    "near_city": "Clases cerca de %{city}",
+    "near_me": "Clases cerca de mí",
+    "locating": "Buscando tu ubicación…"
   },
   "search": {
     "chrome": {
       "title": "Buscar",
-      "placeholder": "Buscar eventos cerca de…"
+      "placeholder": "Introduce tu ciudad o código postal"
     },
     "results": {
       "more": "Mostrar más",
-      "farther": "Mostrar eventos distantes",
-      "no_nearby": "Ningún evento en un radio de %{km} km."
+      "farther": "Mostrar eventos distantes"
     },
     "sort": {
       "label": "Ordenar",
@@ -95,25 +95,39 @@
     "country_site": {
       "title": "Todavía no hay clases registradas en %{country}.",
       "cta": "Visitar el sitio web de %{country}"
-    },
-    "nearby_prompt": {
-      "title": "¿Buscas clases cerca de %{city}?"
     }
   },
   "filters": {
     "chrome": {
       "title": "Filtros",
       "apply": "Aplicar",
-      "clear": "Borrar todo",
+      "clear": "Borrar filtros",
       "clear_one": "Borrar",
       "any_time": "Cualquier hora",
-      "no_results": "Ningún evento coincide con tus filtros."
+      "show_classes_one": "Ver %{count} clase",
+      "show_classes_other": "Ver %{count} clases",
+      "widen_one": "Quitar %{label} (%{count} clase)",
+      "widen_other": "Quitar %{label} (%{count} clases)",
+      "no_match": "Ninguna clase coincide",
+      "more_area_one": "%{count} clase más en esta zona.",
+      "more_area_other": "%{count} clases más en esta zona."
+    },
+    "where": {
+      "label": "Dónde",
+      "near_me": "Cerca de mí",
+      "scope": "%{near} a menos de %{distance}, más %{online} en línea"
+    },
+    "when": {
+      "label": "Cuándo",
+      "count_one": "%{count} horario",
+      "count_other": "%{count} horarios"
     },
     "format": {
       "label": "Formato",
       "any": "Cualquiera",
       "offline": "Presencial",
-      "online": "En línea"
+      "online": "En línea",
+      "question": "En línea o presencial"
     },
     "cadence": {
       "label": "Frecuencia",
@@ -124,7 +138,7 @@
       "once": "Única vez"
     },
     "days": {
-      "label": "Día de la semana"
+      "short_label": "Día"
     },
     "time": {
       "label": "Hora del día",
@@ -136,7 +150,8 @@
     "language": {
       "label": "Idioma",
       "all": "Todos los idiomas",
-      "empty": "No hay idiomas disponibles"
+      "count_one": "%{count} idioma",
+      "count_other": "%{count} idiomas"
     },
     "dates": {
       "label": "Fecha",
@@ -146,29 +161,22 @@
       "pill_until": "Hasta %{date}",
       "pill_range": "%{start} – %{end}"
     },
-    "region": {
-      "label": "Región",
-      "all": "Todas las regiones",
-      "search": "Buscar regiones…",
-      "empty": "No se encontraron regiones"
+    "more": {
+      "label": "Más filtros"
     }
   },
   "online": {
-    "title": "Clases en línea"
+    "title": "Clases en línea",
+    "subtitle": "Únete desde cualquier lugar"
   },
   "event": {
     "display": {
       "about": "Acerca de esta clase",
       "free_meditation_class": "Clase de meditación gratuita",
-      "chip_full": "Completo",
       "chip_today": "Hoy",
-      "chip_ended": "Finalizado",
-      "chip_starts": "Empieza el %{date}",
       "started_on": "Empezó el %{date}",
       "first_session": "Primera sesión: %{date}",
       "next_session": "Próxima sesión: %{date}",
-      "event_ended": "Este evento ha finalizado",
-      "event_full": "Este evento está completo",
       "registration_closed": "Inscripción cerrada",
       "registration_required": "Inscripción obligatoria",
       "registration_external": "La inscripción a este evento se realiza en otro sitio web",
@@ -187,11 +195,17 @@
       "type_class_fortnightly": "Clase quincenal",
       "type_class_monthly": "Clase mensual",
       "type_course": "Curso",
-      "type_oneoff": "Evento único",
       "sessions_count_one": "%{count} sesión",
       "sessions_count_other": "%{count} sesiones",
       "see_nearby": "Ver eventos cercanos",
-      "register_now": "Regístrese ahora"
+      "register_now": "Regístrese ahora",
+      "title_in_place": "%{title} en %{place}",
+      "fact_time": "Horario de la clase",
+      "fact_place": "Lugar",
+      "fact_cost": "Costo",
+      "fact_cost_free": "Siempre gratis",
+      "share_title": "Compartir esta clase",
+      "report_details": "Informar de datos incorrectos de la clase"
     },
     "actions": {
       "contact": "Contactar",
@@ -220,7 +234,21 @@
     "title": "Calendario",
     "view_month": "Mes",
     "view_week": "Semana",
-    "view_list": "Lista"
+    "view_list": "Lista",
+    "day_count_one": "%{count} clase",
+    "day_count_other": "%{count} clases",
+    "more_one": "+ %{count} clase",
+    "more_other": "+ %{count} clases",
+    "none": "No hay clases",
+    "next_7_days": "Próximos 7 días",
+    "none_in_window": "No hay clases en estas fechas.",
+    "none_match_filters": "Ninguna clase coincide con tus filtros en estas fechas.",
+    "clear_filters": "Quitar filtros",
+    "next_class": "Próxima clase: %{date}",
+    "share_title": "Clases de meditación, %{dates}",
+    "see_calendar": "Ver calendario",
+    "see_list": "Ver lista",
+    "times_note": "Las clases online están en tu zona horaria (%{zone})."
   },
   "registration": {
     "form": {
@@ -252,10 +280,7 @@
   },
   "share": {
     "native": "Compartir…",
-    "copied": "Copiado"
-  },
-  "compact": {
-    "open": "Encuentra una clase cerca de ti"
+    "more": "Más"
   },
   "seo": {
     "root_title": "Clases gratuitas de meditación cerca de ti",

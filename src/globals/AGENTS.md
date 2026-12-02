@@ -314,9 +314,9 @@ write.
   in for that**: it is true for a string scalar equal to the key, and true for
   an array holding one, so it excludes neither shape.
   `20261118_231500_wm_web_a11y_landmark_keys.ts`'s `dropKey` guards on `?`
-  alone, so a `migrate:down` through it can abort. Copy
-  `@/lib/migrations/englishKeyBackfill`, which carries both guards, not the
-  nearest predecessor.
+  alone, so a `migrate:down` through it can abort. Import from
+  `@/lib/migrations/englishKeyBackfill`, which carries both guards, rather than
+  re-typing the nearest predecessor.
   `20261101_191500_atlas_drop_time_in_place` is the worked example (#1057; squashed away, read it at `c70081c0`), and
   this holds for all three translations globals — `stringsSchema` sets
   `additionalProperties` from the group, and every leaf group in all three
@@ -343,10 +343,17 @@ write.
   ⚠ **English only, and never a plural key.** Every other locale resolves
   through `clientEnglishFallback`, so a default written into `fr` would be a
   translation nobody made; and a plural key's English is a CLDR family rather
-  than a value, so a `default` beside `plural` is ignored.
+  than a value, so a `default` beside `plural` is ignored. A plural key's
+  English family ships through `addEnglishKey` in a data-only migration
+  instead, and in `data.en.json` for a fresh database.
   ⚠ **The corpus file must not carry a key that declares a `default`**, or the
   two copies are free to disagree. `tests/unit/wm-web-translations-seed.spec.ts`
-  holds both halves of that.
+  and `tests/unit/atlas-translations-schema.spec.ts` each hold both halves, for
+  their own global.
+  ⚠ **A spec reading a key's English out of a corpus file reads one home of
+  two**, so it stops seeing a key whose copy moves into the schema — silently,
+  since the lookup merely misses. The atlas placeholder and untranslated-value
+  checks merge both homes for that reason.
   ⚠ **A data migration is still what _retires_ a key**, and a rewording is
   still a migration too: a default lands only where nothing is stored, so it
   cannot replace copy somebody already has.
@@ -416,8 +423,9 @@ sharing one `maxLength` counter.
 }
 ```
 
-Selection at render time is server-side, via `pluralize()`
-(`Intl.PluralRules` — see `docs/rules/email.md`), not in the CMS.
+A reader selects the form at render time through i18next, by
+`Intl.PluralRules` — `createTranslator` for registrant mail (see
+`docs/rules/email.md`), and each site's own i18next — never in the CMS.
 `EMAIL_STRING_DEFAULTS` must define the same expanded family (English
 suffices. `few`/`many` fall back to `other`).
 
@@ -443,6 +451,16 @@ Two consequences when you add a global:
   never by a call from here.
 
 Rules for the client contract: `docs/rules/api-clients.md`.
+
+## ⚠ A `filterOptions` on a global's field needs the write to carry a user
+
+Payload does not thread a global update's `overrideAccess` into
+`validateFilterOptions`, which falls back to `overrideAccess ?? false` and reads
+the related collection on the request's own authority. So a write carrying
+`overrideAccess: true` and **no user** — a seed, a script, a spec — reads as
+anonymous, finds nothing, and is refused as an invalid selection for every value
+the filter narrows. Pass `user`. Measured on `wm-web-config.indexPages`, payload
+3.93 (#1250); `tests/int/pages-nesting.int.spec.ts` carries the note.
 
 ## Project visibility
 

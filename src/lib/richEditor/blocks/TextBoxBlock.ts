@@ -18,7 +18,6 @@ export const TextBoxBlock: Block = {
   fields: [
     mediaField({
       name: 'image',
-      orientation: 'portrait',
       required: true,
     }),
     {

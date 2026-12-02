@@ -1075,6 +1075,14 @@ export interface Page {
   generateSlug?: boolean | null;
   slug: string;
   /**
+   * The page this one sits under. Its address becomes the start of this one’s.
+   */
+  parent?: (number | null) | Page;
+  /**
+   * Where this page is served, as of the last save.
+   */
+  path?: string | null;
+  /**
    * Article author (for article pages)
    */
   author?: (number | null) | Author;
@@ -1529,7 +1537,7 @@ export interface Region {
   id: number;
   level: 'country' | 'region' | 'city' | 'venue';
   /**
-   * The geographic parent of this node (a higher level).
+   * The geographic parent of this node (a higher level). Every level but Country needs one.
    */
   parent?: (number | null) | Region;
   /**
@@ -3041,7 +3049,10 @@ export interface Meditation {
         | 'sushumna'
       )
     | null;
-  thumbnail?: (number | null) | Image;
+  /**
+   * Choose an image tagged “meditation”.
+   */
+  thumbnail: number | Image;
   type: 'daily' | 'lesson';
   /**
    * Shows which categories use this meditation for each time of day. Managed from the Categories collection.
@@ -4480,6 +4491,8 @@ export interface PagesSelect<T extends boolean = true> {
       };
   generateSlug?: T;
   slug?: T;
+  parent?: T;
+  path?: T;
   author?: T;
   featuredVideo?: T;
   tags?: T;
@@ -5536,6 +5549,9 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
  */
 export interface WmWebConfig {
   id: number;
+  /**
+   * The page the site serves at its root. Only a page that sits under no other page can be chosen — the root has no address above it.
+   */
   homePage: number | Page;
   /**
    * Languages We Meditate is offered in. Drives the site’s language picker and the hreflang links on every page. A language can only be selected once the We Meditate Web translations are published in it — publish that global in the language first. Publishing all locales at once includes empty ones, so publish deliberately.
@@ -5585,6 +5601,16 @@ export interface WmWebConfig {
    * Select up to 5 meta pages about the website. eg. Privacy Notice, Contact Form, etc.
    */
   infoPages?: (number | Page)[] | null;
+  indexPages?: {
+    /**
+     * The site shows this page as the parent of every meditation page. Only a page whose slug is “meditations” and that sits under no other page can be chosen.
+     */
+    meditations?: (number | null) | Page;
+    /**
+     * The site shows this page as the parent of every talk page. Only a page whose slug is “lectures” and that sits under no other page can be chosen.
+     */
+    lectures?: (number | null) | Page;
+  };
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -8896,17 +8922,18 @@ export interface SyAtlasTranslation {
     results?: SyAtlasTranslationsSearchResultsStrings;
     sort?: SyAtlasTranslationsSearchSortStrings;
     country_site?: SyAtlasTranslationsSearchCountrySiteStrings;
-    nearby_prompt?: SyAtlasTranslationsSearchNearbyPromptStrings;
   };
   filters?: {
     chrome?: SyAtlasTranslationsFiltersChromeStrings;
+    where?: SyAtlasTranslationsFiltersWhereStrings;
+    when?: SyAtlasTranslationsFiltersWhenStrings;
     format?: SyAtlasTranslationsFiltersFormatStrings;
     cadence?: SyAtlasTranslationsFiltersCadenceStrings;
     days?: SyAtlasTranslationsFiltersDaysStrings;
     time?: SyAtlasTranslationsFiltersTimeStrings;
     language?: SyAtlasTranslationsFiltersLanguageStrings;
     dates?: SyAtlasTranslationsFiltersDatesStrings;
-    region?: SyAtlasTranslationsFiltersRegionStrings;
+    more?: SyAtlasTranslationsFiltersMoreStrings;
   };
   online?: SyAtlasTranslationsOnlineStrings;
   event?: {
@@ -8933,7 +8960,6 @@ export interface SyAtlasTranslation {
     errors?: SyAtlasTranslationsSubmitErrorsStrings;
   };
   share?: SyAtlasTranslationsShareStrings;
-  compact?: SyAtlasTranslationsCompactStrings;
   seo?: SyAtlasTranslationsSeoStrings;
   emails?: SyAtlasTranslationsEmailsStrings;
   _status?: ('draft' | 'published') | null;
@@ -8942,15 +8968,31 @@ export interface SyAtlasTranslation {
 }
 export interface SyAtlasTranslationsCommonChromeStrings {
   /**
-   * Peek-strip name for the root drawer, shown when a deeper view is open.
+   * Back control where its target has no name.
    */
   back?: string;
   /**
-   * Peek-strip name that names its target view. `%{title}` = the parent view’s title.
+   * Back control on every place and class page. `%{title}` = the place it returns to.
    */
   back_to?: string;
   /**
-   * Close control on every drawer, the report modal, the compact dialog, and the feedback banner.
+   * Back control on the registration and share pages, which open over the class they return to.
+   */
+  back_to_class?: string;
+  /**
+   * Back control on a country page, which returns to the map of every country.
+   */
+  back_to_world_map?: string;
+  /**
+   * Back control on a class opened from a search, and the spoken name of the arrow beside the search box on the results. `%{place}` = the first part of the searched place, such as `Prague`.
+   */
+  back_to_results_near?: string;
+  /**
+   * Button that raises the panel a phone visitor pulled down, on the first screen and on every place and class page.
+   */
+  show_more?: string;
+  /**
+   * Close control on the filters, which sit over the page they narrow, the report modal, and the feedback banner.
    */
   close?: string;
   /**
@@ -8958,13 +9000,21 @@ export interface SyAtlasTranslationsCommonChromeStrings {
    */
   cancel?: string;
   /**
-   * Landmark name (role="region") of the widget root, and the compact card’s heading. Must never be blank — it is how a screen-reader user finds the widget.
+   * Landmark name (role="region") of the widget root, and the accessible name of the expanded map’s dialog. Must never be blank — it is how a screen-reader user finds the widget.
    */
   widget_label?: string;
   /**
    * Subtitle under the Region, Online, and Registration headers.
    */
   all_classes_free?: string;
+  /**
+   * Confirmation after a visitor copies a phone number, an email, or a class’s address. Copying a share link answers with `share.link_copied` instead.
+   */
+  copied?: string;
+  /**
+   * Marker after a form field label that may be left empty, shown in brackets: “Your question (optional)”.
+   */
+  optional?: string;
 }
 export interface SyAtlasTranslationsCommonSettingsStrings {
   /**
@@ -9018,25 +9068,17 @@ export interface SyAtlasTranslationsCommonErrorsStrings {
    */
   unavailable?: string;
   /**
-   * Message in the Share view when the event has no shareable URL.
+   * Empty-list message in the Region and Online views, when the place itself has no classes.
    */
-  share_unavailable?: string;
-  /**
-   * Message shown in place of the Atlas when its security check (Turnstile) does not answer: the host page blocked it, or it was too slow.
-   */
-  captcha_blocked?: string;
-  /**
-   * Empty-list message in the Region and Online views, when the place itself has no events.
-   */
-  no_events?: string;
+  no_classes?: string;
   /**
    * Onward link back to the containing region. `%{region}` = region name.
    */
   back_to_region?: string;
   /**
-   * Onward link to events near the visitor. `%{city}` = detected city name.
+   * Onward link to classes near the visitor. `%{city}` = detected city name.
    */
-  near_city?: string;
+  classes_near_city?: string;
   /**
    * Onward link to the country list — the last rung of every error fallback.
    */
@@ -9131,6 +9173,14 @@ export interface SyAtlasTranslationsCommonMapStrings {
    * Label of the geolocate control once the browser has refused or failed to supply a location, and the heading of the dialog that reports that failure.
    */
   location_not_available?: string;
+  /**
+   * Button on the inline map that opens the full map over the host’s page.
+   */
+  expand?: string;
+  /**
+   * Button on the expanded map that returns the visitor to the page.
+   */
+  close?: string;
 }
 export interface SyAtlasTranslationsCommonFeedbackStrings {
   /**
@@ -9160,17 +9210,37 @@ export interface SyAtlasTranslationsCommonFeedbackStrings {
 }
 export interface SyAtlasTranslationsCountriesStrings {
   /**
-   * Heading of the base drawer, and the drawer stack’s document title.
+   * Heading of the base drawer, the drawer stack’s document title, and the inline embed’s page heading at the top of the atlas, where no place is chosen.
    */
   title?: string;
+  /**
+   * Small section heading above the country list on the first screen, after the Online classes row. It offers browsing by country as the alternative to online classes. Written in sentence case; the widget uppercases it.
+   */
+  browse_heading?: string;
+  /**
+   * The inline embed’s page heading once a visitor is in a place. `%{place}` = the country, region or city name; for a venue or a class it is the city the venue sits in.
+   */
+  place_title?: string;
+  /**
+   * One-tap line under the search box on the atlas’s first screen, naming the town guessed for the visitor; it opens classes near that town. `%{city}` = the guessed town’s name.
+   */
+  near_city?: string;
+  /**
+   * The same line on the first screen when no town is guessed; tapping it asks the browser for the visitor’s location.
+   */
+  near_me?: string;
+  /**
+   * The same line while the browser’s location request is out.
+   */
+  locating?: string;
 }
 export interface SyAtlasTranslationsSearchChromeStrings {
   /**
-   * Search view heading, and its peek-strip name.
+   * Search view heading, and the name Back says for it.
    */
   title?: string;
   /**
-   * Placeholder of the geocoder input, in every header that carries one.
+   * Hint (placeholder) in the atlas’s place search box, on every page.
    */
   placeholder?: string;
 }
@@ -9184,9 +9254,9 @@ export interface SyAtlasTranslationsSearchResultsStrings {
    */
   farther?: string;
   /**
-   * Message when a search found nothing inside the radius (ERROR_POLICY['no-nearby']). `%{km}` = radius in kilometres.
+   * Message when a search found no class inside the radius (ERROR_POLICY['no-nearby']). `%{km}` = radius in kilometres.
    */
-  no_nearby?: string;
+  no_nearby_classes?: string;
 }
 export interface SyAtlasTranslationsSearchSortStrings {
   /**
@@ -9216,15 +9286,9 @@ export interface SyAtlasTranslationsSearchCountrySiteStrings {
    */
   cta?: string;
 }
-export interface SyAtlasTranslationsSearchNearbyPromptStrings {
-  /**
-   * Prompt question. `%{city}` = detected city name.
-   */
-  title?: string;
-}
 export interface SyAtlasTranslationsFiltersChromeStrings {
   /**
-   * Filter view heading, and its peek-strip name.
+   * Filter view heading, and the name Back says for it.
    */
   title?: string;
   /**
@@ -9232,7 +9296,7 @@ export interface SyAtlasTranslationsFiltersChromeStrings {
    */
   apply?: string;
   /**
-   * Action that clears every filter at once.
+   * Action that clears every filter at once: the filters' footer, the ways out under a filtered list of results, and the filter buttons on a computer (an icon, this as its hover label).
    */
   clear?: string;
   /**
@@ -9244,9 +9308,97 @@ export interface SyAtlasTranslationsFiltersChromeStrings {
    */
   any_time?: string;
   /**
-   * Empty-list message when the filters, rather than the place, excluded everything.
+   * Empty-list message when the filters, rather than the place, excluded every class.
    */
-  no_results?: string;
+  no_results_classes?: string;
+  /**
+   * Main button at the bottom of the filters once an answer is picked, entered per plural form. `%{count}` = number of matching classes.
+   */
+  show_classes_one?: string;
+  /**
+   * Main button at the bottom of the filters once an answer is picked, entered per plural form. `%{count}` = number of matching classes.
+   */
+  show_classes_few?: string;
+  /**
+   * Main button at the bottom of the filters once an answer is picked, entered per plural form. `%{count}` = number of matching classes.
+   */
+  show_classes_many?: string;
+  /**
+   * Main button at the bottom of the filters once an answer is picked, entered per plural form. `%{count}` = number of matching classes.
+   */
+  show_classes_other?: string;
+  /**
+   * Line at the bottom of the filters when no class matches every answer picked, above the way out.
+   */
+  no_match?: string;
+  /**
+   * Button offered when no class matches, removing one answer: at the bottom of the filters, and under an empty list of results. Entered per plural form. `%{label}` = that answer (“Sunday”, “Evening”); `%{count}` = classes that come back.
+   */
+  widen_one?: string;
+  /**
+   * Button offered when no class matches, removing one answer: at the bottom of the filters, and under an empty list of results. Entered per plural form. `%{label}` = that answer (“Sunday”, “Evening”); `%{count}` = classes that come back.
+   */
+  widen_few?: string;
+  /**
+   * Button offered when no class matches, removing one answer: at the bottom of the filters, and under an empty list of results. Entered per plural form. `%{label}` = that answer (“Sunday”, “Evening”); `%{count}` = classes that come back.
+   */
+  widen_many?: string;
+  /**
+   * Button offered when no class matches, removing one answer: at the bottom of the filters, and under an empty list of results. Entered per plural form. `%{label}` = that answer (“Sunday”, “Evening”); `%{count}` = classes that come back.
+   */
+  widen_other?: string;
+  /**
+   * Line under a list of results when the filters hide in-person classes in the area searched, before the button that clears the filters. Entered per plural form. `%{count}` = in-person classes clearing the filters brings back.
+   */
+  more_area_one?: string;
+  /**
+   * Line under a list of results when the filters hide in-person classes in the area searched, before the button that clears the filters. Entered per plural form. `%{count}` = in-person classes clearing the filters brings back.
+   */
+  more_area_few?: string;
+  /**
+   * Line under a list of results when the filters hide in-person classes in the area searched, before the button that clears the filters. Entered per plural form. `%{count}` = in-person classes clearing the filters brings back.
+   */
+  more_area_many?: string;
+  /**
+   * Line under a list of results when the filters hide in-person classes in the area searched, before the button that clears the filters. Entered per plural form. `%{count}` = in-person classes clearing the filters brings back.
+   */
+  more_area_other?: string;
+}
+export interface SyAtlasTranslationsFiltersWhereStrings {
+  /**
+   * Section label of the Where question, above Near me and the tag naming the place in scope.
+   */
+  label?: string;
+  /**
+   * Button in the Where question that lists the classes around the visitor’s location.
+   */
+  near_me?: string;
+  /**
+   * Line under a searched place or Near me in the Where question, saying what the results hold. `%{near}` = in-person classes nearby; `%{distance}` = the radius, already formatted (“16 mi”, “25 km”); `%{online}` = online classes.
+   */
+  scope?: string;
+}
+export interface SyAtlasTranslationsFiltersWhenStrings {
+  /**
+   * Label of the When button above the map on a computer, which opens the days, times of day and More filters.
+   */
+  label?: string;
+  /**
+   * The When button's name once more than two answers are picked (days, times of day, frequency, dates), entered per plural form. `%{count}` = how many.
+   */
+  count_one?: string;
+  /**
+   * The When button's name once more than two answers are picked (days, times of day, frequency, dates), entered per plural form. `%{count}` = how many.
+   */
+  count_few?: string;
+  /**
+   * The When button's name once more than two answers are picked (days, times of day, frequency, dates), entered per plural form. `%{count}` = how many.
+   */
+  count_many?: string;
+  /**
+   * The When button's name once more than two answers are picked (days, times of day, frequency, dates), entered per plural form. `%{count}` = how many.
+   */
+  count_other?: string;
 }
 export interface SyAtlasTranslationsFiltersFormatStrings {
   /**
@@ -9265,6 +9417,10 @@ export interface SyAtlasTranslationsFiltersFormatStrings {
    * Format option: classes held online.
    */
   online?: string;
+  /**
+   * Section label of the format question in the filter drawer, above its Online and In person options. `format.label` stays the one-word name.
+   */
+  question?: string;
 }
 export interface SyAtlasTranslationsFiltersCadenceStrings {
   /**
@@ -9294,9 +9450,9 @@ export interface SyAtlasTranslationsFiltersCadenceStrings {
 }
 export interface SyAtlasTranslationsFiltersDaysStrings {
   /**
-   * Section label of the day-of-week filter.
+   * Section label of the day-of-week question in the filter drawer, above the seven day buttons.
    */
-  label?: string;
+  short_label?: string;
 }
 export interface SyAtlasTranslationsFiltersTimeStrings {
   /**
@@ -9330,9 +9486,21 @@ export interface SyAtlasTranslationsFiltersLanguageStrings {
    */
   all?: string;
   /**
-   * Shown when no class in view declares a language.
+   * The Language button's name once more than two languages are picked, entered per plural form. `%{count}` = how many.
    */
-  empty?: string;
+  count_one?: string;
+  /**
+   * The Language button's name once more than two languages are picked, entered per plural form. `%{count}` = how many.
+   */
+  count_few?: string;
+  /**
+   * The Language button's name once more than two languages are picked, entered per plural form. `%{count}` = how many.
+   */
+  count_many?: string;
+  /**
+   * The Language button's name once more than two languages are picked, entered per plural form. `%{count}` = how many.
+   */
+  count_other?: string;
 }
 export interface SyAtlasTranslationsFiltersDatesStrings {
   /**
@@ -9360,29 +9528,21 @@ export interface SyAtlasTranslationsFiltersDatesStrings {
    */
   pill_range?: string;
 }
-export interface SyAtlasTranslationsFiltersRegionStrings {
+export interface SyAtlasTranslationsFiltersMoreStrings {
   /**
-   * Section label of the region filter.
+   * Disclosure at the bottom of the filter drawer that reveals the less-used questions.
    */
   label?: string;
-  /**
-   * Region option: no preference.
-   */
-  all?: string;
-  /**
-   * Placeholder of the region search input.
-   */
-  search?: string;
-  /**
-   * Shown when the region search matches nothing.
-   */
-  empty?: string;
 }
 export interface SyAtlasTranslationsOnlineStrings {
   /**
-   * Online view heading, its row on the Countries list, its link on a Region, and its peek-strip name.
+   * Online view heading, its row on the Countries list, its link on a Region, and the name Back says for it.
    */
   title?: string;
+  /**
+   * Short line under the Online classes row on the Countries list, saying these classes belong to no place.
+   */
+  subtitle?: string;
 }
 export interface SyAtlasTranslationsEventDisplayStrings {
   /**
@@ -9402,23 +9562,11 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    */
   unverified_note?: string;
   /**
-   * Status chip: the event has no places left.
-   */
-  chip_full?: string;
-  /**
-   * Status chip and when-line: the next session is today.
+   * The Today chip on a list card, and the when-line: the next session is today.
    */
   chip_today?: string;
   /**
-   * Status chip: the event is over.
-   */
-  chip_ended?: string;
-  /**
-   * Status chip for an event that has not begun. `%{date}` = start date.
-   */
-  chip_starts?: string;
-  /**
-   * Status chip and when-line for a series already under way. `%{date}` = start date.
+   * When-line for a series already under way. `%{date}` = start date.
    */
   started_on?: string;
   /**
@@ -9430,13 +9578,13 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    */
   next_session?: string;
   /**
-   * When-line and registration-blocked message for a finished event.
+   * When-line and registration-blocked message for a class that has finished.
    */
-  event_ended?: string;
+  class_ended?: string;
   /**
-   * Microcopy and registration-blocked message when the event has no places left.
+   * Microcopy and registration-blocked message when the class has no places left.
    */
-  event_full?: string;
+  class_full?: string;
   /**
    * Register-slot label and blocked message when registration has closed.
    */
@@ -9518,9 +9666,9 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    */
   type_course?: string;
   /**
-   * Type label: a single occasion.
+   * Type label: a class held once.
    */
-  type_oneoff?: string;
+  type_oneoff_class?: string;
   /**
    * Session count beside a course’s schedule, entered per plural form. `%{count}` = number of sessions.
    */
@@ -9545,6 +9693,34 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    * Label of the register button in the register slot.
    */
   register_now?: string;
+  /**
+   * The inline atlas class page’s one heading: the class name and its town. `%{title}` = the class name, `%{place}` = the town the class is in.
+   */
+  title_in_place?: string;
+  /**
+   * Label above the class’s schedule in the class page’s detailed facts, on a computer.
+   */
+  fact_time?: string;
+  /**
+   * Label above the class’s address in the class page’s detailed facts, on a computer.
+   */
+  fact_place?: string;
+  /**
+   * Label above the class’s cost in the class page’s detailed facts, on a computer.
+   */
+  fact_cost?: string;
+  /**
+   * The cost line under the `fact_cost` label in the class page’s detailed facts, on a computer.
+   */
+  fact_cost_free?: string;
+  /**
+   * Heading of the row of share targets (copy link, a messaging app, email, more) beside the map on the inline atlas class page.
+   */
+  share_title?: string;
+  /**
+   * Link under the share row on the inline atlas class page that lets a visitor report that the class’s details (time, place, contact) are wrong.
+   */
+  report_details?: string;
 }
 export interface SyAtlasTranslationsEventActionsStrings {
   /**
@@ -9571,6 +9747,10 @@ export interface SyAtlasTranslationsEventActionsStrings {
    * Add-to-calendar menu item that downloads an .ics file.
    */
   download_ics?: string;
+  /**
+   * Last row of an event’s Contact menu: copies the host’s phone number. The row then reads `common.chrome.copied`.
+   */
+  copy_number?: string;
 }
 export interface SyAtlasTranslationsEventRecurrenceStrings {
   /**
@@ -9642,7 +9822,7 @@ export interface SyAtlasTranslationsEventTitleStrings {
 }
 export interface SyAtlasTranslationsCalendarStrings {
   /**
-   * Calendar view heading, and its peek-strip name.
+   * Calendar view heading, and the name Back says for it.
    */
   title?: string;
   /**
@@ -9658,15 +9838,87 @@ export interface SyAtlasTranslationsCalendarStrings {
    */
   view_list?: string;
   /**
-   * Line under the calendar, shown only while online classes are on screen. `%{zone}` = the viewer’s own time zone city.
+   * Line above the calendar, shown only while online classes are on screen. `%{zone}` = the viewer’s own time zone city.
    */
   times_note?: string;
+  /**
+   * Phone month view: the count under the chosen day’s date (“Today · 4 classes”). Entered per plural form. `%{count}` = classes that day.
+   */
+  day_count_one?: string;
+  /**
+   * Phone month view: the count under the chosen day’s date (“Today · 4 classes”). Entered per plural form. `%{count}` = classes that day.
+   */
+  day_count_few?: string;
+  /**
+   * Phone month view: the count under the chosen day’s date (“Today · 4 classes”). Entered per plural form. `%{count}` = classes that day.
+   */
+  day_count_many?: string;
+  /**
+   * Phone month view: the count under the chosen day’s date (“Today · 4 classes”). Entered per plural form. `%{count}` = classes that day.
+   */
+  day_count_other?: string;
+  /**
+   * Month grid: the button on a day with more classes than fit, opening that day’s list. Entered per plural form. `%{count}` = classes not shown.
+   */
+  more_one?: string;
+  /**
+   * Month grid: the button on a day with more classes than fit, opening that day’s list. Entered per plural form. `%{count}` = classes not shown.
+   */
+  more_few?: string;
+  /**
+   * Month grid: the button on a day with more classes than fit, opening that day’s list. Entered per plural form. `%{count}` = classes not shown.
+   */
+  more_many?: string;
+  /**
+   * Month grid: the button on a day with more classes than fit, opening that day’s list. Entered per plural form. `%{count}` = classes not shown.
+   */
+  more_other?: string;
+  /**
+   * Phone month view and list: a day with no classes.
+   */
+  none?: string;
+  /**
+   * Week view: the dates label when the week shown is today and the six days after it.
+   */
+  next_7_days?: string;
+  /**
+   * Week view: shown when the place has no classes in the seven days on screen.
+   */
+  none_in_window?: string;
+  /**
+   * Week view: shown when the chosen filters hide every class in the seven days on screen.
+   */
+  none_match_filters?: string;
+  /**
+   * Week view: button under the no-match line that removes the chosen filters.
+   */
+  clear_filters?: string;
+  /**
+   * Week view: button under an empty week that opens the week of the next class. `%{date}` = that class’s date (“Tue 8 Dec”).
+   */
+  next_class?: string;
+  /**
+   * Title of the shared link for the week on screen. `%{dates}` = those dates (“16 – 22 Nov”).
+   */
+  share_title?: string;
+  /**
+   * Button on a place page that opens the calendar for that place.
+   */
+  see_calendar?: string;
+  /**
+   * Button on the calendar that goes back to the place’s list of classes.
+   */
+  see_list?: string;
 }
 export interface SyAtlasTranslationsRegistrationFormStrings {
   /**
-   * Registration view heading, and its peek-strip name. Untranslated in every non-English locale today — the English merge serves English until a translator fills it.
+   * Registration view heading. Untranslated in every non-English locale today — the English merge serves English until a translator fills it.
    */
   title?: string;
+  /**
+   * Line under the registration heading, reassuring the visitor before they fill the form.
+   */
+  reassurance?: string;
   /**
    * Label of the name field.
    */
@@ -9676,9 +9928,13 @@ export interface SyAtlasTranslationsRegistrationFormStrings {
    */
   email?: string;
   /**
-   * Label of the starting-date chooser.
+   * Label of the starting-date chooser. Retiring: translate `first_class` instead; the date is now a dropdown labelled for the first class the visitor attends.
    */
   starting_date?: string;
+  /**
+   * Label of the date dropdown: the session the visitor will attend first. Replaces `starting_date`.
+   */
+  first_class?: string;
   /**
    * Control that reveals further start dates.
    */
@@ -9688,9 +9944,33 @@ export interface SyAtlasTranslationsRegistrationFormStrings {
    */
   submit?: string;
   /**
-   * Acknowledgement button that dismisses the thank-you screen.
+   * Line under the disabled Register button while the security check runs in the background.
+   */
+  checking?: string;
+  /**
+   * Line under the disabled Register button once the security check has waited a few seconds and may want a tick.
+   */
+  security_check?: string;
+  /**
+   * Line under the disabled Register button when the security check failed to load.
+   */
+  register_when_check_loads?: string;
+  /**
+   * Acknowledgement button that dismisses the thank-you screen. Retiring: the confirmation no longer has a dismiss button; the drawer closes with its own control.
    */
   okay?: string;
+  /**
+   * Registration view heading once the visitor has registered.
+   */
+  confirmed_title?: string;
+  /**
+   * Confirmation line naming the session registered for. `%{date}` = the long date in the visitor’s own format, e.g. “Tuesday 17 November”.
+   */
+  see_you?: string;
+  /**
+   * Confirmation line under `see_you`. `%{email}` = the address the visitor entered.
+   */
+  confirm_email?: string;
   /**
    * Thank-you screen line promising a confirmation email.
    */
@@ -9719,6 +9999,10 @@ export interface SyAtlasTranslationsRegistrationFormStrings {
    * Refusal: the security check expired and must be redone before registering.
    */
   captcha_retry?: string;
+  /**
+   * Message above the “Try again” button, with Register disabled, when the registration form’s hidden security check (Turnstile) fails to load. Browsing the rest of the Atlas still works.
+   */
+  captcha_blocked?: string;
   /**
    * Mailing-list opt-in checkbox on the registration form. Shown only when the event’s `offersMailingList` is true.
    */
@@ -10020,23 +10304,49 @@ export interface SyAtlasTranslationsSubmitErrorsStrings {
 }
 export interface SyAtlasTranslationsShareStrings {
   /**
-   * Share view heading, and its peek-strip name. Untranslated in every non-English locale today — the English merge serves English until a translator fills it.
-   */
-  title?: string;
-  /**
    * Label of the device’s own share sheet.
    */
   native?: string;
   /**
-   * Confirmation shown after the link is copied.
+   * Button under Share that puts the class link on the clipboard.
    */
-  copied?: string;
-}
-export interface SyAtlasTranslationsCompactStrings {
+  copy_link?: string;
   /**
-   * The card’s one button, which opens the atlas.
+   * What the Copy link button says for a moment after it has put the class link on the clipboard.
    */
-  open?: string;
+  link_copied?: string;
+  /**
+   * Shown on a phone or tablet when the page refused the clipboard: how to copy the link by hand.
+   */
+  copy_failed_touch?: string;
+  /**
+   * Shown on a computer when the page refused the clipboard. The link is already selected; this says which keys copy it.
+   */
+  copy_failed_pointer?: string;
+  /**
+   * Closed row at the bottom of a class page that opens a QR code of the class link, for hosts printing posters.
+   */
+  qr_title?: string;
+  /**
+   * A short note under the opened QR code, saying what it is for and how to use it.
+   */
+  qr_hint?: string;
+  /**
+   * Button under the QR code that saves it as a large PNG image for printing.
+   */
+  qr_download?: string;
+  /**
+   * Shown in place of the QR code when it could not be made, usually because the connection dropped. Closing and reopening the row tries again.
+   */
+  qr_failed?: string;
+  /**
+   * Label under the email icon in the Share popover. Brand names such as WhatsApp stay untranslated, so this is the only label there that needs copy.
+   */
+  email?: string;
+  /**
+   * Last target in the share row on the inline atlas class page. Opens the device’s own share sheet, or the full list of share targets.
+   */
+  more?: string;
 }
 export interface SyAtlasTranslationsSeoStrings {
   /**
@@ -10225,6 +10535,12 @@ export interface WmWebConfigSelect<T extends boolean = true> {
   classPages?: T;
   knowledgePages?: T;
   infoPages?: T;
+  indexPages?:
+    | T
+    | {
+        meditations?: T;
+        lectures?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -10482,19 +10798,20 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
         results?: T;
         sort?: T;
         country_site?: T;
-        nearby_prompt?: T;
       };
   filters?:
     | T
     | {
         chrome?: T;
+        where?: T;
+        when?: T;
         format?: T;
         cadence?: T;
         days?: T;
         time?: T;
         language?: T;
         dates?: T;
-        region?: T;
+        more?: T;
       };
   online?: T;
   event?:
@@ -10527,7 +10844,6 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
         errors?: T;
       };
   share?: T;
-  compact?: T;
   seo?: T;
   emails?: T;
   _status?: T;
@@ -10959,7 +11275,7 @@ export interface TableOfContentsBlock {
  * via the `definition` "ContentIndexBlock".
  */
 export interface ContentIndexBlock {
-  type: 'meditations' | 'pages' | 'songs' | 'lectures';
+  type: 'meditations' | 'pages' | 'songs' | 'lectures' | 'user-choices';
   /**
    * Maximum number of items to return (1–100)
    */
@@ -10972,6 +11288,14 @@ export interface ContentIndexBlock {
    * Select user choices to use as filters for this index grid
    */
   userChoiceFilters?: (number | UserChoice)[] | null;
+  /**
+   * Which kinds of user choice this index lists
+   */
+  userChoiceTypeFilters?: ('mood' | 'goal' | 'duration')[] | null;
+  /**
+   * Whether to list the featured choices, the rest, or every one
+   */
+  userChoiceFeatured?: ('featured' | 'not-featured' | 'all') | null;
   /**
    * Select music tags to use as filters for this index grid
    */

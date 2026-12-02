@@ -79,8 +79,3 @@ export const SKIP_REASON_COPY = {
   unpublished:
     'This event isn’t published yet, so its listing isn’t checked. Publish it to see recommendations.',
 } as const
-
-/** Interpolate `%{name}` placeholders — the project's translation convention. */
-export function fillCopy(template: string, values: Record<string, string>): string {
-  return template.replace(/%\{(\w+)\}/g, (match, key: string) => values[key] ?? match)
-}

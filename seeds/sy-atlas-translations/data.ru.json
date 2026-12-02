@@ -3,7 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "ru",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/ru/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1023 (13 tabs, 43 leaf groups, grouped by widget view)",
+    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
     "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
@@ -14,7 +14,8 @@
       "close": "Закрыть",
       "cancel": "Отмена",
       "widget_label": "Бесплатные занятия медитацией",
-      "all_classes_free": "Все занятия бесплатны"
+      "all_classes_free": "Все занятия бесплатны",
+      "copied": "Скопировано"
     },
     "settings": {
       "theme_auto": "Системная (авто)",
@@ -31,11 +32,7 @@
       "not_found_region": "Мы не нашли это место.",
       "config": "Atlas настроен на этой странице неверно.",
       "unavailable": "К этой программе сейчас нельзя присоединиться.",
-      "share_unavailable": "Для этой медитации пока нет ссылки, которой можно поделиться.",
-      "captcha_blocked": "Этот Атлас не может работать на этой странице: его проверка безопасности заблокирована.",
-      "no_events": "События не найдены.",
       "back_to_region": "Показать события: %{region}",
-      "near_city": "Показать события рядом: %{city}",
       "browse_countries": "Показать все страны",
       "search_label": "Или найдите место"
     },
@@ -74,17 +71,20 @@
     }
   },
   "countries": {
-    "title": "Бесплатные занятия медитацией"
+    "title": "Бесплатные занятия медитацией",
+    "browse_heading": "Или выберите страну",
+    "near_city": "Занятия рядом: %{city}",
+    "near_me": "Занятия рядом со мной",
+    "locating": "Определяем местоположение…"
   },
   "search": {
     "chrome": {
       "title": "Поиск",
-      "placeholder": "Искать события рядом с…"
+      "placeholder": "Введите город или индекс"
     },
     "results": {
       "more": "Показать ещё",
-      "farther": "Показать удалённые события",
-      "no_nearby": "Нет событий в радиусе %{km} км."
+      "farther": "Показать удалённые события"
     },
     "sort": {
       "label": "Сортировка",
@@ -95,25 +95,47 @@
     "country_site": {
       "title": "Занятия в %{country} пока не указаны.",
       "cta": "Перейти на сайт %{country}"
-    },
-    "nearby_prompt": {
-      "title": "Ищете занятия рядом: %{city}?"
     }
   },
   "filters": {
     "chrome": {
       "title": "Фильтры",
       "apply": "Применить",
-      "clear": "Сбросить все",
+      "clear": "Сбросить фильтры",
       "clear_one": "Сбросить",
       "any_time": "Любое время",
-      "no_results": "Нет событий, соответствующих вашим фильтрам."
+      "show_classes_one": "Показать %{count} занятие",
+      "show_classes_few": "Показать %{count} занятия",
+      "show_classes_many": "Показать %{count} занятий",
+      "show_classes_other": "Показать %{count} занятия",
+      "widen_one": "Убрать %{label} (%{count} занятие)",
+      "widen_few": "Убрать %{label} (%{count} занятия)",
+      "widen_many": "Убрать %{label} (%{count} занятий)",
+      "widen_other": "Убрать %{label} (%{count} занятия)",
+      "no_match": "Нет подходящих занятий",
+      "more_area_one": "Ещё %{count} занятие в этом районе.",
+      "more_area_few": "Ещё %{count} занятия в этом районе.",
+      "more_area_many": "Ещё %{count} занятий в этом районе.",
+      "more_area_other": "Ещё %{count} занятия в этом районе."
+    },
+    "where": {
+      "label": "Где",
+      "near_me": "Рядом со мной",
+      "scope": "%{near} в радиусе %{distance} и %{online} онлайн"
+    },
+    "when": {
+      "label": "Когда",
+      "count_one": "%{count} вариант",
+      "count_few": "%{count} варианта",
+      "count_many": "%{count} вариантов",
+      "count_other": "%{count} варианта"
     },
     "format": {
       "label": "Формат",
       "any": "Любой",
       "offline": "Очно",
-      "online": "Онлайн"
+      "online": "Онлайн",
+      "question": "Онлайн или очно"
     },
     "cadence": {
       "label": "Периодичность",
@@ -124,7 +146,7 @@
       "once": "Разовое"
     },
     "days": {
-      "label": "День недели"
+      "short_label": "День"
     },
     "time": {
       "label": "Время суток",
@@ -136,7 +158,10 @@
     "language": {
       "label": "Язык",
       "all": "Все языки",
-      "empty": "Нет доступных языков"
+      "count_one": "%{count} язык",
+      "count_few": "%{count} языка",
+      "count_many": "%{count} языков",
+      "count_other": "%{count} языка"
     },
     "dates": {
       "label": "Дата",
@@ -146,29 +171,22 @@
       "pill_until": "До %{date}",
       "pill_range": "%{start} – %{end}"
     },
-    "region": {
-      "label": "Регион",
-      "all": "Все регионы",
-      "search": "Поиск регионов…",
-      "empty": "Регионы не найдены"
+    "more": {
+      "label": "Другие фильтры"
     }
   },
   "online": {
-    "title": "Онлайн-занятия"
+    "title": "Онлайн-занятия",
+    "subtitle": "Присоединяйтесь откуда угодно"
   },
   "event": {
     "display": {
       "about": "Об этом занятии",
       "free_meditation_class": "Бесплатный урок медитации",
-      "chip_full": "Мест нет",
       "chip_today": "Сегодня",
-      "chip_ended": "Завершено",
-      "chip_starts": "Начало: %{date}",
       "started_on": "Идёт с %{date}",
       "first_session": "Первое занятие: %{date}",
       "next_session": "Следующее занятие: %{date}",
-      "event_ended": "Это мероприятие завершилось",
-      "event_full": "Свободных мест нет",
       "registration_closed": "Регистрация закрыта",
       "registration_required": "Требуется регистрация",
       "registration_external": "Регистрация на это мероприятие проходит на другом сайте",
@@ -187,13 +205,19 @@
       "type_class_fortnightly": "Занятия раз в две недели",
       "type_class_monthly": "Ежемесячные занятия",
       "type_course": "Курс",
-      "type_oneoff": "Разовое мероприятие",
       "sessions_count_one": "%{count} занятие",
       "sessions_count_few": "%{count} занятия",
       "sessions_count_many": "%{count} занятий",
       "sessions_count_other": "%{count} занятия",
       "see_nearby": "Показать мероприятия рядом",
-      "register_now": "Зарегистрируйтесь сейчас"
+      "register_now": "Зарегистрируйтесь сейчас",
+      "title_in_place": "%{title} — %{place}",
+      "fact_time": "Время занятия",
+      "fact_place": "Место",
+      "fact_cost": "Стоимость",
+      "fact_cost_free": "Всегда бесплатно",
+      "share_title": "Поделиться занятием",
+      "report_details": "Сообщить о неверных данных занятия"
     },
     "actions": {
       "contact": "Связаться",
@@ -222,7 +246,25 @@
     "title": "Календарь",
     "view_month": "Месяц",
     "view_week": "Неделя",
-    "view_list": "Список"
+    "view_list": "Список",
+    "day_count_one": "%{count} занятие",
+    "day_count_few": "%{count} занятия",
+    "day_count_many": "%{count} занятий",
+    "day_count_other": "%{count} занятия",
+    "more_one": "+ %{count} занятие",
+    "more_few": "+ %{count} занятия",
+    "more_many": "+ %{count} занятий",
+    "more_other": "+ %{count} занятия",
+    "none": "Нет занятий",
+    "next_7_days": "Ближайшие 7 дней",
+    "none_in_window": "В эти дни занятий нет.",
+    "none_match_filters": "В эти дни нет занятий, подходящих под ваши фильтры.",
+    "clear_filters": "Сбросить фильтры",
+    "next_class": "Следующее занятие: %{date}",
+    "share_title": "Занятия медитацией, %{dates}",
+    "see_calendar": "Открыть календарь",
+    "see_list": "Открыть список",
+    "times_note": "Время онлайн-занятий — в вашем часовом поясе (%{zone})."
   },
   "registration": {
     "form": {
@@ -254,10 +296,7 @@
   },
   "share": {
     "native": "Поделиться…",
-    "copied": "Скопировано"
-  },
-  "compact": {
-    "open": "Найдите занятие рядом с вами"
+    "more": "Ещё"
   },
   "seo": {
     "root_title": "Бесплатные занятия медитацией рядом с вами",

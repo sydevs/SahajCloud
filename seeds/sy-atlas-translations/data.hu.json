@@ -3,7 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "hu",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/hu/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1023 (13 tabs, 43 leaf groups, grouped by widget view)",
+    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
     "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
@@ -14,7 +14,8 @@
       "close": "Bezárás",
       "cancel": "Mégse",
       "widget_label": "Ingyenes meditációs órák",
-      "all_classes_free": "Minden óra ingyenes"
+      "all_classes_free": "Minden óra ingyenes",
+      "copied": "Másolva"
     },
     "settings": {
       "theme_auto": "Rendszer (automatikus)",
@@ -31,11 +32,7 @@
       "not_found_region": "Nem találjuk ezt a helyet.",
       "config": "Az Atlas nincs megfelelően beállítva ezen az oldalon.",
       "unavailable": "Ehhez a programhoz jelenleg nem lehet csatlakozni.",
-      "share_unavailable": "Ehhez a meditációhoz még nincs megosztható link.",
-      "captcha_blocked": "Ez az Atlasz nem tud működni ezen az oldalon: a biztonsági ellenőrzését blokkolták.",
-      "no_events": "Nem található esemény.",
       "back_to_region": "Események itt: %{region}",
-      "near_city": "Események %{city} közelében",
       "browse_countries": "Összes ország megtekintése",
       "search_label": "Vagy keress egy helyet"
     },
@@ -74,17 +71,20 @@
     }
   },
   "countries": {
-    "title": "Ingyenes meditációs órák"
+    "title": "Ingyenes meditációs órák",
+    "browse_heading": "Vagy böngéssz ország szerint",
+    "near_city": "Órák %{city} közelében",
+    "near_me": "Órák a közelemben",
+    "locating": "Tartózkodási hely keresése…"
   },
   "search": {
     "chrome": {
       "title": "Keresés",
-      "placeholder": "Események keresése a közelben…"
+      "placeholder": "Add meg a városod vagy irányítószámod"
     },
     "results": {
       "more": "Több megjelenítése",
-      "farther": "Távoli események megjelenítése",
-      "no_nearby": "Nincs esemény %{km} km-en belül."
+      "farther": "Távoli események megjelenítése"
     },
     "sort": {
       "label": "Rendezés",
@@ -95,25 +95,39 @@
     "country_site": {
       "title": "%{country} területén még nincsenek meghirdetett tanfolyamok.",
       "cta": "%{country} weboldalának megnyitása"
-    },
-    "nearby_prompt": {
-      "title": "Órákat keresel %{city} közelében?"
     }
   },
   "filters": {
     "chrome": {
       "title": "Szűrők",
       "apply": "Alkalmaz",
-      "clear": "Összes törlése",
+      "clear": "Szűrők törlése",
       "clear_one": "Törlés",
       "any_time": "Bármikor",
-      "no_results": "Egyetlen esemény sem felel meg a szűrőidnek."
+      "show_classes_one": "%{count} foglalkozás megtekintése",
+      "show_classes_other": "%{count} foglalkozás megtekintése",
+      "widen_one": "%{label} eltávolítása (%{count} foglalkozás)",
+      "widen_other": "%{label} eltávolítása (%{count} foglalkozás)",
+      "no_match": "Nincs megfelelő foglalkozás",
+      "more_area_one": "Még %{count} foglalkozás ezen a környéken.",
+      "more_area_other": "Még %{count} foglalkozás ezen a környéken."
+    },
+    "where": {
+      "label": "Hol",
+      "near_me": "A közelemben",
+      "scope": "%{near} %{distance} körzetben, és %{online} online"
+    },
+    "when": {
+      "label": "Mikor",
+      "count_one": "%{count} időpont",
+      "count_other": "%{count} időpont"
     },
     "format": {
       "label": "Forma",
       "any": "Bármely",
       "offline": "Személyesen",
-      "online": "Online"
+      "online": "Online",
+      "question": "Online vagy személyesen"
     },
     "cadence": {
       "label": "Gyakoriság",
@@ -124,7 +138,7 @@
       "once": "Egyszeri"
     },
     "days": {
-      "label": "A hét napja"
+      "short_label": "Nap"
     },
     "time": {
       "label": "Napszak",
@@ -136,7 +150,8 @@
     "language": {
       "label": "Nyelv",
       "all": "Minden nyelv",
-      "empty": "Nincsenek elérhető nyelvek"
+      "count_one": "%{count} nyelv",
+      "count_other": "%{count} nyelv"
     },
     "dates": {
       "label": "Dátum",
@@ -146,29 +161,22 @@
       "pill_until": "Eddig: %{date}",
       "pill_range": "%{start} – %{end}"
     },
-    "region": {
-      "label": "Régió",
-      "all": "Minden régió",
-      "search": "Régiók keresése…",
-      "empty": "Nincsenek régiók"
+    "more": {
+      "label": "További szűrők"
     }
   },
   "online": {
-    "title": "Online órák"
+    "title": "Online órák",
+    "subtitle": "Csatlakozz bárhonnan"
   },
   "event": {
     "display": {
       "about": "Erről a foglalkozásról",
       "free_meditation_class": "Ingyenes meditációs óra",
-      "chip_full": "Betelt",
       "chip_today": "Ma",
-      "chip_ended": "Véget ért",
-      "chip_starts": "Kezdés: %{date}",
       "started_on": "Elkezdődött: %{date}",
       "first_session": "Első alkalom: %{date}",
       "next_session": "Következő alkalom: %{date}",
-      "event_ended": "Ez az esemény véget ért",
-      "event_full": "Ez az esemény betelt",
       "registration_closed": "A regisztráció lezárult",
       "registration_required": "Regisztráció szükséges",
       "registration_external": "Erre az eseményre egy másik webhelyen lehet regisztrálni",
@@ -187,11 +195,17 @@
       "type_class_fortnightly": "Kéthetenkénti foglalkozás",
       "type_class_monthly": "Havi foglalkozás",
       "type_course": "Tanfolyam",
-      "type_oneoff": "Egyszeri esemény",
       "sessions_count_one": "%{count} alkalom",
       "sessions_count_other": "%{count} alkalom",
       "see_nearby": "Közeli események megtekintése",
-      "register_now": "Regisztráljon most"
+      "register_now": "Regisztráljon most",
+      "title_in_place": "%{title} – %{place}",
+      "fact_time": "Az óra időpontja",
+      "fact_place": "Helyszín",
+      "fact_cost": "Költség",
+      "fact_cost_free": "Mindig ingyenes",
+      "share_title": "Az óra megosztása",
+      "report_details": "Hibás óraadatok jelentése"
     },
     "actions": {
       "contact": "Kapcsolat",
@@ -220,7 +234,21 @@
     "title": "Naptár",
     "view_month": "Hónap",
     "view_week": "Hét",
-    "view_list": "Lista"
+    "view_list": "Lista",
+    "day_count_one": "%{count} foglalkozás",
+    "day_count_other": "%{count} foglalkozás",
+    "more_one": "+ %{count} foglalkozás",
+    "more_other": "+ %{count} foglalkozás",
+    "none": "Nincs foglalkozás",
+    "next_7_days": "Következő 7 nap",
+    "none_in_window": "Ezeken a napokon nincs foglalkozás.",
+    "none_match_filters": "Ezeken a napokon egy foglalkozás sem felel meg a szűrőknek.",
+    "clear_filters": "Szűrők törlése",
+    "next_class": "Következő foglalkozás: %{date}",
+    "share_title": "Meditációs foglalkozások, %{dates}",
+    "see_calendar": "Naptár megtekintése",
+    "see_list": "Lista megtekintése",
+    "times_note": "Az online foglalkozások a te időzónádban vannak (%{zone})."
   },
   "registration": {
     "form": {
@@ -252,10 +280,7 @@
   },
   "share": {
     "native": "Megosztás…",
-    "copied": "Másolva"
-  },
-  "compact": {
-    "open": "Találjon egy tanfolyamot a közelében"
+    "more": "Továbbiak"
   },
   "seo": {
     "root_title": "Ingyenes meditációs órák a közelében",

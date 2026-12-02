@@ -1,34 +1,51 @@
-import type { UploadField, Where } from 'payload'
+import type { UploadField, UploadFieldValidation, Where } from 'payload'
+
+import { upload } from 'payload/shared'
+
+import { relationUnchanged } from '@/lib/utilities/relationId'
 
 export type MediaFieldOptions = {
-  /** Field name */
   name: string
-  /** Field label */
   label?: string
-  /** Whether the field is required */
   required?: boolean
-  /** Whether field should be localized */
   localized?: boolean
-  /** Constrain selection to specific image orientation */
-  orientation?: 'landscape' | 'portrait' | 'square'
-  /** Filter by tag name (e.g., 'thumbnail', 'icon') */
+  /** Constrain selection to images carrying this tag, e.g. `thumbnail`. */
   tagName?: string
-  /** Admin configuration overrides */
   admin?: Partial<UploadField['admin']>
 }
 
-/** Creates a standardized media upload field with ThumbnailCell component */
+/** An `images` upload field, with the shared ThumbnailCell in the list view. */
 export function mediaField(options: MediaFieldOptions): UploadField {
   const { name, label, required = false, localized = false, tagName, admin = {} } = options
 
-  // Build filter options based on tagName (now uses string enum values directly)
   const filterOptions = tagName
     ? async (): Promise<Where> => ({
         tags: {
-          contains: tagName,
+          in: [tagName],
         },
       })
     : undefined
+
+  /**
+   * ⚠ **The `upload` tail is composed, never replaced**, and takes the same
+   * `filterOptions` the field declares (`src/collections/AGENTS.md`).
+   */
+  const validate: UploadFieldValidation | undefined = tagName
+    ? async (value, validateOptions) => {
+        if (relationUnchanged(value, validateOptions.previousValue)) return true
+
+        return upload(value, {
+          ...validateOptions,
+          filterOptions,
+          relationTo: 'images',
+          required,
+        } as never)
+      }
+    : undefined
+
+  // A narrowed picker reads as the whole library, so nothing else tells an
+  // editor which tag it demands. A caller's own description wins.
+  const description = tagName ? `Choose an image tagged “${tagName}”.` : undefined
 
   return {
     name,
@@ -38,10 +55,12 @@ export function mediaField(options: MediaFieldOptions): UploadField {
     type: 'upload',
     relationTo: 'images',
     filterOptions,
+    validate,
     admin: {
       components: {
         Cell: '@/components/admin/ThumbnailCell/RelationshipThumbnailCell',
       },
+      description,
       ...(admin as Record<string, unknown>),
     },
   }

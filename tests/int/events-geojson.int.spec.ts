@@ -88,10 +88,28 @@ describe('eventsGeoJson endpoint', () => {
       roles: ['sahaj-atlas-client'],
     }
 
+    // Only a country may be parentless (`requireParent`), so the city names
+    // one. Its slug is an ISO alpha-2 code, as every country's is (#556).
+    const geoCountry = await payload.create({
+      collection: 'regions',
+      overrideAccess: true,
+      data: createData<'regions'>({
+        name: 'Geoland',
+        level: 'country',
+        mapboxId: 'geo-geoland',
+        slug: 'zz',
+      }),
+    })
     const region = await payload.create({
       collection: 'regions',
       overrideAccess: true,
-      data: { name: 'Geo City', level: 'city', mapboxId: 'geo-city', slug: 'geo-city' },
+      data: createData<'regions'>({
+        name: 'Geo City',
+        level: 'city',
+        mapboxId: 'geo-city',
+        slug: 'geo-city',
+        parent: geoCountry.id,
+      }),
     })
     regionId = region.id
 
@@ -294,12 +312,15 @@ describe('eventsGeoJson endpoint', () => {
           languages: ['en'],
           registrationMode: 'sahaj-atlas',
           manager: managerId,
+          region: regionId,
           schedule: SCHEDULE,
           _status: 'draft',
         }),
       })
+      // `requireRegion` refuses a regionless create, so store the state an
+      // older draft can still be in.
+      await storeInvalidEvent(payload, draft.id, { region: null })
       regionlessDraftId = draft.id
-      expect(draft.region ?? null).toBeNull()
 
       // Deleting a region nulls the column on its published events.
       const orphaned = await payload.create({
@@ -375,13 +396,13 @@ describe('eventsGeoJson endpoint', () => {
       })
       expect(status).toBe(200)
       const feature = body.features!.find((f) => f.id === offlineEventId)
-      // Region "Geo City" (slug geo-city) has no parent → event path is
-      // `/geo-city/<id>`. `region` was injected so the path resolves.
-      expect(feature?.properties.webPath).toBe(`/geo-city/${offlineEventId}`)
+      // Region "Geo City" (slug geo-city) sits under country `zz` → event path
+      // is `/zz/geo-city/<id>`. `region` was injected so the path resolves.
+      expect(feature?.properties.webPath).toBe(`/zz/geo-city/${offlineEventId}`)
       // No client owns this region, so `webUrl` is rooted at the We Meditate
       // surface rather than the (noindex) Atlas host — see #634.
       const base = `${serverEnv.WEMEDITATE_WEB_URL}${serverEnv.WEMEDITATE_ATLAS_BASE_PATH}`
-      expect(feature?.properties.webUrl).toBe(`${base}/geo-city/${offlineEventId}`)
+      expect(feature?.properties.webUrl).toBe(`${base}/zz/geo-city/${offlineEventId}`)
     })
 
     // Country slugs are ISO alpha-2 codes (#556) — a feature under a

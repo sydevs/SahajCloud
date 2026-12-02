@@ -3,7 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "uk",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/uk/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1023 (13 tabs, 43 leaf groups, grouped by widget view)",
+    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
     "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
@@ -14,7 +14,8 @@
       "close": "Закрити",
       "cancel": "Скасувати",
       "widget_label": "Безкоштовні заняття медитацією",
-      "all_classes_free": "Усі заняття безкоштовні"
+      "all_classes_free": "Усі заняття безкоштовні",
+      "copied": "Скопійовано"
     },
     "settings": {
       "theme_auto": "Системна (авто)",
@@ -31,11 +32,7 @@
       "not_found_region": "Ми не знайшли це місце.",
       "config": "Atlas налаштовано на цій сторінці неправильно.",
       "unavailable": "До цієї програми зараз не можна долучитися.",
-      "share_unavailable": "Для цієї медитації поки немає посилання, яким можна поділитися.",
-      "captcha_blocked": "Цей Атлас не може працювати на цій сторінці: його перевірку безпеки заблоковано.",
-      "no_events": "Події не знайдено.",
       "back_to_region": "Показати події: %{region}",
-      "near_city": "Показати події поблизу: %{city}",
       "browse_countries": "Показати всі країни",
       "search_label": "Або знайдіть місце"
     },
@@ -74,17 +71,20 @@
     }
   },
   "countries": {
-    "title": "Безкоштовні заняття з медитації"
+    "title": "Безкоштовні заняття з медитації",
+    "browse_heading": "Або оберіть країну",
+    "near_city": "Заняття поруч: %{city}",
+    "near_me": "Заняття поруч зі мною",
+    "locating": "Визначаємо місцезнаходження…"
   },
   "search": {
     "chrome": {
       "title": "Пошук",
-      "placeholder": "Шукати події поблизу…"
+      "placeholder": "Введіть місто або поштовий індекс"
     },
     "results": {
       "more": "Показати ще",
-      "farther": "Показати віддалені події",
-      "no_nearby": "Немає подій у радіусі %{km} км."
+      "farther": "Показати віддалені події"
     },
     "sort": {
       "label": "Сортування",
@@ -95,25 +95,47 @@
     "country_site": {
       "title": "Заняття в %{country} ще не додано.",
       "cta": "Перейти на сайт %{country}"
-    },
-    "nearby_prompt": {
-      "title": "Шукаєте заняття поблизу: %{city}?"
     }
   },
   "filters": {
     "chrome": {
       "title": "Фільтри",
       "apply": "Застосувати",
-      "clear": "Очистити все",
+      "clear": "Скинути фільтри",
       "clear_one": "Очистити",
       "any_time": "Будь-який час",
-      "no_results": "Немає подій, що відповідають вашим фільтрам."
+      "show_classes_one": "Показати %{count} заняття",
+      "show_classes_few": "Показати %{count} заняття",
+      "show_classes_many": "Показати %{count} занять",
+      "show_classes_other": "Показати %{count} заняття",
+      "widen_one": "Прибрати %{label} (%{count} заняття)",
+      "widen_few": "Прибрати %{label} (%{count} заняття)",
+      "widen_many": "Прибрати %{label} (%{count} занять)",
+      "widen_other": "Прибрати %{label} (%{count} заняття)",
+      "no_match": "Немає відповідних занять",
+      "more_area_one": "Ще %{count} заняття в цьому районі.",
+      "more_area_few": "Ще %{count} заняття в цьому районі.",
+      "more_area_many": "Ще %{count} занять в цьому районі.",
+      "more_area_other": "Ще %{count} заняття в цьому районі."
+    },
+    "where": {
+      "label": "Де",
+      "near_me": "Поруч зі мною",
+      "scope": "%{near} у радіусі %{distance} і %{online} онлайн"
+    },
+    "when": {
+      "label": "Коли",
+      "count_one": "%{count} варіант",
+      "count_few": "%{count} варіанти",
+      "count_many": "%{count} варіантів",
+      "count_other": "%{count} варіанта"
     },
     "format": {
       "label": "Формат",
       "any": "Будь-який",
       "offline": "Особисто",
-      "online": "Онлайн"
+      "online": "Онлайн",
+      "question": "Онлайн чи особисто"
     },
     "cadence": {
       "label": "Періодичність",
@@ -124,7 +146,7 @@
       "once": "Одноразово"
     },
     "days": {
-      "label": "День тижня"
+      "short_label": "День"
     },
     "time": {
       "label": "Час доби",
@@ -136,7 +158,10 @@
     "language": {
       "label": "Мова",
       "all": "Усі мови",
-      "empty": "Немає доступних мов"
+      "count_one": "%{count} мова",
+      "count_few": "%{count} мови",
+      "count_many": "%{count} мов",
+      "count_other": "%{count} мови"
     },
     "dates": {
       "label": "Дата",
@@ -146,29 +171,22 @@
       "pill_until": "До %{date}",
       "pill_range": "%{start} – %{end}"
     },
-    "region": {
-      "label": "Регіон",
-      "all": "Усі регіони",
-      "search": "Пошук регіонів…",
-      "empty": "Регіони не знайдено"
+    "more": {
+      "label": "Інші фільтри"
     }
   },
   "online": {
-    "title": "Онлайн-заняття"
+    "title": "Онлайн-заняття",
+    "subtitle": "Приєднуйтесь звідусіль"
   },
   "event": {
     "display": {
       "about": "Про це заняття",
       "free_meditation_class": "Безкоштовний курс медитації",
-      "chip_full": "Місць немає",
       "chip_today": "Сьогодні",
-      "chip_ended": "Завершено",
-      "chip_starts": "Початок: %{date}",
       "started_on": "Триває з %{date}",
       "first_session": "Перше заняття: %{date}",
       "next_session": "Наступне заняття: %{date}",
-      "event_ended": "Цей захід завершився",
-      "event_full": "Вільних місць немає",
       "registration_closed": "Реєстрацію закрито",
       "registration_required": "Потрібна реєстрація",
       "registration_external": "Реєстрація на цей захід відбувається на іншому сайті",
@@ -187,13 +205,19 @@
       "type_class_fortnightly": "Заняття раз на два тижні",
       "type_class_monthly": "Щомісячні заняття",
       "type_course": "Курс",
-      "type_oneoff": "Разовий захід",
       "sessions_count_one": "%{count} заняття",
       "sessions_count_few": "%{count} заняття",
       "sessions_count_many": "%{count} занять",
       "sessions_count_other": "%{count} заняття",
       "see_nearby": "Переглянути заходи поруч",
-      "register_now": "Зареєструватися зараз"
+      "register_now": "Зареєструватися зараз",
+      "title_in_place": "%{title} — %{place}",
+      "fact_time": "Час заняття",
+      "fact_place": "Місце",
+      "fact_cost": "Вартість",
+      "fact_cost_free": "Завжди безкоштовно",
+      "share_title": "Поділитися заняттям",
+      "report_details": "Повідомити про неточні дані заняття"
     },
     "actions": {
       "contact": "Зв'язатися",
@@ -222,7 +246,25 @@
     "title": "Календар",
     "view_month": "Місяць",
     "view_week": "Тиждень",
-    "view_list": "Список"
+    "view_list": "Список",
+    "day_count_one": "%{count} заняття",
+    "day_count_few": "%{count} заняття",
+    "day_count_many": "%{count} занять",
+    "day_count_other": "%{count} заняття",
+    "more_one": "+ %{count} заняття",
+    "more_few": "+ %{count} заняття",
+    "more_many": "+ %{count} занять",
+    "more_other": "+ %{count} заняття",
+    "none": "Немає занять",
+    "next_7_days": "Найближчі 7 днів",
+    "none_in_window": "У ці дні занять немає.",
+    "none_match_filters": "У ці дні немає занять, що відповідають вашим фільтрам.",
+    "clear_filters": "Скинути фільтри",
+    "next_class": "Наступне заняття: %{date}",
+    "share_title": "Заняття медитацією, %{dates}",
+    "see_calendar": "Відкрити календар",
+    "see_list": "Відкрити список",
+    "times_note": "Час онлайн-занять — у вашому часовому поясі (%{zone})."
   },
   "registration": {
     "form": {
@@ -254,10 +296,7 @@
   },
   "share": {
     "native": "Поділитися…",
-    "copied": "Скопійовано"
-  },
-  "compact": {
-    "open": "Знайдіть заняття поблизу"
+    "more": "Ще"
   },
   "seo": {
     "root_title": "Безкоштовні заняття з медитації поблизу",

@@ -140,6 +140,12 @@ is the smallest worked example: it composes `relationship` on create only, and
 keeps Payload's own "invalid selection" wording. Pass `filterOptions` from one
 shared constant, so the picker and the validator cannot narrow differently.
 
+**`upload` carries the same trap**, and a field factory declaring
+`filterOptions` owns the composition, so no caller can disarm it from outside:
+`mediaField` (`src/fields/mediaField.ts`), #1314. Either validator returns
+`true` for an unchanged id first — `relationUnchanged`
+(`@/lib/utilities/relationId`) owns that rule and why.
+
 ## `defaultPopulate`
 
 `defaultPopulate` controls what's included **only when a doc is loaded
@@ -650,6 +656,25 @@ Three consequences, each of which has already bitten:
 
 Live preview integrates with the We Meditate Web frontend
 (`WEMEDITATE_WEB_URL` env var).
+
+### A page's address is its ancestors' slugs (#1250)
+
+`parent` nests a page, and `src/collections/Pages/webPath.ts` composes the
+address for all three readers — the `path` field, `publicUrlFields`, and the
+live-preview panel. Read that module before changing any of them. Three facts
+it cannot state from inside itself:
+
+- ⚠ **`nestedDocsPlugin` is registered for Regions only, and `pages` must stay
+  out.** It appends `resaveChildren` unconditionally, which cascades on every
+  publish and reads the per-locale `_status` map as a draft — so a parent's save
+  would publish a descendant's pending translation. Regions carry it because
+  Regions have no drafts.
+- **The path is walked per read, not stored**, so no write touches a
+  descendant. Measured on 500 pages with the path selected: 16 ms for a plain
+  column, 36 ms walked, 87 ms in a tree five levels deep with 400 distinct
+  ancestors.
+- ⚠ **`parent` is an access-control opt-in** — see `docs/rules/access.md` §
+  Document-level manager access.
 
 ### Page blocks (`src/lib/richEditor/blocks/`)
 

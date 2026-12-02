@@ -35,6 +35,7 @@ type Leaf = {
   strict?: boolean
   plural?: boolean
   description?: string
+  default?: string
 }
 type Node = {
   type: 'object'
@@ -88,6 +89,17 @@ function leaf(dotted: string): Leaf {
   return found
 }
 
+/**
+ * Every key whose English the schema declares itself, as its dotted path.
+ *
+ * Unexpanded: a plural key's English is a CLDR family rather than a value, so
+ * `collectLeafLookups` refuses a `default` beside `plural` and none can appear
+ * here.
+ */
+function defaultedKeys(): Set<string> {
+  return new Set(declaredKeys().filter((key) => leaf(key).default !== undefined))
+}
+
 type SeedFile = Record<string, unknown>
 
 function readSeed(locale: string): SeedFile {
@@ -117,9 +129,9 @@ function collapsePlurals(keys: Iterable<string>): Set<string> {
 }
 
 describe('atlas translations schema', () => {
-  // Twelve widget views, plus the two groups no widget view reads: `seo` is the
+  // The widget views, plus the two groups no widget view reads: `seo` is the
   // atlas landing page's `<head>` copy (#739), `emails` is registrant mail.
-  it('has the twelve view tabs, then seo and emails, in order', () => {
+  it('has the view tabs, then seo and emails, in order', () => {
     expect(Object.keys(schema.properties ?? {})).toEqual([
       'common',
       'countries',
@@ -131,7 +143,6 @@ describe('atlas translations schema', () => {
       'registration',
       'submit',
       'share',
-      'compact',
       'seo',
       'emails',
     ])
@@ -182,18 +193,14 @@ describe('atlas translations schema', () => {
   })
 
   it('makes the widget’s own copy budgets blocking', () => {
-    // These seven are `i18n-budgets.test.ts` in sydevs/SahajAtlasWeb: each one
-    // sits in a slot that breaks rather than merely looking untidy. (#706's
-    // acceptance criteria say "six" while its own budget list names seven —
-    // the list is what the widget enforces, so the list is what is pinned.)
+    // These are `i18n-budgets.test.ts` in sydevs/SahajAtlasWeb: each one sits in
+    // a slot that breaks rather than merely looking untidy (#706).
     expect(
       Object.fromEntries(
         (
           [
-            'event.display.chip_full',
             'event.display.chip_today',
-            'event.display.chip_ended',
-            'event.display.event_full',
+            'event.display.class_full',
             'event.display.contact_to_join_full',
             'common.feedback.confirmed_title',
             'common.feedback.denied_title',
@@ -201,10 +208,8 @@ describe('atlas translations schema', () => {
         ).map((key) => [key, [leaf(key).maxLength, leaf(key).strict]]),
       ),
     ).toEqual({
-      'event.display.chip_full': [14, true],
       'event.display.chip_today': [14, true],
-      'event.display.chip_ended': [14, true],
-      'event.display.event_full': [36, true],
+      'event.display.class_full': [36, true],
       'event.display.contact_to_join_full': [40, true],
       'common.feedback.confirmed_title': [40, true],
       'common.feedback.denied_title': [40, true],
@@ -235,6 +240,23 @@ describe('atlas translations schema', () => {
 
 describe('atlas translations seeds', () => {
   const declared = storageKeys()
+
+  /**
+   * Every English value, from both of its homes. A check reading English from
+   * `data.en.json` alone stops seeing a key the moment its copy moves into the
+   * schema — so `back_to_results_near`'s `%{place}` would read as invented in
+   * the first locale a translator filled.
+   *
+   * A plural key is left out of the schema half: `collectLeafLookups` ignores a
+   * `default` beside one, since its English is a CLDR family rather than a value.
+   */
+  const englishValues = (): Map<string, string> =>
+    new Map<string, string>([
+      ...[...defaultedKeys()]
+        .filter((key) => leaf(key).plural !== true)
+        .map((key) => [key, leaf(key).default as string] as [string, string]),
+      ...(seedEntries(readSeed('en')) as Array<[string, string]>),
+    ])
 
   it.each(SEED_LOCALES)('data.%s.json writes only keys the schema declares', (locale) => {
     const undeclared = seedEntries(readSeed(locale))
@@ -267,11 +289,15 @@ describe('atlas translations seeds', () => {
   // `event.title` are seeded too, but from the English defaults the importer
   // merges into blank keys, never from this file. `few` and `many` are exempt:
   // English has no such plural category, and a value there would be invented.
-  it('data.en.json covers every key seeded from this file', () => {
+  // A key declaring its own `default` is exempt for the reason the case below
+  // states.
+  it('data.en.json covers every key the schema declares, bar the ones declaring their own', () => {
     const seeded = new Set(seedEntries(readSeed('en')).map(([key]) => key))
+    const defaulted = defaultedKeys()
     const missing = [...declared].filter(
       (key) =>
         !seeded.has(key) &&
+        !defaulted.has(key) &&
         !key.startsWith('emails.') &&
         !key.startsWith('event.title.') &&
         !/_(few|many)$/.test(key),
@@ -280,10 +306,24 @@ describe('atlas translations seeds', () => {
     expect(seeded.size).toBeGreaterThan(150)
   })
 
+  // One home per key. A `default` in `translationsSchema.json` is what reaches
+  // a database that predates the key, and a second copy here would be free to
+  // disagree with it — in the file the admin and the seed actually write from.
+  // English only: another locale's value for such a key is a real translation.
+  it('leaves a key declaring a schema default out of data.en.json', () => {
+    const seeded = new Set(seedEntries(readSeed('en')).map(([key]) => key))
+    const defaulted = defaultedKeys()
+
+    // The case above exempts exactly this set, so an empty one would make both
+    // pass over nothing.
+    expect(defaulted.size).toBeGreaterThan(0)
+    expect([...defaulted].filter((key) => seeded.has(key))).toEqual([])
+  })
+
   it.each(SEED_LOCALES.filter((l) => l !== 'en'))(
     'data.%s.json invents no placeholder English lacks',
     (locale) => {
-      const english = new Map(seedEntries(readSeed('en')) as Array<[string, string]>)
+      const english = englishValues()
 
       // A plural category English does not use (`few`, `many`) has no English
       // value of its own, so `other` is what it must agree with.
@@ -326,19 +366,15 @@ describe('atlas translations seeds', () => {
   const ENGLISH_VALUES_ALLOWED: Record<Exclude<(typeof SEED_LOCALES)[number], 'en'>, string[]> = {
     // `%{start} – %{end}` is a format string with no word in it, so every
     // locale shares it. `Online` is the same word in seven of these languages.
-    cs: [
-      'event.display.online',
-      'filters.dates.pill_range',
-      'filters.format.online',
-      // `Region` is the Czech word, not the English one.
-      'filters.region.label',
-    ],
+    // `%{title} in %{place}` is a plain pattern that German and Dutch both write
+    // the same way.
+    cs: ['event.display.online', 'filters.dates.pill_range', 'filters.format.online'],
     de: [
       'event.display.online',
+      'event.display.title_in_place',
       'filters.dates.pill_range',
       'filters.format.label',
       'filters.format.online',
-      'filters.region.label',
       'registration.form.okay',
     ],
     es: ['filters.dates.pill_range'],
@@ -349,6 +385,7 @@ describe('atlas translations seeds', () => {
       'event.actions.contact',
       'event.actions.website',
       'event.display.online',
+      'event.display.title_in_place',
       'filters.chrome.title',
       'filters.dates.pill_range',
       'filters.format.online',
@@ -364,7 +401,7 @@ describe('atlas translations seeds', () => {
   it.each(SEED_LOCALES.filter((locale) => locale !== 'en'))(
     'data.%s.json holds no English value outside its allowlist',
     (locale) => {
-      const english = new Map(seedEntries(readSeed('en')) as Array<[string, string]>)
+      const english = englishValues()
       const fold = (value: string): string => value.trim().toLowerCase()
 
       const untranslated = (seedEntries(readSeed(locale)) as Array<[string, string]>)

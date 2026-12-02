@@ -44,6 +44,41 @@ describe('parseAtlasRoute', () => {
     it('leaves a malformed escape alone rather than throwing', () => {
       expect(parseAtlasRoute('/gb/100%')).toEqual({ kind: 'region', slug: '100%' })
     })
+
+    // Once place slugs carry native letters, the same word has two spellings,
+    // and the two sibling parsers both compose to NFC — the widget's `safeDecode`
+    // (sydevs/SahajAtlasWeb `src/lib/shape/path.ts`) and We Meditate's
+    // `canonicalAtlasRoute`. A route arriving in NFD has to name the same region
+    // here, or a host's canonical describes a document its body does not.
+    describe('decomposed (NFD) spellings', () => {
+      const nfc = 'universit\u00e4t-trier'
+      const nfd = 'universita\u0308t-trier'
+
+      it('spells one word two ways, so the cases below cannot go vacuous', () => {
+        expect(nfd).not.toBe(nfc)
+        expect(nfd.normalize('NFC')).toBe(nfc)
+      })
+
+      it.each([
+        ['raw NFC', nfc],
+        ['raw NFD', nfd],
+        ['percent-encoded NFC', 'universit%C3%A4t-trier'],
+        ['percent-encoded NFD', 'universita%CC%88t-trier'],
+      ])('resolves a %s terminal segment to the composed slug', (_label, segment) => {
+        // The stored slug is composed (`src/fields/slugify.ts`), so only the
+        // composed spelling can match it.
+        expect(parseAtlasRoute(`/de/trier/${segment}`)).toEqual({ kind: 'region', slug: nfc })
+      })
+
+      it('composes a segment whose escape is malformed, so one word has one answer', () => {
+        // The decode throws here, so the `catch` is what composes. Left raw, a
+        // malformed escape would answer one way in NFD and another in NFC.
+        expect(parseAtlasRoute(`/de/100%-${nfd}`)).toEqual({
+          kind: 'region',
+          slug: `100%-${nfc}`,
+        })
+      })
+    })
   })
 
   describe('event routes', () => {

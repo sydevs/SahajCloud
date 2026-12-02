@@ -3,8 +3,8 @@
     "global": "sy-atlas-translations",
     "locale": "en",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/en/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1023 (13 tabs, 43 leaf groups, grouped by widget view)",
-    "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
+    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
+    "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed. A key whose English is declared as a schema default is omitted too: translationsSchema.json is its one home, and the importer merges it in.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
   "common": {
@@ -31,11 +31,7 @@
       "not_found_region": "We couldn't find that place.",
       "config": "This Atlas isn't set up correctly on this page.",
       "unavailable": "This program can’t be joined right now.",
-      "share_unavailable": "There is no link to share for this meditation yet.",
-      "captcha_blocked": "The map can't load here right now, because its security check didn't respond. Try again later.",
-      "no_events": "No events found.",
       "back_to_region": "See events in %{region}",
-      "near_city": "See events near %{city}",
       "browse_countries": "Browse all countries",
       "search_label": "Or search for a place"
     },
@@ -80,12 +76,11 @@
   "search": {
     "chrome": {
       "title": "Search",
-      "placeholder": "Search for events near…"
+      "placeholder": "Enter your city or postcode"
     },
     "results": {
       "more": "Show more",
-      "farther": "Show distant events",
-      "no_nearby": "No events within %{km} km."
+      "farther": "Show distant events"
     },
     "sort": {
       "label": "Sort",
@@ -96,19 +91,21 @@
     "country_site": {
       "title": "No classes listed in %{country} yet.",
       "cta": "Visit the %{country} website"
-    },
-    "nearby_prompt": {
-      "title": "Looking for classes near %{city}?"
     }
   },
   "filters": {
     "chrome": {
       "title": "Filters",
       "apply": "Apply",
-      "clear": "Clear all",
+      "clear": "Clear filters",
       "clear_one": "Clear",
       "any_time": "Any time",
-      "no_results": "No events match your filters."
+      "show_classes_one": "Show %{count} class",
+      "show_classes_other": "Show %{count} classes",
+      "widen_one": "Remove %{label} (%{count} class)",
+      "widen_other": "Remove %{label} (%{count} classes)",
+      "more_area_one": "%{count} more class in this area.",
+      "more_area_other": "%{count} more classes in this area."
     },
     "format": {
       "label": "Format",
@@ -124,9 +121,7 @@
       "monthly": "Monthly",
       "once": "One-time"
     },
-    "days": {
-      "label": "Day of week"
-    },
+    "days": {},
     "time": {
       "label": "Time of day",
       "morning": "Morning",
@@ -137,7 +132,8 @@
     "language": {
       "label": "Language",
       "all": "All languages",
-      "empty": "No languages available"
+      "count_one": "%{count} language",
+      "count_other": "%{count} languages"
     },
     "dates": {
       "label": "Date",
@@ -147,11 +143,9 @@
       "pill_until": "Until %{date}",
       "pill_range": "%{start} – %{end}"
     },
-    "region": {
-      "label": "Region",
-      "all": "All regions",
-      "search": "Search regions…",
-      "empty": "No regions found"
+    "when": {
+      "count_one": "%{count} timing",
+      "count_other": "%{count} timings"
     }
   },
   "online": {
@@ -163,15 +157,10 @@
       "free_meditation_class": "Free Meditation Class",
       "unverified_title": "Unverified listing",
       "unverified_note": "This listing has not been verified by a local coordinator yet.",
-      "chip_full": "Full",
       "chip_today": "Today",
-      "chip_ended": "Ended",
-      "chip_starts": "Starts %{date}",
       "started_on": "Started %{date}",
       "first_session": "First session: %{date}",
       "next_session": "Next session: %{date}",
-      "event_ended": "This event has ended",
-      "event_full": "This event is full",
       "registration_closed": "Registration closed",
       "registration_required": "Registration required",
       "registration_external": "Registration for this event happens on another website",
@@ -192,7 +181,6 @@
       "type_class_fortnightly": "Fortnightly class",
       "type_class_monthly": "Monthly class",
       "type_course": "Course",
-      "type_oneoff": "One-off event",
       "sessions_count_one": "%{count} session",
       "sessions_count_other": "%{count} sessions",
       "see_nearby": "See nearby events",
@@ -226,11 +214,15 @@
     "view_month": "Month",
     "view_week": "Week",
     "view_list": "List",
-    "times_note": "Times are local to each class. Online classes show your time (%{zone})."
+    "times_note": "Online class times are in your time zone (%{zone}).",
+    "day_count_one": "%{count} class",
+    "day_count_other": "%{count} classes",
+    "more_one": "+ %{count} class",
+    "more_other": "+ %{count} classes"
   },
   "registration": {
     "form": {
-      "title": "Register for Meditation",
+      "title": "Register for this class",
       "name": "Your name",
       "email": "Your email",
       "starting_date": "Starting date",
@@ -340,12 +332,7 @@
     }
   },
   "share": {
-    "title": "Share Meditation",
-    "native": "Share…",
-    "copied": "Copied"
-  },
-  "compact": {
-    "open": "Find a class near you"
+    "native": "Share…"
   },
   "seo": {
     "root_title": "Free Meditation Classes Near You",
