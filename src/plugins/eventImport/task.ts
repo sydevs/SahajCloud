@@ -1,21 +1,14 @@
 /**
- * The job that turns an import's rows into draft classes, one at a time, as
- * the uploader.
- *
- * Each class is created in its own transaction (no `req` is passed), so a row
- * Payload refuses costs that row alone, and every create sees the rows before
- * it — the duplicate rule catches a twin within the file as well as one
- * already listed.
+ * The job that turns an import's rows into draft classes (`rows.ts`), then
+ * writes the outcome onto the import.
  *
  * ⚠ **Only a miss or a refusal is about a row.** The geocoder being down, or
  * the target gone, fails the whole import with that sentence, keeping whatever
  * was already created so it can still be published or cleaned up.
  */
 
-import type { ImportRow, ImportRun, SkippedRow } from './run'
+import type { ImportRun } from './run'
 import type { PayloadRequest, TaskConfig } from 'payload'
-
-import { APIError, ValidationError } from 'payload'
 
 import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
@@ -25,10 +18,8 @@ import { hydrateLocalizedRoles } from '@/plugins/access'
 
 import { IMPORT_TASK } from './constants'
 import { failImport, finishImport } from './finish'
-import { prepareRows } from './prepare'
-import { cityIndex, loadTarget } from './regions'
-import { importWriteContext } from './run'
-import { reasonsOf } from './validate'
+import { cityIndex, loadTarget, stateIndex } from './regions'
+import { importRows } from './rows'
 
 export const importEventsTask: TaskConfig<'importEvents'> = {
   slug: IMPORT_TASK,
@@ -53,9 +44,7 @@ export const importEventsTask: TaskConfig<'importEvents'> = {
     try {
       const started = await startRun(req, batch)
       run = started.run
-      for (const { row, data } of await prepareRows(req, run, started.rows)) {
-        await createRow(req, run, row, data)
-      }
+      await importRows(req, run, started.rows)
       await finishImport(req, run)
     } catch (error) {
       await failImport(req, importId, error, run)
@@ -102,52 +91,8 @@ async function startRun(req: PayloadRequest, batch: Import) {
     created: [],
     skipped: [],
     cities: await cityIndex(req, target.id),
-    claimed: new Map(),
+    states: await stateIndex(req, target),
+    createdRegions: [],
   }
   return { run, rows: batch.rows ?? [] }
-}
-
-async function createRow(
-  req: PayloadRequest,
-  run: ImportRun,
-  row: ImportRow,
-  data: Record<string, unknown>,
-): Promise<void> {
-  try {
-    const doc = await req.payload.create({
-      collection: 'events',
-      data: data as never,
-      draft: true,
-      depth: 0,
-      user: run.uploader,
-      overrideAccess: false,
-      locale: run.locale as never,
-      context: importWriteContext(),
-    })
-    run.created.push({ ...row, eventId: doc.id })
-  } catch (error) {
-    run.skipped.push({ ...row, ...refusalOf(run, error) })
-  }
-}
-
-/** Why Payload refused a row, in the volunteer's words where Payload's are not. */
-function refusalOf(run: ImportRun, error: unknown): Omit<SkippedRow, keyof ImportRow> {
-  if (error instanceof ValidationError) return { reasons: reasonsOf(error.data.errors) }
-  if (error instanceof APIError && error.status === 403) {
-    return {
-      reasons: [
-        "you are not allowed to add classes in this row's city — ask an admin, or remove the row",
-      ],
-    }
-  }
-  const twin = (error as APIError<{ code?: string; eventId?: number }>).data
-  if (twin?.code === 'duplicate_class' && twin.eventId !== undefined) {
-    const earlier = run.created.find(({ eventId }) => eventId === twin.eventId)
-    return {
-      reasons: [(error as Error).message],
-      duplicateOf: earlier ? { row: earlier.row } : { eventId: twin.eventId },
-    }
-  }
-  if (error instanceof Error) return { reasons: [error.message] }
-  return { reasons: [String(error)] }
 }

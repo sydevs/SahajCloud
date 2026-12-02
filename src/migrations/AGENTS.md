@@ -324,6 +324,12 @@ keep the file's timestamp so the snapshot stays newest.
 `timeout 300 pnpm db:migrations:create <probe> --skip-empty < /dev/null`
 must write no files.
 
+⚠ **One heal is enough, however many times the branch merges `main` after it.**
+`migrate:create` reads the newest snapshot alone, so an earlier heal's own
+snapshot is never diffed against again. Delete it and keep the newest rather
+than stacking one heal per merge — each carries a full snapshot, and three of
+them put about 59,000 lines in one review (#1261).
+
 ⚠ **CI cannot catch a duplicate-DDL migration.** `push: !isProduction` in
 `src/payload.config.ts` means dev and the test lanes sync the schema with
 Drizzle push and never replay this chain. Only a Railway boot runs
