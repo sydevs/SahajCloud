@@ -140,21 +140,20 @@ function blankSlugHooks(options: {
  *
  * `slugify` composes what it generates, but Payload runs it only on create and
  * on a regenerate — an update posting a slug directly stores the bytes as
- * typed, and the checkbox is off by default on `regions`. Each of these slugs
- * is a lookup key, Postgres compares text bytewise, and NFC is the first step
- * of the slug recipe every repo shares (#1269). So one decomposed spelling in a
- * column makes a row unreachable by the spelling every reader sends.
- * `regions.slug` is the sharpest case: it answers every atlas route, every
- * reader of a route composes it (`src/endpoints/atlas/seo/atlasRoute.ts`), and
- * the sitemap goes on advertising a row nothing reaches.
+ * typed, and the checkbox is off by default on `regions`. NFC is the first step
+ * of the slug recipe every repo shares (#1269), so a typed slug gets the one
+ * spelling a generated one would. Postgres compares text bytewise, and
+ * `regions.slug` is where a second spelling breaks a reader: it answers every
+ * atlas route, every reader of a route composes it
+ * (`src/endpoints/atlas/seo/atlasRoute.ts`), and the sitemap goes on
+ * advertising a row no spelling reaches.
  *
- * The stored slugs are composed in all five, so posting one back unchanged — as
- * every admin save of an unrelated field does — stores the same bytes and moves
- * no URL. `regions` got there through the backfill
- * `20261201_180000_compose_region_slugs_nfc`. The other four held no decomposed
- * slug in production when checked on 2026-12-02 (#1330), so they needed none.
- * A slug written underneath this hook, by raw SQL, is composed on its row's
- * next save.
+ * An admin save posts the stored slug back, so a stored slug that is not
+ * composed is respelled, and its URL moves, on its row's next save. `regions`
+ * was backfilled (`20261201_180000_compose_region_slugs_nfc`). The other four
+ * held no decomposed slug in production on 2026-12-02 (#1330), so they needed
+ * none. That is a reading, not a guarantee: a slug written underneath this
+ * hook, by raw SQL or a restore, still moves.
  *
  * ⚠ **At `beforeValidate`, so the uniqueness `validate` below reads the
  * spelling that gets stored.** That validate runs in the later `beforeChange`
