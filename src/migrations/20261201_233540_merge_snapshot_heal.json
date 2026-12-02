@@ -14533,6 +14533,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "created_regions": {
+          "name": "created_regions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "rows": {
           "name": "rows",
           "type": "jsonb",
@@ -23068,8 +23074,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "event_auto_title": {
-          "name": "event_auto_title",
+        "event_title": {
+          "name": "event_title",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23578,8 +23584,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "version_event_auto_title": {
-          "name": "version_event_auto_title",
+        "version_event_title": {
+          "name": "version_event_title",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -29586,6 +29592,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "10d1ec59-654b-4dc1-9830-14ad35c90346",
-  "prevId": "65ce5b64-a63f-4472-9ac4-bfe84cc69a61"
+  "id": "a62f5624-9561-4393-a020-4375eea6c705",
+  "prevId": "00000000-0000-0000-0000-000000000000"
 }
