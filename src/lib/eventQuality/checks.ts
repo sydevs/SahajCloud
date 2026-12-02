@@ -75,12 +75,9 @@ const REDUNDANCY_DETAIL_TEMPLATES = {
 } as const
 
 /**
- * One translator for both redundancy sentences, built once.
- *
- * `createTranslator` builds an i18next instance per call — about 86 µs — and
- * the panel renders these sentences for every event in a listing, so a
- * per-sentence translator costs that twice per row (#1331). Hoisting is safe
- * because both templates are module constants and neither carries a locale.
+ * `createTranslator` builds an i18next instance per call, and these sentences
+ * render for every event in a listing (#1331). One instance serves both:
+ * neither template carries a locale.
  */
 const translateRedundancy = createTranslator(REDUNDANCY_DETAIL_TEMPLATES)
 
