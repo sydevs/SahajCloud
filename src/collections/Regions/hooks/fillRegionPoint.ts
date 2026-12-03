@@ -10,9 +10,9 @@ import { capture } from '@/plugins/sentry/capture'
  * so the atlas can place an online class at its city. A manual region keeps
  * what was typed — those columns are its only source of geometry.
  *
- * Looks up when the `mapboxId` is a real id and the write creates the region,
- * changes its id, or finds either coordinate empty. Anything else is a write
- * that needs no point, and costs no request.
+ * Looks up when the `mapboxId` is a real id and the write sets or changes it,
+ * or finds either coordinate empty. Anything else is a write that needs no
+ * point, and costs no request.
  *
  * ⚠ **A failed lookup never blocks the save.** A vendor outage or a missing
  * token must not stop a manager creating a region, so the coordinates stay as
@@ -26,7 +26,6 @@ import { capture } from '@/plugins/sentry/capture'
  */
 export const fillRegionPoint: CollectionBeforeChangeHook<Region> = async ({
   data,
-  operation,
   originalDoc,
   req,
 }) => {
@@ -37,7 +36,7 @@ export const fillRegionPoint: CollectionBeforeChangeHook<Region> = async ({
   const latitude = data.latitude === undefined ? originalDoc?.latitude : data.latitude
   const longitude = data.longitude === undefined ? originalDoc?.longitude : data.longitude
   const missing = latitude == null || longitude == null
-  if (operation !== 'create' && !idChanged && !missing) return data
+  if (!idChanged && !missing) return data
 
   const outcome = await lookupMapboxPoint(mapboxId)
   if (outcome.status === 'found') {
@@ -47,7 +46,7 @@ export const fillRegionPoint: CollectionBeforeChangeHook<Region> = async ({
   capture({
     message: `Region point lookup failed (${outcome.status}); the region was saved without one`,
     level: 'warning',
-    extra: { ...outcome, mapboxId, regionId: originalDoc?.id, operation },
+    extra: { ...outcome, mapboxId, regionId: originalDoc?.id },
     logger: req.payload.logger,
   })
   return data
