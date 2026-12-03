@@ -246,6 +246,19 @@ async function maySetManagerOn(
 }
 
 /**
+ * Whether this request's user may name managers anywhere at all: an admin, or a
+ * region manager who owns a region. `POST /api/managers/invite-by-email` asks
+ * it before finding or creating an account for the manager pickers.
+ *
+ * ⚠ **It is the gate on creating an account, never on assigning one.** An
+ * account with no listing holds no role and is sent no invitation, so where it
+ * may be named is still the two field locks' answer, on the Save that names it.
+ */
+export function mayAssignManagers(req: PayloadRequest): Promise<boolean> {
+  return maySetManagerOn(req, null)
+}
+
+/**
  * Whether this request's user may see the contact details of the managers a
  * region or an event names: an admin, the event's own manager, or an active
  * manager whose owned subtree holds the region — so never a sub-region's
