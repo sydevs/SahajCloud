@@ -60,9 +60,9 @@ export const helpRequest: Endpoint = {
     const parsed = await parseBody(req, bodySchema)
     if (!parsed.ok) return parsed.response
     const { message, pageUrl, locale } = parsed.data
-    const senderName = user.name.trim()
 
     try {
+      const senderName = user.name.trim()
       await sendUserMessage({
         payload: req.payload,
         clientName: HELP_REQUEST_SOURCE,

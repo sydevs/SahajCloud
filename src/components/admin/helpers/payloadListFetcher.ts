@@ -69,13 +69,12 @@ export interface PostResult {
  * success body is each endpoint's own shape and a refusal is
  * {@link refusalMessage}'s.
  */
-export async function postJson(url: string, body?: unknown): Promise<PostResult> {
+export async function postJson(url: string, body: unknown): Promise<PostResult> {
   const response = await fetch(url, {
     method: 'POST',
     credentials: 'include',
-    ...(body === undefined
-      ? {}
-      : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
   }).catch(() => null)
 
   if (!response) return { ok: false, status: 0, body: null }

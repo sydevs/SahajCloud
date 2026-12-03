@@ -101,17 +101,6 @@ describe('postJson', () => {
     })
   })
 
-  it('sends no body or headers where the caller passes none', async () => {
-    const stub = answering(json({ ok: true }))
-
-    await postJson('/api/users/7/block')
-
-    expect(stub).toHaveBeenCalledWith('/api/users/7/block', {
-      method: 'POST',
-      credentials: 'include',
-    })
-  })
-
   it('hands back the parsed body of a success', async () => {
     answering(json({ markedSpam: 3 }))
 
