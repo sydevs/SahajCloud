@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { payloadListFetcher } from '@/components/admin/helpers/payloadListFetcher'
+import { payloadListFetcher, postJson } from '@/components/admin/helpers/payloadListFetcher'
 
 type Doc = { id: number }
 
@@ -79,5 +79,71 @@ describe('payloadListFetcher', () => {
     answering(new Response('not json', { status: 200 }))
 
     await expect(payloadListFetcher<Doc>('/api/images')).rejects.toThrow('no list')
+  })
+})
+
+/**
+ * The one admin write, which three controls shared by copy. Each case reads the
+ * answer the same way a caller does, because what differed between the copies —
+ * whether a network failure was told from a refusal — is only visible there.
+ */
+describe('postJson', () => {
+  it('sends the admin cookie, the JSON headers and the body', async () => {
+    const stub = answering(json({ ok: true }))
+
+    await postJson('/api/managers/help-request', { message: 'Help.' })
+
+    expect(stub).toHaveBeenCalledWith('/api/managers/help-request', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"message":"Help."}',
+    })
+  })
+
+  it('hands back the parsed body of a success', async () => {
+    answering(json({ markedSpam: 3 }))
+
+    expect(await postJson('/api/users/7/block', {})).toEqual({
+      ok: true,
+      status: 200,
+      body: { markedSpam: 3 },
+    })
+  })
+
+  it('hands back a refusal with its body, for refusalMessage to read', async () => {
+    answering(json({ errors: [{ message: 'Write a message first.' }] }, 400))
+
+    expect(await postJson('/api/managers/help-request', {})).toEqual({
+      ok: false,
+      status: 400,
+      body: { errors: [{ message: 'Write a message first.' }] },
+    })
+  })
+
+  it('leaves a refusal whose body is not JSON with no body, not a throw', async () => {
+    answering(new Response('<html>502 Bad Gateway</html>', { status: 502 }))
+
+    expect(await postJson('/api/managers/help-request', {})).toEqual({
+      ok: false,
+      status: 502,
+      body: null,
+    })
+  })
+
+  /** `status: 0` is what lets a caller say "we could not reach the server". */
+  it('answers status 0 when the request never reached the server', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Failed to fetch')
+      }),
+    )
+
+    expect(await postJson('/api/managers/help-request', {})).toEqual({
+      ok: false,
+      status: 0,
+      body: null,
+    })
   })
 })
