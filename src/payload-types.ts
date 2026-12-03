@@ -1556,7 +1556,7 @@ export interface Region {
    */
   parent?: (number | null) | Region;
   /**
-   * Managers responsible for this region.
+   * Managers responsible for this region. Type an email address to invite someone who has no account yet.
    */
   managers?: (number | Manager)[] | null;
   /**
@@ -1952,7 +1952,7 @@ export interface Event {
     questions?: boolean | null;
   };
   /**
-   * Manager responsible for verifying this event. Assigning one to an unverified or denied event adopts it: that verifies the listing and publishes it.
+   * Manager responsible for verifying this event. Type an email address to invite someone who has no account yet. Assigning a manager to an unverified or denied event adopts it: that verifies the listing and publishes it.
    */
   manager?: (number | null) | Manager;
   verificationStage:

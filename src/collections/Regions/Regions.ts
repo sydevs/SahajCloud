@@ -225,7 +225,8 @@ export const Regions: CollectionConfig = {
               hasMany: true,
               access: { update: regionManagersFieldAccess },
               admin: {
-                description: 'Managers responsible for this region.',
+                description:
+                  'Managers responsible for this region. Type an email address to invite someone who has no account yet.',
                 // The description, then the contacts table (#908). ⚠ The empty
                 // `afterInput` makes Payload re-render it after a save.
                 components: {

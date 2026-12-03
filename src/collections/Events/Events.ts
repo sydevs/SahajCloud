@@ -651,7 +651,7 @@ export const Events: CollectionConfig = {
               access: { update: eventManagerFieldAccess },
               admin: {
                 description:
-                  'Manager responsible for verifying this event. Assigning one to an unverified or denied event adopts it: that verifies the listing and publishes it.',
+                  'Manager responsible for verifying this event. Type an email address to invite someone who has no account yet. Assigning a manager to an unverified or denied event adopts it: that verifies the listing and publishes it.',
                 // The description, then the contacts table (#908). ⚠ The empty
                 // `afterInput` makes Payload re-render it after a save.
                 components: {
