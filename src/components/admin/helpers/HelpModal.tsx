@@ -13,12 +13,10 @@ import {
 import { drawerZBase, useDrawerDepth } from '@payloadcms/ui/elements/Drawer'
 import React, { useState } from 'react'
 
-import { CONTACT_EMAIL } from '@/lib/contact'
+import { CONTACT_EMAIL, HELP_MESSAGE_MAX } from '@/lib/contact'
 
 import styles from './HelpModal.module.css'
 import { refusalMessage } from './payloadListFetcher'
-
-const SEND_FAILED = 'Your message could not be sent.'
 
 /**
  * The "Need help?" form: a message box whose Send emails the support inbox,
@@ -53,6 +51,12 @@ export function HelpModal({ slug }: { slug: string }): React.ReactElement {
 type SendState = { kind: 'editing'; error?: string } | { kind: 'sending' } | { kind: 'sent' }
 
 /**
+ * How near the limit the count appears. An ordinary message never sees it, and
+ * one long enough to be refused is told before Send rather than after it.
+ */
+const COUNT_FROM = 500
+
+/**
  * Mounted only while the modal is open, so each opening starts from the form
  * — however the last one closed, Escape included.
  */
@@ -81,7 +85,7 @@ function HelpForm({
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, path: window.location.href, locale }),
+      body: JSON.stringify({ message, pageUrl: window.location.href, locale }),
     }).catch(() => null)
 
     if (response?.ok) {
@@ -90,10 +94,14 @@ function HelpForm({
       return
     }
     const body: unknown = await response?.json().catch(() => null)
-    setState({ kind: 'editing', error: refusalMessage(body) ?? SEND_FAILED })
+    setState({
+      kind: 'editing',
+      error: refusalMessage(body) ?? 'Your message could not be sent.',
+    })
   }
 
   const sending = state.kind === 'sending'
+  const remaining = HELP_MESSAGE_MAX - message.length
 
   return (
     <div className="confirmation-modal__wrapper">
@@ -112,6 +120,13 @@ function HelpForm({
               rows={6}
               value={message}
               readOnly={sending}
+              description={
+                remaining > COUNT_FROM
+                  ? undefined
+                  : remaining < 0
+                    ? `${-remaining} characters too many.`
+                    : `${remaining} characters left.`
+              }
               onChange={(event) => setMessage(event.target.value)}
             />
             {state.kind === 'editing' && state.error ? (
@@ -131,7 +146,11 @@ function HelpForm({
           Close
         </Button>
         {state.kind === 'sent' ? null : (
-          <Button disabled={sending || !message.trim()} onClick={send} size="large">
+          <Button
+            disabled={sending || !message.trim() || remaining < 0}
+            onClick={send}
+            size="large"
+          >
             {sending ? 'Sending…' : 'Send'}
           </Button>
         )}

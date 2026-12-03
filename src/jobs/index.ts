@@ -8,7 +8,6 @@ import { RecoverLostJobs } from './RecoverLostJobs/RecoverLostJobs'
 import { SendPostEventFollowUps } from './RegistrationNotifications/SendPostEventFollowUps'
 import { SendSessionReminders } from './RegistrationNotifications/SendSessionReminders'
 import { ScreenSubmissions } from './ScreenSubmissions/ScreenSubmissions'
-import { SendHelpRequest } from './SendHelpRequest/SendHelpRequest'
 import { SyncLectureMetadata } from './SyncLectureMetadata/SyncLectureMetadata'
 import { TranscribeRecording } from './TranscribeRecording/TranscribeRecording'
 import { VerifyEmbeds } from './VerifyEmbeds/VerifyEmbeds'
@@ -22,7 +21,6 @@ export const tasks = [
   ExpireEvents,
   RecoverLostJobs,
   ScreenSubmissions,
-  SendHelpRequest,
   SendPostEventFollowUps,
   SendDigests,
   SendSessionReminders,

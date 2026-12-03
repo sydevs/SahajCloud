@@ -999,7 +999,6 @@ export interface Config {
       expireEvents: TaskExpireEvents;
       recoverLostJobs: TaskRecoverLostJobs;
       screenSubmission: TaskScreenSubmission;
-      sendHelpRequest: TaskSendHelpRequest;
       sendPostEventFollowUps: TaskSendPostEventFollowUps;
       sendDigests: TaskSendDigests;
       sendSessionReminders: TaskSendSessionReminders;
@@ -3325,7 +3324,6 @@ export interface PayloadJob {
           | 'expireEvents'
           | 'recoverLostJobs'
           | 'screenSubmission'
-          | 'sendHelpRequest'
           | 'sendPostEventFollowUps'
           | 'sendDigests'
           | 'sendSessionReminders'
@@ -3378,7 +3376,6 @@ export interface PayloadJob {
         | 'expireEvents'
         | 'recoverLostJobs'
         | 'screenSubmission'
-        | 'sendHelpRequest'
         | 'sendPostEventFollowUps'
         | 'sendDigests'
         | 'sendSessionReminders'
@@ -10843,22 +10840,6 @@ export interface TaskScreenSubmission {
     verdict: string;
     status: string;
   };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskSendHelpRequest".
- */
-export interface TaskSendHelpRequest {
-  input: {
-    senderName?: string | null;
-    senderEmail: string;
-    message: string;
-    path?: string | null;
-    locale?: string | null;
-    userAgent?: string | null;
-    receivedAt: string;
-  };
-  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
