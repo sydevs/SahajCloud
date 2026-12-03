@@ -41,22 +41,34 @@ const ATTEMPT_TIMEOUT_MS = 8_000
 const BASE_BACKOFF_MS = 500
 
 /**
- * What one `/forward` lookup came to, after its retries.
+ * Every way a lookup here comes back with no place, shared by each outcome
+ * type below so they cannot drift apart.
  *
- * ⚠ **"Mapbox answered" and "we could not ask" are a different fact about the
- * world, and only the caller knows whether that matters.** "No such place" is
- * final; "we could not ask" is not, and a caller that writes a permanent
- * refusal on the second one turns one outage into rows nobody can re-place.
- * `refused` sits with the first: a 4xx other than 429 is Mapbox rejecting this
- * query, and the same query is rejected however often it is retried — so a
- * caller that waits on it waits forever. `unauthorized` is neither: it is the
- * token, and says nothing about any row.
+ * ⚠ **Only `missed` and `refused` are about the query, and the caller must not
+ * collapse the rest into them.** A miss is a fact about the query — it names a
+ * place, or an id, Mapbox does not answer with — and a refusal is Mapbox
+ * rejecting the query itself (`httpStatus` says how), which asking again cannot
+ * change; both are final. `unavailable` is a fact about us — the retries ran
+ * out — and `unconfigured` about this deployment: no token (`httpStatus` null),
+ * or one Mapbox rejects (401/403). A caller that writes a row error on either
+ * turns a few minutes of trouble, or one missing variable, into rows a
+ * volunteer can only fix by re-uploading the file.
+ */
+export type LookupFailure =
+  | { status: 'missed' }
+  /** `message` is Mapbox's own reason, e.g. `Query too long - 21/20 tokens`. */
+  | { status: 'refused'; httpStatus: number; message: null | string }
+  | { status: 'unavailable' }
+  | { status: 'unconfigured'; httpStatus: number | null }
+
+/**
+ * What one `/forward` lookup came to, after its retries: the first feature, or
+ * a failure every caller passes straight on. `missed` is not among them — it
+ * is the caller reading an answer, never the request.
  */
 type ForwardAnswer =
-  | { kind: 'answered'; feature: MapboxFeature | null }
-  | { kind: 'refused'; httpStatus: number; message: null | string }
-  | { kind: 'unauthorized'; httpStatus: number }
-  | { kind: 'unavailable' }
+  | { status: 'answered'; feature: MapboxFeature | null }
+  | Exclude<LookupFailure, { status: 'missed' }>
 
 /** The one rejection `fetchForwardFeature` retries: Mapbox may answer differently. */
 class ForwardUnavailable extends Error {}
@@ -78,7 +90,7 @@ async function fetchForwardFeature(url: string): Promise<ForwardAnswer> {
       },
     )
   } catch {
-    return { kind: 'unavailable' }
+    return { status: 'unavailable' }
   }
 }
 
@@ -93,13 +105,13 @@ async function attemptForward(url: string): Promise<ForwardAnswer | null> {
     return null
   }
   if (res.status === 401 || res.status === 403) {
-    return { kind: 'unauthorized', httpStatus: res.status }
+    return { status: 'unconfigured', httpStatus: res.status }
   }
   if (res.status === 408 || res.status === 429 || res.status >= 500) return null
   if (!res.ok) {
     const body: unknown = await res.json().catch(() => null)
     const message = isRecord(body) && typeof body.message === 'string' ? body.message : null
-    return { kind: 'refused', httpStatus: res.status, message }
+    return { status: 'refused', httpStatus: res.status, message }
   }
 
   // ⚠ A body that did not arrive whole is not an empty result. The timeout
@@ -108,7 +120,7 @@ async function attemptForward(url: string): Promise<ForwardAnswer | null> {
   // Mapbox never got to answer.
   const data: unknown = await res.json().catch(() => null)
   if (!isRecord(data) || !Array.isArray(data.features)) return null
-  return { kind: 'answered', feature: (data.features[0] as MapboxFeature | undefined) ?? null }
+  return { status: 'answered', feature: (data.features[0] as MapboxFeature | undefined) ?? null }
 }
 
 function accessToken(): string | null {
@@ -220,24 +232,8 @@ function lookupUrl(args: GeocodeLocationArgs, token: string): string {
   return `${GEOCODE_URL}?${params.toString()}`
 }
 
-/**
- * ⚠ **Only `missed` and `refused` are about the row, and the caller must not
- * collapse the rest into them.** A miss is a fact about the query — the row
- * names a place Mapbox does not hold — and a refusal is Mapbox rejecting the
- * query itself (`httpStatus` says how), which asking again cannot change; both
- * are final. `unavailable` is a fact about us — the retries ran out — and
- * `unconfigured` about this deployment: no token (`httpStatus` null), or one
- * Mapbox rejects (401/403). A caller that writes a row error on either turns a
- * few minutes of trouble, or one missing variable, into rows a volunteer can
- * only fix by re-uploading the file.
- */
-export type GeocodeOutcome =
-  | { status: 'found'; location: GeocodedLocation }
-  | { status: 'missed' }
-  /** `message` is Mapbox's own reason, e.g. `Query too long - 21/20 tokens`. */
-  | { status: 'refused'; httpStatus: number; message: null | string }
-  | { status: 'unavailable' }
-  | { status: 'unconfigured'; httpStatus: number | null }
+/** One geocode lookup's answer: the place it found, or why it found none. */
+export type GeocodeOutcome = { status: 'found'; location: GeocodedLocation } | LookupFailure
 
 /** Forward-geocode one query to a point and its context. */
 export async function geocodeLocation(args: GeocodeLocationArgs): Promise<GeocodeOutcome> {
@@ -251,12 +247,7 @@ export async function geocodeLocation(args: GeocodeLocationArgs): Promise<Geocod
   if (!asked.some((value) => value?.trim())) return { status: 'missed' }
 
   const answer = await fetchForwardFeature(lookupUrl(args, token))
-  if (answer.kind === 'unavailable') return { status: 'unavailable' }
-  if (answer.kind === 'unauthorized')
-    return { status: 'unconfigured', httpStatus: answer.httpStatus }
-  if (answer.kind === 'refused') {
-    return { status: 'refused', httpStatus: answer.httpStatus, message: answer.message }
-  }
+  if (answer.status !== 'answered') return answer
 
   const coordinates = answer.feature?.geometry?.coordinates
   // A feature without a point is a miss rather than an answer: the zone and
@@ -322,24 +313,8 @@ export function addressFeatureMapboxId(location: GeocodedLocation): string | nul
   return location.matchCode && isDoubtfulAddress(location.matchCode) ? null : location.mapboxId
 }
 
-/** One stored Mapbox id's own point. */
-export interface MapboxPoint {
-  latitude: number
-  longitude: number
-}
-
-/**
- * What asking Mapbox for one id's point came to. The statuses mean what
- * `GeocodeOutcome`'s do: `missed` is final for this id, `refused` is Mapbox
- * rejecting the query, and `unavailable` / `unconfigured` are about us, so a
- * caller that cannot place the id now may try again later.
- */
-export type PointOutcome =
-  | ({ status: 'found' } & MapboxPoint)
-  | { status: 'missed' }
-  | { status: 'refused'; httpStatus: number; message: null | string }
-  | { status: 'unavailable' }
-  | { status: 'unconfigured'; httpStatus: number | null }
+/** One stored Mapbox id's own point, or why it has none. */
+export type PointOutcome = { status: 'found'; latitude: number; longitude: number } | LookupFailure
 
 /**
  * The point of the place a stored Geocoding v6 `mapbox_id` names — a region's
@@ -360,12 +335,7 @@ export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome>
   const params = baseParams(null, null, token)
   params.set('q', mapboxId)
   const answer = await fetchForwardFeature(`${GEOCODE_URL}?${params.toString()}`)
-  if (answer.kind === 'unavailable') return { status: 'unavailable' }
-  if (answer.kind === 'unauthorized')
-    return { status: 'unconfigured', httpStatus: answer.httpStatus }
-  if (answer.kind === 'refused') {
-    return { status: 'refused', httpStatus: answer.httpStatus, message: answer.message }
-  }
+  if (answer.status !== 'answered') return answer
 
   const feature = answer.feature
   const coordinates = feature?.geometry?.coordinates
