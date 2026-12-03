@@ -6,7 +6,6 @@ import {
   Modal,
   TextareaInput,
   useAuth,
-  useConfig,
   useLocale,
   useModal,
 } from '@payloadcms/ui'
@@ -16,7 +15,7 @@ import React, { useState } from 'react'
 import { CONTACT_EMAIL, HELP_MESSAGE_MAX } from '@/lib/contact'
 
 import styles from './HelpModal.module.css'
-import { refusalMessage } from './payloadListFetcher'
+import { postJson, refusalMessage } from './payloadListFetcher'
 
 /**
  * The "Need help?" form: a message box whose Send emails the support inbox,
@@ -70,33 +69,27 @@ function HelpForm({
   setMessage: (message: string) => void
 }): React.ReactElement {
   const { user } = useAuth()
-  const {
-    config: {
-      routes: { api },
-      serverURL,
-    },
-  } = useConfig()
   const { code: locale } = useLocale()
   const [state, setState] = useState<SendState>({ kind: 'editing' })
 
   const send = async () => {
     setState({ kind: 'sending' })
-    const response = await fetch(`${serverURL ?? ''}${api}/managers/help-request`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, pageUrl: window.location.href, locale }),
-    }).catch(() => null)
+    // The literal path, as the sibling `set-project` call does: both are this
+    // collection's own endpoints, served from the admin's own origin.
+    const sent = await postJson('/api/managers/help-request', {
+      message,
+      pageUrl: window.location.href,
+      locale,
+    })
 
-    if (response?.ok) {
+    if (sent.ok) {
       setMessage('')
       setState({ kind: 'sent' })
       return
     }
-    const body: unknown = await response?.json().catch(() => null)
     setState({
       kind: 'editing',
-      error: refusalMessage(body) ?? 'Your message could not be sent.',
+      error: refusalMessage(sent.body) ?? 'Your message could not be sent.',
     })
   }
 

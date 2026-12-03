@@ -48,3 +48,37 @@ export function refusalMessage(body: unknown): string | undefined {
 
   return isRecord(first) && typeof first.message === 'string' ? first.message : undefined
 }
+
+/** What a POST answered. `status` is 0 when the request never reached the server. */
+export interface PostResult {
+  ok: boolean
+  status: number
+  body: unknown
+}
+
+/**
+ * One admin write: `POST` JSON to a Payload endpoint, and hand back the answer.
+ *
+ * Every caller composes the admin cookie, the JSON headers and the parse of a
+ * body that may not be JSON at all; three did so by copy, and each told a
+ * network failure from a refusal differently or not at all. `status: 0` is the
+ * one that never got an answer, so a caller with its own words for that case
+ * can still say them.
+ *
+ * It throws nothing and reads nothing: the body is handed over raw, because a
+ * success body is each endpoint's own shape and a refusal is
+ * {@link refusalMessage}'s.
+ */
+export async function postJson(url: string, body?: unknown): Promise<PostResult> {
+  const response = await fetch(url, {
+    method: 'POST',
+    credentials: 'include',
+    ...(body === undefined
+      ? {}
+      : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  }).catch(() => null)
+
+  if (!response) return { ok: false, status: 0, body: null }
+
+  return { ok: response.ok, status: response.status, body: await response.json().catch(() => null) }
+}
