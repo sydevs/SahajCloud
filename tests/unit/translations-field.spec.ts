@@ -497,22 +497,13 @@ describe('buildTranslationTabs', () => {
       expect(getSchema(baseSchema, 'common').required).toBeUndefined()
     })
 
-    it('closes the shape when additionalProperties is false', () => {
-      expect(getSchema(baseSchema, 'common').additionalProperties).toBe(false)
-    })
-
-    it('leaves the shape open when additionalProperties is true', () => {
-      const flexible: TranslationsSchema = {
-        type: 'object',
-        properties: {
-          flexible: {
-            type: 'object',
-            additionalProperties: true,
-            properties: { known: { type: 'string', description: 'K' } },
-          },
-        },
-      }
-      expect(getSchema(flexible, 'flexible').additionalProperties).toBe(true)
+    // A site retires a key in a sync commit, while every locale still holds it.
+    // A closed shape would make Payload refuse every later save of the global —
+    // the save that would remove the key included — so the producer's own
+    // `additionalProperties: false` is not ours to honour.
+    it('leaves the shape open, whatever the group declares', () => {
+      expect(baseSchema.properties?.common).toHaveProperty('additionalProperties', false)
+      expect(getSchema(baseSchema, 'common').additionalProperties).toBe(true)
     })
 
     // Advisory by default: emitting the limit would turn every key already over

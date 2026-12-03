@@ -39,6 +39,10 @@ const REGION_NAME_KEY = 'eventTitleRegionName'
  * English default independently, so a partially translated locale still yields
  * a complete set.
  *
+ * The listing-quality tier reads the same set, to tell a title the auto-fill
+ * wrote from one a manager typed (#611), so one memo key serves both and a
+ * request that does each pays `findGlobal` once.
+ *
  * `memoizeOnRequest` is what collapses a bulk save's N concurrent hooks to one
  * `findGlobal` — see its own doc comment for why the in-flight promise, rather
  * than the resolved value, is the thing cached.
@@ -61,7 +65,8 @@ export async function resolveTitleTemplates(
         // request, and this hook runs during a write. See localeIsolatedReq.
         req: localeIsolatedReq(req),
       })
-      const stored = (translations as { event?: { title?: Record<string, unknown> } }).event?.title
+      const stored = (translations as { event?: { auto_title?: Record<string, unknown> } }).event
+        ?.auto_title
       const resolved = { ...EVENT_TITLE_DEFAULTS }
       for (const slot of Object.keys(EVENT_TITLE_DEFAULTS) as EventTitleSlot[]) {
         const value = stored?.[slot]
@@ -70,7 +75,7 @@ export async function resolveTitleTemplates(
       return resolved
     } catch (error) {
       req.payload.logger.debug({
-        msg: 'Failed to read sy-atlas-translations event.title; using defaults',
+        msg: 'Failed to read sy-atlas-translations event.auto_title; using defaults',
         error,
       })
       return { ...EVENT_TITLE_DEFAULTS }

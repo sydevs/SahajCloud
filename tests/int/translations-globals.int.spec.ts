@@ -30,9 +30,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { composeTargetUrl } from '@/components/admin/PreviewTarget/composeTargetUrl'
 import type { PreviewTarget } from '@/fields/previewTargetField'
 import type { SchemaEntry } from '@/fields/translationsField'
+import atlasSchemaJson from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { PLURAL_CATEGORIES } from '@/lib/translations/pluralCategories'
 
 import { createTestEnvironment } from '../utils/testHelpers'
+
+/** The synced atlas declaration, under the shape this file reads it by. */
+const atlasSchema = atlasSchemaJson as unknown as { properties?: Record<string, SchemaEntry> }
 
 const TRANSLATION_GLOBAL_SLUGS = [
   'wm-web-translations',
@@ -164,23 +168,21 @@ describe('Translations Globals Configuration', () => {
     // `Seo` and `Emails` are the two exceptions: no widget view reads either.
     // `Seo` holds the atlas landing page's own `<head>` copy (#739) — the one
     // group here a visitor never sees, read by crawlers and link previews.
-    it('sy-atlas-translations has one tab per widget view, plus Seo and Emails', () => {
+    // Derived, not pinned: the widget's tabs are SahajAtlasWeb's to name, and a
+    // literal here would red the lane on a sync commit rather than on a change
+    // to the builder. What this holds is that every declared tab becomes one,
+    // labelled by its slug in title case, in the composed order.
+    it('sy-atlas-translations has one tab per declared group, in order', () => {
       const tabsField = findGlobal('sy-atlas-translations').fields[0] as TabsField
-      const labels = tabsField.tabs.map((t) => t.label)
-      expect(labels).toEqual([
-        'Common',
-        'Countries',
-        'Search',
-        'Filters',
-        'Online',
-        'Event',
-        'Calendar',
-        'Registration',
-        'Submit',
-        'Share',
-        'Seo',
-        'Emails',
-      ])
+      const titleCase = (slug: string) =>
+        slug
+          .split('_')
+          .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+          .join(' ')
+
+      expect(tabsField.tabs.map((t) => t.label)).toEqual(
+        Object.keys(atlasSchema.properties ?? {}).map(titleCase),
+      )
     })
   })
 
@@ -207,62 +209,26 @@ describe('Translations Globals Configuration', () => {
       ])
     })
 
+    // Derived from the composed schema, by the nesting rule the builder itself
+    // follows: a flat tab emits one field named after the tab, a nested one a
+    // field per sub-group. So this holds the schema-to-field mapping in both
+    // directions — a dropped sub-group and a field with no declaration each
+    // fail it — without naming a key SahajAtlasWeb owns.
     it('sy-atlas-translations emits a JSON field named after each leaf slug', () => {
       const tabsField = findGlobal('sy-atlas-translations').fields[0] as TabsField
       const fields = tabsField.tabs.flatMap((t) =>
         collectFieldsByPredicate(t.fields, (f) => f.type === 'json'),
       ) as Array<{ name: string }>
-      const names = fields.map((f) => f.name)
-      // Leaf tabs emit a field named after the tab (`countries`, `share`).
-      // Nested tabs emit one field per sub-group, so `chrome` legitimately
-      // appears three times — once each under Common, Search and Filters.
-      // Assert the full ordered set, so a dropped sub-group is caught rather
-      // than absorbed by a name a sibling tab happens to share.
-      expect(names).toEqual([
-        'chrome',
-        'settings',
-        'errors',
-        'report',
-        'report_errors',
-        'map',
-        'feedback',
-        'countries',
-        'chrome',
-        'results',
-        'sort',
-        'country_site',
-        'chrome',
-        'where',
-        'when',
-        'format',
-        'cadence',
-        'days',
-        'time',
-        'language',
-        'dates',
-        'more',
-        'online',
-        'display',
-        'actions',
-        'recurrence',
-        'title',
-        'calendar',
-        'form',
-        'errors',
-        'questions',
-        'chrome',
-        'where',
-        'when',
-        'contact',
-        'about',
-        'more',
-        'review',
-        'done',
-        'errors',
-        'share',
-        'seo',
-        'emails',
-      ])
+
+      const expected: string[] = []
+      for (const [tab, node] of Object.entries(atlasSchema.properties ?? {})) {
+        const props = (node as { properties?: Record<string, { type?: string }> }).properties ?? {}
+        const subGroups = Object.entries(props).filter(([, child]) => child.type === 'object')
+        if (subGroups.length === 0) expected.push(tab)
+        else for (const [sub] of subGroups) expected.push(sub)
+      }
+
+      expect(fields.map((f) => f.name)).toEqual(expected)
     })
 
     it('wm-app-translations uses namespaced sub-group field names (no tab prefix, no `strings` sub-field)', () => {
@@ -456,7 +422,10 @@ describe('Translations Globals Configuration', () => {
   // The JSON columns carry a `jsonSchema` and no `validate` of their own, so
   // Payload's built-in validator enforces the schema. These assertions exist
   // because a `validate` accidentally reintroduced anywhere would REPLACE that
-  // validator, and every shape check would silently stop running.
+  // validator, and every shape check would silently stop running. The value
+  // checks are what carry that now: the shape itself is open on purpose, so a
+  // site can retire a key without making its global unsaveable
+  // (`src/fields/translationsField.ts`).
   describe('the JSON columns enforce their schema on write', () => {
     const write = (data: Record<string, unknown>) =>
       payload.updateGlobal({
@@ -466,8 +435,8 @@ describe('Translations Globals Configuration', () => {
         overrideAccess: true,
       })
 
-    it('rejects a key the schema does not declare', async () => {
-      await expect(write({ online: { mystery: 'nope' } })).rejects.toThrow()
+    it('accepts a key the schema does not declare', async () => {
+      await expect(write({ online: { mystery: 'nope' } })).resolves.toBeTruthy()
     })
 
     it('rejects a non-string value for a declared key', async () => {

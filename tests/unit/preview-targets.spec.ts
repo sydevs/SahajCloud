@@ -15,7 +15,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { PreviewTarget } from '@/fields/previewTargetField'
-import atlasSchema from '@/globals/SahajAtlasTranslations/translationsSchema.json' with { type: 'json' }
+import atlasSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import webSchema from '@/globals/WeMeditateWebTranslations/translationsSchema.json' with { type: 'json' }
 
 type Group = { preview?: PreviewTarget; type: string }

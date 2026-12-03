@@ -5,6 +5,7 @@ import type { PayloadRequest, RequestContext } from 'payload'
 
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { withActor } from '@/lib/stateMachine/actor'
+import type { EventImportCreatedRegions } from '@/payload-types'
 
 /**
  * Set on every class the job creates, so `refreshFromEvent` (`index.ts`)
@@ -48,8 +49,19 @@ export interface SkippedRow extends ImportRow {
   duplicateOf?: DuplicateOf
 }
 
+/** Why a row was skipped: what a skipped row carries beside the row itself. */
+export type Skip = Omit<SkippedRow, keyof ImportRow>
+
 export interface CreatedRow extends ImportRow {
   eventId: number
+}
+
+/**
+ * Record a row the run could not import. The one way a skip is written, so the
+ * page and the summary email read the same shape whichever step refused it.
+ */
+export function skipRow(run: ImportRun, row: ImportRow, skip: Skip): void {
+  run.skipped.push({ ...row, ...skip })
 }
 
 export interface ImportRun {
@@ -64,6 +76,8 @@ export interface ImportRun {
   skipped: SkippedRow[]
   /** City regions under the target, by the Mapbox place id each holds. */
   cities: Map<string, number>
-  /** Each class key a row of this file has claimed, and that row, so a later twin is caught. */
-  claimed: Map<string, number>
+  /** Under a country target, its state regions by the Mapbox id each holds. */
+  states: Map<string, { id: number; name: string }>
+  /** The city regions this run created, in the order it created them. */
+  createdRegions: EventImportCreatedRegions
 }

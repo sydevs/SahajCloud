@@ -3,8 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "ru",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/ru/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
-    "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
+    "excluded": "emails and event.auto_title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
   "common": {
@@ -13,14 +12,9 @@
       "back_to": "Назад к %{title}",
       "close": "Закрыть",
       "cancel": "Отмена",
-      "widget_label": "Бесплатные занятия медитацией",
       "all_classes_free": "Все занятия бесплатны",
-      "copied": "Скопировано"
-    },
-    "settings": {
-      "theme_auto": "Системная (авто)",
-      "theme_dark": "Тёмная тема",
-      "theme_light": "Светлая тема"
+      "copied": "Скопировано",
+      "widget_label": "Бесплатные занятия медитацией"
     },
     "errors": {
       "generic": "Что-то пошло не так.",
@@ -32,7 +26,6 @@
       "not_found_region": "Мы не нашли это место.",
       "config": "Atlas настроен на этой странице неверно.",
       "unavailable": "К этой программе сейчас нельзя присоединиться.",
-      "back_to_region": "Показать события: %{region}",
       "browse_countries": "Показать все страны",
       "search_label": "Или найдите место"
     },
@@ -41,21 +34,10 @@
       "description": "Расскажите, что не так, и мы передадим это команде.",
       "message_label": "Что пошло не так?",
       "message_placeholder": "Опишите, что вы делали и что выглядело неправильно.",
-      "email_label": "Эл. почта",
       "email_help": "Необязательно — мы сможем ответить, только если вы её укажете.",
       "email_placeholder": "vy@example.com",
       "submit": "Отправить сообщение",
-      "sent": "Спасибо — ваше сообщение уже в пути к команде.",
-      "blocked": "Проверка безопасности не загрузилась, поэтому эту форму нельзя отправить."
-    },
-    "report_errors": {
-      "email": "Введите корректный адрес эл. почты.",
-      "message": "Напишите не менее %{min} символов.",
-      "message_max": "Не более %{max} символов.",
-      "send_failed": "Ваше сообщение не отправлено. Дождитесь обновления проверки безопасности и повторите попытку.",
-      "captcha": "Проверку безопасности нужно пройти заново. Дождитесь её обновления и отправьте ещё раз.",
-      "disposable_email": "Этот почтовый сервис не принимается. Укажите адрес, на который мы сможем ответить, или оставьте поле пустым.",
-      "urls_not_allowed": "Ссылки в сообщении не разрешены. Удалите их и отправьте ещё раз."
+      "sent": "Спасибо — ваше сообщение уже в пути к команде."
     },
     "map": {
       "find_my_location": "Найти моё местоположение",
@@ -66,7 +48,6 @@
       "confirmed_body": "Мы сообщим другим, что это занятие продолжается.",
       "denied_title": "Спасибо, что сообщили",
       "denied_body": "Мы проверим и обновим эту запись. Извините за ошибку.",
-      "nearby": "Посмотреть другие занятия поблизости",
       "below": "Другие занятия поблизости перечислены ниже."
     }
   },
@@ -83,7 +64,6 @@
       "placeholder": "Введите город или индекс"
     },
     "results": {
-      "more": "Показать ещё",
       "farther": "Показать удалённые события"
     },
     "sort": {
@@ -100,9 +80,7 @@
   "filters": {
     "chrome": {
       "title": "Фильтры",
-      "apply": "Применить",
       "clear": "Сбросить фильтры",
-      "clear_one": "Сбросить",
       "any_time": "Любое время",
       "show_classes_one": "Показать %{count} занятие",
       "show_classes_few": "Показать %{count} занятия",
@@ -131,22 +109,14 @@
       "count_other": "%{count} варианта"
     },
     "format": {
-      "label": "Формат",
-      "any": "Любой",
-      "offline": "Очно",
-      "online": "Онлайн",
-      "question": "Онлайн или очно"
+      "label": "Формат"
     },
     "cadence": {
       "label": "Периодичность",
-      "any": "Любая",
       "daily": "Ежедневно",
       "weekly": "Еженедельно",
       "monthly": "Ежемесячно",
       "once": "Разовое"
-    },
-    "days": {
-      "short_label": "День"
     },
     "time": {
       "label": "Время суток",
@@ -194,7 +164,6 @@
       "contact_to_join_full": "Всё же свяжитесь с организатором",
       "contact_to_join_late": "Свяжитесь с организатором, чтобы присоединиться позже",
       "contact_for_timing": "Свяжитесь с организатором, чтобы узнать время",
-      "online": "Онлайн",
       "hosted_from": "Ведущий из %{city}",
       "distance_away": "в %{distance}",
       "distance_from_place": "%{distance} от %{place}",
@@ -209,15 +178,7 @@
       "sessions_count_few": "%{count} занятия",
       "sessions_count_many": "%{count} занятий",
       "sessions_count_other": "%{count} занятия",
-      "see_nearby": "Показать мероприятия рядом",
-      "register_now": "Зарегистрируйтесь сейчас",
-      "title_in_place": "%{title} — %{place}",
-      "fact_time": "Время занятия",
-      "fact_place": "Место",
-      "fact_cost": "Стоимость",
-      "fact_cost_free": "Всегда бесплатно",
-      "share_title": "Поделиться занятием",
-      "report_details": "Сообщить о неверных данных занятия"
+      "register_now": "Зарегистрируйтесь сейчас"
     },
     "actions": {
       "contact": "Связаться",
@@ -257,35 +218,20 @@
     "more_other": "+ %{count} занятия",
     "none": "Нет занятий",
     "next_7_days": "Ближайшие 7 дней",
-    "none_in_window": "В эти дни занятий нет.",
-    "none_match_filters": "В эти дни нет занятий, подходящих под ваши фильтры.",
-    "clear_filters": "Сбросить фильтры",
     "next_class": "Следующее занятие: %{date}",
-    "share_title": "Занятия медитацией, %{dates}",
-    "see_calendar": "Открыть календарь",
-    "see_list": "Открыть список",
     "times_note": "Время онлайн-занятий — в вашем часовом поясе (%{zone})."
   },
   "registration": {
     "form": {
       "name": "Ваше имя",
-      "email": "Ваш адрес электронной почты",
-      "starting_date": "Дата начала",
-      "show_more_dates": "Показать больше дат",
       "submit": "Зарегистрироваться",
-      "okay": "Хорошо",
       "followup": "Вскоре вы получите подтверждение по электронной почте",
       "invite_friend": "Пригласи друга с собой",
-      "online_notice": "Ссылка на этот курс будет отправлена ​​вам по электронной почте.",
       "online_notice_title": "Онлайн-сессия",
-      "privacy_policy": "Отправляя сообщение, вы подтверждаете, что соглашаетесь получать последующие сообщения об этом и подобных событиях в соответствии с нашей политикой конфиденциальности.",
-      "error_title": "Что-то пошло не так",
-      "captcha_retry": "Проверку безопасности нужно пройти заново. Дождитесь её обновления и зарегистрируйтесь ещё раз."
+      "privacy_policy": "Отправляя сообщение, вы подтверждаете, что соглашаетесь получать последующие сообщения об этом и подобных событиях в соответствии с нашей политикой конфиденциальности."
     },
     "errors": {
-      "email": "Введите действительный адрес электронной почты",
-      "name": "Введите свое полное имя",
-      "starting_at": "Выберите дату начала"
+      "name": "Введите свое полное имя"
     },
     "questions": {
       "experience": "Практиковали ли вы раньше медитацию Сахаджа-йога?",
@@ -295,8 +241,7 @@
     }
   },
   "share": {
-    "native": "Поделиться…",
-    "more": "Ещё"
+    "native": "Поделиться…"
   },
   "seo": {
     "root_title": "Бесплатные занятия медитацией рядом с вами",

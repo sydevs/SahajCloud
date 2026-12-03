@@ -3,8 +3,7 @@
     "global": "sy-atlas-translations",
     "locale": "de",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/de/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
-    "excluded": "emails and event.title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
+    "excluded": "emails and event.auto_title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
   "common": {
@@ -13,14 +12,9 @@
       "back_to": "Zurück zu %{title}",
       "close": "Schließen",
       "cancel": "Abbrechen",
-      "widget_label": "Kostenlose Meditationskurse",
       "all_classes_free": "Alle Kurse sind kostenlos",
-      "copied": "Kopiert"
-    },
-    "settings": {
-      "theme_auto": "System (automatisch)",
-      "theme_dark": "Dunkles Design",
-      "theme_light": "Helles Design"
+      "copied": "Kopiert",
+      "widget_label": "Kostenlose Meditationskurse"
     },
     "errors": {
       "generic": "Etwas ist schiefgelaufen.",
@@ -32,7 +26,6 @@
       "not_found_region": "Wir konnten diesen Ort nicht finden.",
       "config": "Der Atlas ist auf dieser Seite nicht korrekt eingerichtet.",
       "unavailable": "Dieses Programm kann derzeit nicht besucht werden.",
-      "back_to_region": "Veranstaltungen in %{region} ansehen",
       "browse_countries": "Alle Länder ansehen",
       "search_label": "Oder suche nach einem Ort"
     },
@@ -41,21 +34,10 @@
       "description": "Sagen Sie uns, was nicht stimmt, und wir leiten es an das Team weiter.",
       "message_label": "Was ist schiefgelaufen?",
       "message_placeholder": "Beschreiben Sie, was Sie getan haben und was falsch aussah.",
-      "email_label": "E-Mail",
       "email_help": "Optional — wir können nur antworten, wenn Sie sie angeben.",
       "email_placeholder": "name@beispiel.de",
       "submit": "Bericht senden",
-      "sent": "Vielen Dank — Ihr Bericht ist auf dem Weg zum Team.",
-      "blocked": "Die Sicherheitsprüfung konnte nicht geladen werden, daher kann dieses Formular nicht gesendet werden."
-    },
-    "report_errors": {
-      "email": "Bitte geben Sie eine gültige E-Mail-Adresse ein.",
-      "message": "Bitte schreiben Sie mindestens %{min} Zeichen.",
-      "message_max": "Bitte bleiben Sie unter %{max} Zeichen.",
-      "send_failed": "Deine Meldung wurde nicht gesendet. Warte, bis sich die Sicherheitsprüfung erneuert, und versuche es erneut.",
-      "captcha": "Die Sicherheitsprüfung muss erneut durchgeführt werden. Warte, bis sie aktualisiert ist, und sende dann noch einmal.",
-      "disposable_email": "Dieser E-Mail-Anbieter wird nicht akzeptiert. Verwende eine Adresse, unter der wir dich erreichen können, oder lass das Feld leer.",
-      "urls_not_allowed": "Links sind in der Nachricht nicht erlaubt. Bitte entferne sie und sende erneut."
+      "sent": "Vielen Dank — Ihr Bericht ist auf dem Weg zum Team."
     },
     "map": {
       "find_my_location": "Meinen Standort finden",
@@ -66,7 +48,6 @@
       "confirmed_body": "Wir teilen anderen mit, dass dieser Kurs weiterhin stattfindet.",
       "denied_title": "Danke für den Hinweis",
       "denied_body": "Wir prüfen diesen Eintrag und aktualisieren ihn. Entschuldigen Sie den Fehler.",
-      "nearby": "Andere Kurse in der Nähe ansehen",
       "below": "Weitere Kurse in der Nähe finden Sie unten."
     }
   },
@@ -83,7 +64,6 @@
       "placeholder": "Ort oder Postleitzahl eingeben"
     },
     "results": {
-      "more": "Mehr anzeigen",
       "farther": "Entfernte Veranstaltungen anzeigen"
     },
     "sort": {
@@ -100,9 +80,7 @@
   "filters": {
     "chrome": {
       "title": "Filter",
-      "apply": "Anwenden",
       "clear": "Filter zurücksetzen",
-      "clear_one": "Zurücksetzen",
       "any_time": "Jederzeit",
       "show_classes_one": "%{count} Kurs anzeigen",
       "show_classes_other": "%{count} Kurse anzeigen",
@@ -123,22 +101,14 @@
       "count_other": "%{count} Zeiten"
     },
     "format": {
-      "label": "Format",
-      "any": "Alle",
-      "offline": "Vor Ort",
-      "online": "Online",
-      "question": "Online oder vor Ort"
+      "label": "Format"
     },
     "cadence": {
       "label": "Häufigkeit",
-      "any": "Alle",
       "daily": "Täglich",
       "weekly": "Wöchentlich",
       "monthly": "Monatlich",
       "once": "Einmalig"
-    },
-    "days": {
-      "short_label": "Tag"
     },
     "time": {
       "label": "Uhrzeit",
@@ -184,7 +154,6 @@
       "contact_to_join_full": "Fragen Sie dennoch beim Gastgeber nach",
       "contact_to_join_late": "Kontaktieren Sie den Gastgeber für einen späteren Einstieg",
       "contact_for_timing": "Kontaktieren Sie den Gastgeber für die Zeiten",
-      "online": "Online",
       "hosted_from": "Gastgeber aus %{city}",
       "distance_away": "%{distance} entfernt",
       "distance_from_place": "%{distance} von %{place}",
@@ -197,15 +166,7 @@
       "type_course": "Kursreihe",
       "sessions_count_one": "%{count} Termin",
       "sessions_count_other": "%{count} Termine",
-      "see_nearby": "Veranstaltungen in der Nähe ansehen",
-      "register_now": "Registrieren Sie sich jetzt",
-      "title_in_place": "%{title} in %{place}",
-      "fact_time": "Kurszeit",
-      "fact_place": "Ort",
-      "fact_cost": "Kosten",
-      "fact_cost_free": "Immer kostenlos",
-      "share_title": "Diesen Kurs teilen",
-      "report_details": "Falsche Kursangaben melden"
+      "register_now": "Registrieren Sie sich jetzt"
     },
     "actions": {
       "contact": "Kontakt",
@@ -241,35 +202,20 @@
     "more_other": "+ %{count} Kurse",
     "none": "Keine Kurse",
     "next_7_days": "Nächste 7 Tage",
-    "none_in_window": "An diesen Tagen gibt es keine Kurse.",
-    "none_match_filters": "An diesen Tagen passen keine Kurse zu deinen Filtern.",
-    "clear_filters": "Filter löschen",
     "next_class": "Nächster Kurs: %{date}",
-    "share_title": "Meditationskurse, %{dates}",
-    "see_calendar": "Kalender ansehen",
-    "see_list": "Liste ansehen",
     "times_note": "Online-Kurse stehen in deiner Zeitzone (%{zone})."
   },
   "registration": {
     "form": {
       "name": "Ihr Name",
-      "email": "Ihre E-Mail",
-      "starting_date": "Startdatum",
-      "show_more_dates": "Weitere Termine anzeigen",
       "submit": "Registrieren",
-      "okay": "Okay",
       "followup": "Sie erhalten in Kürze eine E-Mail-Bestätigung",
       "invite_friend": "Laden Sie einen Freund ein",
-      "online_notice": "Der Link zu diesem Kurs wird Ihnen per E-Mail zugesandt.",
       "online_notice_title": "Online-Sitzung",
-      "privacy_policy": "Mit dem Absenden bestätigen Sie, dass Sie gemäß unserer Datenschutzrichtlinie damit einverstanden sind, Folgenachrichten zu diesem und ähnlichen Ereignissen zu erhalten.",
-      "error_title": "Etwas ist schiefgelaufen",
-      "captcha_retry": "Die Sicherheitsprüfung muss erneut durchgeführt werden. Warte, bis sie sich erneuert, und melde dich dann noch einmal an."
+      "privacy_policy": "Mit dem Absenden bestätigen Sie, dass Sie gemäß unserer Datenschutzrichtlinie damit einverstanden sind, Folgenachrichten zu diesem und ähnlichen Ereignissen zu erhalten."
     },
     "errors": {
-      "email": "Geben Sie eine gültige E-Mail-Adresse ein",
-      "name": "Geben Sie Ihren vollständigen Namen ein",
-      "starting_at": "Wählen Sie Ihr Startdatum"
+      "name": "Geben Sie Ihren vollständigen Namen ein"
     },
     "questions": {
       "experience": "Haben Sie schon einmal Sahaja Yoga Meditation praktiziert?",
@@ -279,8 +225,7 @@
     }
   },
   "share": {
-    "native": "Teilen…",
-    "more": "Mehr"
+    "native": "Teilen…"
   },
   "seo": {
     "root_title": "Kostenlose Meditationskurse in deiner Nähe",

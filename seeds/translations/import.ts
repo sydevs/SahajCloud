@@ -14,7 +14,7 @@
  *
  * Idempotent — re-running overwrites the seeded locales' values. For the atlas
  * global the two groups holding live production data (`emails` and
- * `event.title`) are never overwritten: no seed file carries them, and English
+ * `event.auto_title`) are never overwritten: no seed file carries them, and English
  * defaults fill only a key that is currently blank.
  *
  * `wm-web-translations` is additionally **published in English** (#707), so
@@ -79,6 +79,62 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
  * every translated value beside them. That is exactly the data — registrant
  * email chrome and the CMS auto-titles — this seed must never touch.
  */
+/**
+ * Takes a live group back out of a write that did not ask for it.
+ *
+ * ⚠ **A declared default may fill a blank key inside a live group, but must
+ * never create the group.** A leaf group's JSON column is replaced wholesale, so
+ * a group the write fabricates from defaults lands as the editor's whole copy
+ * replaced by English — which is exactly what the atlas `prepare` hook omits
+ * both live groups to avoid when its pre-seed read failed. Since #1324 the atlas
+ * declaration carries their English too, so the merge would otherwise put back
+ * what that hook left out.
+ *
+ * Returns a copy, trimmed at the dotted paths the caller named. An intermediate
+ * object the merge created for other reasons is left standing: `event` holds the
+ * widget's three sub-groups whether or not `event.auto_title` is written.
+ */
+function withoutAbsentLiveGroups(
+  merged: Record<string, unknown>,
+  requested: Record<string, unknown>,
+  liveGroups: readonly string[],
+): Record<string, unknown> {
+  if (liveGroups.length === 0) return merged
+
+  const result = { ...merged }
+
+  for (const path of liveGroups) {
+    const segments = path.split('.')
+    if (readPath(requested, segments) !== undefined) continue
+
+    let parent: Record<string, unknown> | undefined = result
+    for (const segment of segments.slice(0, -1)) {
+      const next = asRecord(parent?.[segment])
+      if (!next) {
+        parent = undefined
+        break
+      }
+      parent =
+        parent === result ? ((result[segment] = { ...next }) as Record<string, unknown>) : next
+    }
+
+    if (parent) delete parent[segments[segments.length - 1]]
+  }
+
+  return result
+}
+
+/** The value at a dotted path, or `undefined` where any segment is missing. */
+function readPath(source: Record<string, unknown>, segments: readonly string[]): unknown {
+  let node: unknown = source
+  for (const segment of segments) {
+    const record = asRecord(node)
+    if (!record) return undefined
+    node = record[segment]
+  }
+  return node
+}
+
 function fillBlanks(
   stored: unknown,
   defaults: Record<string, string>,
@@ -178,6 +234,9 @@ export class TranslationsImporter extends BaseImporter<BaseImportOptions> {
       slug,
       locales: ATLAS_LOCALES,
       dataFile: atlasTranslationsDataFile,
+      // Both hold copy an editor wrote, so a declared default fills a blank key
+      // inside one and never conjures the group — see `withoutAbsentLiveGroups`.
+      liveGroups: ['emails', 'event.auto_title'],
       // English alone carries the two live groups, and only to fill a key that
       // is blank today. A translated value already in the CMS always wins, and
       // no other locale sends these groups at all.
@@ -196,9 +255,9 @@ export class TranslationsImporter extends BaseImporter<BaseImportOptions> {
         if (emails) data.emails = emails
 
         const storedEvent = asRecord(stored.doc?.event)
-        const title = fillBlanks(storedEvent?.title, EVENT_TITLE_DEFAULTS)
+        const title = fillBlanks(storedEvent?.auto_title, EVENT_TITLE_DEFAULTS)
         if (title) {
-          data.event = { ...(asRecord(data.event) ?? {}), title }
+          data.event = { ...(asRecord(data.event) ?? {}), auto_title: title }
         }
       },
     })
@@ -230,7 +289,7 @@ export class TranslationsImporter extends BaseImporter<BaseImportOptions> {
       // A global that has never been written reads as empty rather than
       // failing, so this only fires on a real database problem.
       this.addWarning(
-        `Could not read ${slug} (locale=${locale}); leaving its emails and event.title alone: ${
+        `Could not read ${slug} (locale=${locale}); leaving its emails and event.auto_title alone: ${
           error instanceof Error ? error.message : String(error)
         }`,
       )
@@ -259,11 +318,17 @@ export class TranslationsImporter extends BaseImporter<BaseImportOptions> {
     locales,
     dataFile,
     prepare,
+    liveGroups,
   }: {
     slug: string
     locales: readonly L[]
     dataFile: (locale: L) => string
     prepare?: (data: Record<string, unknown>, locale: L) => Promise<void>
+    /**
+     * Dotted paths holding copy an editor wrote, which a declared default may
+     * fill a blank key inside but must never bring into existence.
+     */
+    liveGroups?: readonly string[]
   }): Promise<void> {
     const { loadJsonData } = await import('../lib/dataLoader')
 
@@ -295,7 +360,7 @@ export class TranslationsImporter extends BaseImporter<BaseImportOptions> {
       await prepare?.(data, locale)
 
       try {
-        await this.writeGlobal(slug, data, locale, true)
+        await this.writeGlobal(slug, data, locale, true, liveGroups)
       } catch (error) {
         // `writeGlobal` reports an `updateGlobal` failure, and the remaining
         // locales are independent writes. A missing Payload instance is
@@ -324,14 +389,17 @@ export class TranslationsImporter extends BaseImporter<BaseImportOptions> {
     seeded: Record<string, unknown>,
     locale: LocaleCode,
     publish = false,
+    liveGroups: readonly string[] = [],
   ): Promise<void> {
-    // A key whose English lives in `translationsSchema.json` as `default` is
-    // written from there, so the corpus files carry only the keys that predate
-    // that convention (`src/lib/translations/englishDefaults.ts`). Every other
-    // locale is left alone: a default written into `fr` would be a translation
-    // nobody made.
+    // A key whose English is declared as a schema `default` is written from
+    // there, so the corpus files carry only the keys that predate that
+    // convention (`src/lib/translations/englishDefaults.ts`). Every other locale
+    // is left alone: a default written into `fr` would be a translation nobody
+    // made.
     const schema = TRANSLATIONS_TARGETS.find((target) => target.slug === slug)?.schema
-    const data = locale === DEFAULT_LOCALE && schema ? withEnglishDefaults(seeded, schema) : seeded
+    const merged =
+      locale === DEFAULT_LOCALE && schema ? withEnglishDefaults(seeded, schema) : seeded
+    const data = withoutAbsentLiveGroups(merged, seeded, liveGroups)
     const fieldNames = Object.keys(data)
 
     if (this.options.dryRun) {

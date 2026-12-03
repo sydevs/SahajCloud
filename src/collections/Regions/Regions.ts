@@ -13,6 +13,7 @@ import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
 
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
+import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { buildRegionWebPath } from './webPath'
@@ -259,6 +260,7 @@ export const Regions: CollectionConfig = {
                   },
                   searchTypes: 'country,region,place,address', // fallback if level unset
                   populateName: true,
+                  populateCountrySlug: true,
                   allowManual: true,
                   // A country must be geocoded (no hand-entered coordinates).
                   allowManualByValue: { country: false },
@@ -425,7 +427,8 @@ export const Regions: CollectionConfig = {
     slugField({
       useAsSlug: 'name',
       collectionSlug: 'regions',
-      description: 'Stable identifier for Atlas routing (auto-generated from {sourceField}).',
+      description:
+        'Stable identifier for Atlas routing (auto-generated from {sourceField}). A country must use its two-letter ISO code.',
       overrides: (field) => {
         // generateSlug defaults OFF for regions. The slugField default keeps
         // native letters (Москва → "москва"), so this is not about empty
@@ -439,7 +442,14 @@ export const Regions: CollectionConfig = {
         // regardless of the checkbox. Off also keeps the
         // column default off, so the production backfill of existing rows
         // stays cascade-safe.
-        if (field.fields[0].type === 'checkbox') field.fields[0].defaultValue = false
+        if (field.fields[0].type === 'checkbox') {
+          field.fields[0].defaultValue = false
+          // Last on the chain, so it judges the slug `generateSlug` leaves.
+          field.fields[0].hooks = {
+            ...field.fields[0].hooks,
+            beforeChange: [...(field.fields[0].hooks?.beforeChange ?? []), requireCountryCodeSlug],
+          }
+        }
         return field
       },
     }),

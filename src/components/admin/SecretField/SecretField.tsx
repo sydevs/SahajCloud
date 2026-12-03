@@ -18,6 +18,7 @@ import { RefreshIcon } from '@payloadcms/ui/icons/Refresh'
 import React, { useCallback, useEffect, useState } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
+import { postJson, refusalMessage } from '@/components/admin/helpers/payloadListFetcher'
 import type { SecretControlConfig, SecretStaged, SecretStatus } from '@/fields/secretField/types'
 import { REMOVE, STAGE_PREFIX } from '@/fields/secretField/types'
 
@@ -205,25 +206,17 @@ function StageForm({
     setError(null)
     setChecking(true)
     try {
-      const response = await fetch(endpoint, {
-        body: JSON.stringify({ siblings: siblings(), value: value.trim() }),
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!response.ok) {
+      const checked = await postJson(endpoint, { siblings: siblings(), value: value.trim() })
+
+      if (checked.status === 0) {
+        setError('We could not reach the server. Try again.')
+      } else if (!checked.ok) {
         // A refusal carries the checker's own words; anything else — a 500, an
         // HTML error page — has no body worth reading.
-        const body = await response.json().catch(() => null)
-        setError(
-          (body as { errors?: { message?: string }[] } | null)?.errors?.[0]?.message ??
-            `That ${config.label} was refused.`,
-        )
-        return
+        setError(refusalMessage(checked.body) ?? `That ${config.label} was refused.`)
+      } else {
+        onStaged(checked.body as SecretStaged)
       }
-      onStaged((await response.json()) as SecretStaged)
-    } catch {
-      setError('We could not reach the server. Try again.')
     } finally {
       setChecking(false)
     }

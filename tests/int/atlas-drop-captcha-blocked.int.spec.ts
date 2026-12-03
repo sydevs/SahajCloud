@@ -1,12 +1,13 @@
 /**
- * The #1278 sweep: `20261125_230000_atlas_drop_captcha_blocked`. Why a retired
- * key refuses every save of its global is `src/globals/AGENTS.md`'s rule.
+ * The #1278 sweep: `20261125_230000_atlas_drop_captcha_blocked`.
  *
- * The first case is that defect as an assertion: seed the key underneath
- * validation, and a save of another tab is refused. The second is the
- * migration answering it. It imports the migration's `up` and runs it inside
- * `withSchema`, which points its unqualified table names at this suite's own
- * schema.
+ * ⚠ **This migration no longer answers anything, and the cases say so.** It was
+ * written because a stored key the schema had retired made the global refuse
+ * every later save; #1317 opened the validated shape instead
+ * (`src/fields/translationsField.ts`), so the refusal is gone and the sweep is
+ * tidying. What is still worth holding is that the frozen statements run
+ * against today's schema, inside `withSchema` so their unqualified table names
+ * reach this suite's own schema.
  */
 import type { MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
@@ -37,7 +38,7 @@ describe('atlas translations: the retired common.errors.captcha_blocked key', ()
       slug: SLUG,
       data: { common: { errors: { unavailable: UNAVAILABLE } } },
     })
-    // Then the retired key, raw, underneath the validator that now refuses it.
+    // Then the retired key, raw, underneath the validator.
     const patch = JSON.stringify({ captcha_blocked: RETIRED })
     await withSchema(payload, async (tx) => {
       await tx.execute(sql`
@@ -57,14 +58,13 @@ describe('atlas translations: the retired common.errors.captcha_blocked key', ()
   const saveAnotherTab = () =>
     payload.updateGlobal({ slug: SLUG, data: { countries: { title: 'Countries' } } })
 
-  it('refuses a save of any other tab while the stored key is there', async () => {
-    await expect(saveAnotherTab()).rejects.toThrow(/field is invalid: Common > Errors/)
+  // The defect this migration was written for, now answered by the open shape.
+  it('no longer refuses a save of another tab', async () => {
+    await expect(saveAnotherTab()).resolves.toBeTruthy()
   })
 
   it('is swept by the migration, leaving the other keys in place', async () => {
     await withSchema(payload, (tx) => up({ db: tx, payload } as unknown as MigrateUpArgs))
-
-    await expect(saveAnotherTab()).resolves.toBeTruthy()
 
     const stored = await payload.findGlobal({ slug: SLUG })
     expect(stored.common?.errors).toEqual({ unavailable: UNAVAILABLE })
