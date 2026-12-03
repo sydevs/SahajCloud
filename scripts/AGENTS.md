@@ -34,7 +34,7 @@ feature branch would migrate production (#1138). Only a local-only script, such 
   needs a row that already exists. Every manager after the first belongs in the admin panel.
 - **`backfill-region-points.ts`** — fills `latitude` / `longitude` for Mapbox-identified regions
   that have none (what the Regions `fillRegionPoint` hook does on a save). ⚠ **A dry run until
-  `--write`.** Run against production only on the owner's go-ahead: `--write` goes through the
+  `--apply`.** Run against production only on the owner's go-ahead: `--apply` goes through the
   Local API, so each write runs the collection's hooks.
 - **`signin-link.ts`** — ⚠ **production's break-glass entry** when email delivery is down (#840).
   A script, not a route, so it grants nothing without `DATABASE_URL` and `PAYLOAD_SECRET`.
