@@ -3,8 +3,8 @@
 import { useDocumentInfo, useModal } from '@payloadcms/ui'
 import React from 'react'
 
-import { InfoBanner } from '@/components/admin/InfoBanner'
 import { HelpModal } from '@/components/admin/helpers/HelpModal'
+import { InfoBanner } from '@/components/admin/InfoBanner'
 
 const MODAL_SLUG = 'manager-edit-help'
 
