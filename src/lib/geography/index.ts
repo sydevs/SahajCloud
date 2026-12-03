@@ -35,6 +35,12 @@ export function getCountryOptions(): GeographyOption[] {
     .sort((a, b) => a.label.localeCompare(b.label))
 }
 
+/** Whether `code` is an ISO 3166-1 alpha-2 code this project knows, in either case. */
+export function isCountryCode(code: string): boolean {
+  const upper = code.toUpperCase()
+  return countries.some((entry) => entry.countryShortCode === upper)
+}
+
 /**
  * Select options for the subdivisions (states / provinces / regions) of a
  * given country, keyed by its ISO alpha-2 code. Value = ISO 3166-2 subdivision

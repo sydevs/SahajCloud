@@ -123,7 +123,6 @@ export const Regions: CollectionConfig = {
     childrenVenues: false,
   },
   hooks: {
-    beforeChange: [requireCountryCodeSlug],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [
@@ -442,7 +441,14 @@ export const Regions: CollectionConfig = {
         // regardless of the checkbox. Off also keeps the
         // column default off, so the production backfill of existing rows
         // stays cascade-safe.
-        if (field.fields[0].type === 'checkbox') field.fields[0].defaultValue = false
+        if (field.fields[0].type === 'checkbox') {
+          field.fields[0].defaultValue = false
+          // Last on the chain, so it judges the slug `generateSlug` leaves.
+          field.fields[0].hooks = {
+            ...field.fields[0].hooks,
+            beforeChange: [...(field.fields[0].hooks?.beforeChange ?? []), requireCountryCodeSlug],
+          }
+        }
         return field
       },
     }),
