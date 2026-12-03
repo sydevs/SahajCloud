@@ -1,11 +1,13 @@
 /**
- * The #1286 sweep: `20261126_224500_atlas_drop_filter_labels`. Why a retired
- * key refuses every save of its global is `src/globals/AGENTS.md`'s rule.
+ * The #1286 sweep: `20261126_224500_atlas_drop_filter_labels`.
  *
- * The first case is that defect as an assertion: seed the three keys underneath
- * validation, and a save of another tab is refused. The second is the
- * migration answering it, run inside `withSchema` so its unqualified table
- * names reach this suite's own schema.
+ * ⚠ **This migration no longer answers anything, and the cases say so.** It was
+ * written because a stored key the schema had retired made the global refuse
+ * every later save; #1317 opened the validated shape instead
+ * (`src/fields/translationsField.ts`), so the refusal is gone and the sweep is
+ * tidying. What is still worth holding is that the frozen statements run against
+ * today's schema, and that `filters.days.label` — which SahajAtlasWeb declares
+ * again — comes back through the boot reconciliation rather than through here.
  */
 import type { MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
@@ -13,13 +15,15 @@ import type { Payload } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { TRANSLATIONS_TARGETS } from '@/globals'
+import { reconcileEnglishDefaults } from '@/lib/translations/englishDefaults'
 import { up } from '@/migrations/20261126_224500_atlas_drop_filter_labels'
 
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
 const SLUG = 'sy-atlas-translations'
-const DAY = 'Day'
+const ALL = 'All languages'
 
 describe('atlas translations: the retired filters.days.label and filters.language.empty', () => {
   let payload: Payload
@@ -30,9 +34,10 @@ describe('atlas translations: the retired filters.days.label and filters.languag
     payload = testEnv.payload
     cleanup = testEnv.cleanup
 
-    // Through the API first, so the row and its version row exist at all.
-    await payload.updateGlobal({ slug: SLUG, data: { filters: { days: { short_label: DAY } } } })
-    // Then the retired keys, raw, underneath the validator that now refuses them.
+    // Through the API first, so the row and its version row exist at all. `all`
+    // is a sibling in one of the two groups, and survives the sweep.
+    await payload.updateGlobal({ slug: SLUG, data: { filters: { language: { all: ALL } } } })
+    // Then the retired keys, raw, underneath the validator.
     const days = JSON.stringify({ label: 'Day of week' })
     const language = JSON.stringify({ empty: 'No languages available' })
     await withSchema(payload, async (tx) => {
@@ -55,17 +60,28 @@ describe('atlas translations: the retired filters.days.label and filters.languag
   const saveAnotherTab = () =>
     payload.updateGlobal({ slug: SLUG, data: { countries: { title: 'Countries' } } })
 
-  it('refuses a save of any other tab while the stored keys are there', async () => {
-    await expect(saveAnotherTab()).rejects.toThrow(/invalid: .*Filters > Days/)
+  // The defect this migration was written for. `filters.language.empty` is
+  // declared nowhere, and the save names a tab that never held it.
+  it('no longer refuses a save of another tab', async () => {
+    await expect(saveAnotherTab()).resolves.toBeTruthy()
   })
 
-  it('is swept by the migration, leaving the other keys in place', async () => {
+  it('is swept by the migration, leaving the keys beside it in place', async () => {
     await withSchema(payload, (tx) => up({ db: tx, payload } as unknown as MigrateUpArgs))
 
-    await expect(saveAnotherTab()).resolves.toBeTruthy()
-
     const stored = await payload.findGlobal({ slug: SLUG })
-    expect(stored.filters?.days).toEqual({ short_label: DAY })
     expect(stored.filters?.language).not.toHaveProperty('empty')
+    expect(stored.filters?.language?.all).toBe(ALL)
+    expect(stored.filters?.days).not.toHaveProperty('label')
+  })
+
+  // The sweep took a key the schema declares, so the next boot puts it back
+  // from the declaration. That is the mechanism, not a leak: the migration is
+  // frozen and cannot know the key returned.
+  it('gets the re-declared key back on the next boot', async () => {
+    await reconcileEnglishDefaults(payload, TRANSLATIONS_TARGETS)
+
+    const stored = await payload.findGlobal({ slug: SLUG, locale: 'en', fallbackLocale: false })
+    expect(typeof stored.filters?.days?.label).toBe('string')
   })
 })

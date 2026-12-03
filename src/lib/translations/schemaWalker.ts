@@ -9,13 +9,35 @@
  * nesting rules change.
  */
 
-import { pluralStorageKeys } from './pluralCategories'
+import { pluralStorageKeys, type PluralCategory } from './pluralCategories'
+
+/**
+ * A plural key's declared English: one value per CLDR category.
+ *
+ * English needs only `one` and `other`. A category the declaration omits is
+ * left absent rather than guessed at — `pluralize()` resolves `few` and `many`
+ * to `other` at render.
+ */
+export type PluralDefault = Partial<Record<PluralCategory, string>>
 
 export type LeafProp = {
   type: 'string' | 'richText'
   plural?: boolean
-  /** The key's English copy, declared beside it. See {@link LeafLookup.englishDefault}. */
-  default?: string
+  /**
+   * The key's English copy, declared beside it. See
+   * {@link LeafLookup.englishDefault}. A `plural` key declares a
+   * {@link PluralDefault} instead of a string.
+   */
+  default?: string | PluralDefault
+  /**
+   * The key this one used to be called, as a dotted schema path.
+   *
+   * A rename is otherwise a removal and an addition: the sweep takes the old
+   * key's translations away and the new key fills from English in every
+   * locale. Declaring the old name carries them across instead, which is what
+   * the hand-written copy-translations migrations used to do one key at a time.
+   */
+  renamedFrom?: string
 }
 
 export type SchemaNode = {
@@ -43,11 +65,18 @@ export interface LeafLookup {
    * The English copy the schema declares for this key, where it declares one.
    *
    * A declared default is what reaches a database without a per-key migration
-   * (`src/lib/translations/englishDefaults.ts`). Only a plain `string` key may
-   * carry one: a plural key's English is a family, not a value, so a `default`
-   * beside `plural` is refused rather than guessed at.
+   * (`src/lib/translations/englishDefaults.ts`). A plural key declares one
+   * value per CLDR category, so each expanded storage key carries its own —
+   * and a category the declaration omits carries none.
    */
   englishDefault?: string
+  /**
+   * The key this one replaces, as a dotted schema path, where it declares one.
+   *
+   * A plural key's family renames per category, so each expanded storage key
+   * names the matching old category rather than the bare old key.
+   */
+  renamedFrom?: string
 }
 
 export interface CollectOptions {
@@ -71,14 +100,49 @@ function stringLookups(
   prop: LeafProp,
   expandPlurals: boolean,
 ): LeafLookup[] {
-  const keys = expandPlurals && prop.plural === true ? pluralStorageKeys(key) : [key]
-  const englishDefault = prop.plural === true ? undefined : prop.default
-  return keys.map((innerKey) => ({
-    groupField,
-    fieldName,
-    innerKey,
-    ...(typeof englishDefault === 'string' ? { englishDefault } : {}),
-  }))
+  if (prop.plural === true) {
+    // Unexpanded, the family collapses to the declared name, which names no
+    // single CLDR category — so it carries neither a value nor a renamed
+    // category, and the caller asking this way wants the one declared key.
+    if (!expandPlurals) {
+      return [
+        {
+          groupField,
+          fieldName,
+          innerKey: key,
+          ...(prop.renamedFrom !== undefined ? { renamedFrom: prop.renamedFrom } : {}),
+        },
+      ]
+    }
+
+    // `plural === true` holds here, so a string `default` names no CLDR
+    // category and declares nothing for any of the expanded keys.
+    const declared = typeof prop.default === 'string' ? undefined : prop.default
+    return pluralStorageKeys(key).map((innerKey) => {
+      const category = innerKey.slice(key.length + 1) as PluralCategory
+      const englishDefault = declared?.[category]
+      return {
+        groupField,
+        fieldName,
+        innerKey,
+        ...(typeof englishDefault === 'string' ? { englishDefault } : {}),
+        ...(prop.renamedFrom !== undefined
+          ? { renamedFrom: `${prop.renamedFrom}_${category}` }
+          : {}),
+      }
+    })
+  }
+
+  const englishDefault = typeof prop.default === 'string' ? prop.default : undefined
+  return [
+    {
+      groupField,
+      fieldName,
+      innerKey: key,
+      ...(englishDefault !== undefined ? { englishDefault } : {}),
+      ...(prop.renamedFrom !== undefined ? { renamedFrom: prop.renamedFrom } : {}),
+    },
+  ]
 }
 
 export function collectLeafLookups(

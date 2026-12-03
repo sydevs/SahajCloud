@@ -3,7 +3,6 @@
     "global": "sy-atlas-translations",
     "locale": "nl",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/nl/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
     "excluded": "emails and event.auto_title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
@@ -13,14 +12,9 @@
       "back_to": "Terug naar %{title}",
       "close": "Sluiten",
       "cancel": "Annuleren",
-      "widget_label": "Gratis meditatielessen",
       "all_classes_free": "Alle lessen zijn gratis",
-      "copied": "Gekopieerd"
-    },
-    "settings": {
-      "theme_auto": "Systeem (automatisch)",
-      "theme_dark": "Donker thema",
-      "theme_light": "Licht thema"
+      "copied": "Gekopieerd",
+      "widget_label": "Gratis meditatielessen"
     },
     "errors": {
       "generic": "Er is iets misgegaan.",
@@ -32,7 +26,6 @@
       "not_found_region": "We konden die plaats niet vinden.",
       "config": "De Atlas is op deze pagina niet juist ingesteld.",
       "unavailable": "Je kunt op dit moment niet deelnemen aan dit programma.",
-      "back_to_region": "Evenementen in %{region} bekijken",
       "browse_countries": "Alle landen bekijken",
       "search_label": "Of zoek een plaats"
     },
@@ -41,21 +34,10 @@
       "description": "Vertel ons wat er mis is, dan geven we het door aan het team.",
       "message_label": "Wat ging er mis?",
       "message_placeholder": "Beschrijf wat je deed en wat er mis leek te gaan.",
-      "email_label": "E-mail",
       "email_help": "Optioneel — we kunnen alleen antwoorden als je dit invult.",
       "email_placeholder": "jij@voorbeeld.nl",
       "submit": "Melding versturen",
-      "sent": "Bedankt — je melding is onderweg naar het team.",
-      "blocked": "De beveiligingscontrole kon niet worden geladen, dus dit formulier kan niet worden verzonden."
-    },
-    "report_errors": {
-      "email": "Voer een geldig e-mailadres in.",
-      "message": "Schrijf minstens %{min} tekens.",
-      "message_max": "Blijf onder de %{max} tekens.",
-      "send_failed": "Je melding is niet verzonden. Wacht tot de beveiligingscontrole is vernieuwd en probeer het opnieuw.",
-      "captcha": "De veiligheidscontrole moet opnieuw. Wacht tot deze is vernieuwd en verstuur het opnieuw.",
-      "disposable_email": "Die e-mailprovider wordt niet geaccepteerd. Gebruik een adres waarop we kunnen antwoorden, of laat het leeg.",
-      "urls_not_allowed": "Links zijn niet toegestaan in het bericht. Verwijder ze en verstuur het opnieuw."
+      "sent": "Bedankt — je melding is onderweg naar het team."
     },
     "map": {
       "find_my_location": "Mijn locatie zoeken",
@@ -66,7 +48,6 @@
       "confirmed_body": "We laten anderen weten dat deze les nog doorgaat.",
       "denied_title": "Bedankt voor het doorgeven",
       "denied_body": "We controleren deze vermelding en werken hem bij. Excuses voor de fout.",
-      "nearby": "Bekijk andere lessen in de buurt",
       "below": "Andere lessen in de buurt staan hieronder."
     }
   },
@@ -83,7 +64,6 @@
       "placeholder": "Voer je plaats of postcode in"
     },
     "results": {
-      "more": "Meer tonen",
       "farther": "Verre evenementen tonen"
     },
     "sort": {
@@ -100,9 +80,7 @@
   "filters": {
     "chrome": {
       "title": "Filters",
-      "apply": "Toepassen",
       "clear": "Filters wissen",
-      "clear_one": "Wissen",
       "any_time": "Elk tijdstip",
       "show_classes_one": "%{count} les tonen",
       "show_classes_other": "%{count} lessen tonen",
@@ -123,22 +101,14 @@
       "count_other": "%{count} tijden"
     },
     "format": {
-      "label": "Vorm",
-      "any": "Alle",
-      "offline": "Op locatie",
-      "online": "Online",
-      "question": "Online of op locatie"
+      "label": "Vorm"
     },
     "cadence": {
       "label": "Frequentie",
-      "any": "Alle",
       "daily": "Dagelijks",
       "weekly": "Wekelijks",
       "monthly": "Maandelijks",
       "once": "Eenmalig"
-    },
-    "days": {
-      "short_label": "Dag"
     },
     "time": {
       "label": "Tijdstip",
@@ -184,7 +154,6 @@
       "contact_to_join_full": "Neem toch contact op met de organisator",
       "contact_to_join_late": "Neem contact op met de organisator om later in te stromen",
       "contact_for_timing": "Neem contact op met de gastheer voor de tijden",
-      "online": "Online",
       "hosted_from": "Gehost vanuit %{city}",
       "distance_away": "%{distance} verderop",
       "distance_from_place": "%{distance} vanaf %{place}",
@@ -197,15 +166,7 @@
       "type_course": "Cursus",
       "sessions_count_one": "%{count} les",
       "sessions_count_other": "%{count} lessen",
-      "see_nearby": "Bekijk evenementen in de buurt",
-      "register_now": "Registreer nu",
-      "title_in_place": "%{title} in %{place}",
-      "fact_time": "Lestijd",
-      "fact_place": "Locatie",
-      "fact_cost": "Kosten",
-      "fact_cost_free": "Altijd gratis",
-      "share_title": "Deel deze les",
-      "report_details": "Onjuiste lesgegevens melden"
+      "register_now": "Registreer nu"
     },
     "actions": {
       "contact": "Contact",
@@ -241,35 +202,20 @@
     "more_other": "+ %{count} lessen",
     "none": "Geen lessen",
     "next_7_days": "Komende 7 dagen",
-    "none_in_window": "Geen lessen op deze data.",
-    "none_match_filters": "Geen lessen die passen bij je filters op deze data.",
-    "clear_filters": "Filters wissen",
     "next_class": "Volgende les: %{date}",
-    "share_title": "Meditatielessen, %{dates}",
-    "see_calendar": "Bekijk kalender",
-    "see_list": "Bekijk lijst",
     "times_note": "Online lessen staan in je eigen tijdzone (%{zone})."
   },
   "registration": {
     "form": {
       "name": "Jouw naam",
-      "email": "Uw e-mail",
-      "starting_date": "Startdatum",
-      "show_more_dates": "Meer data tonen",
       "submit": "Register",
-      "okay": "Oké",
       "followup": "U ontvangt binnenkort een e-mailbevestiging",
       "invite_friend": "Nodig een vriend uit",
-      "online_notice": "De link naar deze les wordt naar je gemaild.",
       "online_notice_title": "Online sessie",
-      "privacy_policy": "Door uw bericht in te dienen, bevestigt u dat u akkoord gaat met het ontvangen van vervolgberichten over deze en soortgelijke evenementen, in overeenstemming met ons privacybeleid.",
-      "error_title": "Er ging iets mis",
-      "captcha_retry": "De beveiligingscontrole moet opnieuw worden gedaan. Wacht tot deze is vernieuwd en schrijf je dan nogmaals in."
+      "privacy_policy": "Door uw bericht in te dienen, bevestigt u dat u akkoord gaat met het ontvangen van vervolgberichten over deze en soortgelijke evenementen, in overeenstemming met ons privacybeleid."
     },
     "errors": {
-      "email": "Voer een geldig e-mailadres in",
-      "name": "Voer uw volledige naam in",
-      "starting_at": "Selecteer uw startdatum"
+      "name": "Voer uw volledige naam in"
     },
     "questions": {
       "experience": "Heb je eerder Sahaja Yoga meditatie beoefend?",
@@ -279,8 +225,7 @@
     }
   },
   "share": {
-    "native": "Delen…",
-    "more": "Meer"
+    "native": "Delen…"
   },
   "seo": {
     "root_title": "Gratis meditatielessen bij jou in de buurt",

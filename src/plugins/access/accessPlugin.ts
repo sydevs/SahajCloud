@@ -19,7 +19,7 @@ import { getProjectSlugs, getRoleSlugs, isTranslatableCollection } from './confi
 import { applyFieldAccessForTranslatableCollections } from './fieldAccess'
 import { restrictCreateToRequestLocale } from './localeScopedWrites'
 import { withLocalizedRoleAuth } from './localizedRolesAuth'
-import { isRegionSubtreeCollection } from './regionSubtreeAccess'
+import { isRegionSubtreeCollection, managedListFilter } from './regionSubtreeAccess'
 import { stripLockedFieldsOnSelfRead } from './stripLockedFieldsOnSelfRead'
 import { createHidden } from './visibility'
 
@@ -131,6 +131,7 @@ export function accessPlugin(options: AccessPluginOptions = {}): (config: Config
           ...(isRegionSubtreeCollection(slug) && { disableDuplicate: true }),
           admin: {
             ...collection.admin,
+            ...(isRegionSubtreeCollection(slug) && { baseFilter: managedListFilter(slug) }),
             // Respect existing hidden config, otherwise apply project-based visibility
             hidden:
               collection.admin?.hidden === true

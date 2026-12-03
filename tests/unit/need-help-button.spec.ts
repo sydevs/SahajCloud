@@ -1,28 +1,32 @@
 /**
  * @vitest-environment jsdom
  *
- * `NeedHelpButton` — the header's support link, portalled beside the locale
+ * `NeedHelpButton` — the header's support button, portalled beside the locale
  * select. A DOM is needed because the behaviour is what it does to a node it
  * does not own: it mounts into Payload's `.app-header`, publishes its width
  * there for `custom.scss`, and must take that width back on unmount, or the
  * locale select stays shifted on a header with no button.
  *
- * The stand-in for `@payloadcms/ui`'s `Button` reproduces only `el="anchor"`,
- * which renders an `<a href={url}>` (`dist/elements/Button/index.js`). jsdom has
- * no layout and no `ResizeObserver`, so `offsetWidth` and the observer are
- * stubbed.
+ * The stand-in for `@payloadcms/ui`'s `Button` reproduces only `onClick` on a
+ * `<button>`, and `useModal` only `openModal`. `HelpModal` is stubbed out: its
+ * send is `help-request.int.spec.ts`'s. jsdom has no layout and no
+ * `ResizeObserver`, so `offsetWidth` and the observer are stubbed.
  */
 import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const { openModal } = vi.hoisted(() => ({ openModal: vi.fn() }))
+
 vi.mock('@payloadcms/ui', () => ({
-  Button: ({ children, url }: { children: ReactNode; url: string }) =>
-    createElement('a', { href: url }, children),
+  Button: ({ children, onClick }: { children: ReactNode; onClick: () => void }) =>
+    createElement('button', { onClick, type: 'button' }, children),
+  useModal: () => ({ openModal }),
 }))
 
+vi.mock('@/components/admin/helpers/HelpModal', () => ({ HelpModal: () => null }))
+
 import { NeedHelpButton } from '@/components/admin/NeedHelpButton/NeedHelpButton'
-import { CONTACT_EMAIL } from '@/lib/contact'
 
 const WIDTH = 96
 
@@ -55,10 +59,12 @@ describe('NeedHelpButton', () => {
     vi.restoreAllMocks()
   })
 
-  it('mounts a mailto to the support address directly in the header', () => {
+  it('mounts directly in the header, and opens the help form rather than a mail app', () => {
     const help = header.querySelector(':scope > .need-help')
-    expect(help?.querySelector('a')?.getAttribute('href')).toBe(`mailto:${CONTACT_EMAIL}`)
     expect(header.style.getPropertyValue('--need-help-width')).toBe(`${WIDTH}px`)
+
+    act(() => help?.querySelector('button')?.click())
+    expect(openModal).toHaveBeenCalledWith('need-help')
   })
 
   it('takes its width back from the header on unmount', () => {

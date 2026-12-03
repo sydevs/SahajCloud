@@ -524,11 +524,11 @@ describe('class imports', () => {
     })
 
     // ⚠ The budget is deliberately several times the observed cost (154–296 s across
-    // CI runs), because overflowing it is unrecoverable rather than merely red: the
-    // abandoned attempt still finishes its creates, so the CI retry re-imports 500
-    // rows that `findDuplicateClass` now refuses, creates nothing, and reports
-    // `failed` instead of `review` — a symptom that names neither the row limit nor
-    // the clock.
+    // CI runs, and one runner ran every int file 1.33x slower again), because
+    // overflowing it is unrecoverable rather than merely red: the abandoned attempt
+    // still finishes its creates, so the CI retry re-imports 500 rows that
+    // `findDuplicateClass` now refuses, creates nothing, and reports `failed` instead
+    // of `review` — a symptom that names neither the row limit nor the clock.
     it(
       'imports a file at the row limit, every row a class with its line',
       { timeout: 900_000 },

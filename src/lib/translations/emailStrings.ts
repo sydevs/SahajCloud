@@ -102,10 +102,10 @@ const RECURRENCE_PREFIX = 'recurrence_'
  * The keys above that the `emails` group itself declares.
  *
  * ⚠ The table spans two groups, so a writer that fills `emails` from the whole
- * of it sends twelve keys the group does not declare — and every leaf group
- * declares `additionalProperties: false`, so Payload refuses the write with
- * `Emails > Emails` rather than naming a key. `seeds/translations/import.ts`
- * fills blanks from this subset for that reason.
+ * of it would store twelve keys in a group that does not declare them — unread
+ * by the admin, which renders from the schema, and so a translator row nobody
+ * ever sees for copy the mail does render.
+ * `seeds/translations/import.ts` fills blanks from this subset for that reason.
  */
 export const EMAILS_GROUP_DEFAULTS: Record<string, string> = Object.fromEntries(
   Object.entries(EMAIL_STRING_DEFAULTS).filter(([key]) => !key.startsWith(RECURRENCE_PREFIX)),
