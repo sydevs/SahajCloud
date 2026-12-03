@@ -217,9 +217,17 @@ export async function scopeRegionSubtreeWrite({
  * `admin.baseFilter` for a region-scoped collection: a non-admin manager's list
  * holds what they may edit, not the project-wide read.
  *
- * ⚠ **A list filter, not access.** It narrows the list view, its drawers and
- * the rich-text link picker; a document opened by its URL, a relationship
- * select and the REST API still read project-wide.
+ * ⚠ **A list filter, not access.** It narrows the list view, its drawers, the
+ * rich-text link picker and a relationship inside a Lexical block; a document
+ * opened by its URL, a relationship select and the REST API still read
+ * project-wide.
+ *
+ * ⚠ **Only the block case can refuse a save.** `BlocksFeature` ANDs this
+ * filter into each block relationship's `filterOptions`
+ * (`applyBaseFilterToFields`), and a block field validates in the normal pass,
+ * so `validateFilterOptions` enforces it on save — a link node validates as
+ * `onChange`, which skips `filterOptions` and narrows the menu alone. Inert
+ * while no block relates to `events` or `regions`.
  */
 export const managedListFilter =
   (collection: ContentSlug): BaseFilter =>
