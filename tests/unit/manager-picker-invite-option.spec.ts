@@ -24,9 +24,10 @@ describe('the manager picker invite option', () => {
     expect(inviteEmailOf(anna.value)).toBeNull()
   })
 
-  it('labels the option with the text typed, which Payload filters options by', () => {
+  it('labels the option with the address, which Payload filters options by', () => {
     const [invite] = withInviteOption([{ options: [] }], ' Anna@Example.org ', 'managers')
-    expect(invite!.label).toContain('Anna@Example.org')
+    // Case is the display's own choice: `wordBoundariesRegex` ends `'i'`.
+    expect(invite!.label.toLowerCase()).toContain('anna@example.org')
   })
 
   it('leaves the options alone for an ordinary search', () => {

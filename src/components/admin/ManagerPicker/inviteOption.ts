@@ -36,9 +36,9 @@ interface PickerOption {
  * The picker's options, flattened as Payload flattens a single-collection
  * relationship's, plus the invite option when the search is an address.
  *
- * ⚠ **The label carries the search text verbatim.** Payload's `filterOption`
- * keeps only options whose label contains what was typed, so a label naming
- * the lowercased address alone would hide the option from `Anna@…`.
+ * ⚠ **The label has to carry the address.** Payload's `filterOption` keeps only
+ * options whose label matches what was typed, so a label naming no address
+ * would hide the option from the search that asked for it.
  */
 export function withInviteOption(
   groups: { options: PickerOption[] }[],
