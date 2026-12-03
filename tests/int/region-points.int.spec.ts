@@ -1,0 +1,127 @@
+import type { Payload } from 'payload'
+
+import { sql } from '@payloadcms/db-postgres'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { PointOutcome } from '@/lib/mapbox/geocoder'
+import type { Region } from '@/payload-types'
+
+import { testData } from '../utils/testData'
+import { createTestEnvironment } from '../utils/testHelpers'
+import { withSchema } from '../utils/withSchema'
+
+const lookup = vi.hoisted(() => ({
+  outcome: { status: 'found', latitude: 46.812187, longitude: -71.20278 } as PointOutcome,
+  calls: [] as string[],
+}))
+const reported = vi.hoisted(() => ({ calls: [] as Array<{ level?: string }> }))
+
+vi.mock('@/lib/mapbox/geocoder', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/mapbox/geocoder')>()),
+  lookupMapboxPoint: vi.fn(async (id: string) => {
+    lookup.calls.push(id)
+    return lookup.outcome
+  }),
+}))
+
+vi.mock('@/plugins/sentry/capture', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/plugins/sentry/capture')>()
+  return {
+    ...original,
+    capture: vi.fn((args: Parameters<typeof original.capture>[0]) => {
+      reported.calls.push(args)
+      return original.capture(args)
+    }),
+  }
+})
+
+/**
+ * A Mapbox-identified region takes its own point from its id
+ * (`fillRegionPoint`). The coordinate fields are hidden for it by
+ * `admin.condition`, so this reads the stored row back with raw SQL to prove
+ * the hook's write is persisted anyway.
+ */
+describe('Regions fillRegionPoint', () => {
+  let payload: Payload
+  let cleanup: (() => Promise<void>) | undefined
+  let seq = 0
+
+  const create = (mapboxId: string, extra: Record<string, unknown> = {}): Promise<Region> =>
+    testData.createRegion(payload, {
+      level: 'country',
+      mapboxId,
+      latitude: null,
+      longitude: null,
+      radius: null,
+      ...extra,
+    } as never)
+
+  const stored = (id: number) =>
+    withSchema(payload, async (tx) => {
+      const result = await tx.execute(
+        sql`SELECT latitude::float8 AS latitude, longitude::float8 AS longitude FROM "regions" WHERE id = ${id}`,
+      )
+      return result.rows[0] as { latitude: number | null; longitude: number | null }
+    })
+
+  beforeAll(async () => {
+    const env = await createTestEnvironment()
+    payload = env.payload
+    cleanup = env.cleanup
+  })
+
+  afterAll(async () => {
+    await cleanup?.()
+  })
+
+  beforeEach(() => {
+    lookup.outcome = { status: 'found', latitude: 46.812187, longitude: -71.20278 }
+    lookup.calls = []
+    reported.calls = []
+  })
+
+  it('stores the looked-up point for a Mapbox id, though the fields are hidden', async () => {
+    const region = await create(`mbx-create-${++seq}`)
+    expect(await stored(region.id)).toEqual({ latitude: 46.812187, longitude: -71.20278 })
+  })
+
+  it('leaves a manual region its hand-entered coordinates and asks nothing', async () => {
+    const region = await create(`manual-points-${++seq}`, {
+      latitude: 10,
+      longitude: 20,
+      radius: 500,
+    })
+    expect(lookup.calls).toEqual([])
+    expect(await stored(region.id)).toEqual({ latitude: 10, longitude: 20 })
+  })
+
+  it('saves without a point, and reports it, when the lookup fails', async () => {
+    lookup.outcome = { status: 'unavailable' }
+    const region = await create(`mbx-fail-${++seq}`)
+    expect(await stored(region.id)).toEqual({ latitude: null, longitude: null })
+    expect(reported.calls.at(-1)).toMatchObject({ level: 'warning' })
+  })
+
+  it('looks up only when the id changed or a coordinate is missing', async () => {
+    const id = `mbx-update-${++seq}`
+    const region = await create(id)
+    lookup.calls = []
+
+    await payload.update({ collection: 'regions', id: region.id, data: { name: 'Renamed' } })
+    expect(lookup.calls).toEqual([])
+
+    lookup.outcome = { status: 'found', latitude: 1, longitude: 2 }
+    const next = `${id}-next`
+    await payload.update({ collection: 'regions', id: region.id, data: { mapboxId: next } })
+    expect(lookup.calls).toEqual([next])
+    expect(await stored(region.id)).toEqual({ latitude: 1, longitude: 2 })
+  })
+
+  it('fills a missing point on a later save', async () => {
+    lookup.outcome = { status: 'unavailable' }
+    const region = await create(`mbx-late-${++seq}`)
+    lookup.outcome = { status: 'found', latitude: 3, longitude: 4 }
+    await payload.update({ collection: 'regions', id: region.id, data: { name: 'Again' } })
+    expect(await stored(region.id)).toEqual({ latitude: 3, longitude: 4 })
+  })
+})
