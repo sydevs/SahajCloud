@@ -15,11 +15,10 @@ import { MigrateUpArgs, MigrateDownArgs } from '@payloadcms/db-postgres'
  * ⚠ This snapshot does NOT carry `common_report_errors`, which 20261202_165243's does
  * on purpose: the boot rename reads seven keys' words out of that column, so it outlives
  * its declaration by one deploy (#1324), and a snapshot still holding it is what makes a
- * later migrate:create emit its drop. Generated from the merged config, which no longer
- * declares the group, this one leaves the column unnamed — so the drop is neither run
- * here nor emitted later, and the column survives in production until a migration names
- * it. Dropping it from this deploy instead would take the words away before the rename
- * reads them.
+ * later migrate:create emit its drop. 20261202_194718, off `main`, is that drop; this
+ * snapshot already describes the schema after it, so merging that migration in needed no
+ * heal of its own. Dropping the column a deploy earlier would have taken the words away
+ * before the rename read them.
  *
  * Keep the timestamp: it is what makes this snapshot newest.
  */

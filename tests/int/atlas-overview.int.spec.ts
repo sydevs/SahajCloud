@@ -232,6 +232,16 @@ describe('Atlas overview', () => {
       expect(titles(recommendations.items.rows.docs)).toEqual(['Assigned program'])
     })
 
+    /** Every event on the program home is their own, so `?filter=mine` lists them all. */
+    it('lists every event under the "mine" filter', async () => {
+      const data = await getAtlasManagerData(
+        await reqAs(programManager),
+        query_({ filter: 'mine' }),
+      )
+      expect(titles(data.items.rows.docs)).toEqual(['Assigned program'])
+      expect(data.items.counts.mine).toBe(data.items.counts.all)
+    })
+
     /** They may not create an event, so the home offers who to ask instead (#1140). */
     it('is offered the managers above their events, in place of creating one', async () => {
       const data = await getAtlasManagerData(await reqAs(programManager), QUERY)

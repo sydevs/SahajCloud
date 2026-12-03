@@ -16,11 +16,6 @@
       "copied": "Másolva",
       "widget_label": "Ingyenes meditációs órák"
     },
-    "settings": {
-      "theme_auto": "Rendszer (automatikus)",
-      "theme_dark": "Sötét téma",
-      "theme_light": "Világos téma"
-    },
     "errors": {
       "generic": "Valami hiba történt.",
       "retry": "Újrapróbálkozás",

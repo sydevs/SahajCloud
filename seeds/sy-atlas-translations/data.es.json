@@ -16,11 +16,6 @@
       "copied": "Copiado",
       "widget_label": "Clases de meditación gratuitas"
     },
-    "settings": {
-      "theme_auto": "Sistema (automático)",
-      "theme_dark": "Tema oscuro",
-      "theme_light": "Tema claro"
-    },
     "errors": {
       "generic": "Algo ha salido mal.",
       "retry": "Reintentar",

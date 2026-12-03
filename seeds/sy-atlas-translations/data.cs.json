@@ -16,11 +16,6 @@
       "copied": "Zkopírováno",
       "widget_label": "Bezplatné meditační kurzy"
     },
-    "settings": {
-      "theme_auto": "Systémový (auto)",
-      "theme_dark": "Tmavý motiv",
-      "theme_light": "Světlý motiv"
-    },
     "errors": {
       "generic": "Něco se pokazilo.",
       "retry": "Zkusit znovu",

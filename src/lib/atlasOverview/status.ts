@@ -102,7 +102,10 @@ export interface OpenItemEvent {
   proposal?: null | { changedFields: string[]; id: number; receivedAt: string }
   /** On an admin's row, the region nothing up the chain manages. */
   unmanagedRegionId?: number
-  /** A region scope's "Your events", which the region email also leaves out. */
+  /**
+   * The reader's own listing: every event of a program scope, and a region
+   * scope's "Your events", which the region email also leaves out.
+   */
   ownEvent?: boolean
 }
 
