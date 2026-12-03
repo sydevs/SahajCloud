@@ -4,7 +4,7 @@
   "properties": {
     "common": {
       "type": "object",
-      "description": "Chrome shared by every view — the drawer stack, settings, error fallbacks, form labels and messages, the report form, map controls, and the post-event feedback banner.",
+      "description": "Chrome shared by every view — the drawer stack, error fallbacks, form labels and messages, the report form, map controls, and the post-event feedback banner.",
       "properties": {
         "chrome": {
           "type": "object",
@@ -76,28 +76,6 @@
               "default": "Free meditation classes",
               "description": "The atlas's own name in this language, used as the landing page's <title> when the locale carries no seo.root_title. Read by GET /api/atlas/seo, never by the widget.",
               "reader": "sahajcloud"
-            }
-          },
-          "additionalProperties": false
-        },
-        "settings": {
-          "type": "object",
-          "description": "The settings drawer: theme choice.",
-          "properties": {
-            "theme_auto": {
-              "type": "string",
-              "default": "System (Auto)",
-              "description": "Theme row: follow the operating system’s light/dark setting."
-            },
-            "theme_dark": {
-              "type": "string",
-              "default": "Dark theme",
-              "description": "Theme row: always dark."
-            },
-            "theme_light": {
-              "type": "string",
-              "default": "Light theme",
-              "description": "Theme row: always light."
             }
           },
           "additionalProperties": false
@@ -258,12 +236,12 @@
         },
         "report": {
           "type": "object",
-          "description": "The report-an-issue form: settings row, modal heading, fields, and its two end states.",
+          "description": "The report-an-issue form, opened from an error screen: modal heading, fields, and its two end states.",
           "properties": {
             "title": {
               "type": "string",
               "default": "Report an issue",
-              "description": "Settings row, error-fallback action, and the report modal’s heading."
+              "description": "Error-fallback action, and the report modal’s heading."
             },
             "description": {
               "type": "string",

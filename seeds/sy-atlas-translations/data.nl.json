@@ -16,11 +16,6 @@
       "copied": "Gekopieerd",
       "widget_label": "Gratis meditatielessen"
     },
-    "settings": {
-      "theme_auto": "Systeem (automatisch)",
-      "theme_dark": "Donker thema",
-      "theme_light": "Licht thema"
-    },
     "errors": {
       "generic": "Er is iets misgegaan.",
       "retry": "Opnieuw proberen",
