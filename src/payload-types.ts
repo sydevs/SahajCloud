@@ -8879,7 +8879,6 @@ export interface SyAtlasTranslation {
   id: number;
   common?: {
     chrome?: SyAtlasTranslationsCommonChromeStrings;
-    settings?: SyAtlasTranslationsCommonSettingsStrings;
     format?: SyAtlasTranslationsCommonFormatStrings;
     form?: SyAtlasTranslationsCommonFormStrings;
     form_errors?: SyAtlasTranslationsCommonFormErrorsStrings;
@@ -8993,21 +8992,6 @@ export interface SyAtlasTranslationsCommonChromeStrings {
   widget_label?: string;
   [k: string]: unknown;
 }
-export interface SyAtlasTranslationsCommonSettingsStrings {
-  /**
-   * Theme row: follow the operating system’s light/dark setting.
-   */
-  theme_auto?: string;
-  /**
-   * Theme row: always dark.
-   */
-  theme_dark?: string;
-  /**
-   * Theme row: always light.
-   */
-  theme_light?: string;
-  [k: string]: unknown;
-}
 export interface SyAtlasTranslationsCommonFormatStrings {
   /**
    * Format word for a class held online: the Online filter option, the where-line badge on a class, and the badge on a calendar entry.
@@ -9114,7 +9098,7 @@ export interface SyAtlasTranslationsCommonErrorsStrings {
 }
 export interface SyAtlasTranslationsCommonReportStrings {
   /**
-   * Settings row, error-fallback action, and the report modal’s heading.
+   * Error-fallback action, and the report modal’s heading.
    */
   title?: string;
   /**
@@ -10664,7 +10648,6 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
     | T
     | {
         chrome?: T;
-        settings?: T;
         format?: T;
         form?: T;
         form_errors?: T;

@@ -16,11 +16,6 @@
       "copied": "Copié",
       "widget_label": "Cours de méditation gratuits"
     },
-    "settings": {
-      "theme_auto": "Système (auto)",
-      "theme_dark": "Thème sombre",
-      "theme_light": "Thème clair"
-    },
     "errors": {
       "generic": "Une erreur s'est produite.",
       "retry": "Réessayer",
