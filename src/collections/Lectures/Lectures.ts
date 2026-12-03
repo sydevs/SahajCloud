@@ -1,6 +1,6 @@
 import type { CollectionConfig, Where } from 'payload'
 
-import { mediaField, urlField } from '@/fields'
+import { hideUntilCreated, mediaField, urlField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
 import { weMeditatePreviewUrl } from '@/lib/env'
 import { lectureMetadataSchema } from '@/lib/lectures/nirmalaVidya'
@@ -114,7 +114,7 @@ export const Lectures: CollectionConfig = {
       required: false, // Hook satisfies this on create for full lectures
       localized: true,
       admin: {
-        condition: (data) => !!data?.id, // Hidden during create — the hook auto-populates this field for full lectures
+        condition: hideUntilCreated, // Hidden during create — the hook auto-populates this field for full lectures
       },
     },
     mediaField({
@@ -123,7 +123,7 @@ export const Lectures: CollectionConfig = {
       admin: {
         description:
           'Optional override for the Nirmala Vidya thumbnail. If blank, the API thumbnail is used.',
-        condition: (data) => !!data?.id,
+        condition: hideUntilCreated,
       },
     }),
     {
@@ -138,7 +138,7 @@ export const Lectures: CollectionConfig = {
             components: {
               Field: '@/components/admin/TimestampInput',
             },
-            condition: (data) => !!data?.id,
+            condition: hideUntilCreated,
           },
         },
         {
@@ -150,7 +150,7 @@ export const Lectures: CollectionConfig = {
             components: {
               Field: '@/components/admin/TimestampInput',
             },
-            condition: (data) => !!data?.id,
+            condition: hideUntilCreated,
           },
           validate: (
             value: number | null | undefined,
@@ -173,7 +173,7 @@ export const Lectures: CollectionConfig = {
       admin: {
         description:
           'Per-locale subtitle overrides. Any locale not listed here falls back to the parent lecture’s Nirmala Vidya subtitles.',
-        condition: (data) => !!data?.id && data?.type === 'clip',
+        condition: (data) => hideUntilCreated(data) && data?.type === 'clip',
       },
       fields: [
         {
@@ -206,7 +206,7 @@ export const Lectures: CollectionConfig = {
       },
       admin: {
         readOnly: true,
-        condition: (data) => !!data?.id && data?.type === 'full',
+        condition: (data) => hideUntilCreated(data) && data?.type === 'full',
         description: 'Auto-populated from Nirmala Vidya API and updated monthly.',
       },
     }),
@@ -236,7 +236,7 @@ export const Lectures: CollectionConfig = {
         description:
           'A user can view this lecture if they are a member of any of these audience groups. If empty, this lecture is only visible when directly referenced (e.g. from a meditation or path step).',
         position: 'sidebar',
-        condition: (data) => !!data?.id,
+        condition: hideUntilCreated,
       },
     },
     {
@@ -248,7 +248,7 @@ export const Lectures: CollectionConfig = {
         description:
           'User choices this lecture is relevant to. Used by the app to select contextually appropriate lectures.',
         position: 'sidebar',
-        condition: (data) => !!data?.id,
+        condition: hideUntilCreated,
       },
     },
     {
@@ -260,7 +260,7 @@ export const Lectures: CollectionConfig = {
         description:
           'Chakras and nadis discussed in this lecture. This allows us to select relevant lectures when a viewer finishes a meditation.',
         position: 'sidebar',
-        condition: (data) => !!data?.id,
+        condition: hideUntilCreated,
       },
     },
     {
@@ -273,7 +273,7 @@ export const Lectures: CollectionConfig = {
         description:
           'Lectures with priority > 0 are always returned first in the for-audience feed, sorted by priority (highest first). Lectures with equal priority are shuffled randomly. Leave at 0 for the normal random pool.',
         position: 'sidebar',
-        condition: (data) => !!data?.id,
+        condition: hideUntilCreated,
       },
     },
     {
@@ -284,7 +284,7 @@ export const Lectures: CollectionConfig = {
       admin: {
         allowCreate: true,
         defaultColumns: ['title', 'startTime', 'stopTime', 'subtleSystemNodes'],
-        condition: (data) => !!data?.id && data?.type === 'full',
+        condition: (data) => hideUntilCreated(data) && data?.type === 'full',
       },
     },
   ],

@@ -3049,7 +3049,7 @@ export interface Meditation {
   /**
    * Choose an image tagged “meditation”.
    */
-  thumbnail: number | Image;
+  thumbnail?: (number | null) | Image;
   type: 'daily' | 'lesson';
   /**
    * Shows which categories use this meditation for each time of day. Managed from the Categories collection.

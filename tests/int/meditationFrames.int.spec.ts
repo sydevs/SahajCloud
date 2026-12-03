@@ -28,7 +28,7 @@ describe('Meditation Frames Field', () => {
 
     // Create test dependencies
     testNarrator = await testData.createNarrator(payload, { gender: 'male' })
-    testImageMedia = await testData.createMediaImage(payload)
+    testImageMedia = await testData.createMeditationThumbnail(payload)
 
     // Create test frames
     testFrame1 = await testData.createFrame(payload, {

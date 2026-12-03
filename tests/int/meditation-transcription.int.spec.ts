@@ -124,7 +124,7 @@ describe('meditation transcription', () => {
     payload = env.payload
     cleanup = env.cleanup
 
-    const thumbnail = await testData.createMediaImage(
+    const thumbnail = await testData.createMeditationThumbnail(
       payload,
       { alt: 'Meditation thumbnail', hidden: false },
       'image-1050x700.webp',

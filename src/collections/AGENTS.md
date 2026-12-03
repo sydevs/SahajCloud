@@ -146,6 +146,23 @@ shared constant, so the picker and the validator cannot narrow differently.
 `true` for an unchanged id first — `relationUnchanged`
 (`@/lib/utilities/relationId`) owns that rule and why.
 
+### ⚠ A validator is skipped under a false condition — a field hook is not
+
+Composing is only half the fix. The condition skip above reaches an **ancestor
+tab's** condition too, so a field behind `!!id` is unjudged on every create —
+which is exactly the operation an API bypass arrives on. `mediaField`'s tag gate
+rode on `validate` for that reason and accepted an untagged image on
+`POST /api/meditations` (#1329).
+
+A refusal that must hold whatever the condition says belongs in a
+**`beforeValidate` field hook**, which Payload runs either way. Leave the
+validator only what is meant to follow the condition, usually `required` alone,
+and do not state the rule in both: the hook stage precedes validation, so a
+copy in the validator is unreachable.
+
+The split is **which rules follow the admin's visibility**, not server versus
+browser.
+
 ## `defaultPopulate`
 
 `defaultPopulate` controls what's included **only when a doc is loaded
