@@ -4,7 +4,7 @@ import { useDocumentInfo, useModal } from '@payloadcms/ui'
 import React from 'react'
 
 import { InfoBanner } from '@/components/admin/InfoBanner'
-import { HelpModal } from '@/components/admin/NeedHelpButton/HelpModal'
+import { HelpModal } from '@/components/admin/helpers/HelpModal'
 
 const MODAL_SLUG = 'manager-edit-help'
 

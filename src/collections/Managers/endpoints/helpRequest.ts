@@ -4,24 +4,29 @@ import { z } from 'zod'
 
 import { errorResponse, parseBody, requireActiveManager } from '@/lib/endpoints'
 import { runQueueSoon } from '@/lib/jobs/runQueueSoon'
+import type { Manager } from '@/payload-types'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 
-/** The longest message accepted — the contact intake's own cap on a message. */
-export const HELP_MESSAGE_MAX = 5000
+const MESSAGE_MAX = 5000
 
-/** A user agent is context, not content: anything past this is cut, not refused. */
-const USER_AGENT_MAX = 500
+/** Context is cut to this, never refused: it must not cost the manager their message. */
+const CONTEXT_MAX = 2000
+
+const context = z
+  .string()
+  .optional()
+  .transform((value) => value?.slice(0, CONTEXT_MAX))
 
 const bodySchema = z.object({
   message: z
     .string()
     .trim()
     .min(1, { message: 'Write a message first.' })
-    .max(HELP_MESSAGE_MAX, { message: `Keep the message under ${HELP_MESSAGE_MAX} characters.` }),
-  // The admin page the manager was on, and the admin locale — both for the
-  // reader's context only, so neither is checked beyond its length.
-  path: z.string().max(2000).optional(),
-  locale: z.string().max(20).optional(),
+    .max(MESSAGE_MAX, { message: `Keep the message under ${MESSAGE_MAX} characters.` }),
+  // The admin page the manager was on, and the admin locale: the reader's
+  // context only, so neither is checked beyond its length.
+  path: context,
+  locale: context,
 })
 
 /**
@@ -41,13 +46,11 @@ export const helpRequest: Endpoint = {
   handler: async (req) => {
     const denied = requireActiveManager(req)
     if (denied) return denied
+    const user = req.user as Manager
 
     const parsed = await parseBody(req, bodySchema)
     if (!parsed.ok) return parsed.response
     const { message, path, locale } = parsed.data
-
-    const user = req.user as { id: number | string; name?: string | null; email?: string | null }
-    if (!user.email) return errorResponse('Your account has no email address to reply to.', 400)
 
     try {
       // No `req`: there is no transaction to join, so the row is visible to
@@ -56,12 +59,12 @@ export const helpRequest: Endpoint = {
         task: 'sendHelpRequest',
         queue: 'default',
         input: {
-          senderName: user.name?.trim() || undefined,
+          senderName: user.name.trim() || undefined,
           senderEmail: user.email,
           message,
           path,
           locale,
-          userAgent: req.headers.get('user-agent')?.slice(0, USER_AGENT_MAX) || undefined,
+          userAgent: req.headers.get('user-agent')?.slice(0, CONTEXT_MAX) || undefined,
           receivedAt: new Date().toISOString(),
         },
       })
@@ -84,6 +87,6 @@ export const helpRequest: Endpoint = {
       context: { managerId: user.id },
     })
 
-    return Response.json({ ok: true, replyTo: user.email })
+    return Response.json({ ok: true })
   },
 }

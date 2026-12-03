@@ -4,7 +4,7 @@ import { Button, useModal } from '@payloadcms/ui'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import { HelpModal } from './HelpModal'
+import { HelpModal } from '@/components/admin/helpers/HelpModal'
 
 const MODAL_SLUG = 'need-help'
 

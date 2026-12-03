@@ -9,19 +9,14 @@ export const HELP_REQUEST_SOURCE = 'SahajCloud admin'
  * Email a manager's "Need help?" message to the support inbox, with
  * `Reply-To` set to the manager, so answering it is pressing Reply.
  *
- * It replaced a bare `mailto:` link, which failed with "cannot compose an
- * email" on a device with no mail app set up and left the manager nothing to
- * copy. Queued by `POST /api/managers/help-request`, which answers at once;
- * a send that fails here throws, and the retries are what a mail outage gets.
+ * Queued by `POST /api/managers/help-request`, which answers at once; a send
+ * that fails here throws, and the retries are what a mail outage gets.
  *
  * ⚠ **Not a `user-submissions` row, on purpose** (owner decision, 2026-12-02).
  * That intake would upsert the manager into `users` to give the email a
  * `Reply-To`, and screen them as a stranger. The message lives only in this
  * job's input, which `payload-jobs` keeps for its retention window — admin-only,
  * like every `payload-*` entity.
- *
- * The sender's name and address are the endpoint's to fill, from `req.user`,
- * never from the request body — so a message cannot claim another sender.
  */
 export const SendHelpRequest: TaskConfig<'sendHelpRequest'> = {
   slug: 'sendHelpRequest',

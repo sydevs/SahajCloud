@@ -9,6 +9,7 @@
 
 .fallback {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: calc(var(--base) / 4);
   color: var(--theme-elevation-500);

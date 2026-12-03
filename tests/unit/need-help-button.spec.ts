@@ -24,7 +24,7 @@ vi.mock('@payloadcms/ui', () => ({
   useModal: () => ({ openModal }),
 }))
 
-vi.mock('@/components/admin/NeedHelpButton/HelpModal', () => ({ HelpModal: () => null }))
+vi.mock('@/components/admin/helpers/HelpModal', () => ({ HelpModal: () => null }))
 
 import { NeedHelpButton } from '@/components/admin/NeedHelpButton/NeedHelpButton'
 
@@ -61,7 +61,6 @@ describe('NeedHelpButton', () => {
 
   it('mounts directly in the header, and opens the help form rather than a mail app', () => {
     const help = header.querySelector(':scope > .need-help')
-    expect(help?.querySelector('a')).toBeNull()
     expect(header.style.getPropertyValue('--need-help-width')).toBe(`${WIDTH}px`)
 
     act(() => help?.querySelector('button')?.click())

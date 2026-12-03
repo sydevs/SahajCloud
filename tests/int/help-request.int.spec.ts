@@ -86,7 +86,7 @@ describe('Need help? (POST /api/managers/help-request)', () => {
     )
 
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ ok: true, replyTo: manager.email })
+    expect(res.body).toEqual({ ok: true })
     expect(await queuedFor('someone-else@example.com')).toHaveLength(0)
 
     const [job] = await queuedFor(manager.email)
@@ -99,6 +99,18 @@ describe('Need help? (POST /api/managers/help-request)', () => {
       locale: 'cs',
       userAgent: 'SpecAgent/1.0',
     })
+  })
+
+  it('cuts overlong context rather than refusing the message', async () => {
+    const other = await testData.createManager(payload, { name: 'Long Url' })
+    const res = await call(
+      { message: 'Help.', path: `/admin?${'x'.repeat(3000)}` },
+      asManager(other),
+    )
+
+    expect(res.status).toBe(200)
+    const [job] = await queuedFor(other.email)
+    expect((job?.input as { path: string }).path).toHaveLength(2000)
   })
 
   it('emails the support inbox with Reply-To set to the manager', async () => {
