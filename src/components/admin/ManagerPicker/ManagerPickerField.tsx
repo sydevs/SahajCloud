@@ -63,10 +63,14 @@ async function requestInvite(
  * that person's account, or asks for their name and opens one, then puts them
  * in the field for the Save to assign (`docs/rules/access.md`).
  *
- * ⚠ **Payload's input exposes neither its search text nor its menu**, so the
- * text is read off the events bubbling out of it, the option is added through
- * `formatDisplayedOptions`, and `onChange` takes the option before `setValue`.
- * `tests/unit/manager-picker-payload-seams.spec.ts` pins each seam.
+ * ⚠ **Payload's input exposes neither its search text nor its menu**, so this
+ * stands on six of its internals: the search text read off bubbling events,
+ * react-select's `rs__control` class, `formatDisplayedOptions`, a
+ * `filterOption` matching the label, `onChange` before `setValue`, and
+ * `relationTo` keeping one identity. Each fails silently, the option or a
+ * held manager's label just going missing, so
+ * `tests/unit/manager-picker-payload-seams.spec.ts` pins all but the first,
+ * which no source line carries.
  */
 const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) => {
   const {

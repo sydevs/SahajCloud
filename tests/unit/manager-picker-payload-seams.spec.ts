@@ -28,4 +28,12 @@ describe("the Payload seams ManagerPicker's invite option relies on", () => {
   it("names react-select's control `rs__control`, which the search listener matches", () => {
     expect(read('elements/ReactSelect/index.js')).toContain('classNamePrefix: "rs"')
   })
+
+  it('clears its options whenever `relationTo` changes identity, so ours is module-level', () => {
+    expect(input).toMatch(/type: 'CLEAR'[\s\S]{0,400}?\}, \[[^\]]*relationTo[^\]]*\]/)
+  })
+
+  it('filters options by their label, which is what the invite label has to carry', () => {
+    expect(input).toMatch(/const filterOption = useCallback\([\s\S]{0,600}?String\(item\.label\)/)
+  })
 })
