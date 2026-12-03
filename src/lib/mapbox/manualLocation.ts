@@ -15,21 +15,6 @@ export const isManualMapboxId = (value: unknown): boolean =>
   typeof value === 'string' && (value === MANUAL_PREFIX || value.startsWith(`${MANUAL_PREFIX}-`))
 
 /**
- * True for a Mapbox place id as the admin picker stores one: base64 of `urn:mbxplc:…`.
- *
- * ⚠ **Not the same set as `!isManualMapboxId`.** Test and fixture rows carry made-up ids
- * (`rd.countryA`) that are neither, so a rule meant for geocoded rows only keys on this.
- */
-export const isMapboxPlaceId = (value: unknown): boolean => {
-  if (typeof value !== 'string') return false
-  try {
-    return atob(value.replace(/-/g, '+').replace(/_/g, '/')).startsWith('urn:mbxplc:')
-  } catch {
-    return false
-  }
-}
-
-/**
  * A unique hand-entered location id. Pass a stable `seed` (e.g. a natural key)
  * for a deterministic, idempotent value; omit it for a random uuid.
  */

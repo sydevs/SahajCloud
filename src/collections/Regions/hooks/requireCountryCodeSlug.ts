@@ -3,7 +3,21 @@ import type { FieldHook } from 'payload'
 import { ValidationError } from 'payload'
 
 import { isCountryCode } from '@/lib/geography'
-import { isMapboxPlaceId } from '@/lib/mapbox/manualLocation'
+
+/**
+ * A Mapbox place id as the admin picker stores one: base64 of `urn:mbxplc:…`.
+ *
+ * ⚠ **Not the same set as `!isManualMapboxId`.** Test and fixture rows carry
+ * made-up ids (`rd.countryA`) that are neither, so this decides the scope.
+ */
+const isGeocoded = (value: unknown): boolean => {
+  if (typeof value !== 'string') return false
+  try {
+    return atob(value.replace(/-/g, '+').replace(/_/g, '/')).startsWith('urn:mbxplc:')
+  } catch {
+    return false
+  }
+}
 
 /**
  * Refuses a geocoded country whose slug is not its lowercase ISO 3166-1 alpha-2
@@ -15,13 +29,13 @@ import { isMapboxPlaceId } from '@/lib/mapbox/manualLocation'
  * hook runs before field hooks, and would pass an `in` the generator then
  * rewrites to `india`.
  *
- * ⚠ **Only a country with a real Mapbox place id is held to it.** Every
- * production country has one, while the fixture's and the test suite's
- * throwaway countries do not, and would collide in a two-letter namespace.
+ * ⚠ **Only a geocoded country is held to it.** Every production country is
+ * one, while the fixture's and the test suite's throwaway countries would
+ * collide in a two-letter namespace.
  */
 export const requireCountryCodeSlug: FieldHook = ({ data, req }) => {
   const { level, mapboxId, slug } = data ?? {}
-  if (level !== 'country' || !isMapboxPlaceId(mapboxId)) return undefined
+  if (level !== 'country' || !isGeocoded(mapboxId)) return undefined
   if (typeof slug === 'string' && /^[a-z]{2}$/.test(slug) && isCountryCode(slug)) return undefined
   throw new ValidationError(
     {
