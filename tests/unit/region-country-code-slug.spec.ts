@@ -10,7 +10,7 @@ const run = (data: Record<string, unknown>) =>
   requireCountryCodeSlug({ data, req: { t: (key: string) => key } } as unknown as Args)
 
 describe('requireCountryCodeSlug', () => {
-  it.each(['india', 'IN', 'zq'])('refuses a geocoded country slugged %s', (slug) => {
+  it.each(['india', 'IN', 'i', 'in1'])('refuses a geocoded country slugged %s', (slug) => {
     expect(() => run({ level: 'country', mapboxId: MAPBOX_PLACE_ID, slug })).toThrow(
       ValidationError,
     )
@@ -18,6 +18,12 @@ describe('requireCountryCodeSlug', () => {
 
   it('accepts its ISO code', () => {
     expect(run({ level: 'country', mapboxId: MAPBOX_PLACE_ID, slug: 'in' })).toBeUndefined()
+  })
+
+  // Shape is the whole test, so a real code this project's country list omits
+  // (`sj`) saves — and so does a hand-typed two-letter non-code.
+  it.each(['sj', 'zq'])('accepts any two lowercase letters: %s', (slug) => {
+    expect(run({ level: 'country', mapboxId: MAPBOX_PLACE_ID, slug })).toBeUndefined()
   })
 
   it('leaves a level below country, and a country with no Mapbox place id, alone', () => {

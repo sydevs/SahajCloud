@@ -2,8 +2,6 @@ import type { FieldHook } from 'payload'
 
 import { ValidationError } from 'payload'
 
-import { isCountryCode } from '@/lib/geography'
-
 /**
  * A Mapbox place id as the admin picker stores one: base64 of `urn:mbxplc:…`.
  *
@@ -32,11 +30,18 @@ const isGeocoded = (value: unknown): boolean => {
  * ⚠ **Only a geocoded country is held to it.** Every production country is
  * one, while the fixture's and the test suite's throwaway countries would
  * collide in a two-letter namespace.
+ *
+ * ⚠ **Two lowercase letters is the whole test, matching the consumer's own
+ * (`isoCountryCode`, SahajAtlasWeb `src/lib/shape/country.ts`).** Checking the
+ * code against this project's country list refuses `sj` and any other real code
+ * `country-region-data` omits.
+ * shortcut: a hand-typed two-letter non-code is stored, upgrade when the project
+ * gains an ISO-authoritative country set.
  */
 export const requireCountryCodeSlug: FieldHook = ({ data, req }) => {
   const { level, mapboxId, slug } = data ?? {}
   if (level !== 'country' || !isGeocoded(mapboxId)) return undefined
-  if (typeof slug === 'string' && /^[a-z]{2}$/.test(slug) && isCountryCode(slug)) return undefined
+  if (typeof slug === 'string' && /^[a-z]{2}$/.test(slug)) return undefined
   throw new ValidationError(
     {
       collection: 'regions',
