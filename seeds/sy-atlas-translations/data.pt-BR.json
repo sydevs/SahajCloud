@@ -16,11 +16,6 @@
       "copied": "Copiado",
       "widget_label": "Aulas de meditação gratuitas"
     },
-    "settings": {
-      "theme_auto": "Sistema (automático)",
-      "theme_dark": "Tema escuro",
-      "theme_light": "Tema claro"
-    },
     "errors": {
       "generic": "Algo deu errado.",
       "retry": "Tentar novamente",

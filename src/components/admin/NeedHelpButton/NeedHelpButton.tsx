@@ -1,14 +1,16 @@
 'use client'
 
-import { Button } from '@payloadcms/ui'
+import { Button, useModal } from '@payloadcms/ui'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import { CONTACT_EMAIL } from '@/lib/contact'
+import { HelpModal } from '@/components/admin/helpers/HelpModal'
+
+const MODAL_SLUG = 'need-help'
 
 /**
- * "Need help?" in the admin header, to the right of the locale select: a
- * `mailto:` to the support address.
+ * "Need help?" in the admin header, to the right of the locale select. It
+ * opens `HelpModal`, which emails support rather than handing off to a mail app.
  *
  * ⚠ Payload's header has no slot there. `admin.components.actions` renders to
  * the left of the localizer, which Payload pins absolutely so its popup escapes
@@ -20,6 +22,7 @@ export function NeedHelpButton(): React.ReactElement {
   const markerRef = useRef<HTMLSpanElement>(null)
   const helpRef = useRef<HTMLDivElement>(null)
   const [header, setHeader] = useState<HTMLElement | null>(null)
+  const { openModal } = useModal()
 
   useEffect(() => {
     setHeader(markerRef.current?.closest<HTMLElement>('.app-header') ?? null)
@@ -48,10 +51,9 @@ export function NeedHelpButton(): React.ReactElement {
             <div className="need-help" ref={helpRef}>
               <Button
                 buttonStyle="secondary"
-                el="anchor"
                 margin={false}
                 size="small"
-                url={`mailto:${CONTACT_EMAIL}`}
+                onClick={() => openModal(MODAL_SLUG)}
               >
                 Need help?
               </Button>
@@ -59,6 +61,7 @@ export function NeedHelpButton(): React.ReactElement {
             header,
           )
         : null}
+      <HelpModal slug={MODAL_SLUG} />
     </>
   )
 }

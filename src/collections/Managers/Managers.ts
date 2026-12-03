@@ -14,6 +14,7 @@ import {
 import { adminOnlyFieldAccess, getRoleOptions, getProjectOptions } from '@/plugins/access'
 
 import { lockManagerFieldReads } from './access'
+import { helpRequest } from './endpoints/helpRequest'
 import { inviteByEmail } from './endpoints/inviteByEmail'
 import { setProject } from './endpoints/setProject'
 import { MANAGER_NOTIFICATIONS_TAB } from './login'
@@ -23,7 +24,7 @@ export const Managers: CollectionConfig = {
   // Access control is applied by accessPlugin with self-access pattern
   // `setProject` is the lightweight self-only Current Project write path (#532).
   // `inviteByEmail` is the manager pickers' find-or-create by address.
-  endpoints: [setProject, inviteByEmail],
+  endpoints: [setProject, helpRequest, inviteByEmail],
   auth: {
     // 7 days, in seconds (Payload's default is 2 hours). It bounds the JWT,
     // the session row and the cookie alike, and `createSession` reads it, so a
