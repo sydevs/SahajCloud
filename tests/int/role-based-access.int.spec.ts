@@ -770,28 +770,30 @@ describe('Role-Based Access Control', () => {
       expect(seen.id).toBe(event.id)
     })
 
-    it('lists only what it may edit in the admin list view, and an admin everything', async () => {
-      const listedIds = async (collection: 'events' | 'regions', user: PayloadRequest['user']) => {
-        const req = { payload, user, context: {} } as PayloadRequest
-        const where = await payload.collections[collection].config.admin.baseFilter!({
-          limit: 10,
-          page: 1,
-          req,
-          sort: '',
-        })
-        if (where === null) return null
-        const { docs } = await payload.find({
-          collection,
-          where,
-          depth: 0,
-          draft: true,
-          pagination: false,
-          overrideAccess: true,
-          select: {},
-        })
-        return new Set(docs.map((doc) => doc.id))
-      }
+    // `null` is Payload's "no extra constraint", so the admin's unfiltered list
+    // and a scoped manager's are different return values, not a wider set.
+    const listedIds = async (collection: 'events' | 'regions', user: PayloadRequest['user']) => {
+      const req = { payload, user, context: {} } as PayloadRequest
+      const where = await payload.collections[collection].config.admin.baseFilter!({
+        limit: 10,
+        page: 1,
+        req,
+        sort: '',
+      })
+      if (where === null) return null
+      const { docs } = await payload.find({
+        collection,
+        where,
+        depth: 0,
+        draft: true,
+        pagination: false,
+        overrideAccess: true,
+        select: {},
+      })
+      return new Set(docs.map((doc) => doc.id))
+    }
 
+    it('lists only what it may edit in the admin list view, and an admin everything', async () => {
       const inside = await createEvent({ region: cityId, address: { street: 'Inside' } })
       const outside = await createEvent({ region: otherVenueId, address: { street: 'Outside' } })
       const assigned = await createEvent({
@@ -809,6 +811,25 @@ describe('Role-Based Access Control', () => {
       expect(regions).toEqual(new Set([regionId, cityId, venueId]))
 
       expect(await listedIds('events', managerUser(env.adminUser))).toBeNull()
+    })
+
+    it('fails closed on regions for an assignee who owns none', async () => {
+      const named = await testData.createManager(payload, {
+        name: 'Atlas Listed Assignee',
+        roles: [],
+      })
+      const own = await createEvent({
+        region: otherVenueId,
+        manager: named.id,
+        address: { street: 'Assignee Own' },
+      })
+      const assignee = await testData.authUser(payload, named)
+
+      expect(await listedIds('events', managerUser(assignee))).toEqual(new Set([own.id]))
+      // The one branch where a wrong polarity would be a hole: no owned
+      // subtree makes the list-level `update` scope `false`, which has to
+      // become a match-nothing Where and not an unfiltered list.
+      expect(await listedIds('regions', managerUser(assignee))).toEqual(new Set())
     })
 
     it('updates regions within its subtree, but not a sibling branch or an ancestor', async () => {
