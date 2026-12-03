@@ -27,7 +27,7 @@
  */
 
 import type { ContentSlug } from './types'
-import type { FieldAccess, PayloadRequest, Where } from 'payload'
+import type { BaseFilter, FieldAccess, PayloadRequest, Where } from 'payload'
 
 import { isAdminManager, isManager } from './adminOnly'
 import {
@@ -218,6 +218,24 @@ export async function scopeRegionSubtreeWrite({
   if (newRegionId !== null && !ownedRegionIds.includes(newRegionId)) return false
   return eventScopeWhere(ownedRegionIds, userId)
 }
+
+/**
+ * `admin.baseFilter` for a region-scoped collection: a non-admin manager's list
+ * view holds what they may edit, not the project-wide read — the whole map's
+ * events, for a manager who looks after one city. The dashboard tiles link
+ * here for admins and managers alike, so the same links answer in scope.
+ *
+ * ⚠ **A list filter, not access.** Read stays project-wide: a document opened
+ * by its URL, a relationship select and the REST API are untouched.
+ */
+export const managedListFilter =
+  (collection: ContentSlug): BaseFilter =>
+  async ({ req }) => {
+    if (!isManager(req.user)) return null
+    const scope = await scopeRegionSubtreeWrite({ req, collection, operation: 'update' })
+    if (scope === true) return null
+    return scope === false ? { id: { exists: false } } : scope
+  }
 
 /**
  * Whether this request's user may hand out a role on a row sitting in

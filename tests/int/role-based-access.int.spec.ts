@@ -770,6 +770,48 @@ describe('Role-Based Access Control', () => {
       expect(seen.id).toBe(event.id)
     })
 
+    it('lists only what it may edit in the admin list view, and an admin everything', async () => {
+      const listedIds = async (collection: 'events' | 'regions', user: PayloadRequest['user']) => {
+        const req = { payload, user, context: {} } as PayloadRequest
+        const where = await payload.collections[collection].config.admin.baseFilter!({
+          limit: 10,
+          page: 1,
+          req,
+          sort: '',
+        })
+        if (where === null) return null
+        const { docs } = await payload.find({
+          collection,
+          where,
+          depth: 0,
+          draft: true,
+          pagination: false,
+          overrideAccess: true,
+          select: {},
+        })
+        return new Set(docs.map((doc) => doc.id))
+      }
+
+      const inside = await createEvent({ region: cityId, address: { street: 'Inside' } })
+      const outside = await createEvent({ region: otherVenueId, address: { street: 'Outside' } })
+      const assigned = await createEvent({
+        region: otherVenueId,
+        manager: atlasManager.id,
+        address: { street: 'Assigned' },
+      })
+
+      const events = await listedIds('events', managerUser(atlasManager))
+      expect(events).toContain(inside.id)
+      expect(events).toContain(assigned.id)
+      expect(events).not.toContain(outside.id)
+
+      const regions = await listedIds('regions', managerUser(atlasManager))
+      expect([...regions!].sort()).toEqual([regionId, cityId, venueId].sort())
+
+      const admin = testData.dummyUser('managers', { id: 1, type: 'admin' as const })
+      expect(await listedIds('events', admin as PayloadRequest['user'])).toBeNull()
+    })
+
     it('updates regions within its subtree, but not a sibling branch or an ancestor', async () => {
       const updated = await payload.update({
         collection: 'regions',
