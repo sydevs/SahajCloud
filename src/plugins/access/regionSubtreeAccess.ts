@@ -221,20 +221,18 @@ export async function scopeRegionSubtreeWrite({
 
 /**
  * `admin.baseFilter` for a region-scoped collection: a non-admin manager's list
- * view holds what they may edit, not the project-wide read — the whole map's
- * events, for a manager who looks after one city. The dashboard tiles link
- * here for admins and managers alike, so the same links answer in scope.
+ * holds what they may edit, not the project-wide read.
  *
- * ⚠ **A list filter, not access.** Read stays project-wide: a document opened
- * by its URL, a relationship select and the REST API are untouched.
+ * ⚠ **A list filter, not access.** It narrows the list view, its drawers and
+ * the rich-text link picker; a document opened by its URL, a relationship
+ * select and the REST API still read project-wide.
  */
 export const managedListFilter =
   (collection: ContentSlug): BaseFilter =>
   async ({ req }) => {
     if (!isManager(req.user)) return null
     const scope = await scopeRegionSubtreeWrite({ req, collection, operation: 'update' })
-    if (scope === true) return null
-    return scope === false ? { id: { exists: false } } : scope
+    return typeof scope === 'object' ? scope : { id: { exists: false } }
   }
 
 /**

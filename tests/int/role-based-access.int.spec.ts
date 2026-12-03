@@ -806,10 +806,9 @@ describe('Role-Based Access Control', () => {
       expect(events).not.toContain(outside.id)
 
       const regions = await listedIds('regions', managerUser(atlasManager))
-      expect([...regions!].sort()).toEqual([regionId, cityId, venueId].sort())
+      expect(regions).toEqual(new Set([regionId, cityId, venueId]))
 
-      const admin = testData.dummyUser('managers', { id: 1, type: 'admin' as const })
-      expect(await listedIds('events', admin as PayloadRequest['user'])).toBeNull()
+      expect(await listedIds('events', managerUser(env.adminUser))).toBeNull()
     })
 
     it('updates regions within its subtree, but not a sibling branch or an ancestor', async () => {
