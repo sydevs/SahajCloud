@@ -7,11 +7,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { InviteByEmailResponse } from '@/collections/Managers/endpoints/inviteByEmail'
 
+import { emailFromSearch, inviteEmailOf, withInviteOption } from './inviteOption'
+import styles from './ManagerPicker.module.css'
+import { fieldId } from '../helpers/fieldId'
 import { mergeFieldStyles } from '../helpers/mergeFieldStyles'
 import { refusalMessage } from '../helpers/payloadListFetcher'
 import { InfoBanner } from '../InfoBanner'
-import { emailFromSearch, inviteEmailOf, withInviteOption } from './inviteOption'
-import styles from './ManagerPicker.module.css'
 
 const RELATION = 'managers'
 /**
@@ -64,13 +65,13 @@ async function requestInvite(
  * in the field for the Save to assign (`docs/rules/access.md`).
  *
  * ⚠ **Payload's input exposes neither its search text nor its menu**, so this
- * stands on six of its internals: the search text read off bubbling events,
- * react-select's `rs__control` class, `formatDisplayedOptions`, a
- * `filterOption` matching the label, `onChange` before `setValue`, and
- * `relationTo` keeping one identity. Each fails silently, the option or a
- * held manager's label just going missing, so
- * `tests/unit/manager-picker-payload-seams.spec.ts` pins all but the first,
- * which no source line carries.
+ * stands on seven of its internals: the search text read off bubbling
+ * events, the input root's `field-<path>` id, react-select's
+ * `rs__control` class, `formatDisplayedOptions`, a `filterOption` matching the
+ * label, `onChange` before `setValue`, and `relationTo` keeping one identity.
+ * Each fails silently, the option or a held manager's label just going
+ * missing, so `tests/unit/manager-picker-payload-seams.spec.ts` pins all but
+ * the first, which no source line carries.
  */
 const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) => {
   const {
@@ -158,62 +159,77 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
     setValue(hasMany ? next : (next[0] ?? null), same)
   }
 
-  /** Follows the search box, including the clears that fire no `input` event. */
-  const followSearch = (event: React.SyntheticEvent) => {
-    const target = event.target as HTMLInputElement
-    // The invite panel's name box bubbles here too.
-    if (!target.closest('.rs__control')) return
-    setSearch(emailFromSearch(target.value ?? '') ? target.value : '')
-  }
+  // ⚠ **Listened for on `document`, and matched to the input's root by id.**
+  // A wrapper element would take the field's bottom margin away: Payload
+  // spaces fields with `.render-fields > .field-type`, `display: contents`
+  // included. And a listener on the root itself runs before React's own, so
+  // the re-render it starts resets react-select's input and drops the
+  // character just typed.
+  useEffect(() => {
+    const inField = (event: Event) =>
+      event.target instanceof HTMLInputElement &&
+      // The invite panel's name box bubbles here too.
+      event.target.closest('.rs__control')?.closest(`#${CSS.escape(fieldId(path))}`)
+        ? event.target
+        : null
+    /** Follows the search box, including the clears that fire no `input` event. */
+    const follow = (event: Event) => {
+      const input = inField(event)
+      if (input) setSearch(emailFromSearch(input.value) ? input.value : '')
+    }
+    const clear = (event: Event) => {
+      if (inField(event)) setSearch('')
+    }
+    document.addEventListener('input', follow)
+    document.addEventListener('keyup', follow)
+    document.addEventListener('focusout', clear)
+    return () => {
+      document.removeEventListener('input', follow)
+      document.removeEventListener('keyup', follow)
+      document.removeEventListener('focusout', clear)
+    }
+  }, [path])
 
   const isReadOnly = Boolean(readOnly || disabled)
   const selected = ids.map(toRelation)
   const initial = toArray(initialValue).map(toRelation)
 
   return (
-    // `display: contents`: no box between the field and its row. It is no
-    // control of its own; the react-select input inside it is.
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div
-      className={styles.listener}
-      onBlur={() => setSearch('')}
-      onInput={followSearch}
-      onKeyUp={followSearch}
-    >
-      <RelationshipInput
-        AfterInput={
-          <>
-            {isReadOnly ? null : (
+    <RelationshipInput
+      AfterInput={
+        <>
+          {isReadOnly || !invite ? null : (
+            <div className={styles.panel}>
               <InvitePanel invite={invite} onCancel={cancel} onSubmit={run} path={path} />
-            )}
-            {AfterInput}
-          </>
-        }
-        allowCreate={allowCreate}
-        allowEdit={allowEdit}
-        BeforeInput={BeforeInput}
-        Description={Description}
-        description={description}
-        Error={Error}
-        filterOptions={filterOptions}
-        formatDisplayedOptions={(groups) => withInviteOption(groups, search, RELATION)}
-        isSortable={isSortable}
-        key={generation}
-        Label={Label}
-        label={label}
-        localized={localized}
-        onChange={handleChange}
-        path={path}
-        readOnly={isReadOnly}
-        relationTo={RELATION_TO}
-        required={required}
-        showError={showError}
-        style={mergeFieldStyles(field.admin)}
-        {...(hasMany
-          ? { hasMany: true, initialValue: initial, value: selected }
-          : { hasMany: false, initialValue: initial[0] ?? null, value: selected[0] ?? null })}
-      />
-    </div>
+            </div>
+          )}
+          {AfterInput}
+        </>
+      }
+      allowCreate={allowCreate}
+      allowEdit={allowEdit}
+      BeforeInput={BeforeInput}
+      Description={Description}
+      description={description}
+      Error={Error}
+      filterOptions={filterOptions}
+      formatDisplayedOptions={(groups) => withInviteOption(groups, search, RELATION)}
+      isSortable={isSortable}
+      key={generation}
+      Label={Label}
+      label={label}
+      localized={localized}
+      onChange={handleChange}
+      path={path}
+      readOnly={isReadOnly}
+      relationTo={RELATION_TO}
+      required={required}
+      showError={showError}
+      style={mergeFieldStyles(field.admin)}
+      {...(hasMany
+        ? { hasMany: true, initialValue: initial, value: selected }
+        : { hasMany: false, initialValue: initial[0] ?? null, value: selected[0] ?? null })}
+    />
   )
 }
 
@@ -224,12 +240,11 @@ function InvitePanel({
   onSubmit,
   path,
 }: {
-  invite: Invite | null
+  invite: Invite
   onCancel: () => void
   onSubmit: (email: string, name: string) => void
   path: string
 }) {
-  if (!invite) return null
   switch (invite.step) {
     case 'checking':
       return (
@@ -284,11 +299,14 @@ function NamePrompt({
   }
 
   return (
-    <div className={styles.invite}>
-      <p className={styles.hint}>
-        Nobody uses <strong>{email}</strong> yet. Add their name, and they will get an invitation
-        once you save.
-      </p>
+    <div className={styles.card}>
+      <div>
+        <div className={styles.title}>Invite {email}</div>
+        <p className={styles.hint}>
+          No account uses this address yet. Add their name, and they will get an invitation once you
+          save.
+        </p>
+      </div>
       <TextInput
         inputRef={inputRef as React.RefObject<HTMLInputElement>}
         label="Their name"
