@@ -3,12 +3,13 @@ import type { FieldPaths, RelationshipField, ServerComponentProps } from 'payloa
 import { FieldDescription } from '@payloadcms/ui'
 
 import { loadManagerContacts } from './data'
-import { ManagerContactsTable } from './ManagerContactsTable'
+import { LiveManagerContacts } from './LiveManagerContacts'
 
 /**
  * The `Description` of `Regions.managers` and `Events.manager`: the field's own
  * description, then the contacts table for the callers `loadManagerContacts`
- * admits (#908). It shows the saved row, never the picker's unsaved value.
+ * admits (#908). It reads the saved row; `LiveManagerContacts` marks the
+ * picker's unsaved changes on it.
  *
  * ⚠ The `Description` slot, not `afterInput`, because the table goes under the
  * description, and `Relationship/Input` renders `afterInput` above it.
@@ -45,7 +46,7 @@ export default async function ManagerContacts({
       {typeof description === 'string' && (
         <FieldDescription description={description} path={path} />
       )}
-      {rows?.length ? <ManagerContactsTable rows={rows} /> : null}
+      {rows ? <LiveManagerContacts path={path} saved={rows} /> : null}
     </>
   )
 }

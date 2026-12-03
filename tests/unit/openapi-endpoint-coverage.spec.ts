@@ -41,6 +41,7 @@ const MANAGER_ONLY = [
   'post /api/clients/{}/secrets/{}', // the set-secret modal, which stages a key for the next Save
   'post /api/managers/set-project', // the admin project selector
   'post /api/managers/help-request', // the admin "Need help?" form
+  'post /api/managers/invite-by-email', // the manager pickers' Invite option
   'post /api/files/{}/transcribe', // Transcribe again, on a file or a Path Step showing it
   'post /api/meditations/{}/transcribe', // the admin transcribe action
   'post /api/users/{}/block', // the admin block action
