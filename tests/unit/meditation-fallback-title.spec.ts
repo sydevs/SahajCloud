@@ -78,10 +78,10 @@ describe('meditationTitleNodeFromWeights', () => {
   })
 
   /**
-   * Reads as circular — the set `isSubtleSystemNodeSlug` tests is built from the
-   * list this iterates. It is not: it is what catches an exclusion added to the
-   * guard, which is the one way a node the data can hold stops answering. An
-   * earlier pass deleted this case as a tautology and nothing went red.
+   * Reads as circular — the narrowing this exercises scans the same list it
+   * iterates. It is not: it is what catches an exclusion added to that scan,
+   * which is the one way a node the data can hold stops answering. An earlier
+   * pass deleted this case as a tautology and nothing went red.
    */
   it('answers every node in the closed set', () => {
     for (const { value } of SUBTLE_SYSTEM_NODE_OPTIONS) {

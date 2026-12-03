@@ -1,7 +1,7 @@
 import type { FieldHook } from 'payload'
 
 import {
-  isSubtleSystemNodeSlug,
+  SUBTLE_SYSTEM_NODE_OPTIONS,
   subtleSystemNodeLabel,
   type SubtleSystemNodeSlug,
 } from '@/lib/subtleSystem'
@@ -48,13 +48,14 @@ export function meditationTitleFromWeights(weights: unknown): string | null {
  * meditation's name in the visitor's own language.
  *
  * Narrowed to the closed node set, which is what keeps the virtual `titleNode`
- * field's answer inside its own `select` options and its generated union.
+ * field's answer inside its own `select` options and its generated union. A
+ * scan of that list, not a lookup on an object keyed by it, which every
+ * inherited `Object` key would answer.
  */
 export function meditationTitleNodeFromWeights(weights: unknown): SubtleSystemNodeSlug | null {
   const topSlug = meditationDominantNode(weights)
-  if (topSlug === null || !isSubtleSystemNodeSlug(topSlug)) return null
 
-  return topSlug
+  return SUBTLE_SYSTEM_NODE_OPTIONS.find((option) => option.value === topSlug)?.value ?? null
 }
 
 /**
