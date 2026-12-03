@@ -20,7 +20,7 @@
 
 import type { PayloadRequest } from 'payload'
 
-import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
+import { createManagerAccount } from '@/lib/managers/createManagerAccount'
 import type { Manager } from '@/payload-types'
 
 /** One manager the import has to match or create. */
@@ -104,22 +104,13 @@ export async function ensureManagers(
       ids.set(request.email, match)
       continue
     }
-    try {
-      const manager = await req.payload.create({
-        collection: 'managers',
-        data: { name: request.name, email: request.email, type: 'manager', roles: null } as never,
-        overrideAccess: true,
-        depth: 0,
-        select: { email: true },
-        req,
-      })
-      ids.set(request.email, manager.id)
-    } catch (error) {
-      const fields = validationFieldErrors(error)
-      if (!fields) throw error
+    const opened = await createManagerAccount(req, request)
+    if ('id' in opened) {
+      ids.set(request.email, opened.id)
+    } else {
       failures.set(
         request.email,
-        `no account could be opened for ${request.email} (${describeValidationErrors(fields).join('; ')})`,
+        `no account could be opened for ${request.email} (${opened.refusals.join('; ')})`,
       )
     }
   }

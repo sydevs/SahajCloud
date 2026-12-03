@@ -3,14 +3,13 @@ import type { Endpoint } from 'payload'
 import { z } from 'zod'
 
 import { errorResponse, parseBody, requireActiveManager } from '@/lib/endpoints'
-import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
+import { createManagerAccount } from '@/lib/managers/createManagerAccount'
 import { mayAssignManagers } from '@/plugins/access'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 
 const bodySchema = z.object({
-  // Lowercased because an auth collection lowercases `email` on write, so the
-  // lookup must too. Whether the address is usable is `Managers`' validator's
-  // to say, on the create, as it is for the class import.
+  // Lowercased, as an auth collection stores it. Its validity is the create's
+  // to judge (`createManagerAccount`).
   email: z.string().trim().toLowerCase().min(1).max(254),
   name: z.string().trim().min(1).max(200).optional(),
 })
@@ -25,11 +24,9 @@ export const DEACTIVATED_MESSAGE =
 /**
  * POST /api/managers/invite-by-email
  *
- * The manager pickers' "Invite" option on `Regions.managers` and
- * `Events.manager`: finds the account an email belongs to, or creates one once
- * the caller supplies a name. It only hands back an id. The picker puts it in
- * the form, and the Save that follows is what assigns it — under the two field
- * locks — and what queues the invitation.
+ * The manager pickers' "Invite" option: finds the account an email belongs
+ * to, or opens one once the caller supplies a name, and hands back its id.
+ * Assigning it is the form's Save, under the field locks (`docs/rules/access.md`).
  *
  * Auth: intentionally NOT `requireActiveClient`. An admin-panel manager is the
  * only caller, and `managers` sits in no project, so it has no OpenAPI entry.
@@ -56,7 +53,8 @@ export const inviteByEmail: Endpoint = {
     const { docs } = await req.payload.find({
       collection: 'managers',
       where: { email: { equals: email } },
-      limit: 1,
+      // `email` is unique, so this is one row or none.
+      pagination: false,
       depth: 0,
       overrideAccess: true,
       select: { type: true },
@@ -71,27 +69,17 @@ export const inviteByEmail: Endpoint = {
     if (!name) return Response.json({ status: 'needs-name' } satisfies InviteByEmailResponse)
 
     try {
-      const created = await req.payload.create({
-        collection: 'managers',
-        // No roles and no listing, so the account grants nothing until a Save
-        // names it — which is also what sends the invitation (`loginPlugin`).
-        data: { name, email, type: 'manager', roles: null } as never,
-        overrideAccess: true,
-        depth: 0,
-        select: { email: true },
-        req,
-      })
+      const opened = await createManagerAccount(req, { email, name })
+      if ('refusals' in opened) return errorResponse(opened.refusals.join(' '), 400)
       req.payload.logger.info({
         msg: 'managers/invite-by-email: account created',
-        managerId: created.id,
+        managerId: opened.id,
         by: req.user!.id,
       })
-      return Response.json({ status: 'created', id: created.id } satisfies InviteByEmailResponse, {
+      return Response.json({ status: 'created', id: opened.id } satisfies InviteByEmailResponse, {
         status: 201,
       })
     } catch (error) {
-      const fields = validationFieldErrors(error)
-      if (fields) return errorResponse(describeValidationErrors(fields).join(' '), 400)
       reportHandlerFailure({
         error,
         extra: { by: req.user!.id },

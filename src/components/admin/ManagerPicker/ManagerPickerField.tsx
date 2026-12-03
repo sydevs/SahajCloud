@@ -3,35 +3,42 @@
 import type { RelationshipFieldClientComponent, ValueWithRelation } from 'payload'
 
 import { Button, RelationshipInput, TextInput, useField, withCondition } from '@payloadcms/ui'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import { mergeFieldStyles } from '../helpers/mergeFieldStyles'
 import { InfoBanner } from '../InfoBanner'
-import { inviteEmailOf, withInviteOption } from './inviteOption'
+import { emailFromSearch, inviteEmailOf, withInviteOption } from './inviteOption'
 import { requestInvite } from './inviteRequest'
 import styles from './ManagerPicker.module.css'
 
 const RELATION = 'managers'
+/**
+ * ⚠ One array for every render: Payload's input resets its options, and
+ * refetches them with the menu open, whenever `relationTo` changes identity.
+ */
+const RELATION_TO = [RELATION]
 
 type Invite =
-  | { step: 'checking' | 'saving'; email: string; name: string }
-  | { step: 'name'; email: string; name: string }
-  | { step: 'refused'; email: string; message: string }
-  | { step: 'added'; email: string }
+  | { step: 'checking' | 'name' | 'saving' | 'added'; email: string }
+  | { step: 'refused'; message: string }
 
 type ManagerId = number | string
 
+const toArray = <T,>(value: null | T | T[] | undefined): T[] =>
+  Array.isArray(value) ? value : value == null ? [] : [value]
+
+const toRelation = (id: ManagerId): ValueWithRelation => ({ relationTo: RELATION, value: id })
+
 /**
- * `Regions.managers` and `Events.manager`: Payload's own relationship picker,
- * plus an "Invite …" option while the search box holds an email address.
- * Choosing it finds that person's account, or asks for their name and opens
- * one, then puts them in the field. The Save is still what assigns them, and
- * what queues their invitation.
+ * `Regions.managers` and `Events.manager`: Payload's relationship picker, plus
+ * an "Invite …" option while the search box holds an email address. It finds
+ * that person's account, or asks for their name and opens one, then puts them
+ * in the field for the Save to assign (`docs/rules/access.md`).
  *
  * ⚠ **Payload's input exposes neither its search text nor its menu**, so the
- * text is read off the `input` events bubbling out of it, and the option is
- * added through `formatDisplayedOptions` — the one hook it offers. Picking it
- * never reaches the form: `onChange` intercepts the option before `setValue`.
+ * text is read off the events bubbling out of it, the option is added through
+ * `formatDisplayedOptions`, and `onChange` takes the option before `setValue`.
+ * `tests/unit/manager-picker-payload-seams.spec.ts` pins each seam.
  */
 const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) => {
   const {
@@ -67,6 +74,12 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
     validate: memoizedValidate as never,
   })
 
+  const ids = toArray(value)
+  // Read after an awaited request, so a change made meanwhile is kept.
+  const idsRef = useRef(ids)
+  idsRef.current = ids
+
+  /** An address being typed, or `''`. Anything else needs no invite option. */
   const [search, setSearch] = useState('')
   const [invite, setInvite] = useState<Invite | null>(null)
   // ⚠ **Bumped on every invite, to remount Payload's input.** It records the
@@ -74,256 +87,202 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
   // the menu closes, so the intercepted pick dropped the label of the manager
   // a single-value field already held.
   const [generation, setGeneration] = useState(0)
+  /** The request whose answer still counts; Cancel and a new invite move it on. */
+  const requestRef = useRef(0)
 
-  const ids = useMemo<ManagerId[]>(
-    () => (Array.isArray(value) ? value : value == null ? [] : [value]),
-    [value],
-  )
-
-  const add = useCallback(
-    (id: ManagerId) => {
-      if (hasMany) {
-        if (!ids.some((existing) => String(existing) === String(id))) setValue([...ids, id])
-      } else {
-        setValue(id)
-      }
-    },
-    [hasMany, ids, setValue],
-  )
-
-  const settle = useCallback(
-    async (email: string, name?: string) => {
-      const outcome = await requestInvite(email, name)
+  const run = (email: string, name?: string) => {
+    const request = ++requestRef.current
+    setInvite({ step: name ? 'saving' : 'checking', email })
+    void requestInvite(email, name).then((outcome) => {
+      if (request !== requestRef.current) return
       if (outcome.status === 'refused') {
-        setInvite({ step: 'refused', email, message: outcome.message })
+        setInvite({ step: 'refused', message: outcome.message })
       } else if (outcome.status === 'needs-name') {
-        setInvite({ step: 'name', email, name: '' })
+        setInvite({ step: 'name', email })
       } else {
-        add(outcome.id)
+        const current = idsRef.current
+        if (!current.includes(outcome.id)) setValue(hasMany ? [...current, outcome.id] : outcome.id)
         setInvite({ step: 'added', email })
       }
-    },
-    [add],
-  )
+    })
+  }
 
-  const start = useCallback(
-    (email: string) => {
-      setSearch('')
-      setGeneration((current) => current + 1)
-      setInvite({ step: 'checking', email, name: '' })
-      void settle(email)
-    },
-    [settle],
-  )
-
-  const submitName = useCallback(() => {
-    if (invite?.step !== 'name' || !invite.name.trim()) return
-    setInvite({ ...invite, step: 'saving' })
-    void settle(invite.email, invite.name.trim())
-  }, [invite, settle])
-
-  const toRelation = (id: ManagerId): ValueWithRelation => ({ relationTo: RELATION, value: id })
+  const cancel = () => {
+    requestRef.current++
+    setInvite(null)
+  }
 
   const handleChange = (selected: null | ValueWithRelation | ValueWithRelation[]) => {
-    const chosen = Array.isArray(selected) ? selected : selected ? [selected] : []
+    const chosen = toArray(selected)
+    setSearch('')
     const email = chosen.map((option) => inviteEmailOf(option.value)).find(Boolean)
-    if (email) return start(email)
-    setInvite(null)
-    if (!hasMany) {
-      setValue(chosen[0]?.value ?? null, chosen[0]?.value === value)
-      return
+    if (email) {
+      setGeneration((current) => current + 1)
+      return run(email)
     }
+    setInvite(null)
     const next = chosen.map((option) => option.value)
     const same = next.length === ids.length && next.every((id, i) => id === ids[i])
-    setValue(next, same)
+    setValue(hasMany ? next : (next[0] ?? null), same)
+  }
+
+  /** Follows the search box, including the clears that fire no `input` event. */
+  const followSearch = (event: React.SyntheticEvent) => {
+    const target = event.target as HTMLInputElement
+    // The invite panel's name box bubbles here too.
+    if (!target.closest('.rs__control')) return
+    setSearch(emailFromSearch(target.value ?? '') ? target.value : '')
   }
 
   const isReadOnly = Boolean(readOnly || disabled)
-  const invitePanel = isReadOnly ? null : (
-    <InvitePanel
-      invite={invite}
-      onCancel={() => setInvite(null)}
-      onName={(name) => invite?.step === 'name' && setInvite({ ...invite, name })}
-      onSubmit={submitName}
-      path={path}
-    />
-  )
-
-  const shared = {
-    AfterInput: (
-      <>
-        {invitePanel}
-        {AfterInput}
-      </>
-    ),
-    allowCreate,
-    allowEdit,
-    appearance: 'select' as const,
-    BeforeInput,
-    Description,
-    description,
-    Error,
-    filterOptions,
-    formatDisplayedOptions: (groups: Parameters<typeof withInviteOption>[0]) =>
-      isReadOnly
-        ? groups.flatMap((group) => group.options)
-        : withInviteOption(groups, search, RELATION),
-    isSortable,
-    Label,
-    label,
-    localized,
-    maxResultsPerRequest: 10,
-    path,
-    readOnly: isReadOnly,
-    relationTo: [RELATION],
-    required,
-    showError,
-    style: mergeFieldStyles(field.admin),
-  }
+  const selected = ids.map(toRelation)
+  const initial = toArray(initialValue).map(toRelation)
 
   return (
-    // `display: contents`, so the wrapper adds no box between the field and
-    // its row; it is here only to hear the search box's `input` events. It is
-    // no control of its own: the react-select input inside it is.
+    // `display: contents`: no box between the field and its row. It is no
+    // control of its own; the react-select input inside it is.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       className={styles.listener}
       onBlur={() => setSearch('')}
-      onInput={(event) => {
-        // The name box inside the invite panel bubbles here too.
-        const target = event.target as HTMLInputElement
-        if (target.closest('.rs__control')) setSearch(target.value ?? '')
-      }}
+      onInput={followSearch}
+      onKeyUp={followSearch}
     >
-      {hasMany ? (
-        <RelationshipInput
-          {...shared}
-          hasMany
-          key={generation}
-          initialValue={toArray(initialValue).map(toRelation)}
-          onChange={handleChange}
-          value={ids.map(toRelation)}
-        />
-      ) : (
-        <RelationshipInput
-          {...shared}
-          hasMany={false}
-          key={generation}
-          initialValue={initialValue == null ? null : toRelation(initialValue as ManagerId)}
-          onChange={handleChange}
-          value={ids[0] === undefined ? null : toRelation(ids[0])}
-        />
-      )}
+      <RelationshipInput
+        AfterInput={
+          <>
+            {isReadOnly ? null : (
+              <InvitePanel invite={invite} onCancel={cancel} onSubmit={run} path={path} />
+            )}
+            {AfterInput}
+          </>
+        }
+        allowCreate={allowCreate}
+        allowEdit={allowEdit}
+        BeforeInput={BeforeInput}
+        Description={Description}
+        description={description}
+        Error={Error}
+        filterOptions={filterOptions}
+        formatDisplayedOptions={(groups) => withInviteOption(groups, search, RELATION)}
+        isSortable={isSortable}
+        key={generation}
+        Label={Label}
+        label={label}
+        localized={localized}
+        onChange={handleChange}
+        path={path}
+        readOnly={isReadOnly}
+        relationTo={RELATION_TO}
+        required={required}
+        showError={showError}
+        style={mergeFieldStyles(field.admin)}
+        {...(hasMany
+          ? { hasMany: true, initialValue: initial, value: selected }
+          : { hasMany: false, initialValue: initial[0] ?? null, value: selected[0] ?? null })}
+      />
     </div>
   )
-}
-
-function toArray(value: unknown): ManagerId[] {
-  return Array.isArray(value) ? value : value == null ? [] : [value as ManagerId]
 }
 
 /** The steps an invite goes through, under the picker. */
 function InvitePanel({
   invite,
   onCancel,
-  onName,
   onSubmit,
   path,
 }: {
   invite: Invite | null
   onCancel: () => void
-  onName: (name: string) => void
-  onSubmit: () => void
+  onSubmit: (email: string, name: string) => void
   path: string
 }) {
   if (!invite) return null
-
-  if (invite.step === 'checking') {
-    return <InfoBanner inline>Looking up {invite.email}…</InfoBanner>
+  switch (invite.step) {
+    case 'checking':
+      return (
+        <InfoBanner inline action={{ label: 'Cancel', onClick: onCancel }}>
+          Looking up {invite.email}…
+        </InfoBanner>
+      )
+    case 'refused':
+      return (
+        <InfoBanner type="error" action={{ label: 'Dismiss', onClick: onCancel }}>
+          {invite.message}
+        </InfoBanner>
+      )
+    case 'added':
+      return (
+        <InfoBanner type="success" inline action={{ label: 'OK', onClick: onCancel }}>
+          Added {invite.email}. They will be told once you save.
+        </InfoBanner>
+      )
+    default:
+      return (
+        <NamePrompt
+          email={invite.email}
+          onCancel={onCancel}
+          onSubmit={(name) => onSubmit(invite.email, name)}
+          path={path}
+          saving={invite.step === 'saving'}
+        />
+      )
   }
-  if (invite.step === 'refused') {
-    return (
-      <InfoBanner type="error" action={{ label: 'Dismiss', onClick: onCancel }}>
-        {invite.message}
-      </InfoBanner>
-    )
-  }
-  if (invite.step === 'added') {
-    return (
-      <InfoBanner type="success" inline action={{ label: 'OK', onClick: onCancel }}>
-        Added {invite.email}. They will be told once you save.
-      </InfoBanner>
-    )
-  }
-
-  const saving = invite.step === 'saving'
-  return (
-    <NamePrompt
-      invite={invite}
-      onCancel={onCancel}
-      onName={onName}
-      onSubmit={onSubmit}
-      path={path}
-      saving={saving}
-    />
-  )
 }
 
 function NamePrompt({
-  invite,
+  email,
   onCancel,
-  onName,
   onSubmit,
   path,
   saving,
 }: {
-  invite: { email: string; name: string }
+  email: string
   onCancel: () => void
-  onName: (name: string) => void
-  onSubmit: () => void
+  onSubmit: (name: string) => void
   path: string
   saving: boolean
 }) {
+  const [name, setName] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => inputRef.current?.focus(), [])
+
+  const submit = () => {
+    if (!saving && name.trim()) onSubmit(name.trim())
+  }
+
   return (
     <div className={styles.invite}>
       <p className={styles.hint}>
-        Nobody uses <strong>{invite.email}</strong> yet. Add their name, and they will get an
-        invitation once you save.
+        Nobody uses <strong>{email}</strong> yet. Add their name, and they will get an invitation
+        once you save.
       </p>
       <TextInput
         inputRef={inputRef as React.RefObject<HTMLInputElement>}
         label="Their name"
-        onChange={(event: React.ChangeEvent<HTMLInputElement>) => onName(event.target.value)}
+        onChange={(event: React.ChangeEvent<HTMLInputElement>) => setName(event.target.value)}
         // Enter would otherwise submit the whole document.
         onKeyDown={(event) => {
           if (event.key !== 'Enter') return
           event.preventDefault()
-          onSubmit()
+          submit()
         }}
         path={`${path}-invite-name`}
         readOnly={saving}
         required
-        value={invite.name}
+        value={name}
       />
       <div className={styles.actions}>
         <Button
           buttonStyle="primary"
-          disabled={saving || !invite.name.trim()}
+          disabled={saving || !name.trim()}
           margin={false}
-          onClick={onSubmit}
+          onClick={submit}
           size="small"
         >
           {saving ? 'Inviting…' : 'Invite'}
         </Button>
-        <Button
-          buttonStyle="secondary"
-          disabled={saving}
-          margin={false}
-          onClick={onCancel}
-          size="small"
-        >
+        <Button buttonStyle="secondary" margin={false} onClick={onCancel} size="small">
           Cancel
         </Button>
       </div>
