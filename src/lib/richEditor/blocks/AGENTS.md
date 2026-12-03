@@ -95,3 +95,8 @@ can tell what the icon shows without decoding the base64.
   undefined — so the hook deletes the stale value and the default puts it straight back, and the
   block publishes a filter setting its type does not use.
   `ContentIndexBlock.userChoiceFeatured` has none for that reason (#1257).
+- **A `relationship` field inside a block inherits the target collection's `admin.baseFilter`.**
+  `BlocksFeature` ANDs it into the field's `filterOptions` (`applyBaseFilterToFields`), and the
+  field validates in the normal pass, so a value outside the filter refuses the save. `events` and
+  `regions` carry one — relating a block to either would stop an Atlas manager saving rich text
+  that points outside their own region subtree (`docs/rules/access.md`, region-subtree scoping).
