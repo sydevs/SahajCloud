@@ -10,7 +10,8 @@
  *
  * **A dry run unless `--write` is passed.** `--write` stores the points through
  * the Local API, so each write runs the collection's hooks and the nested-docs
- * resave. A failed lookup is listed and skipped, never fatal; re-run to retry.
+ * resave. A failed lookup, or a write the collection refuses, is listed and
+ * skipped, never fatal; re-run to retry.
  *
  * Usage:
  *   pnpm tsx scripts/backfill-region-points.ts            # dry run
@@ -20,7 +21,7 @@
  */
 import dotenv from 'dotenv'
 
-import { lookupMapboxPoint, type PointOutcome } from '../src/lib/mapbox/geocoder'
+import { lookupMapboxPoint } from '../src/lib/mapbox/geocoder'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
@@ -58,14 +59,21 @@ async function main(): Promise<void> {
   )
 
   let stored = 0
-  const failures: Array<{ id: number; name: string; mapboxId: string; outcome: PointOutcome }> = []
+  const failures: Array<{ id: number; mapboxId: string; name: string; reason: string }> = []
   for (const region of todo) {
     const mapboxId = region.mapboxId as string
+    const note = (reason: string) =>
+      failures.push({ id: region.id, mapboxId, name: region.name ?? '', reason })
     const outcome = await lookupMapboxPoint(mapboxId)
-    if (outcome.status === 'found') {
-      console.log(
-        `${region.id} ${region.level} ${region.name}: ${outcome.latitude}, ${outcome.longitude}`,
-      )
+    if (outcome.status !== 'found') {
+      note(outcome.status)
+      await sleep(PAUSE_MS)
+      continue
+    }
+    console.log(
+      `${region.id} ${region.level} ${region.name}: ${outcome.latitude}, ${outcome.longitude}`,
+    )
+    try {
       if (write) {
         await payload.update({
           collection: 'regions',
@@ -76,15 +84,17 @@ async function main(): Promise<void> {
         })
       }
       stored++
-    } else {
-      failures.push({ id: region.id, name: region.name ?? '', mapboxId, outcome })
+    } catch (error) {
+      // A throw here would reach `main().catch` with rows already written and
+      // no summary printed, losing the list this run exists to produce.
+      note(`refused: ${error instanceof Error ? error.message : String(error)}`)
     }
     await sleep(PAUSE_MS)
   }
 
   console.log(`\n${write ? 'Stored' : 'Would store'} ${stored} points; ${failures.length} failed.`)
   for (const failure of failures) {
-    console.log(`  ${failure.id} ${failure.name} (${failure.mapboxId}): ${failure.outcome.status}`)
+    console.log(`  ${failure.id} ${failure.name} (${failure.mapboxId}): ${failure.reason}`)
   }
   exitAfterFlush(failures.length > 0 ? 1 : 0)
 }
