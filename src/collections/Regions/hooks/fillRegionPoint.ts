@@ -14,6 +14,13 @@ import { capture } from '@/plugins/sentry/capture'
  * or finds either coordinate empty. Anything else is a write that needs no
  * point, and costs no request.
  *
+ * ⚠ **A save cascades, so one country costs a lookup per point-less
+ * descendant.** `nestedDocsPlugin` resaves the whole subtree below a changed
+ * region, and each descendant's lookup runs inside that one request, serially,
+ * bounded at about 25 s each by the geocoder's retries. Until
+ * `scripts/backfill-region-points.ts` has run, renaming a country is the slow
+ * save to expect.
+ *
  * ⚠ **A failed lookup never blocks the save.** A vendor outage or a missing
  * token must not stop a manager creating a region, so the coordinates stay as
  * they were (null on a create) and the failure is reported at `warning`. The
