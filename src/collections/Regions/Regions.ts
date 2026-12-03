@@ -427,7 +427,8 @@ export const Regions: CollectionConfig = {
     slugField({
       useAsSlug: 'name',
       collectionSlug: 'regions',
-      description: 'Stable identifier for Atlas routing (auto-generated from {sourceField}).',
+      description:
+        'Stable identifier for Atlas routing (auto-generated from {sourceField}). A country must use its two-letter ISO code.',
       overrides: (field) => {
         // generateSlug defaults OFF for regions. The slugField default keeps
         // native letters (Москва → "москва"), so this is not about empty
