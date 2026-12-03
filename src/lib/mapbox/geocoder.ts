@@ -320,3 +320,61 @@ export function addressFeatureMapboxId(location: GeocodedLocation): string | nul
   if (location.featureType !== 'address') return null
   return location.matchCode && isDoubtfulAddress(location.matchCode) ? null : location.mapboxId
 }
+
+/** One stored Mapbox id's own point. */
+export interface MapboxPoint {
+  latitude: number
+  longitude: number
+}
+
+/**
+ * What asking Mapbox for one id's point came to. The statuses mean what
+ * `GeocodeOutcome`'s do: `missed` is final for this id, `refused` is Mapbox
+ * rejecting the query, and `unavailable` / `unconfigured` are about us, so a
+ * caller that cannot place the id now may try again later.
+ */
+export type PointOutcome =
+  | ({ status: 'found' } & MapboxPoint)
+  | { status: 'missed' }
+  | { status: 'refused'; httpStatus: number; message: null | string }
+  | { status: 'unavailable' }
+  | { status: 'unconfigured'; httpStatus: number | null }
+
+/**
+ * The point of the place a stored Geocoding v6 `mapbox_id` names — a region's
+ * own point, which the atlas places an online class at.
+ *
+ * ⚠ **`/forward` with the id as `q` returns that feature, but nothing promises
+ * it.** A free-text search over a string that is no known id answers with
+ * whatever it resembles, and a point stored from that is a plausible wrong
+ * place. So an answer counts only when its first feature's `mapbox_id` is the
+ * id asked for; any other is a `missed`. No `types` or `country` narrows the
+ * lookup: either could exclude the id's own feature.
+ */
+export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome> {
+  const token = accessToken()
+  if (!token) return { status: 'unconfigured', httpStatus: null }
+  if (!mapboxId.trim()) return { status: 'missed' }
+
+  const params = new URLSearchParams({
+    q: mapboxId,
+    limit: '1',
+    language: 'en',
+    permanent: 'true',
+    access_token: token,
+  })
+  const answer = await fetchForwardFeature(`${GEOCODE_URL}?${params.toString()}`)
+  if (answer.kind === 'unavailable') return { status: 'unavailable' }
+  if (answer.kind === 'unauthorized')
+    return { status: 'unconfigured', httpStatus: answer.httpStatus }
+  if (answer.kind === 'refused') {
+    return { status: 'refused', httpStatus: answer.httpStatus, message: answer.message }
+  }
+
+  const feature = answer.feature
+  const coordinates = feature?.geometry?.coordinates
+  if (!coordinates || feature?.properties?.mapbox_id !== mapboxId) return { status: 'missed' }
+  const [longitude, latitude] = coordinates
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { status: 'missed' }
+  return { status: 'found', latitude, longitude }
+}

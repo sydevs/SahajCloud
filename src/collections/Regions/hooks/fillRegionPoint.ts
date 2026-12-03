@@ -1,0 +1,54 @@
+import type { CollectionBeforeChangeHook } from 'payload'
+
+import { lookupMapboxPoint } from '@/lib/mapbox/geocoder'
+import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
+import type { Region } from '@/payload-types'
+import { capture } from '@/plugins/sentry/capture'
+
+/**
+ * Gives a Mapbox-identified region its own point in `latitude` / `longitude`,
+ * so the atlas can place an online class at its city. A manual region keeps
+ * what was typed — those columns are its only source of geometry.
+ *
+ * Looks up when the `mapboxId` is a real id and the write creates the region,
+ * changes its id, or finds either coordinate empty. Anything else is a write
+ * that needs no point, and costs no request.
+ *
+ * ⚠ **A failed lookup never blocks the save.** A vendor outage or a missing
+ * token must not stop a manager creating a region, so the coordinates stay as
+ * they were (null on a create) and the failure is reported at `warning`. The
+ * next save of the row, or `scripts/backfill-region-points.ts`, fills them.
+ *
+ * ⚠ **The coordinate fields hide themselves unless the location is manual
+ * (`admin.condition`), and that hides them from the form only.** Payload still
+ * stores a value written here — `tests/int/region-points.int.spec.ts` reads the
+ * row back to prove it.
+ */
+export const fillRegionPoint: CollectionBeforeChangeHook<Region> = async ({
+  data,
+  operation,
+  originalDoc,
+  req,
+}) => {
+  const mapboxId = data.mapboxId ?? originalDoc?.mapboxId
+  if (typeof mapboxId !== 'string' || !mapboxId || isManualMapboxId(mapboxId)) return data
+
+  const idChanged = data.mapboxId !== undefined && data.mapboxId !== originalDoc?.mapboxId
+  const latitude = data.latitude === undefined ? originalDoc?.latitude : data.latitude
+  const longitude = data.longitude === undefined ? originalDoc?.longitude : data.longitude
+  const missing = latitude == null || longitude == null
+  if (operation !== 'create' && !idChanged && !missing) return data
+
+  const outcome = await lookupMapboxPoint(mapboxId)
+  if (outcome.status === 'found') {
+    return { ...data, latitude: outcome.latitude, longitude: outcome.longitude }
+  }
+
+  capture({
+    message: `Region point lookup failed (${outcome.status}); the region was saved without one`,
+    level: 'warning',
+    extra: { ...outcome, mapboxId, regionId: originalDoc?.id, operation },
+    logger: req.payload.logger,
+  })
+  return data
+}

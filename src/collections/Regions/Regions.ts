@@ -12,6 +12,7 @@ import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
 
+import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
 import { requireParent } from './hooks/requireParent'
@@ -21,8 +22,9 @@ import { buildRegionWebPath } from './webPath'
 /**
  * Manual coordinates apply only to nodes whose location was entered by
  * hand: a `manual`-prefixed `mapboxId` (see isManualMapboxId). A
- * Mapbox-identified node resolves geometry from its id downstream. This is
- * used as each coordinate field's own `condition`, so Payload keeps the
+ * Mapbox-identified node's point is looked up from its id and stored in the
+ * same columns by the `fillRegionPoint` hook; the form hides the fields, and
+ * the hook's write is still stored. This is used as each coordinate field's own `condition`, so Payload keeps the
  * columns nullable — the field is `required` only when visible. A
  * `required` field with no condition of its own would force a NOT NULL
  * column, and reject every Mapbox-identified region.
@@ -123,6 +125,9 @@ export const Regions: CollectionConfig = {
     childrenVenues: false,
   },
   hooks: {
+    // A Mapbox-identified region takes its own point from its id. A manual one
+    // keeps the coordinates typed in.
+    beforeChange: [fillRegionPoint],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [

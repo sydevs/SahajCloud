@@ -1608,7 +1608,7 @@ export interface Region {
    */
   generateSlug?: boolean | null;
   /**
-   * Stable identifier for Atlas routing (auto-generated from name).
+   * Stable identifier for Atlas routing (auto-generated from name). A country must use its two-letter ISO code.
    */
   slug: string;
   breadcrumbs?:
