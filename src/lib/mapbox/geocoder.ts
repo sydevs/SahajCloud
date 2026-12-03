@@ -123,17 +123,18 @@ function accessToken(): string | null {
  * and every answer here is stored (#893).
  */
 function baseParams(
-  types: string,
+  types: null | string,
   countryCode: string | null | undefined,
   token: string,
 ): URLSearchParams {
   const params = new URLSearchParams({
-    types,
     limit: '1',
     language: 'en',
     permanent: 'true',
     access_token: token,
   })
+  // Both are null for a lookup by stored id, which narrows by neither.
+  if (types) params.set('types', types)
   // Restrict to the country so same-named places elsewhere don't win.
   if (countryCode) params.set('country', countryCode.toLowerCase())
   return params
@@ -356,13 +357,8 @@ export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome>
   if (!token) return { status: 'unconfigured', httpStatus: null }
   if (!mapboxId.trim()) return { status: 'missed' }
 
-  const params = new URLSearchParams({
-    q: mapboxId,
-    limit: '1',
-    language: 'en',
-    permanent: 'true',
-    access_token: token,
-  })
+  const params = baseParams(null, null, token)
+  params.set('q', mapboxId)
   const answer = await fetchForwardFeature(`${GEOCODE_URL}?${params.toString()}`)
   if (answer.kind === 'unavailable') return { status: 'unavailable' }
   if (answer.kind === 'unauthorized')
