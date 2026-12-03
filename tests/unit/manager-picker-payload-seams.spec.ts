@@ -16,9 +16,8 @@ describe("the Payload seams ManagerPicker's invite option relies on", () => {
   const input = read('fields/Relationship/Input.js')
 
   it('builds the menu through formatDisplayedOptions, the one hook that can add an option', () => {
-    expect(input).toContain(
-      "options: typeof formatDisplayedOptions === 'function' ? formatDisplayedOptions(options) : options",
-    )
+    // The call existing is the seam; the ternary around it is a reformat away.
+    expect(input).toMatch(/formatDisplayedOptions\(options\)/)
   })
 
   it('records the pick before onChange runs, which is why the picker remounts the input', () => {
