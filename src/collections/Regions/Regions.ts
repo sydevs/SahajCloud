@@ -13,6 +13,7 @@ import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
 
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
+import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { buildRegionWebPath } from './webPath'
@@ -122,6 +123,7 @@ export const Regions: CollectionConfig = {
     childrenVenues: false,
   },
   hooks: {
+    beforeChange: [requireCountryCodeSlug],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [
@@ -259,6 +261,7 @@ export const Regions: CollectionConfig = {
                   },
                   searchTypes: 'country,region,place,address', // fallback if level unset
                   populateName: true,
+                  populateCountrySlug: true,
                   allowManual: true,
                   // A country must be geocoded (no hand-entered coordinates).
                   allowManualByValue: { country: false },

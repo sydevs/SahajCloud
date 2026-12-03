@@ -100,4 +100,28 @@ describe('readPickedPlace', () => {
       expect(readPickedPlace(withRegion({ name: 'Atlantis' })).address.region).toBeUndefined()
     })
   })
+
+  describe("a picked country's slug", () => {
+    const country = (featureType: string, code?: string): MapboxFeature => ({
+      properties: {
+        mapbox_id: 'dXJuOm1ieHBsYzpJbXM',
+        name: 'India',
+        feature_type: featureType,
+        context: { country: { name: 'India', ...(code ? { country_code: code } : {}) } },
+      },
+    })
+
+    it('is the lowercase ISO code, which the atlas reads its flag from', () => {
+      expect(readPickedPlace(country('country', 'IN')).countrySlug).toBe('in')
+    })
+
+    it('is left unset for anything finer than a country', () => {
+      expect(readPickedPlace(country('place', 'IN')).countrySlug).toBeUndefined()
+    })
+
+    it('is left unset when Mapbox gives no two-letter code', () => {
+      expect(readPickedPlace(country('country')).countrySlug).toBeUndefined()
+      expect(readPickedPlace(country('country', 'IND')).countrySlug).toBeUndefined()
+    })
+  })
 })

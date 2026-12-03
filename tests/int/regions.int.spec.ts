@@ -264,5 +264,25 @@ describe('Regions child-join recursive descendants', () => {
       expect(country.webPath).toBe('/be')
       expect(city.webPath).toBe(`/be/${String(city.slug)}`)
     })
+
+    // The name-generated slug is what got India in as `india`, and the atlas
+    // drew it with no flag (requireCountryCodeSlug).
+    it('refuses a geocoded country whose slug was generated from its name', async () => {
+      const urn = (key: string) => Buffer.from(`urn:mbxplc:${key}`).toString('base64url')
+      await expect(
+        createRegion({ name: 'India', level: 'country', mapboxId: urn('isoRefused') }),
+      ).rejects.toMatchObject({
+        data: {
+          errors: [{ path: 'slug', message: expect.stringContaining('two-letter ISO code') }],
+        },
+      })
+      const accepted = await createRegion({
+        name: 'India',
+        level: 'country',
+        mapboxId: urn('isoAccepted'),
+        slug: 'zq',
+      })
+      expect((await readRegion(accepted)).webPath).toBe('/zq')
+    })
   })
 })

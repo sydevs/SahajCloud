@@ -108,6 +108,9 @@ function usePayloadSearchTheme(): GeocoderProps['theme'] {
  *    id-only use (Regions store just the id).
  *  - `populateName` — when set, fills the sibling `name` field from the result
  *    (used by Regions to name a node after the place picked).
+ *  - `populateCountrySlug` — when set, fills the sibling `slug` with a picked
+ *    country's ISO code (Regions: the atlas reads a country's code from its
+ *    slug, and `requireCountryCodeSlug` refuses anything else).
  *
  * All sibling writes are skip-if-already-populated, so a selection never
  * clobbers values already entered.
@@ -125,6 +128,7 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
     searchTypes?: string
     populateAddress?: boolean
     populateName?: boolean
+    populateCountrySlug?: boolean
     searchTypesField?: string
     searchTypesByValue?: Record<string, string>
     placeholder?: string
@@ -186,6 +190,9 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
     // Regions: adopt the selected place's name (only if not already filled).
     if (config.populateName) {
       setSibling('name', picked.name)
+    }
+    if (config.populateCountrySlug) {
+      setSibling('slug', picked.countrySlug)
     }
     // Set our own value last: this triggers the form's condition recompute, which
     // reveals dependent fields (the address siblings, or the manual-coordinates row).

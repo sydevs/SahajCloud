@@ -26,6 +26,11 @@ export interface PickedPlace {
   name?: string
   /** The feature's own id; absent where Mapbox returned none. */
   mapboxId?: string
+  /**
+   * A picked country's slug: its ISO 3166-1 alpha-2 code, lowercased. Absent
+   * for every other feature type, and where Mapbox gave no code.
+   */
+  countrySlug?: string
 }
 
 /**
@@ -66,6 +71,7 @@ export function readPickedPlace(feature: MapboxFeature): PickedPlace {
   const properties = feature.properties
   const context = properties?.context
   const coordinates = feature.geometry?.coordinates
+  const countryCode = context?.country?.country_code
   return {
     address: {
       street: context?.address?.name ?? properties?.name,
@@ -77,5 +83,9 @@ export function readPickedPlace(feature: MapboxFeature): PickedPlace {
     },
     name: properties?.name,
     mapboxId: properties?.mapbox_id,
+    countrySlug:
+      properties?.feature_type === 'country' && countryCode && /^[a-z]{2}$/i.test(countryCode)
+        ? countryCode.toLowerCase()
+        : undefined,
   }
 }
