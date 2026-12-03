@@ -12,7 +12,9 @@ import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
 
+import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
+import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { buildRegionWebPath } from './webPath'
@@ -20,11 +22,11 @@ import { buildRegionWebPath } from './webPath'
 /**
  * Manual coordinates apply only to nodes whose location was entered by
  * hand: a `manual`-prefixed `mapboxId` (see isManualMapboxId). A
- * Mapbox-identified node resolves geometry from its id downstream. This is
- * used as each coordinate field's own `condition`, so Payload keeps the
- * columns nullable — the field is `required` only when visible. A
- * `required` field with no condition of its own would force a NOT NULL
- * column, and reject every Mapbox-identified region.
+ * Mapbox-identified node's point is looked up from its id by the
+ * `fillRegionPoint` hook. This is used as each coordinate field's own
+ * `condition`, so Payload keeps the columns nullable — the field is `required`
+ * only when visible. A `required` field with no condition of its own would
+ * force a NOT NULL column, and reject every Mapbox-identified region.
  */
 const isManualLocation = (data: Record<string, unknown>): boolean =>
   isManualMapboxId(data?.mapboxId)
@@ -122,6 +124,7 @@ export const Regions: CollectionConfig = {
     childrenVenues: false,
   },
   hooks: {
+    beforeChange: [fillRegionPoint],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [
@@ -259,6 +262,7 @@ export const Regions: CollectionConfig = {
                   },
                   searchTypes: 'country,region,place,address', // fallback if level unset
                   populateName: true,
+                  populateCountrySlug: true,
                   allowManual: true,
                   // A country must be geocoded (no hand-entered coordinates).
                   allowManualByValue: { country: false },
@@ -425,7 +429,8 @@ export const Regions: CollectionConfig = {
     slugField({
       useAsSlug: 'name',
       collectionSlug: 'regions',
-      description: 'Stable identifier for Atlas routing (auto-generated from {sourceField}).',
+      description:
+        'Stable identifier for Atlas routing (auto-generated from {sourceField}). A country must use its two-letter ISO code.',
       overrides: (field) => {
         // generateSlug defaults OFF for regions. The slugField default keeps
         // native letters (Москва → "москва"), so this is not about empty
@@ -439,7 +444,14 @@ export const Regions: CollectionConfig = {
         // regardless of the checkbox. Off also keeps the
         // column default off, so the production backfill of existing rows
         // stays cascade-safe.
-        if (field.fields[0].type === 'checkbox') field.fields[0].defaultValue = false
+        if (field.fields[0].type === 'checkbox') {
+          field.fields[0].defaultValue = false
+          // Last on the chain, so it judges the slug `generateSlug` leaves.
+          field.fields[0].hooks = {
+            ...field.fields[0].hooks,
+            beforeChange: [...(field.fields[0].hooks?.beforeChange ?? []), requireCountryCodeSlug],
+          }
+        }
         return field
       },
     }),

@@ -3,7 +3,6 @@
     "global": "sy-atlas-translations",
     "locale": "hu",
     "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/hu/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "schema_version": "post-#1256 (12 tabs, 43 leaf groups, grouped by widget view)",
     "excluded": "emails and event.auto_title are omitted on purpose — both hold live production data and are never overwritten by a seed.",
     "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
   },
@@ -13,14 +12,9 @@
       "back_to": "Vissza ide: %{title}",
       "close": "Bezárás",
       "cancel": "Mégse",
-      "widget_label": "Ingyenes meditációs órák",
       "all_classes_free": "Minden óra ingyenes",
-      "copied": "Másolva"
-    },
-    "settings": {
-      "theme_auto": "Rendszer (automatikus)",
-      "theme_dark": "Sötét téma",
-      "theme_light": "Világos téma"
+      "copied": "Másolva",
+      "widget_label": "Ingyenes meditációs órák"
     },
     "errors": {
       "generic": "Valami hiba történt.",
@@ -32,7 +26,6 @@
       "not_found_region": "Nem találjuk ezt a helyet.",
       "config": "Az Atlas nincs megfelelően beállítva ezen az oldalon.",
       "unavailable": "Ehhez a programhoz jelenleg nem lehet csatlakozni.",
-      "back_to_region": "Események itt: %{region}",
       "browse_countries": "Összes ország megtekintése",
       "search_label": "Vagy keress egy helyet"
     },
@@ -41,21 +34,10 @@
       "description": "Írja meg, mi a probléma, és továbbítjuk a csapatnak.",
       "message_label": "Mi a probléma?",
       "message_placeholder": "Írja le, mit csinált, és mi tűnt hibásnak.",
-      "email_label": "E-mail",
       "email_help": "Nem kötelező — csak akkor tudunk válaszolni, ha megadja.",
       "email_placeholder": "on@pelda.hu",
       "submit": "Jelentés küldése",
-      "sent": "Köszönjük — a jelentése úton van a csapathoz.",
-      "blocked": "A biztonsági ellenőrzést nem sikerült betölteni, ezért ez az űrlap nem küldhető el."
-    },
-    "report_errors": {
-      "email": "Adjon meg érvényes e-mail-címet.",
-      "message": "Írjon legalább %{min} karaktert.",
-      "message_max": "Kérjük, maradjon %{max} karakter alatt.",
-      "send_failed": "A jelentésed nem lett elküldve. Várd meg, amíg a biztonsági ellenőrzés frissül, majd próbáld újra.",
-      "captcha": "A biztonsági ellenőrzést újra el kell végezni. Várd meg, amíg frissül, majd küldd el újra.",
-      "disposable_email": "Ezt az e-mail-szolgáltatót nem fogadjuk el. Adj meg olyan címet, amelyre válaszolhatunk, vagy hagyd üresen.",
-      "urls_not_allowed": "Az üzenetben nem engedélyezettek a linkek. Távolítsd el őket, és küldd el újra."
+      "sent": "Köszönjük — a jelentése úton van a csapathoz."
     },
     "map": {
       "find_my_location": "Helyzetem megkeresése",
@@ -66,7 +48,6 @@
       "confirmed_body": "Jelezzük másoknak, hogy ez az alkalom továbbra is megtartásra kerül.",
       "denied_title": "Köszönjük a jelzést",
       "denied_body": "Átnézzük és frissítjük ezt a hirdetést. Elnézést a hibáért.",
-      "nearby": "További közeli alkalmak megtekintése",
       "below": "További közeli alkalmakat lentebb talál."
     }
   },
@@ -83,7 +64,6 @@
       "placeholder": "Add meg a városod vagy irányítószámod"
     },
     "results": {
-      "more": "Több megjelenítése",
       "farther": "Távoli események megjelenítése"
     },
     "sort": {
@@ -100,9 +80,7 @@
   "filters": {
     "chrome": {
       "title": "Szűrők",
-      "apply": "Alkalmaz",
       "clear": "Szűrők törlése",
-      "clear_one": "Törlés",
       "any_time": "Bármikor",
       "show_classes_one": "%{count} foglalkozás megtekintése",
       "show_classes_other": "%{count} foglalkozás megtekintése",
@@ -123,22 +101,14 @@
       "count_other": "%{count} időpont"
     },
     "format": {
-      "label": "Forma",
-      "any": "Bármely",
-      "offline": "Személyesen",
-      "online": "Online",
-      "question": "Online vagy személyesen"
+      "label": "Forma"
     },
     "cadence": {
       "label": "Gyakoriság",
-      "any": "Bármely",
       "daily": "Naponta",
       "weekly": "Hetente",
       "monthly": "Havonta",
       "once": "Egyszeri"
-    },
-    "days": {
-      "short_label": "Nap"
     },
     "time": {
       "label": "Napszak",
@@ -184,7 +154,6 @@
       "contact_to_join_full": "A részvételhez keresse a szervezőt",
       "contact_to_join_late": "Későbbi csatlakozáshoz keresse a szervezőt",
       "contact_for_timing": "Az időpontokért keresse a szervezőt",
-      "online": "Online",
       "hosted_from": "Közvetítve innen: %{city}",
       "distance_away": "%{distance} távolságra",
       "distance_from_place": "%{distance} innen: %{place}",
@@ -197,15 +166,7 @@
       "type_course": "Tanfolyam",
       "sessions_count_one": "%{count} alkalom",
       "sessions_count_other": "%{count} alkalom",
-      "see_nearby": "Közeli események megtekintése",
-      "register_now": "Regisztráljon most",
-      "title_in_place": "%{title} – %{place}",
-      "fact_time": "Az óra időpontja",
-      "fact_place": "Helyszín",
-      "fact_cost": "Költség",
-      "fact_cost_free": "Mindig ingyenes",
-      "share_title": "Az óra megosztása",
-      "report_details": "Hibás óraadatok jelentése"
+      "register_now": "Regisztráljon most"
     },
     "actions": {
       "contact": "Kapcsolat",
@@ -241,35 +202,20 @@
     "more_other": "+ %{count} foglalkozás",
     "none": "Nincs foglalkozás",
     "next_7_days": "Következő 7 nap",
-    "none_in_window": "Ezeken a napokon nincs foglalkozás.",
-    "none_match_filters": "Ezeken a napokon egy foglalkozás sem felel meg a szűrőknek.",
-    "clear_filters": "Szűrők törlése",
     "next_class": "Következő foglalkozás: %{date}",
-    "share_title": "Meditációs foglalkozások, %{dates}",
-    "see_calendar": "Naptár megtekintése",
-    "see_list": "Lista megtekintése",
     "times_note": "Az online foglalkozások a te időzónádban vannak (%{zone})."
   },
   "registration": {
     "form": {
       "name": "Az Ön neve",
-      "email": "Az Ön e-mail-címe",
-      "starting_date": "Kezdés dátuma",
-      "show_more_dates": "További időpontok megjelenítése",
       "submit": "Regisztráció",
-      "okay": "Rendben",
       "followup": "Hamarosan visszaigazoló e-mailt küldünk",
       "invite_friend": "Hívjon el egy barátot is",
-      "online_notice": "Az órához tartozó linket e-mailben küldjük el Önnek.",
       "online_notice_title": "Online alkalom",
-      "privacy_policy": "A beküldéssel hozzájárul ahhoz, hogy erről és a hasonló eseményekről további üzeneteket küldjünk Önnek, az adatvédelmi szabályzatunknak megfelelően.",
-      "error_title": "Valami hiba történt",
-      "captcha_retry": "A biztonsági ellenőrzést újra el kell végezni. Várja meg, amíg frissül, majd regisztráljon még egyszer."
+      "privacy_policy": "A beküldéssel hozzájárul ahhoz, hogy erről és a hasonló eseményekről további üzeneteket küldjünk Önnek, az adatvédelmi szabályzatunknak megfelelően."
     },
     "errors": {
-      "email": "Adjon meg érvényes e-mail-címet",
-      "name": "Adja meg a teljes nevét",
-      "starting_at": "Válassza ki a kezdés dátumát"
+      "name": "Adja meg a teljes nevét"
     },
     "questions": {
       "experience": "Gyakorolt már Sahaja Yoga meditációt?",
@@ -279,8 +225,7 @@
     }
   },
   "share": {
-    "native": "Megosztás…",
-    "more": "Továbbiak"
+    "native": "Megosztás…"
   },
   "seo": {
     "root_title": "Ingyenes meditációs órák a közelében",

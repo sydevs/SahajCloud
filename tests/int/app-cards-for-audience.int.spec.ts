@@ -728,7 +728,7 @@ describe('appCardsForAudience endpoint', () => {
       // `createMeditation` builds a narrator and uploads an image per call,
       // for a test that needs two ids at different locales.
       const narrator = await testData.createNarrator(payload, { name: 'Localized Narrator' })
-      const thumb = await testData.createMediaImage(
+      const thumb = await testData.createMeditationThumbnail(
         payload,
         { alt: 'Localized meditation thumbnail' },
         'image-1050x700.webp',

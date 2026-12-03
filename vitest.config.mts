@@ -44,6 +44,9 @@ const sharedTestEnv: Record<string, string> = {
   // Empty even when a shell exports a real key, so no run can spend one: an
   // unmocked transcription request then writes its unavailable row instead.
   LEMONFOX_API_KEY: '',
+  // Empty for the same reason: a region saved with a Mapbox id looks its point
+  // up, and with no token that is an `unconfigured` outcome, not a request.
+  NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN: '',
 }
 
 // V8 coverage instruments the whole Payload module graph. This makes the

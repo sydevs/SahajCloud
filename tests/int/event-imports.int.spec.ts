@@ -523,9 +523,15 @@ describe('class imports', () => {
       expect((await importedClasses(created.id)).docs.map(({ title }) => title)).toEqual(['Valid'])
     })
 
+    // ⚠ The budget is deliberately several times the observed cost (154–296 s across
+    // CI runs, and one runner ran every int file 1.33x slower again), because
+    // overflowing it is unrecoverable rather than merely red: the abandoned attempt
+    // still finishes its creates, so the CI retry re-imports 500 rows that
+    // `findDuplicateClass` now refuses, creates nothing, and reports `failed` instead
+    // of `review` — a symptom that names neither the row limit nor the clock.
     it(
       'imports a file at the row limit, every row a class with its line',
-      { timeout: 300_000 },
+      { timeout: 900_000 },
       async () => {
         const lines = Array.from({ length: MAX_IMPORT_ROWS }, (_, at) => {
           const minutes = 6 * 60 + at

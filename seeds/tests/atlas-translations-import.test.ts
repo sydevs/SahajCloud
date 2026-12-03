@@ -15,12 +15,18 @@ import type { Payload } from 'payload'
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import atlasSchemaJson from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { EVENT_TITLE_DEFAULTS } from '@/lib/eventTitle/compose'
 import { EMAIL_STRING_DEFAULTS } from '@/lib/translations/emailStrings'
 
 import { createTestEnvironment } from 'tests/utils/testHelpers'
 
 import { TranslationsImporter } from '../translations/import'
+
+// SahajAtlasWeb declares this key's English, so reading it off the synced
+// declaration is what keeps these cases from pinning copy the site owns — it
+// reworded it from title case to sentence case in #559.
+const EN_COUNTRIES_TITLE = atlasSchemaJson.properties.countries.properties.title.default
 
 const SLUG = 'sy-atlas-translations'
 
@@ -94,7 +100,7 @@ describe('seed: sy-atlas-translations', () => {
     const en = await read('en')
     const fr = await read('fr')
 
-    expect((en.countries as Record<string, string>).title).toBe('Free Meditation Classes')
+    expect((en.countries as Record<string, string>).title).toBe(EN_COUNTRIES_TITLE)
     expect((fr.countries as Record<string, string>).title).toBe('Cours de méditation gratuits')
   })
 
@@ -202,6 +208,6 @@ describe('seed: sy-atlas-translations', () => {
     )
     // The locale's own translations still landed — only the two live groups
     // are held back.
-    expect((en.countries as Record<string, string>).title).toBe('Free Meditation Classes')
+    expect((en.countries as Record<string, string>).title).toBe(EN_COUNTRIES_TITLE)
   }, 180_000)
 })

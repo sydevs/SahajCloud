@@ -539,10 +539,12 @@ export async function loadOpenItems(args: OverviewArgs): Promise<OpenItemsResult
   const rows: OpenItemRow[] = [...standalone]
   for (const doc of byId.values()) {
     const regionId = relationId(doc.region)
+    // A program scope reads nothing but the manager's own events.
     const own =
-      scope.role === 'region' &&
-      scope.managerId !== null &&
-      relationId(doc.manager) === scope.managerId
+      scope.role === 'program' ||
+      (scope.role === 'region' &&
+        scope.managerId !== null &&
+        relationId(doc.manager) === scope.managerId)
     rows.push({
       kind: 'event',
       id: doc.id,

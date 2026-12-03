@@ -3,7 +3,6 @@
     "global": "wm-app-translations",
     "locale": "en",
     "source": "Compiled from sydevs/WeMeditateApp@main:assets/l10n/en.yaml + Figma references for consent surfaces. See temp_scripts/import-wm-app-translations.ts for usage.",
-    "schema_version": "post-#388 (9 outer tabs, 40 leaf groups)",
     "richtext_format": "{ \"_richText\": true, \"paragraphs\": [[{ text, bold?, italic? } | { type: 'link', text, href }, ...]] }",
     "link_url_scheme": "wm-app-config:// — logical references that Flutter resolves through the wm-app-config global. wm-app-config://privacyPolicyPage and wm-app-config://termsAndConditionsPage resolve to the pages referenced by the corresponding wm-app-config fields (blocked on #384 — those fields don't exist on the config yet). Fragment (#what-we-share) is an anchor: Flutter scrolls to the matching h3 heading slug in the resolved page (32px top offset, per design). Convention is environment-agnostic — seed values do not bake in production page IDs (73/76) which would drift across dev/staging/prod.",
     "todo_markers": "Keys/groups marked with _todo are intentional gaps the editor must fill in the CMS admin UI after the import runs."

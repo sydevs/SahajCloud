@@ -131,7 +131,6 @@ const KNOWN_SINGLE_CONSUMER = new Set<string>([
   '@/lib/meditations/framesBeyondDuration',
   '@/lib/meditations/meditationShape',
   '@/lib/notifications/sendRegistrationNotification',
-  '@/lib/notifications/sendUserMessage',
   '@/lib/registrations/gating',
   // A plain-text→Lexical converter is general-purpose, so this is the "move
   // it" shape, not the "justify it" one. Its one consumer is now the class
