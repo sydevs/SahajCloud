@@ -100,4 +100,19 @@ describe('readPickedPlace', () => {
       expect(readPickedPlace(withRegion({ name: 'Atlantis' })).address.region).toBeUndefined()
     })
   })
+
+  describe("a picked country's own code", () => {
+    const picked = (featureType: string) =>
+      readPickedPlace({
+        properties: { feature_type: featureType, context: { country: { country_code: 'IN' } } },
+      }).countryCode
+
+    it('is read from the context v6 gives a country result', () => {
+      expect(picked('country')).toBe('IN')
+    })
+
+    it('is left unset for anything finer than a country', () => {
+      expect(picked('place')).toBeUndefined()
+    })
+  })
 })

@@ -26,6 +26,8 @@ export interface PickedPlace {
   name?: string
   /** The feature's own id; absent where Mapbox returned none. */
   mapboxId?: string
+  /** A picked country's own ISO 3166-1 alpha-2 code; absent for any finer feature. */
+  countryCode?: string
 }
 
 /**
@@ -66,16 +68,19 @@ export function readPickedPlace(feature: MapboxFeature): PickedPlace {
   const properties = feature.properties
   const context = properties?.context
   const coordinates = feature.geometry?.coordinates
+  const countryCode = context?.country?.country_code
   return {
     address: {
       street: context?.address?.name ?? properties?.name,
       city: context?.place?.name,
-      region: resolveRegionCode(context?.region, context?.country?.country_code),
-      country: context?.country?.country_code,
+      region: resolveRegionCode(context?.region, countryCode),
+      country: countryCode,
       postCode: context?.postcode?.name,
       ...(coordinates ? { longitude: coordinates[0], latitude: coordinates[1] } : {}),
     },
     name: properties?.name,
     mapboxId: properties?.mapbox_id,
+    // v6 gives a country result a `country` context describing itself.
+    countryCode: properties?.feature_type === 'country' ? countryCode : undefined,
   }
 }
