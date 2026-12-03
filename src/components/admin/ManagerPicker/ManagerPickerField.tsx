@@ -2,24 +2,19 @@
 
 import type { RelationshipFieldClientComponent, ValueWithRelation } from 'payload'
 
-import {
-  Button,
-  RelationshipInput,
-  TextInput,
-  useDocumentInfo,
-  useField,
-  withCondition,
-} from '@payloadcms/ui'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Button, RelationshipInput, TextInput, useField, withCondition } from '@payloadcms/ui'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { InviteByEmailResponse } from '@/collections/Managers/endpoints/inviteByEmail'
+import { isRecord } from '@/lib/utilities/isRecord'
 
-import { inviteEmailOf, isHintValue, withInviteOption } from './inviteOption'
+import { inviteEmailOf, withInviteOption } from './inviteOption'
+import { type KnownManager, KnownManagersContext } from './knownManagers'
 import styles from './ManagerPicker.module.css'
-import { type PendingManager, PendingManagersContext } from './pendingManagers'
 import { fieldId } from '../helpers/fieldId'
 import { mergeFieldStyles } from '../helpers/mergeFieldStyles'
 import { postJson, refusalMessage } from '../helpers/payloadListFetcher'
+import { toArray } from '../helpers/toArray'
 import { InfoBanner } from '../InfoBanner'
 
 const RELATION = 'managers'
@@ -29,14 +24,12 @@ const RELATION = 'managers'
  */
 const RELATION_TO = [RELATION]
 
-type Invite =
-  | { step: 'checking' | 'name' | 'saving' | 'added'; email: string }
-  | { step: 'refused'; message: string }
-
 type ManagerId = number | string
 
-const toArray = <T,>(value: null | T | T[] | undefined): T[] =>
-  Array.isArray(value) ? value : value == null ? [] : [value]
+type Invite =
+  | { step: 'checking' | 'name' | 'saving'; email: string }
+  | { step: 'added'; email: string; id: ManagerId }
+  | { step: 'refused'; message: string }
 
 const toRelation = (id: ManagerId): ValueWithRelation => ({ relationTo: RELATION, value: id })
 
@@ -54,7 +47,7 @@ async function requestInvite(
   name?: string,
 ): Promise<InviteByEmailResponse | { status: 'refused'; message: string }> {
   const { body, ok } = await postJson('/api/managers/invite-by-email', { email, name })
-  if (ok && body && typeof body === 'object' && 'status' in body) {
+  if (ok && isRecord(body) && 'status' in body) {
     return body as InviteByEmailResponse
   }
   return { status: 'refused', message: refusalMessage(body) ?? FAILED }
@@ -67,13 +60,13 @@ async function requestInvite(
  * in the field for the Save to assign (`docs/rules/access.md`).
  *
  * ⚠ **Payload's input exposes neither its search text nor its menu**, so this
- * stands on seven of its internals: the search text read off bubbling
- * events, the input root's `field-<path>` id, react-select's
- * `rs__control` class, `formatDisplayedOptions`, a `filterOption` matching the
- * label, `onChange` before `setValue`, and `relationTo` keeping one identity.
- * Each fails silently, the option or a held manager's label just going
- * missing, so `tests/unit/manager-picker-payload-seams.spec.ts` pins all but
- * the first, which no source line carries.
+ * stands on six of its internals: the search text read off bubbling events,
+ * the input root's `field-<path>` id, `formatDisplayedOptions`, a
+ * `filterOption` matching the label, `onChange` before `setValue`, and
+ * `relationTo` keeping one identity. Each fails silently, the option or a
+ * held manager's label just going missing, so
+ * `tests/unit/manager-picker-payload-seams.spec.ts` pins all but the first,
+ * which no source line carries.
  */
 const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) => {
   const {
@@ -116,34 +109,32 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
 
   const [search, setSearch] = useState('')
   const [invite, setInvite] = useState<Invite | null>(null)
-  // ⚠ **Bumped on every invite, to remount Payload's input.** It records the
-  // option picked before `onChange` runs, and clears every other option when
-  // the menu closes, so the intercepted pick dropped the label of the manager
-  // a single-value field already held.
+  // ⚠ **Bumped on a single-value field's invite, to remount Payload's input.**
+  // The input records the option picked before `onChange` runs and clears
+  // every other option when the menu closes, so without a remount the field
+  // loses the label of the manager it already held. A multi-value pick hands
+  // over every held option, so it keeps them.
   const [generation, setGeneration] = useState(0)
   /** The request whose answer still counts; Cancel and a new invite move it on. */
   const requestRef = useRef(0)
-  const [pending, setPending] = useState<ReadonlyMap<string, PendingManager>>(new Map())
-  const remember = (id: ManagerId, manager: PendingManager) =>
-    setPending((known) => new Map(known).set(String(id), manager))
+  /** Every manager the picker has shown or invited, for the contacts table. */
+  const [known, setKnown] = useState<ReadonlyMap<string, KnownManager>>(new Map())
+  const remember = (id: ManagerId, manager: KnownManager) =>
+    setKnown((all) => new Map(all).set(String(id), manager))
   /**
-   * Every name the input has loaded, its chips' included, for the contacts
-   * table. Collected while Payload draws the menu, where no state may be set,
-   * and published after the render that found a new one.
+   * Every name the input has loaded, its chips' included. Collected while
+   * Payload draws the menu, where no state may be set, and published after the
+   * render that found a new one.
    */
   const labelsRef = useRef(new Map<string, string>())
-  const [labels, setLabels] = useState<ReadonlyMap<string, string>>(new Map())
-  // No dependencies: a ref changing re-runs nothing. The size test ends it.
+  // No dependencies: a ref changing re-runs nothing. Publishing only new ids
+  // ends it, and leaves an invite's own entry in place.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (labelsRef.current.size !== labels.size) setLabels(new Map(labelsRef.current))
+    const fresh = [...labelsRef.current].filter(([id]) => !known.has(id))
+    if (!fresh.length) return
+    setKnown((all) => new Map([...fresh.map(([id, name]) => [id, { name }] as const), ...all]))
   })
-  const known = useMemo(() => {
-    const merged = new Map<string, PendingManager>()
-    for (const [id, name] of labels) merged.set(id, { name })
-    for (const [id, manager] of pending) merged.set(id, manager)
-    return merged
-  }, [labels, pending])
 
   const run = (email: string, name?: string) => {
     const request = ++requestRef.current
@@ -163,23 +154,10 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
         )
         const current = idsRef.current
         if (!current.includes(outcome.id)) setValue(hasMany ? [...current, outcome.id] : outcome.id)
-        setInvite({ step: 'added', email })
+        setInvite({ step: 'added', email, id: outcome.id })
       }
     })
   }
-
-  // A save answers the "added" and "refused" notices, so they go with it; a
-  // name half typed stays. `savedDocumentData` is replaced by a save alone,
-  // where `lastUpdateTime` also moves when the document lock changes hands.
-  const { savedDocumentData } = useDocumentInfo()
-  const savedRef = useRef(savedDocumentData)
-  useEffect(() => {
-    if (savedRef.current === savedDocumentData) return
-    savedRef.current = savedDocumentData
-    setInvite((current) =>
-      current?.step === 'added' || current?.step === 'refused' ? null : current,
-    )
-  }, [savedDocumentData])
 
   const cancel = () => {
     requestRef.current++
@@ -187,11 +165,11 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
   }
 
   const handleChange = (selected: null | ValueWithRelation | ValueWithRelation[]) => {
-    const chosen = toArray(selected).filter((option) => !isHintValue(option.value))
+    const chosen = toArray(selected)
     setSearch('')
     const email = chosen.map((option) => inviteEmailOf(option.value)).find(Boolean)
     if (email) {
-      setGeneration((current) => current + 1)
+      if (!hasMany) setGeneration((current) => current + 1)
       return run(email)
     }
     setInvite(null)
@@ -210,7 +188,8 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
     const inField = (event: Event) =>
       event.target instanceof HTMLInputElement &&
       // The invite panel's name box bubbles here too.
-      event.target.closest('.rs__control')?.closest(`#${CSS.escape(fieldId(path))}`)
+      !event.target.closest('[data-invite-panel]') &&
+      event.target.closest(`#${CSS.escape(fieldId(path))}`)
         ? event.target
         : null
     /** Follows the search box, including the clears that fire no `input` event. */
@@ -233,16 +212,23 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
 
   const isReadOnly = Boolean(readOnly || disabled)
   const selected = ids.map(toRelation)
-  const initial = toArray(initialValue).map(toRelation)
+  const initialIds = toArray(initialValue)
+  const initial = initialIds.map(toRelation)
+  // "Added" holds only until the Save takes the manager into the saved value,
+  // or someone takes them back off.
+  const shown =
+    invite?.step === 'added' && (!ids.includes(invite.id) || initialIds.includes(invite.id))
+      ? null
+      : invite
 
   return (
-    <PendingManagersContext value={known}>
+    <KnownManagersContext value={known}>
       <RelationshipInput
         AfterInput={
           <>
-            {isReadOnly || !invite ? null : (
-              <div className={styles.panel}>
-                <InvitePanel invite={invite} onCancel={cancel} onSubmit={run} path={path} />
+            {isReadOnly || !shown ? null : (
+              <div className={styles.panel} data-invite-panel>
+                <InvitePanel invite={shown} onCancel={cancel} onSubmit={run} path={path} />
               </div>
             )}
             {AfterInput}
@@ -278,7 +264,7 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
           ? { hasMany: true, initialValue: initial, value: selected }
           : { hasMany: false, initialValue: initial[0] ?? null, value: selected[0] ?? null })}
       />
-    </PendingManagersContext>
+    </KnownManagersContext>
   )
 }
 
@@ -343,8 +329,9 @@ function NamePrompt({
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => inputRef.current?.focus(), [])
 
+  const ready = !saving && name.trim() !== ''
   const submit = () => {
-    if (!saving && name.trim()) onSubmit(name.trim())
+    if (ready) onSubmit(name.trim())
   }
 
   return (
@@ -374,7 +361,7 @@ function NamePrompt({
       <div className={styles.actions}>
         <Button
           buttonStyle="primary"
-          disabled={saving || !name.trim()}
+          disabled={!ready}
           margin={false}
           onClick={submit}
           size="small"

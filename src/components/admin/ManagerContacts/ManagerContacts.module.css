@@ -13,7 +13,7 @@
 }
 
 /* An unsaved change from the picker colours its whole row. */
-.contacts tr:has([data-change='added'], [data-change='invited']) {
+.contacts tr:has([data-change='added']) {
   background: var(--theme-success-100);
 }
 .contacts tr:has([data-change='removed']) {

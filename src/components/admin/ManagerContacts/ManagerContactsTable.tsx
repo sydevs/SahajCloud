@@ -4,13 +4,7 @@ import styles from './ManagerContacts.module.css'
 import { type StackedColumn, StackedTable } from '../helpers/stackedTable'
 
 /** An unsaved change the manager picker made, shown until the Save. */
-export type ManagerContactChange = 'added' | 'invited' | 'removed'
-
-const CHANGE_TEXT: Record<ManagerContactChange, string> = {
-  added: 'will be added',
-  invited: 'will be invited',
-  removed: 'will be removed',
-}
+type ManagerContactChange = 'added' | 'removed'
 
 export type ManagerContactTableRow = {
   id: number
@@ -45,7 +39,7 @@ export function ManagerContactsTable({ rows }: { rows: ManagerContactTableRow[] 
         row.change ? (
           <span key={row.id} data-change={row.change}>
             {row.name}
-            <span className="sr-only"> ({CHANGE_TEXT[row.change]})</span>
+            <span className="sr-only"> (will be {row.change})</span>
           </span>
         ) : (
           row.name
@@ -71,39 +65,16 @@ export function ManagerContactsTable({ rows }: { rows: ManagerContactTableRow[] 
           {row.email}
         </a>
       ) : (
-        <span key={row.id} className={styles.never}>
-          —
-        </span>
+        muted(row.id, '—')
       ),
     ),
     heading: 'Email',
   })
 
-  if (rows.some((row) => row.lastSignIn !== undefined || row.change === 'invited')) {
+  if (rows.some((row) => row.lastSignIn !== undefined)) {
     columns.push({
       accessor: 'lastSignIn',
-      cells: rows.map((row) =>
-        row.change === 'invited' ? (
-          <span key={row.id} className={styles.signIn}>
-            Will be invited
-          </span>
-        ) : row.lastSignIn === undefined ? (
-          <span key={row.id} className={styles.never}>
-            —
-          </span>
-        ) : row.lastSignIn ? (
-          <span
-            key={row.id}
-            className={row.lastSignIn.stale ? `${styles.signIn} ${styles.stale}` : styles.signIn}
-          >
-            {row.lastSignIn.text}
-          </span>
-        ) : (
-          <span key={row.id} className={styles.never}>
-            Never
-          </span>
-        ),
-      ),
+      cells: rows.map(lastSignInCell),
       heading: 'Last signed in',
     })
   }
@@ -112,5 +83,23 @@ export function ManagerContactsTable({ rows }: { rows: ManagerContactTableRow[] 
     <div className={styles.contacts}>
       <StackedTable appearance="condensed" columns={columns} rows={rows} />
     </div>
+  )
+}
+
+const muted = (key: number, text: string) => (
+  <span key={key} className={styles.never}>
+    {text}
+  </span>
+)
+
+function lastSignInCell(row: ManagerContactTableRow) {
+  // An unsaved addition picked from the list: nothing about them is known yet.
+  if (row.lastSignIn === undefined) return muted(row.id, '—')
+  if (row.lastSignIn === null) return muted(row.id, 'Never')
+  const { stale, text } = row.lastSignIn
+  return (
+    <span key={row.id} className={stale ? `${styles.signIn} ${styles.stale}` : styles.signIn}>
+      {text}
+    </span>
   )
 }

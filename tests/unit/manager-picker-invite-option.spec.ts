@@ -5,7 +5,6 @@ import {
   HINT_UNDER_MATCHES,
   emailFromSearch,
   inviteEmailOf,
-  isHintValue,
   withInviteOption,
 } from '@/components/admin/ManagerPicker/inviteOption'
 
@@ -38,7 +37,6 @@ describe('the manager picker invite option', () => {
     expect(options[0]).toBe(anna)
     const hint = options[1]!
     expect(hint.isDisabled).toBe(true)
-    expect(isHintValue(hint.value)).toBe(true)
     expect(inviteEmailOf(hint.value)).toBeNull()
     // Payload's own filter, so the hint survives the search that asked for it.
     expect(wordBoundariesRegex('Ann Nov').test(hint.label)).toBe(true)

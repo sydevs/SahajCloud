@@ -8,7 +8,6 @@ import { wordBoundariesRegex } from 'payload/shared'
 
 /** Marks the option's value, which is never a manager id. */
 const INVITE_PREFIX = 'invite:'
-const HINT_PREFIX = 'hint:'
 
 /** At or under this many matches, the menu ends with the hint. */
 export const HINT_UNDER_MATCHES = 3
@@ -30,11 +29,6 @@ export function inviteEmailOf(value: unknown): string | null {
   return typeof value === 'string' && value.startsWith(INVITE_PREFIX)
     ? value.slice(INVITE_PREFIX.length)
     : null
-}
-
-/** The hint is an option nobody can pick, so this only guards a stray one. */
-export function isHintValue(value: unknown): boolean {
-  return typeof value === 'string' && value.startsWith(HINT_PREFIX)
 }
 
 interface PickerOption {
@@ -84,7 +78,7 @@ export function withInviteOption(
         ? `Finish typing “${typed}” to invite them`
         : `“${typed}” not listed? Type their email address to invite them`,
       relationTo,
-      value: HINT_PREFIX,
+      value: 'hint',
     },
   ]
 }

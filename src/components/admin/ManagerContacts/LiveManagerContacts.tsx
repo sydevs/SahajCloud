@@ -3,10 +3,8 @@
 import { useFormFields } from '@payloadcms/ui'
 
 import { type ManagerContactTableRow, ManagerContactsTable } from './ManagerContactsTable'
-import { usePendingManagers } from '../ManagerPicker/pendingManagers'
-
-const idsOf = (value: unknown): string[] =>
-  (Array.isArray(value) ? value : value == null ? [] : [value]).map(String)
+import { toArray } from '../helpers/toArray'
+import { useKnownManagers } from '../ManagerPicker/knownManagers'
 
 /**
  * The saved contacts, redrawn against the picker's unsaved value: a manager
@@ -25,9 +23,9 @@ export function LiveManagerContacts({
   saved: ManagerContactTableRow[]
 }) {
   const value = useFormFields(([fields]) => fields[path]?.value)
-  const pending = usePendingManagers()
+  const known = useKnownManagers()
 
-  const current = idsOf(value)
+  const current = toArray(value).map(String)
   const savedIds = new Set(saved.map((row) => String(row.id)))
 
   const rows: ManagerContactTableRow[] = [
@@ -37,12 +35,13 @@ export function LiveManagerContacts({
     ...current
       .filter((id) => !savedIds.has(id))
       .map((id): ManagerContactTableRow => {
-        const manager = pending.get(id)
+        const manager = known.get(id)
         return {
           id: Number(id),
           name: manager?.name ?? '…',
           email: manager?.email ?? null,
-          change: manager?.invited ? 'invited' : 'added',
+          ...(manager?.invited ? { lastSignIn: { text: 'Will be invited', stale: false } } : {}),
+          change: 'added',
         }
       }),
   ]

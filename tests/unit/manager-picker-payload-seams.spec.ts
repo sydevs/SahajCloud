@@ -29,7 +29,7 @@ describe("the Payload seams ManagerPicker's invite option relies on", () => {
     expect(input).toMatch(/id: `field-\$\{path\.replace\(\/\\\.\/g, '__'\)\}`/)
   })
 
-  it("names react-select's control `rs__control`, which the search listener matches", () => {
+  it("prefixes react-select's classes `rs`, which the hint's muted style matches", () => {
     expect(read('elements/ReactSelect/index.js')).toContain('classNamePrefix: "rs"')
   })
 
