@@ -5,10 +5,12 @@ import type { RelationshipFieldClientComponent, ValueWithRelation } from 'payloa
 import { Button, RelationshipInput, TextInput, useField, withCondition } from '@payloadcms/ui'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
+import type { InviteByEmailResponse } from '@/collections/Managers/endpoints/inviteByEmail'
+
 import { mergeFieldStyles } from '../helpers/mergeFieldStyles'
+import { refusalMessage } from '../helpers/payloadListFetcher'
 import { InfoBanner } from '../InfoBanner'
 import { emailFromSearch, inviteEmailOf, withInviteOption } from './inviteOption'
-import { requestInvite } from './inviteRequest'
 import styles from './ManagerPicker.module.css'
 
 const RELATION = 'managers'
@@ -28,6 +30,32 @@ const toArray = <T,>(value: null | T | T[] | undefined): T[] =>
   Array.isArray(value) ? value : value == null ? [] : [value]
 
 const toRelation = (id: ManagerId): ValueWithRelation => ({ relationTo: RELATION, value: id })
+
+const FAILED = 'This person could not be invited. Please try again.'
+
+/**
+ * Ask the server to find, or with `name` create, the account an address
+ * belongs to.
+ *
+ * No `locale`: the endpoint's gate resolves no per-locale role
+ * (`docs/rules/access.md`, "What a check with no locale means").
+ */
+async function requestInvite(
+  email: string,
+  name?: string,
+): Promise<InviteByEmailResponse | { status: 'refused'; message: string }> {
+  const response = await fetch('/api/managers/invite-by-email', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, name }),
+  }).catch(() => null)
+  const body: unknown = await response?.json().catch(() => null)
+  if (response?.ok && body && typeof body === 'object' && 'status' in body) {
+    return body as InviteByEmailResponse
+  }
+  return { status: 'refused', message: refusalMessage(body) ?? FAILED }
+}
 
 /**
  * `Regions.managers` and `Events.manager`: Payload's relationship picker, plus
