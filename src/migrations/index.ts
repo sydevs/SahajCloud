@@ -36,6 +36,7 @@ import * as migration_20261201_233540_merge_snapshot_heal from './20261201_23354
 import * as migration_20261202_090000_atlas_event_auto_title from './20261202_090000_atlas_event_auto_title';
 import * as migration_20261202_165243_merge_snapshot_heal from './20261202_165243_merge_snapshot_heal';
 import * as migration_20261202_194718_atlas_drop_common_report_errors from './20261202_194718_atlas_drop_common_report_errors';
+import * as migration_20261203_004328_add_send_help_request_task from './20261203_004328_add_send_help_request_task';
 
 export const migrations = [
   {
@@ -227,5 +228,10 @@ export const migrations = [
     up: migration_20261202_194718_atlas_drop_common_report_errors.up,
     down: migration_20261202_194718_atlas_drop_common_report_errors.down,
     name: '20261202_194718_atlas_drop_common_report_errors',
+  },
+  {
+    up: migration_20261203_004328_add_send_help_request_task.up,
+    down: migration_20261203_004328_add_send_help_request_task.down,
+    name: '20261203_004328_add_send_help_request_task'
   },
 ];

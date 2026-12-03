@@ -1,16 +1,19 @@
 'use client'
 
-import { useDocumentInfo } from '@payloadcms/ui'
+import { useDocumentInfo, useModal } from '@payloadcms/ui'
 import React from 'react'
 
 import { InfoBanner } from '@/components/admin/InfoBanner'
-import { CONTACT_EMAIL } from '@/lib/contact'
+import { HelpModal } from '@/components/admin/NeedHelpButton/HelpModal'
+
+const MODAL_SLUG = 'manager-edit-help'
 
 /**
  * The head of a manager's page, for a reader who cannot save it: why the form
  * is read-only, and who to write to. `hasSavePermission` is Payload's own
  * per-document `update` answer, so it follows the rule in `accessPlugin`
- * rather than restating it.
+ * rather than restating it. "Contact support" opens the same form as the
+ * header's "Need help?", which works with no mail app on the device.
  *
  * Non-admins reach another manager only through a document drawer — from an
  * event's or a region's manager picker — because `managers` is hidden from
@@ -18,16 +21,20 @@ import { CONTACT_EMAIL } from '@/lib/contact'
  */
 export function ManagerEditNotice(): React.ReactElement | null {
   const { id, hasSavePermission } = useDocumentInfo()
+  const { openModal } = useModal()
   if (!id || hasSavePermission) return null
 
   return (
-    <InfoBanner
-      action={{ label: 'Email support', href: `mailto:${CONTACT_EMAIL}` }}
-      title="You can’t edit this manager"
-      type="warning"
-    >
-      An admin, or the manager themself, can make this change.
-    </InfoBanner>
+    <>
+      <InfoBanner
+        action={{ label: 'Contact support', onClick: () => openModal(MODAL_SLUG) }}
+        title="You can’t edit this manager"
+        type="warning"
+      >
+        An admin, or the manager themself, can make this change.
+      </InfoBanner>
+      <HelpModal slug={MODAL_SLUG} />
+    </>
   )
 }
 

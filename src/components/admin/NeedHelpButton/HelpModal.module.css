@@ -1,0 +1,15 @@
+/*
+ * The "Need help?" form. Payload's `confirmation-modal` layout does the rest;
+ * these are the two lines it has no style for.
+ */
+
+.error {
+  color: var(--theme-error-500);
+}
+
+.fallback {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--base) / 4);
+  color: var(--theme-elevation-500);
+}
