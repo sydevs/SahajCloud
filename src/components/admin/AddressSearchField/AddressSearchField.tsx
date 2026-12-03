@@ -111,8 +111,8 @@ function usePayloadSearchTheme(): GeocoderProps['theme'] {
  *  - `populateCountrySlug` — when set, writes a picked country's ISO code to the
  *    sibling `slug`, over any value there (Regions; see `requireCountryCodeSlug`).
  *
- * All sibling writes are skip-if-already-populated, so a selection never
- * clobbers values already entered.
+ * Every sibling write but `populateCountrySlug` is skip-if-already-populated, so
+ * a selection never clobbers values already entered.
  *
  * Dependent fields reveal off this field's value (the address siblings in
  * `addressFields`; the manual-coordinates row in Regions), so writing it via
