@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { errorResponse, parseBody, requireActiveManager } from '@/lib/endpoints'
 import { createManagerAccount } from '@/lib/managers/createManagerAccount'
+import { findManagersByEmail } from '@/lib/managers/findManagersByEmail'
 import { mayAssignManagers } from '@/plugins/access'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 
@@ -50,17 +51,7 @@ export const inviteByEmail: Endpoint = {
     if (!parsed.ok) return parsed.response
     const { email, name } = parsed.data
 
-    const { docs } = await req.payload.find({
-      collection: 'managers',
-      where: { email: { equals: email } },
-      // `email` is unique, so this is one row or none.
-      pagination: false,
-      depth: 0,
-      overrideAccess: true,
-      select: { type: true },
-      req,
-    })
-    const existing = docs[0]
+    const existing = (await findManagersByEmail(req, [email])).get(email)
     if (existing) {
       if (existing.type === 'inactive') return errorResponse(DEACTIVATED_MESSAGE, 409)
       return Response.json({ status: 'existing', id: existing.id } satisfies InviteByEmailResponse)
