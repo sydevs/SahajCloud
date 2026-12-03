@@ -2,7 +2,14 @@
 
 import type { RelationshipFieldClientComponent, ValueWithRelation } from 'payload'
 
-import { Button, RelationshipInput, TextInput, useField, withCondition } from '@payloadcms/ui'
+import {
+  Button,
+  RelationshipInput,
+  TextInput,
+  useDocumentInfo,
+  useField,
+  withCondition,
+} from '@payloadcms/ui'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { InviteByEmailResponse } from '@/collections/Managers/endpoints/inviteByEmail'
@@ -161,6 +168,19 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
     })
   }
 
+  // A save answers the "added" and "refused" notices, so they go with it; a
+  // name half typed stays. `savedDocumentData` is replaced by a save alone,
+  // where `lastUpdateTime` also moves when the document lock changes hands.
+  const { savedDocumentData } = useDocumentInfo()
+  const savedRef = useRef(savedDocumentData)
+  useEffect(() => {
+    if (savedRef.current === savedDocumentData) return
+    savedRef.current = savedDocumentData
+    setInvite((current) =>
+      current?.step === 'added' || current?.step === 'refused' ? null : current,
+    )
+  }, [savedDocumentData])
+
   const cancel = () => {
     requestRef.current++
     setInvite(null)
@@ -289,7 +309,7 @@ function InvitePanel({
       )
     case 'added':
       return (
-        <InfoBanner type="success" inline action={{ label: 'OK', onClick: onCancel }}>
+        <InfoBanner type="success" inline action={{ label: 'Dismiss', onClick: onCancel }}>
           Added {invite.email}. They will be told once you save.
         </InfoBanner>
       )
