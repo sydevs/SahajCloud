@@ -3369,7 +3369,7 @@ describe('Role-Based Access Control', () => {
           await testData.createNarrator(payload, { name: 'Narrator for Meditation Locale Scope' })
         ).id,
         thumbnail: (
-          await testData.createMediaImage(
+          await testData.createMeditationThumbnail(
             payload,
             { alt: 'Thumbnail for Meditation Locale Scope', hidden: false },
             'image-1050x700.webp',

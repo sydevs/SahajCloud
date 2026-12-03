@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { geocodeLocation, type GeocodeLocationArgs } from '@/lib/mapbox/geocoder'
+import { geocodeLocation, lookupMapboxPoint, type GeocodeLocationArgs } from '@/lib/mapbox/geocoder'
 
 /** Stub global fetch with a per-URL handler returning a Geocoding v6-shaped body. */
 function stubFetch(handler: (url: string) => { status?: number; body: unknown }) {
@@ -396,5 +396,63 @@ describe('geocodeLocation', () => {
       })
       expect(fetchSpy).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('lookupMapboxPoint', () => {
+  const QUEBEC = 'dXJuOm1ieHBsYzpBNnBJSnc'
+  const answer = (mapboxId: string) => ({
+    features: [
+      { properties: { mapbox_id: mapboxId }, geometry: { coordinates: [-71.20278, 46.812187] } },
+    ],
+  })
+
+  it('asks for the id permanently, with no type or country narrowing', async () => {
+    const fetchSpy = stubFetch(() => ({ body: answer(QUEBEC) }))
+    await lookupMapboxPoint(QUEBEC)
+    const url = new URL(String(fetchSpy.mock.calls[0]?.[0]))
+    expect(url.searchParams.get('q')).toBe(QUEBEC)
+    expect(url.searchParams.get('permanent')).toBe('true')
+    expect(url.searchParams.has('types')).toBe(false)
+    expect(url.searchParams.has('country')).toBe(false)
+  })
+
+  it('returns the feature point as latitude and longitude', async () => {
+    stubFetch(() => ({ body: answer(QUEBEC) }))
+    expect(await lookupMapboxPoint(QUEBEC)).toEqual({
+      status: 'found',
+      latitude: 46.812187,
+      longitude: -71.20278,
+    })
+  })
+
+  it('refuses a feature whose id is not the one asked for', async () => {
+    stubFetch(() => ({ body: answer('some-other-place') }))
+    expect(await lookupMapboxPoint(QUEBEC)).toEqual({ status: 'missed' })
+  })
+
+  it('misses on no features and asks nothing without a token', async () => {
+    stubFetch(() => ({ body: { features: [] } }))
+    expect(await lookupMapboxPoint(QUEBEC)).toEqual({ status: 'missed' })
+    vi.stubEnv('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN', '')
+    const fetchSpy = stubFetch(() => ({ body: answer(QUEBEC) }))
+    expect(await lookupMapboxPoint(QUEBEC)).toEqual({ status: 'unconfigured', httpStatus: null })
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('reports a rejected token as unconfigured and a Mapbox refusal as refused', async () => {
+    stubFetch(() => ({ status: 401, body: {} }))
+    expect(await lookupMapboxPoint(QUEBEC)).toEqual({ status: 'unconfigured', httpStatus: 401 })
+    stubFetch(() => ({ status: 422, body: { message: 'bad' } }))
+    expect(await lookupMapboxPoint(QUEBEC)).toEqual({
+      status: 'refused',
+      httpStatus: 422,
+      message: 'bad',
+    })
+  })
+
+  it('is unavailable once the retries run out', async () => {
+    stubStatuses(500, 500, 500)
+    expect(await settled(lookupMapboxPoint(QUEBEC))).toEqual({ status: 'unavailable' })
   })
 })

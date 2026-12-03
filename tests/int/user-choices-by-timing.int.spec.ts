@@ -39,7 +39,7 @@ describe('UserChoices per-timing assignments', () => {
     // Create shared dependencies once
     const narrator = await testData.createNarrator(payload, { name: 'Timing Test Narrator' })
     sharedNarrator = narrator.id
-    const thumbnail = await testData.createMediaImage(payload)
+    const thumbnail = await testData.createMeditationThumbnail(payload)
     sharedThumbnail = thumbnail.id
 
     // Create published daily meditations
