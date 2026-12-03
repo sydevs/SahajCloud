@@ -98,15 +98,6 @@ export async function ownedRegionFilterOptions(
   return selectable.length ? { id: { in: selectable } } : false
 }
 
-/** `Where` selecting events inside the owned subtree, unioned with directly-owned events. */
-function eventScopeWhere(ownedRegionIds: number[], userId: number): Where {
-  const or: Where[] = [{ manager: { equals: userId } }]
-  // Skip an empty `in` (matches nothing, and some adapters dislike it) — the
-  // manager clause alone still scopes correctly when the user owns no regions.
-  if (ownedRegionIds.length) or.unshift({ region: { in: ownedRegionIds } })
-  return or.length === 1 ? or[0]! : { or }
-}
-
 /**
  * Narrow a role-granted write to the manager's owned-region subtree.
  *
@@ -216,7 +207,10 @@ export async function scopeRegionSubtreeWrite({
   // Bulk update: no one stored row to compare, so an outside region is a
   // re-home attempt.
   if (newRegionId !== null && !ownedRegionIds.includes(newRegionId)) return false
-  return eventScopeWhere(ownedRegionIds, userId)
+  // Skip an empty `in` (matches nothing, and some adapters dislike it) — the
+  // manager clause alone still scopes correctly when the user owns no regions.
+  const mine: Where = { manager: { equals: userId } }
+  return ownedRegionIds.length ? { or: [{ region: { in: ownedRegionIds } }, mine] } : mine
 }
 
 /**
