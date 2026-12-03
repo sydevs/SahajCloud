@@ -3,15 +3,16 @@
 import type { RelationshipFieldClientComponent, ValueWithRelation } from 'payload'
 
 import { Button, RelationshipInput, TextInput, useField, withCondition } from '@payloadcms/ui'
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { InviteByEmailResponse } from '@/collections/Managers/endpoints/inviteByEmail'
 
-import { emailFromSearch, inviteEmailOf, withInviteOption } from './inviteOption'
+import { inviteEmailOf, isHintValue, withInviteOption } from './inviteOption'
 import styles from './ManagerPicker.module.css'
+import { type PendingManager, PendingManagersContext } from './pendingManagers'
 import { fieldId } from '../helpers/fieldId'
 import { mergeFieldStyles } from '../helpers/mergeFieldStyles'
-import { refusalMessage } from '../helpers/payloadListFetcher'
+import { postJson, refusalMessage } from '../helpers/payloadListFetcher'
 import { InfoBanner } from '../InfoBanner'
 
 const RELATION = 'managers'
@@ -45,14 +46,8 @@ async function requestInvite(
   email: string,
   name?: string,
 ): Promise<InviteByEmailResponse | { status: 'refused'; message: string }> {
-  const response = await fetch('/api/managers/invite-by-email', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, name }),
-  }).catch(() => null)
-  const body: unknown = await response?.json().catch(() => null)
-  if (response?.ok && body && typeof body === 'object' && 'status' in body) {
+  const { body, ok } = await postJson('/api/managers/invite-by-email', { email, name })
+  if (ok && body && typeof body === 'object' && 'status' in body) {
     return body as InviteByEmailResponse
   }
   return { status: 'refused', message: refusalMessage(body) ?? FAILED }
@@ -112,7 +107,6 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
   const idsRef = useRef(ids)
   idsRef.current = ids
 
-  /** An address being typed, or `''`. Anything else needs no invite option. */
   const [search, setSearch] = useState('')
   const [invite, setInvite] = useState<Invite | null>(null)
   // ⚠ **Bumped on every invite, to remount Payload's input.** It records the
@@ -122,6 +116,27 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
   const [generation, setGeneration] = useState(0)
   /** The request whose answer still counts; Cancel and a new invite move it on. */
   const requestRef = useRef(0)
+  const [pending, setPending] = useState<ReadonlyMap<string, PendingManager>>(new Map())
+  const remember = (id: ManagerId, manager: PendingManager) =>
+    setPending((known) => new Map(known).set(String(id), manager))
+  /**
+   * Every name the input has loaded, its chips' included, for the contacts
+   * table. Collected while Payload draws the menu, where no state may be set,
+   * and published after the render that found a new one.
+   */
+  const labelsRef = useRef(new Map<string, string>())
+  const [labels, setLabels] = useState<ReadonlyMap<string, string>>(new Map())
+  // No dependencies: a ref changing re-runs nothing. The size test ends it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (labelsRef.current.size !== labels.size) setLabels(new Map(labelsRef.current))
+  })
+  const known = useMemo(() => {
+    const merged = new Map<string, PendingManager>()
+    for (const [id, name] of labels) merged.set(id, { name })
+    for (const [id, manager] of pending) merged.set(id, manager)
+    return merged
+  }, [labels, pending])
 
   const run = (email: string, name?: string) => {
     const request = ++requestRef.current
@@ -133,6 +148,12 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
       } else if (outcome.status === 'needs-name') {
         setInvite({ step: 'name', email })
       } else {
+        remember(
+          outcome.id,
+          outcome.status === 'created'
+            ? { email, invited: true, name: name ?? email }
+            : { email, name: outcome.name },
+        )
         const current = idsRef.current
         if (!current.includes(outcome.id)) setValue(hasMany ? [...current, outcome.id] : outcome.id)
         setInvite({ step: 'added', email })
@@ -146,7 +167,7 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
   }
 
   const handleChange = (selected: null | ValueWithRelation | ValueWithRelation[]) => {
-    const chosen = toArray(selected)
+    const chosen = toArray(selected).filter((option) => !isHintValue(option.value))
     setSearch('')
     const email = chosen.map((option) => inviteEmailOf(option.value)).find(Boolean)
     if (email) {
@@ -175,7 +196,7 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
     /** Follows the search box, including the clears that fire no `input` event. */
     const follow = (event: Event) => {
       const input = inField(event)
-      if (input) setSearch(emailFromSearch(input.value) ? input.value : '')
+      if (input) setSearch(input.value)
     }
     const clear = (event: Event) => {
       if (inField(event)) setSearch('')
@@ -195,41 +216,49 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
   const initial = toArray(initialValue).map(toRelation)
 
   return (
-    <RelationshipInput
-      AfterInput={
-        <>
-          {isReadOnly || !invite ? null : (
-            <div className={styles.panel}>
-              <InvitePanel invite={invite} onCancel={cancel} onSubmit={run} path={path} />
-            </div>
-          )}
-          {AfterInput}
-        </>
-      }
-      allowCreate={allowCreate}
-      allowEdit={allowEdit}
-      BeforeInput={BeforeInput}
-      Description={Description}
-      description={description}
-      Error={Error}
-      filterOptions={filterOptions}
-      formatDisplayedOptions={(groups) => withInviteOption(groups, search, RELATION)}
-      isSortable={isSortable}
-      key={generation}
-      Label={Label}
-      label={label}
-      localized={localized}
-      onChange={handleChange}
-      path={path}
-      readOnly={isReadOnly}
-      relationTo={RELATION_TO}
-      required={required}
-      showError={showError}
-      style={mergeFieldStyles(field.admin)}
-      {...(hasMany
-        ? { hasMany: true, initialValue: initial, value: selected }
-        : { hasMany: false, initialValue: initial[0] ?? null, value: selected[0] ?? null })}
-    />
+    <PendingManagersContext value={known}>
+      <RelationshipInput
+        AfterInput={
+          <>
+            {isReadOnly || !invite ? null : (
+              <div className={styles.panel}>
+                <InvitePanel invite={invite} onCancel={cancel} onSubmit={run} path={path} />
+              </div>
+            )}
+            {AfterInput}
+          </>
+        }
+        allowCreate={allowCreate}
+        allowEdit={allowEdit}
+        BeforeInput={BeforeInput}
+        className={styles.picker}
+        Description={Description}
+        description={description}
+        Error={Error}
+        filterOptions={filterOptions}
+        formatDisplayedOptions={(groups) => {
+          for (const option of groups.flatMap((group) => group.options)) {
+            labelsRef.current.set(String(option.value), option.label)
+          }
+          return withInviteOption(groups, search, RELATION)
+        }}
+        isSortable={isSortable}
+        key={generation}
+        Label={Label}
+        label={label}
+        localized={localized}
+        onChange={handleChange}
+        path={path}
+        readOnly={isReadOnly}
+        relationTo={RELATION_TO}
+        required={required}
+        showError={showError}
+        style={mergeFieldStyles(field.admin)}
+        {...(hasMany
+          ? { hasMany: true, initialValue: initial, value: selected }
+          : { hasMany: false, initialValue: initial[0] ?? null, value: selected[0] ?? null })}
+      />
+    </PendingManagersContext>
   )
 }
 

@@ -17,7 +17,9 @@ const bodySchema = z.object({
 
 /** What the picker does next. A deactivated account answers 409 instead. */
 export type InviteByEmailResponse =
-  { status: 'existing'; id: number } | { status: 'needs-name' } | { status: 'created'; id: number }
+  | { status: 'existing'; id: number; name: string }
+  | { status: 'needs-name' }
+  | { status: 'created'; id: number }
 
 export const DEACTIVATED_MESSAGE =
   'This person was deactivated by an admin, so they cannot be added here. Please contact an admin.'
@@ -34,8 +36,9 @@ export const DEACTIVATED_MESSAGE =
  *
  * ⚠ **Its answer tells the caller whether the address already has an account**,
  * and that an existing one was deactivated (owner decision, 2026-12-02). The
- * account's other fields stay behind #908's locks: an existing id is all that
- * comes back, and the picker renders its `name`, which the caller reads anyway.
+ * account's other fields stay behind #908's locks: an existing account's id and
+ * `name` are all that come back, and the picker shows that name on its chip
+ * as soon as the id lands in the field.
  */
 export const inviteByEmail: Endpoint = {
   path: '/invite-by-email',
@@ -54,7 +57,11 @@ export const inviteByEmail: Endpoint = {
     const existing = (await findManagersByEmail(req, [email])).get(email)
     if (existing) {
       if (existing.type === 'inactive') return errorResponse(DEACTIVATED_MESSAGE, 409)
-      return Response.json({ status: 'existing', id: existing.id } satisfies InviteByEmailResponse)
+      return Response.json({
+        status: 'existing',
+        id: existing.id,
+        name: existing.name,
+      } satisfies InviteByEmailResponse)
     }
 
     if (!name) return Response.json({ status: 'needs-name' } satisfies InviteByEmailResponse)

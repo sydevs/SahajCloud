@@ -1,3 +1,10 @@
+/* The hint at the foot of the menu reads as a note, not an option to pick. */
+.picker :global(.rs__option--is-disabled) {
+  color: var(--theme-elevation-500);
+  background-color: transparent;
+  cursor: default;
+}
+
 .panel {
   margin-top: calc(var(--base) / 2);
 }

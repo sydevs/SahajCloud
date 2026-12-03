@@ -2,9 +2,10 @@ import type { PayloadRequest } from 'payload'
 
 import type { Manager } from '@/payload-types'
 
-/** The account an address belongs to: its id, and whether an admin deactivated it. */
+/** The account an address belongs to: its id, its name, and whether an admin deactivated it. */
 export interface ManagerByEmail {
   id: number
+  name: string
   type: Manager['type']
 }
 
@@ -30,14 +31,19 @@ export async function findManagersByEmail(
     pagination: false,
     depth: 0,
     overrideAccess: true,
-    select: { email: true, type: true },
+    select: { email: true, name: true, type: true },
     req,
   })
 
   return new Map(
     (docs as Manager[]).flatMap((manager) =>
       manager.email
-        ? [[manager.email.toLowerCase(), { id: manager.id, type: manager.type }] as const]
+        ? [
+            [
+              manager.email.toLowerCase(),
+              { id: manager.id, name: manager.name, type: manager.type },
+            ] as const,
+          ]
         : [],
     ),
   )

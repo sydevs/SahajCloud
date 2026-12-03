@@ -1,10 +1,17 @@
+import { wordBoundariesRegex } from 'payload/shared'
+
 /**
  * The "Invite …" option the manager pickers add while the search box holds an
- * email address. Pure, so the unit lane covers it without mounting the picker.
+ * email address, and the hint pointing there while it holds anything else.
+ * Pure, so the unit lane covers it without mounting the picker.
  */
 
 /** Marks the option's value, which is never a manager id. */
 const INVITE_PREFIX = 'invite:'
+const HINT_PREFIX = 'hint:'
+
+/** At or under this many matches, the menu ends with the hint. */
+export const HINT_UNDER_MATCHES = 3
 
 /**
  * Loose on purpose: it only decides when to offer the option. `Managers`' own
@@ -25,8 +32,14 @@ export function inviteEmailOf(value: unknown): string | null {
     : null
 }
 
+/** The hint is an option nobody can pick, so this only guards a stray one. */
+export function isHintValue(value: unknown): boolean {
+  return typeof value === 'string' && value.startsWith(HINT_PREFIX)
+}
+
 interface PickerOption {
   allowEdit: boolean
+  isDisabled?: boolean
   label: string
   relationTo?: string
   value: number | string
@@ -34,11 +47,13 @@ interface PickerOption {
 
 /**
  * The picker's options, flattened as Payload flattens a single-collection
- * relationship's, plus the invite option when the search is an address.
+ * relationship's, plus one at the end: "Invite …" when the search is an
+ * address, or a disabled hint saying to type one when the search matches
+ * {@link HINT_UNDER_MATCHES} managers or fewer.
  *
- * ⚠ **The label has to carry the address.** Payload's `filterOption` keeps only
- * options whose label matches what was typed, so a label naming no address
- * would hide the option from the search that asked for it.
+ * ⚠ **Each added option's label has to carry the search text.** Payload's
+ * `filterOption` keeps only options whose label holds every word typed, so a
+ * label without it would hide the option from the search that asked for it.
  */
 export function withInviteOption(
   groups: { options: PickerOption[] }[],
@@ -46,15 +61,30 @@ export function withInviteOption(
   relationTo: string,
 ): PickerOption[] {
   const options = groups.flatMap((group) => group.options)
-  const email = emailFromSearch(search)
-  if (!email) return options
+  const typed = search.trim()
+  if (!typed) return options
+  const email = emailFromSearch(typed)
+  if (email) {
+    return [
+      ...options,
+      { allowEdit: false, label: `Invite ${typed}`, relationTo, value: `${INVITE_PREFIX}${email}` },
+    ]
+  }
+  // The menu holds every option loaded so far; Payload filters them as it draws.
+  const matches = wordBoundariesRegex(typed)
+  if (options.filter((option) => matches.test(option.label)).length > HINT_UNDER_MATCHES) {
+    return options
+  }
   return [
     ...options,
     {
       allowEdit: false,
-      label: `Invite ${search.trim()}`,
+      isDisabled: true,
+      label: typed.includes('@')
+        ? `Finish typing “${typed}” to invite them`
+        : `“${typed}” not listed? Type their email address to invite them`,
       relationTo,
-      value: `${INVITE_PREFIX}${email}`,
+      value: HINT_PREFIX,
     },
   ]
 }

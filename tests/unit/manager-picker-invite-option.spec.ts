@@ -1,8 +1,11 @@
+import { wordBoundariesRegex } from 'payload/shared'
 import { describe, expect, it } from 'vitest'
 
 import {
+  HINT_UNDER_MATCHES,
   emailFromSearch,
   inviteEmailOf,
+  isHintValue,
   withInviteOption,
 } from '@/components/admin/ManagerPicker/inviteOption'
 
@@ -30,7 +33,27 @@ describe('the manager picker invite option', () => {
     expect(invite!.label.toLowerCase()).toContain('anna@example.org')
   })
 
-  it('leaves the options alone for an ordinary search', () => {
-    expect(withInviteOption([{ options: [anna] }], 'Ann', 'managers')).toEqual([anna])
+  it('ends a short list of matches with a hint nobody can pick', () => {
+    const options = withInviteOption([{ options: [anna] }], 'Ann Nov', 'managers')
+    expect(options[0]).toBe(anna)
+    const hint = options[1]!
+    expect(hint.isDisabled).toBe(true)
+    expect(isHintValue(hint.value)).toBe(true)
+    expect(inviteEmailOf(hint.value)).toBeNull()
+    // Payload's own filter, so the hint survives the search that asked for it.
+    expect(wordBoundariesRegex('Ann Nov').test(hint.label)).toBe(true)
+    expect(
+      wordBoundariesRegex('ann@ex').test(withInviteOption([], 'ann@ex', 'managers')[0]!.label),
+    ).toBe(true)
+  })
+
+  it('counts the matches, not every option loaded', () => {
+    const many = Array.from({ length: HINT_UNDER_MATCHES + 1 }, (_, value) => ({ ...anna, value }))
+    expect(withInviteOption([{ options: many }], 'Ann', 'managers')).toEqual(many)
+    expect(withInviteOption([{ options: many }], 'zzq', 'managers')).toHaveLength(many.length + 1)
+  })
+
+  it('leaves an empty search alone', () => {
+    expect(withInviteOption([{ options: [anna] }], '  ', 'managers')).toEqual([anna])
   })
 })

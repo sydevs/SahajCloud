@@ -102,7 +102,10 @@ describe('POST /api/managers/invite-by-email', () => {
     const existing = await testData.createManager(payload, { name: 'Already Here', roles: {} })
     const res = await invite(payload, { email: ` ${existing.email.toUpperCase()} ` }, regionManager)
 
-    expect(res).toEqual({ status: 200, body: { status: 'existing', id: existing.id } })
+    expect(res).toEqual({
+      status: 200,
+      body: { status: 'existing', id: existing.id, name: 'Already Here' },
+    })
   })
 
   it('refuses a deactivated account, saying an admin deactivated it', async () => {
