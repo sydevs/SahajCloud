@@ -25,11 +25,6 @@ import { lookupMapboxPoint } from '../src/lib/mapbox/geocoder'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
-/** Gentle on Mapbox's rate limit: one lookup at a time, this far apart. */
-const PAUSE_MS = 200
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 async function main(): Promise<void> {
   dotenv.config({ path: ['.env.local', '.env'] })
   const write = process.argv.includes('--write')
@@ -67,7 +62,6 @@ async function main(): Promise<void> {
     const outcome = await lookupMapboxPoint(mapboxId)
     if (outcome.status !== 'found') {
       note(outcome.status)
-      await sleep(PAUSE_MS)
       continue
     }
     console.log(
@@ -89,7 +83,6 @@ async function main(): Promise<void> {
       // no summary printed, losing the list this run exists to produce.
       note(`refused: ${error instanceof Error ? error.message : String(error)}`)
     }
-    await sleep(PAUSE_MS)
   }
 
   console.log(`\n${write ? 'Stored' : 'Would store'} ${stored} points; ${failures.length} failed.`)
