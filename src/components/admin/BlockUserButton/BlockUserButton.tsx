@@ -19,6 +19,8 @@ import React, { useEffect, useState } from 'react'
 import { relationId } from '@/lib/utilities/relationId'
 import { isAdminManager } from '@/plugins/access/adminOnly'
 
+import { postJson, refusalMessage } from '../helpers/payloadListFetcher'
+
 export interface BlockUserButtonProps {
   /** Which edit view this sits in: a Registrant's own, or a submission's. */
   source: 'users' | 'submission'
@@ -91,30 +93,22 @@ export const BlockUserButton: React.FC<BlockUserButtonProps> = ({ source }) => {
   const blocked = state.blockedAt != null
 
   const submit = async () => {
-    const response = await fetch(`${usersApi}/${userId}/block`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        blocked: !blocked,
-        ...(!blocked && reason.trim() ? { reason: reason.trim() } : {}),
-        ...(source === 'submission' && typeof id === 'number' ? { submission: id } : {}),
-      }),
+    const saved = await postJson(`${usersApi}/${userId}/block`, {
+      blocked: !blocked,
+      ...(!blocked && reason.trim() ? { reason: reason.trim() } : {}),
+      ...(source === 'submission' && typeof id === 'number' ? { submission: id } : {}),
     })
-    const body = (await response.json().catch(() => null)) as {
-      markedSpam?: number
-      errors?: { message: string }[]
-    } | null
 
-    if (!response.ok) {
-      toast.error(body?.errors?.[0]?.message ?? 'The block could not be saved.')
+    if (!saved.ok) {
+      toast.error(refusalMessage(saved.body) ?? 'The block could not be saved.')
       return
     }
 
+    const { markedSpam } = (saved.body ?? {}) as { markedSpam?: number }
     toast.success(
       blocked
         ? 'Sender unblocked.'
-        : `Sender blocked${body?.markedSpam ? `; ${body.markedSpam} submission${body.markedSpam === 1 ? '' : 's'} marked as spam` : ''}.`,
+        : `Sender blocked${markedSpam ? `; ${markedSpam} submission${markedSpam === 1 ? '' : 's'} marked as spam` : ''}.`,
     )
     router.refresh()
   }
