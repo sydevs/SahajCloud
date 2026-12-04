@@ -28,7 +28,12 @@
             "back_to_world_map": {
               "type": "string",
               "default": "Back to the world map",
-              "description": "Back control on a country page, which returns to the map of every country."
+              "description": "Back control on a country page over the full map, which returns to the map of every country. Embedded in a page, the same control says `back_to_all_classes`."
+            },
+            "back_to_all_classes": {
+              "type": "string",
+              "default": "Back to all classes",
+              "description": "Back control on a country page, the online classes and the add-a-class form when the atlas is embedded in a page. It returns to the first screen: the search, the online classes and every country."
             },
             "back_to_results_near": {
               "type": "string",
