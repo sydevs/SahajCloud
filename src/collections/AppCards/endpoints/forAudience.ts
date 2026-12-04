@@ -10,6 +10,7 @@ import {
   forAudienceLimitParam,
   docsResponse,
   errorResponseDoc,
+  queryParameters,
 } from '@/lib/openapi/operations'
 import { weightedSample } from '@/lib/utilities/weightedSample'
 import type { AppCard, AppCardsSelect } from '@/payload-types'
@@ -91,7 +92,9 @@ const APP_CARD_SELECT: AppCardsSelect<true> = {
 
 const querySchema = z.object({
   audiences: audiencesQueryParamSchema,
-  targetSection: z.enum(['hero', 'highlights', 'lectures']),
+  targetSection: z
+    .enum(['hero', 'highlights', 'lectures'])
+    .describe('Section of the app where the card will be shown.'),
   limit: z.coerce.number().int().min(1).max(20),
 })
 
@@ -111,13 +114,7 @@ const openapi = {
   operationId: 'appCardsForAudience',
   parameters: [
     audiencesIdsParam,
-    {
-      name: 'targetSection',
-      in: 'query',
-      required: true,
-      description: 'Section of the app where the card will be shown.',
-      schema: { type: 'string', enum: ['hero', 'highlights', 'lectures'] },
-    },
+    ...queryParameters(querySchema.pick({ targetSection: true })),
     forAudienceLimitParam(20),
   ],
   responses: {
