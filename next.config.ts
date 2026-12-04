@@ -106,7 +106,12 @@ const nextConfig: NextConfig = {
         process.env.WEMEDITATE_WEB_URL ||
         'https://wemeditate.com',
       process.env.SAHAJATLAS_URL || 'https://sahajatlas.com',
-    ].join(' ')
+      // The live atlas, which the admin's Public Map frames in every environment
+      // (`src/components/admin/AtlasMapView.tsx`), whatever SAHAJATLAS_URL says.
+      'https://sahajatlas.com',
+    ]
+      .filter((source, at, all) => all.indexOf(source) === at)
+      .join(' ')
 
     return [
       {

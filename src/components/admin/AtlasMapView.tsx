@@ -6,6 +6,13 @@ import { SetStepNav } from '@payloadcms/ui'
 import { requireAdminAccess } from './helpers/requireAdminAccess'
 
 /**
+ * ⚠ The live atlas, never `SAHAJATLAS_URL`: that names the atlas live preview
+ * renders, which is a local or preview build outside production. `next.config.ts`
+ * admits this origin in `frame-src` for the same reason.
+ */
+const PUBLIC_ATLAS_URL = 'https://sahajatlas.com/'
+
+/**
  * Custom admin view (registered as `admin.components.views.map`) that
  * embeds the Sahaj Atlas map full-height inside the default admin chrome.
  *
@@ -41,7 +48,7 @@ export default function AtlasMapView({
         // ⚠ Each of these fails silently when left out: the map's "find my
         // location", Copy link and Share (`docs/embedding.md`, Permissions Policy).
         allow="geolocation; clipboard-write; web-share"
-        src={process.env.SAHAJATLAS_URL}
+        src={PUBLIC_ATLAS_URL}
         style={{ width: '100%', height: 'calc(100dvh - 5.5rem)', border: 0, display: 'block' }}
         title="Sahaj Atlas Map"
       />
