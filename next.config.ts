@@ -97,7 +97,7 @@ const nextConfig: NextConfig = {
     // and that page frames Cloudflare's Turnstile. A route cannot override it either: Next drops
     // a route's own `Content-Security-Policy` once config has set one
     // (`next/dist/server/send-response.js`), so Cloudflare's origin has to be listed here.
-    const frameSources = [
+    const frameSources = new Set([
       "'self'",
       'https://app.usefathom.com',
       'https://challenges.cloudflare.com',
@@ -105,13 +105,12 @@ const nextConfig: NextConfig = {
       process.env.WEMEDITATE_PREVIEW_URL ||
         process.env.WEMEDITATE_WEB_URL ||
         'https://wemeditate.com',
-      process.env.SAHAJATLAS_URL || 'https://sahajatlas.com',
+      // The atlas live preview renders, when it is not the live one.
+      ...(process.env.SAHAJATLAS_URL ? [process.env.SAHAJATLAS_URL] : []),
       // The live atlas, which the admin's Public Map frames in every environment
-      // (`src/components/admin/AtlasMapView.tsx`), whatever SAHAJATLAS_URL says.
+      // (`src/components/admin/AtlasMapView.tsx`).
       'https://sahajatlas.com',
-    ]
-      .filter((source, at, all) => all.indexOf(source) === at)
-      .join(' ')
+    ])
 
     return [
       {
@@ -119,7 +118,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: 'Content-Security-Policy',
-            value: `frame-src ${frameSources};`,
+            value: `frame-src ${[...frameSources].join(' ')};`,
           },
         ],
       },

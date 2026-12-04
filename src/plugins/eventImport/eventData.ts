@@ -12,7 +12,6 @@ import type { Temporal } from '@js-temporal/polyfill'
 
 import { newEventDefaults } from '@/collections/UserSubmissions/lifecycle/mergeProposal'
 import { addressFeatureMapboxId, type GeocodedLocation } from '@/lib/mapbox/geocoder'
-import { makeManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { plainTextToLexical } from '@/lib/richEditor/plainTextToLexical'
 import type { Event, SupportedTimezones } from '@/payload-types'
 
@@ -21,8 +20,6 @@ import { mapCsvSchedule } from './csv/schedule'
 export interface EventDataArgs {
   values: RawImportRow
   location: GeocodedLocation
-  /** The point is the row's own, so the address is stored as a hand-entered location. */
-  coordinatesFromFile?: boolean
   timezone: SupportedTimezones
   /** Today in the row's own zone, which "has already passed" is measured against. */
   today: Temporal.PlainDate
@@ -63,9 +60,7 @@ export function eventCreateData(args: EventDataArgs): EventDataResult {
     region: regionId,
     eventType,
     onlineUrl: eventType === 'online' ? values.onlineUrl || null : null,
-    ...(eventType === 'offline'
-      ? { address: addressFor(values, location, args.coordinatesFromFile === true) }
-      : {}),
+    ...(eventType === 'offline' ? { address: addressFor(values, location) } : {}),
     registrationMode: 'sahaj-atlas',
     registrationLimit: values.registrationLimit ? Number(values.registrationLimit) : null,
     importBatch,
@@ -76,14 +71,9 @@ export function eventCreateData(args: EventDataArgs): EventDataResult {
   return { ok: true, data }
 }
 
-function addressFor(
-  values: RawImportRow,
-  location: GeocodedLocation,
-  fromFile: boolean,
-): Record<string, unknown> {
+function addressFor(values: RawImportRow, location: GeocodedLocation): Record<string, unknown> {
   return {
-    // A point from the file is exact, as the admin's own manual entry is.
-    mapboxId: fromFile ? makeManualMapboxId() : addressFeatureMapboxId(location),
+    mapboxId: addressFeatureMapboxId(location),
     venueName: values.venueName || null,
     street: values.address || null,
     room: values.room || null,

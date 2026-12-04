@@ -1,6 +1,7 @@
 /**
  * Where a row's class is: Mapbox's answer to its address, kept only when it
- * agrees with the row's own postcode or town.
+ * agrees with the row's own postcode or town — or, when the import trusts the
+ * file, the row's own point.
  *
  * ⚠ **Mapbox's first answer is not evidence of anything.** Asked for an Indian
  * address it holds no street for, v6 answered with a `street` of the same name
@@ -21,18 +22,14 @@ import { APIError } from 'payload'
 
 import type { GeocodedLocation, GeocodeLocationArgs, GeocodeOutcome } from '@/lib/mapbox/geocoder'
 import { geocodeLocation, isDoubtfulAddress } from '@/lib/mapbox/geocoder'
+import { makeManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
 export type Geocode = (args: GeocodeLocationArgs) => Promise<GeocodeOutcome>
 
-/**
- * `fromFile` marks a point the row's own `latitude` and `longitude` set, which
- * the class stores as a hand-entered location rather than a Mapbox feature.
- */
-type LocateResult =
-  { ok: true; location: GeocodedLocation; fromFile?: true } | { ok: false; error: string }
+type LocateResult = { ok: true; location: GeocodedLocation } | { ok: false; error: string }
 
-export interface LocateOptions {
+interface LocateOptions {
   /** The import's "trust coordinates" choice: a row's own point wins over the address lookup. */
   trustCoordinates?: boolean
 }
@@ -52,35 +49,25 @@ export function memoiseGeocode(req: PayloadRequest, geocode: Geocode = geocodeLo
 export async function locateRow(
   values: RawImportRow,
   geocode: Geocode = geocodeLocation,
-  { trustCoordinates = false }: LocateOptions = {},
+  { trustCoordinates }: LocateOptions = {},
 ): Promise<LocateResult> {
   const scope = { region: values.state, countryCode: values.country ?? '' }
   const city = values.city ?? ''
   const townOf = () => geocode({ kind: 'place', city, ...scope })
+  const noTown = `the city "${city}" could not be found — check the city and country`
 
   // An online class is placed by its town alone, which is the answer itself.
   if (values.eventType === 'online') return settle(await townOf())
 
-  const point = trustCoordinates ? filePoint(values) : null
-  if (point) {
+  // `checkRowFields` has refused a half pair or a malformed number.
+  const { latitude, longitude } = values
+  if (trustCoordinates && latitude && longitude) {
     // ⚠ The town is still looked up: it is what files the class under a city
-    // region. Only the point is the file's.
+    // region. Only the point is the file's, stored as a hand-entered location.
     const town = await townOf()
-    if (town.status !== 'found') {
-      return settle(town, `the city "${city}" could not be found — check the city and country`)
-    }
-    return {
-      ok: true,
-      fromFile: true,
-      location: {
-        ...town.location,
-        ...point,
-        mapboxId: null,
-        featureType: null,
-        matchCode: null,
-        fullAddress: null,
-      },
-    }
+    if (town.status !== 'found') return settle(town, noTown)
+    const point = { latitude: Number(latitude), longitude: Number(longitude) }
+    return { ok: true, location: { ...town.location, ...point, mapboxId: makeManualMapboxId() } }
   }
 
   const primary = await geocode({
@@ -100,7 +87,7 @@ export async function locateRow(
     postcode ? geocode({ kind: 'postcode', postcode, ...scope }) : null,
   ])
   if (town.status !== 'found') {
-    return settle(town, `the city "${city}" could not be found — check the city and country`)
+    return settle(town, noTown)
   }
   const townId = town.location.placeId
   const inTown = (candidate: GeocodedLocation) => Boolean(townId) && candidate.placeId === townId
@@ -126,12 +113,6 @@ export async function locateRow(
     ok: false,
     error: `postcode ${postcode} is in ${fallback.location.placeName ?? 'another town'}, not ${city} (${supplied(['address', answer], ['postcode', fallback.location])}) — check the city and postcode`,
   }
-}
-
-/** The row's own point, when it carries both halves (`checkRowFields` has vetted each). */
-function filePoint(values: RawImportRow): { latitude: number; longitude: number } | null {
-  if (!values.latitude || !values.longitude) return null
-  return { latitude: Number(values.latitude), longitude: Number(values.longitude) }
 }
 
 /**

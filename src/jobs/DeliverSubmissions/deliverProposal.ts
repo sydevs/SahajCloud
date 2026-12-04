@@ -53,16 +53,11 @@ export async function deliverProposal({
   // A manager who chose Never still finds the proposal on their admin home and in
   // the Open items summary; it is only the per-proposal email they turned off.
   if (recipient?.pace === NEVER_FREQUENCY) {
-    req.payload.logger.info({
-      msg: 'deliverProposal: manager has new proposals set to Never',
-      submissionId: submission.id,
-      to,
-    })
     return { ok: true, sentTo: `${to} (not notified: new proposals set to Never)` }
   }
 
-  // ⚠ Only `Immediate` sends from here. Any other pace — a retired one included —
-  // means the morning digest carries it: a delay, never a drop.
+  // ⚠ Only `Immediate` sends from here. Any other pace but Never — a retired one
+  // included — means the morning digest carries it: a delay, never a drop.
   if (recipient && recipient.pace !== 'Immediate') {
     req.payload.logger.info({
       msg: 'deliverProposal: deferred to the digest',

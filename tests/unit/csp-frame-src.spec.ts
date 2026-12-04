@@ -32,7 +32,7 @@ async function frameSrc(env: Record<string, string | undefined>): Promise<string
 }
 
 describe('the admin CSP frame-src', () => {
-  it('falls back to the atlas REPLACEMENT, never the legacy host', async () => {
+  it('admits the live atlas with SAHAJATLAS_URL unset, never the legacy host', async () => {
     const policy = await frameSrc({ SAHAJATLAS_URL: undefined })
 
     expect(policy).toContain('https://sahajatlas.com')

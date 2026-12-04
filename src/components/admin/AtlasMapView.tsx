@@ -14,13 +14,11 @@ const PUBLIC_ATLAS_URL = 'https://sahajatlas.com/'
 
 /**
  * Custom admin view (registered as `admin.components.views.map`) that
- * embeds the Sahaj Atlas map full-height inside the default admin chrome.
+ * embeds the Sahaj Atlas map app full-height inside the default admin chrome.
  *
- * The documented iframe embed (SahajAtlasWeb `docs/embedding.md`, "Embedding in
- * an iframe"), not the `auto.js` script: the script would write its `?atlas=`
- * route onto the admin's own URL and inject the widget's styles into Payload's
- * document. The frame needs no `?key=`, because the standalone build falls back
- * to its own published key.
+ * The iframe embed (SahajAtlasWeb `docs/embedding.md`), not `auto.js`, which would
+ * write its `?atlas=` route onto the admin's URL and inject its styles into
+ * Payload's document. No `?key=`: the standalone build falls back to its own.
  */
 export default function AtlasMapView({
   initPageResult,

@@ -52,13 +52,7 @@ import { importWriteContext, skipRow } from './run'
 import { timezoneAt } from './timezone'
 import { fieldErrors, reasonsOf } from './validate'
 
-type Located = {
-  row: ImportRow
-  location: GeocodedLocation
-  timezone: string
-  /** The point is the row's own, not Mapbox's. */
-  fromFile: boolean
-}
+type Located = { row: ImportRow; location: GeocodedLocation; timezone: string }
 
 /** A row's class, the region it was filed under, and the city it created there, if any. */
 type Created = { eventId: number; regionId: number; city?: CreatedCity }
@@ -128,7 +122,7 @@ async function inTransaction(
 async function importRow(
   req: PayloadRequest,
   run: ImportRun,
-  { row, location, timezone, fromFile }: Located,
+  { row, location, timezone }: Located,
   managers: ReadonlyMap<string, ManagerRequest>,
 ): Promise<Created | Skip> {
   const town = location.placeName ?? row.values.city ?? ''
@@ -163,7 +157,6 @@ async function importRow(
   const built = eventCreateData({
     values: row.values,
     location,
-    coordinatesFromFile: fromFile,
     timezone: timezone as never,
     today: Temporal.Now.plainDateISO(timezone),
     regionId,
@@ -232,10 +225,5 @@ async function locate(
 
   const zone = timezoneAt(placed.location.latitude, placed.location.longitude)
   if (!zone.ok) return { reasons: [zone.error] }
-  return {
-    row,
-    location: placed.location,
-    timezone: zone.timezone,
-    fromFile: placed.fromFile === true,
-  }
+  return { row, location: placed.location, timezone: zone.timezone }
 }

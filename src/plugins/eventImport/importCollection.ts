@@ -232,11 +232,10 @@ const SIDEBAR_FIELDS: Field[] = [
     type: 'checkbox',
     label: 'Trust coordinates from the file',
     defaultValue: false,
-    access: { update: () => false },
     admin: {
       position: 'sidebar',
       description:
-        'Place each class at its own `latitude` and `longitude` columns instead of where Mapbox finds its address. Rows without both still use the address lookup, and every row is still filed under the city Mapbox finds for it.',
+        'Place each class at its own `latitude` and `longitude` columns instead of where Mapbox finds its address. Rows without coordinates still use the address lookup, and every row is still filed under the city Mapbox finds for it.',
     },
   },
   {

@@ -151,17 +151,14 @@ describe('locateRow', () => {
     })
     expect(placed).toEqual({
       ok: true,
-      fromFile: true,
       location: {
         ...bidar,
         latitude: 17.9133,
         longitude: 77.5301,
-        mapboxId: null,
-        featureType: null,
-        matchCode: null,
-        fullAddress: null,
+        mapboxId: expect.stringMatching(/^manual-/),
       },
     })
+    if (placed.ok) expect(addressFeatureMapboxId(placed.location)).toBe(placed.location.mapboxId)
     expect(geocode).toHaveBeenCalledTimes(1)
     expect(geocode).toHaveBeenCalledWith(expect.objectContaining({ kind: 'place' }))
   })

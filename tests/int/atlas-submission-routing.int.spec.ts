@@ -238,7 +238,7 @@ describe('atlas submission routing', () => {
     })
 
     /**
-     * ⚠ **Routing is settled before the pace is read**, which is what these two
+     * ⚠ **Routing is settled before the pace is read**, which is what these
      * cases are about together. Who should hear about a proposal is a fact of
      * the atlas; whether they hear about it *now* is their own choice — and
      * reading the pace first would escalate a muted manager's proposal to
