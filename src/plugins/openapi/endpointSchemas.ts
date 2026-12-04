@@ -10,7 +10,7 @@ import { wixRouteResponse, wixSitemapEntry } from '@/endpoints/atlas/wix/contrac
 import { ROUTING_MODES } from '@/lib/clients/canonical'
 import { EMBED_MODES, MAX_MOUNT_KEY_LENGTH } from '@/lib/clients/embedMetadata'
 import { LOCALES } from '@/lib/locales'
-import { fromZod } from '@/lib/openapi/operations'
+import { fromZod, PAGINATION_PROPERTIES } from '@/lib/openapi/operations'
 
 type OpenAPISchemaObject = Record<string, unknown>
 
@@ -191,15 +191,7 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
     properties: {
       type: { type: 'string', enum: ['FeatureCollection'] },
       features: { type: 'array', items: { $ref: '#/components/schemas/EventFeature' } },
-      totalDocs: { type: 'integer' },
-      limit: { type: 'integer' },
-      totalPages: { type: 'integer' },
-      page: { type: 'integer' },
-      pagingCounter: { type: 'integer' },
-      hasPrevPage: { type: 'boolean' },
-      hasNextPage: { type: 'boolean' },
-      prevPage: { type: ['integer', 'null'] },
-      nextPage: { type: ['integer', 'null'] },
+      ...PAGINATION_PROPERTIES,
     },
   },
   /**

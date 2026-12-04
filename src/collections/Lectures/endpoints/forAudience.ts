@@ -10,7 +10,7 @@ import { LECTURE_FEED_POPULATE, LECTURE_FEED_SELECT } from '@/lib/lectures/lectu
 import {
   audiencesIdsParam,
   forAudienceLimitParam,
-  jsonDocsResponse,
+  docsResponse,
   errorResponseDoc,
 } from '@/lib/openapi/operations'
 import type { Lecture } from '@/payload-types'
@@ -40,7 +40,7 @@ const openapi = {
   operationId: 'lecturesForAudience',
   parameters: [audiencesIdsParam, forAudienceLimitParam(100)],
   responses: {
-    '200': jsonDocsResponse('#/components/schemas/LecturePlayerData'),
+    '200': docsResponse('#/components/schemas/LecturePlayerData', 'Audience-filtered docs.'),
     '400': errorResponseDoc('Query param validation failed.'),
     '403': errorResponseDoc('Caller is not an active API client.'),
   },

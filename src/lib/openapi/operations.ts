@@ -20,6 +20,12 @@ type Response = Exclude<
   NonNullable<CustomEndpointDocumentation['responses']>[string],
   { $ref: string }
 >
+// `Schema` cannot spell `type: ['integer', 'null']`: openapi-types gives a parameter the 3.0
+// schema type, and only the response side carries the 3.1 one.
+type ResponseSchema = Exclude<
+  NonNullable<NonNullable<Response['content']>[string]['schema']>,
+  { $ref: string }
+>
 
 /**
  * The `audiences` query parameter accepted by the three `/for-audience` data
@@ -59,58 +65,42 @@ export const pathIdParam = (name: string, description: string): Parameter => ({
   schema: { type: 'string' },
 })
 
-export const jsonDocsResponse = (itemSchemaRef: string): Response => ({
-  description: 'Audience-filtered docs.',
-  content: {
-    'application/json': {
-      schema: {
-        type: 'object',
-        required: ['docs'],
-        properties: {
-          docs: {
-            type: 'array',
-            items: { $ref: itemSchemaRef },
-          },
-        },
-      },
-    },
-  },
-})
+/**
+ * Payload's list-envelope pagination metadata, beside `docs`. Shared with
+ * `EventFeatureCollection` (`@/plugins/openapi/endpointSchemas`), which carries the same members
+ * on a GeoJSON FeatureCollection.
+ */
+export const PAGINATION_PROPERTIES: NonNullable<ResponseSchema['properties']> = {
+  totalDocs: { type: 'integer' },
+  limit: { type: 'integer' },
+  totalPages: { type: 'integer' },
+  page: { type: 'integer' },
+  pagingCounter: { type: 'integer' },
+  hasPrevPage: { type: 'boolean' },
+  hasNextPage: { type: 'boolean' },
+  prevPage: { type: ['integer', 'null'] },
+  nextPage: { type: ['integer', 'null'] },
+}
 
 /**
- * Full Payload paginated list envelope (`docs` + pagination metadata), matching
- * the built-in collection list endpoints. Use for custom endpoints that return
+ * A `{ docs: [...] }` body. `paginated` adds the full Payload list envelope, matching the
+ * built-in collection list endpoints — use it for a custom endpoint that returns
  * `Response.json({ ...payloadFindResult })` unchanged except for `docs` ordering.
  */
-export const paginatedDocsResponse = (itemSchemaRef: string, description: string): Response => ({
+export const docsResponse = (
+  itemSchemaRef: string,
+  description: string,
+  { paginated = false }: { paginated?: boolean } = {},
+): Response => ({
   description,
   content: {
     'application/json': {
       schema: {
         type: 'object',
-        required: [
-          'docs',
-          'totalDocs',
-          'limit',
-          'totalPages',
-          'page',
-          'pagingCounter',
-          'hasPrevPage',
-          'hasNextPage',
-          'prevPage',
-          'nextPage',
-        ],
+        required: paginated ? ['docs', ...Object.keys(PAGINATION_PROPERTIES)] : ['docs'],
         properties: {
           docs: { type: 'array', items: { $ref: itemSchemaRef } },
-          totalDocs: { type: 'integer' },
-          limit: { type: 'integer' },
-          totalPages: { type: 'integer' },
-          page: { type: 'integer' },
-          pagingCounter: { type: 'integer' },
-          hasPrevPage: { type: 'boolean' },
-          hasNextPage: { type: 'boolean' },
-          prevPage: { type: ['integer', 'null'] },
-          nextPage: { type: ['integer', 'null'] },
+          ...(paginated ? PAGINATION_PROPERTIES : {}),
         },
       },
     },

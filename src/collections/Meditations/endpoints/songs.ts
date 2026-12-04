@@ -2,7 +2,7 @@ import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { emptyPaginatedResponse, requireActiveClient } from '@/lib/endpoints'
-import { paginatedDocsResponse, errorResponseDoc, pathIdParam } from '@/lib/openapi/operations'
+import { docsResponse, errorResponseDoc, pathIdParam } from '@/lib/openapi/operations'
 import type { Meditation, Song } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -69,9 +69,10 @@ const openapi = {
     },
   ],
   responses: {
-    '200': paginatedDocsResponse(
+    '200': docsResponse(
       '#/components/schemas/MeditationSong',
       'Paginated list of background-music songs (randomized order).',
+      { paginated: true },
     ),
     '400': errorResponseDoc('Missing or invalid meditation id.'),
     '403': errorResponseDoc('Caller is not an active API client.'),

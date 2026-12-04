@@ -8,7 +8,7 @@ import { parseQuery, requireActiveClient } from '@/lib/endpoints'
 import {
   audiencesIdsParam,
   forAudienceLimitParam,
-  jsonDocsResponse,
+  docsResponse,
   errorResponseDoc,
 } from '@/lib/openapi/operations'
 import { weightedSample } from '@/lib/utilities/weightedSample'
@@ -121,7 +121,7 @@ const openapi = {
     forAudienceLimitParam(20),
   ],
   responses: {
-    '200': jsonDocsResponse('#/components/schemas/AppCard'),
+    '200': docsResponse('#/components/schemas/AppCard', 'Audience-filtered docs.'),
     '400': errorResponseDoc('Query param validation failed.'),
     '403': errorResponseDoc('Caller is not an active API client.'),
   },

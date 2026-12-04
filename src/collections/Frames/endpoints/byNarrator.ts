@@ -4,7 +4,7 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 import { z } from 'zod'
 
 import { requireCollectionPermission } from '@/lib/endpoints'
-import { errorResponseDoc, paginatedDocsResponse, pathIdParam } from '@/lib/openapi/operations'
+import { docsResponse, errorResponseDoc, pathIdParam } from '@/lib/openapi/operations'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
 const paramsSchema = z.object({
@@ -20,9 +20,10 @@ const openapi = {
   operationId: 'framesByNarrator',
   parameters: [pathIdParam('narratorId', 'ID of the narrator whose frames to fetch.')],
   responses: {
-    '200': paginatedDocsResponse(
+    '200': docsResponse(
       '#/components/schemas/MeditationFrame',
       'Frames for the narrator, images first.',
+      { paginated: true },
     ),
     '400': errorResponseDoc('Missing or invalid narratorId.'),
     '403': errorResponseDoc('Caller does not have frames read access.'),
