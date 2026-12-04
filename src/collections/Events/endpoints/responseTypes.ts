@@ -3,7 +3,7 @@
  * — plus the registration refusal codes, which outlived the endpoint that
  * minted them. Exported and committed so the AtlasReact frontend can sync them
  * by raw GitHub URL, and kept in step with the OpenAPI schemas in
- * `src/plugins/openapi/customEndpoints.ts` (a tripwire test asserts the runtime
+ * `src/plugins/openapi/endpointSchemas.ts` (a tripwire test asserts the runtime
  * shape). Deliberately self-contained — no `@/` imports — so a cross-repo fetch
  * of this single file resolves cleanly.
  *

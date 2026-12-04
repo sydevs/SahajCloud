@@ -41,7 +41,9 @@ export const WeMeditateAppConfig: GlobalConfig = {
   admin: {
     group: 'WeMeditate App',
   },
-  label: 'Configuration',
+  // ⚠ A function, so payload-oapi names this global's components by slug: each project has a
+  // global labelled 'Configuration', and a shared name fails the OpenAPI document (docs/rules/openapi.md).
+  label: () => 'Configuration',
   fields: [
     availableLocalesField({
       translationsSlug: 'wm-app-translations',

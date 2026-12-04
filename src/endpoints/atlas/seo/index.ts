@@ -1,5 +1,6 @@
 import type { AtlasSeoResponse } from '../../responseTypes'
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
@@ -11,6 +12,7 @@ import {
 } from '@/lib/endpoints'
 import type { LocaleCode } from '@/lib/locales'
 import { DEFAULT_LOCALE, isValidLocale, LOCALES } from '@/lib/locales'
+import { errorResponseDoc, ROOT_ENDPOINT_FORBIDDEN } from '@/lib/openapi/operations'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
 
@@ -31,6 +33,96 @@ const querySchema = z.object({
       message: `Unknown locale. Expected one of: ${VALID_LOCALES_LIST}.`,
     }),
 })
+
+const openapi = {
+  tags: ['Atlas'],
+  summary: 'SEO metadata and page content for one atlas route',
+  description:
+    'Everything a host page needs to render a single atlas route: its `<head>` ' +
+    'metadata **and** the content it renders as children of `<sahaj-atlas>`, in ' +
+    'one call. Pass the `?atlas=` route your page already holds — ' +
+    '`/gb/london` for a region, `/gb/london/1204` for a class — and this works ' +
+    'out which it names, using the same rule the widget applies to the same ' +
+    'string. A route is keyed by its **terminal segment** — a region slug is ' +
+    'globally unique and an event id needs no ancestry — so view segments ' +
+    '(`/register`, `/share`, `/calendar`, …), legacy prefixes (`/events/…`) ' +
+    'and stale ancestry all still resolve, and the `route` and `canonical` in ' +
+    'the answer name the URL you should redirect to. **Things not to guess ' +
+    'at:** the `alternates` locale set is **configured by an operator** on the ' +
+    'Sahaj Atlas configuration global, so it can change without a deploy — ' +
+    'read it from the response rather than hardcoding a list. `canonical` ' +
+    'is the document’s own `webUrl`, read rather than recomputed, so it is ' +
+    'byte-identical to every other surface — and it is **locale-free**, as is ' +
+    'the `x-default` alternate, because nothing in the atlas is translated per ' +
+    'locale (locales differ only in the widget’s own UI language, which the ' +
+    '`alternates` carry as `?locale=`). `jsonLd` is **already serialized and ' +
+    'escaped** for a `<script type="application/ld+json">` — emit it verbatim, ' +
+    'do not re-serialize it and do not HTML-escape it again. **No HTML crosses ' +
+    'this wire**: a description arrives as `content.paragraphs`, plain text, ' +
+    'one entry per block. A **region has no description** in the CMS, so ' +
+    '`description` is `null` and `og:description` is absent on a region route — ' +
+    'write that line yourself, in your own language. `og:site_name` is ' +
+    'deliberately absent for the same reason. A region’s `content.events` ' +
+    'covers the region **and every region beneath it** (so a city page includes ' +
+    'classes at its shared venues), capped at 50 with the true total in ' +
+    '`content.eventCount`; finished classes are excluded, as they are from ' +
+    '`GET /api/events/geojson`. **The atlas root is answered too**, and the ' +
+    'rule is that a route naming no document is the root: `/` itself, and any ' +
+    'route left empty once view segments and legacy prefixes are dropped ' +
+    '(`/search`, `/register`, `/events/areas`, …). Each returns one document, ' +
+    'of `type: "root"`, with `id: null`, ' +
+    '`route: "/"` and empty `breadcrumbs`. Its title and description are ' +
+    'written by an operator in the CMS, and its `canonical` is your own ' +
+    'verified embed page — use them or write your own. A `404` now means the ' +
+    'string is **not a route we will read** (carrying a query or fragment, or ' +
+    'too many segments) or names a region or class that does not exist; a ' +
+    'route past the 512-character ceiling is a `400`, refused by the query ' +
+    'schema. Sets `Cache-Control: public, max-age=300, s-maxage=300`.',
+  operationId: 'atlasSeo',
+  parameters: [
+    {
+      name: 'route',
+      in: 'query',
+      required: true,
+      description:
+        'The atlas route to describe, e.g. `/gb/london` or `/gb/london/1204` — ' +
+        'the value of your page’s `?atlas=` parameter. Must not carry a query ' +
+        'string or fragment of its own.',
+      schema: { type: 'string', minLength: 1, maxLength: 512 },
+    },
+    {
+      name: 'locale',
+      in: 'query',
+      required: false,
+      description:
+        'Locale to render for. Defaults to `en`. Affects `og:locale` and the ' +
+        'echoed `locale`; it does **not** change `canonical`, which is ' +
+        'locale-free by design.',
+      schema: { type: 'string', enum: LOCALES.map((l) => l.code) },
+    },
+  ],
+  responses: {
+    '200': {
+      description: 'Metadata and content for the resolved root, region or event.',
+      content: {
+        'application/json': {
+          schema: { $ref: '#/components/schemas/AtlasSeoResponse' },
+        },
+      },
+    },
+    '400': errorResponseDoc('`route` is missing/too long, or `locale` is not a known locale.'),
+    '403': errorResponseDoc(ROOT_ENDPOINT_FORBIDDEN),
+    '404': errorResponseDoc(
+      'Either the route names a region or class that does not exist — an unknown ' +
+        'slug, an unpublished or missing event — or the string is not a route we ' +
+        'will read: past the segment ceiling, or carrying a query, fragment or ' +
+        'whitespace. A route past the length ceiling is a `400` instead. The ' +
+        'atlas root and bare view routes are **not** in this set; they are ' +
+        'answered with `type: "root"`.',
+    ),
+    '500': errorResponseDoc('The metadata could not be built.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/atlas/seo?route=/gb/london&locale=fr
@@ -115,6 +207,7 @@ const querySchema = z.object({
 export const atlasSeo: Endpoint = {
   path: '/atlas/seo',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireClientAccess(req)
     if (denied) return denied

@@ -49,7 +49,7 @@ function respond(config: ChallengeConfig, status: number): Response {
  *
  * ⚠ **Anonymous by necessity, so no `requireActiveClient`.** A frame navigation carries no
  * `Authorization` header, and the page reads nothing a client owns. For the same reason it is not
- * metered and not in the OpenAPI shim: it is a document the widget frames, not an API.
+ * metered and carries no `custom.openapi`: it is a document the widget frames, not an API.
  */
 export const atlasChallenge: Endpoint = {
   path: '/atlas/challenge',

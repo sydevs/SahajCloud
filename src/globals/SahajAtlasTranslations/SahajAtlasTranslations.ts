@@ -82,7 +82,9 @@ export const SahajAtlasTranslations: GlobalConfig = {
   hooks: {
     afterRead: [clientEnglishFallback(atlasTranslationsSchema)],
   },
-  label: 'Translations',
+  // ⚠ A function, so payload-oapi names this global's components by slug: each project has a
+  // global labelled 'Translations', and a shared name fails the OpenAPI document (docs/rules/openapi.md).
+  label: () => 'Translations',
   fields: [
     {
       type: 'tabs',

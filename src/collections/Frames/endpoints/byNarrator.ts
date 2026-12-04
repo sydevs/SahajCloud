@@ -1,13 +1,42 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
 import { requireCollectionPermission } from '@/lib/endpoints'
+import { errorResponseDoc, paginatedDocsResponse } from '@/lib/openapi/operations'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
 const paramsSchema = z.object({
   narratorId: z.string().min(1),
 })
+
+const openapi = {
+  tags: ['Meditation Frames'],
+  summary: 'List frames for a narrator',
+  description:
+    "Returns frames filtered by the narrator's gender (`imageSet`), sorted " +
+    'to show images before videos. Up to 100 frames are returned.',
+  operationId: 'framesByNarrator',
+  parameters: [
+    {
+      name: 'narratorId',
+      in: 'path',
+      required: true,
+      description: 'ID of the narrator whose frames to fetch.',
+      schema: { type: 'string' },
+    },
+  ],
+  responses: {
+    '200': paginatedDocsResponse(
+      '#/components/schemas/MeditationFrame',
+      'Frames for the narrator, images first.',
+    ),
+    '400': errorResponseDoc('Missing or invalid narratorId.'),
+    '403': errorResponseDoc('Caller does not have frames read access.'),
+    '404': errorResponseDoc('Narrator not found.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/frames/by-narrator/:narratorId
@@ -27,6 +56,7 @@ const paramsSchema = z.object({
 export const framesByNarrator: Endpoint = {
   path: '/by-narrator/:narratorId',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     // Gate first so param-validation details don't leak to callers who can't
     // read frames. The permission alone, because `requireActiveManager` would

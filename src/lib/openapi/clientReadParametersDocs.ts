@@ -4,8 +4,8 @@
  * Defines reusable parameter definitions for `select`, `populate`, `depth`,
  * `limit`, and `page` — query params that API clients pass on every read.
  *
- * `payload-oapi` v0.2.5 does not surface these params in the generated spec
- * (auto-generated CRUD endpoints come with only path params + auth), so
+ * `payload-oapi` documents neither `select` nor `populate` on generated CRUD
+ * endpoints, and `depth` / `limit` / `page` / `locale` as bare types, so
  * `injectClientReadParameters()` in `specFilter.ts` walks the spec and adds
  * `$ref`s to these definitions on every collection GET operation.
  *
@@ -15,6 +15,7 @@
  */
 
 import { LOCALES } from '@/lib/locales'
+import type { Parameter, Schema } from '@/lib/openapi/operations'
 // Deep import, not the `@/plugins/usage` barrel, which pulls the pg-pool seam.
 import { MAX_CLIENT_LIMIT, MAX_CLIENT_PAGE } from '@/plugins/usage/constants'
 
@@ -29,7 +30,7 @@ const DEEP_OBJECT_QUERY_PARAMETER = {
   explode: true,
 }
 
-const FIELD_SELECTION_VALUE_SCHEMA = {
+const FIELD_SELECTION_VALUE_SCHEMA: Schema = {
   oneOf: [
     { type: 'boolean' },
     {
@@ -66,7 +67,7 @@ export const selectParameter = {
 \`\`\`json
 { "errors": [{ "message": "The \\"select\\" query parameter is required for API clients. Specify which fields you need in the response." }] }
 \`\`\``,
-}
+} satisfies Parameter
 
 /**
  * `populate` parameter. Required when `depth > 1`. Same bracket-notation rule
@@ -93,7 +94,7 @@ Populate \`true\` for an entire collection: \`?populate[narrators]=true\`.
 \`\`\`json
 { "errors": [{ "message": "The \\"populate\\" query parameter is required when depth > 1." }] }
 \`\`\``,
-}
+} satisfies Parameter
 
 /**
  * `depth` parameter. Controls how many levels of relationships to populate.
@@ -120,7 +121,7 @@ export const depthParameter = {
 - \`>1\` — also populate the relationships **on** those docs. Requires \`populate\` to be set, or the request is rejected with a 400.
 
 Pass \`depth=1\` or \`depth=0\` when you do not need nested relationship traversal. Keep \`depth\` as low as the client needs; deeper depths multiply query work.`,
-}
+} satisfies Parameter
 
 /** `limit` parameter. Default 10, bounded at both ends by `validateClientQueryParamsHook` (#887, #889). */
 export const limitParameter = {
@@ -135,7 +136,7 @@ export const limitParameter = {
   description: `Maximum number of docs to return in the \`docs\` array. Defaults to 10. Above ${MAX_CLIENT_LIMIT} the request is rejected with a 400 — paginate instead. An individual endpoint may cap it lower.
 
 \`0\` is Payload's spelling of "no limit", and an unbounded read is rejected with a 400 — as is \`pagination=false\` sent without a \`limit\`, which means the same thing. Read ${MAX_CLIENT_LIMIT} at a time and walk the rest with \`page\`. \`pagination=false\` **with** a \`limit\` is bounded and still allowed: it only skips the \`totalDocs\` count.`,
-}
+} satisfies Parameter
 
 /** `page` parameter. 1-based, bounded by `validateClientQueryParamsHook` (#887). */
 export const pageParameter = {
@@ -148,7 +149,7 @@ export const pageParameter = {
     default: 1,
   },
   description: `1-based page number for paginated results. Combine with \`limit\` to slice the feed. Above ${MAX_CLIENT_PAGE} the request is rejected with a 400.`,
-}
+} satisfies Parameter
 
 /**
  * `locale` parameter. `all` is the one value worth documenting beyond the
@@ -174,7 +175,7 @@ On \`pages\` and \`app-cards\`, \`_status\` is stored per locale, so \`?locale=a
 A locale is published only when it says \`published\`. A locale that was never translated is **absent** from the map, not \`draft\`.
 
 ⚠️ A client restricted to published documents reads \`_status\` and \`id\` only at \`locale=all\` — request content one locale at a time. See \`docs/rules/api-clients.md\`.`,
-}
+} satisfies Parameter
 
 /**
  * Map of all client-read parameters by name. Used by `injectClientReadParameters`

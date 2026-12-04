@@ -4,12 +4,10 @@ import { WIX_PREFIX_MAX_LENGTH, WIX_PREFIX_PATTERN } from '../../src/lib/atlas/w
 import { ROUTING_MODES } from '../../src/lib/clients/canonical'
 import { EMBED_MODES, MAX_MOUNT_KEY_LENGTH } from '../../src/lib/clients/embedMetadata'
 import { LOCALES } from '../../src/lib/locales'
+import { limitParameter, pageParameter } from '../../src/lib/openapi/clientReadParametersDocs'
 import { getProjectSlugs } from '../../src/plugins/access/config/projects'
-import { limitParameter, pageParameter } from '../../src/plugins/openapi/clientReadParametersDocs'
-import {
-  CUSTOM_ENDPOINT_PATHS,
-  CUSTOM_ENDPOINT_SCHEMAS,
-} from '../../src/plugins/openapi/customEndpoints'
+import { CUSTOM_ENDPOINT_SCHEMAS } from '../../src/plugins/openapi/endpointSchemas'
+import { restoreFindByIdResponses } from '../../src/plugins/openapi/openapiOptions'
 import {
   ALWAYS_HIDDEN_COLLECTIONS,
   filterSpec,
@@ -17,6 +15,7 @@ import {
   type OpenAPISpec,
 } from '../../src/plugins/openapi/specFilter'
 import { MAX_CLIENT_LIMIT, MAX_CLIENT_PAGE } from '../../src/plugins/usage/constants'
+import { documentedPaths } from '../utils/openapiDocs'
 
 /** A fresh copy, so one case's filtering cannot leak into the next. */
 const customSpec = (): OpenAPISpec =>
@@ -24,7 +23,7 @@ const customSpec = (): OpenAPISpec =>
     JSON.stringify({
       openapi: '3.1.0',
       info: { title: 't', version: '1' },
-      paths: { ...CUSTOM_ENDPOINT_PATHS },
+      paths: documentedPaths(),
       components: { schemas: { ...CUSTOM_ENDPOINT_SCHEMAS } },
     }),
   ) as unknown as OpenAPISpec
@@ -33,12 +32,12 @@ describe('Atlas events custom endpoints (OpenAPI)', () => {
   // `specFilter` applies `security: [{ 'API-Key': [] }]` to the whole spec, so an
   // operation that accepts no credential has to clear it or the contract demands one.
   it('publishes the calendar feed as taking no credential', () => {
-    expect(CUSTOM_ENDPOINT_PATHS['/api/events/calendar/{token}.ics']?.get?.security).toEqual([])
+    expect(documentedPaths()['/api/events/calendar/{file}']?.get?.security).toEqual([])
   })
 
   describe('filterSpec POST visibility', () => {
-    // Minimal spec: the auto-generated events CRUD plus the hand-authored custom
-    // subpaths, filtered for the project that owns `events`.
+    // Minimal spec: the auto-generated events CRUD plus every documented custom
+    // endpoint, filtered for the project that owns `events`.
     const build = (): OpenAPISpec =>
       ({
         openapi: '3.1.0',
@@ -52,7 +51,7 @@ describe('Atlas events custom endpoints (OpenAPI)', () => {
             get: { operationId: 'userSubmissionsList' },
             post: { operationId: 'userSubmissionsCreate' },
           },
-          ...CUSTOM_ENDPOINT_PATHS,
+          ...documentedPaths(),
         },
         components: { schemas: { ...CUSTOM_ENDPOINT_SCHEMAS } },
       }) as unknown as OpenAPISpec
@@ -100,7 +99,7 @@ describe('Atlas events custom endpoints (OpenAPI)', () => {
 })
 
 describe('LecturePlayerData schema (OpenAPI)', () => {
-  // `customEndpoints.ts` says to keep this schema in lockstep with
+  // `endpointSchemas.ts` says to keep this schema in lockstep with
   // `LecturePlayerData` in `src/lib/lectures/lectureShape.ts`. Only a comment
   // said so, so adding a field to the type and forgetting the schema — or the
   // reverse — drifted silently. `additionalProperties: false` does not catch
@@ -267,7 +266,7 @@ describe('transcripts (OpenAPI)', () => {
   // deliberately absent for the same reason until #909 deleted it outright.
   // `framesByNarrator` is listed because it admits published clients.
   it('publishes neither transcript endpoint', () => {
-    expect(CUSTOM_ENDPOINT_PATHS['/api/meditations/{id}/transcribe']).toBeUndefined()
+    expect(documentedPaths()['/api/meditations/{id}/transcribe']).toBeUndefined()
   })
 
   // `POST /api/files/:id/transcribe` (#1016) is the same kind of door: gated on
@@ -275,7 +274,7 @@ describe('transcripts (OpenAPI)', () => {
   // out of the spec and out of the schema map. `docs/rules/endpoints.md` scopes
   // both to public, client-facing endpoints.
   it('publishes no file transcribe endpoint, nor a schema for one', () => {
-    expect(CUSTOM_ENDPOINT_PATHS['/api/files/{id}/transcribe']).toBeUndefined()
+    expect(documentedPaths()['/api/files/{id}/transcribe']).toBeUndefined()
     expect(Object.keys(CUSTOM_ENDPOINT_SCHEMAS)).not.toContainEqual(
       expect.stringMatching(/transcri|subtitles/i),
     )
@@ -284,11 +283,68 @@ describe('transcripts (OpenAPI)', () => {
 
 describe('the Wix router endpoints (OpenAPI)', () => {
   it('publishes the prefix rule the handler enforces, never a copy of it', () => {
-    const sitemap = CUSTOM_ENDPOINT_PATHS['/api/atlas/wix/sitemap']?.get
+    const sitemap = documentedPaths()['/api/atlas/wix/sitemap']?.get
     // Three copies of this regex meant the tab could accept a prefix the
     // endpoint then 400s, which is the failure the tab exists to prevent.
     const prefix = sitemap?.parameters?.[0] as { schema?: { pattern?: string; maxLength?: number } }
     expect(prefix.schema?.pattern).toBe(WIX_PREFIX_PATTERN.source)
     expect(prefix.schema?.maxLength).toBe(WIX_PREFIX_MAX_LENGTH)
+  })
+})
+
+describe('operation-level security (OpenAPI)', () => {
+  // payload-oapi names its own OAuth2 scheme on nearly every operation, and an
+  // operation's `security` replaces the spec-wide one, so dropping the scheme
+  // alone left 169 operations requiring a scheme the document did not define.
+  const filtered = filterSpec(
+    {
+      openapi: '3.1.0',
+      info: { title: 't', version: '1' },
+      paths: {
+        '/api/events': { get: { security: [{ ApiKey: [] }] } },
+        '/api/events/geojson': { get: { security: [] } },
+      },
+      components: { securitySchemes: { ApiKey: { type: 'oauth2', flows: {} } } },
+    } as unknown as OpenAPISpec,
+    { project: 'sahaj-atlas' },
+  )
+
+  it('names the scheme the document defines', () => {
+    expect(filtered.paths?.['/api/events']?.get?.security).toEqual([{ 'API-Key': [] }])
+    expect(Object.keys(filtered.components?.securitySchemes ?? {})).toEqual(['API-Key'])
+  })
+
+  it('keeps an operation that takes no credential open', () => {
+    expect(filtered.paths?.['/api/events/geojson']?.get?.security).toEqual([])
+  })
+})
+
+describe('restoreFindByIdResponses', () => {
+  const spec = (ok: string) =>
+    ({
+      openapi: '3.1.0',
+      info: { title: 't', version: '1' },
+      paths: { '/api/albums/{id}': { get: { responses: { 200: { $ref: ok } } } } },
+      components: {
+        responses: { AlbumResponse: {}, AlbumNotFoundResponse: {}, MutateAlbumResponse: {} },
+      },
+    }) as unknown as Parameters<typeof restoreFindByIdResponses>[0]
+
+  it('documents the bare document a read returns, not the write envelope', () => {
+    const document = spec('#/components/responses/MutateAlbumResponse')
+    restoreFindByIdResponses(document)
+    expect(document.paths?.['/api/albums/{id}']?.get?.responses).toEqual({
+      200: { $ref: '#/components/responses/AlbumResponse' },
+      404: { $ref: '#/components/responses/AlbumNotFoundResponse' },
+    })
+  })
+
+  // A fixed upstream must leave its own answer alone.
+  it('leaves a read that already names the document alone', () => {
+    const document = spec('#/components/responses/AlbumResponse')
+    restoreFindByIdResponses(document)
+    expect(document.paths?.['/api/albums/{id}']?.get?.responses).toEqual({
+      200: { $ref: '#/components/responses/AlbumResponse' },
+    })
   })
 })

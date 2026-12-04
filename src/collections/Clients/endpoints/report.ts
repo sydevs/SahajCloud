@@ -1,4 +1,5 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
@@ -11,6 +12,7 @@ import {
 } from '@/lib/clients/embedMetadata'
 import { siteHosts } from '@/lib/clients/site'
 import { errorResponse, parseBody, requireClientAccess } from '@/lib/endpoints'
+import { errorResponseDoc } from '@/lib/openapi/operations'
 import type { Client } from '@/payload-types'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 import { getPgPool, isHostAllowed, quotedDbSchema } from '@/plugins/usage'
@@ -88,6 +90,60 @@ const MOUNT_KEY_MESSAGES = {
 } as const
 
 /**
+ * Registered so the contract is written down and reachable from
+ * `/api/openapi-raw.json`, but `clients` is in `ALWAYS_HIDDEN_COLLECTIONS`
+ * (and in no project), so `filterSpec` marks this `x-internal` and the public
+ * Scalar UI does not render it. That is the right outcome: this is the
+ * first-party widget's telemetry channel, not a surface a third-party
+ * integrator calls, and advertising it only invites forged reports.
+ */
+const openapi = {
+  tags: ['Clients'],
+  summary: 'Report an observed embed mount',
+  description:
+    'The Sahaj Atlas widget reports what it observed about the page it is ' +
+    'installed on. Records accumulate keyed by **origin + pathname**, so a site ' +
+    'with several embeds produces one record per mount rather than overwriting a ' +
+    'single one. Requires a published client key. `url` must be origin + pathname ' +
+    'only — a query string or fragment is rejected (`400`), not silently stripped, ' +
+    'because the widget already strips them and a payload carrying either means it ' +
+    'is misbehaving. Both the request `Origin`/`Referer` **and** the reported ' +
+    '`url`’s host must be in the client’s domain (`site.domain`, or its www twin). The report is ' +
+    'observation only: it decides whether a mount currently *qualifies* as ' +
+    'canonical, never which mount *is* canonical — a human sets that on the ' +
+    'client. Repeating a recent identical observation is answered `updated: false` ' +
+    'without a write.',
+  operationId: 'clientEmbedReport',
+  requestBody: {
+    required: true,
+    content: {
+      'application/json': {
+        schema: { $ref: '#/components/schemas/ClientEmbedReportRequest' },
+      },
+    },
+  },
+  responses: {
+    '200': {
+      description: 'Report accepted. `updated` is false when nothing changed.',
+      content: {
+        'application/json': {
+          schema: { $ref: '#/components/schemas/ClientEmbedReportResponse' },
+        },
+      },
+    },
+    '400': errorResponseDoc(
+      'Request body failed validation, or `url` was not an absolute http(s) URL of ' +
+        'origin + pathname only. `errors[0].code` is `invalid_url`, ' +
+        '`unsupported_scheme`, `query_or_fragment`, `credentials`, or `too_long`.',
+    ),
+    '403': errorResponseDoc(
+      'Caller is not an active API client, its `Origin`/`Referer` is not the ' +
+        'client’s domain, or the reported `url` is on a host that is not.',
+    ),
+  },
+} satisfies CustomEndpointDocumentation
+
+/**
  * POST /api/clients/report
  *
  * The write path for `embedMetadata` (#633): the widget reports what it
@@ -126,6 +182,7 @@ const MOUNT_KEY_MESSAGES = {
 export const clientEmbedReport: Endpoint = {
   path: '/report',
   method: 'post',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireClientAccess(req)
     if (denied) return denied

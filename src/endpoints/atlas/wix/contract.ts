@@ -7,10 +7,10 @@ import { MAX_ATLAS_ROUTE_LENGTH } from '../seo/atlasRoute'
 /**
  * The two Wix endpoints' contract, declared once (#1055): the handlers parse
  * their queries with these, the response types are inferred from them, and the
- * OpenAPI shim publishes them (`customEndpoints.ts`), so the documented shape
- * cannot drift from the one served.
+ * OpenAPI document publishes them (each endpoint's `custom.openapi`, and
+ * `endpointSchemas.ts`), so the documented shape cannot drift from the one served.
  *
- * ⚠ **A leaf module**: zod and two constants, so the shim and the unit lane can
+ * ⚠ **A leaf module**: zod and two constants, so the schemas and the unit lane can
  * import it without the resolvers the handlers reach.
  */
 
