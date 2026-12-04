@@ -108,6 +108,39 @@ export const docsResponse = (
 })
 
 /**
+ * The `{ docs, source, relevanceCount }` body the two relevance endpoints answer —
+ * `/meditations/{id}/related-lectures` and its mirror `/lectures/{id}/related-meditations`.
+ * `sources` names that endpoint's two selection strategies, relevance first.
+ */
+export const relevanceDocsResponse = (
+  itemSchemaRef: string,
+  sources: readonly [string, string],
+  description: string,
+): Response => ({
+  description,
+  content: {
+    'application/json': {
+      schema: {
+        type: 'object',
+        required: ['docs', 'source', 'relevanceCount'],
+        properties: {
+          docs: { type: 'array', items: { $ref: itemSchemaRef } },
+          source: {
+            type: 'string',
+            enum: [...sources],
+            description: 'Which selection strategy produced `docs`.',
+          },
+          relevanceCount: {
+            type: 'integer',
+            description: 'Number of leading `docs` that are genuine relevance matches.',
+          },
+        },
+      },
+    },
+  },
+})
+
+/**
  * Every custom endpoint answers a 4xx with `{ errors: [...] }` — Zod-validated
  * ones return `parsed.error.issues` directly, the rest `[{ message }]` — which
  * is the `ErrorResponse` component (`@/plugins/openapi`).

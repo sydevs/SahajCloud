@@ -18,6 +18,7 @@ import {
   forAudienceLimitParam,
   errorResponseDoc,
   pathIdParam,
+  relevanceDocsResponse,
 } from '@/lib/openapi/operations'
 import type {
   Lecture,
@@ -126,37 +127,15 @@ const openapi = {
     },
   ],
   responses: {
-    '200': {
-      description:
-        'Related lectures. `source` is `relevance` when `docs` are ranked ' +
+    '200': relevanceDocsResponse(
+      '#/components/schemas/LecturePlayerData',
+      ['relevance', 'audience-fallback'],
+      'Related lectures. `source` is `relevance` when `docs` are ranked ' +
         'by chakra overlap, or `audience-fallback` when nothing matched and ' +
         '`docs` come from the generic audience feed instead. `relevanceCount` ' +
         'is the number of leading `docs` that are genuine relevance matches ' +
         '(equals `docs.length` for `relevance`, `0` for `audience-fallback`).',
-      content: {
-        'application/json': {
-          schema: {
-            type: 'object',
-            required: ['docs', 'source', 'relevanceCount'],
-            properties: {
-              docs: {
-                type: 'array',
-                items: { $ref: '#/components/schemas/LecturePlayerData' },
-              },
-              source: {
-                type: 'string',
-                enum: ['relevance', 'audience-fallback'],
-                description: 'Which selection strategy produced `docs`.',
-              },
-              relevanceCount: {
-                type: 'integer',
-                description: 'Number of leading `docs` that are genuine relevance matches.',
-              },
-            },
-          },
-        },
-      },
-    },
+    ),
     '400': errorResponseDoc('Query param validation failed.'),
     '403': errorResponseDoc('Caller is not an active API client.'),
     '404': errorResponseDoc('Meditation not found.'),

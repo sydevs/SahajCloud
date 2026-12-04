@@ -10,7 +10,7 @@ import {
   type MeditationCardData,
 } from '@/lib/meditations/meditationShape'
 import { scoreMeditationByNodes } from '@/lib/meditations/nodeWeights'
-import { errorResponseDoc, pathIdParam } from '@/lib/openapi/operations'
+import { errorResponseDoc, pathIdParam, relevanceDocsResponse } from '@/lib/openapi/operations'
 import type { Lecture, Meditation, MeditationsSelect, SubtleSystemNode } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -83,38 +83,16 @@ const openapi = {
     },
   ],
   responses: {
-    '200': {
-      description:
-        'Related meditations. `source` is `relevance` when every card is a ' +
+    '200': relevanceDocsResponse(
+      '#/components/schemas/MeditationCardData',
+      ['relevance', 'fallback'],
+      'Related meditations. `source` is `relevance` when every card is a ' +
         'genuine topical-overlap match, or `fallback` when recency top-ups were ' +
         'mixed in (or relevance matched nothing). `relevanceCount` is the number ' +
         'of leading `docs` that are genuine relevance matches (equals ' +
         '`docs.length` when `source` is `relevance`; `0` when relevance matched ' +
         'nothing).',
-      content: {
-        'application/json': {
-          schema: {
-            type: 'object',
-            required: ['docs', 'source', 'relevanceCount'],
-            properties: {
-              docs: {
-                type: 'array',
-                items: { $ref: '#/components/schemas/MeditationCardData' },
-              },
-              source: {
-                type: 'string',
-                enum: ['relevance', 'fallback'],
-                description: 'Which selection strategy produced `docs`.',
-              },
-              relevanceCount: {
-                type: 'integer',
-                description: 'Number of leading `docs` that are genuine relevance matches.',
-              },
-            },
-          },
-        },
-      },
-    },
+    ),
     '400': errorResponseDoc('Missing lecture id, or query param validation failed.'),
     '403': errorResponseDoc('Caller is not an active API client.'),
     '404': errorResponseDoc('Lecture not found.'),
