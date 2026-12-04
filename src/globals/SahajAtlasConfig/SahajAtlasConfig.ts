@@ -7,9 +7,9 @@ export const SahajAtlasConfig: GlobalConfig = {
   admin: {
     group: 'Sahaj Atlas',
   },
-  // ⚠ A function, so payload-oapi names this global's components by slug: each project has a
-  // global labelled 'Configuration', and a shared name fails the OpenAPI document (docs/rules/openapi.md).
-  label: () => 'Configuration',
+  // ⚠ Distinct across the three projects: payload-oapi names a global's components after its
+  // label, and a shared name fails the whole OpenAPI document (docs/rules/openapi.md).
+  label: 'Atlas Configuration',
   fields: [
     availableLocalesField({
       translationsSlug: 'sy-atlas-translations',
