@@ -8,10 +8,18 @@ import { z } from 'zod'
  * so they stay assignable to it without a direct `openapi-types` dependency.
  */
 
-export type Operation = CustomEndpointDocumentation
-export type Parameter = Exclude<NonNullable<Operation['parameters']>[number], { $ref: string }>
-export type Response = Exclude<NonNullable<Operation['responses']>[string], { $ref: string }>
+export type Parameter = Exclude<
+  NonNullable<CustomEndpointDocumentation['parameters']>[number],
+  { $ref: string }
+>
 export type Schema = Exclude<NonNullable<Parameter['schema']>, { $ref: string }>
+
+// Unexported: an endpoint writes `satisfies CustomEndpointDocumentation`, and exporting this name
+// would shadow the Fetch `Response` the handlers return.
+type Response = Exclude<
+  NonNullable<CustomEndpointDocumentation['responses']>[string],
+  { $ref: string }
+>
 
 /**
  * The `audiences` query parameter accepted by the three `/for-audience` data
