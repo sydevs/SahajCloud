@@ -10,7 +10,7 @@
 
 import type { OpenItemFilter, OpenItemPill } from './filters'
 
-import { MIN_EMBED_HEIGHT_PX, MIN_EMBED_WIDTH_PX } from '@/lib/clients/site'
+import { formatEmbedBox, MIN_EMBED_BOX } from '@/lib/clients/site'
 import type { VerifiedEmbed } from '@/lib/clients/verification'
 import {
   isPublishedStage,
@@ -166,9 +166,6 @@ export interface OpenItem {
 
 /** How many changed fields a line names before it counts the rest. */
 const FIELDS_NAMED = 3
-
-/** The box the atlas needs, as both sentences about a too-small embed quote it. */
-const FLOOR = `${MIN_EMBED_WIDTH_PX}×${MIN_EMBED_HEIGHT_PX}`
 
 /** "Address, Schedule, Title +2 more" — a proposal's top-level fields, kept to one short line. */
 function fieldList(fields: string[]): string {
@@ -465,15 +462,15 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
   // agreement across the two files; reordering either is a decision.
   const statuses: OpenItemStatus[] = []
   if (row.tooSmall) {
-    const box = `${row.tooSmall.width}×${row.tooSmall.height}`
+    const box = formatEmbedBox(row.tooSmall)
     statuses.push(
       status('embed-too-small', {
-        lines: [`${box} pixels — needs at least ${FLOOR}`, ...lines],
+        lines: [`${box} pixels — needs at least ${MIN_EMBED_BOX}`, ...lines],
         action,
         prompt: {
           before: `Your atlas is ${box} pixels on your page, too small for the map. `,
           link,
-          after: ` and give it at least ${FLOOR} pixels.`,
+          after: ` and give it at least ${MIN_EMBED_BOX} pixels.`,
         },
       }),
     )
