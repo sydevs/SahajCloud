@@ -18,9 +18,9 @@
  *   its own language.
  * - **It never recomputes a canonical.** `canonical` is the `webUrl` the caller
  *   read off the document. If this module could derive one, that would be a
- *   second implementation of #640 free to disagree with the first. It may
- *   append the widget's `?locale=` to that URL — see {@link canonicalLinks} —
- *   and that is the whole of what it does to it.
+ *   second implementation of #640 free to disagree with the first. Appending
+ *   the widget's `?locale=` is the whole of what it does to that URL
+ *   ({@link canonicalLinks}).
  */
 
 import type { JsonLdGraph, JsonLdNode } from './jsonLd'
@@ -162,12 +162,6 @@ function localeUrl(canonical: string, code: string): string {
  * `?locale=`. Which language that is comes from `Clients.language` on the
  * client owning the page, so the bare URL is annotated with the language it is
  * actually served in.
- *
- * **`localeQuery` is the host saying which of those pages it is rendering.** It
- * cannot be inferred from `locale`: a site asks in its own language for its
- * bare page too, and a path-localized host renders other languages at URLs this
- * endpoint never sees. Without it the answer describes the bare page, which is
- * what every host built before the flag existed is asking for.
  *
  * `locales` comes from the `sy-atlas-config` global (see `./atlasLocales`), not
  * from a constant — an operator turning a language off has to stop us telling

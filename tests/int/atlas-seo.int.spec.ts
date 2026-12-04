@@ -672,7 +672,7 @@ describe('atlasSeo endpoint', () => {
       })
     })
 
-    it('keeps the canonical locale-free whatever locale was asked for', async () => {
+    it('leaves the canonical alone for a `locale` with no `localeQuery` beside it', async () => {
       const en = await callSeo({ route: '/united-kingdom' })
       const fr = await callSeo({ route: '/united-kingdom', locale: 'fr' })
       expect(fr.body.canonical).toBe(en.body.canonical)

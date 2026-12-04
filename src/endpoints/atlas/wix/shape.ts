@@ -128,8 +128,7 @@ export function wixMetaTags(seo: AtlasSeoDocument, noindex: boolean): WixHead['m
  *
  * ⚠ **A `?locale=` alternate is dropped** (#1343). Wix Multilingual serves each
  * language under its own path prefix, so those URLs name pages this site does
- * not answer — and the cluster Wix publishes from its own prefixes is the one
- * that is true of it. What survives is the row the bare canonical serves.
+ * not answer, and an alternate naming one submits a 404 to a crawler.
  */
 export function wixLinks(seo: AtlasSeoDocument, selfCanonical: boolean): WixHead['links'] {
   const canonical = seo.canonical

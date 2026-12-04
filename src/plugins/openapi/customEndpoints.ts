@@ -1344,10 +1344,13 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         // name it — read `alternates` to see what a given page actually offers.
         enum: [...LOCALES.map((l) => l.code), 'x-default'],
         description:
-          'An enabled atlas locale, or `x-default` — which points at the bare, ' +
-          'locale-free canonical rather than at English. The enabled set is ' +
-          'configured by an operator and can change without a deploy; this enum ' +
-          'is the superset it is drawn from.',
+          'An enabled atlas locale, or `x-default`. Each row’s `href` is that ' +
+          'language’s own page and its own canonical: the bare canonical for the ' +
+          'language the owning service publishes in, and `?locale=<code>` for every ' +
+          'other. `x-default` is the bare canonical, which serves every visitor, ' +
+          'rather than a synonym for English. The enabled set is configured by an ' +
+          'operator and can change without a deploy; this enum is the superset it is ' +
+          'drawn from.',
       },
       href: { type: 'string', format: 'uri' },
     },
@@ -1607,8 +1610,10 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       canonical: {
         type: ['string', 'null'],
         description:
-          'The document’s own `webUrl`, read and never recomputed, and locale-free. ' +
-          'On a root route it is your own verified embed page, with no route ' +
+          'The canonical URL of the page this answer describes: the document’s own ' +
+          '`webUrl`, read and never recomputed, plus `?locale=<locale>` when you asked ' +
+          'with `localeQuery=true` and a language other than the owning service’s own. ' +
+          'On a root route the `webUrl` is your own verified embed page, with no route ' +
           'appended. `null` when no owning client can publish one.',
       },
       alternates: {
