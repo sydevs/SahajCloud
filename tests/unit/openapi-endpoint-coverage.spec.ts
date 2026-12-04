@@ -55,6 +55,8 @@ const NOT_DOCUMENTED = [
   // A document the widget frames, not an API: anonymous, unmetered and HTML. The endpoint's own
   // docblock and `docs/rules/endpoints.md` say why it has no OpenAPI entry.
   'get /api/atlas/challenge',
+  // Manager-only, as in `MANAGER_ONLY`: the translations Emails tab's preview page.
+  'post /api/globals/sy-atlas-translations/email-preview',
 ] as const
 
 type Declared = { method: string; path: string }

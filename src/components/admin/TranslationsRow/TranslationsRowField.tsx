@@ -4,19 +4,26 @@ import type { JSONFieldClientComponent } from 'payload'
 
 import { FieldError, FieldLabel, useField, useLocale } from '@payloadcms/ui'
 import { toWords } from 'payload/shared'
-import React, { useCallback, useMemo } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import type { SchemaEntry } from '@/fields/translationsField'
 
 import { AutoGrowTextarea } from './AutoGrowTextarea'
+import { translationKey } from './focusTarget'
 import { lengthStatus } from './lengthStatus'
 import { pluralCategoriesForLocale } from './plural'
 import { PluralInputs } from './PluralInputs'
 import { TranslationsRow } from './TranslationsRow'
 import { useEnglishTranslation } from './useEnglishTranslation'
+import { useTranslationFocus } from './useTranslationFocus'
 
 import './styles.css'
+
+const rowKey = (target: EventTarget | null) =>
+  (target instanceof Element
+    ? target.closest<HTMLElement>('[data-translation-key]')?.dataset.translationKey
+    : null) ?? null
 
 export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly }) => {
   const { name, label, localized, required, admin: { custom } = {} } = field
@@ -33,6 +40,7 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
   const isEnglish = locale?.code === 'en'
   const localeCode = locale?.code ?? 'en'
 
+  const { absent, focus } = useTranslationFocus()
   const { data, isLoading, isError } = useEnglishTranslation(isEnglish ? null : globalSlug)
   const englishMap = useMemo(() => {
     if (!data || typeof data !== 'object') return null
@@ -50,9 +58,34 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
     [setValue, value],
   )
 
+  // A delegated listener on the field, not on each row: moving between rows,
+  // in this field or the next, sends the next key with no clear between them,
+  // so the outline moves rather than flickering off.
+  const wrap = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const element = wrap.current
+    if (!element) return
+
+    const onFocusIn = (event: FocusEvent) => {
+      const key = rowKey(event.target)
+      if (key) focus(key)
+    }
+    const onFocusOut = (event: FocusEvent) => {
+      if (!rowKey(event.relatedTarget)) focus(null)
+    }
+
+    element.addEventListener('focusin', onFocusIn)
+    element.addEventListener('focusout', onFocusOut)
+    return () => {
+      element.removeEventListener('focusin', onFocusIn)
+      element.removeEventListener('focusout', onFocusOut)
+    }
+  }, [focus])
+
   const renderEntry = (entry: SchemaEntry) => {
     const title = toWords(entry.key.replace(/_/g, '-'))
     const path = `${name}.${entry.key}`
+    const dotted = translationKey(name, parentGroup, entry.key)
 
     // A plural key is one grouped row of per-category inputs (only the
     // categories this locale uses) sharing a single length counter.
@@ -69,6 +102,8 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
           isEnglish={isEnglish}
           hideEnglish
           length={lengthStatus(pluralValues, entry.maxLength, entry.strict === true)}
+          translationKey={dotted}
+          absentFromPreview={absent === dotted}
         >
           <PluralInputs
             baseKey={entry.key}
@@ -98,6 +133,8 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
         isLoadingEnglish={isLoading}
         isErrorEnglish={isError}
         length={lengthStatus(currentValue, entry.maxLength, entry.strict === true)}
+        translationKey={dotted}
+        absentFromPreview={absent === dotted}
       >
         <AutoGrowTextarea
           value={currentValue}
@@ -118,7 +155,7 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
       style={mergeFieldStyles(field.admin)}
     >
       <FieldLabel label={label} localized={localized} required={required} />
-      <div className="field-type__wrap">
+      <div className="field-type__wrap" ref={wrap}>
         <FieldError path={name} showError={showError} />
         {schemaEntries.length === 0 ? (
           <div

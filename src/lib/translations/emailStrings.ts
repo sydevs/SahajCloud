@@ -116,12 +116,20 @@ const CACHE_KEY = 'registrationEmailStrings'
 
 /** Merge the global's `emails` and `event.recurrence` blobs over the English defaults. */
 function withDefaults(translations: unknown): EmailStrings {
+  return mergeEmailStrings(EMAIL_STRING_DEFAULTS, translations)
+}
+
+/**
+ * Merge the global's `emails` and `event.recurrence` blobs over `base`, key by
+ * key: a blank or missing key keeps the base's string.
+ */
+export function mergeEmailStrings(base: EmailStrings, translations: unknown): EmailStrings {
   const asRecord = (value: unknown) =>
     (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
   const root = asRecord(translations)
   const emails = asRecord(root.emails)
   const recurrence = asRecord(asRecord(root.event).recurrence)
-  const resolved = { ...EMAIL_STRING_DEFAULTS } as EmailStrings
+  const resolved = { ...base }
 
   for (const key of Object.keys(EMAIL_STRING_DEFAULTS) as EmailStringKey[]) {
     const value = key.startsWith(RECURRENCE_PREFIX)

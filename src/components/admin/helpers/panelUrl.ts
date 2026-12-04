@@ -17,6 +17,7 @@
  * an explanation page in place of the site.
  */
 
+import { ADMIN_PREVIEW_PAGES, isAdminPreviewPage } from '@/lib/livePreview/adminPages'
 import { livePreviewUnavailableUrl, type PanelComposedReason } from '@/lib/livePreview/unavailable'
 
 let lastComposedUrl: null | string = null
@@ -72,6 +73,27 @@ export function composePanelNotice(
   currentUrl?: null | string,
 ): boolean {
   const url = panelNoticeUrl(reason)
+  if (url === currentUrl) return false
+
+  composePanelUrl(setURL, url)
+  return true
+}
+
+/**
+ * Points the panel at a page this admin hosts, unless it is there already.
+ * Answers whether it moved, as {@link composePanelNotice} does.
+ *
+ * Resolved against the admin window for the reason the notice is: one origin
+ * for every field that composes it.
+ */
+export function composePanelPage(
+  setURL: (url: string) => void,
+  page: string,
+  currentUrl?: null | string,
+): boolean {
+  if (!isAdminPreviewPage(page)) return false
+
+  const url = new URL(ADMIN_PREVIEW_PAGES[page], window.location.origin).toString()
   if (url === currentUrl) return false
 
   composePanelUrl(setURL, url)

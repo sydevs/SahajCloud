@@ -20,6 +20,10 @@ export interface TranslationsRowProps {
   hideEnglish?: boolean
   /** Live character-length status for the current value(s); `null` = no limit. */
   length?: LengthStatus | null
+  /** The dotted key the Live Preview marks this string with, where it marks one. */
+  translationKey?: string
+  /** The preview looked for this key while it was focused, and it is not on screen. */
+  absentFromPreview?: boolean
   children: React.ReactNode
 }
 
@@ -33,10 +37,12 @@ export const TranslationsRow: React.FC<TranslationsRowProps> = ({
   isErrorEnglish,
   hideEnglish,
   length,
+  translationKey,
+  absentFromPreview,
   children,
 }) => {
   return (
-    <div className="translations-row">
+    <div className="translations-row" data-translation-key={translationKey}>
       <div className="translations-row__header">
         <div className="translations-row__title">{title}</div>
         {/* Payload's own field-description component, for a consistent look. */}
@@ -71,6 +77,11 @@ export const TranslationsRow: React.FC<TranslationsRowProps> = ({
                   }`
                 : `max ${length.maxLength} characters`}
             </span>
+          </div>
+        )}
+        {absentFromPreview && (
+          <div className="field-description translations-row__absent">
+            Not on this preview screen.
           </div>
         )}
         {!hideEnglish && (

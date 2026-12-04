@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react'
 
 import {
   composePanelNotice,
+  composePanelPage,
   composePanelUrl,
   panelDefaultUrl,
   trackPanelUrl,
@@ -38,8 +39,8 @@ import { composeTargetUrl } from './composeTargetUrl'
  *   tab from putting the real atlas back in a panel that should be explaining
  *   itself.
  *
- * ⚠ **`unavailable` is the one target that changes the origin**, and
- * `composeTargetUrl` is not asked about it. The declaration is a reason code
+ * ⚠ **`unavailable` and `adminPage` are the targets that change the origin**,
+ * and `composeTargetUrl` is not asked about either. Each declaration is a name
  * rather than a URL, so it carries no origin and no credential, and it lands on
  * the admin's own origin. See `previewTargetField`.
  */
@@ -80,6 +81,12 @@ export const PreviewTarget: UIFieldClientComponent = ({ field }) => {
     if (!isLivePreviewEnabled || !target || !url) return
 
     trackPanelUrl(url)
+
+    if (target.adminPage) {
+      if (composePanelPage(setURL, target.adminPage, url)) repointed.current = true
+      return
+    }
+
     const resolved = panelDefaultUrl()
     // The document's own refusal outranks a tab's: a service with no atlas is
     // told that on every tab, not that its preview belongs to a tab it lacks.
