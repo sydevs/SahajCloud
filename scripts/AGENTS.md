@@ -9,8 +9,11 @@ and how to call it, is in its own header comment — `ls scripts/` is the invent
 - **Location**: `scripts/<name>.ts`. Run it with `pnpm tsx scripts/<name>.ts`. Code two scripts
   here share goes in `scripts/lib/`, not in one of them — reaching into a sibling script makes a
   CLI entry point somebody else's module.
-- **Env access**: Read `process.env` directly. Do not use the validated `serverEnv` module — the
-  script runs from a local shell and should not require every unrelated env var to be set.
+- **Env access**: Load the env files with `loadEnvFiles` (`@/lib/utilities/loadEnvFiles`), then
+  read `process.env` directly. Do not use the validated `serverEnv` module — the script runs from
+  a local shell and should not require every unrelated env var to be set. ⚠ Never call
+  `dotenv.config` here: the helper holds the precedence rules that keep a credential passed on the
+  command line, and `tests/unit/env-file-precedence.spec.ts` refuses a second caller.
 - **Safety**: Add a `--force` flag (or a dry run by default with `--apply`) to any destructive or
   state-changing script. Print a warning before it makes a change. An audit that only reports, and
   whose fix is a human decision, takes neither.
