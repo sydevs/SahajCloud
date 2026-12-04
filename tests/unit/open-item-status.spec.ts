@@ -320,6 +320,8 @@ describe('openItem', () => {
 
   describe('a service with a problem on its site (#1055)', () => {
     const PAGE = 'https://yogaessonne.fr/carte'
+    /** Under the widget's 280×360 floors, which the lines and the prompt quote (#1264). */
+    const BOX = { width: 220, height: 640 }
     const service = (
       overrides: Partial<Extract<OpenItemRow, { kind: 'service'; notInstalled: null }>> = {},
     ): OpenItemRow => ({
@@ -330,7 +332,9 @@ describe('openItem', () => {
       notInstalled: null,
       owned: false,
       releasedAt: null,
+      searchProblem: true,
       title: 'Yoga Essonne',
+      tooSmall: null,
       ...overrides,
     })
     const review = { label: 'Review', target: { collection: 'clients', id: 43, view: 'install' } }
@@ -361,6 +365,46 @@ describe('openItem', () => {
         before: 'Google is unable to read your map embed. ',
         link: 'Review it',
       })
+    })
+
+    it('reports an embed too small to browse in, with the box and the floors (#1322)', () => {
+      const item = openItem(service({ searchProblem: false, tooSmall: BOX }), NOW)
+      expect(item.statuses.map((s) => s.key)).toEqual(['embed-too-small'])
+      expect(item.placing).toMatchObject({
+        action: review,
+        label: 'Map too small',
+        lines: ['220×640 pixels — needs at least 280×360', 'Checked 4 Nov 2026'],
+        pill: 'warning',
+        rank: 3,
+      })
+      expect(item.counts).toBe(true)
+      expect(item.filters).toEqual([])
+    })
+
+    it('names the measured size in the sentence that carries the link', () => {
+      expect(promptOf(service({ searchProblem: false, tooSmall: BOX }))).toEqual({
+        after: ' and give it at least 280×360 pixels.',
+        before: 'Your atlas is 220×640 pixels on your page, too small for the map. ',
+        link: 'Review it',
+      })
+    })
+
+    it('shows both when the box and a search check are wrong, the box first', () => {
+      const item = openItem(service({ tooSmall: BOX }), NOW)
+      expect(item.statuses.map((s) => s.key)).toEqual(['embed-too-small', 'search-problem'])
+      expect(item.placing.key).toBe('embed-too-small')
+    })
+
+    it('says nothing about the box on an embed that fits', () => {
+      expect(openItem(service(), NOW).statuses.map((s) => s.key)).toEqual(['search-problem'])
+    })
+
+    it('reports only the missing map once the misses released the region', () => {
+      const item = openItem(
+        service({ missingOn: PAGE, releasedAt: '2026-11-03T03:00:00.000Z', tooSmall: BOX }),
+        NOW,
+      )
+      expect(item.statuses.map((s) => s.key)).toEqual(['map-not-found'])
     })
 
     it('reports a missing map instead, ranked with Overdue', () => {

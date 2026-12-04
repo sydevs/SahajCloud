@@ -377,15 +377,23 @@ async function readServiceRows(
       Boolean(doc.site?.track) &&
       hasSearchListings(doc.site?.track) &&
       (seo?.results ?? []).some((result) => result.status === 'fail')
-    if (!missingOn && !searchProblem) return []
+    // ⚠ Only off a verification that still counts. A service past its failure
+    // budget keeps its last-good snapshot, so the box in it is the size of an
+    // embed nobody can reach — and `missingOn` is already reporting that.
+    const tooSmall = (!missingOn && verification?.verified?.tooSmall) || null
+    if (!missingOn && !searchProblem && !tooSmall) return []
     return [
       {
         ...head,
         notInstalled: null,
-        checkedAt: (missingOn ? verification?.attempts[0]?.at : seo?.at) ?? doc.updatedAt,
+        checkedAt:
+          (missingOn ? verification?.attempts[0]?.at : (seo?.at ?? verification?.verified?.at)) ??
+          doc.updatedAt,
         missingOn,
         owned: ownedHost(doc) !== null,
         releasedAt: verification?.releasedAt ?? null,
+        searchProblem,
+        tooSmall,
       },
     ]
   })

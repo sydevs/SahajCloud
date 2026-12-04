@@ -10,6 +10,7 @@
 
 import type { OpenItemFilter, OpenItemPill } from './filters'
 
+import { MIN_EMBED_HEIGHT_PX, MIN_EMBED_WIDTH_PX } from '@/lib/clients/site'
 import {
   isPublishedStage,
   LADDER_STEPS,
@@ -128,6 +129,15 @@ export type OpenItemRow =
           checkedAt: string
           /** The page the map belongs on, while the nightly check cannot find it there. */
           missingOn: null | string
+          /** The element's box, where the last check found it too small to browse in. */
+          tooSmall: null | { width: number; height: number }
+          /**
+           * Whether a search check the site can pass is failing.
+           *
+           * ⚠ Carried, not inferred from the other two. A row exists for any of
+           * the three, so "neither of the others" stopped meaning this one.
+           */
+          searchProblem: boolean
           /** Whether the site still holds its region's links, which the third miss releases. */
           owned: boolean
           /** When the misses released the region, or `null`. */
@@ -214,6 +224,16 @@ const STATUS_TABLE = {
     label: 'Map not found',
     pill: 'error',
     rank: 2,
+    filter: null,
+    counts: true,
+  },
+  // In no filter, like the two service statuses above. Below `map-not-found`:
+  // visitors reach the page and the links still work, so what they cannot do is
+  // browse the map they were sent to.
+  'embed-too-small': {
+    label: 'Map too small',
+    pill: 'warning',
+    rank: 3,
     filter: null,
     counts: true,
   },
@@ -388,9 +408,9 @@ function eventStatuses(event: OpenItemEvent, now: Date): OpenItemStatus[] {
  * What is wrong with a service's map, said in a volunteer's terms (#1055): which
  * page and which check is the Install tab's to say, and the row links there.
  *
- * ⚠ **A missing map outranks a search problem, and hides it.** The SEO checks
- * run only on a pass that found the map, so while it is missing their stored
- * result describes a page that is not there.
+ * ⚠ **A missing map outranks the other two, and hides them.** The SEO checks and
+ * the box are both read off a pass that found the map, so while it is missing
+ * their stored result describes a page that is not there.
  */
 function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenItemStatus[] {
   const action = { label: 'Review', target: rowTarget(row) }
@@ -436,12 +456,34 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
         }
     return [status('map-not-found', { lines, action, prompt })]
   }
+  // Both can stand at once, and the box comes first — the order the Install tab
+  // lists them in (`INSTALL_PROBLEMS`), so the pills and that tab's rows agree.
   return [
-    status('search-problem', {
-      lines,
-      action,
-      prompt: { before: 'Google is unable to read your map embed. ', link, after: '' },
-    }),
+    ...(row.tooSmall
+      ? [
+          status('embed-too-small', {
+            lines: [
+              `${row.tooSmall.width}×${row.tooSmall.height} pixels — needs at least ${MIN_EMBED_WIDTH_PX}×${MIN_EMBED_HEIGHT_PX}`,
+              ...lines,
+            ],
+            action,
+            prompt: {
+              before: `Your atlas is ${row.tooSmall.width}×${row.tooSmall.height} pixels on your page, too small for the map. `,
+              link,
+              after: ` and give it at least ${MIN_EMBED_WIDTH_PX}×${MIN_EMBED_HEIGHT_PX} pixels.`,
+            },
+          }),
+        ]
+      : []),
+    ...(row.searchProblem
+      ? [
+          status('search-problem', {
+            lines,
+            action,
+            prompt: { before: 'Google is unable to read your map embed. ', link, after: '' },
+          }),
+        ]
+      : []),
   ]
 }
 
