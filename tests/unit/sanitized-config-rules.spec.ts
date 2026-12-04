@@ -1,3 +1,4 @@
+import type { JSONSchema4 } from 'json-schema'
 import type { AdminViewConfig, Block, Field, SanitizedCollectionConfig } from 'payload'
 
 import fs from 'node:fs/promises'
@@ -339,6 +340,41 @@ describe('the Install tab is registered on clients', { timeout: TIMEOUT }, () =>
     const view = await installView()
     const path = parsePayloadComponent(view?.Component as never).path
     expect(resolveSpec(path, IMPORT_MAP), `${path} is not in the import map`).toBeTruthy()
+  })
+})
+
+/**
+ * The readiness marker is a cross-repo wire shape no column holds, so `typescript.schema` is what
+ * puts its interface in `payload-types.ts` for SahajAtlasWeb to sync (#1264). `tsc` already holds
+ * the shape — `parseReadinessMarker` returns the generated type — but nothing holds the wiring:
+ * drop the injector and the type goes with the next `generate:types`, while every other check
+ * stays green until someone regenerates.
+ */
+describe('the readiness marker reaches payload-types', { timeout: TIMEOUT }, () => {
+  /** What `generate:types` hands the injectors: Payload's own definitions, already built. */
+  const injected = async (): Promise<JSONSchema4> => {
+    const sanitized = await config
+    let schema: JSONSchema4 = { definitions: { Client: { type: 'object' } } }
+    for (const step of sanitized.typescript.schema ?? []) {
+      schema = step({
+        collectionIDFieldTypes: {},
+        config: sanitized,
+        i18n: {} as never,
+        jsonSchema: schema,
+      })
+    }
+    return schema
+  }
+
+  it('injects a definition json-schema-to-typescript names ReadinessMarker', async () => {
+    expect((await injected()).definitions?.ReadinessMarker).toMatchObject({
+      title: 'ReadinessMarker',
+      required: ['v', 'routing', 'topLevel', 'urlWritable'],
+    })
+  })
+
+  it('leaves the definitions Payload generated alone', async () => {
+    expect((await injected()).definitions?.Client).toEqual({ type: 'object' })
   })
 })
 

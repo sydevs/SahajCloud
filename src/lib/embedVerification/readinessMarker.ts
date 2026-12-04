@@ -1,5 +1,8 @@
+import type { JSONSchema4 } from 'json-schema'
+
 import type { RoutingMode } from '@/lib/clients/canonical'
 import { ROUTING_MODES } from '@/lib/clients/canonical'
+import type { ReadinessMarker } from '@/payload-types'
 
 /**
  * Reading the widget's readiness marker out of a rendered page.
@@ -19,13 +22,78 @@ import { ROUTING_MODES } from '@/lib/clients/canonical'
 /** The attribute the widget writes. Changing it is a cross-repo break. */
 export const READY_ATTR = 'data-sahaj-atlas-ready'
 
-/** What the marker attests. Mirrors `ReadinessMarker` in SahajAtlasWeb. */
-export interface ReadinessMarker {
-  /** Contract version of this JSON's shape — stored as `widgetVersion`. */
-  v: number
-  routing: RoutingMode
-  topLevel: boolean
-  urlWritable: boolean
+/** What a routing probe waits for: the marker at all, whatever it says. */
+export const READY_ATTR_SELECTOR = `[${READY_ATTR}]`
+
+/**
+ * What a mount verification waits for: the marker carrying its `tooSmall` key.
+ *
+ * ⚠ **The key, not the attribute.** The widget attests the mount before its lazy inline view has
+ * measured the element's box, so a render that waited on the attribute alone would usually sample
+ * the page before the box is known — and an absent `tooSmall` would then be read as an embed that
+ * fits. A widget older than contract v3 never writes the key, so it times out as `marker-absent`.
+ *
+ * The routing probe keeps waiting on {@link READY_ATTR_SELECTOR}: it asks only whether the host
+ * serves the widget under the mount's subtree, and the element's size says nothing about that.
+ */
+export const READY_FIT_SELECTOR = `html[${READY_ATTR}*='"tooSmall"']`
+
+/**
+ * What the marker attests, generated into `payload-types.ts` as `ReadinessMarker`.
+ *
+ * ⚠ **A wire shape, not a column.** Nothing stores the marker, so this reaches no validator —
+ * `typescript.schema` in `src/payload.config.ts` injects it, and `generate:types` is what writes
+ * the interface. That file is the one SahajAtlasWeb already syncs (`contractSync`), so declaring
+ * the shape here leaves the widget's copy and ours one copy instead of two hand-written halves
+ * that drift a release apart.
+ *
+ * Raw JSON Schema rather than Zod, for the reason `canonicalVerificationSchema` is:
+ * `routing` is an `enum` spliced from {@link ROUTING_MODES}.
+ */
+export const readinessMarkerSchema: JSONSchema4 = {
+  title: 'ReadinessMarker',
+  type: 'object',
+  additionalProperties: false,
+  required: ['v', 'routing', 'topLevel', 'urlWritable'],
+  properties: {
+    v: {
+      type: 'number',
+      description: "Contract version of this JSON's shape — stored as `widgetVersion`.",
+    },
+    routing: { enum: [...ROUTING_MODES] },
+    topLevel: { type: 'boolean' },
+    urlWritable: { type: 'boolean' },
+    tooSmall: {
+      description:
+        "The element's box, in whole pixels, while it is too small for the inline atlas to browse in; `null` while it fits, and **absent** until the widget has measured it.",
+      anyOf: [
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['width', 'height'],
+          properties: { width: { type: 'number' }, height: { type: 'number' } },
+        },
+        { type: 'null' },
+      ],
+    },
+  },
+}
+
+/**
+ * The marker's `tooSmall`, keeping only a box whose sides are finite numbers.
+ *
+ * Anything else reads as `undefined` — unmeasured — including a half-written box. A malformed
+ * field is no evidence about the element's size, and the whole marker stays usable: the mount
+ * either booted or it did not, which is what the other three fields answer.
+ */
+function parseTooSmall(value: unknown): ReadinessMarker['tooSmall'] | undefined {
+  if (value === null) return null
+  if (typeof value !== 'object') return undefined
+
+  const { width, height } = value as Record<string, unknown>
+  if (typeof width !== 'number' || !Number.isFinite(width)) return undefined
+  if (typeof height !== 'number' || !Number.isFinite(height)) return undefined
+  return { width, height }
 }
 
 /**
@@ -104,10 +172,14 @@ export function parseReadinessMarker(html: string): ReadinessMarker | null {
     return null
   }
 
+  const tooSmall = parseTooSmall(marker.tooSmall)
+
   return {
     v: typeof marker.v === 'number' ? marker.v : 0,
     routing: routing as RoutingMode,
     topLevel: marker.topLevel === true,
     urlWritable: marker.urlWritable === true,
+    // Spread, so an unmeasured box leaves the key off rather than carrying `undefined` into it.
+    ...(tooSmall !== undefined && { tooSmall }),
   }
 }

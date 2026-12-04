@@ -2775,6 +2775,10 @@ export interface ClientCanonicalVerification {
     mount: string;
     widgetVersion: number;
     at: string;
+    tooSmall?: {
+      width: number;
+      height: number;
+    };
   } | null;
   failureCount: number;
   releasedAt?: string;
@@ -11229,6 +11233,26 @@ export interface SplashBlock {
  */
 export interface Auth {
   [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ReadinessMarker".
+ */
+export interface ReadinessMarker {
+  /**
+   * Contract version of this JSON's shape — stored as `widgetVersion`.
+   */
+  v: number;
+  routing: 'query' | 'path';
+  topLevel: boolean;
+  urlWritable: boolean;
+  /**
+   * The element's box, in whole pixels, while it is too small for the inline atlas to browse in; `null` while it fits, and **absent** until the widget has measured it.
+   */
+  tooSmall?: {
+    width: number;
+    height: number;
+  } | null;
 }
 
 
