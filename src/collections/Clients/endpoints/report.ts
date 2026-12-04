@@ -61,22 +61,47 @@ export interface ClientEmbedReportResponse {
   updated: boolean
 }
 
-const bodySchema = z.object({
-  /**
-   * The page the embed is mounted on, as two fields.
-   *
-   * Separate rather than one URL because that is what the shipped widget sends
-   * (sydevs/SahajAtlasWeb#159) — and because the split is what lets the path be
-   * checked on its own. The widget strips the host page's query string and
-   * fragment before sending; `parseMountKey` re-checks rather than trusting it.
-   */
-  origin: z.string().max(MAX_MOUNT_KEY_LENGTH),
-  pathname: z.string().max(MAX_MOUNT_KEY_LENGTH),
-  mode: z.enum(EMBED_MODES),
-  topLevel: z.boolean(),
-  urlWritable: z.boolean(),
-  paramPersisted: z.boolean(),
-  routing: z.enum(ROUTING_MODES),
+/**
+ * The request body, and the `ClientEmbedReportRequest` component
+ * (`@/plugins/openapi/endpointSchemas`) published from it, so the documented shape cannot drift
+ * from the accepted one.
+ *
+ * The page the embed is mounted on arrives as two fields rather than one URL: that is what the
+ * shipped widget sends (sydevs/SahajAtlasWeb#159), and the split is what lets the path be checked
+ * on its own. The widget strips the host page's query string and fragment before sending;
+ * `parseMountKey` re-checks rather than trusting it.
+ */
+export const embedReportBody = z.object({
+  origin: z
+    .string()
+    .max(MAX_MOUNT_KEY_LENGTH)
+    .describe(
+      'Bare origin of the host page, e.g. `https://sahajayoga.nl`. No path, query or fragment.',
+    ),
+  pathname: z
+    .string()
+    .max(MAX_MOUNT_KEY_LENGTH)
+    .describe(
+      'Path of the host page, e.g. `/locatelessons`. No query string or fragment — the one ' +
+        'exception is a WordPress default permalink, `?p=<digits>`, which is kept because such ' +
+        'sites cannot name their page any other way.',
+    ),
+  mode: z
+    .enum(EMBED_MODES)
+    .describe(
+      '`iframe` when the widget is running inside a frame it did not create, ' +
+        '`inline` when it rendered directly into the host document.',
+    ),
+  topLevel: z
+    .boolean()
+    .describe('Whether the widget is running in the top-level browsing context.'),
+  urlWritable: z.boolean().describe('Whether the widget can write to the host page’s URL.'),
+  paramPersisted: z
+    .boolean()
+    .describe('Whether a written URL parameter survived a reload of the host page.'),
+  routing: z
+    .enum(ROUTING_MODES)
+    .describe('How the widget encodes its state into that URL. There is no `hash` option.'),
 })
 
 /** Human-readable refusal per {@link parseMountKey} rejection reason. */
@@ -187,7 +212,7 @@ export const clientEmbedReport: Endpoint = {
     const denied = requireClientAccess(req)
     if (denied) return denied
 
-    const parsed = await parseBody(req, bodySchema)
+    const parsed = await parseBody(req, embedReportBody)
     if (!parsed.ok) return parsed.response
     const { origin, pathname, ...observation } = parsed.data
 
