@@ -2234,6 +2234,10 @@ export interface Import {
     | 'za'
     | 'zu'
   )[];
+  /**
+   * Place each class at its own `latitude` and `longitude` columns instead of where Mapbox finds its address. Rows without coordinates still use the address lookup, and every row is still filed under the city Mapbox finds for it.
+   */
+  trustCoordinates?: boolean | null;
   manager?: (number | null) | Manager;
   uploadLocale?: string | null;
   updatedAt: string;
@@ -5286,6 +5290,7 @@ export interface ImportsSelect<T extends boolean = true> {
   rows?: T;
   status?: T;
   defaultLanguages?: T;
+  trustCoordinates?: T;
   manager?: T;
   uploadLocale?: T;
   updatedAt?: T;

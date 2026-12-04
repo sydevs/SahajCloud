@@ -15,6 +15,7 @@ import type { MapboxContextLayer, MapboxFeature, MapboxMatchCode } from './featu
 
 import pRetry from 'p-retry'
 
+import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { isRecord } from '@/lib/utilities/isRecord'
 
 /**
@@ -157,7 +158,10 @@ function baseParams(
  * it sits in. The town is what picks the city region a class is filed under.
  */
 export interface GeocodedLocation {
-  /** The matched feature's own id, for a later `retrieve` or an address's `mapboxId`. */
+  /**
+   * The matched feature's own id, for a later `retrieve` or an address's `mapboxId` —
+   * or a `manual-` id for a point the caller supplied rather than Mapbox matched.
+   */
   mapboxId: string | null
   /** Mapbox's `feature_type`: `address`, `street`, `postcode`, `place`, `locality`… */
   featureType: string | null
@@ -301,7 +305,7 @@ export function isDoubtfulAddress(matchCode: MapboxMatchCode): boolean {
 /**
  * The id Mapbox matched, but only where it matched an `address` feature — a
  * single street number — that v6 does not doubt, and null for every coarser
- * `feature_type`.
+ * `feature_type`. A hand-entered point's `manual-` id passes through.
  *
  * ⚠ **A feature id names what Mapbox matched, not what was asked for.** A
  * lookup that reaches only the street or the town answers with that street's
@@ -309,6 +313,7 @@ export function isDoubtfulAddress(matchCode: MapboxMatchCode): boolean {
  * Every caller that writes an address's id reads it through here.
  */
 export function addressFeatureMapboxId(location: GeocodedLocation): string | null {
+  if (isManualMapboxId(location.mapboxId)) return location.mapboxId
   if (location.featureType !== 'address') return null
   return location.matchCode && isDoubtfulAddress(location.matchCode) ? null : location.mapboxId
 }

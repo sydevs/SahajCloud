@@ -39,3 +39,10 @@ export const IMPORT_RETENTION_DAYS = 30
  * for a few more, so a shorter window would open the page under a healthy run.
  */
 export const IMPORT_STALL_MS = 15 * 60 * 1000
+
+/**
+ * How far a trusted file point may lie from its row's town centre before the
+ * row is skipped. Here rather than beside the check, because the checkbox's own
+ * description names the limit it turns on (`importCollection.ts`).
+ */
+export const MAX_FILE_POINT_KM = 100

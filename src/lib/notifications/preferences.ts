@@ -105,7 +105,7 @@ export const NOTIFICATION_TYPES = [
     key: 'new_proposals',
     title: 'New proposals',
     description: 'Sent when a visitor proposes a new event, or a change to one',
-    frequencyOptions: ['Immediate', 'Daily', 'Weekly', 'Monthly'],
+    frequencyOptions: ['Immediate', 'Daily', 'Weekly', 'Monthly', NEVER_FREQUENCY],
     defaultFrequency: 'Daily',
     roles: EVENT_ROLES,
   },

@@ -19,6 +19,7 @@ import { CleanupCollections } from '@/jobs/CleanupCollections/CleanupCollections
 import { recoverLostJobs } from '@/jobs/RecoverLostJobs/RecoverLostJobs'
 import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'
 import type { GeocodedLocation, GeocodeOutcome } from '@/lib/mapbox/geocoder'
+import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Import } from '@/payload-types'
 import { failLostImports } from '@/plugins/eventImport'
@@ -479,6 +480,27 @@ describe('class imports', () => {
       } finally {
         geocoder.featureType = 'address'
       }
+    })
+
+    it('places a class at the file’s own point when the import trusts it', async () => {
+      const point = { latitude: '52.4993', longitude: '13.4189' }
+      const trusted = await createImport(
+        [classLine({ title: 'Trusted point', startTime: '06:05', ...point })],
+        admin,
+        { trustCoordinates: true },
+      )
+      const ignored = await createImport([
+        classLine({ title: 'Ignored point', startTime: '06:21', ...point }),
+      ])
+      await run(trusted.id)
+      await run(ignored.id)
+
+      const [placed] = (await importedClasses(trusted.id)).docs
+      expect(placed!.address).toMatchObject({ latitude: 52.4993, longitude: 13.4189 })
+      expect(isManualMapboxId(placed!.address?.mapboxId)).toBe(true)
+      const [looked] = (await importedClasses(ignored.id)).docs
+      expect(looked!.address?.latitude).not.toBe(52.4993)
+      expect(isManualMapboxId(looked!.address?.mapboxId)).toBe(false)
     })
 
     it('reports a bad column in the volunteer’s words', async () => {
