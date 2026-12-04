@@ -123,11 +123,9 @@ export function truncateAtWord(text: string, max: number): string {
  * The five values every answer's addresses are built from, carried identically
  * by all three document inputs below and read by {@link canonicalLinks}.
  *
- * ⚠ **It carries `webUrl`, not `canonical`, deliberately.** Those are two
- * different URLs once a `?locale=` page is in play, and a builder holding both
- * under one name is how a URL sink comes to publish the bare page's address on
- * a `?locale=` page — the self-contradiction #1343 exists to remove. The
- * canonical is {@link canonicalLinks}' output and nothing else.
+ * ⚠ **It carries `webUrl`, never a canonical.** {@link canonicalLinks} is the
+ * only producer of one, so a URL sink added to a builder cannot publish the
+ * bare page's address on a `?locale=` page.
  */
 export interface CanonicalLinksInput {
   /**
@@ -135,14 +133,9 @@ export interface CanonicalLinksInput {
    * never rebuilt, and `null` when no owner can publish one.
    */
   webUrl: string | null
-  /** The locale this answer is rendered for. */
   locale: string
-  /**
-   * The owning client's own language, a bare ISO 639-1 subtag
-   * (`Clients.language`, #957), or `null` when none is on file.
-   */
+  /** The owning client's own language, raw `Clients.language` (#957). */
   ownerLanguage: string | null
-  /** Enabled atlas locales, for the hreflang cluster. */
   locales: readonly string[]
   /**
    * The host is rendering `<webUrl>?locale=<locale>` rather than the bare page.
