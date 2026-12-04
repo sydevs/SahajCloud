@@ -57,7 +57,7 @@
     "i18next": "^27.2.10",
     "ical-generator": "^11.1.3",
     "iso-639-1": "^3.1.6",
-    "jose": "6.2.19",
+    "jose": "5.10.0",
     "lexical": "0.50.0",
     "lucide-react": "^1.73.0",
     "mailchecker": "^6.0.21",

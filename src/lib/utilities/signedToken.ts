@@ -6,10 +6,10 @@ import { errors, jwtVerify, SignJWT } from 'jose'
  *
  * **The crypto is `jose`'s, not ours.** This module used to hand-roll HMAC,
  * base64url and a timing-safe compare, and by the time three link types wanted
- * one there were three copies of it. `jose` is the library Payload signs its
- * auth JWTs with, so this is the primitive the framework already trusts. Payload
- * pins jose 5 and this repo is on 6, so the install holds both: the token
- * format is the JWS standard either way, so nothing here depends on sharing one.
+ * one there were three copies of it. `jose` is already in the tree as Payload's
+ * own dependency — it signs the auth JWTs — so this is the primitive the
+ * framework already trusts, and pinning to the same version keeps one copy in
+ * the install.
  *
  * What that buys beyond deleting code: the algorithm is pinned on verify, so a
  * token can't talk us into `none` or into an asymmetric alg; `exp` is checked

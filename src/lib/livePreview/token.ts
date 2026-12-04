@@ -11,7 +11,7 @@
  * ## The crypto is `jose`'s, not ours
  *
  * Same call as `lib/utilities/signedToken.ts`, for the same reasons: `jose` is
- * the library Payload already signs its auth JWTs with, the algorithm is pinned on
+ * already in the tree as Payload's own dependency, the algorithm is pinned on
  * verify so a token cannot talk us into `none`, and `exp` is checked by the
  * library against an injectable clock.
  *
@@ -32,7 +32,7 @@
  * wants a session, not this.
  */
 
-import { base64url, importJWK, jwtVerify, SignJWT, type JWK } from 'jose'
+import { base64url, importJWK, jwtVerify, SignJWT, type JWK, type KeyLike } from 'jose'
 
 /**
  * How long a freshly minted token lives.
@@ -68,8 +68,8 @@ const ALGORITHM = 'EdDSA'
  * request cost.
  */
 interface LivePreviewKeys {
-  sign: CryptoKey | Uint8Array
-  verify: CryptoKey | Uint8Array
+  sign: KeyLike | Uint8Array
+  verify: KeyLike | Uint8Array
   /** Raw 32-byte public key — `x` is exactly that, base64url-encoded. */
   publicRaw: Uint8Array
 }
