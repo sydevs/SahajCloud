@@ -37,7 +37,6 @@ import type {
   AtlasSeoSchedule,
 } from '../../responseTypes'
 
-import { localeForLanguage } from '@/lib/locales'
 import { addressOneLine, scheduleOneLine } from '@/lib/notifications/eventDetails'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { getLocalTimeHHMM } from '@/lib/schedule/scheduleHooks'
@@ -153,6 +152,28 @@ export interface CanonicalLinksInput {
 }
 
 /**
+ * The `locales` row the owning service's own language names, or `null` when it
+ * names none — no language on file, or one the atlas does not offer. An exact
+ * code wins over a bare subtag, so `en` takes `en` rather than `en-AU`.
+ *
+ * ⚠ **A row is claimed, never guessed.** `Clients.language` offers every ISO
+ * 639-1 code, nothing backfills it, and `localeForLanguage` folds what it
+ * cannot match into `en` — so either shortcut publishes `hreflang="en"` for a
+ * page nobody said was English. Claiming none leaves every row at `?locale=`
+ * and the bare page reached through `x-default` alone, which is the cluster
+ * those services already had.
+ */
+function ownerLocaleIn(ownerLanguage: string | null, locales: readonly string[]): string | null {
+  if (!ownerLanguage) return null
+  const lang = ownerLanguage.toLowerCase()
+  return (
+    locales.find((code) => code.toLowerCase() === lang) ??
+    locales.find((code) => code.split('-')[0].toLowerCase() === lang) ??
+    null
+  )
+}
+
+/**
  * Everything one answer publishes about its own address: the canonical URL for
  * the page the host is rendering, and the `<link rel="alternate">` row for
  * every language that page has a sibling in.
@@ -183,12 +204,7 @@ export function canonicalLinks(input: CanonicalLinksInput): {
   const { webUrl, locale, ownerLanguage, locales, localeQuery } = input
   if (!webUrl) return { canonical: null, alternates: [] }
 
-  // ⚠ **No language on file claims no language.** `Clients.language` is written
-  // by the Install tab and nothing backfills it, so folding absent into English
-  // would publish `hreflang="en"` for a page nobody said was English. With none,
-  // every language keeps `?locale=` and the bare page is reached through
-  // `x-default` alone — the cluster these clients already had.
-  const ownerLocale = ownerLanguage ? localeForLanguage(ownerLanguage) : null
+  const ownerLocale = ownerLocaleIn(ownerLanguage, locales)
   const separator = webUrl.includes('?') ? '&' : '?'
   // One rule, read twice: the page's own address and its row in the cluster are
   // the same answer for the same locale, rather than two derivations that have

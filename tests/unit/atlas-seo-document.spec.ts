@@ -242,6 +242,28 @@ describe('canonicalLinks', () => {
     expect(alternates.find((row) => row.hreflang === 'pt-BR')?.href).toBe(PATH_CANONICAL)
   })
 
+  // `Clients.language` offers every ISO 639-1 code, and `localeForLanguage`
+  // answers `en` for the 164 the CMS has no locale for — which would hand the
+  // `en` row a page served in Swedish.
+  it('claims no language for an owner publishing in one the atlas does not offer', () => {
+    const { alternates } = links({ ownerLanguage: 'sv', locales: ['en', 'nl'] })
+    expect(alternates).toEqual([
+      { hreflang: 'en', href: `${PATH_CANONICAL}?locale=en` },
+      { hreflang: 'nl', href: `${PATH_CANONICAL}?locale=nl` },
+      { hreflang: 'x-default', href: PATH_CANONICAL },
+    ])
+  })
+
+  // `en` precedes `en-AU` only by luck of the enabled order, so an exact code
+  // is matched before a bare subtag rather than whichever row comes first.
+  it('prefers the exact locale over a regional variant of the same language', () => {
+    const { alternates } = links({ ownerLanguage: 'en', locales: ['en-AU', 'en'] })
+    expect(alternates.find((row) => row.hreflang === 'en')?.href).toBe(PATH_CANONICAL)
+    expect(alternates.find((row) => row.hreflang === 'en-AU')?.href).toBe(
+      `${PATH_CANONICAL}?locale=en-AU`,
+    )
+  })
+
   // The point of moving this to the global: turning a language off has to stop
   // us telling crawlers that language still has a page.
   it('emits exactly the locales it is given, in order', () => {
