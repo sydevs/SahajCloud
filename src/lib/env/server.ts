@@ -156,26 +156,19 @@ const ServerEnvSchema = ClientEnvSchema.extend({
   CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
 
   /**
-   * Cloudflare API key (one token, for Images and Stream).
-   * Required in production, for the Cloudflare media services. Optional in
-   * development.
+   * Cloudflare API key (one token, for Images, Stream, the preview address and
+   * edge-cache purge). Required in production, for the Cloudflare media
+   * services. Optional in development.
    */
   CLOUDFLARE_API_KEY: z.string().min(20).optional(),
 
   /**
    * Cloudflare zone ID for the site's zone.
-   * With `CLOUDFLARE_CACHE_PURGE_TOKEN`, this turns on edge-cache purge-on-write.
-   * When unset, purging is off, and the app relies on the Cache Rule's TTL
-   * instead. See `src/plugins/cache`.
+   * With `CLOUDFLARE_API_KEY`, this turns on edge-cache purge-on-write in
+   * production. When unset, purging is off, and the app relies on the Cache
+   * Rule's TTL instead. See `src/plugins/cache`.
    */
   CLOUDFLARE_ZONE_ID: z.string().optional(),
-
-  /**
-   * Cloudflare API token, scoped to `Cache Purge` for the zone above.
-   * Optional. When unset, edge-cache purge-on-write does nothing, and the TTL
-   * is the only invalidation.
-   */
-  CLOUDFLARE_CACHE_PURGE_TOKEN: z.string().min(20).optional(),
 
   /**
    * Cloudflare Images delivery URL.
