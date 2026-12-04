@@ -1,8 +1,5 @@
 import type { init } from '@sentry/nextjs'
 
-// `@sentry/core` exports the type by name, but only `@sentry/nextjs` is a direct dependency.
-type DataCollection = NonNullable<Parameters<typeof init>[0]['dataCollection']>
-
 const NETWORK_IDENTITY_KEYS = ['forwarded', '-ip', 'remote-', 'via', '-user']
 
 /**
@@ -14,7 +11,8 @@ const NETWORK_IDENTITY_KEYS = ['forwarded', '-ip', 'remote-', 'via', '-user']
  * parameters (#529). The upgrade note is
  * https://docs.sentry.io/platforms/javascript/guides/nextjs/migration/v10-to-v11/.
  */
-export const SENTRY_DATA_COLLECTION: DataCollection = {
+// `@sentry/core` exports the type by name, but only `@sentry/nextjs` is a direct dependency.
+export const SENTRY_DATA_COLLECTION = {
   userInfo: false,
   cookies: false,
   httpHeaders: {
@@ -27,4 +25,4 @@ export const SENTRY_DATA_COLLECTION: DataCollection = {
   databaseQueryData: false,
   queues: false,
   graphQL: { document: false, variables: false },
-}
+} satisfies NonNullable<Parameters<typeof init>[0]['dataCollection']>
