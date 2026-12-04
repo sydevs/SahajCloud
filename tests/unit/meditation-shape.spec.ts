@@ -6,14 +6,8 @@ import type { Image, Meditation, Narrator } from '@/payload-types'
 const img = (url: string) => ({ id: 1, url }) as unknown as Image
 const narrator = (name: string) => ({ id: 2, name }) as unknown as Narrator
 
-/**
- * A complete, shapeable meditation; override individual fields per case.
- *
- * The overrides are nullable where `Meditation` is not: `thumbnail` is required
- * on write, and a read still answers `null` for a row stored before that — which
- * is the case the shaper guards.
- */
-function makeMeditation(overrides: { [K in keyof Meditation]?: Meditation[K] | null }): Meditation {
+/** A complete, shapeable meditation; override individual fields per case. */
+function makeMeditation(overrides: Partial<Meditation>): Meditation {
   return {
     id: 10,
     title: 'Meditation for Anahat',

@@ -12,7 +12,6 @@
       "back_to": "Zurück zu %{title}",
       "close": "Schließen",
       "cancel": "Abbrechen",
-      "all_classes_free": "Alle Kurse sind kostenlos",
       "copied": "Kopiert",
       "widget_label": "Kostenlose Meditationskurse"
     },
@@ -34,14 +33,12 @@
       "description": "Sagen Sie uns, was nicht stimmt, und wir leiten es an das Team weiter.",
       "message_label": "Was ist schiefgelaufen?",
       "message_placeholder": "Beschreiben Sie, was Sie getan haben und was falsch aussah.",
-      "email_help": "Optional — wir können nur antworten, wenn Sie sie angeben.",
       "email_placeholder": "name@beispiel.de",
       "submit": "Bericht senden",
       "sent": "Vielen Dank — Ihr Bericht ist auf dem Weg zum Team."
     },
     "map": {
-      "find_my_location": "Meinen Standort finden",
-      "location_not_available": "Standort nicht verfügbar"
+      "find_my_location": "Meinen Standort finden"
     },
     "feedback": {
       "confirmed_title": "Danke für die Bestätigung",
@@ -55,7 +52,6 @@
     "title": "Kostenlose Meditationskurse",
     "browse_heading": "Oder nach Land stöbern",
     "near_city": "Kurse in der Nähe von %{city}",
-    "near_me": "Kurse in meiner Nähe",
     "locating": "Standort wird ermittelt…"
   },
   "search": {
@@ -65,12 +61,6 @@
     },
     "results": {
       "farther": "Entfernte Veranstaltungen anzeigen"
-    },
-    "sort": {
-      "label": "Sortieren",
-      "recommended": "Empfohlen",
-      "closest": "Nächstgelegene",
-      "soonest": "Demnächst"
     },
     "country_site": {
       "title": "Für %{country} sind noch keine Kurse eingetragen.",
@@ -89,11 +79,6 @@
       "no_match": "Keine Kurse gefunden",
       "more_area_one": "%{count} weiterer Kurs in dieser Gegend.",
       "more_area_other": "%{count} weitere Kurse in dieser Gegend."
-    },
-    "where": {
-      "label": "Wo",
-      "near_me": "In meiner Nähe",
-      "scope": "%{near} im Umkreis von %{distance}, dazu %{online} online"
     },
     "when": {
       "label": "Wann",

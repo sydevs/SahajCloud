@@ -12,7 +12,6 @@
       "back_to": "Retour à %{title}",
       "close": "Fermer",
       "cancel": "Annuler",
-      "all_classes_free": "Tous les cours sont gratuits",
       "copied": "Copié",
       "widget_label": "Cours de méditation gratuits"
     },
@@ -34,14 +33,12 @@
       "description": "Dites-nous ce qui ne va pas et nous le transmettrons à l'équipe.",
       "message_label": "Qu'est-ce qui ne va pas ?",
       "message_placeholder": "Décrivez ce que vous faisiez et ce qui semblait incorrect.",
-      "email_help": "Facultatif — nous ne pouvons répondre que si vous le renseignez.",
       "email_placeholder": "vous@exemple.com",
       "submit": "Envoyer le signalement",
       "sent": "Merci — votre signalement est en route vers l’équipe."
     },
     "map": {
-      "find_my_location": "Trouver ma position",
-      "location_not_available": "Position non disponible"
+      "find_my_location": "Trouver ma position"
     },
     "feedback": {
       "confirmed_title": "Merci de votre confirmation",
@@ -55,7 +52,6 @@
     "title": "Cours de méditation gratuits",
     "browse_heading": "Ou parcourez par pays",
     "near_city": "Cours près de %{city}",
-    "near_me": "Cours près de moi",
     "locating": "Recherche de votre position…"
   },
   "search": {
@@ -65,12 +61,6 @@
     },
     "results": {
       "farther": "Afficher les événements éloignés"
-    },
-    "sort": {
-      "label": "Trier",
-      "recommended": "Recommandés",
-      "closest": "Plus proches",
-      "soonest": "Au plus tôt"
     },
     "country_site": {
       "title": "Aucun cours n’est encore répertorié en %{country}.",
@@ -89,11 +79,6 @@
       "no_match": "Aucun cours ne correspond",
       "more_area_one": "%{count} autre cours dans cette zone.",
       "more_area_other": "%{count} autres cours dans cette zone."
-    },
-    "where": {
-      "label": "Où",
-      "near_me": "Près de moi",
-      "scope": "%{near} à moins de %{distance}, plus %{online} en ligne"
     },
     "when": {
       "label": "Quand",

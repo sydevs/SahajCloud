@@ -12,7 +12,6 @@
       "back_to": "Zpět na %{title}",
       "close": "Zavřít",
       "cancel": "Zrušit",
-      "all_classes_free": "Všechny lekce jsou zdarma",
       "copied": "Zkopírováno",
       "widget_label": "Bezplatné meditační kurzy"
     },
@@ -34,14 +33,12 @@
       "description": "Napište nám, co je špatně, a my to předáme týmu.",
       "message_label": "Co se pokazilo?",
       "message_placeholder": "Popište, co jste dělali a co vypadalo špatně.",
-      "email_help": "Nepovinné — odpovědět můžeme jen tehdy, pokud jej vyplníte.",
       "email_placeholder": "vy@example.com",
       "submit": "Odeslat hlášení",
       "sent": "Děkujeme — vaše hlášení je na cestě k týmu."
     },
     "map": {
-      "find_my_location": "Najít mou polohu",
-      "location_not_available": "Poloha není dostupná"
+      "find_my_location": "Najít mou polohu"
     },
     "feedback": {
       "confirmed_title": "Děkujeme za potvrzení",
@@ -55,7 +52,6 @@
     "title": "Bezplatné kurzy meditace",
     "browse_heading": "Nebo procházejte podle země",
     "near_city": "Kurzy poblíž: %{city}",
-    "near_me": "Kurzy v mém okolí",
     "locating": "Zjišťuji vaši polohu…"
   },
   "search": {
@@ -65,12 +61,6 @@
     },
     "results": {
       "farther": "Zobrazit vzdálené události"
-    },
-    "sort": {
-      "label": "Seřadit",
-      "recommended": "Doporučené",
-      "closest": "Nejbližší",
-      "soonest": "Nejdříve"
     },
     "country_site": {
       "title": "V %{country} zatím nejsou uvedeny žádné kurzy.",
@@ -95,11 +85,6 @@
       "more_area_few": "V této oblasti jsou ještě %{count} lekce.",
       "more_area_many": "V této oblasti je ještě %{count} lekce.",
       "more_area_other": "V této oblasti je ještě %{count} lekcí."
-    },
-    "where": {
-      "label": "Kde",
-      "near_me": "V mém okolí",
-      "scope": "%{near} do %{distance} a %{online} online"
     },
     "when": {
       "label": "Kdy",

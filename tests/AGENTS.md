@@ -316,6 +316,11 @@ const escapedName = format.name.replace('.', '(-\\d+)?\\.')
 expect(song.filename).toMatch(new RegExp(`^${escapedName}$`))
 ```
 
+### An image a meditation will name comes from `createMeditationThumbnail`
+
+A plain `createMediaImage` leaves it untagged, so the gate refuses the create and the suite's
+`beforeAll` dies with it (#1329).
+
 ### Upload fixtures pass a raw `Buffer`, never a `Uint8Array` view
 
 `payload.create`'s `file.data` reaches parsers that call `Buffer`-only methods.

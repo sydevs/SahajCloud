@@ -9,7 +9,7 @@ import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
 
-import { type Milestone, milestonesForRecord } from './installModel'
+import { installForRecord, type InstallModel, type Milestone } from './installModel'
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
 
 interface InstallRecord {
@@ -20,12 +20,14 @@ interface InstallRecord {
   owned: boolean
   /** The region's name, `'Set'` when it cannot be read, `null` for a worldwide map. */
   regionName: string | null
+  /** What the row says the install is showing, for the banners outside the tab. */
+  model: InstallModel
   milestones: Milestone[]
 }
 
 /**
  * A service's install, off its stored row, for the server components that show
- * it outside the Install tab: the edit form's banner and the Atlas tab's summary.
+ * it outside the Install tab: the edit form's banners and the Atlas tab's summary.
  *
  * ⚠ **`readAsRequestUser` has to come first.** A `form-state` request names its
  * own `id` past nothing but `canAccessAdmin`, so without a read under the
@@ -76,7 +78,7 @@ export const loadInstallRecord = cache(
       atlas: Boolean(client.roles?.includes('sahaj-atlas-client')),
       owned,
       regionName,
-      milestones: milestonesForRecord({
+      ...installForRecord({
         site: client.site,
         embedMetadata: (client.embedMetadata ?? null) as EmbedMetadata | null,
         verification: (client.canonical?.verification ?? null) as CanonicalVerification | null,

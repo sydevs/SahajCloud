@@ -8,12 +8,17 @@ import {
   buildInstallModel,
   buildMilestones,
   checkOutcome,
+  INSTALL_CONCERNS,
+  INSTALL_PROBLEMS,
+  installBanners,
+  installForRecord,
+  installNeedsAttention,
   installProgress,
+  installSettled,
   MILESTONE_STATUS,
-  milestonesForRecord,
   sectionConfirmed,
 } from '../../src/components/admin/InstallGuide/installModel'
-import { TRACK_META, tracksFor } from '../../src/components/admin/InstallGuide/steps'
+import { SIZING_HELP, TRACK_META, tracksFor } from '../../src/components/admin/InstallGuide/steps'
 import { reportedMountsFor } from '../../src/lib/clients/site'
 import { CANONICAL_FAILURE_LIMIT, EMPTY_VERIFICATION } from '../../src/lib/clients/verification'
 
@@ -52,14 +57,16 @@ const mount = (key: string, lastSeen: string): EmbedMetadata => ({
   },
 })
 
+const VERIFIED_EMBED = {
+  domain: 'sahajayoga.ca',
+  mount: '/free-classes',
+  widgetVersion: 3,
+  at: '2026-10-01T00:00:00.000Z',
+} satisfies NonNullable<CanonicalVerification['verified']>
+
 const verified = (overrides: Partial<CanonicalVerification> = {}): CanonicalVerification => ({
   ...EMPTY_VERIFICATION,
-  verified: {
-    domain: 'sahajayoga.ca',
-    mount: '/free-classes',
-    widgetVersion: 3,
-    at: '2026-10-01T00:00:00.000Z',
-  },
+  verified: VERIFIED_EMBED,
   ...overrides,
 })
 
@@ -373,10 +380,36 @@ describe('buildMilestones', () => {
     expect(states(milestones({ reported: false }))).toEqual({
       seen: 'todo',
       confirmed: 'todo',
+      room: 'todo',
       region: 'todo',
       routing: 'todo',
       search: 'todo',
     })
+  })
+
+  // The reviewer's ask: the size has to be visible where the volunteer reads how far the install
+  // got, not only in a banner above it (#1264).
+  it('marks the room row with the measured box when the widget called it too small', () => {
+    const list = milestones({
+      verification: verified({
+        verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } },
+      }),
+    })
+    expect(list.find((m) => m.id === 'room')).toMatchObject({
+      state: 'failed',
+      status: 'Needs fixing',
+      note: '220×640 pixels — too small for the map',
+    })
+  })
+
+  it('finishes the room row for a confirmed install the atlas has room in', () => {
+    expect(milestones({ verification: verified() }).find((m) => m.id === 'room')?.state).toBe(
+      'done',
+    )
+  })
+
+  it('lists the rows in the one concern order both the table and the banners read', () => {
+    expect(milestones({}).map((m) => m.id)).toEqual([...INSTALL_CONCERNS])
   })
 
   it('names where the atlas was found', () => {
@@ -582,6 +615,45 @@ describe('checkOutcome', () => {
       'error',
     )
   })
+
+  // The press's own banner sits beside the tab's size warning, so a green "Everything checks
+  // out" there contradicts it on one screen (#1264).
+  it('leads with the size when the check found the element too small', () => {
+    const banner = checkOutcome({
+      path: '/classes',
+      reported: true,
+      claim: { status: 'already', message: '' },
+      verify: { ...verified(), tooSmall: { width: 220, height: 640 } },
+    })
+    expect(banner).toMatchObject({ type: 'warning', title: 'Live, but too small to use' })
+    expect(banner.text).toContain('220×640 pixels')
+  })
+
+  it('says the size and the search problems when both are standing', () => {
+    const banner = checkOutcome({
+      path: '/classes',
+      reported: true,
+      claim: { status: 'already', message: '' },
+      verify: {
+        ...verified([{ route: '/', check: 'title', status: 'fail' }]),
+        tooSmall: { width: 220, height: 640 },
+      },
+    })
+    expect(banner.text).toContain('220×640 pixels')
+    expect(banner.text).toContain('1 search problem')
+  })
+
+  // One formatter for the box, so this banner and the tab's own notice cannot describe the same
+  // element in different words — the floors are what a hand-written second sentence left out.
+  it('words the size as the tab does, floors included', () => {
+    const banner = checkOutcome({
+      path: '/classes',
+      reported: true,
+      claim: { status: 'already', message: '' },
+      verify: { ...verified(), tooSmall: { width: 220, height: 640 } },
+    })
+    expect(banner.text).toContain('280×360 pixels')
+  })
 })
 
 describe('buildInstallModel — steps a later confirmation implies', () => {
@@ -685,6 +757,24 @@ describe('a track with no search listings', () => {
     expect(model.stepStatus.snippet?.state).toBe('pass')
   })
 
+  // A row of its own in the banner table, rather than a sentence swapped into the live one: an
+  // iframe's success promises nothing about search engines, because its checks say nothing.
+  it('promises nothing about search engines in its live banner', () => {
+    const model = buildInstallModel({
+      atlasUrl: '/free-classes',
+      track: iframe,
+      embedMetadata,
+      verification: failing,
+    })
+    expect(model.situation).toBe('live-unlisted')
+    const [banner, ...rest] = installBanners(model)
+    expect(rest).toEqual([])
+    expect(banner).toMatchObject({
+      type: 'success',
+      text: 'Visitors can find classes on your site.',
+    })
+  })
+
   it('reports a clean check, not search problems', () => {
     const banner = checkOutcome({
       path: '/free-classes',
@@ -734,12 +824,176 @@ describe('sectionConfirmed — when a section stops offering Check my site', () 
   })
 })
 
-describe('milestonesForRecord — progress off the stored record', () => {
+/**
+ * An embed the widget verified in a box too small to browse in (#1264).
+ *
+ * The one problem on this tab that no step can be redone to fix and no check can confirm: the
+ * element's size is the host page's, so the warning is the page's too, not a step's message.
+ */
+describe('buildInstallModel — an embed too small to browse in', () => {
+  const BOX = { width: 220, height: 640 }
+
+  const build = (verification: CanonicalVerification) =>
+    buildInstallModel({
+      atlasUrl: '/free-classes',
+      track: TRACK,
+      embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
+      verification,
+    })
+
+  const narrow = (overrides: Partial<CanonicalVerification> = {}) =>
+    verified({ verified: { ...VERIFIED_EMBED, tooSmall: BOX }, ...overrides })
+
+  it('raises warnings with no search problem to redo', () => {
+    const model = build(narrow())
+    expect(model.stage).toBe('warnings')
+    expect(model.failures).toEqual([])
+  })
+
+  /**
+   * The floors are literals here on purpose. `src/views/InlineEmbedView/fit.ts` in SahajAtlasWeb
+   * owns them, and reading them off our own constant would pass for any value — including one
+   * that has drifted from the widget, which is the whole hazard.
+   */
+  it('names the measured box and both floors the atlas needs', () => {
+    const { sizeWarning } = build(narrow())
+    expect(sizeWarning).toContain('220×640 pixels')
+    expect(sizeWarning).toContain('280×360 pixels')
+  })
+
+  // The box is the host page's own layout: no report and no check moves it, so the tab's poll
+  // has nothing left to find and must stop, as it does for a clean install.
+  it('lets the tab stop polling, since nothing it reads can change the box', () => {
+    expect(installSettled(build(narrow()))).toBe(true)
+    expect(installSettled(build(verified()))).toBe(true)
+  })
+
+  it('keeps polling while a search check is failing', () => {
+    const model = build(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) }))
+    expect(installSettled(model)).toBe(false)
+  })
+
+  it('warns about nothing for an embed the atlas has room in', () => {
+    const model = build(verified())
+    expect(model.sizeWarning).toBe('')
+    expect(model.stage).toBe('verified')
+  })
+
+  // A service past its failure budget keeps its last-good snapshot, so the box in it is the size
+  // of an embed nobody can reach. The missing map is the news, not its width.
+  it('says nothing once the service has lost its verification', () => {
+    expect(build(narrow({ failureCount: CANONICAL_FAILURE_LIMIT })).sizeWarning).toBe('')
+  })
+
+  /**
+   * The banners, read off the situation alone.
+   *
+   * Each case pins **how many** banners as well as their words: the count is what the view used
+   * to decide for itself, beside a table that had already decided the words.
+   */
+  describe('installBanners — what the tab says, and how many banners say it', () => {
+    const failing = seo([
+      { route: '/', check: 'title', status: 'fail', detail: 'The title is the theme’s.' },
+    ])
+
+    it('names what is standing, so the banners read one answer and not the record', () => {
+      expect(build(narrow()).situation).toBe('live-no-room')
+      expect(build(narrow()).problems).toEqual(['room'])
+      expect(build(narrow({ seo: failing })).situation).toBe('live-no-room-and-search')
+      expect(build(narrow({ seo: failing })).problems).toEqual(['room', 'search'])
+      expect(build(verified({ seo: failing })).situation).toBe('live-search-problems')
+      expect(build(verified()).problems).toEqual([])
+    })
+
+    it('names the size in one banner when the size is all that is wrong', () => {
+      const [banner, ...rest] = installBanners(build(narrow()))
+      expect(rest).toEqual([])
+      expect(banner.type).toBe('warning')
+      expect(banner.title).toContain('too small')
+      expect(banner.text).not.toContain('search engines')
+    })
+
+    /**
+     * The whole size notice, so the tab renders one banner rather than a summary above it.
+     *
+     * The measured box is what a second banner used to carry; a reader given "in a space too
+     * small to browse in" and then the numbers reads the news twice. The way out is no longer a
+     * banner's control at all — `SIZING_HELP` is a section at the foot of the tab.
+     */
+    it('carries the measured box, and leads to the section that says what to do', () => {
+      const [banner] = installBanners(build(narrow()))
+      expect(banner.text).toContain('220×640 pixels')
+      expect(banner.anchor).toEqual({ id: 'install-sizing-help', label: SIZING_HELP.title })
+    })
+
+    // Beside a search problem the headline names both, so the numbers need a notice of their own
+    // — and that second banner is this table's answer, not a condition in the view.
+    it('splits into a headline and the box’s own notice when a search check failed too', () => {
+      const [headline, notice, ...rest] = installBanners(build(narrow({ seo: failing })))
+      expect(rest).toEqual([])
+      expect(headline.text).toContain('too small')
+      expect(headline.text).toContain('search engines')
+      expect(headline.text).not.toContain('220×640 pixels')
+      expect(headline.anchor).toBeUndefined()
+      expect(notice.text).toContain('220×640 pixels')
+      expect(notice.anchor?.id).toBe('install-sizing-help')
+    })
+
+    it('keeps the search wording, in one banner, for a search problem on its own', () => {
+      const [banner, ...rest] = installBanners(build(verified({ seo: failing })))
+      expect(rest).toEqual([])
+      expect(banner.text).toContain('search engines')
+      expect(banner.title).not.toContain('too small')
+    })
+  })
+})
+
+/**
+ * The two lists the reviewer asked to link: the progress table's order and the banners' order are
+ * one list, so the banner always leads with the highest row of the table (#1264).
+ */
+describe('INSTALL_PROBLEMS — the banner order is the progress order', () => {
+  it('names only concerns, in the order the progress table lists them', () => {
+    const ranks = INSTALL_PROBLEMS.map((problem) => INSTALL_CONCERNS.indexOf(problem))
+    expect(ranks).not.toContain(-1)
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b))
+  })
+})
+
+describe('installNeedsAttention — what a surface outside the tab raises', () => {
+  const build = (verification: CanonicalVerification | null) =>
+    buildInstallModel({
+      atlasUrl: '/free-classes',
+      track: TRACK,
+      embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
+      verification,
+    })
+
+  it('says nothing about an install that is live with nothing standing', () => {
+    expect(installNeedsAttention(build(verified()))).toBe(false)
+  })
+
+  it('raises an install that has not begun, and one with a problem standing', () => {
+    expect(installNeedsAttention(build(null))).toBe(true)
+    expect(
+      installNeedsAttention(
+        build(verified({ verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } } })),
+      ),
+    ).toBe(true)
+    expect(
+      installNeedsAttention(
+        build(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) })),
+      ),
+    ).toBe(true)
+  })
+})
+
+describe('installForRecord — what the stored record alone says', () => {
   const site = { domain: 'sahajayoga.ca', page: '/free-classes', track: 'custom' as const }
   const reported = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
 
   it('counts nothing done for a service with no page yet', () => {
-    const list = milestonesForRecord({
+    const { milestones: list } = installForRecord({
       site: null,
       embedMetadata: null,
       verification: null,
@@ -752,7 +1006,7 @@ describe('milestonesForRecord — progress off the stored record', () => {
   })
 
   it('is complete when every row it can reach is done', () => {
-    const list = milestonesForRecord({
+    const { milestones: list } = installForRecord({
       site,
       embedMetadata: reported,
       verification: verified({
@@ -766,8 +1020,25 @@ describe('milestonesForRecord — progress off the stored record', () => {
     expect(done).toBe(total)
   })
 
+  // One model behind both halves, so a banner on the edit form and the count beside it cannot
+  // disagree about the same row.
+  it('answers the banners and the progress table off one model', () => {
+    const { model, milestones } = installForRecord({
+      site,
+      embedMetadata: reported,
+      verification: verified({
+        verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } },
+      }),
+      owned: true,
+      regionName: 'Ontario',
+    })
+    expect(model.situation).toBe('live-no-room')
+    expect(milestones.find((m) => m.id === 'room')?.state).toBe('failed')
+    expect(installBanners(model)[0].title).toContain('too small')
+  })
+
   it('reads a reported page on another domain as not this site', () => {
-    const list = milestonesForRecord({
+    const { milestones: list } = installForRecord({
       site,
       embedMetadata: mount('https://elsewhere.example/free-classes', '2026-10-01T00:00:00.000Z'),
       verification: null,

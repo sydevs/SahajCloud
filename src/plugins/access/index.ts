@@ -53,6 +53,7 @@ export {
   eventContactsFieldAccess,
   eventManagerFieldAccess,
   managesThroughAncestor,
+  mayAssignManagers,
   mayReadManagerContacts,
   ownedRegionFilterOptions,
   regionManagersFieldAccess,

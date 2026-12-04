@@ -5,7 +5,7 @@ import type {
 } from '../../src/lib/clients/verification'
 import type { RenderResult } from '../../src/lib/embedVerification/browserRendering'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { buildCanonicalUrl, canonicalTargetForHost } from '../../src/lib/atlas/canonicalUrl'
 import {
@@ -32,6 +32,13 @@ const pageWith = (attrValue: string) =>
 // The contract published by sydevs/SahajAtlasWeb (src/lib/readiness.ts).
 const MARKER =
   '{&quot;v&quot;:2,&quot;routing&quot;:&quot;query&quot;,&quot;topLevel&quot;:true,&quot;urlWritable&quot;:true}'
+
+/** A marker written as an object, escaped the way a host's serializer writes the attribute. */
+const pageWithMarker = (marker: Record<string, unknown>) =>
+  pageWith(JSON.stringify(marker).replaceAll('"', '&quot;'))
+
+/** Contract v3, which carries the measured box. */
+const V3 = { v: 3, routing: 'query', topLevel: true, urlWritable: true }
 
 describe('parseReadinessMarker', () => {
   it('reads the marker the widget publishes', () => {
@@ -70,6 +77,39 @@ describe('parseReadinessMarker', () => {
   it('ignores a marker that is not on the <html> tag', () => {
     const html = `<!doctype html><html><body><div ${READY_ATTR}="${MARKER}"></div></body></html>`
     expect(parseReadinessMarker(html)).toBeNull()
+  })
+})
+
+describe('parseReadinessMarker — the measured box (#1264)', () => {
+  it('keeps the box the widget measured', () => {
+    const marker = parseReadinessMarker(
+      pageWithMarker({ ...V3, tooSmall: { width: 220, height: 640 } }),
+    )
+    expect(marker?.tooSmall).toEqual({ width: 220, height: 640 })
+  })
+
+  it('reads null as an element the atlas has room in', () => {
+    expect(parseReadinessMarker(pageWithMarker({ ...V3, tooSmall: null }))?.tooSmall).toBeNull()
+  })
+
+  /**
+   * Absent and malformed are both "not measured", which is **not** "it fits": the snapshot must
+   * then carry no box at all, so no reader downstream mistakes a missing measurement for room.
+   * `toEqual` cannot see this — it treats an `undefined` value as an absent key.
+   */
+  it.each([
+    ['a side arrived as a string', { tooSmall: { width: '220', height: 640 } }],
+    ['a side is missing', { tooSmall: { width: 220 } }],
+    ['it is not an object at all', { tooSmall: 220 }],
+  ])('leaves tooSmall off when %s', (_label, extra) => {
+    const marker = parseReadinessMarker(pageWithMarker({ ...V3, ...extra }))
+    expect(marker).not.toBeNull()
+    expect(marker && 'tooSmall' in marker).toBe(false)
+  })
+
+  it('leaves it off for a v2 marker, which never carried the key', () => {
+    const marker = parseReadinessMarker(pageWith(MARKER))
+    expect(marker && 'tooSmall' in marker).toBe(false)
   })
 })
 
@@ -192,6 +232,71 @@ describe('resultFromRender', () => {
     [{ ok: false, kind: 'unconfigured', detail: 'x' }, 'inconclusive'],
   ])('maps %o to %s', (render, expected) => {
     expect(resultFromRender(MOUNT, render).status).toBe(expected)
+  })
+
+  it('stores the box of an embed the widget called too small (#1264)', () => {
+    const html = pageWithMarker({ ...V3, tooSmall: { width: 220, height: 640 } })
+    const result = resultFromRender(MOUNT, { ok: true, html })
+    expect(result.status === 'verified' && result.embed.tooSmall).toEqual({
+      width: 220,
+      height: 640,
+    })
+  })
+
+  // An embed that fits stores nothing, so the key's presence is the whole verdict and no reader
+  // weighs the widget's floors a second time.
+  it.each([
+    ['an element the atlas has room in', { tooSmall: null }],
+    ['an element nothing has measured', {}],
+  ])('stores no box for %s', (_label, extra) => {
+    const html = pageWithMarker({ ...V3, ...extra })
+    const result = resultFromRender(MOUNT, { ok: true, html })
+    expect(result.status === 'verified' && 'tooSmall' in result.embed).toBe(false)
+  })
+})
+
+describe('what a render waits for (#1264)', () => {
+  /**
+   * Both selectors in one case, because the pair is the point: the mount render waits for the box
+   * the widget measures a frame after it attests the mount, and the routing probe must **not** —
+   * it asks only whether the host serves the widget under the subtree.
+   *
+   * Spelled out rather than read off the export: this is the cross-repo contract with
+   * sydevs/SahajAtlasWeb's `src/lib/readiness.ts`, and a selector that drifts costs every
+   * verification a 15-second timeout.
+   *
+   * ⚠ The quotes the fit selector names are the **decoded** ones. A host's serializer writes the
+   * attribute escaped (`&quot;tooSmall&quot;`), and an attribute selector matches the parsed DOM
+   * value, so the two agree — which is also why the parse cases above go through that form.
+   */
+  it('waits for the marker’s tooSmall key on a mount, and the bare attribute on a probe', async () => {
+    vi.resetModules()
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', 'fixture-account')
+    vi.stubEnv('CLOUDFLARE_API_KEY', 'fixture-token-of-at-least-20-chars')
+    try {
+      const verification = await import('../../src/lib/embedVerification/verifyEmbed')
+      const selectors: string[] = []
+      const fetchFn = (async (_url: string, init: { body: string }) => {
+        selectors.push(
+          (JSON.parse(init.body) as { waitForSelector: { selector: string } }).waitForSelector
+            .selector,
+        )
+        return {
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ success: true, result: pageWith(MARKER) }),
+        }
+      }) as unknown as typeof fetch
+
+      await verification.verifyEmbed(MOUNT, { fetchFn })
+      await verification.probeRouting(MOUNT, { fetchFn, token: () => 'sahaj-atlas-probe-abc' })
+
+      expect(selectors[0]).toBe(`html[${READY_ATTR}*='"tooSmall"']`)
+      expect(selectors.slice(1)).toEqual([`[${READY_ATTR}]`, `[${READY_ATTR}]`])
+    } finally {
+      vi.unstubAllEnvs()
+      vi.resetModules()
+    }
   })
 })
 

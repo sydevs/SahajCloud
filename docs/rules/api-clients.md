@@ -93,6 +93,12 @@ A new-event **proposal** is placed from its Mapbox feature ids: the address's ow
 
 ⚠ **Those ids are Geocoding v6's** (#893). An id picked through Search Box matches nothing, and a **venue** carries the id of its address, because v6 holds no POI layer — so a proposal naming a POI falls through to its city, which is the hook's own fallback.
 
+## A region's own point is `latitude` / `longitude`, for every region
+
+A client may `select` `latitude` and `longitude` on `regions` and read the region's own point, whatever its level. A manual region holds the coordinates a manager typed. A Mapbox-identified one holds the point Mapbox gives its `mapboxId`, which the `fillRegionPoint` hook (`src/collections/Regions/hooks/`) looks up on create, on an id change, and on any save that finds a coordinate empty.
+
+⚠ **Null still means "no point yet", never "no such place".** A failed lookup does not block the save — the region is stored without a point and the failure is reported at `warning` — so a reader falls back instead of treating null as an error. `scripts/backfill-region-points.ts` fills the rows that predate the hook, and retries any that failed.
+
 ## A global read is a client read (#710)
 
 `GET /api/globals/<slug>` now carries everything a collection read does: the four `beforeOperation` gates, edge-cache headers, and purge-on-write. Before #710 the usage plugin mapped `config.collections` only, so a global read was unmetered, outside origin enforcement, and exempt from the `select` gate — while every atlas widget boot on every host page and every WeMeditateWeb request reads its config and its translations from one.

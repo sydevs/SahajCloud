@@ -87,6 +87,17 @@ const canonicalVerificationSchema: JSONSchema4 = {
         mount: { type: 'string' },
         widgetVersion: { type: 'number' },
         at: { type: 'string' },
+        // The element's box while the widget reported it too small to browse in
+        // (#1264). Written only then, so its presence is the verdict. Optional
+        // for the reason `routingProbe` below is: this object is closed and
+        // validated on every save, so a required key here would strand every
+        // row verified before it.
+        tooSmall: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['width', 'height'],
+          properties: { width: { type: 'number' }, height: { type: 'number' } },
+        },
       },
     },
     failureCount: { type: 'number', minimum: 0 },

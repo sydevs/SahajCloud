@@ -23124,12 +23124,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "common_settings": {
-          "name": "common_settings",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "common_format": {
           "name": "common_format",
           "type": "jsonb",
@@ -23190,12 +23184,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "search_sort": {
-          "name": "search_sort",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "search_country_site": {
           "name": "search_country_site",
           "type": "jsonb",
@@ -23204,12 +23192,6 @@
         },
         "filters_chrome": {
           "name": "filters_chrome",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "filters_where": {
-          "name": "filters_where",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23340,6 +23322,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "submit_details": {
+          "name": "submit_details",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "submit_contact": {
           "name": "submit_contact",
           "type": "jsonb",
@@ -23352,8 +23340,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "submit_more": {
-          "name": "submit_more",
+        "submit_summary": {
+          "name": "submit_summary",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23364,14 +23352,38 @@
           "primaryKey": false,
           "notNull": false
         },
-        "submit_done": {
-          "name": "submit_done",
+        "submit_fix": {
+          "name": "submit_fix",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submit_note": {
+          "name": "submit_note",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submit_changes": {
+          "name": "submit_changes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submit_misplaced": {
+          "name": "submit_misplaced",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
         "submit_errors": {
           "name": "submit_errors",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submit_done": {
+          "name": "submit_done",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23646,12 +23658,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "version_common_settings": {
-          "name": "version_common_settings",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "version_common_format": {
           "name": "version_common_format",
           "type": "jsonb",
@@ -23712,12 +23718,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "version_search_sort": {
-          "name": "version_search_sort",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "version_search_country_site": {
           "name": "version_search_country_site",
           "type": "jsonb",
@@ -23726,12 +23726,6 @@
         },
         "version_filters_chrome": {
           "name": "version_filters_chrome",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version_filters_where": {
-          "name": "version_filters_where",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23862,6 +23856,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "version_submit_details": {
+          "name": "version_submit_details",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version_submit_contact": {
           "name": "version_submit_contact",
           "type": "jsonb",
@@ -23874,8 +23874,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "version_submit_more": {
-          "name": "version_submit_more",
+        "version_submit_summary": {
+          "name": "version_submit_summary",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23886,14 +23886,38 @@
           "primaryKey": false,
           "notNull": false
         },
-        "version_submit_done": {
-          "name": "version_submit_done",
+        "version_submit_fix": {
+          "name": "version_submit_fix",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_submit_note": {
+          "name": "version_submit_note",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_submit_changes": {
+          "name": "version_submit_changes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_submit_misplaced": {
+          "name": "version_submit_misplaced",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
         "version_submit_errors": {
           "name": "version_submit_errors",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_submit_done": {
+          "name": "version_submit_done",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -29842,6 +29866,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "3239847c-2814-4926-9025-4e092ea13c93",
+  "id": "0ac5a1c2-b899-4621-943e-499ef08aac53",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

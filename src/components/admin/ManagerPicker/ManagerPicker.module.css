@@ -1,0 +1,36 @@
+/* The hint at the foot of the menu reads as a note, not an option to pick. */
+.picker :global(.rs__option--is-disabled) {
+  color: var(--theme-elevation-500);
+  background-color: transparent;
+  cursor: default;
+}
+
+.panel {
+  margin-top: calc(var(--base) / 2);
+}
+
+/* SummaryCard's border, radius and padding, so a form in a field reads as one box. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--base) * 0.75);
+  margin-bottom: var(--base);
+  padding: calc(var(--base) * 0.75) var(--base);
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-m);
+}
+
+.title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  margin: calc(var(--base) * 0.25) 0 0;
+  color: var(--theme-elevation-500);
+}
+
+.actions {
+  display: flex;
+  gap: calc(var(--base) / 2);
+}

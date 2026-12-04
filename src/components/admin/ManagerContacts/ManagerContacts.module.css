@@ -11,3 +11,12 @@
 .never {
   color: var(--theme-elevation-500);
 }
+
+/* An unsaved change from the picker colours its whole row. */
+.contacts tr:has([data-change='added']) {
+  background: var(--theme-success-100);
+}
+.contacts tr:has([data-change='removed']) {
+  background: var(--theme-error-100);
+  color: var(--theme-error-750);
+}

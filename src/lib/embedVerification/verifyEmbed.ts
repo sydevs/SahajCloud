@@ -6,7 +6,7 @@ import type { RoutingProbeResult, VerificationResult } from '@/lib/clients/verif
 import { PROBE_SEGMENT_PREFIX, splitMountKey } from '@/lib/clients/verification'
 
 import { renderPage } from './browserRendering'
-import { parseReadinessMarker, READY_ATTR } from './readinessMarker'
+import { parseReadinessMarker, READY_ATTR_SELECTOR, READY_FIT_SELECTOR } from './readinessMarker'
 
 /**
  * Verify that the embed an operator nominated is really on the page and working.
@@ -62,6 +62,8 @@ export function resultFromRender(mountKey: string, render: RenderResult): Verifi
       // `embedMetadata`.
       widgetVersion: marker.v,
       at: new Date().toISOString(),
+      // Only a box the widget refused, so the key's presence is the whole verdict (`Clients.ts`).
+      ...(marker.tooSmall && { tooSmall: marker.tooSmall }),
     },
   }
 }
@@ -90,7 +92,7 @@ export async function verifyEmbed(
   if (!splitMountKey(mountKey) || !isFetchableMount(mountKey)) {
     return { status: 'failed', reason: 'http', detail: `Unparseable mount: ${mountKey}` }
   }
-  const render = await renderPage(mountKey, `[${READY_ATTR}]`, deps)
+  const render = await renderPage(mountKey, READY_FIT_SELECTOR, deps)
   return resultFromRender(mountKey, render)
 }
 
@@ -172,7 +174,7 @@ export async function probeRouting(
     return { status: 'negative', detail: `Mount cannot carry path routing: ${mountKey}` }
   }
 
-  const render = deps.render ?? ((url: string) => renderPage(url, `[${READY_ATTR}]`, deps))
+  const render = deps.render ?? ((url: string) => renderPage(url, READY_ATTR_SELECTOR, deps))
 
   const [probeRender, controlRender] = await Promise.all([render(urls.probe), render(urls.control)])
 

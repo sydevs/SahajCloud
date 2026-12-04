@@ -3,10 +3,14 @@
 import styles from './ManagerContacts.module.css'
 import { type StackedColumn, StackedTable } from '../helpers/stackedTable'
 
+/** An unsaved change the manager picker made, shown until the Save. */
+type ManagerContactChange = 'added' | 'removed'
+
 export type ManagerContactTableRow = {
   id: number
   name: string
-  email: string
+  /** `null` for an unsaved addition the reader never typed the address of. */
+  email: string | null
   /** The place they look after. The column shows only where a row names one. */
   region?: string
   /**
@@ -14,6 +18,7 @@ export type ManagerContactTableRow = {
    * omits the key, and the column goes with it.
    */
   lastSignIn?: { text: string; stale: boolean } | null
+  change?: ManagerContactChange
 }
 
 /**
@@ -26,7 +31,22 @@ export type ManagerContactTableRow = {
  */
 export function ManagerContactsTable({ rows }: { rows: ManagerContactTableRow[] }) {
   const columns: StackedColumn[] = [
-    { accessor: 'name', cells: rows.map((row) => row.name), heading: 'Name' },
+    {
+      accessor: 'name',
+      // `data-change` is what the stylesheet colours the whole row by; the
+      // hidden words say it to a screen reader.
+      cells: rows.map((row) =>
+        row.change ? (
+          <span key={row.id} data-change={row.change}>
+            {row.name}
+            <span className="sr-only"> (will be {row.change})</span>
+          </span>
+        ) : (
+          row.name
+        ),
+      ),
+      heading: 'Name',
+    },
   ]
 
   if (rows.some((row) => row.region !== undefined)) {
@@ -39,31 +59,22 @@ export function ManagerContactsTable({ rows }: { rows: ManagerContactTableRow[] 
 
   columns.push({
     accessor: 'email',
-    cells: rows.map((row) => (
-      <a key={row.id} href={`mailto:${row.email}`}>
-        {row.email}
-      </a>
-    )),
+    cells: rows.map((row) =>
+      row.email ? (
+        <a key={row.id} href={`mailto:${row.email}`}>
+          {row.email}
+        </a>
+      ) : (
+        muted(row.id, '—')
+      ),
+    ),
     heading: 'Email',
   })
 
   if (rows.some((row) => row.lastSignIn !== undefined)) {
     columns.push({
       accessor: 'lastSignIn',
-      cells: rows.map((row) =>
-        row.lastSignIn ? (
-          <span
-            key={row.id}
-            className={row.lastSignIn.stale ? `${styles.signIn} ${styles.stale}` : styles.signIn}
-          >
-            {row.lastSignIn.text}
-          </span>
-        ) : (
-          <span key={row.id} className={styles.never}>
-            Never
-          </span>
-        ),
-      ),
+      cells: rows.map(lastSignInCell),
       heading: 'Last signed in',
     })
   }
@@ -72,5 +83,23 @@ export function ManagerContactsTable({ rows }: { rows: ManagerContactTableRow[] 
     <div className={styles.contacts}>
       <StackedTable appearance="condensed" columns={columns} rows={rows} />
     </div>
+  )
+}
+
+const muted = (key: number, text: string) => (
+  <span key={key} className={styles.never}>
+    {text}
+  </span>
+)
+
+function lastSignInCell(row: ManagerContactTableRow) {
+  // An unsaved addition picked from the list: nothing about them is known yet.
+  if (row.lastSignIn === undefined) return muted(row.id, '—')
+  if (row.lastSignIn === null) return muted(row.id, 'Never')
+  const { stale, text } = row.lastSignIn
+  return (
+    <span key={row.id} className={stale ? `${styles.signIn} ${styles.stale}` : styles.signIn}>
+      {text}
+    </span>
   )
 }
