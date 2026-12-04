@@ -3,7 +3,7 @@ import type { DeliveryContext, DeliveryOutcome } from './types'
 import { submissionRoutingRegionId } from '@/collections/UserSubmissions/lifecycle/mergeProposal'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import { CONTACT_EMAIL } from '@/lib/contact'
-import { notificationFrequency } from '@/lib/notifications/preferences'
+import { NEVER_FREQUENCY, notificationFrequency } from '@/lib/notifications/preferences'
 import { findManagerForRegion } from '@/lib/notifications/recipients'
 import { sendSubmissionReview } from '@/lib/notifications/sendSubmissionReview'
 import { adminDocUrl } from '@/lib/utilities/adminUrl'
@@ -49,6 +49,17 @@ export async function deliverProposal({
   }
 
   const to = recipient?.email ?? CONTACT_EMAIL
+
+  // A manager who chose Never still finds the proposal on their admin home and in
+  // the Open items summary; it is only the per-proposal email they turned off.
+  if (recipient?.pace === NEVER_FREQUENCY) {
+    req.payload.logger.info({
+      msg: 'deliverProposal: manager has new proposals set to Never',
+      submissionId: submission.id,
+      to,
+    })
+    return { ok: true, sentTo: `${to} (not notified: new proposals set to Never)` }
+  }
 
   // ⚠ Only `Immediate` sends from here. Any other pace — a retired one included —
   // means the morning digest carries it: a delay, never a drop.

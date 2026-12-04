@@ -284,6 +284,17 @@ describe('atlas submission routing', () => {
       expect(outcome).toMatchObject({ ok: true, sentTo: `${email} (in their daily digest)` })
       expect(reviewMock).not.toHaveBeenCalled()
     })
+
+    it('sends nothing at Never, and escalates to nobody else', async () => {
+      reviewMock.mockClear()
+      const { email, outcome } = await placeWithManager('Never')
+
+      expect(outcome).toMatchObject({
+        ok: true,
+        sentTo: `${email} (not notified: new proposals set to Never)`,
+      })
+      expect(reviewMock).not.toHaveBeenCalled()
+    })
   })
 
   describe('the registration opt-in list (#1022)', () => {
