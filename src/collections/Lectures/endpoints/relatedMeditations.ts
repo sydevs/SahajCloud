@@ -10,7 +10,7 @@ import {
   type MeditationCardData,
 } from '@/lib/meditations/meditationShape'
 import { scoreMeditationByNodes } from '@/lib/meditations/nodeWeights'
-import { errorResponseDoc } from '@/lib/openapi/operations'
+import { errorResponseDoc, pathIdParam } from '@/lib/openapi/operations'
 import type { Lecture, Meditation, MeditationsSelect, SubtleSystemNode } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -64,13 +64,7 @@ const openapi = {
     '`Cache-Control: public, max-age=600, s-maxage=600`.',
   operationId: 'lectureRelatedMeditations',
   parameters: [
-    {
-      name: 'id',
-      in: 'path',
-      required: true,
-      description: 'ID of the lecture whose context drives the ranking.',
-      schema: { type: 'string' },
-    },
+    pathIdParam('id', 'ID of the lecture whose context drives the ranking.'),
     {
       name: 'limit',
       in: 'query',

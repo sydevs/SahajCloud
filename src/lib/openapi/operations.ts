@@ -50,6 +50,15 @@ export const forAudienceLimitParam = (max: number): Parameter => ({
   schema: { type: 'integer', minimum: 1, maximum: max },
 })
 
+/** A `{id}`-style path parameter. Payload reads a route param as a string, whatever it holds. */
+export const pathIdParam = (name: string, description: string): Parameter => ({
+  name,
+  in: 'path',
+  required: true,
+  description,
+  schema: { type: 'string' },
+})
+
 export const jsonDocsResponse = (itemSchemaRef: string): Response => ({
   description: 'Audience-filtered docs.',
   content: {

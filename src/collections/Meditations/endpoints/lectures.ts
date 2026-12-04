@@ -17,6 +17,7 @@ import {
   audiencesIdsParam,
   forAudienceLimitParam,
   errorResponseDoc,
+  pathIdParam,
 } from '@/lib/openapi/operations'
 import type {
   Lecture,
@@ -99,13 +100,7 @@ const openapi = {
     'This endpoint sets `Cache-Control: public, max-age=600, s-maxage=600`.',
   operationId: 'meditationLectures',
   parameters: [
-    {
-      name: 'id',
-      in: 'path',
-      required: true,
-      description: 'ID of the meditation whose context drives the ranking.',
-      schema: { type: 'string' },
-    },
+    pathIdParam('id', 'ID of the meditation whose context drives the ranking.'),
     audiencesIdsParam,
     forAudienceLimitParam(100),
     {

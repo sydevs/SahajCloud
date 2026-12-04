@@ -2,7 +2,7 @@ import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { emptyPaginatedResponse, requireActiveClient } from '@/lib/endpoints'
-import { paginatedDocsResponse, errorResponseDoc } from '@/lib/openapi/operations'
+import { paginatedDocsResponse, errorResponseDoc, pathIdParam } from '@/lib/openapi/operations'
 import type { Meditation, Song } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -55,13 +55,7 @@ const openapi = {
     'Payload list shape (`docs` plus pagination metadata).',
   operationId: 'meditationSongs',
   parameters: [
-    {
-      name: 'id',
-      in: 'path',
-      required: true,
-      description: 'ID of the meditation whose background-music songs to fetch.',
-      schema: { type: 'string' },
-    },
+    pathIdParam('id', 'ID of the meditation whose background-music songs to fetch.'),
     {
       name: 'select',
       in: 'query',

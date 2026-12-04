@@ -4,7 +4,7 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 import { z } from 'zod'
 
 import { requireCollectionPermission } from '@/lib/endpoints'
-import { errorResponseDoc, paginatedDocsResponse } from '@/lib/openapi/operations'
+import { errorResponseDoc, paginatedDocsResponse, pathIdParam } from '@/lib/openapi/operations'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
 const paramsSchema = z.object({
@@ -18,15 +18,7 @@ const openapi = {
     "Returns frames filtered by the narrator's gender (`imageSet`), sorted " +
     'to show images before videos. Up to 100 frames are returned.',
   operationId: 'framesByNarrator',
-  parameters: [
-    {
-      name: 'narratorId',
-      in: 'path',
-      required: true,
-      description: 'ID of the narrator whose frames to fetch.',
-      schema: { type: 'string' },
-    },
-  ],
+  parameters: [pathIdParam('narratorId', 'ID of the narrator whose frames to fetch.')],
   responses: {
     '200': paginatedDocsResponse(
       '#/components/schemas/MeditationFrame',
