@@ -76,8 +76,8 @@ const openapi = {
     'verified embed page — use them or write your own. A `404` now means the ' +
     'string is **not a route we will read** (carrying a query or fragment, or ' +
     'too many segments) or names a region or class that does not exist; a ' +
-    'route past the 512-character ceiling is a `400`, refused by the query ' +
-    'schema. Sets `Cache-Control: public, max-age=300, s-maxage=300`.',
+    `route past the ${MAX_ATLAS_ROUTE_LENGTH}-character ceiling is a \`400\`, refused by the ` +
+    'query schema. Sets `Cache-Control: public, max-age=300, s-maxage=300`.',
   operationId: 'atlasSeo',
   parameters: [
     {
@@ -88,7 +88,7 @@ const openapi = {
         'The atlas route to describe, e.g. `/gb/london` or `/gb/london/1204` — ' +
         'the value of your page’s `?atlas=` parameter. Must not carry a query ' +
         'string or fragment of its own.',
-      schema: { type: 'string', minLength: 1, maxLength: 512 },
+      schema: { type: 'string', minLength: 1, maxLength: MAX_ATLAS_ROUTE_LENGTH },
     },
     {
       name: 'locale',
