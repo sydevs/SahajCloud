@@ -47,7 +47,7 @@ export function prepareUpload(filename: string, data: Buffer): PreparedUpload {
       relax_quotes: true,
       record_delimiter: ['\r\n', '\n', '\r'],
       skip_empty_lines: false,
-    }) as string[][]
+    })
   } catch (error) {
     return { ok: false, error: parseErrorMessage(error) }
   }
@@ -123,7 +123,7 @@ function isUtf16(data: Buffer): boolean {
 
 function parseErrorMessage(error: unknown): string {
   if (!(error instanceof CsvError)) return 'The file could not be read as CSV.'
-  const lines = (error as CsvError & { lines?: number }).lines
+  const lines = error.lines
   const where = typeof lines === 'number' ? `Line ${lines}` : 'A line'
   if (error.code === 'CSV_QUOTE_NOT_CLOSED') {
     return `${where} opens a double quote (") that never closes, so the rest of the file reads as one value. Close the quote or remove it.`
