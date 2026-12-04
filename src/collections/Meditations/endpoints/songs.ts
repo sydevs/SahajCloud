@@ -2,6 +2,7 @@ import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { emptyPaginatedResponse, requireActiveClient } from '@/lib/endpoints'
+import { selectParameter } from '@/lib/openapi/clientReadParametersDocs'
 import { docsResponse, errorResponseDoc, pathIdParam } from '@/lib/openapi/operations'
 import type { Meditation, Song } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
@@ -57,15 +58,13 @@ const openapi = {
   parameters: [
     pathIdParam('id', 'ID of the meditation whose background-music songs to fetch.'),
     {
-      name: 'select',
-      in: 'query',
+      ...selectParameter,
       required: false,
       description:
         'Optional Payload REST bracket-notation select to narrow the ' +
         'returned fields within the `{ id, title, url, tags }` allowlist, ' +
         'e.g. `?select[title]=true`. Out-of-allowlist keys are ignored; ' +
         '`id` is always returned; omitting `select` returns all four fields.',
-      schema: { type: 'string' },
     },
   ],
   responses: {
