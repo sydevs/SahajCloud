@@ -100,7 +100,6 @@ export const wixRouteResponse = z.object({
           z.object({
             rel: z.string().describe('`canonical`.'),
             href: z.string(),
-            hreflang: z.string().optional().describe('Unused — no `alternate` row is sent.'),
           }),
         )
         .describe(
