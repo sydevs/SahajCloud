@@ -88,6 +88,7 @@ async function startRun(req: PayloadRequest, batch: Import) {
     } as unknown as ImportRun['uploader'],
     locale: batch.uploadLocale ?? undefined,
     defaultLanguages: (batch.defaultLanguages ?? []) as string[],
+    trustCoordinates: batch.trustCoordinates === true,
     created: [],
     skipped: [],
     cities: await cityIndex(req, target.id),
