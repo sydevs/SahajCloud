@@ -11,6 +11,7 @@
 import type { OpenItemFilter, OpenItemPill } from './filters'
 
 import { MIN_EMBED_HEIGHT_PX, MIN_EMBED_WIDTH_PX } from '@/lib/clients/site'
+import type { VerifiedEmbed } from '@/lib/clients/verification'
 import {
   isPublishedStage,
   LADDER_STEPS,
@@ -130,7 +131,7 @@ export type OpenItemRow =
           /** The page the map belongs on, while the nightly check cannot find it there. */
           missingOn: null | string
           /** The element's box, where the last check found it too small to browse in. */
-          tooSmall: null | { width: number; height: number }
+          tooSmall: null | NonNullable<VerifiedEmbed['tooSmall']>
           /**
            * Whether a search check the site can pass is failing.
            *
@@ -166,6 +167,9 @@ export interface OpenItem {
 
 /** How many changed fields a line names before it counts the rest. */
 const FIELDS_NAMED = 3
+
+/** The box the atlas needs, as both sentences about a too-small embed quote it. */
+const FLOOR = `${MIN_EMBED_WIDTH_PX}×${MIN_EMBED_HEIGHT_PX}`
 
 /** "Address, Schedule, Title +2 more" — a proposal's top-level fields, kept to one short line. */
 function fieldList(fields: string[]): string {
@@ -227,9 +231,10 @@ const STATUS_TABLE = {
     filter: null,
     counts: true,
   },
-  // In no filter, like the two service statuses above. Below `map-not-found`:
-  // visitors reach the page and the links still work, so what they cannot do is
-  // browse the map they were sent to.
+  // In no filter, like `map-not-found` above, and below it: visitors reach the
+  // page and the links still work, so what they cannot do is browse the map
+  // they were sent to. ⚠ Tied with `search-problem`, so on a row carrying both
+  // it is `serviceStatuses`' push order that decides the lead pill.
   'embed-too-small': {
     label: 'Map too small',
     pill: 'warning',
@@ -456,35 +461,38 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
         }
     return [status('map-not-found', { lines, action, prompt })]
   }
-  // Both can stand at once, and the box comes first — the order the Install tab
-  // lists them in (`INSTALL_PROBLEMS`), so the pills and that tab's rows agree.
-  return [
-    ...(row.tooSmall
-      ? [
-          status('embed-too-small', {
-            lines: [
-              `${row.tooSmall.width}×${row.tooSmall.height} pixels — needs at least ${MIN_EMBED_WIDTH_PX}×${MIN_EMBED_HEIGHT_PX}`,
-              ...lines,
-            ],
-            action,
-            prompt: {
-              before: `Your atlas is ${row.tooSmall.width}×${row.tooSmall.height} pixels on your page, too small for the map. `,
-              link,
-              after: ` and give it at least ${MIN_EMBED_WIDTH_PX}×${MIN_EMBED_HEIGHT_PX} pixels.`,
-            },
-          }),
-        ]
-      : []),
-    ...(row.searchProblem
-      ? [
-          status('search-problem', {
-            lines,
-            action,
-            prompt: { before: 'Google is unable to read your map embed. ', link, after: '' },
-          }),
-        ]
-      : []),
-  ]
+  // Both can stand at once. The box is pushed first because the two share a
+  // rank, so this order is what picks the lead pill — matching the order the
+  // Install tab reads them in (`INSTALL_PROBLEMS`). Nothing enforces that
+  // agreement across the two files; reordering either is a decision.
+  const statuses: OpenItemStatus[] = []
+  if (row.tooSmall) {
+    const box = `${row.tooSmall.width}×${row.tooSmall.height}`
+    statuses.push(
+      status('embed-too-small', {
+        lines: [`${box} pixels — needs at least ${FLOOR}`, ...lines],
+        action,
+        prompt: {
+          before: `Your atlas is ${box} pixels on your page, too small for the map. `,
+          link,
+          after: ` and give it at least ${FLOOR} pixels.`,
+        },
+      }),
+    )
+  }
+  if (row.searchProblem) {
+    statuses.push(
+      status('search-problem', {
+        lines,
+        action,
+        prompt: { before: 'Google is unable to read your map embed. ', link, after: '' },
+      }),
+    )
+  }
+  // ⚠ Total, like `eventStatuses`: the loader emits no such row today, and a
+  // caller reading `placing` would throw rather than show nothing.
+  if (statuses.length === 0) statuses.push(status('up-to-date', { lines, action: null }))
+  return statuses
 }
 
 /** The document a row is, which its title links to. */

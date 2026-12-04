@@ -588,7 +588,6 @@ describe('Atlas overview', () => {
   describe('a service whose embed is too small to browse in (#1322)', () => {
     let managerId: number
     let narrow: number
-    let roomy: number
 
     const host = (name: string) => `${name}.example.invalid`
 
@@ -625,6 +624,13 @@ describe('Atlas overview', () => {
               },
               failureCount: extra.failureCount ?? 0,
               attempts: [{ at: '2026-11-04T07:00:00.000Z', status: 'verified' }],
+              // ⚠ Months older than the render above, which is the state a
+              // skipped SEO run leaves: `nextSeoCheckState` is not called, so
+              // the previous snapshot and its `at` are carried forward.
+              seo: {
+                at: '2026-09-01T07:00:00.000Z',
+                results: [{ route: '/', check: 'title', status: 'pass' }],
+              },
             },
           },
         } as never,
@@ -651,16 +657,21 @@ describe('Atlas overview', () => {
       })
       managerId = listed.id
       narrow = await makeService('narrow', 'Narrow Sidebar Service')
-      roomy = await makeService('roomy', 'Roomy Service')
+      const roomy = await makeService('roomy', 'Roomy Service')
       await verify(narrow, 'narrow', { tooSmall: { height: 640, width: 220 } })
       await verify(roomy, 'roomy')
     })
 
-    it('lists it for its own managers, with the box and the floors beside it', async () => {
+    // ⚠ The exact list is what `roomy` is for: a verified snapshot with no
+    // `tooSmall` key must produce no row at all. The wording the box reads as
+    // is `open-item-status.spec.ts`', which drives the pure fold directly.
+    it('lists it for its own managers, and no service whose embed fits', async () => {
       const items = await serviceItems()
       expect(titles(items.map((item) => item.row))).toEqual(['Narrow Sidebar Service'])
+      expect(items[0]!.row).toMatchObject({ id: narrow, tooSmall: { height: 640, width: 220 } })
       expect(items[0]!.statuses.map((s) => s.key)).toEqual(['embed-too-small'])
-      expect(items[0]!.placing.lines[0]).toBe('220×640 pixels — needs at least 280×360')
+      // The render that measured the box, not the stale SEO snapshot beside it.
+      expect(items[0]!.row).toMatchObject({ checkedAt: '2026-11-04T07:00:00.000Z' })
     })
 
     it('lists it on the admin home too, where the next step is the Install tab', async () => {
@@ -670,16 +681,12 @@ describe('Atlas overview', () => {
       expect(row?.action?.href).toBe(`/admin/collections/clients/${narrow}/install`)
     })
 
-    it('says nothing about a service whose embed fits', async () => {
-      expect((await serviceItems()).some((item) => item.row.id === roomy)).toBe(false)
-    })
-
-    it('reports a service past its failure budget as a missing map, box and all', async () => {
-      await verify(narrow, 'narrow', { failureCount: 3, tooSmall: { height: 640, width: 220 } })
+    it('reports a service that has missed a check as a missing map, box and all', async () => {
+      // One miss, not the three that release the region: a snapshot the check
+      // could not confirm tonight is already describing a page nobody reached.
+      await verify(narrow, 'narrow', { failureCount: 1, tooSmall: { height: 640, width: 220 } })
       const item = (await serviceItems())[0]!
       expect(item.statuses.map((s) => s.key)).toEqual(['map-not-found'])
-      // The snapshot still holds the box; the row must not, or a later reader
-      // of `tooSmall` would warn about an embed nobody can reach.
       expect(item.row).toMatchObject({ kind: 'service', notInstalled: null, tooSmall: null })
     })
   })

@@ -399,6 +399,14 @@ describe('openItem', () => {
       expect(openItem(service(), NOW).statuses.map((s) => s.key)).toEqual(['search-problem'])
     })
 
+    // The loader emits no such row. `placing` is read unguarded, so the fold
+    // owes an answer rather than an empty list.
+    it('answers up to date for a row carrying no problem at all', () => {
+      const item = openItem(service({ searchProblem: false }), NOW)
+      expect(item.placing.key).toBe('up-to-date')
+      expect(item.counts).toBe(false)
+    })
+
     it('reports only the missing map once the misses released the region', () => {
       const item = openItem(
         service({ missingOn: PAGE, releasedAt: '2026-11-03T03:00:00.000Z', tooSmall: BOX }),
