@@ -537,10 +537,14 @@ export const CUSTOM_ENDPOINT_PATHS: Record<string, OpenAPIPathItem> = {
         'Sahaj Atlas configuration global, so it can change without a deploy — ' +
         'read it from the response rather than hardcoding a list. `canonical` ' +
         'is the document’s own `webUrl`, read rather than recomputed, so it is ' +
-        'byte-identical to every other surface — and it is **locale-free**, as is ' +
-        'the `x-default` alternate, because nothing in the atlas is translated per ' +
-        'locale (locales differ only in the widget’s own UI language, which the ' +
-        '`alternates` carry as `?locale=`). `jsonLd` is **already serialized and ' +
+        'byte-identical to every other surface. **Each language the atlas offers ' +
+        'is its own page, and its own canonical**: the bare `webUrl` serves the ' +
+        'owning service’s own language, and every other language lives at ' +
+        '`?locale=<code>`, which is what the `alternates` carry. Pass ' +
+        '`localeQuery=true` when the page you are rendering is one of those ' +
+        '`?locale=` URLs and `canonical`, `og:url` and the JSON-LD `url` will ' +
+        'name it; without the flag they name the bare page, as they always have. ' +
+        '`x-default` is the bare canonical either way. `jsonLd` is **already serialized and ' +
         'escaped** for a `<script type="application/ld+json">` — emit it verbatim, ' +
         'do not re-serialize it and do not HTML-escape it again. **No HTML crosses ' +
         'this wire**: a description arrives as `content.paragraphs`, plain text, ' +
@@ -580,10 +584,23 @@ export const CUSTOM_ENDPOINT_PATHS: Record<string, OpenAPIPathItem> = {
           in: 'query',
           required: false,
           description:
-            'Locale to render for. Defaults to `en`. Affects `og:locale` and the ' +
-            'echoed `locale`; it does **not** change `canonical`, which is ' +
-            'locale-free by design.',
+            'Locale to render for. Defaults to `en`. Affects `og:locale`, the echoed ' +
+            '`locale`, the root’s own copy — and, with `localeQuery`, the `canonical` ' +
+            'this answer publishes.',
           schema: { type: 'string', enum: LOCALES.map((l) => l.code) },
+        },
+        {
+          name: 'localeQuery',
+          in: 'query',
+          required: false,
+          description:
+            'Set `true` when the page you are rendering is `<canonical>?locale=<locale>` ' +
+            'rather than the bare canonical, and `canonical`, `og:url` and the JSON-LD ' +
+            '`url` name that URL instead. We cannot work this out from `locale` alone: a ' +
+            'site asks in its own language for its bare page too, and a host that ' +
+            'localizes by path renders other languages at URLs we never see. Omit it on ' +
+            'the bare page. An unparseable value is a `400`.',
+          schema: { type: 'boolean' },
         },
       ],
       responses: {
@@ -595,7 +612,10 @@ export const CUSTOM_ENDPOINT_PATHS: Record<string, OpenAPIPathItem> = {
             },
           },
         },
-        '400': errorResponse('`route` is missing/too long, or `locale` is not a known locale.'),
+        '400': errorResponse(
+          '`route` is missing or too long, `locale` is not a known locale, or ' +
+            '`localeQuery` is not a boolean.',
+        ),
         '403': errorResponse(ROOT_ENDPOINT_FORBIDDEN),
         '404': errorResponse(
           'Either the route names a region or class that does not exist — an unknown ' +

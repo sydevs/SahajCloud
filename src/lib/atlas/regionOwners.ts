@@ -45,6 +45,12 @@ export interface CanonicalOwner {
   /** The page the widget is mounted on. May carry a query string. */
   mount: string
   routing: RoutingMode
+  /**
+   * The service's own language, a bare ISO 639-1 subtag (`Clients.language`,
+   * #957) — the language the canonical URL's page is in, which decides which
+   * hreflang row the atlas publishes bare (`src/endpoints/atlas/seo/`).
+   */
+  language: string | null
 }
 
 /** The `clients` row shape these resolvers read. */
@@ -54,6 +60,7 @@ export interface ClientRow {
   enabled?: boolean | null
   /** The address the service is at now, which the verified page must still be. */
   site?: { domain?: string | null; page?: string | null } | null
+  language?: string | null
   canonical?: {
     owned?: boolean | null
     verification?: {
@@ -121,7 +128,7 @@ export async function loadRegionClaims<Owner>(
     // stable across requests, instead of depending on row order.
     sort: 'id',
     where: { and: [...eligible, { region: { exists: true } }] },
-    select: { region: true, canonical: true, enabled: true, site: true },
+    select: { region: true, canonical: true, enabled: true, site: true, language: true },
   })
 
   const owners = new Map<number, Owner>()
@@ -179,6 +186,7 @@ function canonicalOwnerFrom(row: ClientRow): CanonicalOwner | undefined {
     // actually does. The resolver reads the row with its own `select`, which
     // does not run the `canonical.routing` hook, so the default is applied here.
     routing: row.canonical?.verification?.routingProbe?.verdict ?? 'query',
+    language: row.language ?? null,
   }
 }
 
@@ -260,7 +268,7 @@ export async function canonicalOwnerForClient(
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { canonical: true, site: true },
+    select: { canonical: true, site: true, language: true },
     req,
   })
 
@@ -376,20 +384,39 @@ export function canonicalTargetFor(owner: CanonicalOwner | undefined): Canonical
  * This returns `null` when the owner's record cannot make a valid URL,
  * which reads the field as `null`, rather than emitting a broken one.
  *
- * **The fallback read is deliberately after the early return.** An owned
- * region resolves on exactly the two queries it did before #652. Only a
- * region nothing claims pays for the `sy-atlas-config` lookup, and then
- * only once per request.
+ * **The fallback read is deliberately lazy**, inside
+ * {@link canonicalOwnerForRegion}. An owned region resolves on exactly the two
+ * queries it did before #652. Only a region nothing claims pays for the
+ * `sy-atlas-config` lookup, and then only once per request.
  */
 export async function getCanonicalUrlBase(
   req: PayloadRequest,
   regionId: number | null,
 ): Promise<string | null> {
-  const owner = regionId == null ? undefined : (await getRegionOwners(req)).get(regionId)
-  const owned = owner ? canonicalTargetForHost(owner, owner.routing) : null
-  if (owned) return canonicalUrlBase(owned)
+  return canonicalUrlBase(canonicalTargetFor(await canonicalOwnerForRegion(req, regionId)))
+}
 
-  return canonicalUrlBase(canonicalTargetFor(await getCanonicalFallbackOwner(req)))
+/**
+ * The client whose page a region's canonical URL names: its nearest owning
+ * ancestor, else the #652 fallback client, else `undefined` for the We Meditate
+ * surface.
+ *
+ * Exported because a canonical URL is not the only thing that follows from who
+ * owns the page. `GET /api/atlas/seo` also needs the owner's **language**, to
+ * decide which hreflang row points at the bare URL — and deriving that from a
+ * second walk would be free to disagree with the URL it annotates.
+ *
+ * An owner whose host cannot make a URL is skipped here rather than after, so
+ * the fallback answers for it exactly as {@link canonicalTargetFor} would.
+ */
+export async function canonicalOwnerForRegion(
+  req: PayloadRequest,
+  regionId: number | null,
+): Promise<CanonicalOwner | undefined> {
+  const owner = regionId == null ? undefined : (await getRegionOwners(req)).get(regionId)
+  if (owner && canonicalTargetForHost(owner, owner.routing)) return owner
+
+  return getCanonicalFallbackOwner(req)
 }
 
 /**

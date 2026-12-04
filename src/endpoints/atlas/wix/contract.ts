@@ -31,8 +31,8 @@ export const wixRouteQuery = z.object({
     .optional()
     .describe(
       'The page’s language subtag (`fr`), from `request.baseUrl` on a Multilingual site. ' +
-        'Empty means the service’s own language. Any other language gets `robots: noindex` ' +
-        'on sub-routes, since nothing in the atlas is translated; one with no SEO locale is ' +
+        'Empty means the service’s own language. Every language is indexable at its own ' +
+        'path prefix, so no language is answered `noindex`; one with no SEO locale is ' +
         'answered in English rather than refused.',
     ),
 })
@@ -106,7 +106,8 @@ export const wixRouteResponse = z.object({
         .describe(
           'Empty when the page is its own canonical: Wix then writes the self-canonical and ' +
             'Wix Multilingual the `hreflang` cluster, and ours beside them would give the ' +
-            'page two canonicals.',
+            'page two canonicals. No `alternate` carries a `?locale=` URL — a Multilingual ' +
+            'site serves its languages under path prefixes, not that parameter.',
         ),
       // ⚠ Objects, not the pre-escaped string `/api/atlas/seo` hands WordPress,
       // because Wix serializes them itself and escapes `<` and `>` as `\u003C`

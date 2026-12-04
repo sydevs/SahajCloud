@@ -123,16 +123,26 @@ export function wixMetaTags(seo: AtlasSeoDocument, noindex: boolean): WixHead['m
   return tags
 }
 
-/** The `<link>` rows, or none when the caller judged the page self-canonical. */
+/**
+ * The `<link>` rows, or none when the caller judged the page self-canonical.
+ *
+ * ⚠ **A `?locale=` alternate is dropped** (#1343). Wix Multilingual serves each
+ * language under its own path prefix, so those URLs name pages this site does
+ * not answer — and the cluster Wix publishes from its own prefixes is the one
+ * that is true of it. What survives is the row the bare canonical serves.
+ */
 export function wixLinks(seo: AtlasSeoDocument, selfCanonical: boolean): WixHead['links'] {
-  if (selfCanonical || !seo.canonical) return []
+  const canonical = seo.canonical
+  if (selfCanonical || !canonical) return []
   return [
-    { rel: 'canonical', href: seo.canonical },
-    ...seo.alternates.map((alternate) => ({
-      rel: 'alternate',
-      href: alternate.href,
-      hreflang: alternate.hreflang,
-    })),
+    { rel: 'canonical', href: canonical },
+    ...seo.alternates
+      .filter((alternate) => alternate.href === canonical)
+      .map((alternate) => ({
+        rel: 'alternate',
+        href: alternate.href,
+        hreflang: alternate.hreflang,
+      })),
   ]
 }
 

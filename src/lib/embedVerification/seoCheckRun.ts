@@ -86,7 +86,11 @@ async function runSeoChecksForClient(args: {
     resolvers: {
       resolveSeo: async (route) => {
         const target = parseAtlasRoute(route)
-        return target ? resolveAtlasSeo({ req: auditReq, target, locale }) : null
+        // No `localeQuery`: the checks fetch the mount's own bare URLs, which
+        // are the pages the owner's language is served at.
+        return target
+          ? resolveAtlasSeo({ req: auditReq, target, locale, localeQuery: false })
+          : null
       },
       resolveSitemap: async () => (await resolveAtlasSitemap({ req: auditReq, clientId })).urls,
     },

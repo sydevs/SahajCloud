@@ -14,6 +14,10 @@
 /**
  * One `<link rel="alternate">` row. `hreflang` is a widget locale code or the
  * literal `x-default`.
+ *
+ * Each row's `href` is that language's own page, and is its own canonical: the
+ * bare canonical for the language the owning service publishes in, and
+ * `?locale=<code>` for every other.
  */
 export type AtlasSeoAlternate = {
   hreflang: string
@@ -156,13 +160,20 @@ type AtlasSeoBase = {
   /** Meta description — plain text, already length-bounded. `null` if none. */
   description: string | null
   /**
-   * The canonical URL, byte-identical to the document's own `webUrl`, or `null`
-   * when no owner can publish one. **Locale-free by design**: nothing in the
-   * atlas is translated per locale, so every locale shares one canonical and
-   * the alternates below differ only by the widget's UI language.
+   * The canonical URL of the page this answer describes, or `null` when no
+   * owner can publish one.
+   *
+   * It is the document's own `webUrl`, byte-identical — plus the widget's
+   * `?locale=` when the request passed `localeQuery=true` and a language other
+   * than the owning service's own. Each language the atlas offers is its own
+   * page, so each is its own canonical; ask with `localeQuery=true` for the one
+   * you are rendering, and without it for the bare page.
    */
   canonical: string | null
-  /** hreflang rows: the widget's locales plus `x-default`. Empty if no canonical. */
+  /**
+   * hreflang rows: the widget's locales plus `x-default`, which is always the
+   * bare canonical. Empty if no canonical.
+   */
   alternates: AtlasSeoAlternate[]
   openGraph: AtlasSeoOpenGraph
   /**
