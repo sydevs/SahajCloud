@@ -21,9 +21,9 @@ import {
 import type { BrandColors } from '@/lib/branding'
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import type { EmailStrings } from '@/lib/translations/emailStrings'
-import type { EmailBrand } from '@/plugins/email'
-import { responsibilityLabel } from '@/plugins/login/grantSummary'
-import type { Responsibility, ResponsibilityItem } from '@/plugins/login/grantSummary'
+import type { ProjectSlug } from '@/payload-types'
+import type { EmailBrand, EmailIcon } from '@/plugins/email'
+import { emailIconUrl } from '@/plugins/email'
 
 /**
  * Non-breaking space, spelled out rather than typed literally: it is the only
@@ -151,105 +151,68 @@ export function DetailRow({ label, children }: { label: string; children: ReactN
   )
 }
 
+/** One action in an {@link ActionList}. */
+export interface EmailAction {
+  href: string
+  icon: EmailIcon
+  label: ReactNode
+  /** Plain words after the link, e.g. "if something isn't right". */
+  note?: ReactNode
+}
+
 /**
- * One row per kind of document a manager looks after, each item linked to its
- * public page or marked not yet public. The invitation and the Atlas migration
- * email list responsibilities the same way.
+ * What the reader can do, as a list of bold links each led by an icon.
+ *
+ * ⚠ **Links, not buttons, wherever an email offers more than one action** (owner
+ * decision, 2026-12-04): a row of two or three buttons reads as a form to fill
+ * in, and a reader who has not opened the Atlas in years needs to see each
+ * choice in words. An email with one action keeps its `BrandButton`.
+ *
+ * The icon is a hosted PNG, since no email client draws `<svg>`, and it is
+ * decorative: the link's own words name the action, so `alt` is empty.
  */
-export function ResponsibilityRows({
+export function ActionList({
+  actions,
   brand,
-  responsibilities,
+  project,
 }: {
+  actions: EmailAction[]
   brand: EmailBrand
-  responsibilities: Responsibility[]
+  project: ProjectSlug
 }) {
+  if (actions.length === 0) return null
   return (
-    <>
-      {responsibilities.map((responsibility) => (
-        <DetailRow key={responsibility.label} label={responsibilityLabel(responsibility)}>
-          {responsibility.items.map((item, index) => (
-            <Fragment key={index}>
-              {index > 0 ? <br /> : null}
-              {item.url ? (
-                <Link href={item.url} style={{ color: brand.colors.primary }}>
-                  {item.title}
-                </Link>
-              ) : (
-                <>
-                  {item.title}
-                  <span style={notYetPublic}> (Not yet public)</span>
-                </>
-              )}
-              {item.event ? <EventBrief event={item.event} /> : null}
-            </Fragment>
-          ))}
-        </DetailRow>
+    <Section style={actionList}>
+      {actions.map((action, index) => (
+        <Row key={index}>
+          <Column style={actionIconCell}>
+            <Img
+              src={emailIconUrl(action.icon, project)}
+              width="20"
+              height="20"
+              alt=""
+              style={actionIcon}
+            />
+          </Column>
+          <Column style={actionLabelCell}>
+            <Link href={action.href} style={{ ...actionLink, color: brand.colors.dark }}>
+              {action.label}
+            </Link>
+            {action.note ? <span style={actionNote}> {action.note}</span> : null}
+          </Column>
+        </Row>
       ))}
-    </>
+    </Section>
   )
 }
 
-const notYetPublic: CSSProperties = {
-  fontSize: '12px',
-  color: '#6b7280',
-  fontStyle: 'italic',
-}
-
-const brief: CSSProperties = { fontSize: '12px', color: '#4b5563', lineHeight: '18px' }
-
-const flaggedNote: CSSProperties = { ...brief, color: '#b45309' }
-
-/**
- * What a class the manager has just been given looks like today: when and
- * where it meets, what the listing is still missing, and — for one the
- * community had voted down — why it was off the map.
- *
- * ⚠ **Shown under the class, not as a section of its own.** An invitation can
- * name several classes, and a section would have to say which one it was
- * about. The flagged line comes first, because it is the one fact that changes
- * what the manager should do before anything else.
- *
- * ⚠ **Plain lines, not `DetailRow` and `ProgressBar`.** Both are section-level:
- * each draws its own table, and this sits inside a `DetailRow`'s value, under
- * one item of a list. `EventVerificationEmail` is the full-width rendering of
- * the same two shapes.
- */
-function EventBrief({ event }: { event: NonNullable<ResponsibilityItem['event']> }) {
-  const { contact, flagged, location, locationLabel, progress, schedule } = event
-  const stillToDo = progress?.open.map((suggestion) => suggestion.label) ?? []
-  // An empty line is not a blank one: an imported listing can carry no schedule
-  // or no address at all, and printing the label alone reads as a defect.
-  const lines = [
-    schedule,
-    location && `${locationLabel}: ${location}`,
-    contact,
-    progress &&
-      `Listing checklist: ${progress.resolved} of ${progress.total} done${
-        stillToDo.length ? ` — still to do: ${stillToDo.join(', ')}` : ''
-      }`,
-  ].filter((line): line is string => Boolean(line))
-
-  return (
-    <>
-      {flagged ? (
-        <div style={flaggedNote}>
-          Attendees reported they could not find this class, so it was taken off the map. Please
-          check the details before anything else.
-        </div>
-      ) : null}
-      {lines.length ? (
-        <div style={brief}>
-          {lines.map((line, index) => (
-            <Fragment key={index}>
-              {index > 0 ? <br /> : null}
-              {line}
-            </Fragment>
-          ))}
-        </div>
-      ) : null}
-    </>
-  )
-}
+const actionList: CSSProperties = { margin: '4px 0 20px' }
+// Fixed width so every label starts on one line, whichever icon leads it.
+const actionIconCell: CSSProperties = { width: '30px', verticalAlign: 'top', padding: '4px 0' }
+const actionIcon: CSSProperties = { display: 'block', marginTop: '2px' }
+const actionLabelCell: CSSProperties = { verticalAlign: 'top', padding: '4px 0' }
+const actionLink: CSSProperties = { fontSize: '16px', fontWeight: 700, textDecoration: 'none' }
+const actionNote: CSSProperties = { fontSize: '14px', color: '#6b7280' }
 
 /** A label-above-value itinerary line. */
 function StackedDetailRow({ label, children }: { label: string; children: ReactNode }) {

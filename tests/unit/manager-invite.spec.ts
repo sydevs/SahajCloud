@@ -1,16 +1,16 @@
 /**
- * The manager invitation: what it may claim, how it is branded, and what it
+ * The responsibility email: what it may claim, how it is branded, and what it
  * mints (#839).
  *
  * Reachable without a Payload bootstrap:
  *
- * - `summarizeGrants` — the roles and managed documents an invitation names,
- *   split by project, narrowed to what was newly assigned when the queue sends
- *   it, and the locale isolation that keeps its roles read from repointing a
+ * - `summarizeGrants` — the roles and managed documents an email names, split
+ *   by project, narrowed to what was newly assigned when the queue sends it,
+ *   and the locale isolation that keeps its roles read from repointing a
  *   caller's request.
- * - `composeInvitations` — the emails: one per project, the button's target,
- *   and the AUDIENCE of the token in it, asserted on the wire rather than the
- *   template.
+ * - `composeResponsibilityEmails` — the emails: one per project, each link's
+ *   target, and the AUDIENCE of the token in it, asserted on the wire rather
+ *   than the template.
  *
  * ⚠ The fake `payload` below emulates `createLocalReq`'s one load-bearing
  * behaviour: it assigns `locale` onto the request object it is handed. Without
@@ -22,9 +22,10 @@ import { decodeJwt } from 'jose'
 import { describe, expect, it } from 'vitest'
 
 import { managersLogin, MANAGER_SIGNIN_PATH } from '@/collections/Managers/login'
-import { getServerUrl } from '@/lib/utilities/serverUrl'
-import { INVITE_VALID_FOR, readInviteToken, readLinkToken, summarizeGrants } from '@/plugins/login'
-import { composeInvitations } from '@/plugins/login/invite'
+import { readResponsibilityTags } from '@/plugins/email'
+import { LINK_VALID_FOR, readLinkToken, summarizeGrants } from '@/plugins/login'
+import { composeResponsibilityEmails } from '@/plugins/login/invite'
+import { readFollowToken } from '@/plugins/login/token'
 
 const SECRET = 'invite-spec-secret'
 
@@ -48,6 +49,8 @@ type Doc = {
   verificationStage?: string
   /** The stored vote tally, which is what says a class was adopted after a denial. */
   systemMeta?: { communityFeedback?: { confirmations: number; denials: number } }
+  /** Any other stored field the case needs. */
+  fields?: Record<string, unknown>
 }
 type Managed = Partial<Record<'events' | 'pages' | 'regions', Doc[]>>
 
@@ -107,6 +110,7 @@ function fakePayload(roles: unknown, managed: Managed = {}) {
           webUrl: doc.url ?? null,
           verificationStage: doc.verificationStage,
           systemMeta: doc.systemMeta,
+          ...doc.fields,
         }))
       return { docs }
     },
@@ -167,14 +171,20 @@ describe('summarizeGrants', () => {
       fullAccess: false,
       grants: [],
       responsibilities: [
-        { label: 'Regions', singular: 'Region', items: [{ title: 'Berlin', url: BERLIN.url }] },
         {
+          collection: 'regions',
+          label: 'Regions',
+          singular: 'Region',
+          items: [{ id: BERLIN.id, title: 'Berlin', url: BERLIN.url }],
+        },
+        {
+          collection: 'events',
           label: 'Events',
           singular: 'Event',
-          // No brief: `describeEvents` is off unless the caller renders one.
+          // No details: `describe` is off unless the caller renders them.
           items: [
-            { title: TUESDAY.title, url: TUESDAY.url },
-            { title: DRAFT.title, url: null },
+            { id: TUESDAY.id, title: TUESDAY.title, url: TUESDAY.url },
+            { id: DRAFT.id, title: DRAFT.title, url: null },
           ],
         },
       ],
@@ -191,31 +201,75 @@ describe('summarizeGrants', () => {
   it('marks a class the community had voted down, from the tally the adoption left', async () => {
     const { payload } = fakePayload({}, { events: [TUESDAY, FLAGGED, DISPUTED], regions: [BERLIN] })
 
-    // ⚠ Only the invitation asks for a brief: the preview sign-in picker
+    // ⚠ Only the email asks for details: the preview sign-in picker
     // summarises up to 25 accounts to print one line each, and would pay for a
-    // listing checklist per class it renders nothing from.
+    // region-manager walk per class it renders nothing from.
     const [atlas] = await summarizeGrants({
       ...managers,
-      describeEvents: true,
+      describe: true,
       payload,
       type: 'manager',
     })
-    const items = atlas!.responsibilities.find((r) => r.label === 'Events')!.items
-
-    // A region has no listing to describe.
-    expect(
-      atlas!.responsibilities.find((r) => r.label === 'Regions')!.items[0]!.event,
-    ).toBeUndefined()
+    const items = atlas!.responsibilities.find((r) => r.collection === 'events')!.items
+    const flagged = (doc: Doc) => {
+      const details = items.find((item) => item.id === doc.id)!.details
+      return details?.kind === 'event' && details.flagged
+    }
 
     // The adoption already moved it to `verified`, so the stage cannot say this
     // and the stored denials are what do.
-    expect(items.find((item) => item.title === FLAGGED.title)!.event!.flagged).toBe(true)
-    expect(items.find((item) => item.title === TUESDAY.title)!.event!.flagged).toBe(false)
+    expect(flagged(FLAGGED)).toBe(true)
+    expect(flagged(TUESDAY)).toBe(false)
 
     // The email's flagged line says the class was taken off the map, so it has
     // to ask what took it off: one denial among twenty never reached the
     // threshold, and the listing stood throughout.
-    expect(items.find((item) => item.title === DISPUTED.title)!.event!.flagged).toBe(false)
+    expect(flagged(DISPUTED)).toBe(false)
+  })
+
+  it('says what a seeker can reach, and only what the listing shows them', async () => {
+    const shown: Doc = {
+      id: 12,
+      title: 'Shown',
+      fields: { allowContact: true, contactName: 'Ana', contactPhone: '+33 1' },
+    }
+    // The fields are filled, but the listing withholds them from seekers.
+    const hidden: Doc = {
+      id: 13,
+      title: 'Hidden',
+      fields: { allowContact: false, contactName: 'Ana', contactPhone: '+33 1' },
+    }
+    // A name alone reaches nobody.
+    const nameOnly: Doc = {
+      id: 14,
+      title: 'Name only',
+      fields: { allowContact: true, contactName: 'Ana' },
+    }
+    const { payload } = fakePayload({}, { events: [shown, hidden, nameOnly] })
+
+    const [atlas] = await summarizeGrants({ ...managers, describe: true, payload, type: 'manager' })
+    const seekers = atlas!.responsibilities[0]!.items.map((item) =>
+      item.details?.kind === 'event' ? item.details.seekers : undefined,
+    )
+
+    expect(seekers).toEqual(['Ana · +33 1', null, null])
+  })
+
+  it('tells a class created with the reader from one handed over', async () => {
+    const { payload } = fakePayload({}, { events: [TUESDAY, DRAFT] })
+
+    const [atlas] = await summarizeGrants({
+      ...managers,
+      describe: true,
+      only: { managed: { events: [TUESDAY.id, DRAFT.id] }, created: { events: [DRAFT.id] } },
+      payload,
+      type: 'manager',
+    })
+    const created = atlas!.responsibilities[0]!.items.map(
+      (item) => item.details?.kind === 'event' && item.details.created,
+    )
+
+    expect(created).toEqual([false, true])
   })
 
   it('splits what it names by project — one invitation each', async () => {
@@ -332,7 +386,7 @@ describe('summarizeGrants', () => {
   })
 })
 
-describe('composeInvitations', () => {
+describe('composeResponsibilityEmails', () => {
   const doc = (overrides: Record<string, unknown> = {}) => ({
     id: 7,
     email: 'jo@example.com',
@@ -343,79 +397,116 @@ describe('composeInvitations', () => {
     ...overrides,
   })
 
-  const compose = (roles: unknown, managed: Managed, overrides?: Record<string, unknown>) =>
-    composeInvitations({
+  const compose = (
+    roles: unknown,
+    managed: Managed,
+    overrides?: Record<string, unknown>,
+    extra: Partial<Parameters<typeof composeResponsibilityEmails>[0]> = {},
+  ) =>
+    composeResponsibilityEmails({
       config: managersLogin,
       doc: doc(overrides),
       payload: fakePayload(roles, managed).payload,
+      ...extra,
     })
 
-  it('invites an unaccepted account through the sign-in page, never Payload’s verify route', async () => {
-    const [invitation] = await compose({}, { regions: [BERLIN] })
-
-    const match = invitation?.html.match(
-      new RegExp(`${getServerUrl()}${MANAGER_SIGNIN_PATH}\\?token=([\\w.%-]+)`),
+  /** Every page link in a body, decoded and verified. */
+  const pageLinks = async (html = '') =>
+    Promise.all(
+      [...html.matchAll(new RegExp(`${MANAGER_SIGNIN_PATH}\\?token=([\\w.%-]+)`, 'g'))].map(
+        async ([, token]) => {
+          const raw = decodeURIComponent(token!)
+          const result = await readLinkToken(raw, SECRET)
+          return { aud: decodeJwt(raw).aud, ...(result.status === 'valid' ? result.claims : {}) }
+        },
+      ),
     )
-    expect(match, 'no invitation link in the body').not.toBeNull()
-    expect(invitation?.html).not.toContain('/admin/managers/verify/')
 
-    const token = decodeURIComponent(match![1]!)
-    expect(decodeJwt(token).aud).toBe('manager-invite')
-    const result = await readInviteToken(token, SECRET)
+  it('signs every admin link in as a reusable page link, never an invitation', async () => {
+    const [mail] = await compose({}, { events: [TUESDAY] })
+    const links = await pageLinks(mail?.html)
+
+    expect(mail?.html).not.toContain('/admin/managers/verify/')
+    expect(links.length).toBeGreaterThan(0)
+    expect(new Set(links.map((link) => link.aud))).toEqual(new Set(['manager-link']))
+    expect(links.map((link) => link.to)).toContain('/admin/collections/events/7')
+    // The footer's settings link opens the tab holding Notification Preferences.
+    expect(links).toContainEqual(
+      expect.objectContaining({ to: '/admin/account', tab: 'Contact', userId: 7 }),
+    )
+  })
+
+  it('sends a public page through the follow route, which records the click', async () => {
+    const [mail] = await compose({}, { events: [TUESDAY] })
+
+    const token = mail?.html.match(/\/api\/managers\/follow\?link=([\w.%-]+)/)?.[1]
+    expect(token, 'no follow link in the body').toBeDefined()
+    const result = await readFollowToken(decodeURIComponent(token!), SECRET)
     expect(result.status === 'valid' && result.claims).toMatchObject({
-      collection: 'managers',
+      url: TUESDAY.url,
       userId: 7,
     })
+    // The public address itself never appears bare, or a click would go unrecorded.
+    expect(mail?.html).not.toContain(`href="${TUESDAY.url}"`)
   })
 
-  it('gives an accepted account a sign-in link to its notification settings', async () => {
-    const [invitation] = await compose({}, { regions: [BERLIN] }, { _verified: true })
+  it('links the same pages whether or not an email has reached the reader before', async () => {
+    const targets = async (verified: boolean) => {
+      const [mail] = await compose({}, { regions: [BERLIN] }, { _verified: verified })
+      return (await pageLinks(mail?.html)).map((link) => link.to)
+    }
 
-    const link = invitation?.html.match(
-      new RegExp(`${MANAGER_SIGNIN_PATH}\\?token=([\\w.%-]+)`),
-    )?.[1]
-    expect(link, 'no settings link in the body').toBeDefined()
-    // A page link, and no invitation: the account has accepted already.
-    expect(decodeJwt(decodeURIComponent(link!)).aud).toBe('manager-link')
-    const result = await readLinkToken(decodeURIComponent(link!), SECRET)
-    // The account page, opened on the tab holding Notification Preferences.
-    expect(result.status === 'valid' && result.claims).toMatchObject({
-      to: '/admin/account',
-      tab: 'Contact',
-      userId: 7,
-    })
+    // Any click confirms the address, so there is no confirmation step to swap in.
+    expect(await targets(false)).toEqual(await targets(true))
   })
 
-  it('titles a queued send "new", and a resend of everything plainly', async () => {
-    const payload = fakePayload({}, { regions: [BERLIN] }).payload
-    const [queued] = await composeInvitations({
-      config: managersLogin,
-      doc: doc(),
-      only: { managed: { regions: [BERLIN.id] } },
-      payload,
-    })
-    const [resent] = await composeInvitations({ config: managersLogin, doc: doc(), payload })
-
-    expect(queued?.html).toContain('Your new responsibility<')
-    expect(resent?.html).toContain('Your responsibility<')
-  })
-
-  it('sends one email per project, each branded and addressed for its own', async () => {
-    const invitations = await compose(
+  it('sends one email per project, each branded and naming only its own part', async () => {
+    const mails = await compose(
       { fr: ['web-translator'] },
       { events: [TUESDAY], pages: [{ id: 3, title: 'About' }] },
       // A current project matching neither half changes nothing.
       { currentProject: 'wemeditate-app' },
     )
 
-    expect(invitations.map((invitation) => invitation.subject)).toEqual([
-      "You've been invited to look after About",
-      `You've been invited to look after ${TUESDAY.title}`,
-    ])
-    expect(invitations[0]?.from).toMatch(/^WeMeditate Web </)
-    expect(invitations[1]?.from).toMatch(/^Sahaj Atlas </)
-    expect(invitations[0]?.html).not.toContain(TUESDAY.title)
-    expect(invitations[1]?.html).not.toContain('Web Translator')
+    expect(mails).toHaveLength(2)
+    expect(mails[0]?.from).toMatch(/^WeMeditate Web </)
+    expect(mails[1]?.from).toMatch(/^Sahaj Atlas </)
+    expect(mails[0]?.subject).toContain('About')
+    expect(mails[0]?.html).toContain('French')
+    expect(mails[0]?.html).not.toContain(TUESDAY.title)
+    expect(mails[1]?.html).not.toContain('French')
+  })
+
+  it('sends as the assigner, with replies to them, and never back to the reader', async () => {
+    const anna = { id: 3, name: 'Anna Schmidt', email: 'anna@example.com' }
+    const [byAnna] = await compose({}, { regions: [BERLIN] }, {}, { assigner: anna })
+    const [bySelf] = await compose(
+      {},
+      { regions: [BERLIN] },
+      {},
+      { assigner: { id: 7, name: 'Jo', email: 'jo@example.com' } },
+    )
+
+    expect(byAnna?.from).toMatch(/^Anna Schmidt via Sahaj Atlas </)
+    expect(byAnna?.replyTo).toBe(anna.email)
+    expect(bySelf?.replyTo).toBeUndefined()
+  })
+
+  it('tags each email with its reader, its assigner and what it named, for a bounce', async () => {
+    const [mail] = await compose(
+      {},
+      { regions: [BERLIN], events: [TUESDAY] },
+      {},
+      { assigner: { id: 3, name: 'Anna' } },
+    )
+    const tags = Object.fromEntries(mail!.tags.map((tag) => [tag.name, tag.value]))
+
+    expect(readResponsibilityTags(tags)).toEqual({
+      assigner: 3,
+      documents: { events: [TUESDAY.id], regions: [BERLIN.id] },
+      manager: 7,
+      project: 'sahaj-atlas',
+    })
   })
 
   it('composes nothing when there is nothing to name', async () => {
@@ -423,8 +514,8 @@ describe('composeInvitations', () => {
   })
 })
 
-describe('INVITE_VALID_FOR', () => {
+describe('LINK_VALID_FOR', () => {
   it('is derived from the TTL, so the copy cannot outlive the token', () => {
-    expect(INVITE_VALID_FOR).toBe('7 days')
+    expect(LINK_VALID_FOR).toBe('30 days')
   })
 })

@@ -28,8 +28,10 @@ export function generateEmail({
 }
 
 /** @see generateEmail */
-export function generateEmailSubject({ project }: LoginMailArgs): string {
-  return stripNewlines(`Your sign-in link — ${getEmailBrand(project).productName}`)
+export function generateEmailSubject(_args: LoginMailArgs): string {
+  // SahajCloud by name in every project: it is what the link opens, and the
+  // product rides the `From` name.
+  return stripNewlines('Your link to sign in to SahajCloud')
 }
 
 /**
@@ -41,6 +43,8 @@ export function generateEmailSubject({ project }: LoginMailArgs): string {
  * default instead; this project sets a sender per send, because Resend drops a
  * send from an unverified domain (#790).
  */
-export function emailFrom(project: LoginMailArgs['project']): string {
-  return `${headerDisplayName(getEmailBrand(project).productName)} <${MANAGER_EMAIL_FROM}>`
+export function emailFrom(project: LoginMailArgs['project'], via?: string): string {
+  const product = getEmailBrand(project).productName
+  // "Anton Smith via Sahaj Atlas": the person who asked, on our verified sender.
+  return `${headerDisplayName(via ? `${via} via ${product}` : product)} <${MANAGER_EMAIL_FROM}>`
 }

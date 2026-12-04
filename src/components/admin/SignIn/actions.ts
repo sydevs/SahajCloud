@@ -7,6 +7,7 @@ import { getPayload } from 'payload'
 import {
   issueMagicLink,
   magicLinkEmailSchema,
+  renewExpiredLink,
   returnPath,
   sessionCookieParts,
   SIGNIN_VALID_FOR,
@@ -107,4 +108,40 @@ export async function requestSignInLinkAction(
   }
 
   return SENT
+}
+
+/**
+ * Server Action behind "Send me a fresh link", for an expired link the page was
+ * opened with: a sign-in link to the account's stored address, returning to the
+ * page the old one opened (`renewExpiredLink`).
+ *
+ * ⚠ **The same answer whatever happened**, as for a typed address — the token
+ * is request-supplied here too.
+ */
+export async function renewLinkAction(
+  _prev: SignInOutcome | null,
+  formData: FormData,
+): Promise<SignInOutcome> {
+  const token = formData.get('token')
+  const payload = await getPayload({ config: payloadConfig })
+  try {
+    await renewExpiredLink({
+      config: managersLoginHere(),
+      payload,
+      token: typeof token === 'string' ? token : null,
+    })
+  } catch (error) {
+    payload.logger.error({
+      msg: 'managers sign-in page: could not renew an expired link',
+      error: error instanceof Error ? error.message : String(error),
+    })
+    captureFailure({ error, source: 'signIn' })
+  }
+  return RENEWED
+}
+
+const RENEWED: SignInOutcome = {
+  tone: 'success',
+  title: 'Check your email',
+  message: `A fresh link is on its way to the address the old one was sent to. It is valid for ${SIGNIN_VALID_FOR}.`,
 }

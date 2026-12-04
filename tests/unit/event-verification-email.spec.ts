@@ -85,27 +85,19 @@ const EVENT_URL = 'https://cloud.test/event/1042'
 const regionManager = { name: 'Rohan Patil', email: 'rohan.patil@example.com' }
 
 /**
- * The in-row button gap, which `BrandButtonRow` applies to each of its buttons
- * and nothing else applies at all. Counting it counts the row's buttons: they
- * take the same base style and the same primary fill, so the gap is the only
- * mark that tells one apart from the secondary button stacked below.
+ * The action list's icons, in order. Each action leads with its own icon, so
+ * this reads which actions rendered without depending on their labels:
+ * asserting the absence of a URL the render was never given cannot fail, and
+ * asserting a label puts the copy back in two places.
  */
-const IN_ROW_BUTTON = /margin:0 6px/g
-
-/**
- * The outlined secondary button, which only the event link uses. Keyed on the
- * variant's own fill and border rather than its label: asserting the absence of
- * a URL the render was never given cannot fail, and asserting the absence of
- * "View event" puts the copy back in two places.
- */
-const SECONDARY_BUTTON = new RegExp(
-  `border:1px solid ${getEmailBrand('sahaj-atlas').colors.primary}`,
-)
+const actionIcons = (html: string) =>
+  [...html.matchAll(/emails\/icons\/([a-z-]+)-sahaj-atlas\.png/g)].map((match) => match[1])
 
 const baseProps = {
   name: 'Jo Manager',
   eventTitle: 'Morning Meditation',
   verifyUrl: 'https://cloud.test/x?t=1',
+  updateUrl: 'https://cloud.test/x?t=2',
   audience: 'manager' as const,
   details,
   deadline: 'Saturday, 19 July 2026',
@@ -131,10 +123,13 @@ describe('EventVerificationEmail', () => {
     },
   )
 
-  it('says the button opens a one-click verify page, which can also sign them in', async () => {
-    const html = await render({ level: 'due' })
+  it('leads with the contact person’s answer, then the details, the ask and the map', async () => {
+    const html = await render({ level: 'due', regionManager, eventUrl: EVENT_URL })
 
-    expect(html).toContain('verify the event in one click, or sign in to update its details')
+    expect(actionIcons(html)).toEqual(['circle-check', 'square-pen', 'mail', 'map-pin'])
+    expect(html).toContain(baseProps.updateUrl)
+    // The answer is the contact person's own words (owner decision, 2026-12-04).
+    expect(html).toContain('Yes, it’s still running')
   })
 
   it.each(['due', 'escalated', 'urgent', 'expired'] as const)(
@@ -163,19 +158,18 @@ describe('EventVerificationEmail', () => {
   it('links the event when eventUrl is given', async () => {
     const html = await render({ level: 'due', eventUrl: EVENT_URL })
     expect(html).toContain(EVENT_URL)
-    expect(html).toMatch(SECONDARY_BUTTON)
+    expect(actionIcons(html)).toContain('map-pin')
   })
 
   it('omits the event link when eventUrl is null (unpublished)', async () => {
     const html = await render({ level: 'expired', eventUrl: null })
-    expect(html).not.toMatch(SECONDARY_BUTTON)
+    expect(actionIcons(html)).not.toContain('map-pin')
   })
 
-  it('marks the urgent level as the final reminder, expired as unpublished', async () => {
+  it('marks the urgent level as the last reminder, and says how long an expired one waited', async () => {
     const urgent = await render({ level: 'urgent' })
     const expired = await render({ level: 'expired' })
-    expect(urgent.toLowerCase()).toContain('final reminder')
-    expect(expired).toContain('unpublished')
+    expect(urgent.toLowerCase()).toContain('last reminder')
     expect(expired).toContain('3 months') // fairness: how long it went unverified
   })
 
@@ -202,7 +196,7 @@ describe('EventVerificationEmail', () => {
 
     it('says the suggestions are optional, so the email stays a nudge', async () => {
       const html = await render({ level: 'due', listingProgress })
-      expect(html).toContain('don’t affect verification')
+      expect(html).toContain('(optional)')
     })
 
     it('states how far along the listing is', async () => {
@@ -236,7 +230,7 @@ describe('EventVerificationEmail', () => {
         expect(html).toContain(item.label)
       }
       // No open items, so no "here's what to do next" framing…
-      expect(html).not.toContain('don’t affect verification')
+      expect(html).not.toContain('(optional)')
       // …and no separator heading: the note's own line introduces the ticks.
       expect(html).not.toContain('Already done')
     })
@@ -257,12 +251,12 @@ describe('EventVerificationEmail', () => {
     })
 
     it('does not tell a complete listing to improve itself', async () => {
-      // The heading swaps with the state: an "Improve your listing" heading
+      // The heading swaps with the state: a "make it easier to find" heading
       // sitting above a "nothing left to do" note contradicts itself.
       const open = await render({ level: 'due', listingProgress })
       const complete = await render({ level: 'due', listingProgress: completeProgress })
-      expect(open).toMatch(/Improve your listing/i)
-      expect(complete).not.toMatch(/Improve your listing/i)
+      expect(open).toMatch(/easier to find/i)
+      expect(complete).not.toMatch(/easier to find/i)
     })
 
     it.each(['due', 'escalated', 'urgent', 'expired'] as const)(
@@ -314,23 +308,11 @@ describe('EventVerificationEmail', () => {
       eventManager,
     }
 
-    it('drops the note when the button emails the event manager instead', async () => {
+    it('names the region that links them to the class, and asks them to follow up', async () => {
       const html = await render({ ...regionProps, level: 'escalated' })
-      expect(html).not.toContain('The button signs you in')
-      expect(html).not.toContain('in one click')
-    })
-
-    it('frames it as an event in their region and asks them to follow up', async () => {
-      const html = await render({ ...regionProps, level: 'escalated' })
-      expect(html).toContain('event in')
-      expect(html).not.toContain('your event')
-      expect(html.toLowerCase()).toMatch(/reach out|get in touch|contact/)
-    })
-
-    it('names the region that links the manager to the event in the body', async () => {
-      const html = await render({ ...regionProps, level: 'escalated' })
-      expect(html).toContain('event in')
       expect(html).toContain('Maharashtra')
+      expect(html).not.toContain('your class')
+      expect(html.toLowerCase()).toMatch(/get in touch/)
     })
 
     it('includes the event manager name and every contact method', async () => {
@@ -345,6 +327,7 @@ describe('EventVerificationEmail', () => {
       expect(html).toContain('mailto:priya@example.com')
       // Region managers do not verify the event themselves.
       expect(html).not.toContain(baseProps.verifyUrl)
+      expect(actionIcons(html)).not.toContain('circle-check')
     })
 
     it('throws for the unsupported region "due" reminder', async () => {
@@ -356,33 +339,32 @@ describe('EventVerificationEmail', () => {
 
   describe('the region manager a reply reaches', () => {
     it.each(['due', 'escalated', 'urgent', 'expired'] as const)(
-      'offers the %s reminder an ask button beside verify, at the same size',
+      'offers the %s reminder an ask beside the answer',
       async (level) => {
         const html = await render({ level, regionManager })
 
         expect(html).toMatch(`mailto:${regionManager.email}`)
         expect(html).toContain(baseProps.verifyUrl)
-        expect(html.match(IN_ROW_BUTTON) ?? []).toHaveLength(2)
+        expect(actionIcons(html)).toContain('mail')
       },
     )
 
-    it('labels the button, names the manager, and asks in the ask’s own words', async () => {
+    it('names the manager, and asks in the ask’s own words', async () => {
       const html = await render({ level: 'due', regionManager })
 
-      expect(html).toContain('Ask region manager')
       expect(html).toMatch(/Reply to this email to reach/)
       expect(html).toContain(regionManager.name)
       // The ask hands the listing up; the region CTA chases it down. Sending
       // either one's wording would read as written by the wrong person.
       expect(html).toContain(encodeURIComponent('Help with my Sahaja Yoga class'))
-      expect(html).not.toContain(encodeURIComponent('Please verify your Sahaja Yoga class'))
+      expect(html).not.toContain(encodeURIComponent('Is your Sahaja Yoga class still running'))
       // The sender names what needs changing. Asking the region manager to go
       // and find it is the responsibility this ask must not hand over.
       expect(html).toContain(encodeURIComponent('What needs to change'))
     })
 
     it.each(['due', 'escalated', 'urgent', 'expired'] as const)(
-      'leaves the %s reminder one button and no reply line when nobody is above it',
+      'leaves the %s reminder no ask and no reply line when nobody is above it',
       async (level) => {
         // ⚠ Asserted as absences, not as byte-identity against the no-prop
         // render: both sides of that comparison lack the prop, so anything
@@ -390,9 +372,8 @@ describe('EventVerificationEmail', () => {
         // reply line with a 'your region manager' fallback survived it.
         const absent = await render({ level, regionManager: undefined })
 
-        expect(absent.match(IN_ROW_BUTTON) ?? []).toHaveLength(1)
+        expect(actionIcons(absent)).not.toContain('mail')
         expect(absent).not.toMatch(/Reply to this email to reach/)
-        expect(absent).not.toContain('Ask region manager')
       },
     )
 
@@ -405,15 +386,14 @@ describe('EventVerificationEmail', () => {
         regionManager,
       })
 
-      expect(html).not.toContain('Ask region manager')
+      expect(html).not.toContain(`mailto:${regionManager.email}`)
       expect(html).not.toMatch(/Reply to this email to reach/)
-      expect(html.match(IN_ROW_BUTTON) ?? []).toHaveLength(1)
     })
   })
 
   it('warns against forwarding the email', async () => {
     const html = await render({ level: 'due' })
-    expect(html).toContain('forward this email')
+    expect(html).toContain('forward it')
   })
 
   it('renders without a details table when none is supplied', async () => {
@@ -422,6 +402,7 @@ describe('EventVerificationEmail', () => {
         name: 'Sam',
         eventTitle: 'Untitled',
         verifyUrl: 'https://cloud.test/verify',
+        updateUrl: 'https://cloud.test/update',
         level: 'escalated',
         audience: 'manager',
         sinceLastVerified: '3 months',

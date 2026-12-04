@@ -11,6 +11,8 @@ export type ManagerContactRow = {
   id: number
   name: string
   email: string
+  /** Our last email to the address could not be delivered. */
+  bounced: boolean
   /** `10 Nov 2026 - 3 weeks ago`, formatted against the server's "now". */
   lastSignIn: { text: string; stale: boolean } | null
 }
@@ -108,7 +110,7 @@ export async function loadManagerContacts(
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { name: true, email: true, lastLoginAt: true },
+    select: { name: true, email: true, emailBouncedAt: true, lastLoginAt: true },
     req: localeIsolatedReq(req),
   })
   const byId = new Map(docs.map((doc) => [doc.id, doc]))
@@ -121,6 +123,7 @@ export async function loadManagerContacts(
         id: manager.id,
         name: manager.name,
         email: manager.email,
+        bounced: Boolean(manager.emailBouncedAt),
         lastSignIn: lastSignIn(manager.lastLoginAt, now),
       },
     ]

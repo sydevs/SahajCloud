@@ -7,7 +7,7 @@ import { getEmailBrand } from '@/plugins/email'
 
 import {
   AnswerList,
-  BrandButtonRow,
+  ActionList,
   DetailRow,
   EmailLayout,
   SectionHeading,
@@ -61,8 +61,8 @@ interface EventRegistrationEmailProps {
   startDate?: string | null
   /** The registrant's answers to the event's registration questions. */
   answers?: RegistrationAnswer[]
-  /** Absolute link to the event in the admin. */
-  eventAdminUrl: string
+  /** A link that signs the manager in to the event's Registrations view. */
+  signupsUrl: string
   /** The registrant changed a registration they already held, rather than making one. */
   isUpdate?: boolean
   /** Project to brand for. Defaults to `sahaj-atlas` (events are Atlas). */
@@ -74,14 +74,14 @@ interface EventRegistrationEmailProps {
  * updated the registration they already held.
  *
  * Informational, not an alert — no callout or deadline. Reuses the shared
- * EmailLayout shell, DetailRow fact table, and a Reply / View-event button row,
+ * EmailLayout shell, DetailRow fact table, and a Reply / See-all-signups link list,
  * branded for the Sahaj Atlas project (this is an internal manager notice, not
  * registrant mail, so it is not client-branded). The primary action replies to
  * the registrant (pre-filled with a quoted recap); their answers to the event's
  * registration questions are forwarded below.
  *
  * `isUpdate` changes the wording only: a manager acting on an update needs the
- * same facts and the same two buttons, so this is one template, not two.
+ * same facts and the same two links, so this is one template, not two.
  */
 export function EventRegistrationEmail({
   recipientName,
@@ -90,7 +90,7 @@ export function EventRegistrationEmail({
   registrantEmail,
   startDate,
   answers = [],
-  eventAdminUrl,
+  signupsUrl,
   isUpdate = false,
   project = 'sahaj-atlas',
 }: EventRegistrationEmailProps) {
@@ -107,26 +107,32 @@ export function EventRegistrationEmail({
   return (
     <EmailLayout
       brand={brand}
-      heading={isUpdate ? 'Updated event registration' : 'New event registration'}
+      heading={isUpdate ? 'Updated signup' : 'New signup'}
       previewText={
         isUpdate
-          ? `${registrantName} updated their registration for ${eventTitle}`
-          : `${registrantName} registered for ${eventTitle}`
+          ? `${registrantName} updated their signup for ${eventTitle}`
+          : `${registrantName} signed up for ${eventTitle}`
       }
-      footer={<>You’re receiving this because you manage this event on {brand.productName}.</>}
+      footer={
+        <>
+          You’re getting this because you’re the contact person for this class on{' '}
+          {brand.productName}.
+        </>
+      }
     >
       <Text style={styles.paragraph}>
         Hello {recipientName ? <strong>{recipientName}</strong> : 'there'},
       </Text>
       <Text style={styles.paragraph}>
-        {isUpdate ? 'A registration has been updated for ' : 'A new registration has come in for '}
+        <strong>{registrantName}</strong>
+        {isUpdate ? ' has updated their signup for ' : ' has signed up for '}
         <strong>{eventTitle}</strong>.
       </Text>
 
       <Section>
-        <SectionHeading>Event details</SectionHeading>
-        <DetailRow label="Event">{eventTitle}</DetailRow>
-        <DetailRow label="Registrant">{registrantName}</DetailRow>
+        <SectionHeading>Signup</SectionHeading>
+        <DetailRow label="Class">{eventTitle}</DetailRow>
+        <DetailRow label="Name">{registrantName}</DetailRow>
         <DetailRow label="Email">
           <Link
             href={`mailto:${registrantEmail}`}
@@ -135,16 +141,17 @@ export function EventRegistrationEmail({
             {registrantEmail}
           </Link>
         </DetailRow>
-        {startDate ? <DetailRow label="Start date">{startDate}</DetailRow> : null}
+        {startDate ? <DetailRow label="Coming on">{startDate}</DetailRow> : null}
       </Section>
 
-      <AnswerList answers={answers} heading="Registration answers" />
+      <AnswerList answers={answers} heading="Their answers" />
 
-      <BrandButtonRow
+      <ActionList
         brand={brand}
-        buttons={[
-          { href: replyHref, label: 'Reply' },
-          { href: eventAdminUrl, label: 'View event', variant: 'secondary' },
+        project={project}
+        actions={[
+          { href: replyHref, icon: 'reply', label: `Reply to ${registrantName}` },
+          { href: signupsUrl, icon: 'users', label: 'See all signups' },
         ]}
       />
     </EmailLayout>

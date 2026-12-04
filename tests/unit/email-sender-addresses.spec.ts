@@ -43,6 +43,7 @@ const recipient = {
   name: 'Ravi',
   channel: 'email' as const,
   frequency: 'immediate',
+  managerId: 7,
 }
 
 const CASES: {

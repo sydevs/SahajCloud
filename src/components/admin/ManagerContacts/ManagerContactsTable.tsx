@@ -11,6 +11,8 @@ export type ManagerContactTableRow = {
   name: string
   /** `null` for an unsaved addition the reader never typed the address of. */
   email: string | null
+  /** Our last email to the address bounced, so it is probably wrong. */
+  bounced?: boolean
   /** The place they look after. The column shows only where a row names one. */
   region?: string
   /**
@@ -61,9 +63,10 @@ export function ManagerContactsTable({ rows }: { rows: ManagerContactTableRow[] 
     accessor: 'email',
     cells: rows.map((row) =>
       row.email ? (
-        <a key={row.id} href={`mailto:${row.email}`}>
-          {row.email}
-        </a>
+        <span key={row.id}>
+          <a href={`mailto:${row.email}`}>{row.email}</a>
+          {row.bounced ? <span className={styles.bounced}> · Email bounced</span> : null}
+        </span>
       ) : (
         muted(row.id, '—')
       ),

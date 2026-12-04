@@ -79,8 +79,9 @@ const EVENT_ROLES: readonly ManagerRole[] = ['program', 'region', 'admin']
 export const NOTIFICATION_TYPES = [
   {
     key: 'invitation',
-    title: 'Invitations',
-    description: "Sent when you're invited to look after a new role, region, event or page",
+    title: 'New responsibilities',
+    description:
+      "Sent when you're made the contact person for a class, or given a region, website, page or role",
     frequencyOptions: ['Immediate', NEVER_FREQUENCY],
     defaultFrequency: 'Immediate',
     roles: EVERYONE,

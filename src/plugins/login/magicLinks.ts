@@ -3,11 +3,16 @@ import type { CollectionSlug, Payload } from 'payload'
 
 import { z } from 'zod'
 
-import { composeInvitations } from './invite'
 import { signInLinkUrl } from './links'
 import { emailFrom, generateEmail, generateEmailSubject } from './mail'
+import { recordReached } from './reached'
 import { createSession } from './session'
-import { isAdminPath, SIGNIN_TOKEN_TTL_MS } from './token'
+import {
+  type ExpiredLinkClaims,
+  isAdminPath,
+  readAnyLoginToken,
+  SIGNIN_TOKEN_TTL_MS,
+} from './token'
 
 /**
  * Issuing a sign-in link: the work, with no wiring around it. Two callers —
@@ -69,25 +74,11 @@ export function returnPath(payload: Payload, redirect: null | string | undefined
 }
 
 /**
- * Whether this collection has the `_verified` accepted flag — and so an
- * invitation to send, and a flag for a redeemed link to set.
- *
- * ⚠ **Not every auth collection has the column.** Payload adds it only for one
- * configuring `auth.verify` (`getAuthFields.js`), so a collection without it
- * would read `undefined`, look unaccepted forever, and never get a sign-in link
- * — and a redeem that wrote it would write a field that does not exist. Read
- * off the sanitized config rather than configured, because that is Payload's
- * own answer.
- */
-export function hasAcceptedFlag(payload: Payload, slug: string): boolean {
-  return Boolean(payload.collections[slug as CollectionSlug]?.config.auth?.verify)
-}
-
-/**
  * Mint, stamp and send, or do nothing. Never reports which.
  *
- * Which mail it sends depends on `_verified`: an account that has never
- * accepted gets its invitation again, everyone else gets a sign-in link.
+ * Every eligible account gets a sign-in link, whether or not any email has
+ * reached it before: following the link is what confirms the address
+ * (`redeem`), so there is no separate confirmation step to send instead.
  *
  * ⚠ **It tells no caller what happened**, and that silence is the point: a
  * caller that could distinguish "sent" from "unknown address", "ineligible" or
@@ -128,7 +119,6 @@ export async function issueMagicLink({
     // it collapses to `undefined`. Same cast, same reason, as `createSession`.
     joins: false as never,
     overrideAccess: true,
-    // `_verified` decides which of the two links this send is — see below.
     select: { _verified: true, email: true, magicLinkIssuedAt: true, name: true, ...config.select },
   })
 
@@ -146,9 +136,9 @@ export async function issueMagicLink({
   // run, and a minute's wait between them would fail it rather than bound
   // anything — nothing is mailed and no link is minted on this path.
   if (config.previewAutoSignIn) {
-    // The JWT strategy yields no user for an unaccepted account, so minting here
-    // would answer with a token that authenticates nobody, one request later.
-    if (hasAcceptedFlag(payload, slug) && account._verified !== true) return
+    // The JWT strategy yields no user while `_verified` is false, and asking
+    // here is the same proof of the address a delivered link's click is.
+    await recordReached({ account, config, payload })
     return { token: await createSession(payload, slug, account.id) }
   }
 
@@ -163,19 +153,6 @@ export async function issueMagicLink({
   // matches nothing. A failed send therefore costs the account one throttle
   // window, which is the safer way round.
   await stampIssuedAt(payload, slug, account.id, now)
-
-  // ⚠ **An unaccepted account gets the invitation, not a sign-in link**, and
-  // that branch is what rescues a manager nothing ever mailed — an imported row,
-  // or one whose invitation was lost. Everything it holds is named, not just
-  // what is new: nothing announced so far has got it in. None when there is
-  // nothing to name — and then a sign-in link would be refused too. Say
-  // nothing, as ever.
-  if (hasAcceptedFlag(payload, slug) && account._verified !== true) {
-    const invitations = await composeInvitations({ config, doc: account, now, payload })
-    for (const invitation of invitations)
-      await payload.sendEmail({ to: account.email, ...invitation })
-    return
-  }
 
   const args: LoginMailArgs = {
     doc: account,
@@ -199,6 +176,49 @@ export async function issueMagicLink({
     subject: generateEmailSubject(args),
     ...(await generateEmail(args)),
   })
+}
+
+/**
+ * Mail a fresh sign-in link for an expired one — the "Send me a fresh link"
+ * button, so someone opening an email weeks late is one click from getting in
+ * rather than asked to type their address.
+ *
+ * The expired token's claims are authentic (`SignedTokenResult`), so they name
+ * the account, and the fresh link goes to that account's **stored** address
+ * through {@link issueMagicLink} — its throttle, its eligibility check and its
+ * silence included. It returns to the page the old link opened.
+ *
+ * ⚠ **It answers nothing either way**, like `issueMagicLink`. A token that is
+ * not an expired link of this collection sends nothing, and the caller shows
+ * the same "check your email" whatever happened.
+ */
+export async function renewExpiredLink({
+  config,
+  payload,
+  token,
+}: {
+  config: LoginCollectionConfig
+  payload: Payload
+  token: null | string | undefined
+}): Promise<void> {
+  const read = await readAnyLoginToken(token, payload.secret)
+  const claims: ExpiredLinkClaims | undefined = read.status === 'expired' ? read.claims : undefined
+  if (!claims || claims.collection !== config.slug) return
+
+  const account = await payload
+    .findByID({
+      collection: config.slug,
+      id: claims.userId,
+      depth: 0,
+      joins: false as never,
+      overrideAccess: true,
+      select: { email: true },
+    })
+    .catch(() => null)
+  const email = (account as LoginDocument | null)?.email
+  if (!email) return
+
+  await issueMagicLink({ config, email, payload, redirect: claims.to })
 }
 
 /**

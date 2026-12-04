@@ -292,7 +292,8 @@ async function main() {
   const nodemailer = (await import('nodemailer')).default
   const { EventVerificationEmail } = await import('@/emails/EventVerificationEmail')
   const { renderEmail } = await import('@/plugins/email')
-  const { reminderButtonUrl } = await import('@/jobs/ExpireEvents/verifyUrl')
+  const { reminderLinks } = await import('@/jobs/ExpireEvents/verifyUrl')
+  const { subjectFor } = await import('@/lib/notifications/channels/email')
   const { formatLongDate } = await import('@/lib/notifications')
   const { EVENT_QUALITY_CHECK_METADATA } = await import('@/lib/eventQuality')
 
@@ -389,9 +390,12 @@ async function main() {
 
   const previews: { label: string; url: string | false }[] = []
   for (const { level, audience, regionManager: replyTo } of combos) {
-    // The same button ExpireEvents mints, per audience.
-    const verifyUrl = await reminderButtonUrl({
+    // The same links ExpireEvents mints, per audience. Published events link to
+    // the map; expired, unpublished ones do not.
+    const links = await reminderLinks({
       event: { id: sample.eventId, title: sample.eventTitle },
+      eventUrl:
+        level === 'expired' ? null : `https://wemeditate.com/map#/!/events/${sample.eventId}`,
       managerId: sample.managerId,
       now: new Date(),
       role: audience,
@@ -401,10 +405,7 @@ async function main() {
       createElement(EventVerificationEmail, {
         name: audience === 'region' ? 'Rohan Patil' : sample.managerName,
         eventTitle: sample.eventTitle,
-        verifyUrl,
-        // Published events link to the map. Expired, unpublished ones do not.
-        eventUrl:
-          level === 'expired' ? null : `https://wemeditate.com/map#/!/events/${sample.eventId}`,
+        ...links,
         level,
         audience,
         details: sample.details,
@@ -425,7 +426,7 @@ async function main() {
       // The header the template's reply line promises — the whole point of
       // reviewing these in a real client rather than in a render test.
       ...(replyTo && { replyTo: [{ name: replyTo.name, address: replyTo.email }] }),
-      subject: `[${audience}/${level}] ${sample.eventTitle}`,
+      subject: `[${audience}/${level}] ${subjectFor(level, audience, sample.eventTitle)}`,
       ...body,
     })
     previews.push({

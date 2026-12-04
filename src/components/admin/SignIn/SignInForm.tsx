@@ -5,11 +5,17 @@ import type { ChangeEvent } from 'react'
 import { Banner, Button, TextInput } from '@payloadcms/ui'
 import { useActionState, useState } from 'react'
 
-import { requestSignInLinkAction } from './actions'
+import { renewLinkAction, requestSignInLinkAction } from './actions'
 import styles from './SignIn.module.css'
 
 /** A refused link, stated above the form that fixes it — see `NOTICES`. */
-export type SignInNotice = { tone: 'error' | 'warning'; title: string; message: string }
+export type SignInNotice = {
+  tone: 'error' | 'warning'
+  title: string
+  message: string
+  /** An expired link's own token, which "Send me a fresh link" renews. */
+  renew?: string
+}
 
 /**
  * The request form, and the message that replaces it once an address is
@@ -32,14 +38,30 @@ export function SignInForm({
   returnTo?: string
 }) {
   const [outcome, formAction, pending] = useActionState(requestSignInLinkAction, null)
+  const [renewed, renewAction, renewing] = useActionState(renewLinkAction, null)
   const [email, setEmail] = useState('')
+  const done = outcome?.tone === 'success' ? outcome : renewed
 
-  if (outcome?.tone === 'success') {
+  if (done?.tone === 'success') {
     return (
       <div className={styles.stack}>
-        <h2>{outcome.title}</h2>
-        <p>{outcome.message}</p>
+        <h2>{done.title}</h2>
+        <p>{done.message}</p>
       </div>
+    )
+  }
+
+  if (notice?.renew && !outcome) {
+    return (
+      <form action={renewAction} className={styles.stack}>
+        <input name="token" type="hidden" value={notice.renew} />
+        <Banner type={notice.tone}>
+          <strong>{notice.title}</strong> {notice.message}
+        </Banner>
+        <Button buttonStyle="primary" disabled={renewing} size="large" type="submit">
+          {renewing ? 'Sending…' : 'Send me a fresh link'}
+        </Button>
+      </form>
     )
   }
 

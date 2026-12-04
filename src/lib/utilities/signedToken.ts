@@ -40,8 +40,15 @@ export interface SignedTokenOptions {
   ttlMs: number | null
 }
 
+/**
+ * ⚠ **An expired result carries its claims, and they are authentic.** `jose`
+ * verifies the signature first and checks the audience before the expiry
+ * (`lib/jwt_claims_set.js`), so a token reaching `JWTExpired` is one we signed
+ * for this kind. That is what lets an expired link offer a fresh one to the
+ * account it names — never what lets it act.
+ */
 export type SignedTokenResult<T> =
-  { status: 'valid'; claims: T } | { status: 'expired' } | { status: 'invalid' }
+  { status: 'valid'; claims: T } | { status: 'expired'; claims: T } | { status: 'invalid' }
 
 function key(secret: string): Uint8Array {
   return new TextEncoder().encode(secret)
@@ -94,7 +101,7 @@ export async function verifyToken<T = Record<string, unknown>>(
   } catch (error) {
     // Authentic but aged — the signature and audience passed, only the clock
     // didn't. Callers show a "this link expired" card rather than a 404.
-    if (error instanceof errors.JWTExpired) return { status: 'expired' }
+    if (error instanceof errors.JWTExpired) return { status: 'expired', claims: error.payload as T }
     return { status: 'invalid' }
   }
 }

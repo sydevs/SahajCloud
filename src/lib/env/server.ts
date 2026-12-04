@@ -242,6 +242,13 @@ const ServerEnvSchema = ClientEnvSchema.extend({
   RESEND_API_KEY: z.string().min(20).optional(),
 
   /**
+   * Signing secret of the Resend webhook (`whsec_…`), from the webhook's page in
+   * Resend. Verifies `POST /api/webhooks/resend`, which records bounced
+   * addresses. Production only: nothing else subscribes.
+   */
+  RESEND_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
+
+  /**
    * SMTP endpoint for captured mail that Mailpit does not deliver.
    * Local dev and Railway PR previews use this. Neither must ever deliver real mail.
    * When set outside production, it overrides every other adapter choice.

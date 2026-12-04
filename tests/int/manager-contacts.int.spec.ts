@@ -199,11 +199,46 @@ describe('Manager contacts (#908)', () => {
       expect(await tableFor(outsider, 'events', event.id)).toBeNull()
     })
 
-    it('carries the name, a mailto-ready email and the last sign-in, nothing else', async () => {
+    it('carries the name, a mailto-ready email, whether it bounced and the last sign-in, nothing else', async () => {
       const rows = await tableFor(countryManager, 'events', event.id)
       expect(rows).toHaveLength(1)
-      expect(Object.keys(rows![0]!).sort()).toEqual(['email', 'id', 'lastSignIn', 'name'])
+      expect(Object.keys(rows![0]!).sort()).toEqual([
+        'bounced',
+        'email',
+        'id',
+        'lastSignIn',
+        'name',
+      ])
       expect(rows![0]!.email).toBe(REMINDER_DESTINATION)
+      expect(rows![0]!.bounced).toBe(false)
+    })
+
+    it('marks an address our last email bounced from, until it changes', async () => {
+      const [row] = (await tableFor(countryManager, 'events', event.id))!
+      // What the Resend webhook writes.
+      await payload.db.updateOne({
+        collection: 'managers',
+        id: row!.id,
+        data: { emailBouncedAt: new Date().toISOString() },
+        returning: false,
+      })
+      expect((await tableFor(countryManager, 'events', event.id))![0]!.bounced).toBe(true)
+
+      // A corrected address clears it (`clearEmailBounce`) — and the old one is put back after.
+      await payload.update({
+        collection: 'managers',
+        id: row!.id,
+        data: { email: 'corrected-assignee@example.com' },
+        overrideAccess: true,
+      })
+      const [after] = (await tableFor(countryManager, 'events', event.id))!
+      expect(after!.bounced).toBe(false)
+      await payload.update({
+        collection: 'managers',
+        id: row!.id,
+        data: { email: REMINDER_DESTINATION },
+        overrideAccess: true,
+      })
     })
 
     it('says on one line when each manager last signed in, and "never" for one who has not', async () => {

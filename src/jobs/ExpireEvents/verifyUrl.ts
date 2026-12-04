@@ -1,7 +1,7 @@
 import { managersLogin } from '@/collections/Managers/login'
 import { adminDocPath } from '@/lib/utilities/adminUrl'
 import { getServerUrl } from '@/lib/utilities/serverUrl'
-import { pageLinkUrl, signLinkToken } from '@/plugins/login'
+import { followLinkUrl, pageLinkUrl, signLinkToken } from '@/plugins/login'
 
 /**
  * The reminder's button, per recipient — a login-plugin page link naming who it
@@ -45,4 +45,35 @@ export async function reminderButtonUrl({
     now,
   )
   return `${getServerUrl()}/events/verify?link=${encodeURIComponent(link)}`
+}
+
+/**
+ * Every link one recipient's reminder carries: the answer (`reminderButtonUrl`),
+ * "Update the details" straight to the class's admin page, and the class on the
+ * map through the follow route, which confirms the address on the way.
+ */
+export async function reminderLinks({
+  event,
+  eventUrl,
+  managerId,
+  now,
+  role,
+  secret,
+}: {
+  event: { id: number; title: string }
+  /** The class's public page, or `null` while it is not on the map. */
+  eventUrl: null | string
+  managerId: number
+  now: Date
+  role: 'manager' | 'region'
+  secret: string
+}): Promise<{ eventUrl: null | string; updateUrl: string; verifyUrl: string }> {
+  const page = { label: event.title, to: adminDocPath('events', event.id) }
+  return {
+    verifyUrl: await reminderButtonUrl({ event, managerId, now, role, secret }),
+    updateUrl: await pageLinkUrl(managersLogin, managerId, page, secret, now),
+    eventUrl: eventUrl
+      ? await followLinkUrl(managersLogin, managerId, eventUrl, secret, now)
+      : null,
+  }
 }

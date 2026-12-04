@@ -2,13 +2,17 @@ import type { CollectionSlug, Field, Payload, PayloadRequest, Where } from 'payl
 
 import { flattenAllFields } from 'payload'
 
-import type { EventListingProgress } from '@/emails/EventVerificationEmail'
+import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
+import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
+import { reportedMountsFor } from '@/lib/clients/site'
+import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
 import { computeCommunityVerdict } from '@/lib/eventVerification/communityFeedback'
 import { DEFAULT_LOCALE, getLocaleLabel } from '@/lib/locales'
 import { addressOneLine, scheduleOneLine } from '@/lib/notifications/eventDetails'
-import { buildEventListingProgress } from '@/lib/notifications/listingProgress'
+import { findManagerForRegion, managerDisplayName } from '@/lib/notifications/recipients'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
-import type { Event, ProjectSlug } from '@/payload-types'
+import { relationId } from '@/lib/utilities/relationId'
+import type { Client, Event, ProjectSlug, Region } from '@/payload-types'
 import {
   getJoinProject,
   getProjectCollections,
@@ -38,40 +42,73 @@ export interface LocaleGrant {
   locale: string
   /** Role labels, as the admin panel spells them. */
   roles: string[]
+  /** The same roles' slugs, in the same order — what the email words each by. */
+  slugs: string[]
 }
 
-/** One managed document, as the invitation lists it. */
+/** One managed document, as the responsibility email lists it. */
 export interface ResponsibilityItem {
+  id: number | string
   title: string
   /** Its public page, or `null` while it has none — an unpublished event. */
   url: null | string
-  /**
-   * For a class: what its listing says, how complete it is, and whether the
-   * community had voted it down before a manager took it on.
-   *
-   * ⚠ **One email, not two.** Adopting a listing used to send an invitation
-   * naming the class and nothing else, leaving the new manager to open the
-   * admin to find out what they had taken on — and leaving a listing the
-   * community had flagged indistinguishable from any other (#1120 decision 4).
-   * A second email would be the obvious fix and the wrong one: it arrives
-   * beside the first, about the same class.
-   */
-  event?: {
-    /** One line each, the same shapes the reminder email prints. */
-    schedule: string
-    locationLabel: 'Address' | 'Online'
-    location: string
-    /** Contact name · phone, when the listing carries either. */
-    contact?: string
-    /** The listing checklist, exactly as the reminder email computes it. */
-    progress: EventListingProgress | null
-    /** Attendees had denied this class before it was adopted. */
-    flagged: boolean
-  }
+  /** What the email says about it. Read only when `describe` is set. */
+  details?: ItemDetails
 }
+
+/**
+ * What the responsibility email says about one document, by kind.
+ *
+ * ⚠ **One email, not two.** Adopting a class used to send an invitation naming
+ * it and nothing else, leaving the new contact person to open the admin to
+ * find out what they had taken on — and a class the community had flagged
+ * read like any other (#1120 decision 4). Everything the email needs about
+ * the class is here instead.
+ */
+export type ItemDetails =
+  | {
+      kind: 'event'
+      /** When it meets, one line, as the reminder email prints it. */
+      schedule: string
+      online: boolean
+      /** The address, or the online link. */
+      location: string
+      /**
+       * Who a seeker can reach, as the public listing shows it — or `null` when
+       * the listing shows no phone or email at all.
+       */
+      seekers: null | string
+      /** Attendees had reported it missing before it was given to this manager. */
+      flagged: boolean
+      /** Created in the save that named them, rather than handed over. */
+      created: boolean
+      /** The host its public page is on, or would be once published. */
+      site: null | string
+      /** Who to ask about a mistake: the nearest region manager who is not them. */
+      regionManager: null | { email: string; name: string }
+    }
+  | {
+      kind: 'region'
+      /** Classes the map draws across the whole subtree, or `null` without a request to count with. */
+      classCount: null | number
+    }
+  | {
+      kind: 'client'
+      /** The site's own host, or `null` before the Install tab has one. */
+      domain: null | string
+      /** Whether the map has been seen on that site: verified, or reported by the widget. */
+      installed: boolean
+    }
+  | {
+      kind: 'page'
+      /** The page's path on the site, or `null` while it is unpublished. */
+      webPath: null | string
+    }
 
 /** One kind of document the account is named on as a manager. */
 export interface Responsibility {
+  /** The collection the documents belong to. */
+  collection: string
   /** The collection's plural label, e.g. `"Regions"`. */
   label: string
   /** The singular, e.g. `"Region"`, for a count of one. */
@@ -108,6 +145,11 @@ export interface PendingInvitation {
    * collection slug — so putting them back announces nothing. Never listed.
    */
   released?: Record<string, (number | string)[]>
+  /**
+   * Of `managed`, the ids whose own creation named them — a class an assigner
+   * added with them as its contact person, rather than one handed over.
+   */
+  created?: Record<string, (number | string)[]>
   /** The manager whose save assigned the most recent of them. */
   by?: number | string | null
 }
@@ -184,7 +226,7 @@ export async function summarizeGrants({
   collection,
   current,
   id,
-  describeEvents = false,
+  describe = false,
   only,
   payload,
   req,
@@ -193,15 +235,15 @@ export async function summarizeGrants({
   /** The served collection the id belongs to. @see MANAGERS_COLLECTION */
   collection: string
   /**
-   * Also describe each class: what it says, how complete it is, whether the
-   * community had flagged it.
+   * Also read what the email says about each document ({@link ItemDetails}).
    *
    * ⚠ **Off by default, because the other caller renders none of it.** The
    * preview sign-in picker summarises up to 25 accounts, one after another, to
-   * print a single line each — paying for a listing checklist per class there
-   * would be a page load's worth of work nothing displays.
+   * print a single line each — a region-manager walk per class and a class
+   * count per region there would be a page load's worth of work nothing
+   * displays.
    */
-  describeEvents?: boolean
+  describe?: boolean
   /** The account's own current project, which an admin's empty summary keeps. */
   current?: ProjectSlug
   id: number | string
@@ -221,7 +263,7 @@ export async function summarizeGrants({
   if (collection !== MANAGERS_COLLECTION) return [{ ...empty[0]!, project: current }]
 
   const isolated = req ? localeIsolatedReq(req) : undefined
-  const managed = await readManaged(payload, id, isolated, only, describeEvents)
+  const managed = await readManaged(payload, id, isolated, only, describe)
   // An admin holds every role, so none is worth naming — but the regions and
   // events naming them are still theirs to look after.
   const held = fullAccess ? {} : await hydrateLocalizedRoles(payload, id, isolated)
@@ -271,6 +313,7 @@ export async function summarizeGrants({
         grants: rankLocalesByRoleCount(found.roles).map((locale) => ({
           locale: getLocaleLabel(locale),
           roles: (found.roles[locale] ?? []).map((role) => ROLE_LABELS.get(role) ?? role),
+          slugs: found.roles[locale] ?? [],
         })),
         responsibilities: found.responsibilities,
       },
@@ -306,9 +349,10 @@ async function readManaged(
   id: number | string,
   req: PayloadRequest | undefined,
   only: PendingInvitation | undefined,
-  describeEvents: boolean,
+  describe: boolean,
 ): Promise<{ collection: CollectionSlug; join: string; responsibility: Responsibility }[]> {
   const found = []
+  const describer = describe ? itemDescriber({ managerId: id, only, payload, req }) : null
 
   for (const join of managerJoins(payload.collections[MANAGERS_COLLECTION].config.fields)) {
     const ids = only?.managed?.[join.collection]
@@ -340,7 +384,6 @@ async function readManaged(
       req,
     })
 
-    const describing = describeEvents && join.collection === 'events'
     const items: ResponsibilityItem[] = (
       await Promise.all(
         docs.map(async (doc) => {
@@ -349,11 +392,13 @@ async function readManaged(
           // nothing to look after.
           if (record.verificationStage === 'finished') return []
           const title = record[titleField]
+          const details = await describer?.(join.collection, record)
           return [
             {
+              id: doc.id,
               title: typeof title === 'string' && title.trim() ? title : 'Untitled',
               url: typeof record.webUrl === 'string' ? record.webUrl : null,
-              ...(describing ? { event: await describeEvent(doc as unknown as Event, req) } : {}),
+              ...(details ? { details } : {}),
             },
           ]
         }),
@@ -366,6 +411,7 @@ async function readManaged(
       collection: join.collection,
       join: join.name,
       responsibility: {
+        collection: join.collection,
         label: typeof plural === 'string' ? plural : join.collection,
         singular: typeof singular === 'string' ? singular : join.collection,
         items,
@@ -377,18 +423,77 @@ async function readManaged(
 }
 
 /**
- * What a new manager needs to know about a class they have just been given.
+ * Reads {@link ItemDetails} for one listing's documents. A region manager is
+ * looked up once per region, however many classes sit in it.
+ */
+function itemDescriber({
+  managerId,
+  only,
+  payload,
+  req,
+}: {
+  managerId: number | string
+  only: PendingInvitation | undefined
+  payload: Payload
+  /** Absent only where the caller holds no request; the counts and the site need one. */
+  req: PayloadRequest | undefined
+}): (collection: string, record: Record<string, unknown>) => Promise<ItemDetails | undefined> {
+  const regionManagers = new Map<number, Promise<null | { email: string; name: string }>>()
+  const regionManager = (regionId: number) => {
+    if (!regionManagers.has(regionId)) {
+      regionManagers.set(
+        regionId,
+        findManagerForRegion(payload, regionId, {
+          excludeManagerId: Number(managerId),
+          req,
+        }).then((found) =>
+          found?.manager.email
+            ? { email: found.manager.email, name: managerDisplayName(found.manager) }
+            : null,
+        ),
+      )
+    }
+    return regionManagers.get(regionId)!
+  }
+  const created = (collection: string, id: unknown) =>
+    (only?.created?.[collection] ?? []).map(String).includes(String(id))
+
+  return async (collection, record) => {
+    switch (collection) {
+      case 'events':
+        return describeEvent(record as unknown as Event, {
+          created: created('events', record.id),
+          regionManager,
+          req,
+        })
+      case 'regions':
+        return {
+          kind: 'region',
+          classCount: req ? await countClasses(record as unknown as Region, req) : null,
+        }
+      case 'clients':
+        return describeClient(record as unknown as Client)
+      case 'pages':
+        return {
+          kind: 'page',
+          webPath: typeof record.webPath === 'string' ? record.webPath : null,
+        }
+      default:
+        return undefined
+    }
+  }
+}
+
+/**
+ * What a contact person needs to know about a class they have just been given.
  *
- * ⚠ **The three lines are composed here, not taken from
- * `buildEventEmailDetails`.** That builder's only query counts recent
- * registrations, which this email does not print — and one of its callers is
- * the anonymous `request-magic-link` rescue path, where it would be the whole
- * of the I/O and all of it wasted.
+ * ⚠ **The lines are composed here, not taken from `buildEventEmailDetails`.**
+ * That builder's only query counts recent registrations, which this email does
+ * not print.
  *
- * The checklist does come from the same builder the reminder email uses, so
- * what an adoption asks for and what the first reminder asks for cannot be two
- * different lists. A listing the quality registry skips is `null`, and the
- * email leaves the section out.
+ * `seekers` reads the public contact, not `manager`: the two are separate
+ * fields, and the email says what a seeker sees so a mismatch between them is
+ * visible to the one person who would notice it.
  *
  * `flagged` reads the stored vote tally rather than the stage: by the time this
  * runs the adoption has already moved the class to `verified`, so `denied` is
@@ -398,22 +503,86 @@ async function readManaged(
  */
 async function describeEvent(
   event: Event,
-  /** Absent only where the caller holds no request — the checklist needs one. */
-  req: PayloadRequest | undefined,
-): Promise<ResponsibilityItem['event']> {
+  {
+    created,
+    regionManager,
+    req,
+  }: {
+    created: boolean
+    regionManager: (regionId: number) => Promise<null | { email: string; name: string }>
+    req: PayloadRequest | undefined
+  },
+): Promise<ItemDetails> {
   const online = event.eventType === 'online'
-  const contact = [event.contactName?.trim(), event.contactPhone?.trim()]
-    .filter(Boolean)
-    .join(' · ')
+  const regionId = relationId(event.region)
+  const seekers = event.allowContact
+    ? [event.contactName, event.contactPhone, event.contactEmail]
+        .map((part) => part?.trim())
+        .filter(Boolean)
+    : []
+  const reachable = Boolean(event.contactPhone?.trim() || event.contactEmail?.trim())
+
   return {
+    kind: 'event',
     schedule: scheduleOneLine(event.schedule),
-    locationLabel: online ? 'Online' : 'Address',
+    online,
     location: online ? (event.onlineUrl ?? '') : addressOneLine(event.address ?? {}),
-    ...(contact ? { contact } : {}),
-    progress: req ? await buildEventListingProgress({ event, req }).catch(() => null) : null,
+    seekers: event.allowContact && reachable ? seekers.join(' · ') : null,
     flagged: computeCommunityVerdict({
       confirmations: event.systemMeta?.communityFeedback?.confirmations ?? 0,
       denials: event.systemMeta?.communityFeedback?.denials ?? 0,
     }).denied,
+    created,
+    site: await eventSite(event, regionId, req),
+    regionManager: regionId === null ? null : await regionManager(regionId),
   }
+}
+
+/**
+ * The host a class's page is on — or, unpublished, the host it will be on,
+ * which is the one its region's canonical owner resolves to.
+ */
+async function eventSite(
+  event: Event,
+  regionId: null | number,
+  req: PayloadRequest | undefined,
+): Promise<null | string> {
+  const base =
+    event.webUrl ?? (req ? await getCanonicalUrlBase(req, regionId).catch(() => null) : null)
+  return base ? hostOf(base) : null
+}
+
+/** A URL's host without its `www.` — how a reader names a site. */
+export const hostOf = (url: string): null | string => {
+  try {
+    return new URL(url).host.replace(/^www\./, '')
+  } catch {
+    return null
+  }
+}
+
+/** The classes the map draws across a region's whole subtree. */
+async function countClasses(region: Region, req: PayloadRequest): Promise<number> {
+  const { chainById } = await getRegionTree(req)
+  const { totalDocs } = await req.payload.count({
+    collection: 'events',
+    overrideAccess: true,
+    req,
+    where: {
+      and: [
+        { region: { in: descendantRegionIds(chainById, region.id) } },
+        drawnOnMapWhere(new Date()),
+      ],
+    },
+  })
+  return totalDocs
+}
+
+/** A website's host, and whether the map has been seen there yet. */
+function describeClient(client: Client): ItemDetails {
+  const domain = client.site?.domain?.trim() || null
+  const installed =
+    Boolean(client.canonical?.verification?.verified) ||
+    reportedMountsFor(client.embedMetadata, client.site).length > 0
+  return { kind: 'client', domain, installed }
 }

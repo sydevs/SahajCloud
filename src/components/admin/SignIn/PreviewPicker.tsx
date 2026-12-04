@@ -53,10 +53,10 @@ export async function PreviewPicker({
     overrideAccess: true,
     select: { currentProject: true, email: true, name: true, type: true },
     // ⚠ **Only accounts a click can actually sign in.** `issueMagicLink`
-    // refuses an inactive manager (`isEligible`) and an unaccepted one (the
-    // `_verified` guard), so an offered row that cannot sign in would only
-    // report a failure. Not offering it is the honest surface.
-    where: { _verified: { equals: true }, type: { not_equals: MANAGER_INACTIVE } },
+    // refuses an inactive manager (`isEligible`), so an offered row that
+    // cannot sign in would only report a failure. An unconfirmed one is
+    // offered: the click confirms it, as a delivered link's would.
+    where: { type: { not_equals: MANAGER_INACTIVE } },
   })
 
   const rows: { email: string; name: null | string; reach: string }[] = []

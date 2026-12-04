@@ -145,12 +145,27 @@ describe('resendAdapter message mapping', () => {
     expect(sendMock.mock.calls[0][0].replyTo).toEqual(['support@client.org'])
   })
 
-  it('omits replyTo and attachments entirely when unset', async () => {
+  it('forwards tags, which the bounce webhook reads back', async () => {
+    const tags = [{ name: 'kind', value: 'responsibility' }]
+    await buildAdapter().sendEmail({ ...baseMessage, tags } as typeof baseMessage)
+
+    expect(sendMock.mock.calls[0][0].tags).toEqual(tags)
+  })
+
+  it('drops a tag that is not a name and a non-empty value', async () => {
+    const tags = [{ name: 'kind', value: '' }, { name: 'manager' }, 'project']
+    await buildAdapter().sendEmail({ ...baseMessage, tags } as typeof baseMessage)
+
+    expect(sendMock.mock.calls[0][0]).not.toHaveProperty('tags')
+  })
+
+  it('omits replyTo, attachments and tags entirely when unset', async () => {
     await buildAdapter().sendEmail({ ...baseMessage, html: '<p>hi</p>' })
 
     const payload = sendMock.mock.calls[0][0]
     expect(payload).not.toHaveProperty('replyTo')
     expect(payload).not.toHaveProperty('attachments')
+    expect(payload).not.toHaveProperty('tags')
   })
 
   it('throws without sending when the API key is unconfigured', async () => {

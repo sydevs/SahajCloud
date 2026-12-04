@@ -438,13 +438,11 @@ describe('Event verification lifecycle', () => {
 
       const email = sent.find((message) => message.html.includes(title))
       expect(email, `no reminder was sent for ${title}`).toBeDefined()
-      // The primary button's own href — the one the manager clicks.
-      const href = email!.html.match(
-        /<a href="([^"]+)"[^>]*>(?:<span>.*?<\/span>)*<span[^>]*>Verify this event</,
-      )?.[1]
-      expect(href, 'the Verify button carries no link').toBeDefined()
+      // "Yes, it's still running" — the one link to the logged-out verify page.
+      const href = email!.html.match(/<a href="([^"]*\/events\/verify\?[^"]+)"/)?.[1]
+      expect(href, 'the reminder carries no verify-page link').toBeDefined()
       const link = new URL(href!.replaceAll('&amp;', '&')).searchParams.get('link')
-      expect(link, 'the Verify button is not a verify-page link').toBeTruthy()
+      expect(link, 'the verify-page link carries no token').toBeTruthy()
 
       return { event, link: link! }
     }
@@ -465,12 +463,12 @@ describe('Event verification lifecycle', () => {
       expect(afterScan.verificationStage).toBe('reminded')
       expect(afterScan.updatedAt).toBe(before.updatedAt)
 
-      // The manager clicks "Verify this event": the form posts the same link.
+      // The manager clicks "Yes, it's still running": the form posts the same link.
       const form = new FormData()
       form.set('link', link)
       const outcome = await verifyPageAction(null, form)
 
-      expect(outcome).toMatchObject({ tone: 'success', title: 'Event verified' })
+      expect(outcome).toMatchObject({ tone: 'success' })
       const verified = await getEvent(payload, event.id)
       expect(verified.verificationStage).toBe('verified')
       expect(verified._status).toBe('published')
@@ -608,7 +606,8 @@ describe('Event verification lifecycle', () => {
       })
 
       const html = await remindOnce(event.id, 'Evening Sitting for Night-Shift Nurses')
-      expect(html).toContain('Your listing is complete')
+      // The complete state's grey box, which no other state draws.
+      expect(html).toContain('border-left:4px solid #9ca3af')
       // The ticks name what passed. The bar is dropped once there's no
       // progress left to show, so the caption goes with it.
       expect(html).toContain('Has 3+ photos')
@@ -700,7 +699,7 @@ describe('Event verification lifecycle', () => {
         message.html.includes('Escalated Listing'),
       )
       expect(email, 'no escalation reached the region manager').toBeDefined()
-      expect(email!.html).toContain('Event manager')
+      expect(email!.html).toContain('Contact person')
       expect(email!.html).toContain('mailto:event-manager@example.com')
     })
   })

@@ -20,15 +20,24 @@ const args = (project: LoginMailArgs['project']): LoginMailArgs => ({
 })
 
 describe('the sign-in mail', () => {
-  it('brands the subject and the sender from the project it is given', () => {
-    expect(generateEmailSubject(args('sahaj-atlas'))).toContain('Sahaj Atlas')
-    expect(emailFrom('sahaj-atlas')).toContain('Sahaj Atlas')
+  it('brands the sender from the project it is given, and names SahajCloud alike in each', () => {
+    expect(emailFrom('sahaj-atlas')).toMatch(/^Sahaj Atlas </)
+    // The subject names what the link opens, which is the same in every project.
+    expect(generateEmailSubject(args('sahaj-atlas'))).toBe(
+      generateEmailSubject(args('wemeditate-web')),
+    )
   })
 
   it('falls back to the default brand when no project is resolved', () => {
     // `currentProject` is null for the admin "All Content" view, so this is the
     // live path, not a defensive branch.
-    expect(generateEmailSubject(args(undefined))).toContain('WeMeditate Web')
+    expect(emailFrom(undefined)).toMatch(/^WeMeditate Web </)
+  })
+
+  it('sends as the person who asked, on our own sender', () => {
+    expect(emailFrom('sahaj-atlas', 'Anna Schmidt')).toBe(
+      'Anna Schmidt via Sahaj Atlas <contact@sydevelopers.com>',
+    )
   })
 
   it('sends the envelope From at the manager address, not the public one', () => {

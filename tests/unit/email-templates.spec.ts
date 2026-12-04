@@ -2,16 +2,15 @@
  * Unit tests for the React Email transactional templates.
  *
  * Pure render contract — no Payload bootstrap, no DB. Asserts each template
- * interpolates the recipient name + token URL and renders the expected CTA,
- * and that branding is configurable per project via the `project` prop.
+ * places the links it is handed and carries its project's brand.
  *
  * ⚠ The URLs below are INPUTS, deliberately not a real route: nothing here can
  * tell you whether a shape is one Payload will route — a wrong URL round-trips
- * just as happily as a right one, which is how #320 survived. Their shape is
- * pinned in `manager-auth-urls.spec.ts`, against the config that builds them.
+ * just as happily as a right one, which is how #320 survived.
  *
- * The same holds for `InviteEmail`'s grant rows: the LABELS are inputs here,
- * and `manager-invite.spec.ts` is what proves the summary produces them.
+ * The same holds for `ResponsibilityEmail`'s entries: their titles and links
+ * are inputs here, and `manager-invite.spec.ts` is what proves the composer
+ * produces them.
  */
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
@@ -19,7 +18,15 @@ import { describe, expect, it } from 'vitest'
 import { brandTextColor } from '@/emails/EmailLayout'
 import { EventImportSummaryEmail } from '@/emails/EventImportSummaryEmail'
 import { buildReplyBody, EventRegistrationEmail } from '@/emails/EventRegistrationEmail'
-import { InviteEmail, inviteHeading } from '@/emails/InviteEmail'
+import {
+  type ClassEntry,
+  FULL_CLASS_DETAILS_LIMIT,
+  namesAnything,
+  ResponsibilityEmail,
+  type ResponsibilityEmailProps,
+  responsibilitySubject,
+} from '@/emails/ResponsibilityEmail'
+import { SignInLinkEmail } from '@/emails/SignInLinkEmail'
 import { buildUserMessageDetails, UserMessageEmail } from '@/emails/UserMessageEmail'
 import { getEmailBrand, renderEmail } from '@/plugins/email'
 
@@ -27,231 +34,222 @@ import { getEmailBrand, renderEmail } from '@/plugins/email'
 const renderHtml = async (element: Parameters<typeof renderEmail>[0]) =>
   (await renderEmail(element)).html
 
-const INVITE_URL = 'https://cloud.test/x?t=1'
-
-const inviteProps = {
+const responsibility = (props: Partial<ResponsibilityEmailProps>): ResponsibilityEmailProps => ({
   name: 'Jo',
-  accepted: false,
-  actionUrl: INVITE_URL,
-  listsOnlyNew: false,
-  validFor: '7 days',
+  project: 'sahaj-atlas',
+  classes: null,
+  regions: [],
+  websites: [],
+  pages: [],
+  roles: [],
   fullAccess: false,
-  grants: [
-    { locale: 'English', roles: ['Meditations Editor', 'Path Editor'] },
-    { locale: 'French', roles: ['Web Translator'] },
-  ],
-  responsibilities: [],
-}
-
-const regions = (...titles: string[]) => ({
-  label: 'Regions',
-  singular: 'Region',
-  items: titles.map((title) => ({ title, url: `https://atlas.test/${title.toLowerCase()}` })),
+  openUrl: null,
+  settingsUrl: 'https://cloud.test/x?t=settings',
+  ...props,
 })
 
-const events = (...items: { title: string; url: null | string }[]) => ({
-  label: 'Events',
-  singular: 'Event',
+const classEntry = (title: string, overrides: Partial<ClassEntry> = {}): ClassEntry => ({
+  title,
+  schedule: 'Tuesdays at 19:00',
+  online: false,
+  location: '1 Rue Test',
+  seekers: null,
+  flagged: false,
+  viewUrl: `https://cloud.test/x?t=view-${title}`,
+  updateUrl: `https://cloud.test/x?t=update-${title}`,
+  regionManager: { email: 'rm@example.test', name: 'Jean' },
+  ...overrides,
+})
+
+const classes = (items: ClassEntry[], created = false): ResponsibilityEmailProps['classes'] => ({
   items,
+  created,
+  site: null,
+  updateAllUrl: 'https://cloud.test/x?t=all',
 })
 
-describe('InviteEmail', () => {
-  it('renders the recipient name, invitation URL, CTA, and validity', async () => {
-    const html = await renderHtml(createElement(InviteEmail, inviteProps))
-
-    expect(html).toContain('Jo')
-    expect(html).toContain(INVITE_URL)
-    expect(html).toContain('Confirm your email')
-    expect(html).toContain('7 days')
-  })
-
-  it('names the roles per locale', async () => {
-    const html = await renderHtml(createElement(InviteEmail, inviteProps))
-
-    expect(html).toContain('English')
-    expect(html).toContain('Meditations Editor, Path Editor')
-    expect(html).toContain('French')
-    expect(html).toContain('Web Translator')
-  })
-
-  it('names full access for an admin instead of a role table', async () => {
-    const html = await renderHtml(createElement(InviteEmail, { ...inviteProps, fullAccess: true }))
-
-    expect(html).toContain('Administrator')
-    expect(html).not.toContain('Meditations Editor')
-  })
-
-  it('opens by naming who asked, when a person did', async () => {
-    const html = await renderHtml(
-      createElement(InviteEmail, {
-        ...inviteProps,
-        assignedBy: 'Anna Schmidt',
-        responsibilities: [regions('Berlin')],
-      }),
-    )
-
-    expect(html).toContain('Anna Schmidt')
-  })
-
-  it('lists each kind as a row beside the roles, one document per line, linked', async () => {
-    const html = await renderHtml(
-      createElement(InviteEmail, {
-        ...inviteProps,
-        responsibilities: [
-          regions('Berlin', 'Hamburg'),
-          events({ title: 'Tuesday Evening Meditation', url: 'https://atlas.test/tuesday' }),
-        ],
-      }),
-    )
-
-    // The same label-and-value rows the roles use: "Regions" beside its list.
-    expect(html).toMatch(/>Regions<\/td>/)
-    // One event, so its row is singular.
-    expect(html).toMatch(/>Event<\/td>/)
-    expect(html).toMatch(
-      /<a[^>]+href="https:\/\/atlas.test\/berlin"[^>]*>Berlin<\/a><br\/><a[^>]+href="https:\/\/atlas.test\/hamburg"/,
-    )
-    expect(html).toMatch(
-      /<a[^>]+href="https:\/\/atlas.test\/tuesday"[^>]*>Tuesday Evening Meditation/,
-    )
-  })
-
-  it('says "role" and "responsibility", and names the kind, when there is one of each', async () => {
-    const html = await renderHtml(
-      createElement(InviteEmail, {
-        ...inviteProps,
-        grants: [{ locale: 'English', roles: ['Atlas Manager'] }],
-        responsibilities: [regions('Berlin')],
-      }),
-    )
-
-    expect(html).toContain('Your role<')
-    expect(html).toContain('Your responsibility<')
-    expect(html).toMatch(/>Region<\/td>/)
-    expect(html).not.toMatch(/>Regions<\/td>/)
-  })
-
-  it('stays plural for two roles in one locale, or two documents of a kind', async () => {
-    const html = await renderHtml(
-      createElement(InviteEmail, {
-        ...inviteProps,
-        listsOnlyNew: true,
-        grants: [{ locale: 'English', roles: ['Atlas Manager', 'Web Translator'] }],
-        responsibilities: [regions('Berlin', 'Hamburg')],
-      }),
-    )
-
-    expect(html).toContain('Your new roles<')
-    expect(html).toContain('Your new responsibilities<')
-    expect(html).toMatch(/>Regions<\/td>/)
-  })
-
-  it('marks a document with no public page, outside its title', async () => {
-    const html = await renderHtml(
-      createElement(InviteEmail, {
-        ...inviteProps,
-        responsibilities: [events({ title: 'Sunday Workshop', url: null })],
-      }),
-    )
-
-    // A separate, differently styled span, so it cannot read as part of the name.
-    expect(html).toMatch(/Sunday Workshop<span[^>]*> \(Not yet public\)<\/span>/)
-    expect(html).not.toMatch(/<a[^>]*>Sunday Workshop/)
-  })
-
-  it('introduces Sahaj Atlas to a manager meeting it for the first time', async () => {
-    const atlas = await renderHtml(
-      createElement(InviteEmail, { ...inviteProps, project: 'sahaj-atlas' }),
-    )
-    const web = await renderHtml(createElement(InviteEmail, inviteProps))
-
-    expect(atlas).toContain('worldwide map')
-    expect(web).not.toContain('worldwide map')
-  })
-
-  it('offers an accepted manager their notification settings, and no confirmation', async () => {
-    const settings = 'https://cloud.test/x?t=2'
-    const html = await renderHtml(
-      createElement(InviteEmail, { ...inviteProps, accepted: true, actionUrl: settings }),
-    )
-
-    expect(html).toContain('Configure notifications')
-    expect(html).toContain(settings)
-    expect(html).not.toContain('Confirm your email')
-    expect(html).not.toContain('valid for')
-  })
-
-  it('asks for a confirmation that says what it does — and no set-up that is not there', async () => {
-    const one = await renderHtml(
-      createElement(InviteEmail, { ...inviteProps, responsibilities: [regions('Berlin')] }),
-    )
-    const none = await renderHtml(createElement(InviteEmail, inviteProps))
-
-    expect(one).toContain('Confirm your email below so you can sign in and keep it up to date')
-    expect(none).toContain('Confirm your email below so you can sign in —')
-    expect(one).not.toContain('set up your account')
-  })
-
-  it('introduces each project to a manager who has not confirmed, and to no one else', async () => {
-    const render = (
-      project: 'sahaj-atlas' | 'wemeditate-app' | 'wemeditate-web',
-      accepted = false,
-    ) => renderHtml(createElement(InviteEmail, { ...inviteProps, accepted, project }))
-
-    expect(await render('wemeditate-web')).toContain('We Meditate is a free website')
-    expect(await render('wemeditate-app')).toContain('We Meditate is a free app')
-    expect(await render('sahaj-atlas')).toContain('worldwide map')
-    expect(await render('sahaj-atlas', true)).not.toContain('worldwide map')
-  })
+const region = (title: string) => ({
+  title,
+  classCount: 4,
+  site: null,
+  openUrl: `https://cloud.test/x?t=open-${title}`,
+  viewUrl: `https://cloud.test/x?t=map-${title}`,
 })
 
-describe('inviteHeading', () => {
-  const heading = (props: Partial<Parameters<typeof inviteHeading>[0]>) =>
-    inviteHeading({ grants: [], responsibilities: [], ...props }, 'Sahaj Atlas')
+const count = (haystack: string, needle: string) => haystack.split(needle).length - 1
 
-  it('names a single document outright', () => {
-    expect(heading({ responsibilities: [regions('Berlin')] })).toBe(
-      "You've been invited to look after Berlin",
+describe('ResponsibilityEmail', () => {
+  it('tells a class’s contact person, in plain words, who listed them and for what', async () => {
+    const { text } = await renderEmail(
+      createElement(
+        ResponsibilityEmail,
+        responsibility({ assigner: 'Anna Schmidt', classes: classes([classEntry('Lyon')], true) }),
+      ),
+    )
+
+    // The wording is the contract here (owner decision, 2026-12-04): "contact
+    // person", never "manager", for a reader who may not know the Atlas.
+    expect(text).toContain(
+      'Anna Schmidt has added a Sahaja Yoga class to the class map and listed you as the contact person.',
     )
   })
 
-  it('counts one kind, and each of several', () => {
-    expect(heading({ responsibilities: [regions('Berlin', 'Hamburg')] })).toBe(
-      "You've been invited to look after 2 regions",
+  it('links each class to the map, to its details, and to its region manager', async () => {
+    const item = classEntry('Lyon')
+    const html = await renderHtml(
+      createElement(ResponsibilityEmail, responsibility({ classes: classes([item]) })),
     )
-    expect(
-      heading({
-        responsibilities: [
-          regions('Berlin'),
-          events({ title: 'A', url: null }, { title: 'B', url: null }),
-        ],
-      }),
-    ).toBe("You've been invited to look after 1 region and 2 events")
+
+    expect(html).toContain(item.viewUrl!)
+    expect(html).toContain(item.updateUrl)
+    expect(html).toContain('mailto:rm@example.test?subject=About%20Lyon')
   })
 
-  it('names the role when there is nothing to look after', () => {
-    expect(heading({ grants: [{ locale: 'French', roles: ['Web Translator'] }] })).toBe(
-      "You've been invited to help as Web Translator",
+  it('gives no map link to a class that is not on the map', async () => {
+    const item = classEntry('Draft', { viewUrl: null })
+    const html = await renderHtml(
+      createElement(ResponsibilityEmail, responsibility({ classes: classes([item]) })),
     )
-    expect(
-      heading({
-        grants: [
-          { locale: 'French', roles: ['Web Translator'] },
-          { locale: 'English', roles: ['Atlas Manager'] },
-        ],
-      }),
-    ).toBe("You've been invited to help with Sahaj Atlas")
+
+    expect(html).toContain(item.updateUrl)
+    expect(html).not.toContain('t=view-')
+  })
+
+  it('gives each class its own links up to the limit, and one list link above it', async () => {
+    const titles = (n: number) => Array.from({ length: n }, (_, i) => classEntry(`Class ${i}`))
+    const full = await renderHtml(
+      createElement(
+        ResponsibilityEmail,
+        responsibility({ classes: classes(titles(FULL_CLASS_DETAILS_LIMIT)) }),
+      ),
+    )
+    const listed = await renderHtml(
+      createElement(
+        ResponsibilityEmail,
+        responsibility({ classes: classes(titles(FULL_CLASS_DETAILS_LIMIT + 1)) }),
+      ),
+    )
+
+    expect(full).toContain('t=update-Class 0')
+    expect(full).not.toContain('t=all')
+    expect(listed).toContain('t=all')
+    expect(listed).not.toContain('t=update-Class 0')
+    // One shared region manager, so the list carries one ask, not one per class.
+    expect(count(listed, 'mailto:rm@example.test')).toBe(1)
+  })
+
+  it('drops the shared ask when a long list’s classes have different region managers', async () => {
+    const items = Array.from({ length: FULL_CLASS_DETAILS_LIMIT + 1 }, (_, i) =>
+      classEntry(`Class ${i}`, { regionManager: { email: `rm${i}@example.test`, name: 'R' } }),
+    )
+    const html = await renderHtml(
+      createElement(ResponsibilityEmail, responsibility({ classes: classes(items) })),
+    )
+
+    expect(html).not.toContain('mailto:rm')
+  })
+
+  /** One heading per kind, and the card's own is never a repeat of the first. */
+  it('heads each kind once when it names several', async () => {
+    const single = await renderHtml(
+      createElement(ResponsibilityEmail, responsibility({ classes: classes([classEntry('A')]) })),
+    )
+    const mixed = await renderHtml(
+      createElement(
+        ResponsibilityEmail,
+        responsibility({
+          classes: classes([classEntry('A')]),
+          pages: [{ title: 'Home', editUrl: 'https://cloud.test/x?t=edit', viewUrl: null }],
+        }),
+      ),
+    )
+
+    // The class section leads both, so a card heading copied from it would repeat it.
+    expect(count(single, 'Your Sahaja Yoga class<')).toBe(1)
+    expect(count(mixed, 'Your Sahaja Yoga class<')).toBe(1)
+  })
+
+  it('leads the subject with the widest thing it names', () => {
+    const subject = responsibilitySubject(
+      responsibility({ classes: classes([classEntry('A')]), regions: [region('Lyon')] }),
+    )
+
+    expect(subject).toContain('Lyon')
+  })
+
+  it('links a region, a website and a page to where each is opened and seen', async () => {
+    const html = await renderHtml(
+      createElement(
+        ResponsibilityEmail,
+        responsibility({
+          regions: [region('Lyon')],
+          websites: [
+            {
+              title: 'Lyon site',
+              domain: 'lyon.test',
+              installed: false,
+              guideUrl: 'https://cloud.test/x?t=guide',
+              siteUrl: 'https://lyon.test/',
+            },
+          ],
+          pages: [
+            {
+              title: 'Home',
+              editUrl: 'https://cloud.test/x?t=edit',
+              viewUrl: 'https://web.test/home',
+            },
+          ],
+        }),
+      ),
+    )
+
+    for (const url of [
+      't=open-Lyon',
+      't=map-Lyon',
+      't=guide',
+      'https://lyon.test/',
+      't=edit',
+      'https://web.test/home',
+    ]) {
+      expect(html, url).toContain(url)
+    }
+  })
+
+  it('names full access instead of a role list', async () => {
+    const roles = ['translate the website into French', 'edit meditations']
+    const listed = await renderHtml(createElement(ResponsibilityEmail, responsibility({ roles })))
+    const admin = await renderHtml(
+      createElement(ResponsibilityEmail, responsibility({ roles, fullAccess: true })),
+    )
+
+    expect(listed).toContain(roles[1])
+    expect(admin).not.toContain(roles[1])
+  })
+
+  it('names nothing without a class, region, website, page or role', () => {
+    expect(namesAnything(responsibility({}))).toBe(false)
+    expect(namesAnything(responsibility({ roles: ['edit meditations'] }))).toBe(true)
+  })
+
+  it('links the footer to the reader’s email settings', async () => {
+    const html = await renderHtml(
+      createElement(ResponsibilityEmail, responsibility({ roles: ['edit meditations'] })),
+    )
+
+    expect(html).toContain('t=settings')
   })
 })
 
 describe('brand configurability', () => {
-  const props = inviteProps
+  const props = responsibility({ roles: ['edit meditations'] })
 
   it('renders a different product name + primary color per project', async () => {
     const web = await renderHtml(
-      createElement(InviteEmail, { ...props, project: 'wemeditate-web' }),
+      createElement(ResponsibilityEmail, { ...props, project: 'wemeditate-web' }),
     )
-    const atlas = await renderHtml(createElement(InviteEmail, { ...props, project: 'sahaj-atlas' }))
+    const atlas = await renderHtml(
+      createElement(ResponsibilityEmail, { ...props, project: 'sahaj-atlas' }),
+    )
 
     const webBrand = getEmailBrand('wemeditate-web')
     const atlasBrand = getEmailBrand('sahaj-atlas')
@@ -269,7 +267,13 @@ describe('brand configurability', () => {
   })
 
   it('defaults to wemeditate-web when no project is passed', async () => {
-    const html = await renderHtml(createElement(InviteEmail, props))
+    const html = await renderHtml(
+      createElement(SignInLinkEmail, {
+        name: 'Jo',
+        signInUrl: 'https://cloud.test/x?t=1',
+        validFor: '15 minutes',
+      }),
+    )
     expect(html).toContain(getEmailBrand('wemeditate-web').productName)
   })
 })
@@ -285,26 +289,24 @@ describe('EventRegistrationEmail', () => {
       { label: 'Question A?', value: 'A friend recommended it' },
       { label: 'Question B?', value: 'Is parking available?' },
     ],
-    eventAdminUrl: 'https://cloud.test/admin/collections/events/42',
+    signupsUrl: 'https://cloud.test/x?t=signups',
   }
 
-  it('renders the recipient, registrant, start date, answers, and both CTAs', async () => {
+  it('renders the recipient, registrant, start date, answers, and both links', async () => {
     const html = await renderHtml(createElement(EventRegistrationEmail, props))
 
     expect(html).toContain('Anna')
     expect(html).toContain('Morning Meditation')
     expect(html).toContain('Sam Seeker')
-    // Section headings (shared SectionHeading).
-    expect(html).toContain('Start date')
     expect(html).toContain('Saturday, 19 July 2026')
     // Forwarded registrant answers.
     expect(html).toContain('Question A?')
     expect(html).toContain('A friend recommended it')
     expect(html).toContain('Question B?')
     expect(html).toContain('Is parking available?')
-    // Both CTAs render on the button row; Reply is a pre-filled mailto.
+    // Reply is a pre-filled mailto; the other signs in to the signups.
     expect(html).toContain('mailto:sam@example.com?subject=')
-    expect(html).toContain('https://cloud.test/admin/collections/events/42')
+    expect(html).toContain(props.signupsUrl)
     // Branded for the Sahaj Atlas project (a manager notice, not client mail).
     expect(html).toContain(getEmailBrand('sahaj-atlas').productName)
   })
@@ -319,50 +321,44 @@ describe('EventRegistrationEmail', () => {
     expect(html).not.toContain('Anna')
   })
 
-  it('omits the start-date row and answers section when neither is supplied', async () => {
+  it('omits the start date and the answers when neither is supplied', async () => {
     const html = await renderHtml(
       createElement(EventRegistrationEmail, { ...props, startDate: null, answers: [] }),
     )
-    expect(html).not.toContain('Start date')
-    expect(html).not.toContain('Registration answers')
+    expect(html).not.toContain('Saturday, 19 July 2026')
+    expect(html).not.toContain('Question A?')
   })
 
   /**
    * A repeat signup folds into the registration the sender already held
    * (`mergeRepeatRegistration`), so the manager of a weekly class would
-   * otherwise read "A new registration has come in" each time a registrant
-   * corrects an answer.
+   * otherwise read "has signed up" each time a registrant corrects an answer.
    */
-  it('words the heading, preview text and intro as an update', async () => {
+  it('words an update as one', async () => {
     const html = await renderHtml(
       createElement(EventRegistrationEmail, { ...props, isUpdate: true }),
     )
     const flat = html.replace(/<!-- -->/g, '')
 
-    expect(flat).toContain('Updated event registration')
-    expect(flat).toContain('Sam Seeker updated their registration for Morning Meditation')
-    expect(flat).toContain('A registration has been updated for')
-    expect(flat).not.toContain('New event registration')
-    expect(flat).not.toContain('A new registration has come in for')
+    expect(flat).toContain('has updated their signup for')
+    expect(flat).not.toContain('has signed up for')
   })
 
   /**
    * The wording is the whole difference, which is what makes this one template
-   * rather than two. The case above pins the same fragments for the default
-   * state, so this is the other arm of that pair.
+   * rather than two.
    */
-  it('keeps the facts, the answers and both CTAs in the update state', async () => {
+  it('keeps the facts, the answers and both links in the update state', async () => {
     const html = await renderHtml(
       createElement(EventRegistrationEmail, { ...props, isUpdate: true }),
     )
 
     for (const fragment of [
-      'Start date',
       'Saturday, 19 July 2026',
       'Question A?',
       'A friend recommended it',
       'mailto:sam@example.com?subject=',
-      'https://cloud.test/admin/collections/events/42',
+      props.signupsUrl,
     ]) {
       expect(html, `an update should carry ${fragment}`).toContain(fragment)
     }
@@ -689,7 +685,14 @@ describe('text on a brand gradient', () => {
 
   it('is what the header title and the filled button are painted with', async () => {
     const brand = getEmailBrand('sahaj-atlas')
-    const { html } = await renderEmail(createElement(InviteEmail, inviteProps))
+    const { html } = await renderEmail(
+      createElement(SignInLinkEmail, {
+        name: 'Jo',
+        project: 'sahaj-atlas',
+        signInUrl: 'https://cloud.test/x?t=1',
+        validFor: '15 minutes',
+      }),
+    )
 
     // Wired, not merely available: both sites take the rule's answer for this
     // project's own gradient, so neither can drift back to a constant.

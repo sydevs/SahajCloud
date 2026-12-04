@@ -45,6 +45,7 @@ const managerRecipient: RegistrationRecipient = {
   destination: 'anna.manager@example.com',
   name: 'Anna Kightley',
   channel: 'email',
+  managerId: 42,
 }
 
 interface Scenario {
