@@ -25,12 +25,11 @@ import { geocodeLocation, isDoubtfulAddress } from '@/lib/mapbox/geocoder'
 import { makeManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
+import { MAX_FILE_POINT_KM } from './constants'
+
 export type Geocode = (args: GeocodeLocationArgs) => Promise<GeocodeOutcome>
 
 type LocateResult = { ok: true; location: GeocodedLocation } | { ok: false; error: string }
-
-/** How far a trusted file point may lie from its row's town centre. */
-const MAX_FILE_POINT_KM = 100
 
 /** `Query too long - 21/20 tokens`, which v6 answers a long address with as a 422. */
 const TOO_LONG_RE = /too long\D+(\d+)\s*\/\s*(\d+)/i

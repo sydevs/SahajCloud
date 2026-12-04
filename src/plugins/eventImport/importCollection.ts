@@ -31,7 +31,12 @@ import { baseLanguageOrDefault, getLanguageOptions } from '@/lib/locales'
 import { isAdminManager, isManager, resolveOwnedRegionIds } from '@/plugins/access'
 import type { PurgeWindow, RetentionConfig } from '@/types/retention'
 
-import { IMPORT_RETENTION_DAYS, IMPORT_STALL_MS, IMPORT_TASK } from './constants'
+import {
+  IMPORT_RETENTION_DAYS,
+  IMPORT_STALL_MS,
+  IMPORT_TASK,
+  MAX_FILE_POINT_KM,
+} from './constants'
 import { prepareUpload } from './csv/upload'
 import { targetRegionFilterOptions, validateTargetRegion } from './targetRegion'
 
@@ -234,8 +239,7 @@ const SIDEBAR_FIELDS: Field[] = [
     defaultValue: false,
     admin: {
       position: 'sidebar',
-      description:
-        'Place each class at its own `latitude` and `longitude` columns instead of where Mapbox finds its address. Rows without coordinates still use the address lookup, and every row is still filed under the city Mapbox finds for it.',
+      description: `Place each class at its own \`latitude\` and \`longitude\` columns instead of where Mapbox finds its address. Rows without coordinates still use the address lookup, and every row is still filed under the city Mapbox finds for it. A row whose point is more than ${MAX_FILE_POINT_KM} km from that city is skipped, so a swapped pair is caught rather than published.`,
     },
   },
   {
