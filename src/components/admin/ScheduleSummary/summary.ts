@@ -5,23 +5,6 @@ import { toText } from 'rrule-temporal/totext'
 import { buildRRuleTemporal } from '@/lib/schedule/scheduleHooks'
 import type { EventSchedule } from '@/types/schedule'
 
-/** Extracted schedule sub-field values from form state. */
-interface ScheduleFormValues {
-  firstDate?: string
-  firstDate_tz?: string
-  recurrenceType?: string
-  interval?: number
-  weekdays?: string[]
-  monthlyMode?: string
-  monthDay?: number
-  weekNumber?: string
-  weekdayOfMonth?: string
-  endingType?: string
-  count?: number
-  untilDate?: string
-  breaks: number
-}
-
 /** What the banner says. */
 interface Summary {
   title: string
@@ -38,22 +21,25 @@ const EMPTY: Summary = {
  * Read the schedule group's values from form state, where its sub-fields sit
  * as flat paths: `{groupPath}.{subField}`.
  */
-function extractScheduleValues(formState: FormState, groupPath: string): ScheduleFormValues {
+function extractScheduleValues(
+  formState: FormState,
+  groupPath: string,
+): Partial<EventSchedule> & { breaks: number } {
   const get = (subField: string) => formState[`${groupPath}.${subField}`]?.value
   const exclusions = formState[`${groupPath}.exclusions`]
   return {
-    firstDate: get('firstDate') as string | undefined,
-    firstDate_tz: get('firstDate_tz') as string | undefined,
-    recurrenceType: get('recurrenceType') as string | undefined,
-    interval: get('interval') as number | undefined,
-    weekdays: get('weekdays') as string[] | undefined,
-    monthlyMode: get('monthlyMode') as string | undefined,
-    monthDay: get('monthDay') as number | undefined,
-    weekNumber: get('weekNumber') as string | undefined,
-    weekdayOfMonth: get('weekdayOfMonth') as string | undefined,
-    endingType: get('endingType') as string | undefined,
-    count: get('count') as number | undefined,
-    untilDate: get('untilDate') as string | undefined,
+    firstDate: get('firstDate') as EventSchedule['firstDate'],
+    firstDate_tz: get('firstDate_tz') as EventSchedule['firstDate_tz'],
+    recurrenceType: get('recurrenceType') as EventSchedule['recurrenceType'],
+    interval: get('interval') as EventSchedule['interval'],
+    weekdays: get('weekdays') as EventSchedule['weekdays'],
+    monthlyMode: get('monthlyMode') as EventSchedule['monthlyMode'],
+    monthDay: get('monthDay') as EventSchedule['monthDay'],
+    weekNumber: get('weekNumber') as EventSchedule['weekNumber'],
+    weekdayOfMonth: get('weekdayOfMonth') as EventSchedule['weekdayOfMonth'],
+    endingType: get('endingType') as EventSchedule['endingType'],
+    count: get('count') as EventSchedule['count'],
+    untilDate: get('untilDate') as EventSchedule['untilDate'],
     breaks: exclusions?.rows?.length ?? 0,
   }
 }
@@ -101,7 +87,7 @@ export function summarizeSchedule(formState: FormState, groupPath: string): Summ
     }
 
     // The rule the server stores, so the banner cannot describe a different series.
-    const rule = buildRRuleTemporal(values as Partial<EventSchedule>)
+    const rule = buildRRuleTemporal(values)
     if (!rule) return null
     const breaks = values.breaks ? `, with ${plural(values.breaks, 'scheduled break')}` : ''
     return {
