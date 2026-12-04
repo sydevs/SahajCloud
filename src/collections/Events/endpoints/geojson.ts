@@ -6,13 +6,7 @@ import { INVALID_TEXT_REPRESENTATION, mapPostgresCastError } from '@/lib/databas
 import { readFailureResponse, requireActiveClient } from '@/lib/endpoints'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
 import { LOCALES } from '@/lib/locales'
-import {
-  selectParameter,
-  populateParameter,
-  depthParameter,
-  limitParameter,
-  pageParameter,
-} from '@/lib/openapi/clientReadParametersDocs'
+import { CLIENT_READ_PARAMETERS, LIST_PARAMETERS } from '@/lib/openapi/clientReadParametersDocs'
 import { errorResponseDoc } from '@/lib/openapi/operations'
 import type { Event } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
@@ -60,46 +54,6 @@ const toBoolean = (value: unknown): boolean | undefined => {
   return undefined
 }
 
-/**
- * Query parameters for `GET /api/events/geojson` — the standard client read
- * params (forwarded straight into the events read, so the same `select`/
- * `populate` rules apply) plus `where` / `sort` / `locale`.
- */
-const eventGeoJsonParameters: NonNullable<CustomEndpointDocumentation['parameters']> = [
-  selectParameter,
-  populateParameter,
-  depthParameter,
-  limitParameter,
-  pageParameter,
-  {
-    name: 'where',
-    in: 'query',
-    required: false,
-    description:
-      'Standard Payload `where` filter in bracket notation, e.g. ' +
-      '`where[eventType][equals]=offline`. Applied to the underlying events read.',
-    schema: { type: 'object', additionalProperties: true },
-  },
-  {
-    name: 'sort',
-    in: 'query',
-    required: false,
-    description: 'Field to sort by; prefix with `-` for descending (e.g. `-createdAt`).',
-    schema: { type: 'string' },
-  },
-  {
-    name: 'locale',
-    in: 'query',
-    required: false,
-    // `all` is deliberately absent: `events` has no localized field, so a
-    // cross-locale read of this endpoint resolves to the same feature
-    // collection. The `locale` parameter on the collection reads documents it
-    // (`clientReadParametersDocs.ts`), which is where a consumer looks.
-    description: 'Locale for localized fields. Defaults to the request locale.',
-    schema: { type: 'string', enum: LOCALES.map((l) => l.code) },
-  },
-]
-
 const openapi = {
   tags: ['Events'],
   summary: 'Events as a GeoJSON FeatureCollection',
@@ -133,7 +87,40 @@ const openapi = {
     'event still resolves, with a working `webPath` / `webUrl`, so old links ' +
     'keep opening.',
   operationId: 'eventsGeoJson',
-  parameters: eventGeoJsonParameters,
+  parameters: [
+    // The standard client read params, forwarded straight into the events read, so the same
+    // `select`/`populate` rules apply.
+    ...LIST_PARAMETERS.filter((name) => name !== 'locale').map(
+      (name) => CLIENT_READ_PARAMETERS[name],
+    ),
+    {
+      name: 'where',
+      in: 'query',
+      required: false,
+      description:
+        'Standard Payload `where` filter in bracket notation, e.g. ' +
+        '`where[eventType][equals]=offline`. Applied to the underlying events read.',
+      schema: { type: 'object', additionalProperties: true },
+    },
+    {
+      name: 'sort',
+      in: 'query',
+      required: false,
+      description: 'Field to sort by; prefix with `-` for descending (e.g. `-createdAt`).',
+      schema: { type: 'string' },
+    },
+    {
+      name: 'locale',
+      in: 'query',
+      required: false,
+      // `all` is deliberately absent: `events` has no localized field, so a
+      // cross-locale read of this endpoint resolves to the same feature
+      // collection. The `locale` parameter on the collection reads documents it
+      // (`clientReadParametersDocs.ts`), which is where a consumer looks.
+      description: 'Locale for localized fields. Defaults to the request locale.',
+      schema: { type: 'string', enum: LOCALES.map((l) => l.code) },
+    },
+  ],
   responses: {
     '200': {
       description: 'A GeoJSON FeatureCollection of events.',
