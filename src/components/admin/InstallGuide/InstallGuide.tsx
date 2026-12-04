@@ -32,6 +32,7 @@ import { ownedHost, primaryPageUrl, reportedMountsFor } from '@/lib/clients/site
 import type { CanonicalVerification } from '@/lib/clients/verification'
 import type { Client } from '@/payload-types'
 
+import { InstallBanners } from './InstallBanners'
 import styles from './InstallGuide.module.css'
 import {
   alreadyVerified,
@@ -39,8 +40,9 @@ import {
   buildInstallModel,
   buildMilestones,
   checkOutcome,
+  installBanners,
+  installSettled,
   sectionConfirmed,
-  stageBanner,
   type StepStatus,
 } from './installModel'
 import { InstallProgress } from './InstallProgress'
@@ -49,6 +51,7 @@ import {
   PLATFORM_LABELS,
   PLATFORM_RECOGNISE,
   readAtlasAddress,
+  SIZING_HELP,
   TRACK_META,
   TRACKS_BY_PLATFORM,
   tracksFor,
@@ -373,11 +376,10 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   // The poll. Re-reading the record is what turns a report arriving on the
   // volunteer's own site into a confirmed install with nothing clicked.
   //
-  // ⚠ **It stops once the install is finished and clean.** Nothing the tab
-  // reads can change from there without a person, and a volunteer leaves this
-  // page open — so polling on would be 360 document reads an hour saying the
-  // same thing. "Check again" is the way back.
-  const settled = model.stage === 'verified'
+  // ⚠ **It stops once nothing it reads can change without a person** — see
+  // `installSettled`. A volunteer leaves this page open, so polling on would be
+  // 360 document reads an hour saying the same thing.
+  const settled = installSettled(model)
   useEffect(() => {
     if (settled) return
     const timer = setInterval(() => void reread(), POLL_MS)
@@ -445,7 +447,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const tracksHere = platform ? TRACKS_BY_PLATFORM[platform] : []
   const showProblem = addressInput.trim() !== '' && address.problem !== null
   const ready = activeTrack !== null && atlasPath !== null
-  const stage = stageBanner(model.stage, activeTrack?.searchListings !== false)
+  const banners = installBanners(model)
   const verifiedPage = verification?.verified
   const livePage = verifiedPage
     ? `https://${verifiedPage.domain}${verifiedPage.mount}`
@@ -468,26 +470,9 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   return (
     <div className={styles.layout}>
       <div className={styles.main}>
-        <div className={styles.banners}>
-          <InfoBanner
-            title={
-              // Live means verified, so the verified page is the one to link.
-              model.stage === 'verified' && livePage ? (
-                <>
-                  Your atlas is live at{' '}
-                  <a href={livePage} rel="noreferrer" target="_blank">
-                    {livePage.replace(/^https:\/\//, '')}
-                  </a>
-                </>
-              ) : (
-                stage.title
-              )
-            }
-            type={stage.type}
-          >
-            {stage.text}
-          </InfoBanner>
-          {apiKey === null ? (
+        <InstallBanners banners={banners} liveUrl={livePage} />
+        {apiKey === null ? (
+          <div className={styles.banners}>
             <InfoBanner
               action={{ href: editUrl, label: 'Generate one on the Edit tab' }}
               title="No API key yet"
@@ -495,8 +480,8 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
             >
               Every value below needs one.
             </InfoBanner>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
 
         <section className={styles.section}>
           <h3 className={styles.heading}>
@@ -666,6 +651,24 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
             </div>
           </section>
         ) : null}
+
+        {/* Last, and only while the widget reported a box too small to browse in: it is a
+            problem to fix rather than a step in the install, so it carries no number. */}
+        {model.problems.includes('room') ? (
+          <section className={styles.section} id={SIZING_HELP.anchor}>
+            <h3 className={styles.heading}>{SIZING_HELP.title}</h3>
+            <p className={styles.intro}>
+              <Inline text={SIZING_HELP.intro} />
+            </p>
+            <ol className={styles.actions}>
+              {SIZING_HELP.steps.map((step) => (
+                <li key={step}>
+                  <Inline text={step} />
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
       </div>
 
       <aside className={styles.sidebar}>
@@ -781,9 +784,7 @@ function CheckButton({ busy, onClick }: { busy: boolean; onClick: () => void }) 
 function ResultBanner({ banner }: { banner: BannerContent }) {
   return (
     <div className={styles.result} role="status">
-      <InfoBanner title={banner.title} type={banner.type}>
-        {banner.text}
-      </InfoBanner>
+      <InstallBanners banners={[banner]} />
     </div>
   )
 }

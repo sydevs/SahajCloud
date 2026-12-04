@@ -8,6 +8,7 @@ import { fixtureGaps } from '@/fixture/coverage'
 import { FIXTURE_FILES_DIR } from '@/fixture/load'
 import { fixtureOrder } from '@/fixture/order'
 import { VIEWS } from '@/fixture/views'
+import type { Client } from '@/payload-types'
 import config from '@/payload.config'
 
 const SRC = path.resolve(__dirname, '../../src')
@@ -79,5 +80,21 @@ describe('preview fixture coverage', () => {
       await fs.access(path.join(FIXTURE_FILES_DIR, file)).catch(() => missing.push(file))
     }
     expect(missing).toEqual([])
+  })
+
+  /**
+   * ⚠ `canonical.verification.verified.mount` is a path, as `splitMountKey` writes it — never the
+   * whole URL. A fixture holding a URL reads as a page the service does not have, so
+   * `alreadyVerified` misses and opening the Install tab spends a real Browser Rendering call on
+   * every preview. Two rows held one before this guard; both were copies of the first.
+   */
+  it('stores every verified mount as a path, as the verifier writes it', () => {
+    const clients = FIXTURES.find((fixture) => fixture.slug === 'clients')
+    const mounts = (clients?.entries ?? []).flatMap((entry) => {
+      const mount = (entry.data as Client).canonical?.verification?.verified?.mount
+      return mount ? [mount] : []
+    })
+    expect(mounts.length).toBeGreaterThan(0)
+    expect(mounts.filter((mount) => !mount.startsWith('/'))).toEqual([])
   })
 })
