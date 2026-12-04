@@ -124,7 +124,7 @@ export const IMPORT_COLUMNS: readonly ColumnSpec[] = [
     name: 'longitude',
     field: 'address.longitude',
     requirement: 'optional',
-    help: 'Decimal degrees, e.g. 13.4189. Fill in both or neither.',
+    help: 'Decimal degrees, e.g. 13.4189. Fill in both or neither. A point more than 100 km from the city is refused.',
     example: '',
   },
   {

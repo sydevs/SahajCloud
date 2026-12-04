@@ -146,21 +146,30 @@ describe('locateRow', () => {
 
   it('trusts the row’s own point when asked, filing it by its town alone', async () => {
     const geocode = geocoder({ address: found(bengaluruStreet), place: found(bidar) })
-    const placed = await locateRow(row({ latitude: '17.9133', longitude: '77.5301' }), geocode, {
+    const placed = await locateRow(row({ latitude: '13.0512', longitude: '77.6201' }), geocode, {
       trustCoordinates: true,
     })
     expect(placed).toEqual({
       ok: true,
       location: {
         ...bidar,
-        latitude: 17.9133,
-        longitude: 77.5301,
+        latitude: 13.0512,
+        longitude: 77.6201,
         mapboxId: expect.stringMatching(/^manual-/),
       },
     })
     if (placed.ok) expect(addressFeatureMapboxId(placed.location)).toBe(placed.location.mapboxId)
     expect(geocode).toHaveBeenCalledTimes(1)
     expect(geocode).toHaveBeenCalledWith(expect.objectContaining({ kind: 'place' }))
+  })
+
+  it('refuses a trusted point far from the row’s town, such as a swapped pair', async () => {
+    const geocode = geocoder({ place: found(bidar) })
+    const swapped = row({ latitude: '77.6201', longitude: '13.0512' })
+    expect(await locateRow(swapped, geocode, { trustCoordinates: true })).toEqual({
+      ok: false,
+      error: expect.stringMatching(/^latitude and longitude are [\d,]+ km from Bidar — /),
+    })
   })
 
   it('ignores the row’s point unless the import trusts it', async () => {

@@ -34,6 +34,9 @@ interface LocateOptions {
   trustCoordinates?: boolean
 }
 
+/** How far a trusted file point may lie from its row's town centre. */
+const MAX_FILE_POINT_KM = 100
+
 /** `Query too long - 21/20 tokens`, which v6 answers a long address with as a 422. */
 const TOO_LONG_RE = /too long\D+(\d+)\s*\/\s*(\d+)/i
 
@@ -67,6 +70,15 @@ export async function locateRow(
     const town = await townOf()
     if (town.status !== 'found') return settle(town, noTown)
     const point = { latitude: Number(latitude), longitude: Number(longitude) }
+    // Range and format pass a swapped pair or a dropped minus sign, which would
+    // publish the class in another country under the right city.
+    const km = distanceKm(point, town.location)
+    if (km > MAX_FILE_POINT_KM) {
+      return {
+        ok: false,
+        error: `latitude and longitude are ${Math.round(km).toLocaleString('en')} km from ${town.location.placeName ?? city} — check they are not swapped or missing a minus sign`,
+      }
+    }
     return { ok: true, location: { ...town.location, ...point, mapboxId: makeManualMapboxId() } }
   }
 
@@ -113,6 +125,22 @@ export async function locateRow(
     ok: false,
     error: `postcode ${postcode} is in ${fallback.location.placeName ?? 'another town'}, not ${city} (${supplied(['address', answer], ['postcode', fallback.location])}) — check the city and postcode`,
   }
+}
+
+type Point = { latitude: number; longitude: number }
+
+/**
+ * Great-circle distance by the haversine formula. shortcut: hand-rolled for its
+ * one caller; reach for `@turf/distance` if a second geodesic need appears.
+ */
+function distanceKm(a: Point, b: Point): number {
+  const rad = (deg: number) => (deg * Math.PI) / 180
+  const h =
+    Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +
+    Math.cos(rad(a.latitude)) *
+      Math.cos(rad(b.latitude)) *
+      Math.sin(rad(b.longitude - a.longitude) / 2) ** 2
+  return 2 * 6371 * Math.asin(Math.sqrt(h))
 }
 
 /**
