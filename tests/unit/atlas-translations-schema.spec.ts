@@ -370,7 +370,11 @@ describe('atlas translations seeds', () => {
       }
 
       expect(invented).toEqual([])
-      expect(entries.length).toBeGreaterThan(100)
+
+      // A locale may omit any key (`_meta.omitted_keys`), so no corpus size is
+      // derivable — and every per-locale case here folds over this list, so an
+      // empty seed would pass them all over nothing.
+      expect(entries.length).toBeGreaterThan(0)
     },
   )
 
