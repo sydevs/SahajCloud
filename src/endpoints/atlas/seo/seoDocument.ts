@@ -9,17 +9,17 @@
  *
  * **Two things this module deliberately does not do:**
  *
- * - **It never composes prose.** Nothing in the atlas is localized — not an
- *   event title, not a region name, not a description (the widget translates
- *   its own chrome client-side). So a sentence written here would be English
- *   served to a Dutch site's `<head>`, in the one place a visitor cannot skip.
- *   Titles are the document's own names; a region, which has no description
- *   field at all, gets `description: null` and the host writes its own line in
- *   its own language.
- * - **It never recomputes a canonical.** `canonical` is the `webUrl` the caller
- *   read off the document. If this module could derive one, that would be a
- *   second implementation of #640 free to disagree with the first. Appending
- *   the widget's `?locale=` is the whole of what it does to that URL
+ * - **It never composes prose.** A region's name and a class's title are single
+ *   values the widget translates client-side, and a region has no description
+ *   field at all — so a sentence written here would be English served to a
+ *   Dutch site's `<head>`, in the one place a visitor cannot skip. A region
+ *   gets `description: null` and the host writes its own line in its own
+ *   language. The root's copy is per locale, and arrives already resolved
+ *   (`./rootStrings`).
+ * - **It never recomputes a canonical.** `webUrl` is the one the caller read off
+ *   the document. If this module could derive one, that would be a second
+ *   implementation of #640 free to disagree with the first. Appending the
+ *   widget's `?locale=` is the whole of what it does to that URL
  *   ({@link canonicalLinks}).
  */
 
@@ -37,6 +37,7 @@ import type {
   AtlasSeoSchedule,
 } from '../../responseTypes'
 
+import { localeForLanguage } from '@/lib/locales'
 import { addressOneLine, scheduleOneLine } from '@/lib/notifications/eventDetails'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { getLocalTimeHHMM } from '@/lib/schedule/scheduleHooks'
@@ -120,35 +121,35 @@ export function truncateAtWord(text: string, max: number): string {
 }
 
 /**
- * The address half of every answer, carried identically by all three document
- * inputs below and read by {@link canonicalLinks}.
+ * The five values every answer's addresses are built from, carried identically
+ * by all three document inputs below and read by {@link canonicalLinks}.
+ *
+ * ⚠ **It carries `webUrl`, not `canonical`, deliberately.** Those are two
+ * different URLs once a `?locale=` page is in play, and a builder holding both
+ * under one name is how a URL sink comes to publish the bare page's address on
+ * a `?locale=` page — the self-contradiction #1343 exists to remove. The
+ * canonical is {@link canonicalLinks}' output and nothing else.
  */
 export interface CanonicalLinksInput {
   /**
-   * The document's own `webUrl`, read — never rebuilt — and `null` when no
-   * owner can publish one.
+   * The document's own `webUrl` — the mount page's URL for the root — read,
+   * never rebuilt, and `null` when no owner can publish one.
    */
-  canonical: string | null
+  webUrl: string | null
   /** The locale this answer is rendered for. */
   locale: string
   /**
-   * The locale the bare canonical's page is served in: the language of the
-   * client that owns it (`Clients.language`, #957).
+   * The owning client's own language, a bare ISO 639-1 subtag
+   * (`Clients.language`, #957), or `null` when none is on file.
    */
-  ownerLocale: string
+  ownerLanguage: string | null
   /** Enabled atlas locales, for the hreflang cluster. */
   locales: readonly string[]
   /**
-   * The host is rendering `<canonical>?locale=<locale>` rather than the bare
-   * canonical. Only the host knows, so only the host says.
+   * The host is rendering `<webUrl>?locale=<locale>` rather than the bare page.
+   * Only the host knows, so only the host says.
    */
   localeQuery: boolean
-}
-
-/** The canonical with the widget's UI language appended, in either URL shape. */
-function localeUrl(canonical: string, code: string): string {
-  const separator = canonical.includes('?') ? '&' : '?'
-  return `${canonical}${separator}${LOCALE_QUERY_PARAM}=${code}`
 }
 
 /**
@@ -161,7 +162,7 @@ function localeUrl(canonical: string, code: string): string {
  * owner's own language takes the bare URL and every other language takes
  * `?locale=`. Which language that is comes from `Clients.language` on the
  * client owning the page, so the bare URL is annotated with the language it is
- * actually served in.
+ * actually served in, and never with a guess.
  *
  * `locales` comes from the `sy-atlas-config` global (see `./atlasLocales`), not
  * from a constant — an operator turning a language off has to stop us telling
@@ -179,20 +180,30 @@ export function canonicalLinks(input: CanonicalLinksInput): {
   canonical: string | null
   alternates: AtlasSeoAlternate[]
 } {
-  const { canonical, locale, ownerLocale, locales, localeQuery } = input
-  if (!canonical) return { canonical: null, alternates: [] }
+  const { webUrl, locale, ownerLanguage, locales, localeQuery } = input
+  if (!webUrl) return { canonical: null, alternates: [] }
+
+  // ⚠ **No language on file claims no language.** `Clients.language` is written
+  // by the Install tab and nothing backfills it, so folding absent into English
+  // would publish `hreflang="en"` for a page nobody said was English. With none,
+  // every language keeps `?locale=` and the bare page is reached through
+  // `x-default` alone — the cluster these clients already had.
+  const ownerLocale = ownerLanguage ? localeForLanguage(ownerLanguage) : null
+  const separator = webUrl.includes('?') ? '&' : '?'
+  // One rule, read twice: the page's own address and its row in the cluster are
+  // the same answer for the same locale, rather than two derivations that have
+  // to agree.
+  const hrefFor = (code: string): string =>
+    code === ownerLocale ? webUrl : `${webUrl}${separator}${LOCALE_QUERY_PARAM}=${code}`
 
   return {
-    canonical: localeQuery && locale !== ownerLocale ? localeUrl(canonical, locale) : canonical,
+    canonical: localeQuery ? hrefFor(locale) : webUrl,
     alternates:
       locales.length === 0
         ? []
         : [
-            ...locales.map((code) => ({
-              hreflang: code,
-              href: code === ownerLocale ? canonical : localeUrl(canonical, code),
-            })),
-            { hreflang: 'x-default', href: canonical },
+            ...locales.map((code) => ({ hreflang: code, href: hrefFor(code) })),
+            { hreflang: 'x-default', href: webUrl },
           ],
   }
 }
@@ -315,10 +326,7 @@ export function eventCard(
   }
 }
 
-/**
- * Everything the endpoint resolved for the atlas root (#739). Its `canonical`
- * is the mount page's own URL, read from the client record.
- */
+/** Everything the endpoint resolved for the atlas root (#739). */
 export interface RootSeoInput extends CanonicalLinksInput {
   /** Operator-written title, already resolved to a non-empty string. */
   title: string
@@ -391,12 +399,7 @@ function locationNode(
 }
 
 /** The schema.org `Event` node, plus its `Schedule` when the class recurs. */
-function eventNode(
-  input: EventSeoInput,
-  content: AtlasSeoEventContent,
-  url: string | null,
-): JsonLdNode {
-  const { event } = input
+function eventNode(event: Event, content: AtlasSeoEventContent, url: string | null): JsonLdNode {
   const { schedule, address } = content
   const interval = Math.max(event.schedule?.interval ?? 0, 1)
   const unit = schedule.recurrence ? REPEAT_UNIT[schedule.recurrence] : undefined
@@ -474,7 +477,7 @@ export function buildEventSeo(input: EventSeoInput): AtlasSeoDocument {
       locale,
       image: content.images[0] ?? null,
     }),
-    jsonLdGraph: jsonLdGraph([eventNode(input, content, canonical), breadcrumbList(breadcrumbs)]),
+    jsonLdGraph: jsonLdGraph([eventNode(event, content, canonical), breadcrumbList(breadcrumbs)]),
     breadcrumbs,
     content,
   }

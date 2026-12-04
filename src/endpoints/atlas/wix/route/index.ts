@@ -41,9 +41,10 @@ import {
  *   never `noindex`. Only the routing probe's own path is. ⚠ The router sends
  *   no `lang` on the site's primary language, which is the service's own
  *   (`Clients.language`), not English.
- * - ⚠ **No `?locale=` alternate reaches Wix**, and this endpoint never sends
- *   `localeQuery`: those URLs name pages a Wix site does not serve. Wix
- *   Multilingual publishes the cluster from its own prefixes.
+ * - ⚠ **No `hreflang` row reaches Wix**, and this endpoint never sends
+ *   `localeQuery`: the atlas gives each language a `?locale=` address, which a
+ *   Wix site does not serve. Wix Multilingual publishes the cluster from the
+ *   path prefixes it does serve (`../shape.ts`).
  *
  * A root endpoint, like `/api/atlas/seo`, so `requireClientAccess` and
  * `countClientRead` stand in for the usage plugin's gates

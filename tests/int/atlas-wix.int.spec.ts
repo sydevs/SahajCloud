@@ -90,6 +90,18 @@ describe('atlas Wix endpoints', () => {
   const callSeo = (query: Record<string, unknown>, user: TestUser = owner) =>
     call<AtlasSeoResponse>(atlasSeo, query, user)
 
+  // `skipAvailableLocalesCheck` is what makes this writable: the field refuses
+  // a locale whose translations are not published, and this suite publishes
+  // none. ⚠ Every caller restores `['en']` — this is a global every other case
+  // reads.
+  const setLocales = (locales: string[]) =>
+    payload.updateGlobal({
+      slug: 'sy-atlas-config',
+      data: { availableLocales: locales } as never,
+      context: { skipAvailableLocalesCheck: true },
+      overrideAccess: true,
+    })
+
   beforeAll(async () => {
     const env = await createTestEnvironment()
     payload = env.payload
@@ -380,29 +392,20 @@ describe('atlas Wix endpoints', () => {
       expect(english.body.head.metaTags).toContainEqual({ property: 'og:locale', content: 'en' })
     })
 
-    // A `?locale=` URL is not a page a Multilingual site serves, so publishing
-    // one as an alternate submits a 404 to a crawler. `/germany` is owned
-    // elsewhere, which is what makes the links non-empty at all.
-    it('publishes no `?locale=` alternate for a page it links', async () => {
-      await payload.updateGlobal({
-        slug: 'sy-atlas-config',
-        data: { availableLocales: ['en', 'fr'] } as never,
-        context: { skipAvailableLocalesCheck: true },
-        overrideAccess: true,
-      })
+    // Every row of our cluster names a `?locale=` page a Multilingual site does
+    // not serve, so it publishes its own from its path prefixes and we send the
+    // canonical alone. `/germany` is owned elsewhere, which is what makes the
+    // links non-empty at all.
+    it('publishes the canonical alone for a page it links, never an hreflang row', async () => {
+      await setLocales(['en', 'fr'])
       try {
-        const { body } = await callRoute({ path: '/germany', lang: 'en' })
+        // Not vacuous: there really is a cluster here to have dropped.
         const seo = await callSeo({ route: '/germany' })
-        expect(seo.body.alternates.some((row) => row.href.includes('locale='))).toBe(true)
-        expect(body.head.links.length).toBeGreaterThan(1)
-        expect(body.head.links.every((link) => !link.href.includes('locale='))).toBe(true)
+        expect(seo.body.alternates.length).toBeGreaterThan(1)
+        const { body } = await callRoute({ path: '/germany', lang: 'en' })
+        expect(body.head.links.map((link) => link.rel)).toEqual(['canonical'])
       } finally {
-        await payload.updateGlobal({
-          slug: 'sy-atlas-config',
-          data: { availableLocales: ['en'] } as never,
-          context: { skipAvailableLocalesCheck: true },
-          overrideAccess: true,
-        })
+        await setLocales(['en'])
       }
     })
   })

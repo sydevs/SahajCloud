@@ -98,16 +98,17 @@ export const wixRouteResponse = z.object({
       links: z
         .array(
           z.object({
-            rel: z.string().describe('`canonical` or `alternate`.'),
+            rel: z.string().describe('`canonical`.'),
             href: z.string(),
-            hreflang: z.string().optional().describe('On an `alternate` only.'),
+            hreflang: z.string().optional().describe('Unused — no `alternate` row is sent.'),
           }),
         )
         .describe(
-          'Empty when the page is its own canonical: Wix then writes the self-canonical and ' +
-            'Wix Multilingual the `hreflang` cluster, and ours beside them would give the ' +
-            'page two canonicals. No `alternate` carries a `?locale=` URL — a Multilingual ' +
-            'site serves its languages under path prefixes, not that parameter.',
+          'The `canonical` row, and nothing else. Empty when the page is its own canonical: ' +
+            'Wix writes the self-canonical itself, and ours beside it would give the page ' +
+            'two. No `hreflang` cluster is sent either — the atlas gives each language a ' +
+            '`?locale=` address, which a Multilingual site does not serve, so the cluster ' +
+            'is Wix Multilingual’s to publish from its own path prefixes.',
         ),
       // ⚠ Objects, not the pre-escaped string `/api/atlas/seo` hands WordPress,
       // because Wix serializes them itself and escapes `<` and `>` as `\u003C`

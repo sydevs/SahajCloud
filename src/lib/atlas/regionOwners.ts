@@ -358,7 +358,7 @@ export function getRegionOwners(req: PayloadRequest): Promise<Map<number, Canoni
  * one. It is the same `CanonicalOwner` shape a subtree owner has, and it
  * takes the same host check, so the two cannot disagree about what a
  * publishable canonical looks like. Precedence is the caller's business.
- * {@link getCanonicalUrlBase} settles it by not resolving the fallback at
+ * {@link canonicalOwnerForRegion} settles it by not resolving the fallback at
  * all when the region has an owner.
  */
 export function canonicalTargetFor(owner: CanonicalOwner | undefined): CanonicalTarget {

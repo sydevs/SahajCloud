@@ -23,9 +23,15 @@ import { resolveAtlasSitemap } from './resolve'
  * and query-vs-path routing. A sitemap is the one artefact whose whole job is to
  * publish URLs a crawler will fetch, so a disagreement there is a set of 404s
  * submitted to Google on purpose. `loc` is therefore the document's own `webUrl`
- * — the identical field `/seo` returns as `canonical`, read from the identical
- * place — and `tests/int/atlas-sitemap.int.spec.ts` asserts the two agree rather
- * than trusting that they do.
+ * — the identical field `/seo` returns as `canonical` when asked without
+ * `localeQuery`, read from the identical place — and
+ * `tests/int/atlas-sitemap.int.spec.ts` asserts the two agree rather than
+ * trusting that they do.
+ *
+ * ⚠ **It enumerates the bare URLs only** (#1343). Each enabled language has a
+ * `?locale=` page of its own, and those are published through the `/seo`
+ * answer's `alternates` rather than here — a crawler reaches them from the
+ * cluster on the page it already fetched.
  *
  * **Contract notes a consumer must not guess at:**
  *

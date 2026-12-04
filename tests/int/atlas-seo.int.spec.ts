@@ -140,6 +140,50 @@ describe('atlasSeo endpoint', () => {
   const readEvent = (id: number) =>
     payload.findByID({ collection: 'events', id, depth: 0, overrideAccess: true })
 
+  /**
+   * A client that owns a region's canonical URLs.
+   *
+   * The host, mount and routing a canonical is built from live in
+   * `canonical.verification.verified` — job-written from what the CMS observed
+   * on the live page — so every half has to be set for a client to own anything
+   * (#633's trust boundary, consumed by #640). `routing` is the derived verdict
+   * (#644), and `language` the service's own, left unset where no case reads it.
+   */
+  const createOwner = (args: {
+    label: string
+    region: number
+    domain: string
+    mount: string
+    routing: 'path' | 'query'
+    language?: string
+  }) =>
+    testData.createClient(payload, managerId, {
+      label: args.label,
+      roles: ['sahaj-atlas-client'],
+      region: args.region,
+      ...(args.language ? { language: args.language } : {}),
+      site: { domain: args.domain, page: args.mount },
+      canonical: {
+        owned: true,
+        verification: {
+          verified: {
+            domain: args.domain,
+            mount: args.mount,
+            widgetVersion: 2,
+            at: '2026-08-18T00:00:00.000Z',
+          },
+          failureCount: 0,
+          attempts: [],
+          routingProbe: {
+            at: '2026-08-18T00:00:00.000Z',
+            verdict: args.routing,
+            failedAttempts: 0,
+          },
+        },
+      },
+      enabled: true,
+    } as never)
+
   // `availableLocales` is a `hasMany` select of bare locale codes (#705),
   // replacing the `{ code }` array `languages` used to store.
   //
@@ -207,64 +251,30 @@ describe('atlasSeo endpoint', () => {
       parent: region.sandbox,
     })
 
-    // The host/mount/routing a canonical is built from live in
-    // `canonical.verification.verified` — job-written from what the CMS observed
-    // on the live page — so both halves have to be set for a client to own
-    // anything (#633's trust boundary, consumed by #640).
-    await testData.createClient(payload, managerId, {
-      label: 'UK Atlas Client',
-      roles: ['sahaj-atlas-client'],
-      region: region.uk,
-      site: { domain: OWNER_DOMAIN, page: OWNER_MOUNT },
-      canonical: {
-        owned: true,
-        verification: {
-          verified: {
-            domain: OWNER_DOMAIN,
-            mount: OWNER_MOUNT,
-            widgetVersion: 2,
-            at: '2026-08-18T00:00:00.000Z',
-          },
-          failureCount: 0,
-          attempts: [],
-          // The shape is the derived verdict (#644).
-          routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
-        },
-      },
-      enabled: true,
-    } as never)
-
     region.netherlands = await createRegion({
       name: 'Netherlands',
       slug: 'netherlands',
       level: 'country',
     })
 
-    // The same shape as the UK owner, differing in the two things #1343 turns
-    // on: the service's own language, and a `query` routing verdict, whose
-    // canonical ends `?atlas=` and so needs `&` to carry another parameter.
-    await testData.createClient(payload, managerId, {
+    await createOwner({
+      label: 'UK Atlas Client',
+      region: region.uk,
+      domain: OWNER_DOMAIN,
+      mount: OWNER_MOUNT,
+      routing: 'path',
+    })
+    // The owner whose own language is not English, and whose canonical ends
+    // `?atlas=` and so needs `&` to carry another parameter — the two things
+    // #1343 turns on (#1343).
+    await createOwner({
       label: 'NL Atlas Client',
-      roles: ['sahaj-atlas-client'],
       region: region.netherlands,
+      domain: NL_DOMAIN,
+      mount: NL_MOUNT,
+      routing: 'query',
       language: 'nl',
-      site: { domain: NL_DOMAIN, page: NL_MOUNT },
-      canonical: {
-        owned: true,
-        verification: {
-          verified: {
-            domain: NL_DOMAIN,
-            mount: NL_MOUNT,
-            widgetVersion: 2,
-            at: '2026-08-18T00:00:00.000Z',
-          },
-          failureCount: 0,
-          attempts: [],
-          routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: 'query', failedAttempts: 0 },
-        },
-      },
-      enabled: true,
-    } as never)
+    })
 
     const clientDoc = await testData.createClient(payload, managerId, {
       label: 'Atlas SEO Reader',
@@ -635,10 +645,9 @@ describe('atlasSeo endpoint', () => {
       const { body } = await callSeo({ route: '/united-kingdom' })
       expect(body.alternates.map((row) => row.hreflang)).toEqual(['en', 'x-default'])
       expect(body.alternates.at(-1)).toEqual({ hreflang: 'x-default', href: body.canonical })
-      // The owning service publishes in English, so English IS the bare page —
-      // a `?locale=en` row here would be a self-canonical duplicate of it
-      // (#1343).
-      expect(body.alternates[0]?.href).toBe(body.canonical)
+      // This owner declares no `language`, so no row claims the bare page
+      // (#1343). The owner-language row is the `/netherlands` case below.
+      expect(body.alternates[0]?.href).toBe(`${body.canonical}?locale=en`)
     })
 
     // Isolated: these mutate a global every other case reads, so the set is
@@ -758,28 +767,13 @@ describe('atlasSeo endpoint', () => {
       expect(graph['@graph'][0].url).toBe(body.canonical)
     })
 
-    // Every host built before the flag asks exactly this way, and its pages are
-    // the bare ones. This is the back-compatibility guarantee.
-    it('keeps the bare canonical for a caller that sends no flag', async () => {
-      const { body } = await callSeo({ route: '/netherlands', locale: 'fr' })
-      expect(body.canonical).toBe(NL_CANONICAL)
-    })
-
-    // The owner's language has no `?locale=` page — the bare URL is it.
-    it('keeps the bare canonical for the owner’s own language, flag and all', async () => {
-      const { body } = await callSeo({
-        route: '/netherlands',
-        locale: 'nl',
-        localeQuery: 'true',
-      })
-      expect(body.canonical).toBe(NL_CANONICAL)
-    })
-
     // The three document types share one rule, so each is checked once rather
     // than re-running the matrix the unit spec owns. The root and a bare view
     // of it are one page, so they answer alike.
+    // The region case is the `/netherlands` one above; these are the other
+    // document types, which each wire `openGraph` and their own JSON-LD node.
+    // The root and a bare view of it are one page, and answer alike.
     it.each([
-      ['a region', '/united-kingdom'],
       ['a class', 'EVENT'],
       ['the root', '/'],
       ['a bare view route', '/search'],
@@ -960,13 +954,16 @@ describe('atlasSeo endpoint', () => {
       expect(body.description).toBeNull()
     })
 
-    // This caller owns nothing, so its canonical is the We Meditate surface and
-    // the language that surface publishes in is English.
+    // This caller owns nothing, so there is no client whose language could
+    // claim the bare page: every row keeps `?locale=` and `x-default` is the
+    // only way back to it (#1343).
     it('carries the same hreflang cluster shape a region gets', async () => {
       const { body } = await callSeo({ route: '/' })
       expect(body.alternates.at(-1)).toEqual({ hreflang: 'x-default', href: body.canonical })
       expect(body.canonical).not.toContain('locale=')
-      expect(body.alternates.find((row) => row.hreflang === 'en')?.href).toBe(body.canonical)
+      expect(body.alternates.find((row) => row.hreflang === 'en')?.href).toBe(
+        `${body.canonical}?locale=en`,
+      )
     })
 
     it('publishes JSON-LD that parses and needs no second escape', async () => {

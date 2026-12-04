@@ -13,7 +13,6 @@ import {
 } from '@/lib/atlas/regionOwners'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
 import type { LocaleCode } from '@/lib/locales'
-import { localeForLanguage } from '@/lib/locales'
 import { EVENT_IMAGE_LIMIT, readEventImages } from '@/lib/utilities/eventImages'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Event, Region } from '@/payload-types'
@@ -148,15 +147,13 @@ async function rootSeo(
     getAtlasLocales(req),
     canonicalOwnerForClient(req, req.user?.id),
   ])
-  const canonical = canonicalMountUrl(canonicalTargetFor(owner))
-
   return buildRootSeo({
     ...strings,
-    canonical,
+    webUrl: canonicalMountUrl(canonicalTargetFor(owner)),
     locale,
-    // The caller's own page, so the caller's own language — the root is the
-    // one route whose canonical is not resolved through region ownership.
-    ownerLocale: localeForLanguage(owner?.language),
+    // The caller's own page, so the caller's own language — the root is the one
+    // route whose canonical is not resolved through region ownership.
+    ownerLanguage: owner?.language ?? null,
     locales,
     localeQuery,
   })
@@ -224,8 +221,8 @@ async function regionSeo(
     // round trip for it.
     getAtlasLocales(req),
     // Whose page `region.webUrl` names, so the cluster's bare row is annotated
-    // with the language that page is served in. Both halves are per-request
-    // memoized maps, so this costs no query.
+    // with the language that page is served in. Already resolved for this
+    // request by the `webUrl` read above, so this costs no query.
     canonicalOwnerForRegion(req, region.id),
   ])
 
@@ -242,12 +239,12 @@ async function regionSeo(
     // The document's own path, not the caller's string: a legacy or stale
     // prefix resolves here and is answered with the route it should have used.
     route: region.webPath ?? `/${target.slug}`,
-    canonical: region.webUrl ?? null,
+    webUrl: region.webUrl ?? null,
     breadcrumbs,
     events,
     eventCount: listing.totalDocs,
     locale,
-    ownerLocale: localeForLanguage(owner?.language),
+    ownerLanguage: owner?.language ?? null,
     localeQuery,
   })
 }
@@ -301,7 +298,10 @@ async function eventSeo(
       : readEventImages(imageIds, { payload: req.payload, overrideAccess: false, req }),
     regionId === null ? Promise.resolve([]) : regionBreadcrumbs(req, regionId),
     getAtlasLocales(req),
-    canonicalOwnerForRegion(req, regionId),
+    // Skipped with no region, as its two siblings are: `webUrl` is `null` there
+    // too, so the answer would go unread — and nothing has warmed the owner
+    // memo, so it would be two real reads.
+    regionId === null ? Promise.resolve(undefined) : canonicalOwnerForRegion(req, regionId),
   ])
   const images = seoImages(rawImages)
 
@@ -309,7 +309,7 @@ async function eventSeo(
     locales,
     event,
     route,
-    canonical: event.webUrl ?? null,
+    webUrl: event.webUrl ?? null,
     // The event is the last rung of its own trail; the rungs above it are its
     // region's ancestry.
     breadcrumbs: [...breadcrumbs, { name: event.title, route, url: event.webUrl ?? null }],
@@ -317,7 +317,7 @@ async function eventSeo(
     locale,
     // The class's canonical is its region's owner's page, so its language is
     // that owner's too.
-    ownerLocale: localeForLanguage(owner?.language),
+    ownerLanguage: owner?.language ?? null,
     localeQuery,
   })
 }

@@ -2,6 +2,7 @@ import type { AtlasSeoDocument } from '../../src/endpoints/atlas/seo/seoDocument
 
 import { describe, expect, it } from 'vitest'
 
+import { canonicalLinks } from '../../src/endpoints/atlas/seo/seoDocument'
 import {
   isProbePath,
   normalizeAtlasPath,
@@ -33,17 +34,19 @@ const GRAPH = {
 const CANONICAL = 'https://sahajayoga.ca/classes/ca/ontario'
 
 /**
- * The cluster `/api/atlas/seo` answers for this page, with `en` and `fr`
- * enabled on `sy-atlas-config` and the owning service publishing in English:
- * the owner's language at the bare canonical, every other language at
- * `?locale=` (#1343). Verified against `canonicalLinks` in
- * `tests/unit/atlas-seo-document.spec.ts`, which owns that rule.
+ * The cluster `/api/atlas/seo` really answers for this page — built by the
+ * producer rather than transcribed, so a change to the rule cannot leave this
+ * spec filtering a shape nothing emits. Its inputs are a service publishing in
+ * English with `en` and `fr` enabled on `sy-atlas-config`, which puts a
+ * `?locale=` row in the cluster for `wixLinks` to have an opinion about.
  */
-const ALTERNATES = [
-  { hreflang: 'en', href: CANONICAL },
-  { hreflang: 'fr', href: `${CANONICAL}?locale=fr` },
-  { hreflang: 'x-default', href: CANONICAL },
-]
+const { alternates: ALTERNATES } = canonicalLinks({
+  webUrl: CANONICAL,
+  locale: 'en',
+  ownerLanguage: 'en',
+  locales: ['en', 'fr'],
+  localeQuery: false,
+})
 
 const regionAnswer = (overrides: Partial<AtlasSeoDocument> = {}): AtlasSeoDocument =>
   ({
@@ -103,15 +106,12 @@ describe('wixLinks', () => {
     expect(wixLinks(regionAnswer(), true)).toEqual([])
   })
 
-  // A Wix Multilingual site serves each language under its own path prefix, so
-  // a `?locale=` URL names a page it does not answer — and publishing one as an
-  // alternate submits a 404 to a crawler.
-  it('publishes the canonical and only the alternates this site serves', () => {
-    expect(wixLinks(regionAnswer(), false)).toEqual([
-      { rel: 'canonical', href: CANONICAL },
-      { rel: 'alternate', href: CANONICAL, hreflang: 'en' },
-      { rel: 'alternate', href: CANONICAL, hreflang: 'x-default' },
-    ])
+  // A Wix Multilingual site serves each language under its own path prefix and
+  // publishes its own cluster from them, so every row of ours names a page this
+  // site does not answer. The fixture carries one, to prove the point is live.
+  it('publishes the canonical alone, never an hreflang row', () => {
+    expect(ALTERNATES.some((row) => row.href.includes('locale='))).toBe(true)
+    expect(wixLinks(regionAnswer(), false)).toEqual([{ rel: 'canonical', href: CANONICAL }])
   })
 
   it('is empty when there is no canonical to publish', () => {
