@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-  # The merge queue runs the required checks against a merge_group ref, not
-  # the PR head. Without this trigger the check never reports and the queue
-  # stalls forever. (why: sydevs/claude-workflow docs/why.md#github-owns-the-merge)
+  # The queue runs the required checks against a merge_group ref, not the PR
+  # head, so without this the check never reports and the queue stalls forever.
+  # (why: sydevs/claude-workflow docs/why.md#github-owns-the-merge)
   merge_group:
 
 concurrency:
@@ -19,10 +19,8 @@ jobs:
   test:
     name: Lint, Test & Smoke
     runs-on: ubuntu-latest
-    # Covers the unit and integration lanes plus the preview steps after them,
-    # whose longest wait is `REACHABLE_TIMEOUT_MS` in scripts/preview-domain.ts.
-    # Raise this with that bound, or a slow certificate ends the job here instead
-    # of at the error naming it.
+    # Raise this with `REACHABLE_TIMEOUT_MS` in scripts/preview-domain.ts, or a
+    # slow certificate ends the job here instead of at the error naming it.
     timeout-minutes: 40
     services:
       postgres:
@@ -39,31 +37,24 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      # Integration tests connect here. Each suite uses an isolated schema.
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/payload_test
     steps:
       - uses: actions/checkout@v7
 
-      # ── Docs-only changes take the light lane ───────────────────────────────
-      # A change touching nothing but markdown, docs/, .claude/ or .vscode/ can
-      # break nothing below except the formatter: eslint and prettier both
-      # ignore .claude/, and no code or test reads a .md file. So it runs only
-      # `format:check` and passes in a minute or two instead of 12–16.
-      #
       # ⚠ Gate the steps, never the job or the workflow. This job is the
       # required check, and skipping it would drop the markdown format check.
-      # (why: sydevs/claude-workflow docs/why.md#a-docs-only-change-takes-the-light-lane)
-      # A change to nothing but translation schemas, locale seeds and the
-      # generated types takes the narrow lane: lint, format and both
-      # typechecks still run, and only the specs that read those files.
-      # Keep the regex in step with `translationOnly.repos.SahajCloud` in
+      # Keep `narrow` in step with `translationOnly.repos.SahajCloud` in
       # claude-workflow's loop-config.json.
-      # (why: sydevs/claude-workflow docs/why.md#a-translation-key-is-approved-by-actions)
+      # (why: sydevs/claude-workflow docs/why.md#a-docs-only-change-takes-the-light-lane,
+      #  docs/why.md#a-translation-key-is-approved-by-actions)
       - name: Classify the change
         id: scope
         uses: sydevs/claude-workflow/.github/actions/change-scope@main
         with:
-          narrow: '^src/globals/[A-Za-z]+Translations/translationsSchema\.json$|^seeds/[a-z-]+-translations/data\.[A-Za-z-]+\.json$|^src/payload-types\.ts$'
+          # ⚠ The two synced copies are absent on purpose: a change to one moves
+          # columns and types, so it is never a translation-only edit (#1317).
+          # `wm-app` is the one schema still declared here (#1324).
+          narrow: '^src/globals/WeMeditateAppTranslations/translationsSchema\.json$|^seeds/[a-z-]+-translations/data\.[A-Za-z-]+\.json$|^src/payload-types\.ts$'
 
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -71,12 +62,16 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Refuses a hand edit to a copied contract — the files `contractSync` names
+      # in claude-workflow's loop-config.json. A PR that leaves them alone passes
+      # however far a producer has moved.
+      # (why: sydevs/claude-workflow docs/why.md#a-contract-check-checks-what-a-pr-changes)
+      - name: Contract check
+        uses: sydevs/claude-workflow/.github/actions/contract-check@main
       - run: pnpm lint
         if: ${{ steps.scope.outputs.full == 'true' }}
-      # Its own step, so a formatting failure names itself rather than
-      # reading as a lint error. `pnpm lint` is eslint only, and nothing
-      # here checked the formatter until #992: a prettier bump landed
-      # without a reformat and 229 files drifted silently (#991).
+      # `pnpm lint` is eslint only, so this is the sole gate over formatting.
+      # Nothing checked it until #992, and 229 files had drifted (#991).
       - name: Check formatting
         run: pnpm format:check
       - if: ${{ steps.scope.outputs.full == 'true' }}
@@ -85,22 +80,14 @@ jobs:
         run: pnpm typecheck:tests # the root tsconfig excludes `tests`, so specs need their own pass (#606)
       - if: ${{ steps.scope.outputs.full == 'true' && steps.scope.outputs.narrow != 'true' }}
         run: pnpm test # runs test:unit and test:int (integration runs against Postgres)
-      # Both projects, filtered to the specs whose file names say they read
-      # the translation files, plus preview-targets, which imports the schemas.
+      # `preview-targets` is in the filter because it imports the schemas.
       - if: ${{ steps.scope.outputs.narrow == 'true' }}
         run: pnpm exec vitest run --config ./vitest.config.mts translation preview-targets
 
-      # ── Smoke specs against the Railway PR preview ──────────────────────────
-      # Find the PR's Railway preview URL from Railway's commit status. This
-      # uses the built-in GITHUB_TOKEN, so it needs no Railway API token.
-      # Wait until the preview is healthy, then run the smoke specs against
-      # it. This step skips gracefully, with an empty preview_url, when no
-      # preview environment exists — for example, a PR whose own branch is
-      # a deployed environment.
-      # It FAILS, rather than skipping, when a deploy succeeds but publishes
-      # no host. That is a missing Railway domain, not an absent preview, and
-      # reading it as one hid a dead smoke lane for weeks (#661). A bare
-      # re-run does not clear it — see RAILWAY_RUNBOOK.md.
+      # ⚠ It FAILS, rather than skipping, when a deploy succeeds but publishes no
+      # host: that is a missing Railway domain, not an absent preview, and reading
+      # it as one hid a dead smoke lane for weeks (#661). A bare re-run does not
+      # clear it — see RAILWAY_RUNBOOK.md.
       - name: Discover Railway preview URL
         id: preview
         if: ${{ steps.scope.outputs.full == 'true' }}
@@ -117,11 +104,8 @@ jobs:
           building at the deadline. Treat this job as 'unit + integration passed', not 'smoke \
           passed'."
 
-      # ── The preview's fixed address, and the data a reviewer opens it on ────
-      # Register `pr-<n>.cloud-preview.sydevelopers.com` against the Railway host
-      # discovered above. Every push runs it, so an existing address exits 0.
-      # The daily sweep in `cleanup-preview-assets.yml` deletes it a day after
-      # this PR closes.
+      # `pr-<n>.cloud-preview.sydevelopers.com`, idempotent per push. The daily
+      # sweep in `cleanup-preview-assets.yml` deletes it a day after this PR closes.
       - name: Register the preview's fixed address
         id: address
         if: ${{ steps.preview.outputs.preview_url != '' }}
@@ -136,15 +120,9 @@ jobs:
             --host '${{ steps.preview.outputs.preview_url }}')"
           echo "fixed_url=$url" >> "$GITHUB_OUTPUT"
 
-      # Wait for the preview to load its committed fixture (`src/fixture/`),
-      # which it does into itself at boot, so every page a reviewer opens has
-      # content on it.
-      #
-      # ⚠ It goes RED when the load fails or never ends, and that is the point
-      # (#1073, #1168): a change used to be allowed to admit "Data: not seeded"
-      # in a line of its description, and every check accepted the line. A PR
-      # with no preview at all still only warns, above — this step is skipped
-      # there.
+      # ⚠ It goes RED when the fixture load fails or never ends, and that is the
+      # point (#1073, #1168): a change used to be allowed to admit "Data: not
+      # seeded" in its description, and every check accepted the line.
       #
       # ⚠ Never split this into a job of its own. A new job is a new check name
       # no ruleset requires, the merge gate reads SKIPPED as OK, and
@@ -166,13 +144,9 @@ jobs:
           SMOKE_RUN_ID: pr-${{ github.event.pull_request.number }}-${{ github.run_id }}
         run: pnpm test:smoke
 
-  # Dependency-vulnerability gate. Fails only when this PR ADDS a dependency
-  # with a high or critical advisory that reaches production code. An
-  # advisory against a dependency already on main fails nothing here: the
-  # sydevs loop's daily Dependabot check fixes those, so an unrelated PR is
-  # never blocked by something it did not cause. Shared by the sydevs repos;
-  # the rules live in
-  # sydevs/claude-workflow/.github/workflows/dependency-review.yml.
+  # Fails only on a dependency this PR ADDS, so an advisory already on main never
+  # blocks an unrelated PR — the loop's daily Dependabot check fixes those.
+  # (why: sydevs/claude-workflow docs/why.md#dependency-review-checks-what-a-pr-adds)
   dependencies:
     name: Dependency Review
     uses: sydevs/claude-workflow/.github/workflows/dependency-review.yml@main

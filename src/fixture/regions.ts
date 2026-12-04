@@ -11,6 +11,7 @@ export const REGION_IDS = {
   unmanagedRegion: 1_002_011,
   unmanagedCity: 1_002_012,
   unmanagedVenue: 1_002_013,
+  venueDiacritic: 1_002_014,
 } as const
 
 const manual = (seed: string) => `manual-fixture-${seed}`
@@ -101,6 +102,24 @@ export default fixture('regions', [
       subtitle: '3 Quay Street',
       latitude: 51.201,
       longitude: 0.301,
+      radius: 150,
+    },
+  },
+  // The one fixture slug carrying a native letter, so the atlas route checks can
+  // be run against a preview. `ä` has a decomposed spelling as well, and both
+  // have to resolve to this row (#1274).
+  {
+    id: REGION_IDS.venueDiacritic,
+    data: {
+      level: 'venue',
+      parent: REGION_IDS.citySecond,
+      mapboxId: manual('universitat-hall'),
+      name: 'Fixture Universit\u00e4t Hall',
+      slug: 'fixture-universit\u00e4t-hall',
+      generateSlug: false,
+      subtitle: '7 Lindenweg',
+      latitude: 51.205,
+      longitude: 0.305,
       radius: 150,
     },
   },

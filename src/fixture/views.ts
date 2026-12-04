@@ -93,6 +93,10 @@ export const VIEWS: ViewRegistry = {
     doc('events', EVENT_THURSDAY),
     doc('regions', REGION_CITY),
   ),
+  '@/components/admin/ManagerPicker#default': links(
+    doc('events', EVENT_THURSDAY),
+    doc('regions', REGION_CITY),
+  ),
   '@/components/admin/LogTable#default': links(
     doc('events', EVENT_THURSDAY),
     doc('events', EVENT_REMINDED),
@@ -157,6 +161,7 @@ export const VIEWS: ViewRegistry = {
     doc('imports', 1_024_001),
     doc('imports', 1_024_002),
     doc('imports', 1_024_003),
+    doc('imports', 1_024_005),
   ),
   '@/components/admin/EventImport/TemplateLink#default': links(
     list('imports'),

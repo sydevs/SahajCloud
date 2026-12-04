@@ -9,9 +9,9 @@
  *
  * It lives here, rather than in `@/fields/translationsField`, because two
  * unrelated owners read it: the field builder (storage keys) and the schema
- * walker (which keys a locale must populate). The email resolver derives the
- * category at runtime from `Intl.PluralRules` instead, so it shares the naming
- * convention rather than this constant.
+ * walker (which keys a locale must populate). `createTranslator` leaves the
+ * runtime choice of a category to i18next, which reads it from
+ * `Intl.PluralRules`.
  */
 export const PLURAL_CATEGORIES = ['one', 'few', 'many', 'other'] as const
 

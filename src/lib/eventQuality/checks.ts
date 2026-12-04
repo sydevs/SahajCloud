@@ -2,8 +2,9 @@ import type { CheckContext, EventQualityInput, QualityCheck, RedundancyKind } fr
 
 import { addressPlaceName, firstAddressSegment } from '@/lib/eventTitle/compose'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
+import { createTranslator } from '@/lib/translations/translator'
 
-import { EVENT_QUALITY_COPY, fillCopy, REDUNDANCY_PHRASES } from './copy'
+import { EVENT_QUALITY_COPY, REDUNDANCY_PHRASES } from './copy'
 import {
   containsContactInfo,
   containsPhrase,
@@ -68,9 +69,24 @@ function joinPhrases(phrases: string[]): string {
   return `${phrases.slice(0, -1).join(', ')} and ${phrases[phrases.length - 1]}`
 }
 
+const REDUNDANCY_DETAIL_TEMPLATES = {
+  'description.quality': EVENT_QUALITY_COPY['description.quality'].detail,
+  'title.quality': EVENT_QUALITY_COPY['title.quality'].detail,
+} as const
+
+/**
+ * `createTranslator` builds an i18next instance per call, and these sentences
+ * render for every event in a listing (#1331). One instance serves both:
+ * neither template carries a locale.
+ */
+const translateRedundancy = createTranslator(REDUNDANCY_DETAIL_TEMPLATES)
+
 /** Turn the kinds found into the sentence the panel shows. */
-function redundancyDetail(template: string, kinds: RedundancyKind[]): string {
-  return fillCopy(template, {
+function redundancyDetail(
+  key: keyof typeof REDUNDANCY_DETAIL_TEMPLATES,
+  kinds: RedundancyKind[],
+): string {
+  return translateRedundancy(key, {
     problems: joinPhrases(kinds.map((kind) => REDUNDANCY_PHRASES[kind])),
   })
 }
@@ -128,10 +144,7 @@ export const EVENT_QUALITY_CHECKS: readonly QualityCheck[] = [
     dependsOn: 'description.missing',
     evaluate: (ctx) => redundantParts(ctx.descriptionText, ctx).length > 0,
     detail: (ctx) =>
-      redundancyDetail(
-        EVENT_QUALITY_COPY['description.quality'].detail,
-        redundantParts(ctx.descriptionText, ctx),
-      ),
+      redundancyDetail('description.quality', redundantParts(ctx.descriptionText, ctx)),
   },
   {
     key: 'title.quality',
@@ -146,7 +159,7 @@ export const EVENT_QUALITY_CHECKS: readonly QualityCheck[] = [
       const kinds = redundantTitleParts(ctx)
       return kinds.length === 0
         ? EVENT_QUALITY_COPY['title.quality'].genericDetail
-        : redundancyDetail(EVENT_QUALITY_COPY['title.quality'].detail, kinds)
+        : redundancyDetail('title.quality', kinds)
     },
   },
   {

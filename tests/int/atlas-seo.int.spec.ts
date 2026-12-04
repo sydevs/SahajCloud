@@ -23,6 +23,7 @@ import { createTestEnvironment } from '../utils/testHelpers'
  *       └─ meeting-hall     + one event   ← a shared venue under the city
  *   france              ← unowned, so it falls back to the We Meditate surface
  *   └─ sandbox-city         ← where cases that create their own class put it
+ *       └─ universität-trier  ← a native-letter slug, for the NFC cases
  *
  * Ownership at the country level and a venue under a city are both
  * load-bearing: the first proves the canonical is read per document rather than
@@ -168,6 +169,15 @@ describe('atlasSeo endpoint', () => {
       slug: 'sandbox-city',
       level: 'city',
       parent: region.france,
+    })
+
+    // A native-letter slug, for the NFD route case below. It hangs under France
+    // so the `united-kingdom` subtree counts above stay untouched.
+    region.trier = await createRegion({
+      name: 'Universit\u00e4t Trier',
+      slug: 'universit\u00e4t-trier',
+      level: 'venue',
+      parent: region.sandbox,
     })
 
     // The host/mount/routing a canonical is built from live in
@@ -349,6 +359,71 @@ describe('atlasSeo endpoint', () => {
       const { body } = await callSeo({ route: '/united-kingdom' })
       expect(body.description).toBeNull()
       expect(body.openGraph['og:description']).toBeUndefined()
+    })
+
+    // The parser composes a decoded segment and `slugify` composed the stored
+    // slug, so the two spellings of one word meet. The widget and We Meditate
+    // resolve the decomposed form; this endpoint answering nothing where they
+    // answer a region is what makes a canonical describe a document its own page
+    // does not (#1274). The matrix of spellings is the unit spec's.
+    it('resolves a decomposed (NFD) slug to the same region as its composed spelling', async () => {
+      // The fixture's own assumption, asserted rather than trusted: Payload runs
+      // a posted slug through `slugify` on create.
+      expect((await readRegion(region.trier)).slug).toBe('universit\u00e4t-trier')
+
+      const composed = await callSeo({ route: '/france/sandbox-city/universit\u00e4t-trier' })
+      const decomposed = await callSeo({ route: '/france/sandbox-city/universita\u0308t-trier' })
+
+      expect(composed.status).toBe(200)
+      expect(composed.body.id).toBe(region.trier)
+      expect(decomposed.status).toBe(200)
+      expect(decomposed.body.id).toBe(region.trier)
+      expect(decomposed.body.canonical).toBe(composed.body.canonical)
+    })
+
+    // The read side composing is only half of it. `generateSlug` is off for
+    // regions, so an update posting a slug stores the bytes as typed — and a
+    // decomposed one would be reachable by no spelling the parser can produce,
+    // while the sitemap went on advertising its `webPath`.
+    it('stores a decomposed slug composed, so the column and the parser agree', async () => {
+      const updated = await payload.update({
+        collection: 'regions',
+        id: region.trier,
+        overrideAccess: true,
+        data: { slug: 'universita\u0308t-trier' } as never,
+      })
+
+      expect(updated.slug).toBe('universit\u00e4t-trier')
+      // The published route carries the composed spelling too, so the sitemap
+      // and this endpoint cannot disagree about the same region.
+      expect(updated.webPath).toBe('/france/sandbox-city/universit\u00e4t-trier')
+      expect((await callSeo({ route: updated.webPath! })).body.id).toBe(region.trier)
+    })
+
+    // The compose runs at `beforeValidate`, ahead of the slug's own uniqueness
+    // `validate`, so a decomposed paste of a slug already taken is refused with
+    // the 400 that check exists to give rather than the UNIQUE index's 500.
+    it('refuses a decomposed slug that composes onto one already taken, as a 400', async () => {
+      const neighbour = await createRegion({
+        name: 'Trier Nachbar',
+        slug: 'trier-nachbar',
+        level: 'venue',
+        parent: region.sandbox,
+      })
+
+      await expect(
+        payload.update({
+          collection: 'regions',
+          id: neighbour,
+          overrideAccess: true,
+          data: { slug: 'universita\u0308t-trier' } as never,
+        }),
+      ).rejects.toMatchObject({
+        status: 400,
+        data: { errors: [{ path: 'slug', message: expect.stringContaining('already in use') }] },
+      })
+
+      expect((await readRegion(neighbour)).slug).toBe('trier-nachbar')
     })
   })
 

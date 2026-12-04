@@ -27,7 +27,7 @@
  */
 
 import type { ContentSlug } from './types'
-import type { FieldAccess, PayloadRequest, Where } from 'payload'
+import type { BaseFilter, FieldAccess, PayloadRequest, Where } from 'payload'
 
 import { isAdminManager, isManager } from './adminOnly'
 import {
@@ -96,15 +96,6 @@ export async function ownedRegionFilterOptions(
       ? [...ownedRegionIds, current]
       : ownedRegionIds
   return selectable.length ? { id: { in: selectable } } : false
-}
-
-/** `Where` selecting events inside the owned subtree, unioned with directly-owned events. */
-function eventScopeWhere(ownedRegionIds: number[], userId: number): Where {
-  const or: Where[] = [{ manager: { equals: userId } }]
-  // Skip an empty `in` (matches nothing, and some adapters dislike it) — the
-  // manager clause alone still scopes correctly when the user owns no regions.
-  if (ownedRegionIds.length) or.unshift({ region: { in: ownedRegionIds } })
-  return or.length === 1 ? or[0]! : { or }
 }
 
 /**
@@ -216,8 +207,35 @@ export async function scopeRegionSubtreeWrite({
   // Bulk update: no one stored row to compare, so an outside region is a
   // re-home attempt.
   if (newRegionId !== null && !ownedRegionIds.includes(newRegionId)) return false
-  return eventScopeWhere(ownedRegionIds, userId)
+  // Skip an empty `in` (matches nothing, and some adapters dislike it) — the
+  // manager clause alone still scopes correctly when the user owns no regions.
+  const mine: Where = { manager: { equals: userId } }
+  return ownedRegionIds.length ? { or: [{ region: { in: ownedRegionIds } }, mine] } : mine
 }
+
+/**
+ * `admin.baseFilter` for a region-scoped collection: a non-admin manager's list
+ * holds what they may edit, not the project-wide read.
+ *
+ * ⚠ **A list filter, not access.** It narrows the list view, its drawers, the
+ * rich-text link picker and a relationship inside a Lexical block; a document
+ * opened by its URL, a relationship select and the REST API still read
+ * project-wide.
+ *
+ * ⚠ **Only the block case can refuse a save.** `BlocksFeature` ANDs this
+ * filter into each block relationship's `filterOptions`
+ * (`applyBaseFilterToFields`), and a block field validates in the normal pass,
+ * so `validateFilterOptions` enforces it on save — a link node validates as
+ * `onChange`, which skips `filterOptions` and narrows the menu alone. Inert
+ * while no block relates to `events` or `regions`.
+ */
+export const managedListFilter =
+  (collection: ContentSlug): BaseFilter =>
+  async ({ req }) => {
+    if (!isManager(req.user)) return null
+    const scope = await scopeRegionSubtreeWrite({ req, collection, operation: 'update' })
+    return typeof scope === 'object' ? scope : { id: { exists: false } }
+  }
 
 /**
  * Whether this request's user may hand out a role on a row sitting in
@@ -243,6 +261,24 @@ async function maySetManagerOn(
   if (!ownedRegionIds.length) return false
   if (regionId === null || regionId === undefined) return true
   return ownedRegionIds.includes(Number(regionId))
+}
+
+/**
+ * Whether this request's user may name managers anywhere at all: an admin, or a
+ * region manager who owns a region. `POST /api/managers/invite-by-email` asks
+ * it before finding or creating an account for the manager pickers.
+ *
+ * ⚠ **It is the gate on creating an account, never on assigning one.** An
+ * account with no listing holds no role and is sent no invitation, so where it
+ * may be named is still the two field locks' answer, on the Save that names it.
+ *
+ * ⚠ **This is `maySetManagerOn`'s no-row answer, which exists to tell the admin
+ * whether to offer a Create button — far looser than any row-level test.** It
+ * is enough here only because `createManagerAccount` fixes every field it
+ * writes. Widen what the endpoint may set and this gate stops covering it.
+ */
+export function mayAssignManagers(req: PayloadRequest): Promise<boolean> {
+  return maySetManagerOn(req, null)
 }
 
 /**

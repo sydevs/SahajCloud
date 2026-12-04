@@ -37,8 +37,8 @@ export const EMAIL_STRING_DEFAULTS = {
   directions_cta: 'Get Directions',
   about_label: 'What to expect',
   contact_label: 'Your host',
-  // Plural family for a limited-run course's session count, selected by
-  // `pluralize()` via `Intl.PluralRules`. English needs only `one`/`other`;
+  // Plural family for a limited-run course's session count, read as
+  // `t('sessions_count', { count })`. English needs only `one`/`other`;
   // `few`/`many` are defined so a locale that uses them (ru/uk/cs) still falls
   // back to sensible English when a translator leaves the extra form blank —
   // `withDefaults` fills blanks from these defaults. `%{count}` = the number.
@@ -102,10 +102,10 @@ const RECURRENCE_PREFIX = 'recurrence_'
  * The keys above that the `emails` group itself declares.
  *
  * ⚠ The table spans two groups, so a writer that fills `emails` from the whole
- * of it sends twelve keys the group does not declare — and every leaf group
- * declares `additionalProperties: false`, so Payload refuses the write with
- * `Emails > Emails` rather than naming a key. `seeds/translations/import.ts`
- * fills blanks from this subset for that reason.
+ * of it would store twelve keys in a group that does not declare them — unread
+ * by the admin, which renders from the schema, and so a translator row nobody
+ * ever sees for copy the mail does render.
+ * `seeds/translations/import.ts` fills blanks from this subset for that reason.
  */
 export const EMAILS_GROUP_DEFAULTS: Record<string, string> = Object.fromEntries(
   Object.entries(EMAIL_STRING_DEFAULTS).filter(([key]) => !key.startsWith(RECURRENCE_PREFIX)),
@@ -113,46 +113,6 @@ export const EMAILS_GROUP_DEFAULTS: Record<string, string> = Object.fromEntries(
 
 /** Where the in-flight translations load is stashed on `req.context`. */
 const CACHE_KEY = 'registrationEmailStrings'
-
-/**
- * Substitute `%{key}` placeholders. An unknown placeholder is left intact so a
- * copy mistake is visible in the rendered email rather than silently blank.
- */
-export function interpolate(template: string, values: Record<string, string | number>): string {
-  return template.replace(/%\{(\w+)\}/g, (match, key: string) =>
-    key in values ? String(values[key]) : match,
-  )
-}
-
-/**
- * Select and interpolate the correct plural form of a string for `count`.
- *
- * Plural keys follow the `_one` / `_few` / `_many` / `_other` convention (the
- * CLDR categories). `Intl.PluralRules` — the platform's own CLDR data — picks
- * the category for the locale + count (Russian 2 → `few`, 5 → `many`; Czech
- * 5 → `other`), so no per-language plural logic is hardcoded here. The resolved
- * `<baseKey>_<category>` is used, falling back to `<baseKey>_other` for any
- * category the strings don't define. `resolveEmailStrings` has already filled
- * blank keys from the English defaults, so `_other` always resolves.
- *
- * @param strings - Resolved email strings for the locale.
- * @param baseKey - Plural key stem, e.g. `sessions_count`.
- * @param count - Quantity selecting the form; also supplied as `%{count}`.
- * @param locale - BCP-47 locale driving CLDR selection; defaults to `en`.
- * @param values - Extra `%{...}` substitutions, merged over `{ count }`.
- */
-export function pluralize(
-  strings: EmailStrings,
-  baseKey: string,
-  count: number,
-  locale?: LocaleCode | null,
-  values?: Record<string, string | number>,
-): string {
-  const category = new Intl.PluralRules(locale ?? DEFAULT_LOCALE).select(count)
-  const lookup = strings as Record<string, string | undefined>
-  const template = lookup[`${baseKey}_${category}`] ?? lookup[`${baseKey}_other`] ?? ''
-  return interpolate(template, { count, ...values })
-}
 
 /** Merge the global's `emails` and `event.recurrence` blobs over the English defaults. */
 function withDefaults(translations: unknown): EmailStrings {

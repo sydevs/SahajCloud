@@ -4,7 +4,7 @@
  * Three contracts, none of which any type can express:
  *
  * 1. **Three groups mirror code, not copy.** `registration.questions` keys are
- *    the question names a registration is stored under, `event.title` keys are
+ *    the question names a registration is stored under, `event.auto_title` keys are
  *    the auto-title slots, and `emails` keys are what the email resolver reads.
  *    A key renamed on one side alone renders blank, or silently stops matching.
  * 2. **A seed may only write keys the schema declares.** Since #705 each JSON
@@ -19,7 +19,7 @@ import path from 'path'
 
 import { describe, expect, it } from 'vitest'
 
-import schemaJson from '@/globals/SahajAtlasTranslations/translationsSchema.json' with { type: 'json' }
+import atlasTranslationsSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { EVENT_TITLE_SLOTS } from '@/lib/eventTitle/compose'
 import { EVENT_REGISTRATION_QUESTIONS } from '@/lib/registrations/questions'
 import { EMAIL_STRING_DEFAULTS, EMAILS_GROUP_DEFAULTS } from '@/lib/translations/emailStrings'
@@ -30,12 +30,13 @@ import { schemaShape } from '../utils/translationsSchemaShape'
 const SEED_LOCALES = ['cs', 'de', 'en', 'es', 'fr', 'hu', 'nl', 'pt-BR', 'ru', 'uk'] as const
 
 type Leaf = {
+  renamedFrom?: string
   type: 'string' | 'richText'
   maxLength?: number
   strict?: boolean
   plural?: boolean
   description?: string
-  default?: string
+  default?: string | Record<string, string>
 }
 type Node = {
   type: 'object'
@@ -43,7 +44,7 @@ type Node = {
   additionalProperties?: boolean
 }
 
-const schema = schemaJson as unknown as Node
+const schema = atlasTranslationsSchema as unknown as Node
 
 const isNode = (n: Leaf | Node): n is Node => n.type === 'object'
 
@@ -90,14 +91,35 @@ function leaf(dotted: string): Leaf {
 }
 
 /**
- * Every key whose English the schema declares itself, as its dotted path.
+ * The English the schema declares itself, by **storage** key.
  *
- * Unexpanded: a plural key's English is a CLDR family rather than a value, so
- * `collectLeafLookups` refuses a `default` beside `plural` and none can appear
- * here.
+ * Expanded, like `storageKeys()`: a plural key declares one value per CLDR
+ * form, and each is the English for its own stored key. Keying this by the
+ * declared name instead would leave every plural form looking unseeded, which
+ * is the direction that reads as a missing translation rather than as a
+ * mismatched set.
  */
+function declaredEnglish(): Map<string, string> {
+  const out = new Map<string, string>()
+
+  for (const key of declaredKeys()) {
+    const prop = leaf(key)
+    if (prop.plural === true) {
+      const forms = typeof prop.default === 'object' && prop.default !== null ? prop.default : {}
+      for (const [form, value] of Object.entries(forms)) {
+        if (typeof value === 'string') out.set(`${key}_${form}`, value)
+      }
+    } else if (typeof prop.default === 'string') {
+      out.set(key, prop.default)
+    }
+  }
+
+  return out
+}
+
+/** Every storage key whose English the schema declares itself. */
 function defaultedKeys(): Set<string> {
-  return new Set(declaredKeys().filter((key) => leaf(key).default !== undefined))
+  return new Set(declaredEnglish().keys())
 }
 
 type SeedFile = Record<string, unknown>
@@ -129,23 +151,20 @@ function collapsePlurals(keys: Iterable<string>): Set<string> {
 }
 
 describe('atlas translations schema', () => {
-  // The widget views, plus the two groups no widget view reads: `seo` is the
-  // atlas landing page's `<head>` copy (#739), `emails` is registrant mail.
-  it('has the view tabs, then seo and emails, in order', () => {
-    expect(Object.keys(schema.properties ?? {})).toEqual([
-      'common',
-      'countries',
-      'search',
-      'filters',
-      'online',
-      'event',
-      'calendar',
-      'registration',
-      'submit',
-      'share',
-      'seo',
-      'emails',
-    ])
+  // ⚠ **No tab list is pinned here, and that is deliberate.** Every atlas key
+  // is SahajAtlasWeb's since #1324, so a literal would red this lane on an
+  // ordinary sync commit rather than on anything this server decided. What the
+  // cases below hold is the part that is still ours: the groups whose keys
+  // mirror code here, and which this server would render blank on a rename.
+  it('declares the five groups only this server reads', () => {
+    // The declaration is upstream's, so the failure this catches is a sync that
+    // drops one: the widget renders none of these, so nothing else in this lane
+    // would notice until an email or a `<head>` came out empty.
+    expect(Object.keys(schema.properties ?? {})).toEqual(
+      expect.arrayContaining(['submit', 'seo', 'emails']),
+    )
+    expect(Object.keys(group('event').properties ?? {})).toContain('auto_title')
+    expect(Object.keys(group('common', 'chrome').properties ?? {})).toContain('widget_label')
   })
 
   it('names registration.questions exactly after EVENT_REGISTRATION_QUESTIONS, in order', () => {
@@ -154,8 +173,8 @@ describe('atlas translations schema', () => {
     )
   })
 
-  it('names event.title exactly after EVENT_TITLE_SLOTS', () => {
-    expect(Object.keys(group('event', 'title').properties ?? {}).sort()).toEqual(
+  it('names event.auto_title exactly after EVENT_TITLE_SLOTS', () => {
+    expect(Object.keys(group('event', 'auto_title').properties ?? {}).sort()).toEqual(
       [...EVENT_TITLE_SLOTS].sort(),
     )
   })
@@ -165,9 +184,9 @@ describe('atlas translations schema', () => {
 
   /**
    * ⚠ Against `EMAILS_GROUP_DEFAULTS`, not a filter spelled here: that export is
-   * what `seeds/translations/import.ts` fills the group from, and the group
-   * declares `additionalProperties: false`. A key in it the schema does not
-   * declare makes every seed run 400 on `Emails > Emails`.
+   * what `seeds/translations/import.ts` fills the group from. A key in it the
+   * schema does not declare is stored and never rendered, so its copy stays
+   * English in every locale with no row a translator could reach.
    */
   it('names emails exactly after EMAILS_GROUP_DEFAULTS, plural families collapsed', () => {
     expect([...collapsePlurals(Object.keys(group('emails').properties ?? {}))].sort()).toEqual(
@@ -227,7 +246,9 @@ describe('atlas translations schema', () => {
     expect(
       declaredKeys().filter(
         (key) =>
-          !key.startsWith('emails.') && !key.startsWith('event.title.') && !key.startsWith('seo.'),
+          !key.startsWith('emails.') &&
+          !key.startsWith('event.auto_title.') &&
+          !key.startsWith('seo.'),
       ).length,
     ).toBeGreaterThanOrEqual(200)
   })
@@ -250,11 +271,17 @@ describe('atlas translations seeds', () => {
    * A plural key is left out of the schema half: `collectLeafLookups` ignores a
    * `default` beside one, since its English is a CLDR family rather than a value.
    */
+  /**
+   * English for every key, from both of its homes.
+   *
+   * A plural key declares one value per CLDR form, and each is the English for
+   * its own storage key — so the declaration expands here exactly as the field
+   * builder expands it. Reading only the corpus file would miss every key whose
+   * English moved into the schema, silently, since the lookup merely misses.
+   */
   const englishValues = (): Map<string, string> =>
     new Map<string, string>([
-      ...[...defaultedKeys()]
-        .filter((key) => leaf(key).plural !== true)
-        .map((key) => [key, leaf(key).default as string] as [string, string]),
+      ...declaredEnglish(),
       ...(seedEntries(readSeed('en')) as Array<[string, string]>),
     ])
 
@@ -274,10 +301,10 @@ describe('atlas translations seeds', () => {
 
   // Both groups hold live production data. A seed that carried either would
   // overwrite registrant email chrome, or the CMS auto-titles, on every run.
-  it.each(SEED_LOCALES)('data.%s.json carries neither emails nor event.title', (locale) => {
+  it.each(SEED_LOCALES)('data.%s.json carries neither emails nor event.auto_title', (locale) => {
     const owned = seedEntries(readSeed(locale))
       .map(([key]) => key)
-      .filter((key) => key.startsWith('emails.') || key.startsWith('event.title.'))
+      .filter((key) => key.startsWith('emails.') || key.startsWith('event.auto_title.'))
     expect(owned).toEqual([])
   })
 
@@ -286,7 +313,7 @@ describe('atlas translations seeds', () => {
   // view reads, and it is covered here anyway: the seed owns it, and English is
   // the one locale where a blank landing description is an omission rather than
   // the deliberate `null` the endpoint answers with (#778). `emails` and
-  // `event.title` are seeded too, but from the English defaults the importer
+  // `event.auto_title` are seeded too, but from the English defaults the importer
   // merges into blank keys, never from this file. `few` and `many` are exempt:
   // English has no such plural category, and a value there would be invented.
   // A key declaring its own `default` is exempt for the reason the case below
@@ -299,11 +326,14 @@ describe('atlas translations seeds', () => {
         !seeded.has(key) &&
         !defaulted.has(key) &&
         !key.startsWith('emails.') &&
-        !key.startsWith('event.title.') &&
+        !key.startsWith('event.auto_title.') &&
         !/_(few|many)$/.test(key),
     )
     expect(missing).toEqual([])
-    expect(seeded.size).toBeGreaterThan(150)
+    // English now has two homes, so the floor that keeps this case from
+    // passing over nothing spans both: most of the widget's keys declare their
+    // own default and are deliberately absent from the corpus file.
+    expect(englishValues().size).toBeGreaterThan(150)
   })
 
   // One home per key. A `default` in `translationsSchema.json` is what reaches
@@ -368,32 +398,22 @@ describe('atlas translations seeds', () => {
     // locale shares it. `Online` is the same word in seven of these languages.
     // `%{title} in %{place}` is a plain pattern that German and Dutch both write
     // the same way.
-    cs: ['event.display.online', 'filters.dates.pill_range', 'filters.format.online'],
-    de: [
-      'event.display.online',
-      'event.display.title_in_place',
-      'filters.dates.pill_range',
-      'filters.format.label',
-      'filters.format.online',
-      'registration.form.okay',
-    ],
+    cs: ['filters.dates.pill_range'],
+    de: ['filters.dates.pill_range'],
     es: ['filters.dates.pill_range'],
-    fr: ['filters.dates.label', 'filters.dates.pill_range', 'filters.format.label'],
-    hu: ['event.display.online', 'filters.dates.pill_range', 'filters.format.online'],
+    fr: ['filters.dates.label', 'filters.dates.pill_range'],
+    hu: ['filters.dates.pill_range'],
     nl: [
       'calendar.view_week',
       'event.actions.contact',
       'event.actions.website',
-      'event.display.online',
-      'event.display.title_in_place',
       'filters.chrome.title',
       'filters.dates.pill_range',
-      'filters.format.online',
       // ⚠ NOT a loanword. Dutch for this button is `Aanmelden`, and this is
       // #782's own defect in another file. Pinned so it is named, not hidden.
       'registration.form.submit',
     ],
-    'pt-BR': ['filters.dates.pill_range', 'filters.format.online'],
+    'pt-BR': ['filters.dates.pill_range'],
     ru: ['filters.dates.pill_range'],
     uk: ['filters.dates.pill_range'],
   }

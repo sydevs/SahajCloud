@@ -15,12 +15,18 @@ import type { Payload } from 'payload'
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import atlasSchemaJson from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { EVENT_TITLE_DEFAULTS } from '@/lib/eventTitle/compose'
 import { EMAIL_STRING_DEFAULTS } from '@/lib/translations/emailStrings'
 
 import { createTestEnvironment } from 'tests/utils/testHelpers'
 
 import { TranslationsImporter } from '../translations/import'
+
+// SahajAtlasWeb declares this key's English, so reading it off the synced
+// declaration is what keeps these cases from pinning copy the site owns — it
+// reworded it from title case to sentence case in #559.
+const EN_COUNTRIES_TITLE = atlasSchemaJson.properties.countries.properties.title.default
 
 const SLUG = 'sy-atlas-translations'
 
@@ -62,7 +68,7 @@ describe('seed: sy-atlas-translations', () => {
     await payload.updateGlobal({
       slug: SLUG,
       locale: 'en',
-      data: { event: { title: { morning: EN_MORNING_TITLE } } } as never,
+      data: { event: { auto_title: { morning: EN_MORNING_TITLE } } } as never,
       overrideAccess: true,
     })
 
@@ -94,7 +100,7 @@ describe('seed: sy-atlas-translations', () => {
     const en = await read('en')
     const fr = await read('fr')
 
-    expect((en.countries as Record<string, string>).title).toBe('Free Meditation Classes')
+    expect((en.countries as Record<string, string>).title).toBe(EN_COUNTRIES_TITLE)
     expect((fr.countries as Record<string, string>).title).toBe('Cours de méditation gratuits')
   })
 
@@ -125,9 +131,9 @@ describe('seed: sy-atlas-translations', () => {
     expect((fr.emails as Record<string, string>).when_label).toBe(FR_WHEN_LABEL)
   })
 
-  it('leaves a filled event.title alone, and fills only the blank slots', async () => {
+  it('leaves a filled event.auto_title alone, and fills only the blank slots', async () => {
     const en = await read('en')
-    const title = (en.event as Record<string, Record<string, string>>).title
+    const title = (en.event as Record<string, Record<string, string>>).auto_title
 
     expect(title.morning).toBe(EN_MORNING_TITLE)
     expect(title.evening).toBe(EVENT_TITLE_DEFAULTS.evening)
@@ -148,7 +154,7 @@ describe('seed: sy-atlas-translations', () => {
     const en = await read('en')
 
     expect((fr.emails as Record<string, string>).when_label).toBe(FR_WHEN_LABEL)
-    expect((en.event as Record<string, Record<string, string>>).title.morning).toBe(
+    expect((en.event as Record<string, Record<string, string>>).auto_title.morning).toBe(
       EN_MORNING_TITLE,
     )
     expect((fr.registration as Record<string, Record<string, string>>).form.title).toBeUndefined()
@@ -197,11 +203,11 @@ describe('seed: sy-atlas-translations', () => {
 
     const en = await read('en')
     expect((en.emails as Record<string, string>).confirmation_heading).toBe(CUSTOM_HEADING)
-    expect((en.event as Record<string, Record<string, string>>).title.morning).toBe(
+    expect((en.event as Record<string, Record<string, string>>).auto_title.morning).toBe(
       EN_MORNING_TITLE,
     )
     // The locale's own translations still landed — only the two live groups
     // are held back.
-    expect((en.countries as Record<string, string>).title).toBe('Free Meditation Classes')
+    expect((en.countries as Record<string, string>).title).toBe(EN_COUNTRIES_TITLE)
   }, 180_000)
 })

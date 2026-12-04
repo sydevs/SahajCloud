@@ -5,6 +5,8 @@ import { dirname, join, resolve } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { GIT_SPEC_TIMEOUT_MS } from '../utils/gitSpecTimeout'
+
 /**
  * **A doc citing a file that does not exist costs nothing until a human reads
  * it and goes hunting.** `docs/rules/admin-ui.md` named a component that exists
@@ -128,16 +130,24 @@ describe("every `src/…` path this repo's docs cite resolves", () => {
 
   beforeAll(() => {
     fixture = fixtureRepo()
-  })
+  }, GIT_SPEC_TIMEOUT_MS)
   afterAll(() => rmSync(fixture, { recursive: true, force: true }))
 
-  it('finds no unresolvable citation in the tree', () => {
-    expect(unresolvedCitations(ROOT)).toEqual([])
-  })
+  it(
+    'finds no unresolvable citation in the tree',
+    () => {
+      expect(unresolvedCitations(ROOT)).toEqual([])
+    },
+    GIT_SPEC_TIMEOUT_MS,
+  )
 
-  it("reads this repo's own prose, and neither vendored text nor a symlink to a doc already read", () => {
-    expect(inScopeDocs(trackedFiles(fixture))).toEqual(['AGENTS.md', 'docs/rules/sample.md'])
-  })
+  it(
+    "reads this repo's own prose, and neither vendored text nor a symlink to a doc already read",
+    () => {
+      expect(inScopeDocs(trackedFiles(fixture))).toEqual(['AGENTS.md', 'docs/rules/sample.md'])
+    },
+    GIT_SPEC_TIMEOUT_MS,
+  )
 
   /**
    * A guard that has never matched anything has not been tested: a regex typo,
@@ -149,10 +159,14 @@ describe("every `src/…` path this repo's docs cite resolves", () => {
    * `src/index.ts` and `src/vendored.ts` are each absent from the fixture's
    * index, so an exclusion that stopped working would report them.
    */
-  it('reports a cited path no tracked file answers, and skips a fenced block, a URL tail and a symlink', () => {
-    expect(unresolvedCitations(fixture)).toEqual([
-      'AGENTS.md:1:src/gone-agents.ts',
-      'docs/rules/sample.md:3:src/gone.tsx',
-    ])
-  })
+  it(
+    'reports a cited path no tracked file answers, and skips a fenced block, a URL tail and a symlink',
+    () => {
+      expect(unresolvedCitations(fixture)).toEqual([
+        'AGENTS.md:1:src/gone-agents.ts',
+        'docs/rules/sample.md:3:src/gone.tsx',
+      ])
+    },
+    GIT_SPEC_TIMEOUT_MS,
+  )
 })

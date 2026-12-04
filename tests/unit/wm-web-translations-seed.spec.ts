@@ -13,9 +13,6 @@
  * rather than re-deriving the data path here. A second copy of the nesting
  * rules is a second thing to get wrong.
  *
- * `_meta.schema_version` is pinned in `translations-seed-meta.spec.ts`, from
- * that same walker, alongside the other two translations seeds.
- *
  * Unit lane: pure JSON in, no Payload bootstrap.
  */
 
@@ -30,7 +27,7 @@ import schemaJson from '../../src/globals/WeMeditateWebTranslations/translations
 
 /**
  * English has exactly two plural forms. `few` and `many` exist in the storage
- * family for Russian, Ukrainian and Czech, and `pluralize()` falls back to
+ * family for Russian, Ukrainian and Czech, and i18next falls back to
  * `other` where a locale does not use them — so seeding them in English would
  * be inventing a form the language has no rule for.
  */

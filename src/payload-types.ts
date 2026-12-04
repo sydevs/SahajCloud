@@ -50,6 +50,21 @@ export type EventImportResults = {
     name: string;
   };
 }[];
+export type EventImportCreatedRegions = {
+  regionId: number;
+  /**
+   * Mapbox’s name for the town, as the region was created.
+   */
+  name: string;
+  /**
+   * The region it was filed under.
+   */
+  parentName: string;
+  /**
+   * The spreadsheet lines whose town it is.
+   */
+  rows: number[];
+}[];
 export type EventImportRows =
   | {
       /**
@@ -1541,7 +1556,7 @@ export interface Region {
    */
   parent?: (number | null) | Region;
   /**
-   * Managers responsible for this region.
+   * Managers responsible for this region. Type an email address to invite someone who has no account yet.
    */
   managers?: (number | Manager)[] | null;
   /**
@@ -1593,7 +1608,7 @@ export interface Region {
    */
   generateSlug?: boolean | null;
   /**
-   * Stable identifier for Atlas routing (auto-generated from name).
+   * Stable identifier for Atlas routing (auto-generated from name). A country must use its two-letter ISO code.
    */
   slug: string;
   breadcrumbs?:
@@ -1937,7 +1952,7 @@ export interface Event {
     questions?: boolean | null;
   };
   /**
-   * Manager responsible for verifying this event. Assigning one to an unverified or denied event adopts it: that verifies the listing and publishes it.
+   * Manager responsible for verifying this event. Type an email address to invite someone who has no account yet. Assigning a manager to an unverified or denied event adopts it: that verifies the listing and publishes it.
    */
   manager?: (number | null) | Manager;
   verificationStage:
@@ -2020,7 +2035,7 @@ export interface Event {
 export interface Import {
   id: number;
   /**
-   * Classes are filed under the cities of this region. A town with no city region yet is skipped — create the city first.
+   * Classes are filed under the cities of this region. A town with no city region yet gets one, listed on the import once it has run.
    */
   targetRegion?: (number | null) | Region;
   /**
@@ -2028,6 +2043,7 @@ export interface Import {
    */
   error?: string | null;
   results?: EventImportResults;
+  createdRegions?: EventImportCreatedRegions;
   rows?: EventImportRows;
   status?: ('pending' | 'review' | 'completed' | 'failed') | null;
   /**
@@ -3030,6 +3046,9 @@ export interface Meditation {
    * Optional auto-generated fallback title (e.g. Meditation for Anahat), derived from this meditation's dominant subtle-system node. Front-end clients use it only when they have no composed label of their own.
    */
   title?: string | null;
+  /**
+   * Choose an image tagged “meditation”.
+   */
   thumbnail?: (number | null) | Image;
   type: 'daily' | 'lesson';
   /**
@@ -5259,6 +5278,7 @@ export interface ImportsSelect<T extends boolean = true> {
   targetRegion?: T;
   error?: T;
   results?: T;
+  createdRegions?: T;
   rows?: T;
   status?: T;
   defaultLanguages?: T;
@@ -5657,6 +5677,7 @@ export interface WmWebTranslationsCommonGeneralStrings {
    * The search-result and social-preview summary for any page that carries no description of its own. Around 160 characters reads best.
    */
   site_description?: string;
+  [k: string]: unknown;
 }
 export interface WmWebTranslationsNavigationStrings {
   /**
@@ -5667,6 +5688,7 @@ export interface WmWebTranslationsNavigationStrings {
    * Caption under the featured image inside an open header menu. A short evocative line, not a sentence.
    */
   featured_caption?: string;
+  [k: string]: unknown;
 }
 export interface WmWebTranslationsFooterStrings {
   /**
@@ -5681,6 +5703,7 @@ export interface WmWebTranslationsFooterStrings {
    * The copyright line at the very bottom. `%{year}` = the current year. Keep the © symbol.
    */
   copyright?: string;
+  [k: string]: unknown;
 }
 export interface WmWebTranslationsErrorsGeneralStrings {
   /**
@@ -5735,6 +5758,7 @@ export interface WmWebTranslationsErrorsGeneralStrings {
    * Button that leaves an error page for the home page.
    */
   back_to_home?: string;
+  [k: string]: unknown;
 }
 export interface WmWebTranslationsDiscoverGeneralStrings {
   /**
@@ -5745,30 +5769,7 @@ export interface WmWebTranslationsDiscoverGeneralStrings {
    * The sentence under that heading, encouraging the visitor to meditate and judge by how it feels.
    */
   subtitle?: string;
-  /**
-   * First of three choices: recorded meditations to play straight away. The three cards sit on one centred row, each sized to its own text — a long title widens its card and can wrap the row.
-   */
-  meditate_now?: string;
-  /**
-   * The line under the first choice, naming what it leads to. It gets one line on screen.
-   */
-  meditate_now_subtitle?: string;
-  /**
-   * Second of three choices: meditations a person leads live online. The three cards sit on one centred row, each sized to its own text — a long title widens its card and can wrap the row.
-   */
-  live_guidance?: string;
-  /**
-   * The line under the second choice, naming what it leads to. It gets one line on screen.
-   */
-  live_guidance_subtitle?: string;
-  /**
-   * Third of three choices: free classes to attend in person nearby. The three cards sit on one centred row, each sized to its own text — a long title widens its card and can wrap the row.
-   */
-  classes_near_me?: string;
-  /**
-   * The line under the third choice, naming what it leads to. It gets one line on screen.
-   */
-  classes_near_me_subtitle?: string;
+  [k: string]: unknown;
 }
 export interface WmWebTranslationsArticleGeneralStrings {
   /**
@@ -5839,6 +5840,7 @@ export interface WmWebTranslationsArticleGeneralStrings {
    * Name of the "Technique" article category, shown as a filter chip and on article cards.
    */
   tag_technique?: string;
+  [k: string]: unknown;
 }
 export interface WmWebTranslationsMeditationGeneralStrings {
   /**
@@ -5889,6 +5891,7 @@ export interface WmWebTranslationsMeditationGeneralStrings {
    * The clickable words inside `upsell_app`, naming the mobile app and that it costs nothing. Translate as a noun phrase, not a sentence. `upsell_app` ends in a possessive, so inflect this phrase to follow it.
    */
   upsell_app_link?: string;
+  [k: string]: unknown;
 }
 export interface WmWebTranslationsLectureGeneralStrings {
   /**
@@ -5899,6 +5902,7 @@ export interface WmWebTranslationsLectureGeneralStrings {
    * Heading above the meditations suggested at the end of a talk.
    */
   related_meditations?: string;
+  [k: string]: unknown;
 }
 export interface WmWebTranslationsMapGeneralStrings {
   /**
@@ -5933,6 +5937,7 @@ export interface WmWebTranslationsMapGeneralStrings {
    * Link that takes a visitor to a class's own website.
    */
   visit_website?: string;
+  [k: string]: unknown;
 }
 export interface WmWebTranslationsFormsGeneralStrings {
   /**
@@ -5959,6 +5964,7 @@ export interface WmWebTranslationsFormsGeneralStrings {
    * The button that sends a form, unless the editor gave it its own label.
    */
   submit?: string;
+  [k: string]: unknown;
 }
 export interface WmWebTranslationsMediaGeneralStrings {
   /**
@@ -6017,6 +6023,7 @@ export interface WmWebTranslationsMediaGeneralStrings {
    * Replaces `copy` for a moment after the code is copied.
    */
   copied?: string;
+  [k: string]: unknown;
 }
 export interface WmWebTranslationsLocationGeneralStrings {
   /**
@@ -6083,6 +6090,7 @@ export interface WmWebTranslationsLocationGeneralStrings {
    * Error shown when finding the visitor's position failed for some other reason.
    */
   location_failed?: string;
+  [k: string]: unknown;
 }
 export interface WmWebTranslationsBlocksGeneralStrings {
   /**
@@ -6109,10 +6117,7 @@ export interface WmWebTranslationsBlocksGeneralStrings {
    * Label under the seconds figure of a countdown.
    */
   seconds?: string;
-  /**
-   * Ornamental words set on their side along the outer edge of an “Ancient Wisdom” text box. Decorative, so an evocative short phrase beats a literal translation — and it stands vertically in one line, which is what the limit is for.
-   */
-  wisdom_sidetext?: string;
+  [k: string]: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -6516,6 +6521,7 @@ export interface WmAppTranslationsOnboardingWelcomeStrings {
    * Generic error toast shown when an inline link on the welcome screen fails to open.
    */
   link_open_failed?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsOnboardingNameStrings {
   /**
@@ -6530,12 +6536,14 @@ export interface WmAppTranslationsOnboardingNameStrings {
    * Primary CTA to confirm the entered name and continue onboarding.
    */
   continue?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsOnboardingGreetingStrings {
   /**
    * Multi-line greeting prefix shown above the user’s name. Preserve the embedded line breaks (\n) — they control where the text wraps in the hero layout.
    */
   message_prefix?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsOnboardingUserTypeStrings {
   /**
@@ -6558,6 +6566,7 @@ export interface WmAppTranslationsOnboardingUserTypeStrings {
    * Selectable option for long-time Sahaja Yoga practitioners. Maps to userType = yogi (excluded from the ad-measurement path).
    */
   option_yogi?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsOnboardingCarouselStrings {
   /**
@@ -6580,6 +6589,7 @@ export interface WmAppTranslationsOnboardingCarouselStrings {
    * Slide 3 supporting copy.
    */
   page_unlock_potential_subtitle?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsOnboardingConsentModalStrings {
   /**
@@ -6602,6 +6612,7 @@ export interface WmAppTranslationsOnboardingConsentModalStrings {
    * Decline CTA. Decline is a single tap and must not block account creation (see analytics-simplified/05-flutter-implementation.md §9).
    */
   reject?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsDailyMainStrings {
   /**
@@ -6836,6 +6847,7 @@ export interface WmAppTranslationsDailyMainStrings {
    * Inline message asking the user to enable notifications in OS Settings to receive live-meditation reminders.
    */
   live_reminder_permission_settings?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsDailyCommonStrings {
   /**
@@ -6870,6 +6882,7 @@ export interface WmAppTranslationsDailyCommonStrings {
    * Placeholder shown for the music section on Home before the feature ships.
    */
   music_coming_soon?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsDailyLoadInfoStrings {
   /**
@@ -6896,6 +6909,7 @@ export interface WmAppTranslationsDailyLoadInfoStrings {
    * Banner shown when the Quick meditations row has been replaced by random fallbacks.
    */
   quick_daily_random?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsPathOverviewStrings {
   /**
@@ -6914,6 +6928,7 @@ export interface WmAppTranslationsPathOverviewStrings {
    * Placeholder shown at the bottom of the Path when no further steps are released yet (typically uppercase).
    */
   more_steps_coming_soon?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsPathInfoStrings {
   /**
@@ -6940,6 +6955,7 @@ export interface WmAppTranslationsPathInfoStrings {
    * Carousel slide 3 body. Two paragraphs separated by \\n\\n in the source.
    */
   third_text?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsPathStep1Strings {
   /**
@@ -6966,12 +6982,14 @@ export interface WmAppTranslationsPathStep1Strings {
    * CTA on the exit-confirmation prompt that returns the user to the Path overview.
    */
   back_to_path?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsPathStep2Strings {
   /**
    * Continue CTA used in step 2 screens.
    */
   continue_button?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsPathStep3Strings {
   /**
@@ -7010,6 +7028,7 @@ export interface WmAppTranslationsPathStep3Strings {
    * Back CTA returning the user to the step overview.
    */
   back_to_step?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsPathStep4Strings {
   /**
@@ -7040,6 +7059,7 @@ export interface WmAppTranslationsPathStep4Strings {
    * Primary CTA that completes step 4.
    */
   complete_step?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsPathStepCompleteStrings {
   /**
@@ -7054,6 +7074,7 @@ export interface WmAppTranslationsPathStepCompleteStrings {
    * CTA returning the user to the Path overview after completing a step.
    */
   back_to_path?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsExploreOverviewStrings {
   /**
@@ -7140,6 +7161,7 @@ export interface WmAppTranslationsExploreOverviewStrings {
    * Generic 'Coming soon' badge used on locked Explore-block cards.
    */
   card_coming_soon?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsExploreSubtleSystemStrings {
   /**
@@ -7190,6 +7212,7 @@ export interface WmAppTranslationsExploreSubtleSystemStrings {
    * Detail label for the Left Aspect of a chakra.
    */
   aspect_left?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsExploreTalksIntroStrings {
   /**
@@ -7232,6 +7255,7 @@ export interface WmAppTranslationsExploreTalksIntroStrings {
    * Alternative CTA used on inline talk placements.
    */
   watch_now?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsExploreTalksListStrings {
   /**
@@ -7262,6 +7286,7 @@ export interface WmAppTranslationsExploreTalksListStrings {
    * Status label shown on talks that the user has already watched.
    */
   watched?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsExploreTalksPlayerStrings {
   /**
@@ -7312,6 +7337,7 @@ export interface WmAppTranslationsExploreTalksPlayerStrings {
    * Subtitles language label — Spanish.
    */
   subtitles_spanish?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsProfileMainStrings {
   /**
@@ -7410,6 +7436,7 @@ export interface WmAppTranslationsProfileMainStrings {
    * Subtitle of the Terms & Conditions entry in the Profile menu's Legal section (e.g. 'Legal terms for using WeMeditate').
    */
   terms_and_conditions_subtitle?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsProfileFavouritesStrings {
   /**
@@ -7420,6 +7447,7 @@ export interface WmAppTranslationsProfileFavouritesStrings {
    * Snackbar shown after a favourite is removed (paired with the global Undo action from the general group).
    */
   removed_from_favourites?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsProfileHistoryStrings {
   /**
@@ -7434,6 +7462,7 @@ export interface WmAppTranslationsProfileHistoryStrings {
    * Empty-state subtitle when the user has no history entries.
    */
   empty_subtitle?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsProfileAccountStrings {
   /**
@@ -7592,6 +7621,7 @@ export interface WmAppTranslationsProfileAccountStrings {
    * Destructive CTA opening the delete-account flow.
    */
   delete_account?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsProfilePrivacyStrings {
   /**
@@ -7662,6 +7692,7 @@ export interface WmAppTranslationsProfilePrivacyStrings {
    * Subtitle of the Terms & Conditions row in the Learn-more section (e.g. 'Legal terms for using WeMeditate').
    */
   terms_and_conditions_subtitle?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsProfileContactStrings {
   /**
@@ -7704,6 +7735,7 @@ export interface WmAppTranslationsProfileContactStrings {
    * Error shown when sending the feedback fails.
    */
   send_error?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsMeditationIntentStrings {
   /**
@@ -7854,6 +7886,7 @@ export interface WmAppTranslationsMeditationIntentStrings {
    * Description of the custom-time row in the Personalised locked preview.
    */
   locked_personalized_custom_time_description?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsMeditationReminderStrings {
   /**
@@ -7992,6 +8025,7 @@ export interface WmAppTranslationsMeditationReminderStrings {
    * Subtitle of the same full-screen rationale. Preserve the embedded line break (\n) and the trailing sparkle emoji (✨) if used in copy.
    */
   allow_notifications_screen_subtitle?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsMeditationFootsoakStrings {
   /**
@@ -8014,12 +8048,14 @@ export interface WmAppTranslationsMeditationFootsoakStrings {
    * Secondary CTA that starts the meditation without a foot-soak.
    */
   start_meditation?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsMeditationPlayerStrings {
   /**
    * Error title shown when the meditation track fails to load in the player.
    */
   load_error_title?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsMeditationVibesCheckStrings {
   /**
@@ -8114,6 +8150,7 @@ export interface WmAppTranslationsMeditationVibesCheckStrings {
    * Decline CTA on the restart prompt.
    */
   skip_it?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsMeditationFeedbackStrings {
   /**
@@ -8148,6 +8185,7 @@ export interface WmAppTranslationsMeditationFeedbackStrings {
    * Close CTA on the thank-you confirmation.
    */
   close?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsAuthCommonStrings {
   /**
@@ -8190,6 +8228,7 @@ export interface WmAppTranslationsAuthCommonStrings {
    * Validation error shown when the password is shorter than the minimum length (6 characters).
    */
   error_password_min_length?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsAuthLoginStrings {
   /**
@@ -8280,6 +8319,7 @@ export interface WmAppTranslationsAuthLoginStrings {
    * Generic sign-in failure error.
    */
   error_generic?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsAuthRestorePasswordStrings {
   /**
@@ -8306,6 +8346,7 @@ export interface WmAppTranslationsAuthRestorePasswordStrings {
    * Validation error on the recovery form for an invalid email.
    */
   error_invalid_email?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsAuthRestorePasswordEmailSentStrings {
   /**
@@ -8316,6 +8357,7 @@ export interface WmAppTranslationsAuthRestorePasswordEmailSentStrings {
    * Acknowledge CTA on the confirmation.
    */
   ok?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsAuthCreateAccountStrings {
   /**
@@ -8406,6 +8448,7 @@ export interface WmAppTranslationsAuthCreateAccountStrings {
    * Message shown when the user cancels the social-auth flow.
    */
   error_provider_cancelled?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsNavigationStrings {
   /**
@@ -8424,6 +8467,7 @@ export interface WmAppTranslationsNavigationStrings {
    * Bottom-nav label for the Profile tab (account, history, favourites, settings).
    */
   profile?: string;
+  [k: string]: unknown;
 }
 export interface WmAppTranslationsGeneralStrings {
   /**
@@ -8438,6 +8482,7 @@ export interface WmAppTranslationsGeneralStrings {
    * Generic undo action label used on snackbars and other transient confirmations.
    */
   undo?: string;
+  [k: string]: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -8834,10 +8879,11 @@ export interface SyAtlasTranslation {
   id: number;
   common?: {
     chrome?: SyAtlasTranslationsCommonChromeStrings;
-    settings?: SyAtlasTranslationsCommonSettingsStrings;
+    format?: SyAtlasTranslationsCommonFormatStrings;
+    form?: SyAtlasTranslationsCommonFormStrings;
+    form_errors?: SyAtlasTranslationsCommonFormErrorsStrings;
     errors?: SyAtlasTranslationsCommonErrorsStrings;
     report?: SyAtlasTranslationsCommonReportStrings;
-    report_errors?: SyAtlasTranslationsCommonReportErrorsStrings;
     map?: SyAtlasTranslationsCommonMapStrings;
     feedback?: SyAtlasTranslationsCommonFeedbackStrings;
   };
@@ -8865,7 +8911,7 @@ export interface SyAtlasTranslation {
     display?: SyAtlasTranslationsEventDisplayStrings;
     actions?: SyAtlasTranslationsEventActionsStrings;
     recurrence?: SyAtlasTranslationsEventRecurrenceStrings;
-    title?: SyAtlasTranslationsEventTitleStrings;
+    auto_title?: SyAtlasTranslationsEventAutoTitleStrings;
   };
   calendar?: SyAtlasTranslationsCalendarStrings;
   registration?: {
@@ -8873,6 +8919,7 @@ export interface SyAtlasTranslation {
     errors?: SyAtlasTranslationsRegistrationErrorsStrings;
     questions?: SyAtlasTranslationsRegistrationQuestionsStrings;
   };
+  share?: SyAtlasTranslationsShareStrings;
   submit?: {
     chrome?: SyAtlasTranslationsSubmitChromeStrings;
     where?: SyAtlasTranslationsSubmitWhereStrings;
@@ -8884,7 +8931,6 @@ export interface SyAtlasTranslation {
     done?: SyAtlasTranslationsSubmitDoneStrings;
     errors?: SyAtlasTranslationsSubmitErrorsStrings;
   };
-  share?: SyAtlasTranslationsShareStrings;
   seo?: SyAtlasTranslationsSeoStrings;
   emails?: SyAtlasTranslationsEmailsStrings;
   _status?: ('draft' | 'published') | null;
@@ -8913,7 +8959,7 @@ export interface SyAtlasTranslationsCommonChromeStrings {
    */
   back_to_results_near?: string;
   /**
-   * Button that raises the panel a phone visitor pulled down, on the first screen and on every place and class page.
+   * Button that reveals more of a list: the next page of search results, and the panel a phone visitor pulled down on the first screen and on every place and class page.
    */
   show_more?: string;
   /**
@@ -8921,15 +8967,11 @@ export interface SyAtlasTranslationsCommonChromeStrings {
    */
   close?: string;
   /**
-   * Cancel button, shared by the registration form and the report form.
+   * Cancel button on the report form.
    */
   cancel?: string;
   /**
-   * Landmark name (role="region") of the widget root, and the accessible name of the expanded map’s dialog. Must never be blank — it is how a screen-reader user finds the widget.
-   */
-  widget_label?: string;
-  /**
-   * Subtitle under the Region, Online, and Registration headers.
+   * Subtitle under the Region and Online headers.
    */
   all_classes_free?: string;
   /**
@@ -8940,24 +8982,68 @@ export interface SyAtlasTranslationsCommonChromeStrings {
    * Marker after a form field label that may be left empty, shown in brackets: “Your question (optional)”.
    */
   optional?: string;
+  /**
+   * Onward link to other classes near this one: the feedback banner on the Event and Region views, and the register slot of a class that cannot be joined.
+   */
+  see_nearby?: string;
+  /**
+   * The atlas's own name in this language, used as the landing page's <title> when the locale carries no seo.root_title. Read by GET /api/atlas/seo, never by the widget.
+   */
+  widget_label?: string;
+  [k: string]: unknown;
 }
-export interface SyAtlasTranslationsCommonSettingsStrings {
+export interface SyAtlasTranslationsCommonFormatStrings {
   /**
-   * Theme row: follow the operating system’s light/dark setting.
+   * Format word for a class held online: the Online filter option, the where-line badge on a class, and the badge on a calendar entry.
    */
-  theme_auto?: string;
+  online?: string;
   /**
-   * Theme row: always dark.
+   * Format word for a class with a physical venue: the In person filter option.
    */
-  theme_dark?: string;
+  offline?: string;
+  [k: string]: unknown;
+}
+export interface SyAtlasTranslationsCommonFormStrings {
   /**
-   * Theme row: always light.
+   * Label of an email field a visitor may leave empty, on the report form.
    */
-  theme_light?: string;
+  email?: string;
+  /**
+   * Label of the email field a registrant must fill in.
+   */
+  your_email?: string;
+  [k: string]: unknown;
+}
+export interface SyAtlasTranslationsCommonFormErrorsStrings {
+  /**
+   * Validation on any form: the email field holds something that is not an address.
+   */
+  email?: string;
+  /**
+   * Refusal on any form: the security check expired and must be redone before sending.
+   */
+  captcha?: string;
+  /**
+   * Refusal on any form: the security check was unavailable, or the send failed for an unnamed reason.
+   */
+  send_failed?: string;
+  /**
+   * Refusal on any form: the email address belongs to a disposable-address provider.
+   */
+  disposable_email?: string;
+  /**
+   * Refusal on any form: the message contains links, which are rejected as spam.
+   */
+  urls_not_allowed?: string;
+  /**
+   * Shown in place of a form, or above its disabled submit button, when the security check could not load at all. Browsing the rest of the Atlas still works.
+   */
+  captcha_blocked?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsCommonErrorsStrings {
   /**
-   * Fallback message for an unclassified failure (ERROR_POLICY.unknown).
+   * Fallback message for an unclassified failure (ERROR_POLICY.unknown), and the heading of a form’s error state.
    */
   generic?: string;
   /**
@@ -8997,14 +9083,6 @@ export interface SyAtlasTranslationsCommonErrorsStrings {
    */
   no_classes?: string;
   /**
-   * Onward link back to the containing region. `%{region}` = region name.
-   */
-  back_to_region?: string;
-  /**
-   * Onward link to classes near the visitor. `%{city}` = detected city name.
-   */
-  classes_near_city?: string;
-  /**
    * Onward link to the country list — the last rung of every error fallback.
    */
   browse_countries?: string;
@@ -9012,10 +9090,15 @@ export interface SyAtlasTranslationsCommonErrorsStrings {
    * Placeholder of the geocoder offered inside an error fallback.
    */
   search_label?: string;
+  /**
+   * Onward link to the containing region out of a failure. `%{region}` = region name.
+   */
+  see_region?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsCommonReportStrings {
   /**
-   * Settings row, error-fallback action, and the report modal’s heading.
+   * Error-fallback action, and the report modal’s heading.
    */
   title?: string;
   /**
@@ -9030,10 +9113,6 @@ export interface SyAtlasTranslationsCommonReportStrings {
    * Placeholder of the message textarea.
    */
   message_placeholder?: string;
-  /**
-   * Label of the optional email field.
-   */
-  email_label?: string;
   /**
    * Helper text under the email field, explaining it is optional.
    */
@@ -9051,39 +9130,14 @@ export interface SyAtlasTranslationsCommonReportStrings {
    */
   sent?: string;
   /**
-   * Shown in place of the form when the security check could not load at all.
+   * Validation: the report message is too short. `%{min}` = minimum character count.
    */
-  blocked?: string;
-}
-export interface SyAtlasTranslationsCommonReportErrorsStrings {
+  message_min?: string;
   /**
-   * Validation: the email field holds something that is not an address.
-   */
-  email?: string;
-  /**
-   * Validation: the message is too short. `%{min}` = minimum character count.
-   */
-  message?: string;
-  /**
-   * Validation: the message is too long. `%{max}` = maximum character count.
+   * Validation: the report message is too long. `%{max}` = maximum character count.
    */
   message_max?: string;
-  /**
-   * Refusal: the security check was unavailable, or the send failed for an unnamed reason.
-   */
-  send_failed?: string;
-  /**
-   * Refusal: the security check expired and must be redone before sending.
-   */
-  captcha?: string;
-  /**
-   * Refusal: the email address belongs to a disposable-address provider.
-   */
-  disposable_email?: string;
-  /**
-   * Refusal: the message contains links, which are rejected as spam.
-   */
-  urls_not_allowed?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsCommonMapStrings {
   /**
@@ -9102,10 +9156,7 @@ export interface SyAtlasTranslationsCommonMapStrings {
    * Button on the inline map that opens the full map over the host’s page.
    */
   expand?: string;
-  /**
-   * Button on the expanded map that returns the visitor to the page.
-   */
-  close?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsCommonFeedbackStrings {
   /**
@@ -9125,17 +9176,14 @@ export interface SyAtlasTranslationsCommonFeedbackStrings {
    */
   denied_body?: string;
   /**
-   * Banner link to other nearby classes, on the Event and Region views.
-   */
-  nearby?: string;
-  /**
    * Banner line pointing at the list already on screen, on the Region view.
    */
   below?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsCountriesStrings {
   /**
-   * Heading of the base drawer, the drawer stack’s document title, and the inline embed’s page heading at the top of the atlas, where no place is chosen.
+   * Heading of the base drawer, the drawer stack’s document title, the inline embed’s page heading, and the landmark name (role="region") of the widget root. Must never be blank — it is how a screen-reader user finds the widget.
    */
   title?: string;
   /**
@@ -9143,11 +9191,7 @@ export interface SyAtlasTranslationsCountriesStrings {
    */
   browse_heading?: string;
   /**
-   * The inline embed’s page heading once a visitor is in a place. `%{place}` = the country, region or city name; for a venue or a class it is the city the venue sits in.
-   */
-  place_title?: string;
-  /**
-   * One-tap line under the search box on the atlas’s first screen, naming the town guessed for the visitor; it opens classes near that town. `%{city}` = the guessed town’s name.
+   * One-tap line under the search box on the atlas’s first screen, and the onward link out of a failure, naming the town guessed for the visitor; it opens classes near that town. `%{city}` = the guessed town’s name.
    */
   near_city?: string;
   /**
@@ -9158,6 +9202,7 @@ export interface SyAtlasTranslationsCountriesStrings {
    * The same line while the browser’s location request is out.
    */
   locating?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSearchChromeStrings {
   /**
@@ -9168,12 +9213,9 @@ export interface SyAtlasTranslationsSearchChromeStrings {
    * Hint (placeholder) in the atlas’s place search box, on every page.
    */
   placeholder?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSearchResultsStrings {
-  /**
-   * Button that reveals the next page of results.
-   */
-  more?: string;
   /**
    * Button that widens the search radius beyond the nearby band.
    */
@@ -9182,6 +9224,7 @@ export interface SyAtlasTranslationsSearchResultsStrings {
    * Message when a search found no class inside the radius (ERROR_POLICY['no-nearby']). `%{km}` = radius in kilometres.
    */
   no_nearby_classes?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSearchSortStrings {
   /**
@@ -9200,6 +9243,7 @@ export interface SyAtlasTranslationsSearchSortStrings {
    * Sort option: next to start first.
    */
   soonest?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSearchCountrySiteStrings {
   /**
@@ -9210,6 +9254,7 @@ export interface SyAtlasTranslationsSearchCountrySiteStrings {
    * Onward link to that country’s own website. `%{country}` = country name.
    */
   cta?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersChromeStrings {
   /**
@@ -9217,25 +9262,13 @@ export interface SyAtlasTranslationsFiltersChromeStrings {
    */
   title?: string;
   /**
-   * Button that closes the drawer and applies the selection.
-   */
-  apply?: string;
-  /**
    * Action that clears every filter at once: the filters' footer, the ways out under a filtered list of results, and the filter buttons on a computer (an icon, this as its hover label).
    */
   clear?: string;
   /**
-   * Action that clears a single filter section.
-   */
-  clear_one?: string;
-  /**
    * Chip text when no time-of-day filter is set.
    */
   any_time?: string;
-  /**
-   * Empty-list message when the filters, rather than the place, excluded every class.
-   */
-  no_results_classes?: string;
   /**
    * Main button at the bottom of the filters once an answer is picked, entered per plural form. `%{count}` = number of matching classes.
    */
@@ -9253,7 +9286,7 @@ export interface SyAtlasTranslationsFiltersChromeStrings {
    */
   show_classes_other?: string;
   /**
-   * Line at the bottom of the filters when no class matches every answer picked, above the way out.
+   * Line when no class matches every answer picked: at the bottom of the filters, above the way out, and in place of a list of results.
    */
   no_match?: string;
   /**
@@ -9288,6 +9321,11 @@ export interface SyAtlasTranslationsFiltersChromeStrings {
    * Line under a list of results when the filters hide in-person classes in the area searched, before the button that clears the filters. Entered per plural form. `%{count}` = in-person classes clearing the filters brings back.
    */
   more_area_other?: string;
+  /**
+   * Action that clears a single filter section. Named `_question` because `_one` is i18next’s own plural suffix.
+   */
+  clear_question?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersWhereStrings {
   /**
@@ -9302,6 +9340,7 @@ export interface SyAtlasTranslationsFiltersWhereStrings {
    * Line under a searched place or Near me in the Where question, saying what the results hold. `%{near}` = in-person classes nearby; `%{distance}` = the radius, already formatted (“16 mi”, “25 km”); `%{online}` = online classes.
    */
   scope?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersWhenStrings {
   /**
@@ -9324,38 +9363,20 @@ export interface SyAtlasTranslationsFiltersWhenStrings {
    * The When button's name once more than two answers are picked (days, times of day, frequency, dates), entered per plural form. `%{count}` = how many.
    */
   count_other?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersFormatStrings {
   /**
-   * Section label of the format filter.
+   * Section label of the format question in the filter drawer, above its Online and In person options.
    */
   label?: string;
-  /**
-   * Format option: no preference.
-   */
-  any?: string;
-  /**
-   * Format option: classes with a physical venue.
-   */
-  offline?: string;
-  /**
-   * Format option: classes held online.
-   */
-  online?: string;
-  /**
-   * Section label of the format question in the filter drawer, above its Online and In person options. `format.label` stays the one-word name.
-   */
-  question?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersCadenceStrings {
   /**
    * Section label of the frequency filter.
    */
   label?: string;
-  /**
-   * Frequency option: no preference.
-   */
-  any?: string;
   /**
    * Frequency option: repeats every day.
    */
@@ -9372,12 +9393,14 @@ export interface SyAtlasTranslationsFiltersCadenceStrings {
    * Frequency option: a single occasion, not a series.
    */
   once?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersDaysStrings {
   /**
    * Section label of the day-of-week question in the filter drawer, above the seven day buttons.
    */
-  short_label?: string;
+  label?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersTimeStrings {
   /**
@@ -9400,6 +9423,7 @@ export interface SyAtlasTranslationsFiltersTimeStrings {
    * Time-of-day option: night.
    */
   night?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersLanguageStrings {
   /**
@@ -9426,6 +9450,7 @@ export interface SyAtlasTranslationsFiltersLanguageStrings {
    * The Language button's name once more than two languages are picked, entered per plural form. `%{count}` = how many.
    */
   count_other?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersDatesStrings {
   /**
@@ -9452,12 +9477,14 @@ export interface SyAtlasTranslationsFiltersDatesStrings {
    * Chip for a closed range. `%{start}` = start date, `%{end}` = end date.
    */
   pill_range?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersMoreStrings {
   /**
    * Disclosure at the bottom of the filter drawer that reveals the less-used questions.
    */
   label?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsOnlineStrings {
   /**
@@ -9468,6 +9495,7 @@ export interface SyAtlasTranslationsOnlineStrings {
    * Short line under the Online classes row on the Countries list, saying these classes belong to no place.
    */
   subtitle?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsEventDisplayStrings {
   /**
@@ -9523,7 +9551,7 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    */
   registration_external?: string;
   /**
-   * Microcopy on an online class, saying the joining link arrives by email.
+   * Microcopy on an online class, and the notice on its registration form, saying the joining link arrives by email.
    */
   online_joining_note?: string;
   /**
@@ -9542,10 +9570,6 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    * Where-line addition naming the room within the venue. Event view only — the list card and the Calendar entry never show it. `%{room}` = room name.
    */
   room?: string;
-  /**
-   * Where-line badge, and the Calendar entry badge, for an online class.
-   */
-  online?: string;
   /**
    * Where-line for an online class, naming the host’s city. `%{city}` = host city.
    */
@@ -9611,41 +9635,10 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    */
   sessions_count_other?: string;
   /**
-   * Register-slot link offered when this event cannot be joined.
-   */
-  see_nearby?: string;
-  /**
    * Label of the register button in the register slot.
    */
   register_now?: string;
-  /**
-   * The inline atlas class page’s one heading: the class name and its town. `%{title}` = the class name, `%{place}` = the town the class is in.
-   */
-  title_in_place?: string;
-  /**
-   * Label above the class’s schedule in the class page’s detailed facts, on a computer.
-   */
-  fact_time?: string;
-  /**
-   * Label above the class’s address in the class page’s detailed facts, on a computer.
-   */
-  fact_place?: string;
-  /**
-   * Label above the class’s cost in the class page’s detailed facts, on a computer.
-   */
-  fact_cost?: string;
-  /**
-   * The cost line under the `fact_cost` label in the class page’s detailed facts, on a computer.
-   */
-  fact_cost_free?: string;
-  /**
-   * Heading of the row of share targets (copy link, a messaging app, email, more) beside the map on the inline atlas class page.
-   */
-  share_title?: string;
-  /**
-   * Link under the share row on the inline atlas class page that lets a visitor report that the class’s details (time, place, contact) are wrong.
-   */
-  report_details?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsEventActionsStrings {
   /**
@@ -9676,6 +9669,7 @@ export interface SyAtlasTranslationsEventActionsStrings {
    * Last row of an event’s Contact menu: copies the host’s phone number. The row then reads `common.chrome.copied`.
    */
   copy_number?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsEventRecurrenceStrings {
   /**
@@ -9726,8 +9720,9 @@ export interface SyAtlasTranslationsEventRecurrenceStrings {
    * Repeats on a fixed day number each month. `%{day}` = day of the month.
    */
   monthly_date?: string;
+  [k: string]: unknown;
 }
-export interface SyAtlasTranslationsEventTitleStrings {
+export interface SyAtlasTranslationsEventAutoTitleStrings {
   /**
    * Auto-title for an event starting between 05:00 and 11:59 local time. `%{place}` = venue or street.
    */
@@ -9744,6 +9739,7 @@ export interface SyAtlasTranslationsEventTitleStrings {
    * Auto-title used when the start time is late (22:00–04:59) or the event has no schedule at all. `%{place}` = venue or street.
    */
   default?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsCalendarStrings {
   /**
@@ -9807,33 +9803,10 @@ export interface SyAtlasTranslationsCalendarStrings {
    */
   next_7_days?: string;
   /**
-   * Week view: shown when the place has no classes in the seven days on screen.
-   */
-  none_in_window?: string;
-  /**
-   * Week view: shown when the chosen filters hide every class in the seven days on screen.
-   */
-  none_match_filters?: string;
-  /**
-   * Week view: button under the no-match line that removes the chosen filters.
-   */
-  clear_filters?: string;
-  /**
    * Week view: button under an empty week that opens the week of the next class. `%{date}` = that class’s date (“Tue 8 Dec”).
    */
   next_class?: string;
-  /**
-   * Title of the shared link for the week on screen. `%{dates}` = those dates (“16 – 22 Nov”).
-   */
-  share_title?: string;
-  /**
-   * Button on a place page that opens the calendar for that place.
-   */
-  see_calendar?: string;
-  /**
-   * Button on the calendar that goes back to the place’s list of classes.
-   */
-  see_list?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsRegistrationFormStrings {
   /**
@@ -9849,21 +9822,9 @@ export interface SyAtlasTranslationsRegistrationFormStrings {
    */
   name?: string;
   /**
-   * Label of the email field.
-   */
-  email?: string;
-  /**
-   * Label of the starting-date chooser. Retiring: translate `first_class` instead; the date is now a dropdown labelled for the first class the visitor attends.
-   */
-  starting_date?: string;
-  /**
    * Label of the date dropdown: the session the visitor will attend first. Replaces `starting_date`.
    */
   first_class?: string;
-  /**
-   * Control that reveals further start dates.
-   */
-  show_more_dates?: string;
   /**
    * Submit button of the registration form.
    */
@@ -9876,14 +9837,6 @@ export interface SyAtlasTranslationsRegistrationFormStrings {
    * Line under the disabled Register button once the security check has waited a few seconds and may want a tick.
    */
   security_check?: string;
-  /**
-   * Line under the disabled Register button when the security check failed to load.
-   */
-  register_when_check_loads?: string;
-  /**
-   * Acknowledgement button that dismisses the thank-you screen. Retiring: the confirmation no longer has a dismiss button; the drawer closes with its own control.
-   */
-  okay?: string;
   /**
    * Registration view heading once the visitor has registered.
    */
@@ -9905,10 +9858,6 @@ export interface SyAtlasTranslationsRegistrationFormStrings {
    */
   invite_friend?: string;
   /**
-   * Notice on an online class, saying the joining link arrives by email.
-   */
-  online_notice?: string;
-  /**
    * Heading of the online-class notice.
    */
   online_notice_title?: string;
@@ -9916,36 +9865,18 @@ export interface SyAtlasTranslationsRegistrationFormStrings {
    * Consent text beside the submit button. Wrap the words that open the privacy policy in `<link>…</link>`; without the tags, the sentence shows with no link.
    */
   privacy_policy?: string;
-  /**
-   * Heading of the form’s error state.
-   */
-  error_title?: string;
-  /**
-   * Refusal: the security check expired and must be redone before registering.
-   */
-  captcha_retry?: string;
-  /**
-   * Message above the “Try again” button, with Register disabled, when the registration form’s hidden security check (Turnstile) fails to load. Browsing the rest of the Atlas still works.
-   */
-  captcha_blocked?: string;
-  /**
-   * Mailing-list opt-in checkbox on the registration form. Shown only when the event’s `offersMailingList` is true.
-   */
-  subscribe?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsRegistrationErrorsStrings {
-  /**
-   * Validation: the email field holds something that is not an address.
-   */
-  email?: string;
   /**
    * Validation: the name field is empty or incomplete.
    */
   name?: string;
   /**
-   * Validation: no starting date was chosen.
+   * Validation: no first class was chosen.
    */
-  starting_at?: string;
+  first_class?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsRegistrationQuestionsStrings {
   /**
@@ -9964,6 +9895,50 @@ export interface SyAtlasTranslationsRegistrationQuestionsStrings {
    * Question `questions`: anything the registrant wants to ask beforehand.
    */
   questions?: string;
+  [k: string]: unknown;
+}
+export interface SyAtlasTranslationsShareStrings {
+  /**
+   * Label of the device’s own share sheet.
+   */
+  native?: string;
+  /**
+   * Button under Share that puts the class link on the clipboard.
+   */
+  copy_link?: string;
+  /**
+   * What the Copy link button says for a moment after it has put the class link on the clipboard.
+   */
+  link_copied?: string;
+  /**
+   * Shown on a phone or tablet when the page refused the clipboard: how to copy the link by hand.
+   */
+  copy_failed_touch?: string;
+  /**
+   * Shown on a computer when the page refused the clipboard. The link is already selected; this says which keys copy it.
+   */
+  copy_failed_pointer?: string;
+  /**
+   * Closed row at the bottom of a class page that opens a QR code of the class link, for hosts printing posters.
+   */
+  qr_title?: string;
+  /**
+   * A short note under the opened QR code, saying what it is for and how to use it.
+   */
+  qr_hint?: string;
+  /**
+   * Button under the QR code that saves it as a large PNG image for printing.
+   */
+  qr_download?: string;
+  /**
+   * Shown in place of the QR code when it could not be made, usually because the connection dropped. Closing and reopening the row tries again.
+   */
+  qr_failed?: string;
+  /**
+   * Label under the email icon in the Share popover. Brand names such as WhatsApp stay untranslated, so this is the only label there that needs copy.
+   */
+  email?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSubmitChromeStrings {
   /**
@@ -10006,6 +9981,7 @@ export interface SyAtlasTranslationsSubmitChromeStrings {
    * Note above the listing that fills in behind the panel as the visitor types.
    */
   preview_note?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSubmitWhereStrings {
   /**
@@ -10052,6 +10028,7 @@ export interface SyAtlasTranslationsSubmitWhereStrings {
    * Help text under the city search, online only.
    */
   city_help?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSubmitWhenStrings {
   /**
@@ -10082,6 +10059,7 @@ export interface SyAtlasTranslationsSubmitWhenStrings {
    * Note under the times. `%{timezone}` = the timezone read from the address or city.
    */
   timezone_note?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSubmitContactStrings {
   /**
@@ -10104,6 +10082,7 @@ export interface SyAtlasTranslationsSubmitContactStrings {
    * Label of the contact email input. Not the submitter’s own address, which `submit.review.email_label` asks for.
    */
   email_label?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSubmitAboutStrings {
   /**
@@ -10118,6 +10097,7 @@ export interface SyAtlasTranslationsSubmitAboutStrings {
    * Placeholder of the description input.
    */
   description_placeholder?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSubmitMoreStrings {
   /**
@@ -10140,6 +10120,7 @@ export interface SyAtlasTranslationsSubmitMoreStrings {
    * Label of the website input.
    */
   website_label?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSubmitReviewStrings {
   /**
@@ -10170,6 +10151,7 @@ export interface SyAtlasTranslationsSubmitReviewStrings {
    * Shown when a correction is submitted with nothing changed.
    */
   no_changes?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSubmitDoneStrings {
   /**
@@ -10184,6 +10166,7 @@ export interface SyAtlasTranslationsSubmitDoneStrings {
    * Confirmation body when no city name is known.
    */
   body_no_city?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSubmitErrorsStrings {
   /**
@@ -10226,52 +10209,7 @@ export interface SyAtlasTranslationsSubmitErrorsStrings {
    * Refusal: a free-text field contains a link, which is rejected as spam.
    */
   urls_not_allowed?: string;
-}
-export interface SyAtlasTranslationsShareStrings {
-  /**
-   * Label of the device’s own share sheet.
-   */
-  native?: string;
-  /**
-   * Button under Share that puts the class link on the clipboard.
-   */
-  copy_link?: string;
-  /**
-   * What the Copy link button says for a moment after it has put the class link on the clipboard.
-   */
-  link_copied?: string;
-  /**
-   * Shown on a phone or tablet when the page refused the clipboard: how to copy the link by hand.
-   */
-  copy_failed_touch?: string;
-  /**
-   * Shown on a computer when the page refused the clipboard. The link is already selected; this says which keys copy it.
-   */
-  copy_failed_pointer?: string;
-  /**
-   * Closed row at the bottom of a class page that opens a QR code of the class link, for hosts printing posters.
-   */
-  qr_title?: string;
-  /**
-   * A short note under the opened QR code, saying what it is for and how to use it.
-   */
-  qr_hint?: string;
-  /**
-   * Button under the QR code that saves it as a large PNG image for printing.
-   */
-  qr_download?: string;
-  /**
-   * Shown in place of the QR code when it could not be made, usually because the connection dropped. Closing and reopening the row tries again.
-   */
-  qr_failed?: string;
-  /**
-   * Label under the email icon in the Share popover. Brand names such as WhatsApp stay untranslated, so this is the only label there that needs copy.
-   */
-  email?: string;
-  /**
-   * Last target in the share row on the inline atlas class page. Opens the device’s own share sheet, or the full list of share targets.
-   */
-  more?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSeoStrings {
   /**
@@ -10282,6 +10220,7 @@ export interface SyAtlasTranslationsSeoStrings {
    * `<meta name="description">` for the atlas landing page — one or two sentences about what a visitor finds there. Seeded in all ten locales. Blank in a locale, the endpoint sends no description there rather than an English one, and the host writes its own.
    */
   root_description?: string;
+  [k: string]: unknown;
 }
 export interface SyAtlasTranslationsEmailsStrings {
   /**
@@ -10428,6 +10367,7 @@ export interface SyAtlasTranslationsEmailsStrings {
    * Body of the error card when unsubscribing fails.
    */
   unsubscribe_error_message?: string;
+  [k: string]: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -10708,10 +10648,11 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
     | T
     | {
         chrome?: T;
-        settings?: T;
+        format?: T;
+        form?: T;
+        form_errors?: T;
         errors?: T;
         report?: T;
-        report_errors?: T;
         map?: T;
         feedback?: T;
       };
@@ -10745,7 +10686,7 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
         display?: T;
         actions?: T;
         recurrence?: T;
-        title?: T;
+        auto_title?: T;
       };
   calendar?: T;
   registration?:
@@ -10755,6 +10696,7 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
         errors?: T;
         questions?: T;
       };
+  share?: T;
   submit?:
     | T
     | {
@@ -10768,7 +10710,6 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
         done?: T;
         errors?: T;
       };
-  share?: T;
   seo?: T;
   emails?: T;
   _status?: T;

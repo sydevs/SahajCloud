@@ -1,7 +1,9 @@
+import type { RestClient } from '../utils/restRequest'
 import type { Payload } from 'payload'
 
 import { describe, it, beforeAll, afterAll, expect, vi } from 'vitest'
 
+import { validationFieldErrors } from '@/lib/utilities/validationFailure'
 import type {
   Meditation,
   MeditationsSelect,
@@ -11,11 +13,13 @@ import type {
   Album,
 } from '@/payload-types'
 
+import { createRestClient } from '../utils/restRequest'
 import { testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 describe('Meditations Collection', () => {
   let payload: Payload
+  let testEnv: Awaited<ReturnType<typeof createTestEnvironment>>
   let cleanup: () => Promise<void>
   let testNarrator: Narrator
   let testImageMedia: Image
@@ -24,13 +28,13 @@ describe('Meditations Collection', () => {
   let testAlbum: Album
 
   beforeAll(async () => {
-    const testEnv = await createTestEnvironment()
+    testEnv = await createTestEnvironment()
     payload = testEnv.payload
     cleanup = testEnv.cleanup
 
     // Create test dependencies
     testNarrator = await testData.createNarrator(payload)
-    testImageMedia = await testData.createMediaImage(payload)
+    testImageMedia = await testData.createMeditationThumbnail(payload)
     testSongTag = await testData.createSongTag(payload)
     testAlbum = await testData.createAlbum(payload)
 
@@ -653,6 +657,146 @@ describe('Meditations Collection', () => {
       } finally {
         findSpy.mockRestore()
       }
+    })
+  })
+
+  /**
+   * `thumbnail` declares `tagName: 'meditation'`. `filterOptions` narrows the
+   * admin picker; `mediaField`'s own `beforeValidate` field hook is what applies
+   * it on save, because a validator is skipped under a false `admin.condition`
+   * and `thumbnail` sits behind `!!id` — see `src/collections/AGENTS.md`
+   * (#1314, #1329). `required` still rides on that condition, deliberately.
+   *
+   * No create case goes over REST: `meditations` is an upload collection, so a
+   * REST create is multipart, which `createRestClient` does not send. The local
+   * API reaches the same operation.
+   */
+  describe('thumbnail tag enforcement (#1314, #1329)', () => {
+    let tagged: Image
+    let untagged: Image
+    let meditationId: number
+    let rest: RestClient
+
+    /** The `path`s Payload refused. Anything that is not a validation failure rethrows. */
+    async function refusedPaths(write: Promise<unknown>): Promise<string[]> {
+      try {
+        await write
+      } catch (error) {
+        const errors = validationFieldErrors(error)
+        if (!errors) throw error
+        return errors.map((entry) => entry.path)
+      }
+      return []
+    }
+
+    /** A meditation that can be saved again: `frames` is required on update. */
+    async function createSaveableMeditation(thumbnail: number): Promise<number> {
+      const frame = await testData.createFrame(payload)
+      const meditation = await testData.createMeditation(
+        payload,
+        { narrator: testNarrator.id, thumbnail },
+        { frames: [{ id: frame.id, timestamp: 0 }] as Meditation['frames'] },
+      )
+      return meditation.id
+    }
+
+    beforeAll(async () => {
+      rest = await createRestClient(testEnv)
+      tagged = await testData.createMeditationThumbnail(payload, { alt: 'Tagged thumbnail' })
+      untagged = await testData.createMediaImage(payload, { alt: 'Untagged thumbnail' })
+      meditationId = await createSaveableMeditation(tagged.id)
+    })
+
+    it('refuses an image without the tag on a create', async () => {
+      // The bypass class #1314 was filed for: before #1329 this create was
+      // accepted, because the Publishing tab's condition is false without an id.
+      await expect(
+        refusedPaths(
+          testData.createMeditation(payload, {
+            narrator: testNarrator.id,
+            thumbnail: untagged.id,
+          }),
+        ),
+      ).resolves.toContain('thumbnail')
+    })
+
+    it('still creates a meditation with the audio upload alone', async () => {
+      // `required` rides on the tab's condition on purpose, so the create
+      // screen's first save carries no thumbnail. Only the tag gate changed.
+      const audioOnly = await testData.createMeditation(payload, {
+        narrator: testNarrator.id,
+        thumbnail: null,
+      })
+
+      expect(audioOnly.thumbnail).toBeFalsy()
+      expect(audioOnly.filename).toBeTruthy()
+    })
+
+    it('refuses an image without the tag', async () => {
+      await expect(
+        refusedPaths(
+          payload.update({
+            collection: 'meditations',
+            id: meditationId,
+            data: { thumbnail: untagged.id },
+          }),
+        ),
+      ).resolves.toContain('thumbnail')
+    })
+
+    it('refuses an image without the tag over REST', async () => {
+      // The reported defect was a `PATCH` naming any image id being accepted,
+      // so the acceptance criterion names REST.
+      const response = await rest(`/api/meditations/${meditationId}`, {
+        method: 'PATCH',
+        json: { thumbnail: untagged.id },
+      })
+
+      expect(response.status).toBe(400)
+      expect(response.raw).toContain('thumbnail')
+    })
+
+    it('accepts another image carrying the tag', async () => {
+      const second = await testData.createMeditationThumbnail(payload, {
+        alt: 'Second tagged thumbnail',
+      })
+
+      const updated = await payload.update({
+        collection: 'meditations',
+        id: meditationId,
+        data: { thumbnail: second.id },
+        depth: 0,
+      })
+
+      expect(updated.thumbnail).toBe(second.id)
+    })
+
+    it('refuses an empty thumbnail once the meditation exists', async () => {
+      await expect(
+        refusedPaths(
+          payload.update({
+            collection: 'meditations',
+            id: meditationId,
+            data: { thumbnail: null },
+          }),
+        ),
+      ).resolves.toContain('thumbnail')
+    })
+
+    it('still saves a meditation whose stored image has lost the tag', async () => {
+      const stale = await testData.createMeditationThumbnail(payload, {
+        alt: 'Thumbnail about to lose its tag',
+      })
+      const staleMeditationId = await createSaveableMeditation(stale.id)
+      await payload.update({ collection: 'images', id: stale.id, data: { tags: ['landscape'] } })
+
+      const renamed = await payload.update({
+        collection: 'meditations',
+        id: staleMeditationId,
+        data: { label: 'Renamed with a stale thumbnail' },
+      })
+
+      expect(renamed.label).toBe('Renamed with a stale thumbnail')
     })
   })
 })

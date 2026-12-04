@@ -373,7 +373,7 @@ export const Meditations: CollectionConfig = {
         {
           label: 'Publishing',
           admin: {
-            condition: ({ id }) => !!id,
+            condition: hideUntilCreated,
           },
           fields: [
             {
@@ -394,21 +394,17 @@ export const Meditations: CollectionConfig = {
                 afterRead: [fallbackTitleAfterRead],
               },
             },
-            {
-              ...mediaField({
-                name: 'thumbnail',
-                required: false, // Conditionally required via validation
-                tagName: 'meditation',
-              }),
-              validate: ((value, options) => {
-                // Only required during update
-                const isUpdate = options.operation === 'update' || !!options.id
-                if (isUpdate && !value) {
-                  return 'Thumbnail is required'
-                }
-                return true
-              }) as Validate,
-            },
+            mediaField({
+              name: 'thumbnail',
+              // Required from the second save on: a false condition makes
+              // Payload skip `required`, so the create screen's first save is
+              // the audio upload alone. The tab's condition is repeated here
+              // because `fieldIsRequired` reads only the field's own, and a row
+              // that can hold `null` must generate a type that says so (#1329).
+              required: true,
+              tagName: 'meditation',
+              admin: { condition: hideUntilCreated },
+            }),
             {
               name: 'type',
               type: 'select',

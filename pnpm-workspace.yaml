@@ -88,6 +88,14 @@ overrides:
   # uses — 0.53.0 asks for `^21.0.4`. Drop this line once richtext-lexical
   # carries lexical 0.53.
   happy-dom: '^21.0.4'
+  # GHSA-v775-f652-7rv6 (high): engine.io crashes the process on an aborted
+  # invalid upgrade request. Unreachable here — socket.io is reached only from
+  # react-email's `email` bin (`dist/cli/index.mjs`), and nothing runs that. The
+  # library entry our emails import never loads it. Do not re-derive the
+  # reachability. Pinned anyway because socket.io@4.8.4 is the newest release and
+  # still asks `~6.6.0`, so no parent carries the fix. Drop this line once
+  # socket.io asks for 6.6.12 or later itself.
+  'engine.io@^6.6.0': '^6.6.13'
 
 patchedDependencies:
   # `payload migrate:create` crashes with "Cannot read properties of undefined

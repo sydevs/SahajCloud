@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import i18next from 'i18next'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { EventQualityInput } from '@/lib/eventQuality'
 import {
@@ -430,5 +431,43 @@ describe('openCount', () => {
 
   it('is zero for a skipped event', () => {
     expect(countOpenDocumentIssues(goodEvent({ _status: 'draft' }), NOW)).toBe(0)
+  })
+})
+
+describe('detail sentences', () => {
+  /** Repeats the address, the day or time and contact details, in both fields. */
+  const repeater = goodEvent({
+    title: 'Friends Meeting House',
+    description: richText(
+      'We meet at Friends Meeting House on Thursday, or ring +44 20 7946 0000 to ask first.',
+    ),
+  })
+
+  // The one place either sentence is pinned whole. `%{problems}` is filled by a
+  // translator shared across every row (#1331), so a change to how that is
+  // built shows up here as bytes rather than as a passing `toContain`.
+  it('renders the description sentence whole', () => {
+    expect(resultFor(repeater, 'description.quality')?.detail).toBe(
+      'The description repeats the address, the day or time and contact details. The listing already shows this on its own, and a copy here goes stale as soon as the real field changes.',
+    )
+  })
+
+  it('renders the title sentence whole', () => {
+    expect(resultFor(repeater, 'title.quality')?.detail).toBe(
+      'The title repeats the address. The listing already shows this on its own, and a copy here goes stale as soon as the real field changes.',
+    )
+  })
+
+  it('builds no translator per sentence', () => {
+    // #1331: `createTranslator` builds an i18next instance per call, and these
+    // sentences render for every event in a listing. The module's own translator
+    // is built at import, before this spy, so a hit here is a per-row build.
+    const create = vi.spyOn(i18next, 'createInstance')
+    try {
+      for (let i = 0; i < 25; i += 1) buildEventQualityReport(repeater, { now: NOW })
+      expect(create).not.toHaveBeenCalled()
+    } finally {
+      create.mockRestore()
+    }
   })
 })

@@ -11,3 +11,12 @@
  * client-side; `ClientEnvSchema`/`serverEnv` only validate its format.
  */
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'contact@sydevelopers.com'
+
+/**
+ * The longest help-request message the support endpoint accepts.
+ *
+ * Shared because the form counts down to the bound as the manager types and the
+ * endpoint refuses past it. Two spellings could disagree, and the manager would
+ * only ever see the one that refused.
+ */
+export const HELP_MESSAGE_MAX = 5000

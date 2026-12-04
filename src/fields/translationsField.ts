@@ -13,6 +13,7 @@ import { json as validateJson, toWords } from 'payload/shared'
 
 import { basicRichTextEditor } from '@/lib/richEditor'
 import { pluralStorageKeys } from '@/lib/translations/pluralCategories'
+import type { PluralDefault } from '@/lib/translations/schemaWalker'
 
 import { jsonField } from './jsonField'
 import { previewTargetField, type PreviewTarget } from './previewTargetField'
@@ -43,7 +44,7 @@ interface StringPropertySchema {
    * Marks a quantity-dependent string. The one declared key expands into the
    * CLDR plural family for storage (`<key>_one`/`_few`/`_many`/`_other`), and
    * the admin renders one grouped row of per-category inputs sharing a single
-   * length counter. The resolver (`pluralize`) reads the same expanded keys —
+   * length counter. i18next reads the same expanded keys by their base key —
    * see `docs/rules/email.md`.
    */
   plural?: boolean
@@ -53,9 +54,12 @@ interface StringPropertySchema {
    * `reconcileEnglishDefaults` (`src/lib/translations/englishDefaults.ts`)
    * fills it into one that already exists.
    *
-   * Never on a `plural` key: its English is a family, not a value.
+   * A `plural` key declares an object of CLDR forms instead of a string —
+   * `{ "one": …, "other": … }`. English needs only those two; a category the
+   * declaration omits is left absent, and `pluralize()` resolves `few` and
+   * `many` to `other` at render.
    */
-  default?: string
+  default?: string | PluralDefault
 }
 
 interface RichTextPropertySchema {
@@ -77,7 +81,15 @@ interface GroupSchema {
   type: 'object'
   description?: string
   properties?: Record<string, LeafPropertySchema | GroupSchema>
+  /** Declared by the producers, and deliberately unread — see `stringsSchema`. */
   additionalProperties?: boolean
+  /**
+   * Names the server that reads this group and the widget surface that does
+   * not. Declared by SahajAtlasWeb, which uses it to keep those keys out of its
+   * own bundle and `select`; this server renders every declared group alike, so
+   * it is unread here (sydevs/SahajAtlasWeb#583).
+   */
+  reader?: string
   screenshot?: string
   /**
    * Where the Live Preview panel points while this tab is open. Top-level
@@ -178,15 +190,21 @@ function pascalCase(...segments: (string | undefined)[]): string {
  *   `useDefaults` Ajv writes a declared default into the data it validates, so
  *   emitting it would store copy nobody typed. `reconcileEnglishDefaults` is
  *   what delivers one instead.
+ * - ⚠ **The shape stays open, whatever the group declares.** A site owns the
+ *   keys it reads, so its sync commit can retire one while every locale still
+ *   holds it — and a closed shape makes Payload refuse *every* later save of
+ *   the global, against a tab nobody opened, the save that would remove the key
+ *   included. The stored copy is not ours to validate against somebody else's
+ *   declaration. The named interface and the per-key types survive; only the
+ *   refusal goes, and with it the sweep that existed to avoid it
+ *   (`src/globals/AGENTS.md`).
  */
 export function stringsSchema({
-  allowAdditional,
   fieldName,
   globalSlug,
   parentGroup,
   stringProps,
 }: {
-  allowAdditional: boolean
   fieldName: string
   globalSlug: string
   parentGroup?: string
@@ -215,7 +233,7 @@ export function stringsSchema({
     schemaTitle,
     schema: {
       type: 'object',
-      additionalProperties: allowAdditional,
+      additionalProperties: true,
       properties,
     },
   }
@@ -257,7 +275,6 @@ function createStringsJsonField(
   return jsonField({
     name: fieldName,
     ...stringsSchema({
-      allowAdditional: group.additionalProperties === true,
       fieldName,
       globalSlug,
       parentGroup,
