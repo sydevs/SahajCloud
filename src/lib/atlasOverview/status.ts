@@ -135,8 +135,7 @@ export type OpenItemRow =
           /**
            * Whether a search check the site can pass is failing.
            *
-           * ⚠ Carried, not inferred from the other two. A row exists for any of
-           * the three, so "neither of the others" stopped meaning this one.
+           * ⚠ Carried, never inferred. A row is open for any one of the three.
            */
           searchProblem: boolean
           /** Whether the site still holds its region's links, which the third miss releases. */
