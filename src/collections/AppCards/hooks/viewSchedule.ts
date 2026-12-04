@@ -2,7 +2,7 @@ import type { FieldHook } from 'payload'
 
 import { Temporal } from '@js-temporal/polyfill'
 
-import { buildRRuleTemporal } from '@/lib/schedule/scheduleHooks'
+import { nextOccurrence } from '@/lib/schedule/scheduleHooks'
 import { minutesOfDay } from '@/lib/schedule/time'
 import type { EventSchedule } from '@/types/schedule'
 
@@ -32,34 +32,10 @@ export const viewScheduleAfterRead: FieldHook = ({ data: doc, req }) => {
   const liveNowEnabled = liveNow?.enabled === true
   if (!startingSoonEnabled && !liveNowEnabled) return null
 
-  const rule = buildRRuleTemporal(schedule)
-  if (!rule) return null
-
   const timezone = schedule.firstDate_tz || 'UTC'
   const endTimeStr = schedule.endTime
 
-  // Compute the next upcoming event start time
-  const now = new Date()
-
-  const isRecurring =
-    !!schedule.recurrenceType && ['DAILY', 'WEEKLY', 'MONTHLY'].includes(schedule.recurrenceType)
-
-  let nextISO: string | undefined
-
-  if (isRecurring) {
-    const until = new Date(now)
-    until.setMonth(until.getMonth() + 6)
-    const [upcoming] = rule.between(now, until, true)
-    if (upcoming) {
-      nextISO = new Date(upcoming.epochMilliseconds).toISOString()
-    }
-  } else {
-    const next = rule.all().find((zdt) => zdt.epochMilliseconds > now.getTime())
-    if (next) {
-      nextISO = new Date(next.epochMilliseconds).toISOString()
-    }
-  }
-
+  const nextISO = nextOccurrence(schedule)
   if (!nextISO) return null
 
   // Parse Starting Soon / Live Now thresholds to total minutes

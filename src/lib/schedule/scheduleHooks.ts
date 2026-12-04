@@ -274,8 +274,19 @@ export const computeIcalRule: FieldHook = ({ siblingData }) => {
  * Exclusion dates are automatically excluded by rrule-temporal's between()
  * and all() methods — no additional filtering is needed.
  */
-export const computeUpcomingDates: FieldHook = ({ siblingData }) => {
-  const fields = siblingData as Partial<EventSchedule>
+export const computeUpcomingDates: FieldHook = ({ siblingData }) =>
+  upcomingOccurrences(siblingData as Partial<EventSchedule>, UPCOMING_COUNT)
+
+/**
+ * The next occurrence from now, as an ISO 8601 UTC string, or `null` when the
+ * schedule has none ahead of it.
+ */
+export function nextOccurrence(fields: Partial<EventSchedule>): string | null {
+  return upcomingOccurrences(fields, 1)[0] ?? null
+}
+
+/** Up to `limit` occurrences from now, as ISO 8601 UTC strings. */
+function upcomingOccurrences(fields: Partial<EventSchedule>, limit: number): string[] {
   const rule = buildRRuleTemporal(fields)
   if (!rule) return []
 
@@ -285,10 +296,9 @@ export const computeUpcomingDates: FieldHook = ({ siblingData }) => {
     const endDate = new Date(now)
     endDate.setMonth(endDate.getMonth() + MAX_MONTHS_AHEAD)
 
-    const occurrences = rule.between(now, endDate, true)
-
-    return occurrences
-      .slice(0, UPCOMING_COUNT)
+    return rule
+      .between(now, endDate, true)
+      .slice(0, limit)
       .map((zdt) => new Date(zdt.epochMilliseconds).toISOString())
   }
 
