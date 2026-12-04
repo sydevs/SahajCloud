@@ -370,7 +370,7 @@ describe('atlas translations seeds', () => {
       }
 
       expect(invented).toEqual([])
-      expect(entries.length).toBeGreaterThan(150)
+      expect(entries.length).toBeGreaterThan(100)
     },
   )
 

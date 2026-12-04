@@ -12,7 +12,6 @@
       "back_to": "Terug naar %{title}",
       "close": "Sluiten",
       "cancel": "Annuleren",
-      "all_classes_free": "Alle lessen zijn gratis",
       "copied": "Gekopieerd",
       "widget_label": "Gratis meditatielessen"
     },
@@ -34,14 +33,12 @@
       "description": "Vertel ons wat er mis is, dan geven we het door aan het team.",
       "message_label": "Wat ging er mis?",
       "message_placeholder": "Beschrijf wat je deed en wat er mis leek te gaan.",
-      "email_help": "Optioneel — we kunnen alleen antwoorden als je dit invult.",
       "email_placeholder": "jij@voorbeeld.nl",
       "submit": "Melding versturen",
       "sent": "Bedankt — je melding is onderweg naar het team."
     },
     "map": {
-      "find_my_location": "Mijn locatie zoeken",
-      "location_not_available": "Locatie niet beschikbaar"
+      "find_my_location": "Mijn locatie zoeken"
     },
     "feedback": {
       "confirmed_title": "Bedankt voor je bevestiging",
@@ -55,7 +52,6 @@
     "title": "Gratis meditatielessen",
     "browse_heading": "Of blader per land",
     "near_city": "Lessen bij %{city} in de buurt",
-    "near_me": "Lessen bij mij in de buurt",
     "locating": "Je locatie zoeken…"
   },
   "search": {
@@ -65,12 +61,6 @@
     },
     "results": {
       "farther": "Verre evenementen tonen"
-    },
-    "sort": {
-      "label": "Sorteren",
-      "recommended": "Aanbevolen",
-      "closest": "Dichtstbijzijnd",
-      "soonest": "Eerstvolgende"
     },
     "country_site": {
       "title": "Er zijn nog geen lessen vermeld in %{country}.",
@@ -89,11 +79,6 @@
       "no_match": "Geen lessen gevonden",
       "more_area_one": "Nog %{count} les in deze omgeving.",
       "more_area_other": "Nog %{count} lessen in deze omgeving."
-    },
-    "where": {
-      "label": "Waar",
-      "near_me": "Bij mij in de buurt",
-      "scope": "%{near} binnen %{distance}, plus %{online} online"
     },
     "when": {
       "label": "Wanneer",
