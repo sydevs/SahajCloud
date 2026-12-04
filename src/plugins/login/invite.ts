@@ -107,15 +107,10 @@ export async function composeResponsibilityEmails({
     assigner?.email && assigner.email !== doc.email && String(assigner.id) !== String(doc.id)
       ? assigner.email
       : undefined
-  // Full access is not news when the email names only what is new: an admin
-  // held every permission before the save too.
-  const listsOnlyNew = only !== undefined
-
   const mails: ResponsibilityMail[] = []
   for (const summary of summaries) {
     const project = summary.project ?? 'wemeditate-web'
     const props = await emailProps({
-      fullAccess: summary.fullAccess && !listsOnlyNew,
       links,
       name: doc.name || doc.email || '',
       project,
@@ -171,7 +166,6 @@ const adminPath = (path: `/${string}`) => new URL(adminUrl(path)).pathname
 
 async function emailProps({
   assigner,
-  fullAccess,
   links,
   name,
   project,
@@ -179,7 +173,6 @@ async function emailProps({
   summary,
 }: {
   assigner?: string
-  fullAccess: boolean
   links: Links
   name: string
   project: NonNullable<GrantSummary['project']>
@@ -225,11 +218,7 @@ async function emailProps({
       })),
     ),
     roles,
-    fullAccess,
-    openUrl:
-      fullAccess || roles.length > 0
-        ? await links.page('SahajCloud', landingFor(summary.grants))
-        : null,
+    openUrl: roles.length > 0 ? await links.page('SahajCloud', landingFor(summary.grants)) : null,
     settingsUrl,
   }
 }

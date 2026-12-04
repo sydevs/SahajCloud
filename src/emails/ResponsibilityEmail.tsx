@@ -69,8 +69,6 @@ export interface ResponsibilityEmailProps {
   pages: PageEntry[]
   /** One plain sentence per role, e.g. "translate the We Meditate website into French". */
   roles: string[]
-  /** An admin's access, named instead of a role list. */
-  fullAccess: boolean
   /** Where "Open SahajCloud" lands, when the email names access. */
   openUrl: null | string
   settingsUrl: string
@@ -464,33 +462,33 @@ function pageSection({ assigner, pages, project }: ResponsibilityEmailProps): nu
   }
 }
 
+// No full-access copy: promotion to admin sends no email (owner decision,
+// 2026-12-04), and an admin's assignment names only what was assigned.
 function accessSection({
   assigner,
-  fullAccess,
   openUrl,
   project,
   roles,
 }: ResponsibilityEmailProps): null | Section {
-  if (!fullAccess && roles.length === 0) return null
+  if (roles.length === 0) return null
   const brand = getEmailBrand(project)
   const who = assigner ?? 'Someone'
-  const opening = fullAccess
-    ? `${who} has given you full access to everything in SahajCloud.`
-    : roles.length === 1
+  const opening =
+    roles.length === 1
       ? `${who} has given you access to SahajCloud so you can ${roles[0]}.`
       : `${who} has given you access to SahajCloud so you can:`
 
   return {
     key: 'access',
     heading: 'Your access to SahajCloud',
-    preview: fullAccess || roles.length === 1 ? opening : `${opening} ${joinList(roles)}`,
+    preview: roles.length === 1 ? opening : `${opening} ${joinList(roles)}`,
     subject: assigner
-      ? `${assigner} gave you ${fullAccess ? 'full ' : ''}access to SahajCloud`
-      : `You now have ${fullAccess ? 'full ' : ''}access to SahajCloud`,
+      ? `${assigner} gave you access to SahajCloud`
+      : `You now have access to SahajCloud`,
     body: (
       <>
-        <Text style={roles.length > 1 && !fullAccess ? tight : styles.paragraph}>{opening}</Text>
-        {roles.length > 1 && !fullAccess ? (
+        <Text style={roles.length > 1 ? tight : styles.paragraph}>{opening}</Text>
+        {roles.length > 1 ? (
           <ul style={bullets}>
             {roles.map((role) => (
               <li key={role}>{role}</li>

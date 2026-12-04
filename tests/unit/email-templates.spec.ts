@@ -42,7 +42,6 @@ const responsibility = (props: Partial<ResponsibilityEmailProps>): Responsibilit
   websites: [],
   pages: [],
   roles: [],
-  fullAccess: false,
   openUrl: null,
   settingsUrl: 'https://cloud.test/x?t=settings',
   ...props,
@@ -213,17 +212,6 @@ describe('ResponsibilityEmail', () => {
     ]) {
       expect(html, url).toContain(url)
     }
-  })
-
-  it('names full access instead of a role list', async () => {
-    const roles = ['translate the website into French', 'edit meditations']
-    const listed = await renderHtml(createElement(ResponsibilityEmail, responsibility({ roles })))
-    const admin = await renderHtml(
-      createElement(ResponsibilityEmail, responsibility({ roles, fullAccess: true })),
-    )
-
-    expect(listed).toContain(roles[1])
-    expect(admin).not.toContain(roles[1])
   })
 
   it('names nothing without a class, region, website, page or role', () => {

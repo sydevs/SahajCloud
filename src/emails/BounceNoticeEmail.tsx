@@ -27,7 +27,7 @@ export interface BounceNoticeEmailProps {
     url: null | string
   }
   items: BouncedItem[]
-  /** The email also named a role or full access. */
+  /** The email also named a role. */
   access: boolean
   reason: BounceNoticeReason
   /** Where a reply reaches someone who can correct the address. */
