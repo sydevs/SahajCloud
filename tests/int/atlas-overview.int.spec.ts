@@ -9,6 +9,7 @@ import { getAtlasManagerData } from '@/components/admin/Dashboard/AtlasManager/d
 import { getAtlasRegionData } from '@/components/admin/Dashboard/AtlasRegion/data'
 import type { DashboardQuery } from '@/components/admin/Dashboard/shared/model'
 import { countEventsByRegion, RecordAtlasSnapshot } from '@/jobs/AtlasSnapshot/RecordAtlasSnapshot'
+import { loadOpenItems } from '@/lib/atlasOverview/openItems'
 import { withActor } from '@/lib/stateMachine/actor'
 
 import { setLifecycleState } from '../utils/lifecycleFixtures'
@@ -577,6 +578,109 @@ describe('Atlas overview', () => {
       const counts = await countEventsByRegion(await reqAs(admin))
       expect(counts[String(countryId)]).toBeUndefined()
       expect(Object.values(counts[String(managedCityId)] ?? {}).reduce((a, b) => a + b, 0)).toBe(4)
+    })
+  })
+
+  /**
+   * ⚠ Last in the file on purpose: these services join an admin's list, which
+   * the cases above assert exactly.
+   */
+  describe('a service whose embed is too small to browse in (#1322)', () => {
+    let managerId: number
+    let narrow: number
+    let roomy: number
+
+    const host = (name: string) => `${name}.example.invalid`
+
+    const makeService = async (name: string, label: string) =>
+      (
+        await testData.createClient(payload, managerId, {
+          label,
+          roles: ['sahaj-atlas-client'],
+          site: { domain: host(name), page: '/classes', track: 'custom' },
+        })
+      ).id
+
+    /**
+     * The widget's own verdict, as the verifier stores it: the box it refused,
+     * or no key at all where the atlas had room (`docs/rules/clients.md`).
+     */
+    const verify = (
+      id: number,
+      name: string,
+      extra: { failureCount?: number; tooSmall?: { height: number; width: number } } = {},
+    ) =>
+      payload.update({
+        collection: 'clients',
+        id,
+        data: {
+          canonical: {
+            verification: {
+              verified: {
+                domain: host(name),
+                mount: '/classes',
+                widgetVersion: 3,
+                at: '2026-11-04T07:00:00.000Z',
+                ...(extra.tooSmall ? { tooSmall: extra.tooSmall } : {}),
+              },
+              failureCount: extra.failureCount ?? 0,
+              attempts: [{ at: '2026-11-04T07:00:00.000Z', status: 'verified' }],
+            },
+          },
+        } as never,
+        overrideAccess: true,
+      })
+
+    /** The digest's own call — the one reader of this scope (`buildDigest`). */
+    const serviceItems = async () =>
+      (
+        await loadOpenItems({
+          now: new Date(),
+          overrideAccess: true,
+          req: await createLocalReq({ locale: 'en' }, payload),
+          scope: { managerId, role: 'service' },
+        })
+      ).items
+
+    beforeAll(async () => {
+      const listed = await testData.createManager(payload, {
+        currentProject: 'sahaj-atlas',
+        name: 'Service Manager',
+        roles: [],
+        type: 'manager',
+      })
+      managerId = listed.id
+      narrow = await makeService('narrow', 'Narrow Sidebar Service')
+      roomy = await makeService('roomy', 'Roomy Service')
+      await verify(narrow, 'narrow', { tooSmall: { height: 640, width: 220 } })
+      await verify(roomy, 'roomy')
+    })
+
+    it('lists it for its own managers, with the box and the floors beside it', async () => {
+      const items = await serviceItems()
+      expect(titles(items.map((item) => item.row))).toEqual(['Narrow Sidebar Service'])
+      expect(items[0]!.statuses.map((s) => s.key)).toEqual(['embed-too-small'])
+      expect(items[0]!.placing.lines[0]).toBe('220×640 pixels — needs at least 280×360')
+    })
+
+    it('lists it on the admin home too, where the next step is the Install tab', async () => {
+      const data = await getAtlasAdminData(await reqAs(admin), query_())
+      const row = data.items.rows.docs.find((doc) => doc.title === 'Narrow Sidebar Service')
+      expect(row?.statuses.map((s) => s.key)).toEqual(['embed-too-small'])
+      expect(row?.action?.href).toBe(`/admin/collections/clients/${narrow}/install`)
+    })
+
+    it('says nothing about a service whose embed fits', async () => {
+      expect((await serviceItems()).some((item) => item.row.id === roomy)).toBe(false)
+    })
+
+    it('reports a service past its failure budget as a missing map, box and all', async () => {
+      await verify(narrow, 'narrow', { failureCount: 3, tooSmall: { height: 640, width: 220 } })
+      const item = (await serviceItems())[0]!
+      expect(item.statuses.map((s) => s.key)).toEqual(['map-not-found'])
+      // The snapshot still holds the box; the row must not, or a later reader
+      // of `tooSmall` would warn about an embed nobody can reach.
+      expect(item.row).toMatchObject({ kind: 'service', notInstalled: null, tooSmall: null })
     })
   })
 })
