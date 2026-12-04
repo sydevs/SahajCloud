@@ -40,7 +40,11 @@ import { getRegionTree } from './regionTree'
 export interface CanonicalOwner {
   /** The owning client, so a resolution can be traced back to its record. */
   clientId: number
-  /** Bare host — no scheme, no path. */
+  /**
+   * Bare host — no scheme, no path. Already past `isValidCanonicalDomain`,
+   * since {@link canonicalOwnerFrom} is the only producer of this shape, so
+   * `canonicalTargetForHost` never rejects an owner that exists.
+   */
   domain: string
   /** The page the widget is mounted on. May carry a query string. */
   mount: string
