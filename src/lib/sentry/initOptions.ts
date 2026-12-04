@@ -31,6 +31,9 @@ export const SENTRY_INIT_OPTIONS = {
     databaseQueryData: false,
     queues: false,
     graphQL: { document: false, variables: false },
+    // v10 resolved this to 7 rather than its own documented 5, because the
+    // ContextLines integration used 7. v11 resolves it to 5.
+    frameContextLines: 7,
   },
   attachStacktrace: false,
 } satisfies Parameters<typeof init>[0]
