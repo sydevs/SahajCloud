@@ -400,7 +400,8 @@ const payloadConfig = (overrides?: Partial<Config>) => {
       // Edge cache (#555): the unified cachePlugin. This registration attaches
       // the best-effort Cloudflare purge-on-write hooks for the collections that
       // back cached reads (no-op off production, or unless CLOUDFLARE_ZONE_ID +
-      // CLOUDFLARE_API_KEY are set — safe to ship ahead of the Cache Rule). Read-header emission lives in `src/middleware.ts` (built-in REST
+      // CLOUDFLARE_API_KEY are set — safe to ship ahead of the Cache Rule).
+      // Read-header emission lives in `src/middleware.ts` (built-in REST
       // reads) + the `publicReadCacheHeaders` decorator (custom endpoints).
       cachePlugin,
       // Put a computed field's stored inputs back into an include-mode
