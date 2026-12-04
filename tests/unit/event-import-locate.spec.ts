@@ -144,6 +144,15 @@ describe('locateRow', () => {
     expect(geocode).toHaveBeenCalledTimes(1)
   })
 
+  it('tells an online row whose city is missed about its city, not its address', async () => {
+    // An online row has no address — that column is Required for offline only.
+    const geocode = geocoder({})
+    expect(await locateRow(row({ eventType: 'online', address: '' }), geocode)).toEqual({
+      ok: false,
+      error: 'the city "Bidar" could not be found — check the city and country',
+    })
+  })
+
   it('trusts the row’s own point when asked, filing it by its town alone', async () => {
     const geocode = geocoder({ address: found(bengaluruStreet), place: found(bidar) })
     const placed = await locateRow(row({ latitude: '13.0512', longitude: '77.6201' }), geocode, {

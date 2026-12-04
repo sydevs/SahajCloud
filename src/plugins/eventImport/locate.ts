@@ -59,8 +59,9 @@ export async function locateRow(
   const townOf = () => geocode({ kind: 'place', city, ...scope })
   const noTown = `the city "${city}" could not be found — check the city and country`
 
-  // An online class is placed by its town alone, which is the answer itself.
-  if (values.eventType === 'online') return settle(await townOf())
+  // An online class is placed by its town alone, which is the answer itself. It
+  // carries no address, so a missed town is a missed city.
+  if (values.eventType === 'online') return settle(await townOf(), noTown)
 
   // `checkRowFields` has refused a half pair or a malformed number.
   const { latitude, longitude } = values
