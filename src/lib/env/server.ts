@@ -156,9 +156,9 @@ const ServerEnvSchema = ClientEnvSchema.extend({
   CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
 
   /**
-   * Cloudflare API key (one token, for Images, Stream, the preview address and
-   * edge-cache purge). Required in production, for the Cloudflare media
-   * services. Optional in development.
+   * Cloudflare API key (one account-owned token, for Images, Stream, Browser
+   * Rendering and edge-cache purge; scopes in `docs/environment.md`). Required
+   * in production, for the Cloudflare media services. Optional in development.
    */
   CLOUDFLARE_API_KEY: z.string().min(20).optional(),
 

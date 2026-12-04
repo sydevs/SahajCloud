@@ -374,9 +374,9 @@ Never paste a secret into git or email.
 - `CLOUDFLARE_ACCOUNT_ID` — derives the R2 endpoint
 - `CLOUDFLARE_R2_DELIVERY_URL` — public delivery URL, e.g. `https://assets.sydevelopers.com`
 - `CLOUDFLARE_IMAGES_DELIVERY_URL`, `CLOUDFLARE_STREAM_DELIVERY_URL`, `CLOUDFLARE_STREAM_WEBHOOK_SECRET`
-- `CLOUDFLARE_API_KEY` — one token for Images, Stream, the per-PR preview address and edge-cache
-  purge (Workers KV Storage:Edit, Workers Scripts:Edit, Zone:Read, zone Workers Routes:Edit, zone
-  Cache Purge)
+- `CLOUDFLARE_API_KEY` — the app's one account-owned token: Images:Edit, Stream:Edit and Browser
+  Rendering:Edit on the account, and Cache Purge on the zone. The preview address runs in CI on the
+  org secret `CLOUDFLARE_API_TOKEN` instead (see Previews above)
 - `CLOUDFLARE_ZONE_ID` — enables purge-on-write in production; unset, every purge is a silent no-op (see [Edge Cache](#edge-cache-cloudflare-cache-rule))
 
 ### Sentry and Resend

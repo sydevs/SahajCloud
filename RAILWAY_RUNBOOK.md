@@ -132,8 +132,9 @@ Once every variable is set, the project is ready to deploy: push to the configur
 - **`PAYLOAD_SECRET`** (≥32 chars): `openssl rand -base64 24`.
 - **`DATABASE_URL`**: `railway variables get DATABASE_URL -s Postgres`, or **Postgres service →
   Settings → Connection string**. Format: `postgresql://user:password@host:port/dbname`.
-- **`CLOUDFLARE_API_KEY`**: Cloudflare → Account Settings → API Tokens → create a token scoped to
-  `Account.Cloudflare Images:Edit` + `Account.Stream:Edit`.
+- **`CLOUDFLARE_API_KEY`**: Cloudflare → Manage Account → Account API Tokens → create a custom token
+  with `Account.Cloudflare Images:Edit`, `Account.Stream:Edit`, `Account.Browser Rendering:Edit`,
+  and `Zone.Cache Purge` on `sydevelopers.com` (`docs/environment.md`).
 - **R2 S3 credentials**: Cloudflare → R2 → Manage R2 API Tokens → Create API Token, with Object
   Read & Write on the target bucket. The Access Key ID and Secret Access Key show only once — save
   them immediately. The S3 endpoint is `https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com`.
