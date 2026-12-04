@@ -232,8 +232,7 @@ const STATUS_TABLE = {
   },
   // In no filter, like `map-not-found` above, and below it: visitors reach the
   // page and the links still work, so what they cannot do is browse the map
-  // they were sent to. ⚠ Tied with `search-problem`, so on a row carrying both
-  // it is `serviceStatuses`' push order that decides the lead pill.
+  // they were sent to. ⚠ Tied with `search-problem`.
   'embed-too-small': {
     label: 'Map too small',
     pill: 'warning',
