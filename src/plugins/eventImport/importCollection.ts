@@ -31,12 +31,7 @@ import { baseLanguageOrDefault, getLanguageOptions } from '@/lib/locales'
 import { isAdminManager, isManager, resolveOwnedRegionIds } from '@/plugins/access'
 import type { PurgeWindow, RetentionConfig } from '@/types/retention'
 
-import {
-  IMPORT_RETENTION_DAYS,
-  IMPORT_STALL_MS,
-  IMPORT_TASK,
-  MAX_FILE_POINT_KM,
-} from './constants'
+import { IMPORT_RETENTION_DAYS, IMPORT_STALL_MS, IMPORT_TASK, MAX_FILE_POINT_KM } from './constants'
 import { prepareUpload } from './csv/upload'
 import { targetRegionFilterOptions, validateTargetRegion } from './targetRegion'
 
