@@ -15,28 +15,6 @@ import { fromZod, PAGINATION_PROPERTIES } from '@/lib/openapi/operations'
 type OpenAPISchemaObject = Record<string, unknown>
 
 /**
- * Lecture player-data subtitle map: `{ [localeCode]: subtitleFileUrl }`.
- * Distinct from the inline caption-data shape in `src/lib/utilities/subtitles.ts`
- * (which is what Videos / Lessons / Lecture authoring fields store).
- * Keys are constrained to the known `LOCALES` codes via
- * `propertyNames: { enum: ... }` (JSON Schema 2020-12 / OpenAPI 3.1 —
- * advisory for most validators, but Scalar renders the constraint).
- * Values are declared as URL-formatted strings (`format: 'uri'` is also
- * advisory but documents intent).
- */
-const lectureSubtitleUrlsSchema: OpenAPISchemaObject = {
-  type: 'object',
-  description: 'Map of locale code to subtitle URL.',
-  propertyNames: {
-    enum: LOCALES.map((l) => l.code),
-  },
-  additionalProperties: {
-    type: 'string',
-    format: 'uri',
-  },
-}
-
-/**
  * Hand-authored schemas the endpoints' `custom.openapi` operations reference.
  *
  * Keep `LecturePlayerData` in lockstep with the matching type in
@@ -82,7 +60,21 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       title: { type: ['string', 'null'] },
       hlsUrl: { type: 'string' },
       thumbnailUrl: { type: ['string', 'null'] },
-      subtitles: lectureSubtitleUrlsSchema,
+      // `propertyNames` pins the keys to the `LOCALES` codes and `format: 'uri'` the values;
+      // both are advisory for most validators, but Scalar renders them. Distinct from the inline
+      // caption-data shape in `src/lib/utilities/subtitles.ts`, which is what the authoring
+      // fields store.
+      subtitles: {
+        type: 'object',
+        description: 'Map of locale code to subtitle URL.',
+        propertyNames: {
+          enum: LOCALES.map((l) => l.code),
+        },
+        additionalProperties: {
+          type: 'string',
+          format: 'uri',
+        },
+      },
       startTime: { type: 'number' },
       stopTime: { type: ['number', 'null'] },
       duration: { type: ['number', 'null'] },
