@@ -320,7 +320,7 @@
             "close": {
               "type": "string",
               "default": "Close map",
-              "description": "Button at the bottom of the expanded map that closes it and returns the visitor to the inline embed."
+              "description": "Name of the round × button in the expanded map's top-right corner, shown on hover and read by screen readers. It closes the map and returns the visitor to the page."
             }
           },
           "additionalProperties": false
