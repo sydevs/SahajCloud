@@ -351,23 +351,59 @@ describe('atlas Wix endpoints', () => {
   })
 
   describe('a second language', () => {
-    it('noindexes a sub-route in a language the site does not path-route', async () => {
+    const NOINDEX = { name: 'robots', content: 'noindex' }
+
+    // Each language is its own page now (#1343), and Wix Multilingual gives it
+    // a path prefix of its own — so a second language is an indexable page like
+    // any other, not one page at two addresses.
+    it.each([
+      ['a sub-route', '/canada/ontario'],
+      ['the root', '/'],
+    ])('leaves %s in a second language indexable', async (_label, path) => {
+      const { body } = await callRoute({ path, lang: 'fr' })
+      expect(body.head.metaTags).not.toContainEqual(NOINDEX)
+    })
+
+    // The sub-route was the one the old rule withdrew, so it is also the one
+    // that has to come back self-canonical rather than pointing elsewhere.
+    it('leaves an off-language sub-route on its own site self-canonical', async () => {
       const { body } = await callRoute({ path: '/canada/ontario', lang: 'fr' })
-      expect(body.head.metaTags).toContainEqual({ name: 'robots', content: 'noindex' })
+      expect(body.head.links).toEqual([])
     })
 
     it('reads no language as the site’s own, which need not be English', async () => {
       // The router sends no `lang` on a site's primary language.
       const french = { ...owner!, language: 'fr' }
       const { body } = await callRoute({ path: '/canada/ontario', lang: '' }, french)
-      expect(body.head.metaTags).not.toContainEqual({ name: 'robots', content: 'noindex' })
+      expect(body.head.metaTags).toContainEqual({ property: 'og:locale', content: 'fr' })
       const english = await callRoute({ path: '/canada/ontario', lang: 'en' }, french)
-      expect(english.body.head.metaTags).toContainEqual({ name: 'robots', content: 'noindex' })
+      expect(english.body.head.metaTags).toContainEqual({ property: 'og:locale', content: 'en' })
     })
 
-    it('leaves the root indexable, since Wix Multilingual declares its languages', async () => {
-      const { body } = await callRoute({ path: '/', lang: 'fr' })
-      expect(body.head.metaTags).not.toContainEqual({ name: 'robots', content: 'noindex' })
+    // A `?locale=` URL is not a page a Multilingual site serves, so publishing
+    // one as an alternate submits a 404 to a crawler. `/germany` is owned
+    // elsewhere, which is what makes the links non-empty at all.
+    it('publishes no `?locale=` alternate for a page it links', async () => {
+      await payload.updateGlobal({
+        slug: 'sy-atlas-config',
+        data: { availableLocales: ['en', 'fr'] } as never,
+        context: { skipAvailableLocalesCheck: true },
+        overrideAccess: true,
+      })
+      try {
+        const { body } = await callRoute({ path: '/germany', lang: 'en' })
+        const seo = await callSeo({ route: '/germany' })
+        expect(seo.body.alternates.some((row) => row.href.includes('locale='))).toBe(true)
+        expect(body.head.links.length).toBeGreaterThan(1)
+        expect(body.head.links.every((link) => !link.href.includes('locale='))).toBe(true)
+      } finally {
+        await payload.updateGlobal({
+          slug: 'sy-atlas-config',
+          data: { availableLocales: ['en'] } as never,
+          context: { skipAvailableLocalesCheck: true },
+          overrideAccess: true,
+        })
+      }
     })
   })
 

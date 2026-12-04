@@ -20,6 +20,7 @@ const owner = (clientId: number, domain: string): CanonicalOwner => ({
   domain,
   mount: '/map',
   routing: 'path',
+  language: 'en',
 })
 
 describe('ownedRegionIds', () => {

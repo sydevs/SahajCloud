@@ -30,6 +30,21 @@ const GRAPH = {
   ],
 }
 
+const CANONICAL = 'https://sahajayoga.ca/classes/ca/ontario'
+
+/**
+ * The cluster `/api/atlas/seo` answers for this page, with `en` and `fr`
+ * enabled on `sy-atlas-config` and the owning service publishing in English:
+ * the owner's language at the bare canonical, every other language at
+ * `?locale=` (#1343). Verified against `canonicalLinks` in
+ * `tests/unit/atlas-seo-document.spec.ts`, which owns that rule.
+ */
+const ALTERNATES = [
+  { hreflang: 'en', href: CANONICAL },
+  { hreflang: 'fr', href: `${CANONICAL}?locale=fr` },
+  { hreflang: 'x-default', href: CANONICAL },
+]
+
 const regionAnswer = (overrides: Partial<AtlasSeoDocument> = {}): AtlasSeoDocument =>
   ({
     type: 'region',
@@ -38,11 +53,8 @@ const regionAnswer = (overrides: Partial<AtlasSeoDocument> = {}): AtlasSeoDocume
     locale: 'en',
     title: 'Free meditation classes in Ontario',
     description: 'Twelve classes.',
-    canonical: 'https://sahajayoga.ca/classes/ca/ontario',
-    alternates: [
-      { hreflang: 'en', href: 'https://sahajayoga.ca/classes/ca/ontario?locale=en' },
-      { hreflang: 'x-default', href: 'https://sahajayoga.ca/classes/ca/ontario' },
-    ],
+    canonical: CANONICAL,
+    alternates: ALTERNATES,
     openGraph: { 'og:title': 'Ontario', 'og:type': 'website' },
     jsonLdGraph: GRAPH,
     breadcrumbs: [],
@@ -91,15 +103,14 @@ describe('wixLinks', () => {
     expect(wixLinks(regionAnswer(), true)).toEqual([])
   })
 
-  it('publishes the canonical and its alternates otherwise', () => {
+  // A Wix Multilingual site serves each language under its own path prefix, so
+  // a `?locale=` URL names a page it does not answer — and publishing one as an
+  // alternate submits a 404 to a crawler.
+  it('publishes the canonical and only the alternates this site serves', () => {
     expect(wixLinks(regionAnswer(), false)).toEqual([
-      { rel: 'canonical', href: 'https://sahajayoga.ca/classes/ca/ontario' },
-      {
-        rel: 'alternate',
-        href: 'https://sahajayoga.ca/classes/ca/ontario?locale=en',
-        hreflang: 'en',
-      },
-      { rel: 'alternate', href: 'https://sahajayoga.ca/classes/ca/ontario', hreflang: 'x-default' },
+      { rel: 'canonical', href: CANONICAL },
+      { rel: 'alternate', href: CANONICAL, hreflang: 'en' },
+      { rel: 'alternate', href: CANONICAL, hreflang: 'x-default' },
     ])
   })
 
@@ -144,10 +155,7 @@ describe('wixRouteAnswer', () => {
     })
     expect(answer.status).toBe(200)
     // And publishes the canonical, so a crawler folds the view into the page.
-    expect(answer.head.links[0]).toEqual({
-      rel: 'canonical',
-      href: 'https://sahajayoga.ca/classes/ca/ontario',
-    })
+    expect(answer.head.links[0]).toEqual({ rel: 'canonical', href: CANONICAL })
   })
 
   it('renders no page on a 404', () => {
