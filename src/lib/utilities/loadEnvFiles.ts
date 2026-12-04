@@ -10,10 +10,14 @@ import dotenv from 'dotenv'
  * calls this instead of spelling the options itself, so the rules below cannot
  * hold in fourteen places and lapse in the fifteenth.
  *
- * ⚠ Do NOT reintroduce `override: true`: it lets a blank `FOO=` in a file
- * clobber a credential passed on the command line, which is how a production
- * `ADMIN_TOKEN=… pnpm seed` lost its token to the empty assignment local dev
- * keeps in `.env.local` (see tests/unit/env-file-precedence).
+ * ⚠ `override: false` is stated, not left to the default: dotenv 18 fills any
+ * option the caller omits from `DOTENV_OVERRIDE` / `DOTENV_CONFIG_OVERRIDE` in
+ * the environment, which dotenv 16 read only for the `dotenv/config`
+ * preloader. So an unstated `override` is one shell variable away from `true`,
+ * and `true` lets a blank `FOO=` in a file clobber a credential passed on the
+ * command line — which is how a production `ADMIN_TOKEN=… pnpm seed` lost its
+ * token to the empty assignment local dev keeps in `.env.local` (see
+ * tests/unit/env-file-precedence).
  *
  * `quiet` is not cosmetic either: dotenv reports every `config()` call on
  * stderr without it, so each script run would open with a line about its own
@@ -26,6 +30,7 @@ export function loadEnvFiles(processEnv?: NodeJS.ProcessEnv): void {
   dotenv.config({
     path: ['.env.local', '.env'],
     quiet: true,
+    override: false,
     ...(processEnv && { processEnv }),
   })
 }

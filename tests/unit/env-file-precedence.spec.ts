@@ -21,7 +21,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
  * Three assertions below, because no one of them holds alone: the first pins
  * dotenv's own precedence semantics (an upgrade could change them), the second
  * pins that `loadEnvFiles` — the one `dotenv.config` call in the tree — asks
- * for those semantics, and the third pins that nothing else loads env files,
+ * for those semantics *explicitly*, since dotenv 18 fills an omitted option
+ * from the environment, and the third pins that nothing else loads env files,
  * which is what keeps the second a statement about every entry point.
  */
 
@@ -50,10 +51,10 @@ describe('env-file precedence', () => {
     rmSync(fixtureDir, { recursive: true, force: true })
   })
 
-  /** Load the fixtures the way the source does, into a throwaway env object. */
+  /** Load the fixtures with the options `loadEnvFiles` passes, into a throwaway env object. */
   function load(shellEnv: Record<string, string>): Record<string, string> {
     const processEnv = { ...shellEnv }
-    dotenv.config({ path: [envLocalPath, envPath], processEnv, quiet: true })
+    dotenv.config({ path: [envLocalPath, envPath], processEnv, quiet: true, override: false })
     return processEnv
   }
 
@@ -63,6 +64,20 @@ describe('env-file precedence', () => {
     expect(env.SHARED).toBe('from_shell')
     // The regression: a blank assignment in .env.local must not erase this.
     expect(env.BLANK_IN_LOCAL).toBe('prod-password')
+  })
+
+  it('keeps the shell winning even with DOTENV_OVERRIDE set', () => {
+    // dotenv 18 fills an omitted option from the environment, which dotenv 16
+    // did only for the `dotenv/config` preloader. Stating `override: false` is
+    // what stops one shell variable inverting every rule above.
+    const previous = process.env.DOTENV_OVERRIDE
+    process.env.DOTENV_OVERRIDE = 'true'
+    try {
+      expect(load({ SHARED: 'from_shell' }).SHARED).toBe('from_shell')
+    } finally {
+      if (previous === undefined) delete process.env.DOTENV_OVERRIDE
+      else process.env.DOTENV_OVERRIDE = previous
+    }
   })
 
   it('lets .env.local win over .env when the shell is silent', () => {
@@ -89,7 +104,7 @@ describe('env-file precedence', () => {
     const helper = readFileSync(path.join(REPO_ROOT, HELPER), 'utf-8')
     const call = helper.slice(helper.indexOf('dotenv.config('))
 
-    expect(call, 'must not pass override: true').not.toContain('override')
+    expect(call, 'must state override: false').toContain('override: false')
     expect(call, 'must load .env.local ahead of .env').toContain("['.env.local', '.env']")
     // dotenv 18 reports every `config()` call on stderr unless told not to, so each script
     // run, and each seed, would open with a line about its own env files.
