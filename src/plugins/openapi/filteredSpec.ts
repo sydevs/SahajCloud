@@ -1,5 +1,8 @@
 import type { PayloadRequest } from 'payload'
 
+// shortcut: deep import — payload-oapi publishes no `exports` map, so a bump that moves this file
+// breaks `/api/openapi.json` itself. Re-check it, and the one in `tests/utils/openapiDocs.ts`, on
+// the next bump; upgrade both once the package exports the generator.
 import { generateV31Spec } from 'payload-oapi/dist/openapi/generators.js'
 
 import { rootEndpoints } from '@/endpoints'
