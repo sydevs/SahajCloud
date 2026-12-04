@@ -1,7 +1,9 @@
 import type { FormState } from 'payload'
 
-import { Temporal } from '@js-temporal/polyfill'
 import { toText } from 'rrule-temporal/totext'
+
+import { buildRRuleTemporal } from '@/lib/schedule/scheduleHooks'
+import type { EventSchedule } from '@/types/schedule'
 
 /** Extracted schedule sub-field values from form state. */
 interface ScheduleFormValues {
@@ -56,76 +58,6 @@ function extractScheduleValues(formState: FormState, groupPath: string): Schedul
   }
 }
 
-/** Format a ZonedDateTime as an iCalendar local datetime string: YYYYMMDDTHHmmss */
-function formatLocalDateTime(zdt: Temporal.ZonedDateTime): string {
-  const Y = String(zdt.year).padStart(4, '0')
-  const M = String(zdt.month).padStart(2, '0')
-  const D = String(zdt.day).padStart(2, '0')
-  const h = String(zdt.hour).padStart(2, '0')
-  const m = String(zdt.minute).padStart(2, '0')
-  const s = String(zdt.second).padStart(2, '0')
-  return `${Y}${M}${D}T${h}${m}${s}`
-}
-
-/**
- * Build an iCalendar string (DTSTART + RRULE) from form values for passing to toText().
- * Only handles recurring events. Returns null if firstDate is missing or invalid.
- *
- * SYNC NOTE: This mirrors the RRULE building logic from buildRRuleTemporal() in
- * scheduleHooks.ts. Changes to recurrence options (new frequencies, ending types,
- * monthly modes, etc.) must be reflected in both locations.
- */
-function buildIcalString(values: ScheduleFormValues): string | null {
-  if (!values.firstDate || !values.recurrenceType) return null
-
-  const timezone = values.firstDate_tz || 'UTC'
-
-  let zdt: Temporal.ZonedDateTime
-  try {
-    zdt = Temporal.Instant.from(values.firstDate).toZonedDateTimeISO(timezone)
-  } catch {
-    return null
-  }
-
-  const dtstart = `DTSTART;TZID=${timezone}:${formatLocalDateTime(zdt)}`
-  const params: string[] = [`FREQ=${values.recurrenceType}`]
-
-  const interval = values.interval ?? 1
-  if (interval > 1) {
-    params.push(`INTERVAL=${interval}`)
-  }
-
-  if (values.recurrenceType === 'WEEKLY' && values.weekdays && values.weekdays.length > 0) {
-    params.push(`BYDAY=${values.weekdays.join(',')}`)
-  }
-
-  if (values.recurrenceType === 'MONTHLY') {
-    const monthlyMode = values.monthlyMode || 'date'
-    if (monthlyMode === 'date') {
-      const day = values.monthDay ?? zdt.day
-      params.push(`BYMONTHDAY=${day}`)
-    } else {
-      const weekNum = parseInt(values.weekNumber || '1', 10)
-      const weekday = values.weekdayOfMonth || 'MO'
-      params.push(`BYDAY=${weekNum}${weekday}`)
-    }
-  }
-
-  if (values.endingType === 'count' && values.count && values.count > 0) {
-    params.push(`COUNT=${values.count}`)
-  } else if (values.endingType === 'until' && values.untilDate) {
-    const datePart = values.untilDate.includes('T')
-      ? values.untilDate.split('T')[0]
-      : values.untilDate
-    if (datePart) {
-      const formatted = datePart.replace(/-/g, '')
-      params.push(`UNTIL=${formatted}T235959Z`)
-    }
-  }
-
-  return `${dtstart}\nRRULE:${params.join(';')}`
-}
-
 function formatDate(date: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-US', {
     timeZone,
@@ -168,11 +100,12 @@ export function summarizeSchedule(formState: FormState, groupPath: string): Summ
       }
     }
 
-    const ical = buildIcalString(values)
-    if (!ical) return null
+    // The rule the server stores, so the banner cannot describe a different series.
+    const rule = buildRRuleTemporal(values as Partial<EventSchedule>)
+    if (!rule) return null
     const breaks = values.breaks ? `, with ${plural(values.breaks, 'scheduled break')}` : ''
     return {
-      title: toText(ical).replace(/^./, (char) => char.toUpperCase()),
+      title: toText(rule.toString()).replace(/^./, (char) => char.toUpperCase()),
       detail: `Starting ${formatDate(first, timeZone)}${breaks}.`,
     }
   } catch {

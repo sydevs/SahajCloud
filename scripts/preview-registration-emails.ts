@@ -47,7 +47,7 @@ import { isValidLocale } from '@/lib/locales'
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
-dotenv.config({ path: ['.env.local', '.env'] })
+dotenv.config({ path: ['.env.local', '.env'], quiet: true })
 
 // Absolute icon URLs must resolve for the reviewer's mail client.
 // Default to production, since the Mailpit viewer cannot reach a localhost URL.

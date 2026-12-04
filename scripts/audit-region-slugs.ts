@@ -41,7 +41,7 @@ interface RegionRow {
 }
 
 async function loadPayload(): Promise<Payload> {
-  dotenv.config({ path: ['.env.local', '.env'] })
+  dotenv.config({ path: ['.env.local', '.env'], quiet: true })
   return loadPayloadWithoutSchemaChanges()
 }
 

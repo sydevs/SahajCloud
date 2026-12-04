@@ -55,7 +55,7 @@ function markerPage(marker: Record<string, unknown> | null): string {
 }
 
 async function main(): Promise<void> {
-  dotenv.config({ path: ['.env.local', '.env'] })
+  dotenv.config({ path: ['.env.local', '.env'], quiet: true })
 
   // Imported after dotenv: these modules read `serverEnv`, which validates on access.
   const { verifyEmbed, resultFromRender } = await import('../src/lib/embedVerification/verifyEmbed')

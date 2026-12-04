@@ -34,7 +34,7 @@ import { openItem, type OpenItemEvent, type OpenItemRow } from '@/lib/atlasOverv
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
-dotenv.config({ path: ['.env.local', '.env'] })
+dotenv.config({ path: ['.env.local', '.env'], quiet: true })
 
 process.env.SAHAJCLOUD_URL ||= 'https://cloud.sydevelopers.com'
 

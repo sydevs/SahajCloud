@@ -40,7 +40,6 @@ export const viewScheduleAfterRead: FieldHook = ({ data: doc, req }) => {
 
   // Compute the next upcoming event start time
   const now = new Date()
-  type RRuleZDT = { epochMilliseconds: bigint }
 
   const isRecurring =
     !!schedule.recurrenceType && ['DAILY', 'WEEKLY', 'MONTHLY'].includes(schedule.recurrenceType)
@@ -50,15 +49,14 @@ export const viewScheduleAfterRead: FieldHook = ({ data: doc, req }) => {
   if (isRecurring) {
     const until = new Date(now)
     until.setMonth(until.getMonth() + 6)
-    const upcoming = (rule.between(now, until, true) as unknown as RRuleZDT[]).slice(0, 1)
-    if (upcoming.length > 0) {
-      nextISO = new Date(Number(upcoming[0]!.epochMilliseconds)).toISOString()
+    const [upcoming] = rule.between(now, until, true)
+    if (upcoming) {
+      nextISO = new Date(upcoming.epochMilliseconds).toISOString()
     }
   } else {
-    const all = rule.all() as unknown as RRuleZDT[]
-    const next = all.find((zdt) => Number(zdt.epochMilliseconds) > now.getTime())
+    const next = rule.all().find((zdt) => zdt.epochMilliseconds > now.getTime())
     if (next) {
-      nextISO = new Date(Number(next.epochMilliseconds)).toISOString()
+      nextISO = new Date(next.epochMilliseconds).toISOString()
     }
   }
 
@@ -73,7 +71,7 @@ export const viewScheduleAfterRead: FieldHook = ({ data: doc, req }) => {
 
   // Converts a Temporal.Instant to HH:MM in UTC (24-hour clock)
   const toUTCHHMM = (instant: Temporal.Instant): string => {
-    const d = new Date(Number(instant.epochMilliseconds))
+    const d = new Date(instant.epochMilliseconds)
     return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`
   }
 

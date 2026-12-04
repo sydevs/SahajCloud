@@ -6,7 +6,7 @@ import { getPayload, Payload, CollectionSlug, Where, TypedLocale } from 'payload
 
 // Next.js precedence: the real shell environment wins, then .env.local, then
 // .env. dotenv walks the array in order and never overwrites an already-set key.
-dotenv.config({ path: ['.env.local', '.env'] })
+dotenv.config({ path: ['.env.local', '.env'], quiet: true })
 
 import { DEFAULT_LOCALE } from '@/lib/locales'
 import { isRecord } from '@/lib/utilities/isRecord'

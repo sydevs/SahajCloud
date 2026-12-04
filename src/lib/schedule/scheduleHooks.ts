@@ -30,6 +30,13 @@ import { type RRuleOptions, RRuleTemporal } from 'rrule-temporal'
 
 import type { EventSchedule, ExclusionRange } from '@/types/schedule'
 
+/**
+ * A rule whose occurrences are `@js-temporal/polyfill` values. Every rule here passes
+ * `temporal: Temporal`: without it rrule-temporal returns its own implementation's values,
+ * which `Temporal.PlainDate.compare` and `ZonedDateTime.compare` here refuse.
+ */
+export type ScheduleRule = RRuleTemporal<Temporal.ZonedDateTime>
+
 /** Number of upcoming occurrences to compute */
 const UPCOMING_COUNT = 10
 
@@ -92,7 +99,7 @@ function isRecurring(fields: Partial<EventSchedule>): boolean {
  * When endDate is omitted, treats the range as [startDate, startDate].
  */
 function expandExclusionRanges(
-  baseRule: RRuleTemporal,
+  baseRule: ScheduleRule,
   exclusions: readonly ExclusionRange[],
   timezone: string,
 ): Temporal.ZonedDateTime[] {
@@ -115,10 +122,7 @@ function expandExclusionRanges(
       plainTime: new Temporal.PlainTime(23, 59, 59),
     })
 
-    // Find occurrences within this window
-    const startDate = new Date(Number(windowStart.epochMilliseconds))
-    const endDate = new Date(Number(windowEnd.epochMilliseconds))
-    const occurrences = baseRule.between(startDate, endDate, true)
+    const occurrences = baseRule.between(windowStart, windowEnd, true)
 
     // Filter by comparing occurrence's local calendar day against the range
     for (const occ of occurrences) {
@@ -146,7 +150,7 @@ function expandExclusionRanges(
  *
  * Returns null only when firstDate is missing or invalid.
  */
-export function buildRRuleTemporal(fields: Partial<EventSchedule>): RRuleTemporal | null {
+export function buildRRuleTemporal(fields: Partial<EventSchedule>): ScheduleRule | null {
   if (!fields.firstDate) return null
 
   const timezone = fields.firstDate_tz || 'UTC'
@@ -160,7 +164,13 @@ export function buildRRuleTemporal(fields: Partial<EventSchedule>): RRuleTempora
 
   // Non-recurring: single occurrence for timezone-correct date handling
   if (!isRecurring(fields)) {
-    return new RRuleTemporal({ freq: 'DAILY', dtstart, tzid: timezone, count: 1 })
+    return new RRuleTemporal({
+      temporal: Temporal,
+      freq: 'DAILY',
+      dtstart,
+      tzid: timezone,
+      count: 1,
+    })
   }
 
   // Recurring event — freq is already uppercase from stored field values
@@ -210,7 +220,8 @@ export function buildRRuleTemporal(fields: Partial<EventSchedule>): RRuleTempora
 
   const interval = fields.interval ?? 1
 
-  const options: RRuleOptions = {
+  const options: RRuleOptions<Temporal.ZonedDateTime> = {
+    temporal: Temporal,
     freq,
     dtstart,
     tzid: timezone,
@@ -276,16 +287,15 @@ export const computeUpcomingDates: FieldHook = ({ siblingData }) => {
 
     const occurrences = rule.between(now, endDate, true)
 
-    // Number() cast: rrule-temporal returns epochMilliseconds as BigInt
     return occurrences
       .slice(0, UPCOMING_COUNT)
-      .map((zdt) => new Date(Number(zdt.epochMilliseconds)).toISOString())
+      .map((zdt) => new Date(zdt.epochMilliseconds).toISOString())
   }
 
   // One-off event: return the event date if it's in the future
   const dates = rule.all()
   if (dates.length > 0) {
-    const utcMs = Number(dates[0].epochMilliseconds) // BigInt → number
+    const utcMs = dates[0].epochMilliseconds
     if (utcMs > now.getTime()) {
       return [new Date(utcMs).toISOString()]
     }
@@ -343,8 +353,7 @@ function endOfLocalDay(zdt: Temporal.ZonedDateTime): string {
     microsecond: 0,
     nanosecond: 0,
   })
-  // Number() cast: rrule-temporal returns epochMilliseconds as BigInt
-  return new Date(Number(endOfDay.epochMilliseconds)).toISOString()
+  return new Date(endOfDay.epochMilliseconds).toISOString()
 }
 
 /**

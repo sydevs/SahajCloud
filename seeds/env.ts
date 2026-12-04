@@ -14,7 +14,7 @@ import { z } from 'zod'
 // already set, so listing .env.local first gives all three rules at once.
 // Do NOT reintroduce `override: true` — it lets a blank `FOO=` in a file clobber
 // a credential passed on the command line (see tests/unit/env-file-precedence).
-dotenv.config({ path: ['.env.local', '.env'] })
+dotenv.config({ path: ['.env.local', '.env'], quiet: true })
 
 /**
  * Make a var optional *and* tolerate an empty value.

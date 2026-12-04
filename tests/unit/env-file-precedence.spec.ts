@@ -51,7 +51,7 @@ describe('env-file precedence', () => {
   /** Load the fixtures the way the source does, into a throwaway env object. */
   function load(shellEnv: Record<string, string>): Record<string, string> {
     const processEnv = { ...shellEnv }
-    dotenv.config({ path: [envLocalPath, envPath], processEnv })
+    dotenv.config({ path: [envLocalPath, envPath], processEnv, quiet: true })
     return processEnv
   }
 
@@ -88,6 +88,9 @@ describe('env-file precedence', () => {
       expect(line, `${file} must load .env.local ahead of .env`).toContain(
         "path: ['.env.local', '.env']",
       )
+      // dotenv 18 reports every `config()` call on stderr unless told not to, so each script
+      // run, and each seed, would open with a line about its own env files.
+      expect(line, `${file} must pass quiet: true`).toContain('quiet: true')
     }
   })
 })

@@ -34,7 +34,7 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
-  dotenv.config({ path: ['.env.local', '.env'] })
+  dotenv.config({ path: ['.env.local', '.env'], quiet: true })
   const payload = await loadPayloadWithoutSchemaChanges()
 
   const existing = await payload.find({

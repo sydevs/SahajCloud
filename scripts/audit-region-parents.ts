@@ -29,7 +29,7 @@ import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBo
 import { parentlessReport, type RegionParentRow } from './region-parents'
 
 async function main(): Promise<void> {
-  dotenv.config({ path: ['.env.local', '.env'] })
+  dotenv.config({ path: ['.env.local', '.env'], quiet: true })
   const payload = await loadPayloadWithoutSchemaChanges()
 
   const { docs } = await payload.find({

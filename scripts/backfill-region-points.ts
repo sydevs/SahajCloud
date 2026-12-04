@@ -26,7 +26,7 @@ import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 async function main(): Promise<void> {
-  dotenv.config({ path: ['.env.local', '.env'] })
+  dotenv.config({ path: ['.env.local', '.env'], quiet: true })
   // `--force` beside `--apply`, as `scripts/AGENTS.md` asks of any script that
   // changes state.
   const apply = process.argv.includes('--apply') || process.argv.includes('--force')

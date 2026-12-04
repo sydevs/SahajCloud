@@ -26,7 +26,7 @@ import { refusedMounts, storedMounts } from './challenge-mounts'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 async function main(): Promise<void> {
-  dotenv.config({ path: ['.env.local', '.env'] })
+  dotenv.config({ path: ['.env.local', '.env'], quiet: true })
   const payload = await loadPayloadWithoutSchemaChanges()
 
   const { docs } = await payload.find({

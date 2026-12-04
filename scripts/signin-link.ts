@@ -38,7 +38,7 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
-  dotenv.config({ path: ['.env.local', '.env'] })
+  dotenv.config({ path: ['.env.local', '.env'], quiet: true })
   // Never a plain `getPayload`: under `NODE_ENV=production` it applies every pending migration,
   // so break-glass run from a feature branch would migrate production on the way to a link.
   const payload = await loadPayloadWithoutSchemaChanges()
