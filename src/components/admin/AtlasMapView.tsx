@@ -3,14 +3,9 @@ import type { AdminViewServerProps } from 'payload'
 import { DefaultTemplate } from '@payloadcms/next/templates'
 import { SetStepNav } from '@payloadcms/ui'
 
-import { requireAdminAccess } from './helpers/requireAdminAccess'
+import { PUBLIC_ATLAS_ORIGIN } from '@/lib/atlas/publicUrl'
 
-/**
- * ⚠ The live atlas, never `SAHAJATLAS_URL`: that names the atlas live preview
- * renders, which is a local or preview build outside production. `next.config.ts`
- * admits this origin in `frame-src` for the same reason.
- */
-const PUBLIC_ATLAS_URL = 'https://sahajatlas.com/'
+import { requireAdminAccess } from './helpers/requireAdminAccess'
 
 /**
  * Custom admin view (registered as `admin.components.views.map`) that
@@ -46,7 +41,7 @@ export default function AtlasMapView({
         // ⚠ Each of these fails silently when left out: the map's "find my
         // location", Copy link and Share (`docs/embedding.md`, Permissions Policy).
         allow="geolocation; clipboard-write; web-share"
-        src={PUBLIC_ATLAS_URL}
+        src={PUBLIC_ATLAS_ORIGIN}
         style={{ width: '100%', height: 'calc(100dvh - 5.5rem)', border: 0, display: 'block' }}
         title="Sahaj Atlas Map"
       />

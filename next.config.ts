@@ -3,6 +3,7 @@ import type { NextConfig } from 'next'
 import { withPayload } from '@payloadcms/next/withPayload'
 import { withSentryConfig } from '@sentry/nextjs'
 
+import { PUBLIC_ATLAS_ORIGIN } from './src/lib/atlas/publicUrl'
 import { deploymentEnvironment, railwayEnvironmentName } from './src/lib/env/deploymentEnvironment'
 import { previewHostname, previewNumberFromEnvironmentName } from './src/lib/preview/proxy'
 
@@ -108,8 +109,8 @@ const nextConfig: NextConfig = {
       // The atlas live preview renders, when it is not the live one.
       ...(process.env.SAHAJATLAS_URL ? [process.env.SAHAJATLAS_URL] : []),
       // The live atlas, which the admin's Public Map frames in every environment
-      // (`src/components/admin/AtlasMapView.tsx`).
-      'https://sahajatlas.com',
+      // (`src/lib/atlas/publicUrl.ts`).
+      PUBLIC_ATLAS_ORIGIN,
     ])
 
     return [
