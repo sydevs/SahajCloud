@@ -12,6 +12,7 @@ import { openapi } from 'payload-oapi'
 import { startFixtureLoad } from '@/fixture/gate'
 import { REGION_NESTED_DOCS_CONFIG } from '@/lib/atlas/regionTree'
 import { CONTACT_EMAIL } from '@/lib/contact'
+import { readinessMarkerSchema } from '@/lib/embedVerification/readinessMarker'
 import { serverEnv, weMeditatePreviewUrl } from '@/lib/env'
 import { buildPayloadLocales, DEFAULT_LOCALE } from '@/lib/locales'
 import { createWorkerSafeLogger } from '@/lib/logger/workerSafeLogger'
@@ -211,6 +212,15 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     secret: serverEnv.PAYLOAD_SECRET,
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
+      // The widget's readiness marker is a cross-repo wire shape no column holds, and this file
+      // is the one SahajAtlasWeb syncs — so generating its interface here is what keeps the two
+      // repos reading one declaration of it (#1264).
+      schema: [
+        ({ jsonSchema }) => ({
+          ...jsonSchema,
+          definitions: { ...jsonSchema.definitions, ReadinessMarker: readinessMarkerSchema },
+        }),
+      ],
     },
     // Database configuration — Railway Postgres for every environment.
     // Dev/test/E2E use Drizzle `push` to auto-sync the schema; production runs

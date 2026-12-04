@@ -81,6 +81,28 @@ export const WORDPRESS_PLUGIN_ZIP_URL =
 /** Where the plugin puts the page it creates, before anyone renames it. */
 export const WORDPRESS_DEFAULT_PATH = '/find-a-class'
 
+/**
+ * What a volunteer does about an element too small for the inline atlas (#1264).
+ *
+ * At the foot of the tab, and only while a verified embed reported such a box. Every line is
+ * something to change on their own page, in the words their own editor uses: the widget guide
+ * this replaced is written for whoever writes the CSS, and the one volunteer per site is not
+ * them. The numbers stay in the banner, which has measured them.
+ */
+export const SIZING_HELP: { anchor: string; intro: string; steps: string[]; title: string } = {
+  /** The id of the section on the Install tab, so a banner about the box can lead to it. */
+  anchor: 'install-sizing-help',
+  title: 'Give the atlas more room',
+  intro:
+    'Visitors see a heading and an **Expand map** button because the space the atlas sits in is too small for the map. Any one of these usually explains it.',
+  steps: [
+    'Look at where the atlas is on your page. A sidebar or a narrow column rarely has room for it — move it into the main part of the page, across the full width.',
+    'Check how wide your pages are. A design that keeps text in a narrow band keeps the atlas in that band too, so give this one page a full-width layout.',
+    'If you chose a height for the map when you added it, choose a taller one and save.',
+    'Open your page in your browser, then press **Check again**.',
+  ],
+}
+
 /** One instruction, with the value or file it needs right beside it. */
 export type Action =
   | string
