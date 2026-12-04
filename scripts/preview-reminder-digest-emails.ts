@@ -26,7 +26,7 @@ import type { LocaleCode } from '@/lib/locales'
 import type { Event, Manager } from '@/payload-types'
 
 import { Temporal } from '@js-temporal/polyfill'
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { SPAM_SIGNUPS_PATH } from '@/lib/atlasOverview/refusals'
 import { openItem, type OpenItemEvent, type OpenItemRow } from '@/lib/atlasOverview/status'
@@ -34,7 +34,7 @@ import { openItem, type OpenItemEvent, type OpenItemRow } from '@/lib/atlasOverv
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
-dotenv.config({ path: ['.env.local', '.env'], quiet: true })
+loadEnvFiles()
 
 process.env.SAHAJCLOUD_URL ||= 'https://cloud.sydevelopers.com'
 

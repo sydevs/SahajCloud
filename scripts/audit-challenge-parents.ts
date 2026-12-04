@@ -17,7 +17,7 @@
  * DATABASE_PUBLIC_URL> pnpm tsx scripts/audit-challenge-parents.ts`.
  */
 import type { AuditedClient } from './challenge-mounts'
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { challengeParentAllowlist } from '../src/endpoints/atlas/challenge/allowlist'
 import { originOf } from '../src/lib/utilities/url'
@@ -26,7 +26,7 @@ import { refusedMounts, storedMounts } from './challenge-mounts'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 async function main(): Promise<void> {
-  dotenv.config({ path: ['.env.local', '.env'], quiet: true })
+  loadEnvFiles()
   const payload = await loadPayloadWithoutSchemaChanges()
 
   const { docs } = await payload.find({

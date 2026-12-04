@@ -27,7 +27,7 @@
  */
 import type { Payload } from 'payload'
 
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { relationId } from '../src/lib/utilities/relationId'
 import { loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
@@ -41,7 +41,7 @@ interface RegionRow {
 }
 
 async function loadPayload(): Promise<Payload> {
-  dotenv.config({ path: ['.env.local', '.env'], quiet: true })
+  loadEnvFiles()
   return loadPayloadWithoutSchemaChanges()
 }
 

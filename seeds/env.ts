@@ -4,17 +4,12 @@
  * This module provides type-safe environment variable validation for seed scripts only.
  * Maintains strict separation from the main application environment configuration.
  */
-import dotenv from 'dotenv'
 import { z } from 'zod'
 
-// Load env files BEFORE parsing process.env
-// This must happen at module load time, before the IIFE below runs
-// Next.js precedence: the real shell environment wins, then .env.local, then
-// .env. dotenv walks the array in order and never overwrites a key that is
-// already set, so listing .env.local first gives all three rules at once.
-// Do NOT reintroduce `override: true` — it lets a blank `FOO=` in a file clobber
-// a credential passed on the command line (see tests/unit/env-file-precedence).
-dotenv.config({ path: ['.env.local', '.env'], quiet: true })
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
+
+// Before the IIFE below parses process.env, which it does at module load.
+loadEnvFiles()
 
 /**
  * Make a var optional *and* tolerate an empty value.

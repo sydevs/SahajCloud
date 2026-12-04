@@ -23,7 +23,7 @@
  * The boot changes no schema, so run it once the app has booted against the database and built
  * its tables — on a new environment, after the first deploy.
  */
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
@@ -34,7 +34,7 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
-  dotenv.config({ path: ['.env.local', '.env'], quiet: true })
+  loadEnvFiles()
   const payload = await loadPayloadWithoutSchemaChanges()
 
   const existing = await payload.find({

@@ -22,11 +22,11 @@
 import type { RegistrationRecipient } from '@/lib/notifications'
 import type { Event } from '@/payload-types'
 
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
-dotenv.config({ path: ['.env.local', '.env'], quiet: true })
+loadEnvFiles()
 
 // Absolute icon and admin-link URLs must resolve for the reviewer.
 // Default to production, since the Mailpit viewer cannot reach a localhost URL.

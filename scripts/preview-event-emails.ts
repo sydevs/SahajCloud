@@ -27,11 +27,11 @@ import type {
 } from '@/emails/EventVerificationEmail'
 import type { Event } from '@/payload-types'
 
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
-dotenv.config({ path: ['.env.local', '.env'], quiet: true })
+loadEnvFiles()
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY_MS).toISOString()
