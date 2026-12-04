@@ -68,7 +68,7 @@ const querySchema = z.object({
  * - `canonical` is the document's own `webUrl`, **read, never recomputed**, so
  *   it is byte-identical to what every other surface publishes.
  * - **Each language the atlas offers is its own page** (#1343). The owner's own
- *   language lives at the bare `webUrl`; every other language lives at
+ *   language, where the atlas offers it, lives at the bare `webUrl`; every other at
  *   `?locale=<code>`, which is what the `alternates` carry and what
  *   `x-default` deliberately does not. Pass **`localeQuery=true`** when the
  *   page being rendered is one of those `?locale=` URLs, and `canonical`,

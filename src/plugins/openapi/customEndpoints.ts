@@ -1347,7 +1347,8 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
           'An enabled atlas locale, or `x-default`. Each row’s `href` is that ' +
           'language’s own page and its own canonical: the bare canonical for the ' +
           'language the owning service publishes in, and `?locale=<code>` for every ' +
-          'other — or for every language, where the service has declared none. ' +
+          'other — or for every language, where the service has declared none, or one ' +
+          'the atlas does not offer. ' +
           '`x-default` is always the bare canonical, which serves every visitor, ' +
           'rather than a synonym for English. The enabled set is configured by an ' +
           'operator and can change without a deploy; this enum is the superset it is ' +
