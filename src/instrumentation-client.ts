@@ -11,7 +11,7 @@
 import * as Sentry from '@sentry/nextjs'
 
 import { clientDeploymentEnvironment } from '@/lib/env/deploymentEnvironment'
-import { SENTRY_DATA_COLLECTION } from '@/lib/sentry/dataCollection'
+import { SENTRY_INIT_OPTIONS } from '@/lib/sentry/initOptions'
 
 // ⚠ A literal member expression — the only form Next substitutes (#760, and
 // `src/AGENTS.md`). Never read a NEXT_PUBLIC_* value any other way.
@@ -33,8 +33,7 @@ if (dsn && isProduction) {
   Sentry.init({
     dsn,
     environment: clientDeploymentEnvironment(),
-    dataCollection: SENTRY_DATA_COLLECTION,
-    attachStacktrace: false,
+    ...SENTRY_INIT_OPTIONS,
     // Disable performance tracing, only capture errors
     tracesSampleRate: 0,
   })
