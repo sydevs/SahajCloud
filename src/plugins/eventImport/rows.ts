@@ -220,7 +220,7 @@ async function locate(
   const errors = checkRowFields(row.values)
   if (errors.length) return { reasons: errors }
 
-  const placed = await locateRow(row.values, geocode, { trustCoordinates })
+  const placed = await locateRow(row.values, geocode, trustCoordinates)
   if (!placed.ok) return { reasons: [placed.error] }
 
   const zone = timezoneAt(placed.location.latitude, placed.location.longitude)

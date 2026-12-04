@@ -29,11 +29,6 @@ export type Geocode = (args: GeocodeLocationArgs) => Promise<GeocodeOutcome>
 
 type LocateResult = { ok: true; location: GeocodedLocation } | { ok: false; error: string }
 
-interface LocateOptions {
-  /** The import's "trust coordinates" choice: a row's own point wins over the address lookup. */
-  trustCoordinates?: boolean
-}
-
 /** How far a trusted file point may lie from its row's town centre. */
 const MAX_FILE_POINT_KM = 100
 
@@ -52,7 +47,8 @@ export function memoiseGeocode(req: PayloadRequest, geocode: Geocode = geocodeLo
 export async function locateRow(
   values: RawImportRow,
   geocode: Geocode = geocodeLocation,
-  { trustCoordinates }: LocateOptions = {},
+  /** The import's "trust coordinates" choice: a row's own point wins over the address lookup. */
+  trustCoordinates = false,
 ): Promise<LocateResult> {
   const scope = { region: values.state, countryCode: values.country ?? '' }
   const city = values.city ?? ''
