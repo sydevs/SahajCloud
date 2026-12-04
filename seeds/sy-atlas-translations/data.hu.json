@@ -12,7 +12,6 @@
       "back_to": "Vissza ide: %{title}",
       "close": "Bezárás",
       "cancel": "Mégse",
-      "all_classes_free": "Minden óra ingyenes",
       "copied": "Másolva",
       "widget_label": "Ingyenes meditációs órák"
     },
@@ -34,14 +33,12 @@
       "description": "Írja meg, mi a probléma, és továbbítjuk a csapatnak.",
       "message_label": "Mi a probléma?",
       "message_placeholder": "Írja le, mit csinált, és mi tűnt hibásnak.",
-      "email_help": "Nem kötelező — csak akkor tudunk válaszolni, ha megadja.",
       "email_placeholder": "on@pelda.hu",
       "submit": "Jelentés küldése",
       "sent": "Köszönjük — a jelentése úton van a csapathoz."
     },
     "map": {
-      "find_my_location": "Helyzetem megkeresése",
-      "location_not_available": "A helymeghatározás nem érhető el"
+      "find_my_location": "Helyzetem megkeresése"
     },
     "feedback": {
       "confirmed_title": "Köszönjük a megerősítést",
@@ -55,7 +52,6 @@
     "title": "Ingyenes meditációs órák",
     "browse_heading": "Vagy böngéssz ország szerint",
     "near_city": "Órák %{city} közelében",
-    "near_me": "Órák a közelemben",
     "locating": "Tartózkodási hely keresése…"
   },
   "search": {
@@ -65,12 +61,6 @@
     },
     "results": {
       "farther": "Távoli események megjelenítése"
-    },
-    "sort": {
-      "label": "Rendezés",
-      "recommended": "Ajánlott",
-      "closest": "Legközelebbi",
-      "soonest": "Leghamarabb"
     },
     "country_site": {
       "title": "%{country} területén még nincsenek meghirdetett tanfolyamok.",
@@ -89,11 +79,6 @@
       "no_match": "Nincs megfelelő foglalkozás",
       "more_area_one": "Még %{count} foglalkozás ezen a környéken.",
       "more_area_other": "Még %{count} foglalkozás ezen a környéken."
-    },
-    "where": {
-      "label": "Hol",
-      "near_me": "A közelemben",
-      "scope": "%{near} %{distance} körzetben, és %{online} online"
     },
     "when": {
       "label": "Mikor",

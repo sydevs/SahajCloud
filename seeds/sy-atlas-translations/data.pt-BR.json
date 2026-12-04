@@ -12,7 +12,6 @@
       "back_to": "Voltar para %{title}",
       "close": "Fechar",
       "cancel": "Cancelar",
-      "all_classes_free": "Todas as aulas são gratuitas",
       "copied": "Copiado",
       "widget_label": "Aulas de meditação gratuitas"
     },
@@ -34,14 +33,12 @@
       "description": "Conte-nos o que está errado e repassaremos à equipe.",
       "message_label": "O que deu errado?",
       "message_placeholder": "Descreva o que você estava fazendo e o que pareceu errado.",
-      "email_help": "Opcional — só podemos responder se você preencher.",
       "email_placeholder": "voce@exemplo.com",
       "submit": "Enviar relato",
       "sent": "Obrigado — seu relato está a caminho da equipe."
     },
     "map": {
-      "find_my_location": "Encontrar minha localização",
-      "location_not_available": "Localização não disponível"
+      "find_my_location": "Encontrar minha localização"
     },
     "feedback": {
       "confirmed_title": "Obrigado por confirmar",
@@ -55,7 +52,6 @@
     "title": "Aulas gratuitas de meditação",
     "browse_heading": "Ou navegue por país",
     "near_city": "Aulas perto de %{city}",
-    "near_me": "Aulas perto de mim",
     "locating": "Buscando sua localização…"
   },
   "search": {
@@ -65,12 +61,6 @@
     },
     "results": {
       "farther": "Mostrar eventos distantes"
-    },
-    "sort": {
-      "label": "Ordenar",
-      "recommended": "Recomendados",
-      "closest": "Mais próximos",
-      "soonest": "Mais próximos no tempo"
     },
     "country_site": {
       "title": "Ainda não há aulas cadastradas em %{country}.",
@@ -89,11 +79,6 @@
       "no_match": "Nenhuma aula encontrada",
       "more_area_one": "Mais %{count} aula nesta região.",
       "more_area_other": "Mais %{count} aulas nesta região."
-    },
-    "where": {
-      "label": "Onde",
-      "near_me": "Perto de mim",
-      "scope": "%{near} a até %{distance}, mais %{online} online"
     },
     "when": {
       "label": "Quando",
