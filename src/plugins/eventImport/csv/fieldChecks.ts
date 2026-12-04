@@ -71,6 +71,14 @@ const cell = z
     message: 'starts like a spreadsheet formula — remove the leading character',
   })
 
+/** A decimal degree within ±`limit`, written with a point: `52,49` is a European comma, not a number. */
+function coordinate(limit: number) {
+  return cell.refine(
+    (value) => /^[+-]?\d+(?:\.\d+)?$/.test(value) && Math.abs(Number(value)) <= limit,
+    { message: `must be a decimal number between -${limit} and ${limit}, written with a point` },
+  )
+}
+
 const COLUMN_CELLS: Record<string, z.ZodType<string>> = {
   contactPhone: cell.refine((value) => !SCIENTIFIC_RE.test(value), {
     message:
@@ -78,6 +86,8 @@ const COLUMN_CELLS: Record<string, z.ZodType<string>> = {
   }),
   // `managerEmail` names a manager account, not an `events` field.
   managerEmail: cell.pipe(z.email({ error: 'must be one email address, like name@example.org' })),
+  latitude: coordinate(90),
+  longitude: coordinate(180),
   registrationLimit: cell.regex(
     /^[1-9]\d{0,5}$/,
     'must be a whole number of places, 1 or more — blank for unlimited',
@@ -105,6 +115,14 @@ const rowSchema = z
     }
     for (const name of requiredColumnsFor(eventType)) {
       if (!filled[name]) ctx.addIssue({ code: 'custom', path: [name], message: 'is required' })
+    }
+    if (Boolean(filled.latitude) !== Boolean(filled.longitude)) {
+      const missing = filled.latitude ? 'longitude' : 'latitude'
+      ctx.addIssue({
+        code: 'custom',
+        path: [missing],
+        message: 'is required when the other coordinate is filled in',
+      })
     }
   })
 

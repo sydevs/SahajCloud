@@ -2234,6 +2234,10 @@ export interface Import {
     | 'za'
     | 'zu'
   )[];
+  /**
+   * Place each class at its own `latitude` and `longitude` columns instead of where Mapbox finds its address. Rows without both still use the address lookup, and every row is still filed under the city Mapbox finds for it.
+   */
+  trustCoordinates?: boolean | null;
   manager?: (number | null) | Manager;
   uploadLocale?: string | null;
   updatedAt: string;
@@ -5286,6 +5290,7 @@ export interface ImportsSelect<T extends boolean = true> {
   rows?: T;
   status?: T;
   defaultLanguages?: T;
+  trustCoordinates?: T;
   manager?: T;
   uploadLocale?: T;
   updatedAt?: T;
@@ -8958,9 +8963,13 @@ export interface SyAtlasTranslationsCommonChromeStrings {
    */
   back_to_class?: string;
   /**
-   * Back control on a country page, which returns to the map of every country.
+   * Back control on a country page over the full map, which returns to the map of every country. Embedded in a page, the same control says `back_to_all_classes`.
    */
   back_to_world_map?: string;
+  /**
+   * Back control on a country page, the online classes and the add-a-class form when the atlas is embedded in a page. It returns to the first screen: the search, the online classes and every country.
+   */
+  back_to_all_classes?: string;
   /**
    * Back control on a class opened from a search, and the spoken name of the arrow beside the search box on the results. `%{place}` = the first part of the searched place, such as `Prague`.
    */
@@ -9160,7 +9169,7 @@ export interface SyAtlasTranslationsCommonMapStrings {
    */
   show?: string;
   /**
-   * Button at the bottom of the expanded map that closes it and returns the visitor to the inline embed.
+   * Name of the round × button in the expanded map's top-right corner, shown on hover and read by screen readers. It closes the map and returns the visitor to the page.
    */
   close?: string;
   [k: string]: unknown;

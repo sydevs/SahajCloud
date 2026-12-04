@@ -38,6 +38,7 @@ import * as migration_20261202_165243_merge_snapshot_heal from './20261202_16524
 import * as migration_20261202_194718_atlas_drop_common_report_errors from './20261202_194718_atlas_drop_common_report_errors';
 import * as migration_20261204_011111_atlas_sync_592 from './20261204_011111_atlas_sync_592';
 import * as migration_20261204_015320_atlas_drop_retired_592_groups from './20261204_015320_atlas_drop_retired_592_groups';
+import * as migration_20261204_174751_import_trust_coordinates from './20261204_174751_import_trust_coordinates';
 
 export const migrations = [
   {
@@ -238,6 +239,11 @@ export const migrations = [
   {
     up: migration_20261204_015320_atlas_drop_retired_592_groups.up,
     down: migration_20261204_015320_atlas_drop_retired_592_groups.down,
-    name: '20261204_015320_atlas_drop_retired_592_groups'
+    name: '20261204_015320_atlas_drop_retired_592_groups',
+  },
+  {
+    up: migration_20261204_174751_import_trust_coordinates.up,
+    down: migration_20261204_174751_import_trust_coordinates.down,
+    name: '20261204_174751_import_trust_coordinates'
   },
 ];

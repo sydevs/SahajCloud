@@ -25,7 +25,17 @@ import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
 export type Geocode = (args: GeocodeLocationArgs) => Promise<GeocodeOutcome>
 
-type LocateResult = { ok: true; location: GeocodedLocation } | { ok: false; error: string }
+/**
+ * `fromFile` marks a point the row's own `latitude` and `longitude` set, which
+ * the class stores as a hand-entered location rather than a Mapbox feature.
+ */
+type LocateResult =
+  { ok: true; location: GeocodedLocation; fromFile?: true } | { ok: false; error: string }
+
+export interface LocateOptions {
+  /** The import's "trust coordinates" choice: a row's own point wins over the address lookup. */
+  trustCoordinates?: boolean
+}
 
 /** `Query too long - 21/20 tokens`, which v6 answers a long address with as a 422. */
 const TOO_LONG_RE = /too long\D+(\d+)\s*\/\s*(\d+)/i
@@ -42,6 +52,7 @@ export function memoiseGeocode(req: PayloadRequest, geocode: Geocode = geocodeLo
 export async function locateRow(
   values: RawImportRow,
   geocode: Geocode = geocodeLocation,
+  { trustCoordinates = false }: LocateOptions = {},
 ): Promise<LocateResult> {
   const scope = { region: values.state, countryCode: values.country ?? '' }
   const city = values.city ?? ''
@@ -49,6 +60,28 @@ export async function locateRow(
 
   // An online class is placed by its town alone, which is the answer itself.
   if (values.eventType === 'online') return settle(await townOf())
+
+  const point = trustCoordinates ? filePoint(values) : null
+  if (point) {
+    // ⚠ The town is still looked up: it is what files the class under a city
+    // region. Only the point is the file's.
+    const town = await townOf()
+    if (town.status !== 'found') {
+      return settle(town, `the city "${city}" could not be found — check the city and country`)
+    }
+    return {
+      ok: true,
+      fromFile: true,
+      location: {
+        ...town.location,
+        ...point,
+        mapboxId: null,
+        featureType: null,
+        matchCode: null,
+        fullAddress: null,
+      },
+    }
+  }
 
   const primary = await geocode({
     kind: 'address',
@@ -93,6 +126,12 @@ export async function locateRow(
     ok: false,
     error: `postcode ${postcode} is in ${fallback.location.placeName ?? 'another town'}, not ${city} (${supplied(['address', answer], ['postcode', fallback.location])}) — check the city and postcode`,
   }
+}
+
+/** The row's own point, when it carries both halves (`checkRowFields` has vetted each). */
+function filePoint(values: RawImportRow): { latitude: number; longitude: number } | null {
+  if (!values.latitude || !values.longitude) return null
+  return { latitude: Number(values.latitude), longitude: Number(values.longitude) }
 }
 
 /**

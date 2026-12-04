@@ -52,7 +52,13 @@ import { importWriteContext, skipRow } from './run'
 import { timezoneAt } from './timezone'
 import { fieldErrors, reasonsOf } from './validate'
 
-type Located = { row: ImportRow; location: GeocodedLocation; timezone: string }
+type Located = {
+  row: ImportRow
+  location: GeocodedLocation
+  timezone: string
+  /** The point is the row's own, not Mapbox's. */
+  fromFile: boolean
+}
 
 /** A row's class, the region it was filed under, and the city it created there, if any. */
 type Created = { eventId: number; regionId: number; city?: CreatedCity }
@@ -65,7 +71,7 @@ export async function importRows(
 ): Promise<void> {
   const geocode = memoiseGeocode(req)
   const rows: ImportRow[] = uploaded.map(({ line, values }) => ({ row: line, values }))
-  const located = await pMap(rows, (row) => locate(row, geocode), {
+  const located = await pMap(rows, (row) => locate(row, geocode, run.trustCoordinates), {
     concurrency: GEOCODE_CONCURRENCY,
   })
   // The whole file's roster, so a manager is named by the first row that names
@@ -122,7 +128,7 @@ async function inTransaction(
 async function importRow(
   req: PayloadRequest,
   run: ImportRun,
-  { row, location, timezone }: Located,
+  { row, location, timezone, fromFile }: Located,
   managers: ReadonlyMap<string, ManagerRequest>,
 ): Promise<Created | Skip> {
   const town = location.placeName ?? row.values.city ?? ''
@@ -157,6 +163,7 @@ async function importRow(
   const built = eventCreateData({
     values: row.values,
     location,
+    coordinatesFromFile: fromFile,
     timezone: timezone as never,
     today: Temporal.Now.plainDateISO(timezone),
     regionId,
@@ -212,14 +219,23 @@ function refusalOf(error: unknown): Skip {
   return { reasons: [error instanceof Error ? error.message : String(error)] }
 }
 
-async function locate(row: ImportRow, geocode: Geocode): Promise<Located | Skip> {
+async function locate(
+  row: ImportRow,
+  geocode: Geocode,
+  trustCoordinates: boolean,
+): Promise<Located | Skip> {
   const errors = checkRowFields(row.values)
   if (errors.length) return { reasons: errors }
 
-  const placed = await locateRow(row.values, geocode)
+  const placed = await locateRow(row.values, geocode, { trustCoordinates })
   if (!placed.ok) return { reasons: [placed.error] }
 
   const zone = timezoneAt(placed.location.latitude, placed.location.longitude)
   if (!zone.ok) return { reasons: [zone.error] }
-  return { row, location: placed.location, timezone: zone.timezone }
+  return {
+    row,
+    location: placed.location,
+    timezone: zone.timezone,
+    fromFile: placed.fromFile === true,
+  }
 }

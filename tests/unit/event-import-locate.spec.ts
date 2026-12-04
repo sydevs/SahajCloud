@@ -144,6 +144,37 @@ describe('locateRow', () => {
     expect(geocode).toHaveBeenCalledTimes(1)
   })
 
+  it('trusts the row’s own point when asked, filing it by its town alone', async () => {
+    const geocode = geocoder({ address: found(bengaluruStreet), place: found(bidar) })
+    const placed = await locateRow(row({ latitude: '17.9133', longitude: '77.5301' }), geocode, {
+      trustCoordinates: true,
+    })
+    expect(placed).toEqual({
+      ok: true,
+      fromFile: true,
+      location: {
+        ...bidar,
+        latitude: 17.9133,
+        longitude: 77.5301,
+        mapboxId: null,
+        featureType: null,
+        matchCode: null,
+        fullAddress: null,
+      },
+    })
+    expect(geocode).toHaveBeenCalledTimes(1)
+    expect(geocode).toHaveBeenCalledWith(expect.objectContaining({ kind: 'place' }))
+  })
+
+  it('ignores the row’s point unless the import trusts it', async () => {
+    const geocode = geocoder({ address: found({ ...bengaluruStreet, postcode: '585401' }) })
+    const placed = await locateRow(
+      row({ postcode: '585401', latitude: '17.9133', longitude: '77.5301' }),
+      geocode,
+    )
+    expect(placed).toEqual({ ok: true, location: { ...bengaluruStreet, postcode: '585401' } })
+  })
+
   it('throws for an outage, which is not the row’s to fix', async () => {
     const geocode = geocoder({ address: { status: 'unavailable' } })
     await expect(locateRow(row({}), geocode)).rejects.toThrow(/did not answer/)
