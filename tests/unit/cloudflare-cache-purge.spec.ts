@@ -35,6 +35,7 @@ describe('purgeCloudflareCache', () => {
   })
 
   it('is a no-op (returns false, no request) when zone/token are unset', async () => {
+    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'production')
     const fetchFn = vi.fn()
     expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(false)
     expect(fetchFn).not.toHaveBeenCalled()
