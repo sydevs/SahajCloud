@@ -1,4 +1,12 @@
 /**
+ * Where a row's focus message goes, and what it names: the two halves of
+ * `postMessage({ key }, origin)`.
+ *
+ * Pure so each refusal is pinned without a browser — `previewOrigin` decides
+ * the one origin a translation key is ever posted to.
+ */
+
+/**
  * The key a preview marks a string with (`@/lib/livePreview/translationMarks`):
  * the dotted path a site reads it at, which is also the field's own data path.
  */
