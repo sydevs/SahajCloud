@@ -15,16 +15,11 @@
  */
 import { Webhook, WebhookVerificationError } from 'standardwebhooks'
 
+import type { WebhookLogger, WebhookRefusal } from '@/lib/endpoints/webhookDelivery'
+import { readWebhookDelivery } from '@/lib/endpoints/webhookDelivery'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
-import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
 
 const HANDLER = 'resend-webhook'
-
-export interface ResendWebhookLogger {
-  error: (obj: object) => void
-  info: (obj: object) => void
-  warn: (obj: object) => void
-}
 
 /** The three headers Resend signs a delivery with (Svix). */
 export interface SvixHeaders {
@@ -67,6 +62,44 @@ function readBounce(event: unknown): Bounce | null {
 }
 
 /**
+ * Check a delivery against the secret, as `standardwebhooks` spells the scheme.
+ *
+ * A delivery carrying no signature at all is malformed rather than forged, so
+ * the three headers are read here and not left to the library, whose one error
+ * class cannot tell the two apart.
+ */
+async function verifySvix({
+  headers,
+  rawBody,
+  secret,
+}: {
+  headers: SvixHeaders
+  rawBody: string
+  secret: string
+}): Promise<null | WebhookRefusal> {
+  const { id, signature, timestamp } = headers
+  if (!id || !signature || !timestamp) {
+    return { error: 'missing', reason: 'missing', status: 400 }
+  }
+
+  try {
+    new Webhook(secret).verify(
+      rawBody,
+      { 'webhook-id': id, 'webhook-signature': signature, 'webhook-timestamp': timestamp },
+      // The body is parsed by the caller, so a signed delivery that is not JSON
+      // still answers 400 rather than throwing out of verification.
+      { jsonParse: false },
+    )
+    return null
+  } catch (error) {
+    // A secret that is not base64 throws from the constructor instead, which
+    // without this reads as a forged delivery.
+    const reason = error instanceof WebhookVerificationError ? error.message : 'secret unreadable'
+    return { error: reason, reason, status: 401 }
+  }
+}
+
+/**
  * Verify and read one delivery. Everything but a permanent bounce is answered
  * 200 and ignored, so Resend stops retrying it.
  *
@@ -82,52 +115,21 @@ export async function handleResendWebhook({
   secret,
 }: {
   headers: SvixHeaders
-  logger: ResendWebhookLogger
+  logger: WebhookLogger
   onBounce: (bounce: Bounce) => Promise<void>
   rawBody: string
   secret: string | undefined
 }): Promise<{ body: Record<string, unknown>; status: number }> {
-  if (!secret) {
-    reportHandlerFailure({
-      handler: HANDLER,
-      // Only production subscribes to the webhook, so a gap elsewhere is expected.
-      level: isProductionDeployment() ? 'error' : 'warning',
-      logger,
-      message: 'Resend webhook secret not configured',
-      status: 503,
-    })
-    return { status: 503, body: { error: 'Webhook secret not configured' } }
-  }
-
-  const { id, signature, timestamp } = headers
-  // A delivery that carries no signature at all is malformed, not forged.
-  if (!id || !signature || !timestamp) {
-    logger.warn({ msg: 'Resend webhook signature verification failed', reason: 'missing' })
-    return { status: 400, body: { error: 'missing' } }
-  }
-
-  try {
-    new Webhook(secret).verify(
-      rawBody,
-      { 'webhook-id': id, 'webhook-signature': signature, 'webhook-timestamp': timestamp },
-      // The body is parsed below, so a signed delivery that is not JSON still
-      // answers 400 rather than throwing out of verification.
-      { jsonParse: false },
-    )
-  } catch (error) {
-    // A secret that is not base64 throws from the constructor instead, which
-    // without this reads as a forged delivery.
-    const reason = error instanceof WebhookVerificationError ? error.message : 'secret unreadable'
-    logger.warn({ msg: 'Resend webhook signature verification failed', reason })
-    return { status: 401, body: { error: reason } }
-  }
-
-  let event: unknown
-  try {
-    event = JSON.parse(rawBody)
-  } catch {
-    return { status: 400, body: { error: 'Invalid JSON body' } }
-  }
+  const delivery = await readWebhookDelivery({
+    handler: HANDLER,
+    label: 'Resend',
+    logger,
+    rawBody,
+    secret,
+    verify: (key) => verifySvix({ headers, rawBody, secret: key }),
+  })
+  if (!delivery.ok) return delivery.answer
+  const { event } = delivery
 
   const bounce = readBounce(event)
   if (!bounce) {

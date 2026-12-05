@@ -11,26 +11,19 @@ import { timingSafeEqual } from 'node:crypto'
 
 import { z } from 'zod'
 
-import type { CaptureLevel } from '@/plugins/sentry/capture'
+import type { WebhookLogger, WebhookRefusal } from '@/lib/endpoints/webhookDelivery'
+import { configGapLevel, readWebhookDelivery } from '@/lib/endpoints/webhookDelivery'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 
 import {
   CloudflareStreamDownloadsResponseSchema,
   CloudflareStreamWebhookPayloadSchema,
 } from './cloudflareSchemas'
-import { isProductionDeployment } from './previewIsolation'
 
 const FIVE_MINUTES_SECONDS = 300
 
 /** Every report this webhook sends names this route (#1182). */
 const HANDLER = 'cloudflare-stream-webhook'
-
-/**
- * A missing secret or credential is the deployment's own gap: an answer on a
- * preview or locally, where nothing configures them, and an incident in
- * production. Same rule as a job's (`src/jobs/TranscribeRecording/`).
- */
-const configGapLevel = (): CaptureLevel => (isProductionDeployment() ? 'error' : 'warning')
 
 /**
  * Compare two strings without leaking where they first differ.
@@ -56,12 +49,6 @@ export type VerifyFailure = {
   reason: 'missing' | 'malformed' | 'stale' | 'mismatch'
 }
 export type VerifyResult = { ok: true } | VerifyFailure
-
-export interface WebhookLogger {
-  info: (obj: object) => void
-  warn: (obj: object) => void
-  error: (obj: object) => void
-}
 
 /**
  * Parse a `Webhook-Signature: time=<unix>,sig1=<hex>` header.
@@ -143,6 +130,23 @@ export async function verifySignature(
 }
 
 /**
+ * How a failed verification is answered: a header we cannot read is the
+ * caller's mistake, and anything else is a delivery that is not Cloudflare's.
+ */
+function refuseSignature(result: VerifyResult): null | WebhookRefusal {
+  if (result.ok) return null
+  const { reason } = result
+  if (reason === 'missing' || reason === 'malformed') {
+    return { error: `Bad signature header: ${reason}`, reason, status: 400 }
+  }
+  return {
+    error: reason === 'stale' ? 'Stale signature' : 'Invalid signature',
+    reason,
+    status: 401,
+  }
+}
+
+/**
  * The webhook processor. The route handler is a thin wrapper. Callers can inject
  * `fetchFn` for tests, and `onReady` for the work a ready video starts beyond
  * its downloads.
@@ -182,39 +186,17 @@ export async function handleStreamWebhook(params: {
     onReady,
   } = params
 
-  if (!secret) {
-    reportHandlerFailure({
-      handler: HANDLER,
-      level: configGapLevel(),
-      logger,
-      message: 'Cloudflare Stream webhook secret not configured',
-      status: 503,
-    })
-    return { status: 503, body: { error: 'Webhook secret not configured' } }
-  }
+  const delivery = await readWebhookDelivery({
+    handler: HANDLER,
+    label: 'Cloudflare Stream',
+    logger,
+    rawBody,
+    secret,
+    verify: async (key) => refuseSignature(await verifySignature(rawBody, signatureHeader, key)),
+  })
+  if (!delivery.ok) return delivery.answer
 
-  const verification = await verifySignature(rawBody, signatureHeader, secret)
-  if (!verification.ok) {
-    const reason = verification.reason
-    logger.warn({ msg: 'Cloudflare Stream webhook signature verification failed', reason })
-
-    if (reason === 'missing' || reason === 'malformed') {
-      return { status: 400, body: { error: `Bad signature header: ${reason}` } }
-    }
-    if (reason === 'stale') {
-      return { status: 401, body: { error: 'Stale signature' } }
-    }
-    return { status: 401, body: { error: 'Invalid signature' } }
-  }
-
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(rawBody)
-  } catch {
-    return { status: 400, body: { error: 'Invalid JSON body' } }
-  }
-
-  const validation = CloudflareStreamWebhookPayloadSchema.safeParse(parsed)
+  const validation = CloudflareStreamWebhookPayloadSchema.safeParse(delivery.event)
   if (!validation.success) {
     logger.warn({
       msg: 'Cloudflare Stream webhook payload validation failed',
