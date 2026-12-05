@@ -23,9 +23,9 @@ export type Id = number | string
 export type SmokeDoc = { id: Id; filename?: string }
 
 /**
- * Sample uploads, read on first use. `webp` is the default because three
- * fixtures upload one per run, through Cloudflare Images, and CI retries twice:
- * it is 50 KB against the PNG's 512 KB, at the same dimensions.
+ * Sample uploads, read on first use. `webp` is the default because it is 50 KB
+ * against the PNG's 512 KB at the same dimensions, and CI retries twice: only a
+ * spec asserting on the stored extension needs the PNG.
  */
 const SAMPLE_IMAGES = {
   webp: { path: 'tests/files/image-1050x700.webp', mimeType: 'image/webp' },

@@ -66,7 +66,7 @@ export function liveScheduleSummary(
   }
   const rule = buildRRuleTemporal(schedule)
   if (!rule) return '—'
-  const text = toText(rule)
+  const text = toText(rule.toString())
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 

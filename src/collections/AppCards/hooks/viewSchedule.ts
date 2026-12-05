@@ -2,7 +2,7 @@ import type { FieldHook } from 'payload'
 
 import { Temporal } from '@js-temporal/polyfill'
 
-import { buildRRuleTemporal } from '@/lib/schedule/scheduleHooks'
+import { nextOccurrence } from '@/lib/schedule/scheduleHooks'
 import { minutesOfDay } from '@/lib/schedule/time'
 import type { EventSchedule } from '@/types/schedule'
 
@@ -32,36 +32,10 @@ export const viewScheduleAfterRead: FieldHook = ({ data: doc, req }) => {
   const liveNowEnabled = liveNow?.enabled === true
   if (!startingSoonEnabled && !liveNowEnabled) return null
 
-  const rule = buildRRuleTemporal(schedule)
-  if (!rule) return null
-
   const timezone = schedule.firstDate_tz || 'UTC'
   const endTimeStr = schedule.endTime
 
-  // Compute the next upcoming event start time
-  const now = new Date()
-  type RRuleZDT = { epochMilliseconds: bigint }
-
-  const isRecurring =
-    !!schedule.recurrenceType && ['DAILY', 'WEEKLY', 'MONTHLY'].includes(schedule.recurrenceType)
-
-  let nextISO: string | undefined
-
-  if (isRecurring) {
-    const until = new Date(now)
-    until.setMonth(until.getMonth() + 6)
-    const upcoming = (rule.between(now, until, true) as unknown as RRuleZDT[]).slice(0, 1)
-    if (upcoming.length > 0) {
-      nextISO = new Date(Number(upcoming[0]!.epochMilliseconds)).toISOString()
-    }
-  } else {
-    const all = rule.all() as unknown as RRuleZDT[]
-    const next = all.find((zdt) => Number(zdt.epochMilliseconds) > now.getTime())
-    if (next) {
-      nextISO = new Date(Number(next.epochMilliseconds)).toISOString()
-    }
-  }
-
+  const nextISO = nextOccurrence(schedule)
   if (!nextISO) return null
 
   // Parse Starting Soon / Live Now thresholds to total minutes
@@ -73,7 +47,7 @@ export const viewScheduleAfterRead: FieldHook = ({ data: doc, req }) => {
 
   // Converts a Temporal.Instant to HH:MM in UTC (24-hour clock)
   const toUTCHHMM = (instant: Temporal.Instant): string => {
-    const d = new Date(Number(instant.epochMilliseconds))
+    const d = new Date(instant.epochMilliseconds)
     return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`
   }
 
