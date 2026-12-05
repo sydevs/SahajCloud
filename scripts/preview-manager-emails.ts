@@ -147,8 +147,8 @@ async function main() {
     mail: { from?: string; html: string; replyTo?: string; subject: string; text: string },
   ) =>
     capture(scenario, {
-      from: 'SahajCloud preview <dev@wemeditate.com>',
       ...mail,
+      from: mail.from ?? 'SahajCloud preview <dev@wemeditate.com>',
       to: 'Maria Rossi <maria.rossi@example.org>',
     })
 
