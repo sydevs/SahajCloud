@@ -17,6 +17,8 @@
  * an explanation page in place of the site.
  */
 
+import { originOf } from '@/lib/utilities/url'
+
 let lastComposedUrl: null | string = null
 let serverResolvedUrl: null | string = null
 
@@ -54,6 +56,11 @@ export function composePanelUrl(setURL: (url: string) => void, url: string): voi
  * the same path against different origins and stop recognising each other's
  * output, and neither could reach `setURL` without {@link composePanelUrl}
  * recording it.
+ *
+ * ⚠ **A path that resolves off this origin is refused**, so "a page of ours"
+ * holds by construction rather than by each caller checking what it passes —
+ * `//host`, a leading backslash and a `javascript:` scheme all resolve
+ * elsewhere, as `composeTargetUrl` refuses them for a tab's own `path`.
  */
 export function composePanelPath(
   setURL: (url: string) => void,
@@ -61,6 +68,7 @@ export function composePanelPath(
   currentUrl?: null | string,
 ): boolean {
   const url = new URL(path, window.location.origin).toString()
+  if (originOf(url) !== window.location.origin) return false
   if (url === currentUrl) return false
 
   composePanelUrl(setURL, url)
