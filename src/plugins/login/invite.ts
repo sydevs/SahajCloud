@@ -266,6 +266,7 @@ async function classesProps(
         location: event?.location ?? '',
         seekers: event?.seekers ?? null,
         flagged: event?.flagged ?? false,
+        offMap: event?.offMap ?? null,
         viewUrl: await links.follow(item.url),
         updateUrl: await links.page(item.title, adminDocPath('events', item.id)),
         regionManager: event?.regionManager ?? null,

@@ -95,6 +95,8 @@ export type ItemDetails =
       regionManager: null | RegionContact
       /** Seekers sign up on the map, rather than on an external page. */
       registersOnline: boolean
+      /** Why seekers cannot see it: never published, or unpublished for want of a check. */
+      offMap: 'draft' | 'expired' | null
     }
   | {
       kind: 'region'
@@ -540,6 +542,12 @@ async function describeEvent(
     site: await eventSite(event, regionId, req),
     regionManager: regionId === null ? null : await regionManager(regionId),
     registersOnline: event.registrationMode !== 'external',
+    offMap:
+      event._status === 'published'
+        ? null
+        : event.verificationStage === 'expired'
+          ? 'expired'
+          : 'draft',
   }
 }
 

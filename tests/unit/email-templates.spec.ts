@@ -53,6 +53,7 @@ const classEntry = (title: string, overrides: Partial<ClassEntry> = {}): ClassEn
   location: '1 Rue Test',
   seekers: null,
   flagged: false,
+  offMap: null,
   viewUrl: `https://cloud.test/x?t=view-${title}`,
   updateUrl: `https://cloud.test/x?t=update-${title}`,
   regionManager: { email: 'rm@example.test', name: 'Jean', region: 'Lyon' },
@@ -109,13 +110,14 @@ describe('ResponsibilityEmail', () => {
   })
 
   it('gives no map link to a class that is not on the map', async () => {
-    const item = classEntry('Draft', { viewUrl: null })
+    const item = classEntry('Draft', { offMap: 'draft', viewUrl: null })
     const html = await renderHtml(
       createElement(ResponsibilityEmail, responsibility({ classes: classes([item]) })),
     )
 
     expect(html).toContain(item.updateUrl)
     expect(html).not.toContain('t=view-')
+    expect(html).toContain('been published')
   })
 
   it('gives every class its own card and links, however many there are', async () => {

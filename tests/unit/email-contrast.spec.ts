@@ -78,6 +78,7 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
               location: '1 Rue Test',
               seekers: null,
               flagged: true,
+              offMap: 'draft',
               viewUrl: null,
               updateUrl: URL,
               regionManager,

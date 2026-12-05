@@ -14,6 +14,7 @@ import {
   DetailCard,
   type EmailAction,
   EmailLayout,
+  NextSteps,
   SectionHeading,
   styles,
 } from './EmailLayout'
@@ -28,6 +29,8 @@ export interface ClassEntry {
   seekers: null | string
   /** Visitors had reported it missing before it was given to the reader. */
   flagged: boolean
+  /** Why it is not on the map, when it is not. */
+  offMap: 'draft' | 'expired' | null
   /** The pass-through to its public page, or `null` while it is not on the map. */
   viewUrl: null | string
   updateUrl: string
@@ -236,9 +239,9 @@ function regionSection({
             },
           ]}
         />
-        <NextStep>
-          About once a month you&apos;ll get a short summary of anything waiting for you.
-        </NextStep>
+        <NextSteps
+          steps={['About once a month you’ll get a short summary of anything waiting for you.']}
+        />
       </>
     ),
   }
@@ -315,9 +318,11 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
             />
           </DetailCard>
         ))}
-        <NextStep>
-          If the map stops loading, we&apos;ll say so in a short summary email, about once a month.
-        </NextStep>
+        <NextSteps
+          steps={[
+            'If the map stops loading, we’ll say so in a short summary email, about once a month.',
+          ]}
+        />
       </>
     ),
   }
@@ -352,12 +357,20 @@ function classSection({ assigner, classes, project }: ResponsibilityEmailProps):
         {items.map((item) => (
           <ClassCard key={item.updateUrl} item={item} linkColor={linkColor} project={project} />
         ))}
-        <NextStep>
-          {registersOnline > 0
-            ? `${registrationNote({ count: registersOnline, frequency: registrationEmails, of: count })} `
-            : null}
-          {`${verificationPace(verifyEvery)} we’ll email you to check ${one ? 'the class is' : 'your classes are'} still running. One click is enough to confirm.`}
-        </NextStep>
+        <NextSteps
+          steps={[
+            ...(registersOnline > 0
+              ? [
+                  registrationNote({
+                    count: registersOnline,
+                    frequency: registrationEmails,
+                    of: count,
+                  }),
+                ]
+              : []),
+            `${verificationPace(verifyEvery)} we’ll email you to check ${one ? 'the class is' : 'your classes are'} still running. One click is enough to confirm.`,
+          ]}
+        />
       </>
     ),
   }
@@ -384,7 +397,9 @@ function ClassCard({
               Please check the details first.
             </Text>
           ) : null}
-          {item.viewUrl ? null : <Text style={warning}>It isn&apos;t on the map yet.</Text>}
+          {item.flagged || item.viewUrl ? null : (
+            <Text style={warning}>{OFF_MAP[item.offMap ?? 'unknown']}</Text>
+          )}
         </>
       }
       details={classDetails({ linkColor, ...item })}
@@ -534,12 +549,13 @@ function verificationPace(frequency: string): string {
   return months ? `Every ${months} months` : 'Every few months'
 }
 
-function NextStep({ children }: { children: ReactNode }) {
-  return (
-    <Text style={styles.hint}>
-      <strong>What happens next:</strong> {children}
-    </Text>
-  )
+/** Why seekers cannot see a class, and what puts it back. */
+const OFF_MAP: Record<'draft' | 'expired' | 'unknown', string> = {
+  draft:
+    'It isn’t on the map yet, because it hasn’t been published. Check the details, then choose Publish.',
+  expired:
+    'It was taken off the map because nobody confirmed it was still running. Check the details, then choose Publish to bring it back.',
+  unknown: 'It isn’t on the map yet.',
 }
 
 /** "Lyon", "Lyon and Grenoble", then "3 regions" — a subject line stays short. */
