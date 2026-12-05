@@ -41,6 +41,8 @@ import * as migration_20261204_015320_atlas_drop_retired_592_groups from './2026
 import * as migration_20261204_174751_import_trust_coordinates from './20261204_174751_import_trust_coordinates';
 import * as migration_20261204_210516_payload_3_94 from './20261204_210516_payload_3_94';
 import * as migration_20261205_060324_email_bounced_at from './20261205_060324_email_bounced_at';
+import * as migration_20261205_154729_verification_three_months from './20261205_154729_verification_three_months';
+import * as migration_20261205_154730_verification_three_months_data from './20261205_154730_verification_three_months_data';
 
 export const migrations = [
   {
@@ -256,6 +258,16 @@ export const migrations = [
   {
     up: migration_20261205_060324_email_bounced_at.up,
     down: migration_20261205_060324_email_bounced_at.down,
-    name: '20261205_060324_email_bounced_at'
+    name: '20261205_060324_email_bounced_at',
+  },
+  {
+    up: migration_20261205_154729_verification_three_months.up,
+    down: migration_20261205_154729_verification_three_months.down,
+    name: '20261205_154729_verification_three_months',
+  },
+  {
+    up: migration_20261205_154730_verification_three_months_data.up,
+    down: migration_20261205_154730_verification_three_months_data.down,
+    name: '20261205_154730_verification_three_months_data'
   },
 ];
