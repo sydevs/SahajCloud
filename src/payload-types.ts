@@ -1575,6 +1575,10 @@ export interface Region {
    * Search for this place (country, region, city, or venue) to set its geographic identity, or "Enter manually" to provide your own coordinates.
    */
   mapboxId: string;
+  /**
+   * The state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. The atlas outlines the state from it. Leave it empty where no code names the region, such as a grouping of counties.
+   */
+  isoCode?: string | null;
   name?: string | null;
   /**
    * Text that appears below the region name in listings
@@ -5144,6 +5148,7 @@ export interface RegionsSelect<T extends boolean = true> {
   parent?: T;
   managers?: T;
   mapboxId?: T;
+  isoCode?: T;
   name?: T;
   subtitle?: T;
   latitude?: T;

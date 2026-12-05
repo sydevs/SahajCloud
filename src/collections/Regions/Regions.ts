@@ -18,6 +18,7 @@ import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
 import { requireParent } from './hooks/requireParent'
+import { isoCodeProblem, normaliseIsoCode } from './isoCode'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { regionShapeProblem, regionShapeSchema } from './regionShape'
 import { buildRegionWebPath } from './webPath'
@@ -281,6 +282,19 @@ export const Regions: CollectionConfig = {
                 },
                 description:
                   'Search for this place (country, region, city, or venue) to set its geographic identity, or "Enter manually" to provide your own coordinates.',
+              },
+            },
+            {
+              name: 'isoCode',
+              type: 'text',
+              label: 'ISO code',
+              unique: true,
+              hooks: { beforeValidate: [({ value }) => normaliseIsoCode(value)] },
+              validate: (value: unknown) => isoCodeProblem(value) ?? true,
+              admin: {
+                condition: (data) => data?.level === 'region',
+                description:
+                  "The state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. The atlas outlines the state from it. Leave it empty where no code names the region, such as a grouping of counties.",
               },
             },
             {
