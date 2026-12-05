@@ -30,6 +30,9 @@ const querySchema = z.object({
     .refine((value) => value === undefined || isValidLocale(value), {
       message: `Unknown locale. Expected one of: ${VALID_LOCALES_LIST}.`,
     }),
+  // Which of a route's pages the host is rendering (#1343). Absent is the bare
+  // canonical, so every host built before the flag keeps the answer it had.
+  localeQuery: z.stringbool().optional(),
 })
 
 /**
@@ -64,9 +67,17 @@ const querySchema = z.object({
  *
  * - `canonical` is the document's own `webUrl`, **read, never recomputed**, so
  *   it is byte-identical to what every other surface publishes.
- * - `canonical` is **locale-free**, and so is the `x-default` alternate. Nothing
- *   in the atlas is localized; locales differ only in the widget's UI language,
- *   which the `alternates` carry as `?locale=`.
+ * - **Each language the atlas offers is its own page** (#1343). The owner's own
+ *   language, where the atlas offers it, lives at the bare `webUrl`; every other at
+ *   `?locale=<code>`, which is what the `alternates` carry and what
+ *   `x-default` deliberately does not. Pass **`localeQuery=true`** when the
+ *   page being rendered is one of those `?locale=` URLs, and `canonical`,
+ *   `og:url` and the JSON-LD `url` name it instead of the bare page. A host
+ *   that never passes it keeps a bare canonical, exactly as before.
+ * - **The flag cannot be inferred from `locale`**, which is why it exists: a
+ *   site asks in its own language for its bare page too, and a path-localized
+ *   host (`/fr/map`, Wix Multilingual, WPML) renders other languages at URLs
+ *   this endpoint never sees.
  * - `jsonLd` is **already serialized and escaped** for a
  *   `<script type="application/ld+json">`. Emit it verbatim; do not
  *   re-serialize it and do not HTML-escape it again.
@@ -125,6 +136,8 @@ export const atlasSeo: Endpoint = {
     // locale union the reads take, without a cast.
     const locale: LocaleCode = parsed.data.locale ?? DEFAULT_LOCALE
 
+    const localeQuery = parsed.data.localeQuery ?? false
+
     const target = parseAtlasRoute(parsed.data.route)
     if (!target) return errorResponse('That is not a valid atlas route.', 404)
 
@@ -135,7 +148,7 @@ export const atlasSeo: Endpoint = {
     await countClientRead(req)
 
     try {
-      const seo = await resolveAtlasSeo({ req, target, locale })
+      const seo = await resolveAtlasSeo({ req, target, locale, localeQuery })
       if (!seo) return errorResponse('That route does not name a region or an event.', 404)
 
       // ⚠ **The one place the graph is serialized** (#1055), so no other reader

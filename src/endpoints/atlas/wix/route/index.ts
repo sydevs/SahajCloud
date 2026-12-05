@@ -35,11 +35,16 @@ import {
  * - ⚠ **Self-canonical assumes the router is installed at `site.page`**, since
  *   only the router knows the URL Wix serves and this compares hosts. The
  *   Install tab validates the prefix against that page; the two change together.
- * - **A language other than the site's own gets `noindex` on sub-routes.**
- *   Nothing in the atlas is translated, so it would be one page at two
- *   addresses. The root is exempt: Wix Multilingual declares its languages.
- *   ⚠ The router sends no `lang` on the site's primary language, which is the
- *   service's own (`Clients.language`), not English.
+ * - **Every language is indexable, at an address of its own** (#1343). A Wix
+ *   Multilingual site serves each under its own path prefix, so an off-language
+ *   sub-route is a page like any other: self-canonical on its own site, and
+ *   never `noindex`. Only the routing probe's own path is. ⚠ The router sends
+ *   no `lang` on the site's primary language, which is the service's own
+ *   (`Clients.language`), not English.
+ * - ⚠ **No `hreflang` row reaches Wix**, and this endpoint never sends
+ *   `localeQuery`: the atlas gives each language a `?locale=` address, which a
+ *   Wix site does not serve. Wix Multilingual publishes the cluster from the
+ *   path prefixes it does serve (`../shape.ts`).
  *
  * A root endpoint, like `/api/atlas/seo`, so `requireClientAccess` and
  * `countClientRead` stand in for the usage plugin's gates
@@ -64,9 +69,7 @@ export const atlasWixRoute: Endpoint = {
     const client = req.user as Client | undefined
     // `Clients.language` is a bare ISO 639-1 subtag, not a locale (#957).
     const siteLanguage = client?.language ?? baseLanguage(DEFAULT_LOCALE)
-    const requested = parsed.data.lang || siteLanguage
-    const locale = localeForLanguage(requested)
-    const offLanguage = requested.split('-')[0].toLowerCase() !== siteLanguage
+    const locale = localeForLanguage(parsed.data.lang || siteLanguage)
 
     const probe = isProbePath(parsed.data.path)
     const target = probe ? { kind: 'root' as const } : parseAtlasRoute(parsed.data.path)
@@ -76,7 +79,9 @@ export const atlasWixRoute: Endpoint = {
     await countClientRead(req)
 
     try {
-      const seo = await resolveAtlasSeo({ req, target, locale })
+      // Never `localeQuery`: a Wix site localizes by path, so it serves no
+      // `?locale=` URL of its own to claim as a canonical.
+      const seo = await resolveAtlasSeo({ req, target, locale, localeQuery: false })
       if (!seo) return Response.json(wixNotFound(), { headers })
 
       // A probe's path is a token, which would always compare as `moved`.
@@ -92,7 +97,7 @@ export const atlasWixRoute: Endpoint = {
       const body: AtlasWixRouteResponse = wixRouteAnswer({
         seo,
         relation,
-        noindex: probe || (offLanguage && seo.type !== 'root'),
+        noindex: probe,
         // A `view` publishes the document's canonical, so it is never self-canonical.
         selfCanonical: onOwnSite ? relation === 'exact' : seo.type === 'root',
       })

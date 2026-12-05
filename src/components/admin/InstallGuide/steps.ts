@@ -697,6 +697,14 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
                 },
               },
               {
+                text: 'If one address serves several languages through a `?locale=` parameter, say so when you build one of those pages. Each language is then its own page for search engines, with an address of its own:',
+                snippet: {
+                  label: 'One language’s page',
+                  value: `GET ${cms}/api/atlas/seo?route=/ca/ontario&locale=de&localeQuery=true\n${auth}`,
+                  kind: 'text',
+                },
+              },
+              {
                 text: 'Put what comes back into the page before your server sends it:',
                 items: [
                   '`title` in the page’s `<title>`.',

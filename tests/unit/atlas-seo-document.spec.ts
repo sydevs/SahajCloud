@@ -6,12 +6,13 @@ import {
   jsonLdEscape,
   jsonLdGraph,
 } from '@/endpoints/atlas/seo/jsonLd'
+import type { CanonicalLinksInput } from '@/endpoints/atlas/seo/seoDocument'
 import {
   buildEventSeo,
   buildRegionSeo,
   buildRootSeo,
+  canonicalLinks,
   eventCard,
-  hreflangAlternates,
   truncateAtWord,
 } from '@/endpoints/atlas/seo/seoDocument'
 import type { AtlasSeoBreadcrumb, AtlasSeoEventCard } from '@/endpoints/responseTypes'
@@ -157,45 +158,153 @@ describe('jsonLdGraph', () => {
   })
 })
 
-describe('hreflangAlternates', () => {
+describe('canonicalLinks', () => {
+  /**
+   * The owner publishes in English here, so `en` is the language the bare
+   * canonical serves and every other language has a `?locale=` page of its own.
+   */
+  const links = (overrides: Partial<CanonicalLinksInput> = {}) =>
+    canonicalLinks({
+      webUrl: PATH_CANONICAL,
+      locale: 'en',
+      ownerLanguage: 'en',
+      locales: ENABLED,
+      localeQuery: false,
+      ...overrides,
+    })
+
   it('emits one row per widget locale plus x-default', () => {
-    const alternates = hreflangAlternates(PATH_CANONICAL, ENABLED)
+    const { alternates } = links()
     expect(alternates).toHaveLength(ENABLED.length + 1)
     expect(alternates.at(-1)).toEqual({ hreflang: 'x-default', href: PATH_CANONICAL })
   })
 
-  // x-default is the bare canonical, not the English alternate: that URL really
-  // does serve every visitor — the widget picks a language from the page, the
-  // browser, or its own `?locale`.
-  it('points x-default at the unmodified canonical, not at the `en` row', () => {
-    const alternates = hreflangAlternates(PATH_CANONICAL, ENABLED)
-    const english = alternates.find((row) => row.hreflang === 'en')
-    expect(english?.href).toBe(`${PATH_CANONICAL}?locale=en`)
-    expect(alternates.at(-1)?.href).toBe(PATH_CANONICAL)
+  // The defect #1343 fixes: a `?locale=en` alternate declared the bare URL as
+  // its canonical, so the cluster contradicted itself and was discarded.
+  it('gives the owner’s own language the bare canonical, and every other `?locale=`', () => {
+    const { alternates } = links()
+    expect(alternates.find((row) => row.hreflang === 'en')?.href).toBe(PATH_CANONICAL)
+    expect(alternates.find((row) => row.hreflang === 'fr')?.href).toBe(
+      `${PATH_CANONICAL}?locale=fr`,
+    )
+  })
+
+  // The service publishes in Dutch, so `nl` is the page the bare URL serves and
+  // English is the one that moves to a parameter.
+  it('follows the owner’s language, not English', () => {
+    const { alternates } = links({ ownerLanguage: 'nl' })
+    expect(alternates.find((row) => row.hreflang === 'nl')?.href).toBe(PATH_CANONICAL)
+    expect(alternates.find((row) => row.hreflang === 'en')?.href).toBe(
+      `${PATH_CANONICAL}?locale=en`,
+    )
+  })
+
+  // An operator can disable the owner's own language. The bare page still
+  // exists and still serves everyone, so x-default keeps naming it — it is just
+  // no longer advertised as a language of its own.
+  it('reaches the bare canonical only through x-default when the owner’s language is off', () => {
+    const { alternates } = links({ ownerLanguage: 'de', locales: ['en', 'fr'] })
+    expect(alternates.map((row) => row.href)).toEqual([
+      `${PATH_CANONICAL}?locale=en`,
+      `${PATH_CANONICAL}?locale=fr`,
+      PATH_CANONICAL,
+    ])
   })
 
   it('joins with `&` when the canonical already carries a query — the `query` routing shape', () => {
-    const alternates = hreflangAlternates(QUERY_CANONICAL, ENABLED)
+    const { alternates } = links({ webUrl: QUERY_CANONICAL })
     expect(alternates.find((row) => row.hreflang === 'fr')?.href).toBe(
       `${QUERY_CANONICAL}&locale=fr`,
     )
   })
 
   it('emits nothing without a canonical — a cluster of guesses is worse than none', () => {
-    expect(hreflangAlternates(null, ENABLED)).toEqual([])
+    expect(links({ webUrl: null })).toEqual({ canonical: null, alternates: [] })
+  })
+
+  // `Clients.language` is written by the Install tab and nothing backfills it,
+  // so folding absent into English would publish `hreflang="en"` for a page
+  // nobody said was English. These clients keep the cluster they already had.
+  it('claims no language for an owner that has declared none', () => {
+    const { canonical, alternates } = links({ ownerLanguage: null, locales: ['en', 'nl'] })
+    expect(canonical).toBe(PATH_CANONICAL)
+    expect(alternates).toEqual([
+      { hreflang: 'en', href: `${PATH_CANONICAL}?locale=en` },
+      { hreflang: 'nl', href: `${PATH_CANONICAL}?locale=nl` },
+      { hreflang: 'x-default', href: PATH_CANONICAL },
+    ])
+  })
+
+  // `pt` and `en-AU` have no bare form and no bare-subtag locale respectively,
+  // so a language is matched to a locale rather than compared to one (#957).
+  it('matches a bare subtag against the locale it names', () => {
+    const { alternates } = links({ ownerLanguage: 'pt', locales: ['en', 'pt-BR'] })
+    expect(alternates.find((row) => row.hreflang === 'pt-BR')?.href).toBe(PATH_CANONICAL)
+  })
+
+  // `Clients.language` offers every ISO 639-1 code, and `localeForLanguage`
+  // answers `en` for the 164 the CMS has no locale for — which would hand the
+  // `en` row a page served in Swedish.
+  it('claims no language for an owner publishing in one the atlas does not offer', () => {
+    const { alternates } = links({ ownerLanguage: 'sv', locales: ['en', 'nl'] })
+    expect(alternates).toEqual([
+      { hreflang: 'en', href: `${PATH_CANONICAL}?locale=en` },
+      { hreflang: 'nl', href: `${PATH_CANONICAL}?locale=nl` },
+      { hreflang: 'x-default', href: PATH_CANONICAL },
+    ])
+  })
+
+  // `en` precedes `en-AU` only by luck of the enabled order, so an exact code
+  // is matched before a bare subtag rather than whichever row comes first.
+  it('prefers the exact locale over a regional variant of the same language', () => {
+    const { alternates } = links({ ownerLanguage: 'en', locales: ['en-AU', 'en'] })
+    expect(alternates.find((row) => row.hreflang === 'en')?.href).toBe(PATH_CANONICAL)
+    expect(alternates.find((row) => row.hreflang === 'en-AU')?.href).toBe(
+      `${PATH_CANONICAL}?locale=en-AU`,
+    )
   })
 
   // The point of moving this to the global: turning a language off has to stop
   // us telling crawlers that language still has a page.
   it('emits exactly the locales it is given, in order', () => {
-    const alternates = hreflangAlternates(PATH_CANONICAL, ['fr', 'nl'])
+    const { alternates } = links({ locales: ['fr', 'nl'] })
     expect(alternates.map((row) => row.hreflang)).toEqual(['fr', 'nl', 'x-default'])
   })
 
   it('emits nothing when no locale is enabled, rather than a lone x-default', () => {
     // An x-default with no alternates is a cluster of one, which says nothing a
     // canonical does not already say.
-    expect(hreflangAlternates(PATH_CANONICAL, [])).toEqual([])
+    expect(links({ locales: [] }).alternates).toEqual([])
+  })
+
+  describe('which page the answer is about', () => {
+    it('names the `?locale=` page the host says it is rendering', () => {
+      expect(links({ locale: 'fr', localeQuery: true }).canonical).toBe(
+        `${PATH_CANONICAL}?locale=fr`,
+      )
+      expect(links({ webUrl: QUERY_CANONICAL, locale: 'fr', localeQuery: true }).canonical).toBe(
+        `${QUERY_CANONICAL}&locale=fr`,
+      )
+    })
+
+    // The owner's language has no `?locale=` page: the bare URL is it, which is
+    // also why that row carries no parameter above.
+    it('stays bare for the owner’s own language, flag or no flag', () => {
+      expect(links({ locale: 'en', localeQuery: true }).canonical).toBe(PATH_CANONICAL)
+    })
+
+    // Every host built before the flag existed asks exactly this way, and its
+    // pages are the bare ones.
+    it('stays bare without the flag, whatever locale was asked for', () => {
+      expect(links({ locale: 'fr' }).canonical).toBe(PATH_CANONICAL)
+    })
+
+    // Both rows describe the same page, so a host printing the cluster beside
+    // its own canonical sees them agree rather than compete.
+    it('matches the cluster row for the locale it was asked about', () => {
+      const { canonical, alternates } = links({ locale: 'fr', localeQuery: true })
+      expect(alternates.find((row) => row.hreflang === 'fr')?.href).toBe(canonical)
+    })
   })
 })
 
@@ -221,18 +330,31 @@ describe('truncateAtWord', () => {
 describe('buildEventSeo', () => {
   const base = {
     route: '/gb/london/1204',
-    canonical: PATH_CANONICAL,
+    webUrl: PATH_CANONICAL,
     breadcrumbs,
     // Resolved by the endpoint, not read off the event — see `EventSeoInput`.
     images: [],
     locale: 'en' as const,
+    ownerLanguage: 'en',
     locales: ENABLED,
+    localeQuery: false,
   }
 
   it('passes the canonical through verbatim rather than composing one', () => {
     const seo = buildEventSeo({ ...base, event: makeEvent() })
     expect(seo.canonical).toBe(PATH_CANONICAL)
     expect(seo.openGraph['og:url']).toBe(PATH_CANONICAL)
+  })
+
+  // All three spellings of the page's own URL have to move together, or a host
+  // publishes a `<head>` describing two pages (#1343).
+  it('moves og:url and the JSON-LD url onto the `?locale=` page with the canonical', () => {
+    const seo = buildEventSeo({ ...base, event: makeEvent(), locale: 'fr', localeQuery: true })
+    const expected = `${PATH_CANONICAL}?locale=fr`
+    expect(seo.canonical).toBe(expected)
+    expect(seo.openGraph['og:url']).toBe(expected)
+    const graph = seo.jsonLdGraph['@graph'] as Record<string, never>[]
+    expect(graph[0].url).toBe(expected)
   })
 
   it('renders the description as plain-text paragraphs, never HTML', () => {
@@ -343,12 +465,14 @@ describe('buildRegionSeo', () => {
     subtitle: null,
     level: 'city',
     route: '/gb/london',
-    canonical: PATH_CANONICAL,
+    webUrl: PATH_CANONICAL,
     breadcrumbs,
     events: [card],
     eventCount: 1,
     locale: 'en' as const,
+    ownerLanguage: 'en',
     locales: ENABLED,
+    localeQuery: false,
   }
 
   // Region names collide across the tree — Georgia the country and Georgia the
@@ -408,15 +532,26 @@ describe('buildRegionSeo', () => {
   it('spells og:locale the way Open Graph does', () => {
     expect(buildRegionSeo({ ...base, locale: 'pt-BR' }).openGraph['og:locale']).toBe('pt_BR')
   })
+
+  it('moves og:url and the JSON-LD url onto the `?locale=` page with the canonical', () => {
+    const seo = buildRegionSeo({ ...base, locale: 'fr', localeQuery: true })
+    const expected = `${PATH_CANONICAL}?locale=fr`
+    expect(seo.canonical).toBe(expected)
+    expect(seo.openGraph['og:url']).toBe(expected)
+    const graph = seo.jsonLdGraph['@graph'] as Record<string, never>[]
+    expect(graph[0].url).toBe(expected)
+  })
 })
 
 describe('buildRootSeo', () => {
   const base = {
     title: 'Free Meditation Classes',
     description: 'Find a free weekly meditation class near you, taught by local volunteers.',
-    canonical: 'https://sahajayoga.nl/locatelessons/',
+    webUrl: 'https://sahajayoga.nl/locatelessons/',
     locale: 'en' as const,
+    ownerLanguage: 'en',
     locales: ENABLED,
+    localeQuery: false,
   }
 
   // `/search` and `/` describe one page, so both must answer with one
@@ -433,7 +568,7 @@ describe('buildRootSeo', () => {
     const graph = buildRootSeo(base).jsonLdGraph['@graph'] as Record<string, never>[]
     expect(graph).toHaveLength(1)
     expect(graph[0]['@type']).toBe('WebSite')
-    expect(graph[0].url).toBe(base.canonical)
+    expect(graph[0].url).toBe(base.webUrl)
     expect(graph[0].name).toBe(base.title)
   })
 
@@ -478,12 +613,22 @@ describe('buildRootSeo', () => {
   it('publishes the same hreflang cluster a region gets', () => {
     const seo = buildRootSeo(base)
     expect(seo.alternates.map((row) => row.hreflang)).toEqual([...ENABLED, 'x-default'])
-    // The canonical is locale-free, so x-default is it, unchanged.
-    expect(seo.alternates.at(-1)?.href).toBe(base.canonical)
+    expect(seo.alternates.at(-1)?.href).toBe(base.webUrl)
+  })
+
+  // The root's own copy IS per locale (`./rootStrings`), so this is the one
+  // route where the `?locale=` page differs in more than the widget's chrome.
+  it('moves og:url and the JSON-LD url onto the `?locale=` page with the canonical', () => {
+    const seo = buildRootSeo({ ...base, locale: 'fr', localeQuery: true })
+    const expected = `${base.webUrl}?locale=fr`
+    expect(seo.canonical).toBe(expected)
+    expect(seo.openGraph['og:url']).toBe(expected)
+    const graph = seo.jsonLdGraph['@graph'] as Record<string, never>[]
+    expect(graph[0].url).toBe(expected)
   })
 
   it('drops the hreflang cluster when no canonical could be published', () => {
-    const seo = buildRootSeo({ ...base, canonical: null })
+    const seo = buildRootSeo({ ...base, webUrl: null })
     expect(seo.alternates).toEqual([])
     expect(seo.openGraph['og:url']).toBeUndefined()
     const graph = seo.jsonLdGraph['@graph'] as Record<string, never>[]

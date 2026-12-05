@@ -34,6 +34,7 @@ const owner = (clientId: number, domain: string): CanonicalOwner => ({
   domain,
   mount: '/',
   routing: 'query',
+  language: 'en',
 })
 
 const UK = owner(10, 'sahajayoga.org.uk')
@@ -119,6 +120,7 @@ describe('canonicalTargetFor', () => {
     domain: 'wemeditate.com',
     mount: '/map',
     routing: 'path',
+    language: 'en',
   }
 
   it('treats the fallback client as an ordinary owner', () => {

@@ -24,12 +24,17 @@ import { createTestEnvironment } from '../utils/testHelpers'
  *   france              ← unowned, so it falls back to the We Meditate surface
  *   └─ sandbox-city         ← where cases that create their own class put it
  *       └─ universität-trier  ← a native-letter slug, for the NFC cases
+ *   netherlands         ← owned by a Dutch-language client, routing `query`
  *
  * Ownership at the country level and a venue under a city are both
  * load-bearing: the first proves the canonical is read per document rather than
  * composed from one base, and the second proves a city's page lists classes
  * held at its venues. `sandbox-city` keeps the UK listing counts independent of
  * which cases have run, so nothing here depends on declaration order.
+ *
+ * `netherlands` exists for #1343: a service whose own language is not English
+ * and whose canonical already carries `?atlas=`, which is where the
+ * owner-language row and the `&` separator are both visible at once.
  */
 
 type TestUser = {
@@ -53,6 +58,9 @@ const SCHEDULE: NonNullable<FixtureOverrides<Event>['schedule']> = {
 
 const OWNER_DOMAIN = 'sahajayoga.org.uk'
 const OWNER_MOUNT = '/map'
+
+const NL_DOMAIN = 'sahajayoga.nl'
+const NL_MOUNT = '/lessen/'
 
 describe('atlasSeo endpoint', () => {
   let payload: Payload
@@ -132,6 +140,69 @@ describe('atlasSeo endpoint', () => {
   const readEvent = (id: number) =>
     payload.findByID({ collection: 'events', id, depth: 0, overrideAccess: true })
 
+  /**
+   * A client that owns a region's canonical URLs.
+   *
+   * The host, mount and routing a canonical is built from live in
+   * `canonical.verification.verified` — job-written from what the CMS observed
+   * on the live page — so every half has to be set for a client to own anything
+   * (#633's trust boundary, consumed by #640). `routing` is the derived verdict
+   * (#644), and `language` the service's own, left unset where no case reads it.
+   */
+  const createOwner = (args: {
+    label: string
+    region: number
+    domain: string
+    mount: string
+    routing: 'path' | 'query'
+    language?: string
+  }) =>
+    testData.createClient(payload, managerId, {
+      label: args.label,
+      roles: ['sahaj-atlas-client'],
+      region: args.region,
+      ...(args.language ? { language: args.language } : {}),
+      site: { domain: args.domain, page: args.mount },
+      canonical: {
+        owned: true,
+        verification: {
+          verified: {
+            domain: args.domain,
+            mount: args.mount,
+            widgetVersion: 2,
+            at: '2026-08-18T00:00:00.000Z',
+          },
+          failureCount: 0,
+          attempts: [],
+          routingProbe: {
+            at: '2026-08-18T00:00:00.000Z',
+            verdict: args.routing,
+            failedAttempts: 0,
+          },
+        },
+      },
+      enabled: true,
+    } as never)
+
+  // `availableLocales` is a `hasMany` select of bare locale codes (#705),
+  // replacing the `{ code }` array `languages` used to store.
+  //
+  // `skipAvailableLocalesCheck` is what makes this writable at all: the field
+  // refuses a locale whose translations are not published, and this suite
+  // publishes none. `en` stays required with the flag set, which is why every
+  // set below includes it. The unconfigured-column fallback is covered in
+  // `tests/unit/available-locales.spec.ts`, against the pure reader.
+  //
+  // ⚠ Every caller restores `['en']` in its own `afterAll`: this is a global
+  // every other case reads.
+  const setLocales = (locales: string[]) =>
+    payload.updateGlobal({
+      slug: 'sy-atlas-config',
+      data: { availableLocales: locales } as never,
+      context: { skipAvailableLocalesCheck: true },
+      overrideAccess: true,
+    })
+
   beforeAll(async () => {
     const env = await createTestEnvironment()
     payload = env.payload
@@ -180,32 +251,30 @@ describe('atlasSeo endpoint', () => {
       parent: region.sandbox,
     })
 
-    // The host/mount/routing a canonical is built from live in
-    // `canonical.verification.verified` — job-written from what the CMS observed
-    // on the live page — so both halves have to be set for a client to own
-    // anything (#633's trust boundary, consumed by #640).
-    await testData.createClient(payload, managerId, {
+    region.netherlands = await createRegion({
+      name: 'Netherlands',
+      slug: 'netherlands',
+      level: 'country',
+    })
+
+    await createOwner({
       label: 'UK Atlas Client',
-      roles: ['sahaj-atlas-client'],
       region: region.uk,
-      site: { domain: OWNER_DOMAIN, page: OWNER_MOUNT },
-      canonical: {
-        owned: true,
-        verification: {
-          verified: {
-            domain: OWNER_DOMAIN,
-            mount: OWNER_MOUNT,
-            widgetVersion: 2,
-            at: '2026-08-18T00:00:00.000Z',
-          },
-          failureCount: 0,
-          attempts: [],
-          // The shape is the derived verdict (#644).
-          routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
-        },
-      },
-      enabled: true,
-    } as never)
+      domain: OWNER_DOMAIN,
+      mount: OWNER_MOUNT,
+      routing: 'path',
+    })
+    // The owner whose own language is not English, and whose canonical ends
+    // `?atlas=` and so needs `&` to carry another parameter — the two things
+    // #1343 turns on (#1343).
+    await createOwner({
+      label: 'NL Atlas Client',
+      region: region.netherlands,
+      domain: NL_DOMAIN,
+      mount: NL_MOUNT,
+      routing: 'query',
+      language: 'nl',
+    })
 
     const clientDoc = await testData.createClient(payload, managerId, {
       label: 'Atlas SEO Reader',
@@ -576,29 +645,14 @@ describe('atlasSeo endpoint', () => {
       const { body } = await callSeo({ route: '/united-kingdom' })
       expect(body.alternates.map((row) => row.hreflang)).toEqual(['en', 'x-default'])
       expect(body.alternates.at(-1)).toEqual({ hreflang: 'x-default', href: body.canonical })
+      // This owner declares no `language`, so no row claims the bare page
+      // (#1343). The owner-language row is the `/netherlands` case below.
       expect(body.alternates[0]?.href).toBe(`${body.canonical}?locale=en`)
     })
 
     // Isolated: these mutate a global every other case reads, so the set is
     // restored afterwards rather than left for whatever runs next to inherit.
     describe('operator-configured locales', () => {
-      // `availableLocales` is a `hasMany` select of bare locale codes (#705),
-      // replacing the `{ code }` array `languages` used to store.
-      //
-      // `skipAvailableLocalesCheck` is what makes this writable at all: the
-      // field refuses a locale whose translations are not published, and this
-      // suite publishes none. `en` stays required with the flag set, which is
-      // why every set below includes it. The unconfigured-column fallback is
-      // covered in `tests/unit/available-locales.spec.ts`, against the pure
-      // reader.
-      const setLocales = (locales: string[]) =>
-        payload.updateGlobal({
-          slug: 'sy-atlas-config',
-          data: { availableLocales: locales } as never,
-          context: { skipAvailableLocalesCheck: true },
-          overrideAccess: true,
-        })
-
       afterAll(async () => {
         await setLocales(['en'])
       })
@@ -627,7 +681,7 @@ describe('atlasSeo endpoint', () => {
       })
     })
 
-    it('keeps the canonical locale-free whatever locale was asked for', async () => {
+    it('leaves the canonical alone for a `locale` with no `localeQuery` beside it', async () => {
       const en = await callSeo({ route: '/united-kingdom' })
       const fr = await callSeo({ route: '/united-kingdom', locale: 'fr' })
       expect(fr.body.canonical).toBe(en.body.canonical)
@@ -648,6 +702,92 @@ describe('atlasSeo endpoint', () => {
     it('sets the public read cache headers', async () => {
       const { headers } = await callSeo({ route: '/united-kingdom' })
       expect(headers.get('Cache-Control')).toContain('s-maxage=300')
+    })
+  })
+
+  /**
+   * #1343 — each language the atlas offers is its own page, and its own
+   * canonical. The shaping rule is unit-tested; what needs a database is where
+   * the owner's language comes from, which is the same ownership walk the
+   * canonical itself comes from.
+   */
+  describe('a canonical per language', () => {
+    const NL_CANONICAL = `https://${NL_DOMAIN}${NL_MOUNT}?atlas=/netherlands`
+
+    beforeAll(async () => {
+      await setLocales(['en', 'nl', 'fr'])
+    })
+
+    afterAll(async () => {
+      await setLocales(['en'])
+    })
+
+    // The owning service publishes in Dutch, so Dutch is the language the bare
+    // URL serves and English is the one that moves to a parameter — the point
+    // of reading `Clients.language` rather than assuming English.
+    it('gives the owning service’s own language the bare canonical', async () => {
+      const { body } = await callSeo({ route: '/netherlands' })
+      expect(body.canonical).toBe(NL_CANONICAL)
+      expect(body.alternates).toEqual([
+        { hreflang: 'en', href: `${NL_CANONICAL}&locale=en` },
+        { hreflang: 'nl', href: NL_CANONICAL },
+        { hreflang: 'fr', href: `${NL_CANONICAL}&locale=fr` },
+        { hreflang: 'x-default', href: NL_CANONICAL },
+      ])
+    })
+
+    // The whole defect: every row of the cluster has to come back as its own
+    // canonical when it is fetched as the page it names, or search engines
+    // discard the annotations.
+    it('answers every alternate as its own canonical, fetched as the page it names', async () => {
+      const { body } = await callSeo({ route: '/netherlands' })
+      expect(body.alternates.length).toBeGreaterThan(1)
+
+      for (const row of body.alternates) {
+        // A row at the bare URL is the bare page: asked for as itself, with no
+        // flag. Every other row is a `?locale=` page, and says so.
+        const page = await callSeo(
+          row.href === body.canonical
+            ? { route: '/netherlands' }
+            : { route: '/netherlands', locale: row.hreflang, localeQuery: 'true' },
+        )
+        expect(page.body.canonical).toBe(row.href)
+      }
+    })
+
+    it('agrees with itself across canonical, og:url and the JSON-LD url', async () => {
+      const { body } = await callSeo({
+        route: '/netherlands',
+        locale: 'fr',
+        localeQuery: 'true',
+      })
+      expect(body.canonical).toBe(`${NL_CANONICAL}&locale=fr`)
+      expect(body.openGraph['og:url']).toBe(body.canonical)
+      const graph = JSON.parse(body.jsonLd) as { '@graph': { url?: string }[] }
+      expect(graph['@graph'][0].url).toBe(body.canonical)
+    })
+
+    // The three document types share one rule, so each is checked once rather
+    // than re-running the matrix the unit spec owns. The root and a bare view
+    // of it are one page, so they answer alike.
+    // The region case is the `/netherlands` one above; these are the other
+    // document types, which each wire `openGraph` and their own JSON-LD node.
+    // The root and a bare view of it are one page, and answer alike.
+    it.each([
+      ['a class', 'EVENT'],
+      ['the root', '/'],
+      ['a bare view route', '/search'],
+    ])('names the `?locale=` page for %s', async (_label, route) => {
+      const asked = route === 'EVENT' ? `/${event.city}` : route
+      const bare = await callSeo({ route: asked, locale: 'fr' })
+      const { body } = await callSeo({ route: asked, locale: 'fr', localeQuery: 'true' })
+      expect(body.canonical).toBe(`${bare.body.canonical}?locale=fr`)
+      expect(body.openGraph['og:url']).toBe(body.canonical)
+    })
+
+    it('refuses a localeQuery that is not a boolean', async () => {
+      const { status } = await callSeo({ route: '/netherlands', localeQuery: 'perhaps' })
+      expect(status).toBe(400)
     })
   })
 
@@ -814,13 +954,16 @@ describe('atlasSeo endpoint', () => {
       expect(body.description).toBeNull()
     })
 
-    it('carries the same hreflang cluster shape a region gets, locale-free', async () => {
+    // This caller owns nothing, so there is no client whose language could
+    // claim the bare page: every row keeps `?locale=` and `x-default` is the
+    // only way back to it (#1343).
+    it('carries the same hreflang cluster shape a region gets', async () => {
       const { body } = await callSeo({ route: '/' })
       expect(body.alternates.at(-1)).toEqual({ hreflang: 'x-default', href: body.canonical })
       expect(body.canonical).not.toContain('locale=')
-      for (const row of body.alternates.slice(0, -1)) {
-        expect(row.href).toBe(`${body.canonical}?locale=${row.hreflang}`)
-      }
+      expect(body.alternates.find((row) => row.hreflang === 'en')?.href).toBe(
+        `${body.canonical}?locale=en`,
+      )
     })
 
     it('publishes JSON-LD that parses and needs no second escape', async () => {

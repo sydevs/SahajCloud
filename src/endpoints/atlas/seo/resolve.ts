@@ -7,6 +7,7 @@ import { APIError } from 'payload'
 import { canonicalMountUrl } from '@/lib/atlas/canonicalUrl'
 import {
   canonicalOwnerForClient,
+  canonicalOwnerForRegion,
   canonicalTargetFor,
   getCanonicalUrlForRegion,
 } from '@/lib/atlas/regionOwners'
@@ -134,7 +135,11 @@ async function regionBreadcrumbs(
  * that cannot publish a canonical of its own gets the surface that indexes the
  * atlas, never another client's page.
  */
-async function rootSeo(req: PayloadRequest, locale: LocaleCode): Promise<AtlasSeoDocument> {
+async function rootSeo(
+  req: PayloadRequest,
+  locale: LocaleCode,
+  localeQuery: boolean,
+): Promise<AtlasSeoDocument> {
   // Three independent reads — the copy, the enabled locales, the caller's own
   // record — so they overlap rather than queue.
   const [strings, locales, owner] = await Promise.all([
@@ -142,9 +147,16 @@ async function rootSeo(req: PayloadRequest, locale: LocaleCode): Promise<AtlasSe
     getAtlasLocales(req),
     canonicalOwnerForClient(req, req.user?.id),
   ])
-  const canonical = canonicalMountUrl(canonicalTargetFor(owner))
-
-  return buildRootSeo({ ...strings, canonical, locale, locales })
+  return buildRootSeo({
+    ...strings,
+    webUrl: canonicalMountUrl(canonicalTargetFor(owner)),
+    locale,
+    // The caller's own page, so the caller's own language — the root is the one
+    // route whose canonical is not resolved through region ownership.
+    ownerLanguage: owner?.language ?? null,
+    locales,
+    localeQuery,
+  })
 }
 
 /** Answer a route that named a region. */
@@ -152,6 +164,7 @@ async function regionSeo(
   req: PayloadRequest,
   target: Extract<AtlasRouteTarget, { kind: 'region' }>,
   locale: LocaleCode,
+  localeQuery: boolean,
 ): Promise<AtlasSeoDocument | null> {
   // Keyed on the globally-unique slug, which is one indexed equality.
   //
@@ -182,7 +195,7 @@ async function regionSeo(
   // would be invisible on the page a seeker actually lands on.
   const regionIds = descendantRegionIds(chainById, region.id)
 
-  const [breadcrumbs, listing, locales] = await Promise.all([
+  const [breadcrumbs, listing, locales, owner] = await Promise.all([
     regionBreadcrumbs(req, region.id),
     req.payload.find({
       collection: 'events',
@@ -207,6 +220,10 @@ async function regionSeo(
     // one more independent read, and the first caller in a request pays a real
     // round trip for it.
     getAtlasLocales(req),
+    // Whose page `region.webUrl` names, so the cluster's bare row is annotated
+    // with the language that page is served in. Already resolved for this
+    // request by the `webUrl` read above, so this costs no query.
+    canonicalOwnerForRegion(req, region.id),
   ])
 
   const events: AtlasSeoEventCard[] = (listing.docs as Event[]).map((doc) =>
@@ -222,11 +239,13 @@ async function regionSeo(
     // The document's own path, not the caller's string: a legacy or stale
     // prefix resolves here and is answered with the route it should have used.
     route: region.webPath ?? `/${target.slug}`,
-    canonical: region.webUrl ?? null,
+    webUrl: region.webUrl ?? null,
     breadcrumbs,
     events,
     eventCount: listing.totalDocs,
     locale,
+    ownerLanguage: owner?.language ?? null,
+    localeQuery,
   })
 }
 
@@ -235,6 +254,7 @@ async function eventSeo(
   req: PayloadRequest,
   target: Extract<AtlasRouteTarget, { kind: 'event' }>,
   locale: LocaleCode,
+  localeQuery: boolean,
 ): Promise<AtlasSeoDocument | null> {
   let event: Event
   try {
@@ -272,12 +292,16 @@ async function eventSeo(
   // Independent reads, so they overlap. Each is skipped entirely when there is
   // nothing to fetch — most classes have no photos, and only a region-less
   // event has no ancestry.
-  const [rawImages, breadcrumbs, locales] = await Promise.all([
+  const [rawImages, breadcrumbs, locales, owner] = await Promise.all([
     imageIds.length === 0
       ? Promise.resolve([])
       : readEventImages(imageIds, { payload: req.payload, overrideAccess: false, req }),
     regionId === null ? Promise.resolve([]) : regionBreadcrumbs(req, regionId),
     getAtlasLocales(req),
+    // Skipped with no region, as its two siblings are: `webUrl` is `null` there
+    // too, so the answer would go unread — and nothing has warmed the owner
+    // memo, so it would be two real reads.
+    regionId === null ? Promise.resolve(undefined) : canonicalOwnerForRegion(req, regionId),
   ])
   const images = seoImages(rawImages)
 
@@ -285,12 +309,16 @@ async function eventSeo(
     locales,
     event,
     route,
-    canonical: event.webUrl ?? null,
+    webUrl: event.webUrl ?? null,
     // The event is the last rung of its own trail; the rungs above it are its
     // region's ancestry.
     breadcrumbs: [...breadcrumbs, { name: event.title, route, url: event.webUrl ?? null }],
     images,
     locale,
+    // The class's canonical is its region's owner's page, so its language is
+    // that owner's too.
+    ownerLanguage: owner?.language ?? null,
+    localeQuery,
   })
 }
 
@@ -302,11 +330,16 @@ export async function resolveAtlasSeo(args: {
   req: PayloadRequest
   target: AtlasRouteTarget
   locale: LocaleCode
+  /**
+   * The host is rendering `<canonical>?locale=<locale>` rather than the bare
+   * canonical page (#1343). Only the host knows which, so it has to say.
+   */
+  localeQuery: boolean
 }): Promise<AtlasSeoDocument | null> {
-  const { req, target, locale } = args
+  const { req, target, locale, localeQuery } = args
   // ⚠ **The root is the one route whose answer depends on who asked** (#739):
   // a caller resolving it for another client puts that client on `req.user`.
-  if (target.kind === 'root') return rootSeo(req, locale)
-  if (target.kind === 'region') return regionSeo(req, target, locale)
-  return eventSeo(req, target, locale)
+  if (target.kind === 'root') return rootSeo(req, locale, localeQuery)
+  if (target.kind === 'region') return regionSeo(req, target, locale, localeQuery)
+  return eventSeo(req, target, locale, localeQuery)
 }

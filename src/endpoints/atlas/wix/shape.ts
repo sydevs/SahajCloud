@@ -123,17 +123,18 @@ export function wixMetaTags(seo: AtlasSeoDocument, noindex: boolean): WixHead['m
   return tags
 }
 
-/** The `<link>` rows, or none when the caller judged the page self-canonical. */
+/**
+ * The canonical row, or nothing when the caller judged the page self-canonical.
+ *
+ * ⚠ **No `alternate` row, ever** (#1343). Every language the atlas offers has a
+ * `?locale=` address, and a Wix Multilingual site serves its languages under
+ * path prefixes instead — so those URLs name pages this site does not answer,
+ * and it publishes its own cluster from the prefixes it does serve. Where the
+ * canonical is another client's page, the cluster is that page's to publish.
+ */
 export function wixLinks(seo: AtlasSeoDocument, selfCanonical: boolean): WixHead['links'] {
   if (selfCanonical || !seo.canonical) return []
-  return [
-    { rel: 'canonical', href: seo.canonical },
-    ...seo.alternates.map((alternate) => ({
-      rel: 'alternate',
-      href: alternate.href,
-      hreflang: alternate.hreflang,
-    })),
-  ]
+  return [{ rel: 'canonical', href: seo.canonical }]
 }
 
 export function wixNotFound(): AtlasWixRouteResponse {
