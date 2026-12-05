@@ -13,9 +13,9 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 
-import { recordEmailBounce } from '@/collections/Managers/emailBounce'
 import { serverEnv } from '@/lib/env'
 import { createWorkerSafeLogger } from '@/lib/logger/workerSafeLogger'
+import { recordEmailBounce } from '@/plugins/email/emailBounce'
 import { handleResendWebhook, type ResendWebhookLogger } from '@/plugins/email/resendWebhook'
 
 import config from '@payload-config'

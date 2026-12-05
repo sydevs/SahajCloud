@@ -1,7 +1,9 @@
+import type { Bounce } from './resendWebhook'
 import type { Payload } from 'payload'
 
 import { createElement } from 'react'
 
+import { MANAGER_INACTIVE, managersLogin } from '@/collections/Managers/login'
 import {
   type BouncedItem,
   BounceNoticeEmail,
@@ -14,16 +16,10 @@ import { adminDocPath, adminDocUrl } from '@/lib/utilities/adminUrl'
 import { stripNewlines } from '@/lib/utilities/emailSafeText'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Manager, ProjectSlug } from '@/payload-types'
-import {
-  readResponsibilityTags,
-  renderEmail,
-  type ResponsibilityTags,
-  type TaggedCollection,
-} from '@/plugins/email'
-import type { Bounce } from '@/plugins/email/resendWebhook'
 import { emailFrom, pageLinkUrl } from '@/plugins/login'
 
-import { MANAGER_INACTIVE, managersLogin } from './login'
+import { renderEmail } from './render'
+import { readResponsibilityTags, type ResponsibilityTags, type TaggedCollection } from './tags'
 
 /**
  * A permanent bounce from Resend: flag the address, and when the email was a

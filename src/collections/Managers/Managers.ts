@@ -12,12 +12,12 @@ import {
   validateNotificationPreferences,
 } from '@/lib/notifications/preferences'
 import { adminOnlyFieldAccess, getRoleOptions, getProjectOptions } from '@/plugins/access'
+import { clearEmailBounce } from '@/plugins/email/clearEmailBounce'
 
 import { lockManagerFieldReads } from './access'
 import { helpRequest } from './endpoints/helpRequest'
 import { inviteByEmail } from './endpoints/inviteByEmail'
 import { setProject } from './endpoints/setProject'
-import { clearEmailBounce } from './hooks/clearEmailBounce'
 import { MANAGER_NOTIFICATIONS_TAB } from './login'
 
 export const Managers: CollectionConfig = {

@@ -241,7 +241,7 @@ There is no "Confirm your email" step (owner decision, 2026-12-04). `_verified` 
 
 ### A permanent bounce flags the address and tells someone who can fix it
 
-Resend posts each delivery event to `POST /api/webhooks/resend` (`src/app/(payload)/api/webhooks/resend/`), signed with Svix (`RESEND_WEBHOOK_SECRET`, `src/plugins/email/resendWebhook.ts`). A permanent `email.bounced` reaches `recordEmailBounce` (`src/collections/Managers/emailBounce.ts`), which stamps the manager's `emailBouncedAt` — shown on the Contact tab and in the managers' contact table — and, when the tags name a responsibility email, sends `BounceNoticeEmail` to the nearest region manager for Atlas work, the assigner for a page or role, else support (owner decision, 2026-12-04). Every other event is answered 200 and ignored.
+Resend posts each delivery event to `POST /api/webhooks/resend` (`src/app/(payload)/api/webhooks/resend/`), signed with Svix (`RESEND_WEBHOOK_SECRET`, `src/plugins/email/resendWebhook.ts`). A permanent `email.bounced` reaches `recordEmailBounce` (`src/plugins/email/emailBounce.ts`), which stamps the manager's `emailBouncedAt` — shown on the Contact tab and in the managers' contact table — and, when the tags name a responsibility email, sends `BounceNoticeEmail` to the nearest region manager for Atlas work, the assigner for a page or role, else support (owner decision, 2026-12-04). Every other event is answered 200 and ignored.
 
 - ⚠ **A throw answers 500, and Resend retries**, so the handler must be safe twice: an address flagged within the hour is not announced again, and the stamp is written only after the notices go out.
 - **Changing the address clears the flag** (`clearEmailBounce`).
@@ -249,7 +249,7 @@ Resend posts each delivery event to `POST /api/webhooks/resend` (`src/app/(paylo
 
 ### A verification reminder verifies in one click, and never on a `GET`
 
-The reminder asks "Is your Sahaja Yoga class still running?". Its answer is a login-plugin **page link** (`manager-link`), built per recipient by `reminderButtonUrl`; `reminderLinks` adds "Update the details" (a page link to the class's admin page) and the class on the map (a follow link):
+The reminder asks "Is your Sahaja Yoga class still running?". Its answer is a login-plugin **page link** (`manager-link`), built per recipient by `reminderLinks`, which also gives "Update the details" (a page link to the class's admin page) and the class on the map (a follow link):
 
 - **The event's manager** gets `/events/verify?link=…`, carrying a `verifies` claim. The page shows the class and two buttons: "Yes, it's still running" (a Server Action) verifies it without signing in, and "Update the details" spends the same link at `redeem-link`, signing them in on the way to the event's admin page. An invalid stored field sends them there too, with the fields named.
 - **A region manager** does not verify (they may lack the details), so theirs goes through the sign-in page (`/admin/login?token=…`) straight to the event.
