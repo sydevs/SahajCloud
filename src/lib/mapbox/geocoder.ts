@@ -318,8 +318,12 @@ export function addressFeatureMapboxId(location: GeocodedLocation): string | nul
   return location.matchCode && isDoubtfulAddress(location.matchCode) ? null : location.mapboxId
 }
 
-/** One stored Mapbox id's own point, or why it has none. */
-export type PointOutcome = { status: 'found'; latitude: number; longitude: number } | LookupFailure
+/**
+ * One stored Mapbox id's own point, or why it has none. `isoCode` is a state's own ISO 3166-2
+ * code (`IN-MH`), and null for any other kind of place or a state Mapbox gives none.
+ */
+export type PointOutcome =
+  { status: 'found'; latitude: number; longitude: number; isoCode: string | null } | LookupFailure
 
 /**
  * The point of the place a stored Geocoding v6 `mapbox_id` names — a region's
@@ -347,5 +351,10 @@ export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome>
   if (!coordinates || feature?.properties?.mapbox_id !== mapboxId) return { status: 'missed' }
   const [longitude, latitude] = coordinates
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { status: 'missed' }
-  return { status: 'found', latitude, longitude }
+  // v6 lists a feature in its own context, so a state's code sits on its `region` layer.
+  const isoCode =
+    feature.properties?.feature_type === 'region'
+      ? (feature.properties.context?.region?.region_code_full ?? null)
+      : null
+  return { status: 'found', latitude, longitude, isoCode }
 }

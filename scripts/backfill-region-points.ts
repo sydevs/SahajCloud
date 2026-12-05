@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
  * Give every Mapbox-identified region its own point (`latitude` / `longitude`),
- * the same lookup the Regions `fillRegionPoint` hook runs on a save. The atlas
- * places an online class at its city's point.
+ * and every state its `isoCode`: the same lookup the Regions `fillRegionPoint`
+ * hook runs on a save. The atlas places an online class at its city's point,
+ * and outlines a state by its code.
  *
  * Walks every region whose `mapboxId` is a real id (not `manual…`) and whose
- * coordinates are empty, asks Mapbox for each id in turn, and prints what it
- * would write. Manual regions are never touched.
+ * coordinates are empty, or that is a state with no code, asks Mapbox for each
+ * id in turn, and prints what it would write. Manual regions are never touched,
+ * and a state Mapbox gives no code keeps none.
  *
  * **A dry run unless `--apply` is passed.** `--apply` stores the points through
  * the Local API, so each write runs the collection's hooks and the nested-docs
@@ -42,17 +44,27 @@ async function main(): Promise<void> {
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { name: true, level: true, mapboxId: true, latitude: true, longitude: true },
+    select: {
+      name: true,
+      level: true,
+      mapboxId: true,
+      latitude: true,
+      longitude: true,
+      isoCode: true,
+    },
   })
+  const needsPoint = (region: (typeof docs)[number]) =>
+    region.latitude == null || region.longitude == null
+  const needsCode = (region: (typeof docs)[number]) => region.level === 'region' && !region.isoCode
   const todo = docs.filter(
     (region) =>
       typeof region.mapboxId === 'string' &&
       region.mapboxId !== '' &&
       !isManualMapboxId(region.mapboxId) &&
-      (region.latitude == null || region.longitude == null),
+      (needsPoint(region) || needsCode(region)),
   )
   console.log(
-    `${todo.length} of ${docs.length} regions need a point.${apply ? '' : ' Dry run: pass --apply to store them.'}`,
+    `${todo.length} of ${docs.length} regions need a point or a code.${apply ? '' : ' Dry run: pass --apply to store them.'}`,
   )
 
   let stored = 0
@@ -66,15 +78,21 @@ async function main(): Promise<void> {
       note(outcome.status)
       continue
     }
-    console.log(
-      `${region.id} ${region.level} ${region.name}: ${outcome.latitude}, ${outcome.longitude}`,
-    )
+    const data = {
+      ...(needsPoint(region) && { latitude: outcome.latitude, longitude: outcome.longitude }),
+      ...(needsCode(region) && outcome.isoCode && { isoCode: outcome.isoCode }),
+    }
+    if (Object.keys(data).length === 0) {
+      console.log(`${region.id} ${region.level} ${region.name}: Mapbox gives no code`)
+      continue
+    }
+    console.log(`${region.id} ${region.level} ${region.name}: ${JSON.stringify(data)}`)
     try {
       if (apply) {
         await payload.update({
           collection: 'regions',
           id: region.id,
-          data: { latitude: outcome.latitude, longitude: outcome.longitude },
+          data,
           overrideAccess: true,
           depth: 0,
         })
@@ -87,7 +105,9 @@ async function main(): Promise<void> {
     }
   }
 
-  console.log(`\n${apply ? 'Stored' : 'Would store'} ${stored} points; ${failures.length} failed.`)
+  console.log(
+    `\n${apply ? 'Updated' : 'Would update'} ${stored} regions; ${failures.length} failed.`,
+  )
   for (const failure of failures) {
     console.log(`  ${failure.id} ${failure.name} (${failure.mapboxId}): ${failure.reason}`)
   }
