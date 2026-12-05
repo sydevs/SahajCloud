@@ -26,21 +26,30 @@ const targets = (schema: Schema): [string, PreviewTarget][] =>
     .filter(([, group]) => !!group.preview)
     .map(([slug, group]) => [slug, group.preview!])
 
+/**
+ * The declarations naming a path, which is the only claim this file holds.
+ *
+ * A target may name none — `autoOpen` alone is a supported shape, and a
+ * producer may also declare a key this server does not read, which
+ * `composeTargetUrl` answers by leaving the panel where it is. Neither can
+ * reach another origin, so neither is this spec's subject.
+ */
+const withPath = (schema: Schema, slugPrefix: string) =>
+  targets(schema)
+    .filter(([, target]) => target.path !== undefined)
+    .map(([slug, target]) => [`${slugPrefix} ${slug}`, target] as const)
+
 const declared = [
-  ...targets(atlasSchema as unknown as Schema).map(
-    ([slug, target]) => [`sy-atlas-translations ${slug}`, target] as const,
-  ),
-  ...targets(webSchema as unknown as Schema).map(
-    ([slug, target]) => [`wm-web-translations ${slug}`, target] as const,
-  ),
+  ...withPath(atlasSchema as unknown as Schema, 'sy-atlas-translations'),
+  ...withPath(webSchema as unknown as Schema, 'wm-web-translations'),
 ]
 
 describe('declared preview targets', () => {
   // Without this, deleting every declaration would leave the case below
   // passing over an empty list.
-  it('both schemas declare at least one target', () => {
-    expect(targets(atlasSchema as unknown as Schema).length).toBeGreaterThan(0)
-    expect(targets(webSchema as unknown as Schema).length).toBeGreaterThan(0)
+  it('both schemas declare at least one path', () => {
+    expect(withPath(atlasSchema as unknown as Schema, '').length).toBeGreaterThan(0)
+    expect(withPath(webSchema as unknown as Schema, '').length).toBeGreaterThan(0)
   })
 
   it.each(declared)('%s declares an origin-free path', (_label, target) => {

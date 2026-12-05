@@ -8,11 +8,11 @@
  * - Nested tabs (all three globals) are wrapped in a Payload group named after
  *   the tab slug so the API response is namespaced: `{ onboarding: { welcome:
  *   {…} } }` instead of `{ onboarding_welcome: {…} }`.
- * - Sy-atlas and wm-web both mix leaf tabs with nested ones. Sy-atlas's leaf
- *   tabs are Countries, Online, Calendar, Share, Seo and Emails;
- *   Common, Search, Filters, Event and Registration nest (#706). Every nested
- *   wm-web tab declares a `general` sub-group, so its field names repeat
- *   across tabs and only the `<group>.<field>` PAIR identifies a leaf group.
+ * - Sy-atlas and wm-web both mix leaf tabs with nested ones (#706). Which
+ *   sy-atlas tab is which is read off its declaration rather than listed here,
+ *   because SahajAtlasWeb owns those tabs. Every nested wm-web tab declares a
+ *   `general` sub-group, so its field names repeat across tabs and only the
+ *   `<group>.<field>` PAIR identifies a leaf group.
  * - richText fields inside nested tabs keep the sub-slug prefix (the group
  *   wrapper supplies the tab namespace), so the field name is
  *   `welcome_legal_disclaimer` and the API path is
@@ -308,27 +308,34 @@ describe('Translations Globals Configuration', () => {
       }
     })
 
+    // Which tabs nest is read off the declaration, by the same rule the
+    // builder follows, so a sync commit that moves a group between the two
+    // shapes reds nothing here. Both directions still hold: a nested tab
+    // missing its wrapper, and a leaf tab that grew one, each fail.
     it('sy-atlas-translations wraps every nested tab in a single group of collapsibles', () => {
       const tabsField = findGlobal('sy-atlas-translations').fields[0] as TabsField
-      const nestedTabs = new Set(['Common', 'Search', 'Filters', 'Event', 'Registration', 'Submit'])
-      for (const tab of tabsField.tabs) {
-        const label = String(tab.label)
+      const declared = Object.entries(atlasSchema.properties ?? {}) as Array<
+        [string, { properties?: Record<string, { type?: string }> }]
+      >
+      expect(tabsField.tabs).toHaveLength(declared.length)
+
+      for (const [index, tab] of tabsField.tabs.entries()) {
+        const [slug, node] = declared[index]!
         const groups = tab.fields.filter((f) => f.type === 'group') as Array<{
           type: 'group'
           fields: Field[]
         }>
-        if (nestedTabs.has(label)) {
-          // Nested tabs wrap their sub-groups in exactly one group, whose
+        const nested = Object.values(node.properties ?? {}).some((child) => child.type === 'object')
+        if (nested) {
+          // A nested tab wraps its sub-groups in exactly one group, whose
           // fields are one collapsible each (#705 — no inner tabs row).
-          expect(groups, label).toHaveLength(1)
+          expect(groups, slug).toHaveLength(1)
           expect(
             groups[0]!.fields.every((f) => f.type === 'collapsible'),
-            label,
+            slug,
           ).toBe(true)
         } else {
-          // Leaf tabs (Countries, Online, Calendar, Share, Seo, Emails)
-          // have no group wrapper.
-          expect(groups, label).toHaveLength(0)
+          expect(groups, slug).toHaveLength(0)
         }
       }
     })
@@ -436,16 +443,18 @@ describe('Translations Globals Configuration', () => {
       })
 
     it('accepts a key the schema does not declare', async () => {
-      await expect(write({ online: { mystery: 'nope' } })).resolves.toBeTruthy()
+      await expect(write({ countries: { mystery: 'nope' } })).resolves.toBeTruthy()
     })
 
     it('rejects a non-string value for a declared key', async () => {
-      await expect(write({ online: { title: 42 } })).rejects.toThrow()
+      await expect(write({ countries: { title: 42 } })).rejects.toThrow()
     })
 
     it('accepts a partial object, and null', async () => {
-      await expect(write({ online: { title: 'Online classes' } })).resolves.toBeDefined()
-      await expect(write({ online: null })).resolves.toBeDefined()
+      await expect(
+        write({ countries: { title: 'Free meditation classes' } }),
+      ).resolves.toBeDefined()
+      await expect(write({ countries: null })).resolves.toBeDefined()
     })
 
     // #706 turned the advisory budgets strict, so the limit is emitted into
@@ -461,8 +470,8 @@ describe('Translations Globals Configuration', () => {
     // counts `[]` as empty, so the schema never sees it. The composed check
     // ahead of the delegation is what refuses it.
     it('rejects an array, which the built-in validator alone lets through', async () => {
-      await expect(write({ online: [] })).rejects.toThrow()
-      await expect(write({ online: ['a'] })).rejects.toThrow()
+      await expect(write({ countries: [] })).rejects.toThrow()
+      await expect(write({ countries: ['a'] })).rejects.toThrow()
     })
   })
   /**
@@ -486,14 +495,24 @@ describe('Translations Globals Configuration', () => {
       return (await url({ locale: { code } } as never)) as string
     }
 
-    /** Every `preview` a global's schema declares, by the field that carries it. */
+    /**
+     * Every `preview` a global's schema declares that names a view, by the
+     * field that carries it.
+     *
+     * A declaration naming neither a path nor a parameter — `autoOpen` alone,
+     * or a key this server does not read — is one `composeTargetUrl` answers
+     * by leaving the panel where it is, so it reaches no origin and composes
+     * no URL for the cases below to judge.
+     */
     const declaredTargets = (slug: Slug): [string, PreviewTarget][] => {
       const tabsField = findGlobal(slug).fields[0] as TabsField
       return tabsField.tabs.flatMap((tab) => {
         const first = tab.fields[0]
         if (!first || first.type !== 'ui') return []
         const custom = first.admin?.custom as { previewTarget?: PreviewTarget } | undefined
-        return custom?.previewTarget ? [[first.name, custom.previewTarget] as const] : []
+        const target = custom?.previewTarget
+        if (!target || (target.path === undefined && target.params === undefined)) return []
+        return [[first.name, target] as const]
       })
     }
 

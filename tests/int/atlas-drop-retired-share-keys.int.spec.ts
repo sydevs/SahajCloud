@@ -13,29 +13,31 @@ import type { MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
 import { sql } from '@payloadcms/db-postgres'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { RETIRED, up } from '@/migrations/20261127_210000_atlas_drop_retired_share_keys'
 
+import { addRetiredGroupColumns, retiredGroupValue } from '../utils/retiredTranslationGroups'
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
 const SLUG = 'sy-atlas-translations'
+const TABLE = 'sy_atlas_translations'
 const FULL = 'This class is full'
 
 describe('atlas translations: the retired Share view keys', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
 
-  beforeAll(async () => {
-    const testEnv = await createTestEnvironment()
-    payload = testEnv.payload
-    cleanup = testEnv.cleanup
-
-    // Through the API first, so the row and its version row exist at all.
-    await payload.updateGlobal({ slug: SLUG, data: { event: { display: { class_full: FULL } } } })
-    // Then the retired keys, raw, underneath the validator.
-    await withSchema(payload, async (tx) => {
+  /**
+   * The retired keys, raw, underneath the validator.
+   *
+   * ⚠ Per case, not once: a save rewrites the locales row, and a column no
+   * field declares any more is not carried over — so seeding in `beforeAll`
+   * would leave the sweep running against an empty group.
+   */
+  const seedRetiredKeys = () =>
+    withSchema(payload, async (tx) => {
       for (const [group, keys] of Object.entries(RETIRED)) {
         const patch = JSON.stringify(Object.fromEntries(keys.map((key) => [key, 'Old copy'])))
         const col = sql.identifier(group)
@@ -48,6 +50,19 @@ describe('atlas translations: the retired Share view keys', () => {
             SET ${versionCol} = coalesce(${versionCol}, '{}'::jsonb) || ${patch}::jsonb`)
       }
     })
+
+  beforeAll(async () => {
+    const testEnv = await createTestEnvironment()
+    payload = testEnv.payload
+    cleanup = testEnv.cleanup
+
+    // Through the API first, so the row and its version row exist at all.
+    await payload.updateGlobal({ slug: SLUG, data: { event: { display: { class_full: FULL } } } })
+    await addRetiredGroupColumns(payload, TABLE, Object.keys(RETIRED))
+  })
+
+  beforeEach(async () => {
+    await seedRetiredKeys()
   })
 
   afterAll(async () => {
@@ -69,6 +84,8 @@ describe('atlas translations: the retired Share view keys', () => {
     expect(stored.event?.display).toEqual({ class_full: FULL })
     expect(stored.share ?? {}).not.toHaveProperty('title')
     expect(stored.share ?? {}).not.toHaveProperty('title_class')
-    expect(stored.common?.errors ?? {}).not.toHaveProperty('share_unavailable_class')
+    await expect(retiredGroupValue(payload, TABLE, 'common_errors')).resolves.not.toHaveProperty(
+      'share_unavailable_class',
+    )
   })
 })
