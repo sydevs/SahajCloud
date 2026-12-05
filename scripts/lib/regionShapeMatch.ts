@@ -38,9 +38,6 @@ export const normalise = (value: unknown): string =>
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : '')
 
-/** A Natural Earth country code, `ISO_A2_EH` first because `ISO_A2` is -99 for France and Norway. */
-const countryCodeOf = (slug: string): string => slug.toUpperCase()
-
 /** Fields tried one at a time, in order: the first with a hit decides, so a precise field is never outvoted. */
 const PRIMARY_NAME_FIELDS = ['name', 'name_en', 'name_local', 'gn_name', 'woe_name'] as const
 /** Grouping fields, tried after the names and before the aliases. */
@@ -151,12 +148,13 @@ const summary = (features: NeFeature[]): string => {
 }
 
 /**
- * A country's Natural Earth outline, by ISO alpha-2 (the country's slug). `ISO_A2_EH` first,
- * because `ISO_A2` is -99 for France and Norway. Where it also names a dependency (Australia's
- * Ashmore and Cartier Islands), the feature whose own `ISO_A2` agrees is the country.
+ * A country's Natural Earth outline, by ISO alpha-2 — which is what a country's slug is (#556).
+ * `ISO_A2_EH` first, because `ISO_A2` is -99 for France and Norway. Where it also names a
+ * dependency (Australia's Ashmore and Cartier Islands), the feature whose own `ISO_A2` agrees
+ * is the country.
  */
 export function matchCountry<F extends NeFeature>(slug: string, admin0: F[]): ShapeMatch<F> {
-  const code = countryCodeOf(slug)
+  const code = slug.toUpperCase()
   const named = admin0.filter((f) => str(f.properties.ISO_A2_EH) === code)
   const own = named.filter((f) => str(f.properties.ISO_A2) === code)
   const hit =
@@ -176,7 +174,7 @@ export function matchRegion<F extends NeFeature>(
   admin0: F[],
   admin1: F[],
 ): ShapeMatch<F> {
-  const code = countryCodeOf(subject.countrySlug)
+  const code = subject.countrySlug.toUpperCase()
   const recipe = RECIPES[`${subject.countrySlug}/${subject.slug}`]
   if (recipe) {
     const features = dedupe(
