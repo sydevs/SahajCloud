@@ -187,8 +187,9 @@ function regionSection({
   supportEmail,
 }: ResponsibilityEmailProps): null | Section {
   if (regions.length === 0) return null
-  const names = joinList(regions.map((region) => region.title))
-  const short = subjectNames(regions, 'regions')
+  const titles = regions.map((region) => region.title)
+  const names = joinList(titles)
+  const short = subjectNames(titles, 'regions')
   const single = regions.length === 1 ? regions[0]! : null
   const opening = assigner
     ? `${assigner} has made you the region manager for ${names}.`
@@ -264,11 +265,9 @@ function regionDetails(region: RegionEntry): CardDetail[] {
 function websiteSection({ assigner, project, websites }: ResponsibilityEmailProps): null | Section {
   if (websites.length === 0) return null
   const named = (site: WebsiteEntry) => site.domain ?? site.title
-  const names = joinList(websites.map(named))
-  const short = subjectNames(
-    websites.map((site) => ({ title: named(site) })),
-    'websites',
-  )
+  const siteNames = websites.map(named)
+  const names = joinList(siteNames)
+  const short = subjectNames(siteNames, 'websites')
   const opening = assigner
     ? `${assigner} has listed you as the person who looks after the Sahaja Yoga class map on ${names}.`
     : `You're now the person who looks after the Sahaja Yoga class map on ${names}.`
@@ -558,11 +557,16 @@ const OFF_MAP: Record<'draft' | 'expired' | 'unknown', string> = {
 }
 
 /** "Lyon", "Lyon and Grenoble", then "3 regions" — a subject line stays short. */
-function subjectNames(items: { title: string }[], plural: string): string {
-  return items.length <= 2 ? joinList(items.map((item) => item.title)) : `${items.length} ${plural}`
+function subjectNames(names: string[], plural: string): string {
+  return names.length <= 2 ? joinList(names) : `${names.length} ${plural}`
 }
 
-/** "a", "a and b", "a, b and c". */
+/**
+ * "a", "a and b", "a, b and c".
+ *
+ * ⚠ Not `Intl.ListFormat('en')`, which spells three items "a, b, and c". The
+ * Oxford comma is wording, and the wording here is the owner's.
+ */
 function joinList(parts: string[]): string {
   return parts.length > 1
     ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
