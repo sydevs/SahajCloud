@@ -45,13 +45,6 @@ function toShape(geometry: RegionShape): RegionShape | null {
     : { type: 'MultiPolygon', coordinates: polygons }
 }
 
-/** Merges the features into one area, a MultiPolygon where they do not touch. */
-export function dissolve(features: Area[]): Area | null {
-  if (features.length === 0) return null
-  if (features.length === 1) return features[0] as Area
-  return union(featureCollection(features.map((f) => ({ ...f, properties: {} })))) as Area | null
-}
-
 export interface BuiltShape {
   shape: RegionShape
   polygons: number
@@ -66,7 +59,12 @@ export function buildShape(
   level: 'country' | 'region',
   budget = SHAPE_BUDGET_BYTES,
 ): BuiltShape | null {
-  const area = dissolve(features)
+  // One feature is most matches, and sending a whole country's polygon through `union` would
+  // re-wind its rings for nothing.
+  const area =
+    features.length === 1
+      ? (features[0] as Area)
+      : (union(featureCollection(features.map((f) => ({ ...f, properties: {} })))) as Area | null)
   if (!area) return null
   let tolerance: number = TOLERANCE[level]
   for (let coarsened = 0; coarsened < 8; coarsened++, tolerance *= 2) {
