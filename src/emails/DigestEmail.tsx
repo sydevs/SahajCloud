@@ -7,7 +7,7 @@ import type { ActionPrompt } from '@/lib/atlasOverview/status'
 import type { ProjectSlug } from '@/payload-types'
 import { getEmailBrand } from '@/plugins/email'
 
-import { AnswerPairs, BrandButton, EmailLayout, NBSP, SectionHeading, styles } from './EmailLayout'
+import { BrandButton, EmailLayout, NBSP, NextSteps, SectionHeading, styles } from './EmailLayout'
 
 /** One block of tiles, with the heading it sits under. */
 export interface DigestTileBlock {
@@ -173,12 +173,14 @@ function ItemTable({ accent, rows }: { accent: string; rows: ItemTableRow[] }) {
 }
 
 /**
- * One event's new registrants: one table, so every row's columns line up under
- * the header, with each person's answers in a full-width row beneath them.
- * ⚠ `colSpan` is plain HTML 4, which every client draws; a `Row` per line would
- * be a table per line, each sizing its own columns.
+ * One event's new registrants, each in a shaded card: name, a reply link, then
+ * every answer indented under a bar in the brand colour, so the people and the
+ * questions both stand apart (owner decision, 2026-12-05).
+ *
+ * ⚠ The shading is a table cell's background, which Outlook's Word engine
+ * draws; it drops one on a `<div>`.
  */
-function RegistrationTable({
+function RegistrationCards({
   accent,
   group: { allTime, allUrl, heading, rows },
 }: {
@@ -186,49 +188,46 @@ function RegistrationTable({
   group: DigestRegistrationGroup
 }) {
   return (
-    <Section style={{ margin: '0 0 14px' }}>
+    <Section style={{ margin: '0 0 18px' }}>
       <Text style={registrationHeading}>{heading}</Text>
-      <table
-        cellPadding={0}
-        cellSpacing={0}
-        role="presentation"
-        style={registrationTable}
-        width="100%"
-      >
-        <colgroup>
-          <col width="34%" />
-          <col width="44%" />
-          <col width="22%" />
-        </colgroup>
-        <thead>
-          <tr>
-            <th style={registrationHeadCell}>Name</th>
-            <th style={registrationHeadCell}>Email</th>
-            <th style={registrationHeadCell}>Attending</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <Fragment key={`${row.email}-${index}`}>
-              <tr>
-                <td style={registrationCell}>{row.name}</td>
-                <td style={{ ...registrationCell, ...styles.link }}>{row.email}</td>
-                <td style={registrationCell}>{row.attending ?? '—'}</td>
-              </tr>
-              {row.answers?.length ? (
-                <tr>
-                  <td colSpan={3} style={registrationAnswers}>
-                    <AnswerPairs answers={row.answers} compact />
-                  </td>
-                </tr>
-              ) : null}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
+      {rows.map((row, index) => (
+        <table
+          cellPadding={0}
+          cellSpacing={0}
+          key={`${row.email}-${index}`}
+          role="presentation"
+          style={cardTable}
+          width="100%"
+        >
+          <tbody>
+            <tr>
+              <td style={cardCell}>
+                <Text style={personName}>
+                  {row.name}
+                  {row.attending ? <span style={personMeta}> · coming {row.attending}</span> : null}
+                </Text>
+                <Text style={personEmail}>
+                  <Link href={`mailto:${row.email}`} style={{ ...styles.link, color: accent }}>
+                    {row.email}
+                  </Link>
+                </Text>
+                {row.answers?.map((answer, answerIndex) => (
+                  <Section
+                    key={answerIndex}
+                    style={{ ...answerBlock, borderLeft: `3px solid ${accent}` }}
+                  >
+                    <Text style={answerQuestion}>{answer.label}</Text>
+                    <Text style={answerText}>{answer.value}</Text>
+                  </Section>
+                ))}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      ))}
       <Text style={styles.hint}>
         <Link href={allUrl} style={{ color: accent }}>
-          All-time registrations ({allTime})
+          All historical registrations for this class ({allTime})
         </Link>
       </Text>
     </Section>
@@ -314,8 +313,9 @@ export function DigestEmail({
         <>
           <SectionHeading>New registrations</SectionHeading>
           {registrations.map((group) => (
-            <RegistrationTable accent={accent} group={group} key={group.heading} />
+            <RegistrationCards accent={accent} group={group} key={group.heading} />
           ))}
+          <NextSteps steps={REGISTRATION_NEXT_STEPS} />
         </>
       ) : null}
 
@@ -325,6 +325,11 @@ export function DigestEmail({
     </EmailLayout>
   )
 }
+
+const REGISTRATION_NEXT_STEPS = [
+  'If anyone asked a question, reply to them at the email address shown.',
+  'Everyone who registered gets a reminder email about a day before the class.',
+]
 
 const tileCell: CSSProperties = {
   backgroundColor: '#f1f2f4',
@@ -377,22 +382,25 @@ const registrationHeading: CSSProperties = {
   fontWeight: 700,
   margin: '0 0 6px',
 }
-const registrationTable: CSSProperties = { borderCollapse: 'collapse', tableLayout: 'fixed' }
-const registrationHeadCell: CSSProperties = {
-  borderBottom: '1px solid #e5e7eb',
-  color: '#6b7280',
-  fontSize: '11px',
-  fontWeight: 600,
-  letterSpacing: '0.04em',
-  padding: '0 8px 4px 0',
-  textAlign: 'left',
-  textTransform: 'uppercase',
+const cardTable: CSSProperties = { borderCollapse: 'separate', margin: '0 0 10px' }
+const cardCell: CSSProperties = {
+  backgroundColor: '#f3f4f6',
+  borderRadius: '6px',
+  padding: '12px 14px 4px',
 }
-const registrationCell: CSSProperties = {
-  borderTop: '1px solid #f1f2f4',
+const personName: CSSProperties = { color: '#111827', fontSize: '15px', fontWeight: 700, margin: 0 }
+const personMeta: CSSProperties = { color: '#6b7280', fontSize: '13px', fontWeight: 400 }
+const personEmail: CSSProperties = { fontSize: '14px', margin: '2px 0 10px' }
+const answerBlock: CSSProperties = { margin: '0 0 10px', paddingLeft: '10px' }
+const answerQuestion: CSSProperties = {
+  color: '#374151',
+  fontSize: '13px',
+  fontWeight: 600,
+  margin: '0 0 2px',
+}
+const answerText: CSSProperties = {
   color: '#1f2937',
   fontSize: '14px',
-  padding: '8px 8px 4px 0',
-  verticalAlign: 'top',
+  margin: 0,
+  whiteSpace: 'pre-wrap',
 }
-const registrationAnswers: CSSProperties = { padding: '0 0 8px 12px' }

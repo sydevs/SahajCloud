@@ -364,21 +364,21 @@ export function EventItinerary({
   )
 }
 
-/** Question-and-answer pairs, each question above its answer; `compact` inside a table row. */
-export function AnswerPairs({
-  answers,
-  compact,
-}: {
-  answers: { label: string; value: string }[]
-  compact?: boolean
-}) {
-  // Keyed by position: a form can ask the same question twice.
-  return answers.map((answer, index) => (
-    <Fragment key={index}>
-      <Text style={compact ? compactQuestion : answerQuestion}>{answer.label}</Text>
-      <Text style={compact ? compactValue : answerValue}>{answer.value}</Text>
-    </Fragment>
-  ))
+/** "What happens next", as a bulleted list; nothing when there is no step. */
+export function NextSteps({ steps }: { steps: ReactNode[] }) {
+  if (steps.length === 0) return null
+  return (
+    <Section style={{ margin: '0 0 16px' }}>
+      <Text style={nextHeading}>What happens next</Text>
+      <ul style={nextList}>
+        {steps.map((step, index) => (
+          <li key={index} style={nextItem}>
+            {step}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  )
 }
 
 /** Forwarded question-and-answer pairs under one heading; nothing when there are none. */
@@ -393,7 +393,13 @@ export function AnswerList({
   return (
     <Section>
       <SectionHeading>{heading}</SectionHeading>
-      <AnswerPairs answers={answers} />
+      {/* Keyed by position: a form can ask the same question twice. */}
+      {answers.map((answer, index) => (
+        <Fragment key={index}>
+          <Text style={answerQuestion}>{answer.label}</Text>
+          <Text style={answerValue}>{answer.value}</Text>
+        </Fragment>
+      ))}
     </Section>
   )
 }
@@ -694,5 +700,11 @@ const answerValue: CSSProperties = {
   margin: '0 0 12px',
   whiteSpace: 'pre-wrap',
 }
-const compactQuestion: CSSProperties = { ...answerQuestion, color: '#6b7280', fontSize: '12px' }
-const compactValue: CSSProperties = { ...answerValue, fontSize: '13px', margin: '0 0 6px' }
+const nextHeading: CSSProperties = {
+  color: '#374151',
+  fontSize: '14px',
+  fontWeight: 700,
+  margin: '0 0 4px',
+}
+const nextList: CSSProperties = { margin: 0, paddingLeft: '22px' }
+const nextItem: CSSProperties = { color: '#4b5563', fontSize: '14px', margin: '0 0 4px' }

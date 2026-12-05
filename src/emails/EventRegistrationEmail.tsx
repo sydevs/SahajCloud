@@ -10,6 +10,7 @@ import {
   ActionList,
   DetailRow,
   EmailLayout,
+  NextSteps,
   SectionHeading,
   styles,
 } from './EmailLayout'
@@ -151,6 +152,13 @@ export function EventRegistrationEmail({
         actions={[
           { href: replyHref, icon: 'reply', label: `Reply to ${registrantName}` },
           { href: signupsUrl, icon: 'users', label: 'See all signups' },
+        ]}
+      />
+
+      <NextSteps
+        steps={[
+          `If ${registrantName} asked a question, reply to this email. Your reply goes straight to them.`,
+          `${registrantName} gets a reminder email about a day before the class.`,
         ]}
       />
     </EmailLayout>
