@@ -11,48 +11,18 @@
       "back": "Zurück",
       "back_to": "Zurück zu %{title}",
       "close": "Schließen",
-      "cancel": "Abbrechen",
       "copied": "Kopiert",
       "widget_label": "Kostenlose Meditationskurse"
-    },
-    "errors": {
-      "generic": "Etwas ist schiefgelaufen.",
-      "retry": "Erneut versuchen",
-      "offline": "Du scheinst offline zu sein.",
-      "server": "Unsere Server haben gerade Probleme.",
-      "not_found": "Wir konnten nicht finden, wonach du gesucht hast.",
-      "not_found_event": "Wir konnten diese Veranstaltung nicht finden.",
-      "not_found_region": "Wir konnten diesen Ort nicht finden.",
-      "config": "Der Atlas ist auf dieser Seite nicht korrekt eingerichtet.",
-      "unavailable": "Dieses Programm kann derzeit nicht besucht werden.",
-      "browse_countries": "Alle Länder ansehen",
-      "search_label": "Oder suche nach einem Ort"
-    },
-    "report": {
-      "title": "Problem melden",
-      "description": "Sagen Sie uns, was nicht stimmt, und wir leiten es an das Team weiter.",
-      "message_label": "Was ist schiefgelaufen?",
-      "message_placeholder": "Beschreiben Sie, was Sie getan haben und was falsch aussah.",
-      "email_placeholder": "name@beispiel.de",
-      "submit": "Bericht senden",
-      "sent": "Vielen Dank — Ihr Bericht ist auf dem Weg zum Team."
-    },
-    "map": {
-      "find_my_location": "Meinen Standort finden"
-    },
-    "feedback": {
-      "confirmed_title": "Danke für die Bestätigung",
-      "confirmed_body": "Wir teilen anderen mit, dass dieser Kurs weiterhin stattfindet.",
-      "denied_title": "Danke für den Hinweis",
-      "denied_body": "Wir prüfen diesen Eintrag und aktualisieren ihn. Entschuldigen Sie den Fehler.",
-      "below": "Weitere Kurse in der Nähe finden Sie unten."
     }
   },
   "countries": {
     "title": "Kostenlose Meditationskurse",
-    "browse_heading": "Oder nach Land stöbern",
     "near_city": "Kurse in der Nähe von %{city}",
-    "locating": "Standort wird ermittelt…"
+    "locating": "Standort wird ermittelt…",
+    "find_my_location": "Meinen Standort finden",
+    "online_title": "Online-Kurse",
+    "online_subtitle": "Von überall teilnehmen",
+    "browse_heading": "Oder nach Land stöbern"
   },
   "search": {
     "chrome": {
@@ -60,6 +30,9 @@
       "placeholder": "Ort oder Postleitzahl eingeben"
     },
     "results": {
+      "distance_from_search": "%{distance} vom gesuchten Ort",
+      "distance_from_place": "%{distance} von %{place}",
+      "distance_away": "%{distance} entfernt",
       "farther": "Entfernte Veranstaltungen anzeigen"
     },
     "country_site": {
@@ -74,9 +47,9 @@
       "any_time": "Jederzeit",
       "show_classes_one": "%{count} Kurs anzeigen",
       "show_classes_other": "%{count} Kurse anzeigen",
+      "no_match": "Keine Kurse gefunden",
       "widen_one": "%{label} entfernen (%{count} Kurs)",
       "widen_other": "%{label} entfernen (%{count} Kurse)",
-      "no_match": "Keine Kurse gefunden",
       "more_area_one": "%{count} weiterer Kurs in dieser Gegend.",
       "more_area_other": "%{count} weitere Kurse in dieser Gegend."
     },
@@ -87,13 +60,6 @@
     },
     "format": {
       "label": "Format"
-    },
-    "cadence": {
-      "label": "Häufigkeit",
-      "daily": "Täglich",
-      "weekly": "Wöchentlich",
-      "monthly": "Monatlich",
-      "once": "Einmalig"
     },
     "time": {
       "label": "Uhrzeit",
@@ -108,6 +74,16 @@
       "count_one": "%{count} Sprache",
       "count_other": "%{count} Sprachen"
     },
+    "more": {
+      "label": "Weitere Filter"
+    },
+    "cadence": {
+      "label": "Häufigkeit",
+      "daily": "Täglich",
+      "weekly": "Wöchentlich",
+      "monthly": "Monatlich",
+      "once": "Einmalig"
+    },
     "dates": {
       "label": "Datum",
       "from": "Von",
@@ -115,34 +91,25 @@
       "pill_from": "Ab %{date}",
       "pill_until": "Bis %{date}",
       "pill_range": "%{start} – %{end}"
-    },
-    "more": {
-      "label": "Weitere Filter"
     }
   },
-  "online": {
-    "title": "Online-Kurse",
-    "subtitle": "Von überall teilnehmen"
+  "calendar": {
+    "title": "Kalender",
+    "view_month": "Monat",
+    "view_week": "Woche",
+    "view_list": "Liste",
+    "times_note": "Online-Kurse stehen in deiner Zeitzone (%{zone}).",
+    "day_count_one": "%{count} Kurs",
+    "day_count_other": "%{count} Kurse",
+    "more_one": "+ %{count} Kurs",
+    "more_other": "+ %{count} Kurse",
+    "none": "Keine Kurse",
+    "next_7_days": "Nächste 7 Tage",
+    "next_class": "Nächster Kurs: %{date}"
   },
   "event": {
     "display": {
-      "about": "Über diesen Kurs",
       "free_meditation_class": "Kostenloser Meditationskurs",
-      "chip_today": "Heute",
-      "started_on": "Begonnen am %{date}",
-      "first_session": "Erster Termin: %{date}",
-      "next_session": "Nächster Termin: %{date}",
-      "registration_closed": "Anmeldung geschlossen",
-      "registration_required": "Anmeldung erforderlich",
-      "registration_external": "Die Anmeldung für diese Veranstaltung erfolgt auf einer anderen Website",
-      "online_joining_note": "Den Meeting-Link erhalten Sie per E-Mail",
-      "contact_to_join_full": "Fragen Sie dennoch beim Gastgeber nach",
-      "contact_to_join_late": "Kontaktieren Sie den Gastgeber für einen späteren Einstieg",
-      "contact_for_timing": "Kontaktieren Sie den Gastgeber für die Zeiten",
-      "hosted_from": "Gastgeber aus %{city}",
-      "distance_away": "%{distance} entfernt",
-      "distance_from_place": "%{distance} von %{place}",
-      "distance_from_search": "%{distance} vom gesuchten Ort",
       "type_class": "Kurs",
       "type_class_daily": "Täglicher Kurs",
       "type_class_weekly": "Wöchentlicher Kurs",
@@ -151,7 +118,20 @@
       "type_course": "Kursreihe",
       "sessions_count_one": "%{count} Termin",
       "sessions_count_other": "%{count} Termine",
-      "register_now": "Registrieren Sie sich jetzt"
+      "chip_today": "Heute",
+      "started_on": "Begonnen am %{date}",
+      "first_session": "Erster Termin: %{date}",
+      "next_session": "Nächster Termin: %{date}",
+      "contact_for_timing": "Kontaktieren Sie den Gastgeber für die Zeiten",
+      "hosted_from": "Gastgeber aus %{city}",
+      "online_joining_note": "Den Meeting-Link erhalten Sie per E-Mail",
+      "registration_required": "Anmeldung erforderlich",
+      "register_now": "Registrieren Sie sich jetzt",
+      "registration_closed": "Anmeldung geschlossen",
+      "registration_external": "Die Anmeldung für diese Veranstaltung erfolgt auf einer anderen Website",
+      "contact_to_join_full": "Fragen Sie dennoch beim Gastgeber nach",
+      "contact_to_join_late": "Kontaktieren Sie den Gastgeber für einen späteren Einstieg",
+      "about": "Über diesen Kurs"
     },
     "actions": {
       "contact": "Kontakt",
@@ -174,30 +154,26 @@
       "monthly_4th": "4. %{weekday} jedes Monats",
       "monthly_last": "Letzter %{weekday} jedes Monats",
       "monthly_date": "Monatlich am %{day}."
+    },
+    "feedback": {
+      "confirmed_title": "Danke für die Bestätigung",
+      "confirmed_body": "Wir teilen anderen mit, dass dieser Kurs weiterhin stattfindet.",
+      "denied_title": "Danke für den Hinweis",
+      "denied_body": "Wir prüfen diesen Eintrag und aktualisieren ihn. Entschuldigen Sie den Fehler.",
+      "below": "Weitere Kurse in der Nähe finden Sie unten."
     }
   },
-  "calendar": {
-    "title": "Kalender",
-    "view_month": "Monat",
-    "view_week": "Woche",
-    "view_list": "Liste",
-    "day_count_one": "%{count} Kurs",
-    "day_count_other": "%{count} Kurse",
-    "more_one": "+ %{count} Kurs",
-    "more_other": "+ %{count} Kurse",
-    "none": "Keine Kurse",
-    "next_7_days": "Nächste 7 Tage",
-    "next_class": "Nächster Kurs: %{date}",
-    "times_note": "Online-Kurse stehen in deiner Zeitzone (%{zone})."
+  "share": {
+    "native": "Teilen…"
   },
   "registration": {
     "form": {
       "name": "Ihr Name",
+      "online_notice_title": "Online-Sitzung",
+      "privacy_policy": "Mit dem Absenden bestätigen Sie, dass Sie gemäß unserer Datenschutzrichtlinie damit einverstanden sind, Folgenachrichten zu diesem und ähnlichen Ereignissen zu erhalten.",
       "submit": "Registrieren",
       "followup": "Sie erhalten in Kürze eine E-Mail-Bestätigung",
-      "invite_friend": "Laden Sie einen Freund ein",
-      "online_notice_title": "Online-Sitzung",
-      "privacy_policy": "Mit dem Absenden bestätigen Sie, dass Sie gemäß unserer Datenschutzrichtlinie damit einverstanden sind, Folgenachrichten zu diesem und ähnlichen Ereignissen zu erhalten."
+      "invite_friend": "Laden Sie einen Freund ein"
     },
     "errors": {
       "name": "Geben Sie Ihren vollständigen Namen ein"
@@ -209,8 +185,30 @@
       "questions": "Haben Sie Fragen an uns?"
     }
   },
-  "share": {
-    "native": "Teilen…"
+  "errors": {
+    "page": {
+      "not_found_region": "Wir konnten diesen Ort nicht finden.",
+      "not_found_event": "Wir konnten diese Veranstaltung nicht finden.",
+      "not_found": "Wir konnten nicht finden, wonach du gesucht hast.",
+      "generic": "Etwas ist schiefgelaufen.",
+      "offline": "Du scheinst offline zu sein.",
+      "server": "Unsere Server haben gerade Probleme.",
+      "config": "Der Atlas ist auf dieser Seite nicht korrekt eingerichtet.",
+      "unavailable": "Dieses Programm kann derzeit nicht besucht werden.",
+      "retry": "Erneut versuchen",
+      "browse_countries": "Alle Länder ansehen",
+      "search_label": "Oder suche nach einem Ort"
+    },
+    "report": {
+      "title": "Problem melden",
+      "description": "Sagen Sie uns, was nicht stimmt, und wir leiten es an das Team weiter.",
+      "message_label": "Was ist schiefgelaufen?",
+      "message_placeholder": "Beschreiben Sie, was Sie getan haben und was falsch aussah.",
+      "email_placeholder": "name@beispiel.de",
+      "submit": "Bericht senden",
+      "cancel": "Abbrechen",
+      "sent": "Vielen Dank — Ihr Bericht ist auf dem Weg zum Team."
+    }
   },
   "seo": {
     "root_title": "Kostenlose Meditationskurse in deiner Nähe",
