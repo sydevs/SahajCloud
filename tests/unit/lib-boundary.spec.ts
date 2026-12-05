@@ -27,10 +27,10 @@ import { describe, expect, it } from 'vitest'
  *    read as single-consumer the moment a `src/lib` re-export of its
  *    `RegionLevel` was removed.
  *
- * So consumers are counted over `src/`, `scripts/` and `seeds/`, in every import
- * form. `tests/` is deliberately outside the graph: nearly every lib module has
- * a spec, so counting one would read as "shared" for exactly the private
- * helpers this catches.
+ * So consumers are counted over `src/`, `scripts/`, `seeds/` and the root config
+ * in `ROOT_CONSUMERS`, in every import form. `tests/` is deliberately outside
+ * the graph: nearly every lib module has a spec, so counting one would read as
+ * "shared" for exactly the private helpers this catches.
  *
  * A module consumed **only from inside `src/lib`** is exempt: that is a shared
  * module decomposed into parts (a barrel and its members. An integration seam
@@ -63,6 +63,14 @@ function libModules(): string[] {
 }
 
 /**
+ * Config at the repo root that reads `src/lib` by relative path. These sit in
+ * no directory the walk covers, and a module only one of them consumed would
+ * otherwise read as one owner's private helper. `next.config.ts` reads three at
+ * build time, the live atlas origin among them.
+ */
+const ROOT_CONSUMERS = ['next.config.ts']
+
+/**
  * Every import in the tree, resolved, as `target module → files importing it`.
  *
  * Built in **one pass over the files**, not one pass per lib module. The first
@@ -74,24 +82,22 @@ function libModules(): string[] {
  * extension — so `@/lib/notifications/recipients`, a barrel's `./recipients`
  * and a sibling's `./recipients` all land together.
  */
-function buildImportGraph(dirs: string[]): Map<string, Set<string>> {
+function buildImportGraph(files: string[]): Map<string, Set<string>> {
   const graph = new Map<string, Set<string>>()
 
-  for (const dir of dirs) {
-    for (const file of sourceFiles(dir)) {
-      const rel = relative(ROOT, file)
-      const source = readFileSync(file, 'utf8')
-      for (const [, specifier] of source.matchAll(/from '([^']+)'/g)) {
-        const target = specifier!.startsWith('@/lib/')
-          ? join(LIB, specifier!.slice('@/lib/'.length))
-          : specifier!.startsWith('.')
-            ? resolve(file, '..', specifier!)
-            : null
-        if (!target) continue
-        const importers = graph.get(target) ?? new Set<string>()
-        importers.add(rel)
-        graph.set(target, importers)
-      }
+  for (const file of files) {
+    const rel = relative(ROOT, file)
+    const source = readFileSync(file, 'utf8')
+    for (const [, specifier] of source.matchAll(/from '([^']+)'/g)) {
+      const target = specifier!.startsWith('@/lib/')
+        ? join(LIB, specifier!.slice('@/lib/'.length))
+        : specifier!.startsWith('.')
+          ? resolve(file, '..', specifier!)
+          : null
+      if (!target) continue
+      const importers = graph.get(target) ?? new Set<string>()
+      importers.add(rel)
+      graph.set(target, importers)
     }
   }
   return graph
@@ -149,7 +155,10 @@ const KNOWN_SINGLE_CONSUMER = new Set<string>([
 ])
 
 describe('src/lib holds shared code only', () => {
-  const graph = buildImportGraph([join(ROOT, 'src'), join(ROOT, 'scripts'), join(ROOT, 'seeds')])
+  const graph = buildImportGraph([
+    ...['src', 'scripts', 'seeds'].flatMap((dir) => sourceFiles(join(ROOT, dir))),
+    ...ROOT_CONSUMERS.map((file) => join(ROOT, file)),
+  ])
 
   it('has no module with exactly one consumer', () => {
     const offenders: string[] = []

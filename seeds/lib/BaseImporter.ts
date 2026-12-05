@@ -1,15 +1,11 @@
 import { promises as fs } from 'fs'
 import * as path from 'path'
 
-import dotenv from 'dotenv'
 import { getPayload, Payload, CollectionSlug, Where, TypedLocale } from 'payload'
-
-// Next.js precedence: the real shell environment wins, then .env.local, then
-// .env. dotenv walks the array in order and never overwrites an already-set key.
-dotenv.config({ path: ['.env.local', '.env'] })
 
 import { DEFAULT_LOCALE } from '@/lib/locales'
 import { isRecord } from '@/lib/utilities/isRecord'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { parseArgs, CLIArgs } from './cliParser'
 import { isRetryableError } from './delays'
@@ -23,6 +19,8 @@ import {
 } from './pagination'
 import { ValidationReport } from './validationReport'
 import configPromise from '../../src/payload.config'
+
+loadEnvFiles()
 
 // --- Types ---
 

@@ -238,7 +238,7 @@ describe('atlas submission routing', () => {
     })
 
     /**
-     * ⚠ **Routing is settled before the pace is read**, which is what these two
+     * ⚠ **Routing is settled before the pace is read**, which is what these
      * cases are about together. Who should hear about a proposal is a fact of
      * the atlas; whether they hear about it *now* is their own choice — and
      * reading the pace first would escalate a muted manager's proposal to
@@ -282,6 +282,17 @@ describe('atlas submission routing', () => {
       const { email, outcome } = await placeWithManager('Daily')
 
       expect(outcome).toMatchObject({ ok: true, sentTo: `${email} (in their daily digest)` })
+      expect(reviewMock).not.toHaveBeenCalled()
+    })
+
+    it('sends nothing at Never, and escalates to nobody else', async () => {
+      reviewMock.mockClear()
+      const { email, outcome } = await placeWithManager('Never')
+
+      expect(outcome).toMatchObject({
+        ok: true,
+        sentTo: `${email} (not notified: new proposals set to Never)`,
+      })
       expect(reviewMock).not.toHaveBeenCalled()
     })
   })

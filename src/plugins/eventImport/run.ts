@@ -72,6 +72,8 @@ export interface ImportRun {
   /** The admin locale at the upload, which the classes are written in. */
   locale?: string
   defaultLanguages: string[]
+  /** A row's own `latitude` and `longitude` place its class instead of the address lookup. */
+  trustCoordinates: boolean
   created: CreatedRow[]
   skipped: SkippedRow[]
   /** City regions under the target, by the Mapbox place id each holds. */

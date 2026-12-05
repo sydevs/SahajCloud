@@ -9,7 +9,6 @@ allowBuilds:
   esbuild: true
   unrs-resolver: true
   sharp: true
-  '@sentry/cli': false # only used for source-map upload (gated on SENTRY_AUTH_TOKEN)
   better-sqlite3: false # transitive, unused on Postgres
 
 # Opt out of pnpm 11's default ~24h publish-age cooldown. The committed,
@@ -96,6 +95,12 @@ overrides:
   # still asks `~6.6.0`, so no parent carries the fix. Drop this line once
   # socket.io asks for 6.6.12 or later itself.
   'engine.io@^6.6.0': '^6.6.13'
+  # GHSA-6jpm-p5cq-9q44 (moderate, `<5.51.3`). Build-time only: reached through
+  # webpack, the optional peer of @sentry/bundler-plugins, and vite's optional
+  # `terser` peer. Both parents ask `^5.x`, but a peer resolution sticks in the
+  # lockfile, so `pnpm update terser` leaves 5.51.2. Drop this line once a fresh
+  # lockfile resolves 5.51.3 or later on its own.
+  'terser@^5.0.0': '^5.51.3'
 
 patchedDependencies:
   # `payload migrate:create` crashes with "Cannot read properties of undefined

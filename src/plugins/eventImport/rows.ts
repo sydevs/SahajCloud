@@ -65,7 +65,7 @@ export async function importRows(
 ): Promise<void> {
   const geocode = memoiseGeocode(req)
   const rows: ImportRow[] = uploaded.map(({ line, values }) => ({ row: line, values }))
-  const located = await pMap(rows, (row) => locate(row, geocode), {
+  const located = await pMap(rows, (row) => locate(row, geocode, run.trustCoordinates), {
     concurrency: GEOCODE_CONCURRENCY,
   })
   // The whole file's roster, so a manager is named by the first row that names
@@ -212,11 +212,15 @@ function refusalOf(error: unknown): Skip {
   return { reasons: [error instanceof Error ? error.message : String(error)] }
 }
 
-async function locate(row: ImportRow, geocode: Geocode): Promise<Located | Skip> {
+async function locate(
+  row: ImportRow,
+  geocode: Geocode,
+  trustCoordinates: boolean,
+): Promise<Located | Skip> {
   const errors = checkRowFields(row.values)
   if (errors.length) return { reasons: errors }
 
-  const placed = await locateRow(row.values, geocode)
+  const placed = await locateRow(row.values, geocode, trustCoordinates)
   if (!placed.ok) return { reasons: [placed.error] }
 
   const zone = timezoneAt(placed.location.latitude, placed.location.longitude)

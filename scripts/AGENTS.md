@@ -9,8 +9,11 @@ and how to call it, is in its own header comment — `ls scripts/` is the invent
 - **Location**: `scripts/<name>.ts`. Run it with `pnpm tsx scripts/<name>.ts`. Code two scripts
   here share goes in `scripts/lib/`, not in one of them — reaching into a sibling script makes a
   CLI entry point somebody else's module.
-- **Env access**: Read `process.env` directly. Do not use the validated `serverEnv` module — the
-  script runs from a local shell and should not require every unrelated env var to be set.
+- **Env access**: Load the env files with `loadEnvFiles` (`@/lib/utilities/loadEnvFiles`), then
+  read `process.env` directly. Do not use the validated `serverEnv` module — the script runs from
+  a local shell and should not require every unrelated env var to be set. ⚠ Never call
+  `dotenv.config` here: the helper holds the precedence rules that keep a credential passed on the
+  command line, and `tests/unit/env-file-precedence.spec.ts` refuses a second caller.
 - **Safety**: Add a `--force` flag (or a dry run by default with `--apply`) to any destructive or
   state-changing script. Print a warning before it makes a change. An audit that only reports, and
   whose fix is a human decision, takes neither.
@@ -59,8 +62,9 @@ feature branch would migrate production (#1138). Only a local-only script, such 
   update given a non-fork environment applies to every non-fork environment, so production is
   re-read before and after every write. It deploys fresh, never redeploys, because a redeploy
   reuses the old settings snapshot.
-- **`select-unit-specs.mjs`** — ⚠ **`.mjs`, not `.ts`**: the hook imports it under plain `node`,
-  which loads no TypeScript unflagged on Node 22.17.
+- **`select-unit-specs.mjs`** — ⚠ **`.mjs`, not `.ts`**: the hook imports it under whatever plain
+  `node` the session has, with no loader. Node strips types unflagged from 22.18, so a `.ts` would
+  load under this repo's floor — and would tie the hook to that floor to carry no types at all.
 - **`hook-run.mjs`** — the hooks' logic lives in `scripts/` rather than `.claude/`, a protected
   path, so an unattended run can change it (#993). ⚠ **`CLAUDE_PROJECT_DIR` names the workspace for
   a session started there**, so a hook addressed through it alone was not found in a worktree.

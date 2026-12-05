@@ -114,6 +114,20 @@ export const IMPORT_COLUMNS: readonly ColumnSpec[] = [
     example: 'Room 2',
   },
   {
+    name: 'latitude',
+    field: 'address.latitude',
+    requirement: 'optional',
+    help: 'Decimal degrees, e.g. 52.4993. Used only when the import is set to trust the file’s coordinates; otherwise the address lookup places the class.',
+    example: '',
+  },
+  {
+    name: 'longitude',
+    field: 'address.longitude',
+    requirement: 'optional',
+    help: 'Decimal degrees, e.g. 13.4189. Fill in both or neither. A point more than 100 km from the city is refused.',
+    example: '',
+  },
+  {
     name: 'onlineUrl',
     field: 'onlineUrl',
     requirement: 'online',

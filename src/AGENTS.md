@@ -175,14 +175,15 @@ one owner's private helper sitting in the commons, importable by anything and re
 person as though it were general-purpose. The **view layer is untouched** — email templates stay
 in `src/emails/`, and a job's sender imports its template from there.
 
-**Counting consumers has three traps**, each of which gave a wrong answer while this was written,
+**Counting consumers has four traps**, each of which gave a wrong answer while this was written,
 so let the test do it rather than grepping:
 
-| Trap                     | Example                                                                                                                   |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Barrel re-exports        | `recipients.ts` looked single-consumer by direct import. It has three, two via `lib/notifications/index.ts`               |
-| Sibling relative imports | `browserRendering.ts` is imported as `./browserRendering` by `verifyEmbed.ts` next door — invisible to a `@/lib/…` search |
-| `scripts/`               | The email preview scripts import senders directly                                                                         |
+| Trap                     | Example                                                                                                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Barrel re-exports        | `recipients.ts` looked single-consumer by direct import. It has three, two via `lib/notifications/index.ts`                                                                                  |
+| Sibling relative imports | `browserRendering.ts` is imported as `./browserRendering` by `verifyEmbed.ts` next door — invisible to a `@/lib/…` search                                                                    |
+| `scripts/`               | The email preview scripts import senders directly                                                                                                                                            |
+| Root config              | `next.config.ts` reads `preview/proxy`, `env/deploymentEnvironment` and `atlas/publicUrl` at build time, and sits in no directory the walk covers — so the spec names it in `ROOT_CONSUMERS` |
 
 Three exemptions are built in:
 
