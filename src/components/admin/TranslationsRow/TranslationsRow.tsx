@@ -43,55 +43,57 @@ export const TranslationsRow: React.FC<TranslationsRowProps> = ({
 }) => {
   return (
     <div className="translations-row" data-translation-key={translationKey}>
-      <div className="translations-row__header">
-        <div className="translations-row__title">{title}</div>
-        {/* Payload's own field-description component, for a consistent look. */}
-        <FieldDescription
-          className="translations-row__description"
-          description={description}
-          path={path}
-        />
-      </div>
-      <div className="translations-row__input-cell">
-        {children}
-        {/* Advisory unless the key is `strict`, in which case going over is
+      <div className="translations-row__layout">
+        <div className="translations-row__header">
+          <div className="translations-row__title">{title}</div>
+          {/* Payload's own field-description component, for a consistent look. */}
+          <FieldDescription
+            className="translations-row__description"
+            description={description}
+            path={path}
+          />
+        </div>
+        <div className="translations-row__input-cell">
+          {children}
+          {/* Advisory unless the key is `strict`, in which case going over is
             refused on save and the row says so. Reuses the field-description
             style, and stays one line high in every state (the icon is sized to
             the text line) so going over never shifts the row. */}
-        {length && (
-          <div
-            className={[
-              'field-description',
-              'translations-row__length',
-              length.over && 'translations-row__length--over',
-              length.blocking && 'translations-row__length--blocking',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          >
-            {length.blocking ? <ErrorIcon /> : length.over && <WarningIcon />}
-            <span>
-              {length.over
-                ? `${length.length} / ${length.maxLength} characters${
-                    length.blocking ? ' — over the limit, this will not save' : ''
-                  }`
-                : `max ${length.maxLength} characters`}
-            </span>
-          </div>
-        )}
-        {absentFromPreview && (
-          <div className="field-description translations-row__absent">
-            Not on this preview screen.
-          </div>
-        )}
-        {!hideEnglish && (
-          <EnglishReference
-            value={englishValue}
-            isEnglish={isEnglish}
-            isLoading={isLoadingEnglish}
-            isError={isErrorEnglish}
-          />
-        )}
+          {length && (
+            <div
+              className={[
+                'field-description',
+                'translations-row__length',
+                length.over && 'translations-row__length--over',
+                length.blocking && 'translations-row__length--blocking',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              {length.blocking ? <ErrorIcon /> : length.over && <WarningIcon />}
+              <span>
+                {length.over
+                  ? `${length.length} / ${length.maxLength} characters${
+                      length.blocking ? ' — over the limit, this will not save' : ''
+                    }`
+                  : `max ${length.maxLength} characters`}
+              </span>
+            </div>
+          )}
+          {absentFromPreview && (
+            <div className="field-description translations-row__absent">
+              Not on this preview screen.
+            </div>
+          )}
+          {!hideEnglish && (
+            <EnglishReference
+              value={englishValue}
+              isEnglish={isEnglish}
+              isLoading={isLoadingEnglish}
+              isError={isErrorEnglish}
+            />
+          )}
+        </div>
       </div>
     </div>
   )
