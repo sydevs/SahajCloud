@@ -324,8 +324,8 @@ const COPY: {
         preview: 'A quick check that your class is still running.',
         body: ({ title }) => (
           <>
-            About once a month we check that each class on the map is still running, so seekers who
-            come along find it. Please look over the details of {title} below.
+            We regularly check that each class on the map is still running, so seekers who come
+            along find it. Please look over the details of {title} below.
           </>
         ),
         callout: ({ deadline }) => <>✅ Let us know by {deadline} to keep it on the map.</>,

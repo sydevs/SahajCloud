@@ -74,6 +74,11 @@ export interface ResponsibilityEmailProps {
     created: boolean
     /** The one site every class is on, or `null` when they differ or it is unknown. */
     site: null | string
+    /** How many of them take sign-ups on the map. */
+    registersOnline: number
+    /** The reader's own paces: their `event_registration` and `event_verification` settings. */
+    registrationEmails: string
+    verifyEvery: string
   }
   regions: RegionEntry[]
   websites: WebsiteEntry[]
@@ -200,7 +205,7 @@ function regionSection({
         <Text style={tight}>As region manager you:</Text>
         <ul style={bullets}>
           <li>add new classes in {where} and choose each one&apos;s contact person</li>
-          <li>hear from us when a contact person stops answering our monthly check</li>
+          <li>hear from us when a contact person stops answering our regular check</li>
           <li>review changes visitors suggest for classes in {where}</li>
         </ul>
         {regions.map((region) => (
@@ -321,7 +326,7 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
 function classSection({ assigner, classes, project }: ResponsibilityEmailProps): null | Section {
   if (!classes || classes.items.length === 0) return null
   const { linkColor } = getEmailBrand(project)
-  const { created, items, site } = classes
+  const { created, items, registersOnline, registrationEmails, site, verifyEvery } = classes
   const count = items.length
   const one = count === 1
   const what = one ? 'a Sahaja Yoga class' : `${count} Sahaja Yoga classes`
@@ -348,15 +353,17 @@ function classSection({ assigner, classes, project }: ResponsibilityEmailProps):
           <ClassCard key={item.updateUrl} item={item} linkColor={linkColor} project={project} />
         ))}
         <NextStep>
-          About once a month we&apos;ll email you to check{' '}
-          {one ? 'the class is' : 'your classes are'} still running. One click is enough to confirm.
+          {registersOnline > 0
+            ? `${registrationNote({ count: registersOnline, frequency: registrationEmails, of: count })} `
+            : null}
+          {`${verificationPace(verifyEvery)} we'll email you to check ${one ? 'the class is' : 'your classes are'} still running. One click is enough to confirm.`}
         </NextStep>
       </>
     ),
   }
 }
 
-/** The same card the monthly check shows for a class; only the actions differ. */
+/** The same card the regular check shows for a class; only the actions differ. */
 function ClassCard({
   item,
   linkColor,
@@ -490,6 +497,41 @@ function accessSection({
       </>
     ),
   }
+}
+
+/**
+ * "Seekers can register for the class online, and we'll email you each day
+ * someone does." The pace is the reader's own setting, so what it promises is
+ * what they will get.
+ */
+function registrationNote({
+  count,
+  frequency,
+  of,
+}: {
+  count: number
+  frequency: string
+  of: number
+}): string {
+  const who =
+    count < of
+      ? `Seekers can register online for ${count} of these classes`
+      : `Seekers can register for ${of === 1 ? 'the class' : 'these classes'} online`
+  return `${who}, ${REGISTRATION_PACES[frequency] ?? REGISTRATION_PACES.Daily}`
+}
+
+const REGISTRATION_PACES: Record<string, string> = {
+  Immediate: 'and we’ll email you each time someone does.',
+  Daily: 'and we’ll email you a list of new sign-ups once a day.',
+  Weekly: 'and we’ll email you a list of new sign-ups once a week.',
+  Never: 'and you’ll find who signed up in SahajCloud. You’ve turned off the emails about it.',
+}
+
+/** "Once a month", "Every 3 months" — a re-verification period, in words. */
+function verificationPace(frequency: string): string {
+  if (frequency === 'Monthly') return 'Once a month'
+  const months = /^(\d+) Months$/.exec(frequency)?.[1]
+  return months ? `Every ${months} months` : 'Every few months'
 }
 
 function NextStep({ children }: { children: ReactNode }) {

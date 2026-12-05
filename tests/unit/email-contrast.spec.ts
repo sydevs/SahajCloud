@@ -67,6 +67,9 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
         classes: {
           created: false,
           site: 'lyon.test',
+          registersOnline: 1,
+          registrationEmails: 'Daily',
+          verifyEvery: '3 Months',
           items: [
             {
               title: 'Lyon',
@@ -289,7 +292,12 @@ describe('brandLinkColor', () => {
   })
 
   it('draws a service’s links in its own colour, not the Atlas fallback', () => {
-    const brand = getClientEmailBrand({ color1: '#7a1fa2', color2: null, logo: null, title: 'Lyon' })
+    const brand = getClientEmailBrand({
+      color1: '#7a1fa2',
+      color2: null,
+      logo: null,
+      title: 'Lyon',
+    })
 
     expect(brand.linkColor).toBe('#7a1fa2')
   })

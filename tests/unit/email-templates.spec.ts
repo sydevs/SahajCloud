@@ -63,6 +63,9 @@ const classes = (items: ClassEntry[], created = false): ResponsibilityEmailProps
   items,
   created,
   site: null,
+  registersOnline: items.length,
+  registrationEmails: 'Daily',
+  verifyEvery: '3 Months',
 })
 
 const region = (title: string) => ({
@@ -123,6 +126,30 @@ describe('ResponsibilityEmail', () => {
 
     for (const item of items) expect(html, item.title).toContain(item.updateUrl)
     expect(count(html, 'mailto:rm@example.test')).toBe(items.length)
+  })
+
+  it('promises the paces the reader chose, and online sign-up only where the map takes it', async () => {
+    const text = async (paces: Partial<NonNullable<ResponsibilityEmailProps['classes']>>) =>
+      (
+        await renderEmail(
+          createElement(
+            ResponsibilityEmail,
+            responsibility({
+              classes: { ...classes([classEntry('A'), classEntry('B')])!, ...paces },
+            }),
+          ),
+        )
+      ).text
+
+    const chosen = await text({ registrationEmails: 'Weekly', verifyEvery: '6 Months' })
+    expect(chosen).toContain('once a week')
+    expect(chosen).toContain('Every 6 months')
+
+    const oneOfTwo = await text({ registersOnline: 1 })
+    expect(oneOfTwo).toContain('register online for 1 of these classes')
+
+    const external = await text({ registersOnline: 0 })
+    expect(external).not.toContain('register')
   })
 
   /** One heading per kind, and the card's own is never a repeat of the first. */

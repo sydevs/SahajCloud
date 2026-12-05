@@ -10,8 +10,10 @@ import {
 } from '@/emails/ResponsibilityEmail'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { weMeditatePreviewUrl } from '@/lib/env'
+import { notificationFrequency } from '@/lib/notifications/preferences'
 import { adminDocPath, adminUrl } from '@/lib/utilities/adminUrl'
 import { stripNewlines } from '@/lib/utilities/emailSafeText'
+import type { NotificationPreferences } from '@/payload-types'
 import { type EmailTag, renderEmail, responsibilityTags } from '@/plugins/email'
 
 import {
@@ -101,6 +103,14 @@ export async function composeResponsibilityEmails({
   const settingsUrl = await links.page('your notification settings', adminPath('/account'), {
     tab: config.notificationsTab,
   })
+  // What the reader has chosen, so the email promises the paces they will get.
+  const { notificationPreferences } = doc as {
+    notificationPreferences?: NotificationPreferences | null
+  }
+  const paces = {
+    registrationEmails: notificationFrequency(notificationPreferences, 'event_registration'),
+    verifyEvery: notificationFrequency(notificationPreferences, 'event_verification'),
+  }
   const assignerName = assigner?.name?.trim() || undefined
   // Never point a reply back at the reader themselves.
   const replyTo =
@@ -113,6 +123,7 @@ export async function composeResponsibilityEmails({
     const props = await emailProps({
       links,
       name: doc.name || doc.email || '',
+      paces,
       project,
       settingsUrl,
       summary,
@@ -169,6 +180,7 @@ async function emailProps({
   assigner,
   links,
   name,
+  paces,
   project,
   settingsUrl,
   summary,
@@ -176,6 +188,7 @@ async function emailProps({
   assigner?: string
   links: Links
   name: string
+  paces: Paces
   project: NonNullable<GrantSummary['project']>
   settingsUrl: string
   summary: GrantSummary
@@ -189,7 +202,7 @@ async function emailProps({
     name,
     project,
     assigner,
-    classes: events.length > 0 ? await classesProps(events, links) : null,
+    classes: events.length > 0 ? await classesProps(events, links, paces) : null,
     regions: await Promise.all(
       of('regions').map(async (item) => ({
         title: item.title,
@@ -228,13 +241,21 @@ async function emailProps({
   }
 }
 
+type Paces = Pick<
+  NonNullable<ResponsibilityEmailProps['classes']>,
+  'registrationEmails' | 'verifyEvery'
+>
+
 async function classesProps(
   events: ResponsibilityItem[],
   links: Links,
+  paces: Paces,
 ): Promise<NonNullable<ResponsibilityEmailProps['classes']>> {
   const described = events.map((item) => ({ item, event: detail(item, 'event') }))
   const sites = new Set(described.map(({ event }) => event?.site ?? null))
   return {
+    ...paces,
+    registersOnline: described.filter(({ event }) => event?.registersOnline).length,
     created: described.every(({ event }) => event?.created),
     site: sites.size === 1 ? [...sites][0]! : null,
     items: await Promise.all(

@@ -93,6 +93,8 @@ export type ItemDetails =
       site: null | string
       /** Who to ask about a mistake: the nearest region manager who is not them, and their region. */
       regionManager: null | RegionContact
+      /** Seekers sign up on the map, rather than on an external page. */
+      registersOnline: boolean
     }
   | {
       kind: 'region'
@@ -537,6 +539,7 @@ async function describeEvent(
     created,
     site: await eventSite(event, regionId, req),
     regionManager: regionId === null ? null : await regionManager(regionId),
+    registersOnline: event.registrationMode !== 'external',
   }
 }
 
