@@ -7,8 +7,8 @@ import {
   legacyMigrationFields,
   publicUrlFields,
   slugField,
-  systemMetaField,
 } from '@/fields'
+import { jsonField } from '@/fields/jsonField'
 import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'
@@ -16,11 +16,8 @@ import { serverEnv } from '@/lib/env/server'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
-import {
-  isAdminManager,
-  ownedRegionFilterOptions,
-  regionManagersFieldAccess,
-} from '@/plugins/access'
+import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
+import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
@@ -29,6 +26,7 @@ import { requireParent } from './hooks/requireParent'
 import { isoCodeProblem, normaliseIsoCode } from './isoCode'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { regionShapeSchema } from './regionShape'
+import { shapeOf } from './shapeOf'
 import { buildRegionWebPath } from './webPath'
 
 /**
@@ -135,7 +133,7 @@ export const Regions: CollectionConfig = {
     childrenCities: false,
     childrenVenues: false,
     // An outline runs to tens of kilobytes. Only a read that names it gets it.
-    systemMeta: false,
+    shape: false,
   },
   hooks: {
     beforeChange: [fillRegionPoint],
@@ -354,17 +352,16 @@ export const Regions: CollectionConfig = {
                 },
               ],
             },
-            systemMetaField({
-              schemaTitle: 'RegionSystemMeta',
-              namespaces: { shape: regionShapeSchema },
-              admin: {
-                // The outline `scripts/import-region-shapes.ts` writes from the state's ISO code:
-                // tens of KB of coordinates for an admin to check, never a value to edit.
-                condition: (data, _siblingData, { user }) =>
-                  (data?.level === 'country' || data?.level === 'region') && isAdminManager(user),
-                description:
-                  'The outline the atlas map draws round this country or state, and frames the camera on.',
-              },
+            jsonField({
+              name: 'shape',
+              schemaTitle: 'RegionShape',
+              schema: regionShapeSchema,
+              // Computed from Natural Earth files kept in the repo (`./shapeOf.ts`), so nobody
+              // edits it and no row stores it.
+              virtual: true,
+              custom: virtualFieldInputs('level', 'slug', 'isoCode'),
+              hooks: { afterRead: [({ siblingData }) => shapeOf(siblingData)] },
+              admin: { disabled: true },
             }),
           ],
         },

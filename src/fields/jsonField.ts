@@ -91,10 +91,6 @@ export type JsonFieldOptions = Omit<JSONField, 'jsonSchema' | 'type'> & {
   schemaTitle: string
 }
 
-/** A shape as the JSON Schema Payload compiles, for `systemMetaField`'s namespaces. */
-export const jsonSchemaOf = (shape: JSONSchema4 | z.ZodType): JSONSchema4 =>
-  isZodType(shape) ? fromZod(shape) : shape
-
 /** Declare a JSON column — its shape, and everything that shape implies. */
 export function jsonField({ schema, schemaTitle, ...field }: JsonFieldOptions): JSONField {
   const slug = toKebabCase(schemaTitle)
@@ -102,7 +98,7 @@ export function jsonField({ schema, schemaTitle, ...field }: JsonFieldOptions): 
     throw new Error(`jsonField: a schemaTitle is required, got ${JSON.stringify(schemaTitle)}`)
 
   const uri = `${SCHEMA_URI_PREFIX}${slug}`
-  const body = jsonSchemaOf(schema)
+  const body = isZodType(schema) ? fromZod(schema) : schema
 
   return { ...field, type: 'json', jsonSchema: shared(uri, schemaTitle, body) }
 }

@@ -1,9 +1,9 @@
 import { z } from 'zod'
 
 /**
- * A region's outline: a bare GeoJSON Polygon or MultiPolygon, WGS84 `[lon, lat]`, kept in
- * `systemMeta.shape`. Its one writer is `scripts/import-region-shapes.ts`, which builds it, so
- * the schema types the column rather than vouching for an editor's input.
+ * A region's outline: a bare GeoJSON Polygon or MultiPolygon, WGS84 `[lon, lat]`. The virtual
+ * `shape` field reads it from the files `scripts/build-region-shapes.ts` writes, so the schema
+ * types the field rather than vouching for anyone's input.
  */
 const position = z
   .array(z.number())
@@ -22,4 +22,3 @@ export const regionShapeSchema = z
     z.object({ type: z.literal('Polygon'), coordinates: polygon }),
     z.object({ type: z.literal('MultiPolygon'), coordinates: z.array(polygon) }),
   ])
-  .meta({ title: 'RegionShape' })

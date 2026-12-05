@@ -9,7 +9,6 @@ import { Events } from '@/collections/Events/Events'
 import { Lectures } from '@/collections/Lectures/Lectures'
 import { Managers } from '@/collections/Managers/Managers'
 import { Meditations } from '@/collections/Meditations/Meditations'
-import { Regions } from '@/collections/Regions/Regions'
 import { Transcripts } from '@/collections/Transcripts/Transcripts'
 import { Videos } from '@/collections/Videos/Videos'
 import { WeMeditateAppStatus } from '@/globals/WeMeditateAppStatus/WeMeditateAppStatus'
@@ -202,36 +201,6 @@ describe('Managers.notificationPreferences', () => {
 
   it('accepts the seeded default', () => {
     expect(runFieldValidate(field, buildDefaultNotificationPreferences())).toBe(true)
-  })
-})
-
-describe('Regions.systemMeta', () => {
-  const field = jsonField(Regions.fields, 'systemMeta')
-  const square = [
-    [0, 0],
-    [1, 0],
-    [1, 1],
-    [0, 1],
-    [0, 0],
-  ]
-  const meta = (shape: unknown) => runSchema(field, { shape })
-
-  it('holds a bare Polygon or MultiPolygon as its shape, or nothing', () => {
-    expect(meta({ type: 'Polygon', coordinates: [square] })).toBe(true)
-    expect(meta({ type: 'MultiPolygon', coordinates: [[square]] })).toBe(true)
-    for (const empty of [undefined, null, {}]) expect(runSchema(field, empty)).toBe(true)
-  })
-
-  it('refuses any other geometry, a Feature, and a key no namespace declares', () => {
-    expect(meta({ type: 'Point', coordinates: [1, 2] })).not.toBe(true)
-    expect(
-      meta({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [square] } }),
-    ).not.toBe(true)
-    // The depth belongs to the type it declares, which is what keeps a reader's
-    // narrowing on `type` honest.
-    expect(meta({ type: 'MultiPolygon', coordinates: square })).not.toBe(true)
-    expect(meta({ type: 'Polygon', coordinates: [square], properties: {} })).not.toBe(true)
-    expect(runSchema(field, { outline: {} })).not.toBe(true)
   })
 })
 

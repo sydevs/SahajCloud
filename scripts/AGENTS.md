@@ -40,11 +40,10 @@ feature branch would migrate production (#1138). Only a local-only script, such 
   does on a save). ⚠ **A dry run until
   `--apply`.** Run against production only on the owner's go-ahead: `--apply` goes through the
   Local API, so each write runs the collection's hooks.
-- **`import-region-shapes.ts`** — fills `regions.systemMeta.shape` for every country, and every state
-  with an `isoCode`, from Natural Earth admin-0/admin-1 files (paths passed as flags; the join is in
-  `lib/regionShapeMatch.ts`). ⚠ **A dry run until `--write`**, which sets the column through
-  `payload.db`, below the hooks: a Local API save would make `nestedDocsPlugin` resave every
-  descendant.
+- **`build-region-shapes.ts`** — writes `src/collections/Regions/shapes/`, the outlines the Regions
+  `shape` field reads, from Natural Earth admin-0/admin-1 files (paths passed as flags). Touches no
+  database: commit its output. ⚠ A file read off disk at runtime ships only because
+  `next.config.ts` traces that folder; a new runtime file elsewhere needs its own entry there.
 - **`signin-link.ts`** — ⚠ **production's break-glass entry** when email delivery is down (#840).
   A script, not a route, so it grants nothing without `DATABASE_URL` and `PAYLOAD_SECRET`.
 - **`redeem-signin-link.ts`** — the way to authenticate a remote seed run (`seeds/AGENTS.md`). ⚠

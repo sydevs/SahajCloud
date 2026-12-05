@@ -1,8 +1,7 @@
 import type { JSONSchema4 } from 'json-schema'
 import type { JSONField } from 'payload'
-import type { z } from 'zod'
 
-import { jsonField, jsonSchemaOf } from './jsonField'
+import { jsonField } from './jsonField'
 
 /**
  * The namespaced home for system-managed, non-editable, **non-indexable** values
@@ -24,7 +23,7 @@ export function systemMetaField(options: {
   /** Names the generated interface in `payload-types.ts`, and derives the schema's URI. */
   schemaTitle: string
   /** One entry per namespace, e.g. `{ communityFeedback: { … } }`. */
-  namespaces: Record<string, JSONSchema4 | z.ZodType>
+  namespaces: Record<string, JSONSchema4>
   /** Extra admin config merged over the defaults (e.g. `condition`). */
   admin?: JSONField['admin']
 }): JSONField {
@@ -34,9 +33,7 @@ export function systemMetaField(options: {
     schema: {
       type: 'object',
       additionalProperties: false,
-      properties: Object.fromEntries(
-        Object.entries(options.namespaces).map(([name, shape]) => [name, jsonSchemaOf(shape)]),
-      ),
+      properties: options.namespaces,
     },
     access: { update: () => false },
     admin: {
