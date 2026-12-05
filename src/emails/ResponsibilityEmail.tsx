@@ -12,11 +12,12 @@ import {
   type CardDetail,
   classDetails,
   DetailCard,
-  type EmailAction,
   EmailLayout,
   NextSteps,
+  regionManagerAction,
   SectionHeading,
   styles,
+  viewOnMapAction,
 } from './EmailLayout'
 
 /** One class the reader was made the contact person for. */
@@ -222,9 +223,7 @@ function regionSection({
                   icon: 'log-in',
                   label: `Open ${region.title} in SahajCloud`,
                 },
-                ...(region.viewUrl
-                  ? [{ href: region.viewUrl, icon: 'map-pin' as const, label: 'View on the map' }]
-                  : []),
+                ...(region.viewUrl ? [viewOnMapAction(region.viewUrl)] : []),
               ]}
             />
           </DetailCard>
@@ -406,28 +405,21 @@ function ClassCard({
       <ActionList
         project={project}
         actions={[
-          ...(item.viewUrl
-            ? [{ href: item.viewUrl, icon: 'map-pin' as const, label: 'View on the map' }]
+          ...(item.viewUrl ? [viewOnMapAction(item.viewUrl)] : []),
+          ...(item.regionManager
+            ? [
+                regionManagerAction({
+                  manager: item.regionManager,
+                  note: 'if something isn’t right',
+                  subject: `About ${item.title}`,
+                }),
+              ]
             : []),
-          ...(item.regionManager ? [askAction(item.regionManager, item.title)] : []),
           { href: item.updateUrl, icon: 'square-pen', label: 'Update the details yourself' },
         ]}
       />
     </DetailCard>
   )
-}
-
-/** "Email Jean Dupont, manager for Lyon", addressed with the class named. */
-function askAction(
-  manager: { email: string; name: string; region: string },
-  about: string,
-): EmailAction {
-  return {
-    href: mailtoHref(manager.email, `About ${about}`),
-    icon: 'mail',
-    label: `Email ${manager.name}, manager for ${manager.region}`,
-    note: 'if something isn’t right',
-  }
 }
 
 function pageSection({ assigner, pages, project }: ResponsibilityEmailProps): null | Section {

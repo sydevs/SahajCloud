@@ -22,6 +22,7 @@ import type { BrandColors } from '@/lib/branding'
 import { contrastRatio } from '@/lib/branding/themeColors'
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import type { EmailStrings } from '@/lib/translations/emailStrings'
+import { mailtoHref } from '@/lib/utilities/mailto'
 import type { ProjectSlug } from '@/payload-types'
 import type { EmailBrand, EmailIcon } from '@/plugins/email'
 import { CARD_BACKGROUND, emailIconUrl, getEmailBrand } from '@/plugins/email'
@@ -135,6 +136,34 @@ export interface EmailAction {
   label: ReactNode
   /** Plain words after the link, e.g. "if something isn't right". */
   note?: ReactNode
+}
+
+/**
+ * "Email Jean Dupont, manager for Lyon" — the region manager above a class,
+ * written the same way in every template that offers them.
+ */
+export function regionManagerAction({
+  body,
+  manager,
+  note,
+  subject,
+}: {
+  body?: string
+  manager: { email: string; name: string; region: string }
+  note?: ReactNode
+  subject: string
+}): EmailAction {
+  return {
+    href: mailtoHref(manager.email, subject, body),
+    icon: 'mail',
+    label: `Email ${manager.name}, manager for ${manager.region}`,
+    ...(note !== undefined && { note }),
+  }
+}
+
+/** The class or region on the public map. */
+export function viewOnMapAction(href: string): EmailAction {
+  return { href, icon: 'map-pin', label: 'View on the map' }
 }
 
 /**

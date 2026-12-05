@@ -13,8 +13,10 @@ import {
   type EmailAction,
   EmailLayout,
   ProgressBar,
+  regionManagerAction,
   SectionHeading,
   styles,
+  viewOnMapAction,
 } from './EmailLayout'
 
 /** One already-passing check, as a ticked line. */
@@ -227,7 +229,6 @@ const COPY: {
   /** The contact person's own answer, and the region manager's email to them. */
   stillRunning: string
   update: string
-  view: string
   contactPerson: (name: string) => string
   footer: (audience: ReminderAudience, brandName: string) => ReactNode
   /** The listing-quality progress section (#611). */
@@ -255,7 +256,6 @@ const COPY: {
    * changes are theirs to name, not the region manager's to go and find.
    */
   askRegionManager: {
-    label: (regionManager: RegionManagerContact) => string
     note: string
     subject: (eventTitle: string) => string
     body: (eventTitle: string, regionManagerName: string) => string
@@ -274,7 +274,6 @@ const COPY: {
 
   stillRunning: 'Yes, it’s still running',
   update: 'Update the details yourself',
-  view: 'View on the map',
   contactPerson: (name) => `Email ${name}, the contact person`,
 
   footer: (audience, brandName) => (
@@ -310,7 +309,6 @@ const COPY: {
   },
 
   askRegionManager: {
-    label: ({ name, region }) => `Email ${name}, manager for ${region}`,
     note: 'if you need help',
     subject: (eventTitle) => `Help with my Sahaja Yoga class: ${eventTitle}`,
     body: (eventTitle, regionManagerName) =>
@@ -496,16 +494,12 @@ export function EventVerificationEmail({
   const contactEmail = eventManager?.contacts.find((entry) => entry.label === 'Email')?.value
   const ask: EmailAction | null =
     audience === 'manager' && regionManager
-      ? {
-          href: mailtoHref(
-            regionManager.email,
-            COPY.askRegionManager.subject(eventTitle),
-            COPY.askRegionManager.body(eventTitle, regionManager.name),
-          ),
-          icon: 'mail',
-          label: COPY.askRegionManager.label(regionManager),
+      ? regionManagerAction({
+          body: COPY.askRegionManager.body(eventTitle, regionManager.name),
+          manager: regionManager,
           note: COPY.askRegionManager.note,
-        }
+          subject: COPY.askRegionManager.subject(eventTitle),
+        })
       : audience === 'region' && contactEmail
         ? {
             href: mailtoHref(
@@ -525,7 +519,7 @@ export function EventVerificationEmail({
       : []),
     ...(ask ? [ask] : []),
     { href: updateUrl, icon: 'square-pen', label: COPY.update },
-    ...(eventUrl ? [{ href: eventUrl, icon: 'map-pin' as const, label: COPY.view }] : []),
+    ...(eventUrl ? [viewOnMapAction(eventUrl)] : []),
   ]
   const actionList = <ActionList actions={actions} project={project} />
   const tick = brand.linkColor
