@@ -12,12 +12,11 @@
 import type { MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
-import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { RETIRED, up } from '@/migrations/20261127_210000_atlas_drop_retired_share_keys'
 
-import { addRetiredGroupColumns, retiredGroupValue } from '../utils/retiredTranslationGroups'
+import { retiredGroupValue, seedRetiredGroups } from '../utils/retiredTranslationGroups'
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
@@ -29,28 +28,6 @@ describe('atlas translations: the retired Share view keys', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
 
-  /**
-   * The retired keys, raw, underneath the validator.
-   *
-   * ⚠ Per case, not once: a save rewrites the locales row, and a column no
-   * field declares any more is not carried over — so seeding in `beforeAll`
-   * would leave the sweep running against an empty group.
-   */
-  const seedRetiredKeys = () =>
-    withSchema(payload, async (tx) => {
-      for (const [group, keys] of Object.entries(RETIRED)) {
-        const patch = JSON.stringify(Object.fromEntries(keys.map((key) => [key, 'Old copy'])))
-        const col = sql.identifier(group)
-        const versionCol = sql.identifier(`version_${group}`)
-        await tx.execute(sql`
-          UPDATE "sy_atlas_translations_locales"
-            SET ${col} = coalesce(${col}, '{}'::jsonb) || ${patch}::jsonb`)
-        await tx.execute(sql`
-          UPDATE "_sy_atlas_translations_v_locales"
-            SET ${versionCol} = coalesce(${versionCol}, '{}'::jsonb) || ${patch}::jsonb`)
-      }
-    })
-
   beforeAll(async () => {
     const testEnv = await createTestEnvironment()
     payload = testEnv.payload
@@ -58,11 +35,10 @@ describe('atlas translations: the retired Share view keys', () => {
 
     // Through the API first, so the row and its version row exist at all.
     await payload.updateGlobal({ slug: SLUG, data: { event: { display: { class_full: FULL } } } })
-    await addRetiredGroupColumns(payload, TABLE, Object.keys(RETIRED))
   })
 
   beforeEach(async () => {
-    await seedRetiredKeys()
+    await seedRetiredGroups(payload, TABLE, RETIRED)
   })
 
   afterAll(async () => {
