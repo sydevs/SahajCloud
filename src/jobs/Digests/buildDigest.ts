@@ -78,20 +78,23 @@ const sentToday = (watermark: null | string | undefined, runStart: Date): boolea
 /** The month a statistics section is named for, e.g. "November". */
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' })
 
-/** What each role is called in a digest's heading and subject. */
-const ROLE_LABELS: Record<ManagerRole, string> = {
-  program: 'Your events',
-  region: 'Your regions',
-  service: 'Your websites',
-  admin: 'Sahaj Atlas',
-}
-
-/** Why each role's email reaches its reader, finishing "You’re getting this because…". */
-const ROLE_REASONS: Record<ManagerRole, string> = {
-  program: 'you’re the contact person for classes on Sahaj Atlas',
-  region: 'you’re a region manager on Sahaj Atlas',
-  service: 'you look after the Sahaj Atlas class map on a website',
-  admin: 'you’re a Sahaj Atlas administrator',
+/**
+ * What each role is called in a digest's heading and subject, and why its email
+ * reaches its reader — the `reason` finishing "You’re getting this because…".
+ *
+ * One entry per role, so a new role cannot be half-added.
+ */
+const ROLES: Record<ManagerRole, { heading: string; reason: string }> = {
+  program: {
+    heading: 'Your events',
+    reason: 'you’re the contact person for classes on Sahaj Atlas',
+  },
+  region: { heading: 'Your regions', reason: 'you’re a region manager on Sahaj Atlas' },
+  service: {
+    heading: 'Your websites',
+    reason: 'you look after the Sahaj Atlas class map on a website',
+  },
+  admin: { heading: 'Sahaj Atlas', reason: 'you’re a Sahaj Atlas administrator' },
 }
 
 /** One role's email, plus what the run needs to record afterwards. */
@@ -314,8 +317,8 @@ export async function buildDigest(args: {
       closingNotes,
       dashboardUrl: adminUrl('/'),
       date: formatLongDate(runStart.toISOString()),
-      heading: ROLE_LABELS[role],
-      reason: ROLE_REASONS[role],
+      heading: ROLES[role].heading,
+      reason: ROLES[role].reason,
       notificationsUrl: adminUrl('/account'),
       openItems,
       recipientName: manager.name || null,

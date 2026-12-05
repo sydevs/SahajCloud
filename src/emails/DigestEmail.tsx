@@ -253,7 +253,7 @@ function RegistrationCards({
  * ⚠ **One email per role, and the role is the subject line.** A manager who
  * runs a class, looks after a region and administers the map does three
  * different jobs, and a single email mixing them would make every section
- * somebody else's problem. `ROLE_LABELS` in `buildDigest` names the role; this
+ * somebody else's problem. `ROLES` in `buildDigest` names the role; this
  * template takes the words rather than the role.
  *
  * ⚠ **It is email only, and English only.** Every string is an admin-facing
