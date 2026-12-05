@@ -10,7 +10,6 @@ import { getEmailBrand } from '@/plugins/email'
 import {
   AnswerPairs,
   BrandButton,
-  brandLinkColor,
   EmailLayout,
   NBSP,
   SectionHeading,
@@ -271,7 +270,7 @@ export function DigestEmail({
   summary,
 }: DigestEmailProps) {
   const brand = getEmailBrand(project)
-  const accent = brandLinkColor(brand.colors)
+  const accent = brand.linkColor
 
   return (
     <EmailLayout

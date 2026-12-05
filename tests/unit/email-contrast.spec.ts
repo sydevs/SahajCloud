@@ -22,13 +22,14 @@ import { createElement, type ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { BounceNoticeEmail } from '@/emails/BounceNoticeEmail'
-import { brandLinkColor, CARD_BACKGROUND, contrastRatio } from '@/emails/EmailLayout'
 import { EventRegistrationEmail } from '@/emails/EventRegistrationEmail'
 import { EventVerificationEmail } from '@/emails/EventVerificationEmail'
 import { ResponsibilityEmail } from '@/emails/ResponsibilityEmail'
 import { SignInLinkEmail } from '@/emails/SignInLinkEmail'
+import { contrastRatio } from '@/lib/branding/themeColors'
 import type { ProjectSlug } from '@/payload-types'
-import { getEmailBrand, renderEmail } from '@/plugins/email'
+import { getClientEmailBrand, getEmailBrand, renderEmail } from '@/plugins/email'
+import { brandLinkColor, CARD_BACKGROUND } from '@/plugins/email/brand'
 
 /** A rendered email as a browser window would hold it. */
 const windowFor = (html: string): Window & typeof globalThis => new JSDOM(html).window
@@ -286,5 +287,11 @@ describe('brandLinkColor', () => {
     const atlas = getEmailBrand('sahaj-atlas').colors
 
     expect(brandLinkColor(atlas)).toBe(atlas.dark)
+  })
+
+  it('draws a service’s links in its own colour, not the Atlas fallback', () => {
+    const brand = getClientEmailBrand({ color1: '#7a1fa2', color2: null, logo: null, title: 'Lyon' })
+
+    expect(brand.linkColor).toBe('#7a1fa2')
   })
 })

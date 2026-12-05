@@ -152,7 +152,7 @@ describe('Color Utility Functions', () => {
     })
 
     it('throws error for invalid hex format', () => {
-      expect(() => tint('abc', 0.5)).toThrow('Invalid hex color format')
+      expect(() => tint('abcd', 0.5)).toThrow('Invalid hex color format')
     })
   })
 

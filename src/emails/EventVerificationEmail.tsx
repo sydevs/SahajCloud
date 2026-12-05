@@ -8,7 +8,6 @@ import { getEmailBrand } from '@/plugins/email'
 
 import {
   ActionList,
-  brandLinkColor,
   classDetails,
   DetailCard,
   type EmailAction,
@@ -532,7 +531,7 @@ export function EventVerificationEmail({
     ...(eventUrl ? [{ href: eventUrl, icon: 'map-pin' as const, label: COPY.view }] : []),
   ]
   const actionList = <ActionList actions={actions} brand={brand} project={project} />
-  const tick = brandLinkColor(brand.colors)
+  const tick = brand.linkColor
 
   return (
     <EmailLayout

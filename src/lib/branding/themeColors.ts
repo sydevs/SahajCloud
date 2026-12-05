@@ -60,12 +60,12 @@ export const PROJECT_BRAND_COLORS: Record<ProjectSlug, BrandColors> = {
  * @throws Error if hex color format is invalid
  */
 export function hexToRgb(hex: string): [number, number, number] {
-  // Remove # prefix if present
-  const cleanHex = hex.replace('#', '')
+  const short = hex.replace('#', '')
+  // `colorField` accepts `#RGB`, so a service really can store `#ff0`.
+  const cleanHex = short.length === 3 ? [...short].map((digit) => digit + digit).join('') : short
 
-  // Validate hex format (must be exactly 6 hex characters)
   if (!/^[0-9A-Fa-f]{6}$/.test(cleanHex)) {
-    throw new Error(`Invalid hex color format: "${hex}". Expected format: #RRGGBB or RRGGBB`)
+    throw new Error(`Invalid hex color format: "${hex}". Expected #RGB or #RRGGBB`)
   }
 
   return [

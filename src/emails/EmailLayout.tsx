@@ -19,12 +19,12 @@ import {
 } from 'react-email'
 
 import type { BrandColors } from '@/lib/branding'
-import { darken } from '@/lib/branding'
+import { contrastRatio } from '@/lib/branding/themeColors'
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import type { EmailStrings } from '@/lib/translations/emailStrings'
 import type { ProjectSlug } from '@/payload-types'
 import type { EmailBrand, EmailIcon } from '@/plugins/email'
-import { emailIconUrl } from '@/plugins/email'
+import { CARD_BACKGROUND, emailIconUrl } from '@/plugins/email'
 
 /**
  * Non-breaking space, spelled out rather than typed literally: it is the only
@@ -80,52 +80,6 @@ function readableTextOn(painted: string, ...rest: string[]): '#000000' | '#fffff
   const decisive = legible('#000000') && legible('#ffffff') ? [painted] : stops
 
   return over('#000000', decisive) >= over('#ffffff', decisive) ? '#000000' : '#ffffff'
-}
-
-/**
- * The brand shade a link, a secondary button's label and an action icon are
- * drawn in: the brand's `dark`, darkened only as far as it must go to read at
- * WCAG AA (4.5:1) on the card, the darker of the two surfaces text sits on.
- *
- * ⚠ **A brand's own `dark` is not readable as text on every brand.** We Meditate's
- * coral measured 3.4:1 and the app's teal 3.7:1, so every link in their emails
- * failed. The surfaces keep the brand's colours; only text drawn in them moves.
- */
-export function brandLinkColor(colors: BrandColors): string {
-  let color = colors.dark
-  for (let step = 0; step < 50 && contrastRatio(color, CARD_BACKGROUND) < 4.5; step += 1) {
-    color = darken(color, 2)
-  }
-  return color
-}
-
-/** The card every email's content sits on; a white frame inside it is lighter still. */
-export const CARD_BACKGROUND = '#f9f9f9'
-
-/** WCAG 2.x contrast ratio between two `#RRGGBB` colours. */
-export function contrastRatio(a: string, b: string): number {
-  const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x)
-
-  return (light + 0.05) / (dark + 0.05)
-}
-
-/**
- * WCAG relative luminance — sRGB channels linearised, then weighted.
- *
- * ⚠ **`#RGB` is expanded first.** `colorField`'s validator accepts the short form,
- * so a service really can store `#ff0`; read six digits off it and every channel
- * is `NaN`, which reads as "white is fine" — the exact defect this is here for.
- */
-function relativeLuminance(hex: string): number {
-  const clean = hex.replace('#', '')
-  const digits = clean.length === 3 ? [...clean].map((digit) => digit + digit).join('') : clean
-  const channel = (offset: number) => {
-    const value = parseInt(digits.substring(offset, offset + 2), 16) / 255
-
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-  }
-
-  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
 }
 
 /**
@@ -217,7 +171,7 @@ export function ActionList({
             />
           </Column>
           <Column style={actionLabelCell}>
-            <Link href={action.href} style={{ ...actionLink, color: brandLinkColor(brand.colors) }}>
+            <Link href={action.href} style={{ ...actionLink, color: brand.linkColor }}>
               {action.label}
             </Link>
             {action.note ? <span style={actionNote}> {action.note}</span> : null}
@@ -318,7 +272,7 @@ export function classDetails({
 }): CardDetail[] {
   const where =
     location && /^https?:\/\//.test(location) ? (
-      <Link href={location} style={{ ...styles.link, color: brandLinkColor(brand.colors) }}>
+      <Link href={location} style={{ ...styles.link, color: brand.linkColor }}>
         {location}
       </Link>
     ) : (
@@ -374,7 +328,7 @@ export function EventItinerary({
   when?: ReactNode
 }) {
   const { location } = details
-  const accent = brandLinkColor(brand.colors)
+  const accent = brand.linkColor
   return (
     <>
       <Section style={detailBlock}>
@@ -454,9 +408,9 @@ type BrandButtonVariant = 'primary' | 'secondary'
 function brandButtonVariantStyle(brand: EmailBrand, variant: BrandButtonVariant): CSSProperties {
   return variant === 'secondary'
     ? {
-        color: brandLinkColor(brand.colors),
+        color: brand.linkColor,
         backgroundColor: '#ffffff',
-        border: `1px solid ${brandLinkColor(brand.colors)}`,
+        border: `1px solid ${brand.linkColor}`,
       }
     : {
         color: brandTextColor(brand.colors),

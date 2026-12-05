@@ -3,7 +3,7 @@ import { Link, Text } from 'react-email'
 import type { ProjectSlug } from '@/payload-types'
 import { getEmailBrand } from '@/plugins/email'
 
-import { ActionList, brandLinkColor, type EmailAction, EmailLayout, styles } from './EmailLayout'
+import { ActionList, type EmailAction, EmailLayout, styles } from './EmailLayout'
 
 /** Something the undelivered email named, which the reader can open. */
 export interface BouncedItem {
@@ -98,7 +98,7 @@ export function BounceNoticeEmail({
       </Text>
       <Text style={styles.hint}>
         Replies go to{' '}
-        <Link href={`mailto:${supportEmail}`} style={{ color: brandLinkColor(brand.colors) }}>
+        <Link href={`mailto:${supportEmail}`} style={{ color: brand.linkColor }}>
           {supportEmail}
         </Link>
         .

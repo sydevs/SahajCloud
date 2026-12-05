@@ -4,7 +4,6 @@ import type { EmailBrand } from '@/plugins/email'
 
 import {
   AnswerList,
-  brandLinkColor,
   DetailRow,
   EmailLayout,
   SectionHeading,
@@ -129,7 +128,7 @@ export function UserMessageEmail({
             A message came in from{' '}
             <Link
               href={`mailto:${senderEmail}`}
-              style={{ ...styles.link, color: brandLinkColor(brand.colors) }}
+              style={{ ...styles.link, color: brand.linkColor }}
             >
               {senderEmail}
             </Link>

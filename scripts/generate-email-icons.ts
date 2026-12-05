@@ -17,7 +17,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import sharp from 'sharp'
 
-import { brandLinkColor } from '@/emails/EmailLayout'
+import { brandLinkColor } from '@/plugins/email/brand'
 import { getBrandColors } from '@/lib/branding'
 import { getProjectSlugs } from '@/plugins/access'
 import { EMAIL_ICON_PATH, EMAIL_ICONS, emailIconFile } from '@/plugins/email/icons'
