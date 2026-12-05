@@ -9,6 +9,7 @@ import {
   type ResponsibilityEmailProps,
   responsibilitySubject,
 } from '@/emails/ResponsibilityEmail'
+import { CONTACT_EMAIL } from '@/lib/contact'
 import { weMeditatePreviewUrl } from '@/lib/env'
 import { adminDocPath, adminUrl } from '@/lib/utilities/adminUrl'
 import { stripNewlines } from '@/lib/utilities/emailSafeText'
@@ -206,7 +207,10 @@ async function emailProps({
           domain: site?.domain ?? null,
           installed: site?.installed ?? false,
           guideUrl: await links.page(item.title, adminDocPath('clients', item.id, 'install')),
-          siteUrl: await links.follow(site?.domain ? `https://${site.domain}` : null),
+          mapPage: site?.mapPage?.replace(/^https:\/\//, '') ?? null,
+          viewUrl: await links.follow(
+            site?.mapPage ?? (site?.domain ? `https://${site.domain}` : null),
+          ),
         }
       }),
     ),
@@ -220,6 +224,7 @@ async function emailProps({
     roles,
     openUrl: roles.length > 0 ? await links.page('SahajCloud', landingFor(summary.grants)) : null,
     settingsUrl,
+    supportEmail: CONTACT_EMAIL,
   }
 }
 
@@ -232,7 +237,6 @@ async function classesProps(
   return {
     created: described.every(({ event }) => event?.created),
     site: sites.size === 1 ? [...sites][0]! : null,
-    updateAllUrl: await links.page('your classes', adminPath('/collections/events')),
     items: await Promise.all(
       described.map(async ({ event, item }) => ({
         title: item.title,

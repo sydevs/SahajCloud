@@ -1,12 +1,21 @@
 import type { CSSProperties, ReactNode } from 'react'
 
 import { Fragment } from 'react'
-import { Link, Section, Text } from 'react-email'
+import { Link, Text } from 'react-email'
 
 import type { ProjectSlug } from '@/payload-types'
 import { getEmailBrand } from '@/plugins/email'
 
-import { ActionList, type EmailAction, EmailLayout, SectionHeading, styles } from './EmailLayout'
+import {
+  ActionList,
+  type CardDetail,
+  classDetails,
+  DetailCard,
+  type EmailAction,
+  EmailLayout,
+  SectionHeading,
+  styles,
+} from './EmailLayout'
 
 /** One class the reader was made the contact person for. */
 export interface ClassEntry {
@@ -21,8 +30,8 @@ export interface ClassEntry {
   /** The pass-through to its public page, or `null` while it is not on the map. */
   viewUrl: null | string
   updateUrl: string
-  /** Who to email about a mistake. */
-  regionManager: null | { email: string; name: string }
+  /** Who to email about a mistake, and the region they look after. */
+  regionManager: null | { email: string; name: string; region: string }
 }
 
 export interface RegionEntry {
@@ -40,7 +49,10 @@ export interface WebsiteEntry {
   domain: null | string
   installed: boolean
   guideUrl: string
-  siteUrl: null | string
+  /** The page the map is meant to be on, as the reader would type it, or `null` before one is chosen. */
+  mapPage: null | string
+  /** The pass-through to that page — or, with no page chosen, to the site itself. */
+  viewUrl: null | string
 }
 
 export interface PageEntry {
@@ -61,8 +73,6 @@ export interface ResponsibilityEmailProps {
     created: boolean
     /** The one site every class is on, or `null` when they differ or it is unknown. */
     site: null | string
-    /** The reader's classes in SahajCloud, for a list too long to give each its own links. */
-    updateAllUrl: string
   }
   regions: RegionEntry[]
   websites: WebsiteEntry[]
@@ -72,13 +82,9 @@ export interface ResponsibilityEmailProps {
   /** Where "Open SahajCloud" lands, when the email names access. */
   openUrl: null | string
   settingsUrl: string
+  /** Who a region manager writes to for help. */
+  supportEmail: string
 }
-
-/**
- * Above this many classes, each gets one line and the email one "Update your
- * classes" link: an import of thirty classes would otherwise be thirty cards.
- */
-export const FULL_CLASS_DETAILS_LIMIT = 3
 
 /**
  * What a manager was just given, in words for someone who may open the Atlas
@@ -168,15 +174,19 @@ function buildSections(props: ResponsibilityEmailProps): Section[] {
   ].filter((section): section is Section => section !== null)
 }
 
-function regionSection({ assigner, project, regions }: ResponsibilityEmailProps): null | Section {
+function regionSection({
+  assigner,
+  project,
+  regions,
+  supportEmail,
+}: ResponsibilityEmailProps): null | Section {
   if (regions.length === 0) return null
   const brand = getEmailBrand(project)
   const names = joinList(regions.map((region) => region.title))
   const single = regions.length === 1 ? regions[0]! : null
-  const site = single?.site ? ` on ${single.site}` : ''
   const opening = assigner
-    ? `${assigner} has made you the region manager for ${names}${site}.`
-    : `You're now the region manager for ${names}${site}.`
+    ? `${assigner} has made you the region manager for ${names}.`
+    : `You're now the region manager for ${names}.`
   const where = single ? single.title : 'your regions'
 
   return {
@@ -188,10 +198,7 @@ function regionSection({ assigner, project, regions }: ResponsibilityEmailProps)
       : `You're now the region manager for ${subjectNames(regions, 'regions')}`,
     body: (
       <>
-        <Text style={styles.paragraph}>
-          {opening}
-          {single && single.classCount !== null ? ` ${classCountLine(single)}` : null}
-        </Text>
+        <Text style={styles.paragraph}>{opening}</Text>
         <Text style={tight}>As region manager you:</Text>
         <ul style={bullets}>
           <li>add new classes in {where} and choose each one&apos;s contact person</li>
@@ -199,15 +206,7 @@ function regionSection({ assigner, project, regions }: ResponsibilityEmailProps)
           <li>review changes visitors suggest for classes in {where}</li>
         </ul>
         {regions.map((region) => (
-          <Fragment key={region.openUrl}>
-            {single ? null : (
-              <Text style={itemTitle}>
-                {region.title}
-                {region.classCount !== null ? (
-                  <span style={muted}> · {classCount(region.classCount)}</span>
-                ) : null}
-              </Text>
-            )}
+          <DetailCard key={region.openUrl} title={region.title} details={regionDetails(region)}>
             <ActionList
               brand={brand}
               project={project}
@@ -222,14 +221,40 @@ function regionSection({ assigner, project, regions }: ResponsibilityEmailProps)
                   : []),
               ]}
             />
-          </Fragment>
+          </DetailCard>
         ))}
+        <ActionList
+          brand={brand}
+          project={project}
+          actions={[
+            {
+              href: `mailto:${supportEmail}?subject=${encodeURIComponent(`Region manager for ${names}`)}`,
+              icon: 'mail',
+              label: `Email ${supportEmail}`,
+              note: 'if you need help',
+            },
+          ]}
+        />
         <NextStep>
           About once a month you&apos;ll get a short summary of anything waiting for you.
         </NextStep>
       </>
     ),
   }
+}
+
+function regionDetails(region: RegionEntry): CardDetail[] {
+  return [
+    ...(region.classCount !== null
+      ? [
+          {
+            label: 'Classes on the map',
+            value: region.classCount === 0 ? 'None yet' : `${region.classCount} today`,
+          },
+        ]
+      : []),
+    ...(region.site ? [{ label: 'Shown on', value: region.site }] : []),
+  ]
 }
 
 function websiteSection({ assigner, project, websites }: ResponsibilityEmailProps): null | Section {
@@ -258,24 +283,40 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
       <>
         <Text style={styles.paragraph}>{opening}</Text>
         {websites.map((site) => (
-          <Fragment key={site.guideUrl}>
-            {websites.length > 1 ? <Text style={itemTitle}>{named(site)}</Text> : null}
-            <Text style={site.installed ? found : notFound}>
-              {site.installed
-                ? '✓ Map found on your site.'
-                : 'We can’t find the map on your site yet. The install guide shows how to add it.'}
-            </Text>
+          <DetailCard
+            key={site.guideUrl}
+            title={named(site)}
+            details={[
+              { label: 'Map page', value: site.mapPage ?? 'Not chosen yet' },
+              {
+                label: 'Map',
+                value: site.installed ? (
+                  <span style={found}>✓ Found on your site</span>
+                ) : (
+                  <span style={notFound}>
+                    We can’t find it on your site yet. The install guide shows how to add it.
+                  </span>
+                ),
+              },
+            ]}
+          >
             <ActionList
               brand={brand}
               project={project}
               actions={[
                 { href: site.guideUrl, icon: 'wrench', label: 'Open the install guide' },
-                ...(site.siteUrl
-                  ? [{ href: site.siteUrl, icon: 'globe' as const, label: 'View your site' }]
+                ...(site.viewUrl
+                  ? [
+                      {
+                        href: site.viewUrl,
+                        icon: 'globe' as const,
+                        label: site.mapPage ? 'View map on your site' : 'View your site',
+                      },
+                    ]
                   : []),
               ]}
             />
-          </Fragment>
+          </DetailCard>
         ))}
         <NextStep>
           If the map stops loading, we&apos;ll say so in a short summary email, about once a month.
@@ -288,7 +329,7 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
 function classSection({ assigner, classes, project }: ResponsibilityEmailProps): null | Section {
   if (!classes || classes.items.length === 0) return null
   const brand = getEmailBrand(project)
-  const { created, items, site, updateAllUrl } = classes
+  const { created, items, site } = classes
   const count = items.length
   const one = count === 1
   const what = one ? 'a Sahaja Yoga class' : `${count} Sahaja Yoga classes`
@@ -300,10 +341,6 @@ function classSection({ assigner, classes, project }: ResponsibilityEmailProps):
       ? `${assigner} has added ${what}${to} and listed you as ${whose} contact person.`
       : `${assigner} has listed you as the contact person for ${one ? 'this Sahaja Yoga class' : what}${on}.`
     : `You're now the contact person for ${one ? 'this Sahaja Yoga class' : what}${on}.`
-  const full = count <= FULL_CLASS_DETAILS_LIMIT
-  // One "Email …" line for the whole list, when every class shares the person.
-  const askers = new Set(items.map((item) => item.regionManager?.email ?? ''))
-  const shared = askers.size === 1 ? (items[0]!.regionManager ?? null) : null
 
   return {
     key: 'classes',
@@ -314,52 +351,20 @@ function classSection({ assigner, classes, project }: ResponsibilityEmailProps):
       : `You're now the contact person for ${what}`,
     body: (
       <>
-        <Text style={styles.paragraph}>
-          {opening} {full ? 'Here are the details:' : 'Here they are:'}
-        </Text>
-        {full ? (
-          items.map((item) => (
-            <ClassCard key={item.updateUrl} brand={brand} item={item} project={project} />
-          ))
-        ) : (
-          <>
-            <Section style={card}>
-              {items.map((item) => (
-                <Text key={item.updateUrl} style={listLine}>
-                  <strong>{item.title}</strong>
-                  {item.schedule ? <span style={muted}> · {item.schedule}</span> : null}
-                  {item.viewUrl ? (
-                    <>
-                      {' · '}
-                      <Link href={item.viewUrl} style={{ color: brand.colors.dark }}>
-                        View on the map
-                      </Link>
-                    </>
-                  ) : (
-                    <span style={muted}> · not on the map yet</span>
-                  )}
-                </Text>
-              ))}
-            </Section>
-            <ActionList
-              brand={brand}
-              project={project}
-              actions={[
-                { href: updateAllUrl, icon: 'square-pen', label: 'Update your classes' },
-                ...(shared ? [askAction(shared, 'your classes')] : []),
-              ]}
-            />
-          </>
-        )}
+        <Text style={styles.paragraph}>{opening} Here are the details:</Text>
+        {items.map((item) => (
+          <ClassCard key={item.updateUrl} brand={brand} item={item} project={project} />
+        ))}
         <NextStep>
           About once a month we&apos;ll email you to check{' '}
-          {one ? 'the class is' : 'your classes are'} still running. One click is enough.
+          {one ? 'the class is' : 'your classes are'} still running. One click is enough to confirm.
         </NextStep>
       </>
     ),
   }
 }
 
+/** The same card the monthly check shows for a class; only the actions differ. */
 function ClassCard({
   brand,
   item,
@@ -369,32 +374,22 @@ function ClassCard({
   item: ClassEntry
   project: ProjectSlug
 }) {
-  const lines: [string, string][] = [
-    ['When', item.schedule],
-    [item.online ? 'Online' : 'Where', item.location],
-  ]
   return (
-    <Section style={card}>
-      <Text style={itemTitle}>{item.title}</Text>
-      {item.flagged ? (
-        <Text style={warning}>
-          Visitors reported they couldn&apos;t find this class, so it was taken off the map. Please
-          check the details first.
-        </Text>
-      ) : null}
-      {item.viewUrl ? null : <Text style={warning}>It isn&apos;t on the map yet.</Text>}
-      <ul style={bullets}>
-        {lines
-          .filter(([, value]) => value)
-          .map(([label, value]) => (
-            <li key={label}>
-              {label}: {value}
-            </li>
-          ))}
-        <li>
-          {item.seekers ? `Seekers can reach: ${item.seekers}` : 'Seekers see no phone or email'}
-        </li>
-      </ul>
+    <DetailCard
+      title={item.title}
+      notice={
+        <>
+          {item.flagged ? (
+            <Text style={warning}>
+              Visitors reported they couldn&apos;t find this class, so it was taken off the map.
+              Please check the details first.
+            </Text>
+          ) : null}
+          {item.viewUrl ? null : <Text style={warning}>It isn&apos;t on the map yet.</Text>}
+        </>
+      }
+      details={classDetails({ brand, ...item })}
+    >
       <ActionList
         brand={brand}
         project={project}
@@ -402,21 +397,24 @@ function ClassCard({
           ...(item.viewUrl
             ? [{ href: item.viewUrl, icon: 'map-pin' as const, label: 'View on the map' }]
             : []),
-          { href: item.updateUrl, icon: 'square-pen', label: 'Update the details' },
           ...(item.regionManager ? [askAction(item.regionManager, item.title)] : []),
+          { href: item.updateUrl, icon: 'square-pen', label: 'Update the details yourself' },
         ]}
       />
-    </Section>
+    </DetailCard>
   )
 }
 
-/** "Email Jean Dupont, your region manager", addressed with the class named. */
-function askAction(manager: { email: string; name: string }, about: string): EmailAction {
+/** "Email Jean Dupont, manager for Lyon", addressed with the class named. */
+function askAction(
+  manager: { email: string; name: string; region: string },
+  about: string,
+): EmailAction {
   const subject = encodeURIComponent(`About ${about}`)
   return {
     href: `mailto:${manager.email}?subject=${subject}`,
     icon: 'mail',
-    label: `Email ${manager.name}, your region manager`,
+    label: `Email ${manager.name}, manager for ${manager.region}`,
     note: 'if something isn’t right',
   }
 }
@@ -515,16 +513,6 @@ function NextStep({ children }: { children: ReactNode }) {
   )
 }
 
-const classCount = (count: number) =>
-  count === 1 ? '1 class on the map' : `${count} classes on the map`
-
-function classCountLine({ classCount: count, title }: RegionEntry): string {
-  if (count === 0) return `There are no Sahaja Yoga classes on the map in ${title} yet.`
-  return count === 1
-    ? `There is 1 Sahaja Yoga class on the map in ${title} today.`
-    : `There are ${count} Sahaja Yoga classes on the map in ${title} today.`
-}
-
 /** "Lyon", "Lyon and Grenoble", then "3 regions" — a subject line stays short. */
 function subjectNames(items: { title: string }[], plural: string): string {
   return items.length <= 2 ? joinList(items.map((item) => item.title)) : `${items.length} ${plural}`
@@ -539,15 +527,7 @@ function joinList(parts: string[]): string {
 
 const tight: CSSProperties = { ...styles.paragraph, margin: '0 0 4px' }
 const bullets: CSSProperties = { margin: '0 0 16px', paddingLeft: '22px', fontSize: '15px' }
-const muted: CSSProperties = { color: '#6b7280', fontWeight: 400 }
 const itemTitle: CSSProperties = { fontSize: '16px', fontWeight: 700, margin: '0 0 6px' }
-const listLine: CSSProperties = { fontSize: '15px', margin: '0 0 8px' }
-const card: CSSProperties = {
-  backgroundColor: '#ffffff',
-  borderRadius: '6px',
-  padding: '14px 16px 2px',
-  margin: '0 0 16px',
-}
-const warning: CSSProperties = { fontSize: '14px', color: '#b45309', margin: '0 0 8px' }
-const found: CSSProperties = { fontSize: '15px', color: '#15803d', margin: '0 0 8px' }
-const notFound: CSSProperties = { fontSize: '15px', color: '#b45309', margin: '0 0 8px' }
+const warning: CSSProperties = { fontSize: '14px', color: '#b45309', margin: '0 0 12px' }
+const found: CSSProperties = { color: '#15803d' }
+const notFound: CSSProperties = { color: '#b45309' }

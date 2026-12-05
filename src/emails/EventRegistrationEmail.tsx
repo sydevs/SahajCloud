@@ -8,6 +8,7 @@ import { getEmailBrand } from '@/plugins/email'
 import {
   AnswerList,
   ActionList,
+  brandLinkColor,
   DetailRow,
   EmailLayout,
   SectionHeading,
@@ -136,7 +137,7 @@ export function EventRegistrationEmail({
         <DetailRow label="Email">
           <Link
             href={`mailto:${registrantEmail}`}
-            style={{ ...styles.link, color: brand.colors.primary }}
+            style={{ ...styles.link, color: brandLinkColor(brand.colors) }}
           >
             {registrantEmail}
           </Link>

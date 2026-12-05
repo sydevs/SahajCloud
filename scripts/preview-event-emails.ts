@@ -109,7 +109,7 @@ async function persistSampleEvent(): Promise<SampleData> {
 
   let imageId: number | undefined
   try {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="#4a8cd4"/><text x="50%" y="50%" fill="#fff" font-family="sans-serif" font-size="32" text-anchor="middle" dominant-baseline="middle">Saturday Meditation</text></svg>`
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="#2b6db5"/><text x="50%" y="50%" fill="#fff" font-family="sans-serif" font-size="32" text-anchor="middle" dominant-baseline="middle">Saturday Meditation</text></svg>`
     const image = await payload.create({
       collection: 'images',
       data: { alt: 'Saturday Morning Meditation banner' },
@@ -366,7 +366,11 @@ async function main() {
       { label: 'WhatsApp', value: '+91 98765 43210' },
     ],
   }
-  const regionManager = { name: 'Rohan Patil', email: 'rohan.patil@example.com' }
+  const regionManager = {
+    name: 'Rohan Patil',
+    email: 'rohan.patil@example.com',
+    region: 'Maharashtra',
+  }
 
   // The event manager gets all four levels. Region managers get looped
   // in from escalated onward, with a different framing and the

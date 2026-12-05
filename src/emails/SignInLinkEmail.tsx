@@ -3,7 +3,7 @@ import { Link, Text } from 'react-email'
 import type { ProjectSlug } from '@/payload-types'
 import { getEmailBrand } from '@/plugins/email'
 
-import { BrandButton, EmailLayout, styles } from './EmailLayout'
+import { BrandButton, brandLinkColor, EmailLayout, styles } from './EmailLayout'
 
 interface SignInLinkEmailProps {
   /** Recipient display name (falls back to email upstream). */
@@ -57,7 +57,7 @@ export function SignInLinkEmail({
       <Text style={styles.hint}>
         If the button doesn&apos;t work, copy and paste this link into your browser:
         <br />
-        <Link href={signInUrl} style={{ ...styles.link, color: brand.colors.primary }}>
+        <Link href={signInUrl} style={{ ...styles.link, color: brandLinkColor(brand.colors) }}>
           {signInUrl}
         </Link>
       </Text>

@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 
-import { Link, Section, Text } from 'react-email'
+import { Section, Text } from 'react-email'
 
 import { mailtoHref } from '@/lib/utilities/mailto'
 import type { ProjectSlug } from '@/payload-types'
@@ -8,7 +8,9 @@ import { getEmailBrand } from '@/plugins/email'
 
 import {
   ActionList,
-  DetailRow,
+  brandLinkColor,
+  classDetails,
+  DetailCard,
   type EmailAction,
   EmailLayout,
   ProgressBar,
@@ -23,15 +25,20 @@ const doneItem: CSSProperties = {
   margin: '0 0 4px',
 }
 
-/** …indented to line up with the `DetailRow` cells it sits under (open state). */
-const doneItemIndented: CSSProperties = { ...doneItem, padding: '0 12px' }
+/** One open recommendation: its label in bold, what was found on the line below. */
+const openItem: CSSProperties = {
+  fontSize: '15px',
+  color: '#1f2937',
+  lineHeight: 1.5,
+  margin: '0 0 12px',
+}
 
 /**
  * The completed-listing note's box. Deliberately grey rather than another
  * `CALLOUT_COLORS` entry: those are keyed on how urgent verification is, and
  * this says the opposite. It's a box at all because the complete state carries
  * neither a section heading nor a progress bar, so without one it runs
- * straight into the event-details table above it.
+ * straight into the class card above it.
  */
 const completeCallout: CSSProperties = {
   backgroundColor: '#f3f4f6',
@@ -68,7 +75,7 @@ export interface EventDetails {
   location: string
   /** One-line schedule summary. */
   schedule: string
-  /** Contact name · phone, when set. */
+  /** What seekers can reach on the listing (`seekersOneLine`), when it shows any. */
   contact?: string
   /** Formatted scheduled-break lines, when any. */
   breaks?: string[]
@@ -86,11 +93,13 @@ export interface EventManagerContact {
 
 /**
  * The region manager the event manager's replies reach — the nearest one above
- * the event. Just the two fields a `Reply-To` and a `mailto:` need.
+ * the event: what a `Reply-To` and a `mailto:` need, and the region the email
+ * names them by.
  */
 export interface RegionManagerContact {
   name: string
   email: string
+  region: string
 }
 
 /**
@@ -139,7 +148,7 @@ interface EventVerificationEmailProps {
    * verify page. A region manager does not verify, so theirs is not shown.
    */
   verifyUrl: string
-  /** "Update the details": a link that signs the reader in to the class's admin page. */
+  /** "Update the details yourself": a link that signs the reader in to the class's admin page. */
   updateUrl: string
   /** The class on the map, through the follow route — omitted when unpublished. */
   eventUrl?: string | null
@@ -151,7 +160,7 @@ interface EventVerificationEmailProps {
   deadline?: string
   /** Human duration the event has gone unverified. */
   sinceLastVerified: string
-  /** Key event facts (rendered as a summary table). */
+  /** Key event facts, rendered as the class card. */
   details?: EventDetails
   /**
    * How complete the listing is (#611). Omitted renders nothing at all — that
@@ -162,10 +171,7 @@ interface EventVerificationEmailProps {
   regionName?: string
   /** Event manager's contacts — shown to region managers so they can reach out. */
   eventManager?: EventManagerContact
-  /**
-   * The region manager this email replies to (manager audience). Absent renders
-   * the email exactly as it did before: one button, and no reply line.
-   */
+  /** The region manager this email replies to (manager audience), offered as a link too. */
   regionManager?: RegionManagerContact
   /** Project to brand for. Defaults to `sahaj-atlas` (events are Atlas). */
   project?: ProjectSlug
@@ -252,12 +258,10 @@ const COPY: {
    * changes are theirs to name, not the region manager's to go and find.
    */
   askRegionManager: {
-    label: (regionManagerName: string) => string
+    label: (regionManager: RegionManagerContact) => string
     note: string
     subject: (eventTitle: string) => string
     body: (eventTitle: string, regionManagerName: string) => string
-    /** The line saying who a reply reaches. */
-    replyLine: (regionManagerName: string) => ReactNode
   }
   variants: {
     manager: Record<ReminderLevel, VariantCopy>
@@ -272,7 +276,7 @@ const COPY: {
   ),
 
   stillRunning: 'Yes, it’s still running',
-  update: 'Update the details',
+  update: 'Update the details yourself',
   view: 'View on the map',
   contactPerson: (name) => `Email ${name}, the contact person`,
 
@@ -309,17 +313,11 @@ const COPY: {
   },
 
   askRegionManager: {
-    label: (regionManagerName) => `Email ${regionManagerName}, your region manager`,
+    label: ({ name, region }) => `Email ${name}, manager for ${region}`,
     note: 'if you need help',
     subject: (eventTitle) => `Help with my Sahaja Yoga class: ${eventTitle}`,
     body: (eventTitle, regionManagerName) =>
       `Hello ${regionManagerName},\n\nI have been asked whether my class “${eventTitle}” is still running, and I need some help with it first.\n\nWhat needs to change:\n\n[describe the changes here]\n\nThank you.`,
-    replyLine: (regionManagerName) => (
-      <>
-        Questions? Reply to this email to reach <strong>{regionManagerName}</strong>, your region
-        manager.
-      </>
-    ),
   },
 
   variants: {
@@ -418,7 +416,7 @@ const COPY: {
 
 // One colour per level — calm at `due`, escalating to red once unpublished.
 const CALLOUT_COLORS: Record<ReminderLevel, { bg: string; border: string }> = {
-  due: { bg: '#eef5fc', border: '#4a8cd4' },
+  due: { bg: '#eef5fc', border: '#2b6db5' },
   escalated: { bg: '#fff8e6', border: '#f0b429' },
   urgent: { bg: '#fff4e5', border: '#f59e0b' },
   expired: { bg: '#fdecea', border: '#ef4444' },
@@ -436,21 +434,14 @@ function getVariant(audience: ReminderAudience, level: ReminderLevel): VariantCo
 }
 
 /**
- * The already-passing checks, as ticked lines. Shared by both listing states,
- * which differ only in indentation: the open state aligns them under the
- * `DetailRow` cells above, while the complete state sits inside a padded box
- * that supplies the same inset.
+ * The already-passing checks, as ticked lines. Shared by both listing states.
  *
  * `label` is the check's `passedLabel` — a tick beside an imperative ("Take
  * the address out") reads as an endorsement of leaving it in.
  */
-function renderDoneTicks(
-  done: EventListingProgress['done'],
-  color: string,
-  style: CSSProperties,
-): ReactNode {
+function renderDoneTicks(done: EventListingProgress['done'], color: string): ReactNode {
   return done.map((item) => (
-    <Text key={item.key} style={style}>
+    <Text key={item.key} style={doneItem}>
       <span style={{ color, fontWeight: 700 }}>✓</span> {item.label}
     </Text>
   ))
@@ -460,7 +451,7 @@ function renderDoneTicks(
  * Event verification email — the escalating nudge the ExpireEvents job sends as
  * an event ages `verified → reminded → escalated → urgent → expired`. All
  * wording lives in `COPY` above; this component only wires the chosen variation
- * to the layout, the summary tables, and the tokenized verify button. Region
+ * to the layout, the class card and its actions. Region
  * managers (looped in from `escalated`) get region-framed copy plus the event
  * manager's contacts so they can follow up.
  */
@@ -484,7 +475,6 @@ export function EventVerificationEmail({
   const brand = getEmailBrand(project)
   const variant = getVariant(audience, level)
   const calloutColor = CALLOUT_COLORS[level]
-  const isUrl = details ? /^https?:\/\//.test(details.location) : false
   const vars: CopyVars = {
     title: <strong>{eventTitle}</strong>,
     manager: <strong>{eventManager?.name ?? 'the contact person'}</strong>,
@@ -517,7 +507,7 @@ export function EventVerificationEmail({
             COPY.askRegionManager.body(eventTitle, regionManager.name),
           ),
           icon: 'mail',
-          label: COPY.askRegionManager.label(regionManager.name),
+          label: COPY.askRegionManager.label(regionManager),
           note: COPY.askRegionManager.note,
         }
       : audience === 'region' && contactEmail
@@ -531,20 +521,18 @@ export function EventVerificationEmail({
             label: COPY.contactPerson(eventManager?.name ?? 'the contact person'),
           }
         : null
+  // Asking someone comes before doing it yourself: the reader may not have
+  // touched the Atlas in years (owner decision, 2026-12-04).
   const actions: EmailAction[] = [
     ...(audience === 'manager'
       ? [{ href: verifyUrl, icon: 'circle-check' as const, label: COPY.stillRunning }]
       : []),
-    ...(audience === 'region' && ask ? [ask] : []),
+    ...(ask ? [ask] : []),
     { href: updateUrl, icon: 'square-pen', label: COPY.update },
-    ...(audience === 'manager' && ask ? [ask] : []),
     ...(eventUrl ? [{ href: eventUrl, icon: 'map-pin' as const, label: COPY.view }] : []),
   ]
-
-  const askRegionLine =
-    audience === 'manager' && regionManager ? (
-      <Text style={styles.hint}>{COPY.askRegionManager.replyLine(regionManager.name)}</Text>
-    ) : null
+  const actionList = <ActionList actions={actions} brand={brand} project={project} />
+  const tick = brandLinkColor(brand.colors)
 
   return (
     <EmailLayout
@@ -572,63 +560,46 @@ export function EventVerificationEmail({
       </Section>
 
       {audience === 'region' && eventManager ? (
-        <Section>
-          <SectionHeading>Contact person</SectionHeading>
-          <DetailRow label="Name">{eventManager.name}</DetailRow>
-          {eventManager.contacts.map((entry) => (
-            <DetailRow key={entry.label} label={entry.label}>
-              {entry.value}
-            </DetailRow>
-          ))}
-        </Section>
+        <DetailCard
+          title="Contact person"
+          details={[
+            { label: 'Name', value: eventManager.name },
+            ...eventManager.contacts.map((entry) => ({ label: entry.label, value: entry.value })),
+          ]}
+        />
       ) : null}
 
+      {/* The welcome email's card for the same class; only the actions differ. */}
       {details ? (
-        <Section>
-          <SectionHeading>Class details</SectionHeading>
-          <DetailRow label="Class">{details.title}</DetailRow>
-          {details.location ? (
-            <DetailRow label={details.locationLabel}>
-              {isUrl ? (
-                <Link
-                  href={details.location}
-                  style={{ ...styles.link, color: brand.colors.primary }}
-                >
-                  {details.location}
-                </Link>
-              ) : (
-                details.location
-              )}
-            </DetailRow>
-          ) : null}
-          {details.schedule ? <DetailRow label="Schedule">{details.schedule}</DetailRow> : null}
-          {details.breaks && details.breaks.length > 0 ? (
-            <DetailRow label="Scheduled breaks">
-              {details.breaks.map((line, index) => (
-                <span key={index}>
-                  {line}
-                  {index < details.breaks!.length - 1 ? <br /> : null}
-                </span>
-              ))}
-            </DetailRow>
-          ) : null}
-          {details.contact ? (
-            <DetailRow label="Seekers can reach">{details.contact}</DetailRow>
-          ) : null}
-          {typeof details.recentRegistrations === 'number' ? (
-            <DetailRow label="Registrations">
-              {`${details.recentRegistrations} registration${
-                details.recentRegistrations === 1 ? '' : 's'
-              } in the last 30 days`}
-            </DetailRow>
-          ) : null}
-          <DetailRow label="Last confirmed">{details.lastVerified}</DetailRow>
-        </Section>
-      ) : null}
-
-      {/* After the facts they act on, and before the optional listing section. */}
-      <ActionList actions={actions} brand={brand} project={project} />
-      {askRegionLine}
+        <DetailCard
+          title={details.title}
+          details={[
+            ...classDetails({
+              brand,
+              breaks: details.breaks,
+              location: details.location,
+              online: details.locationLabel === 'Online',
+              schedule: details.schedule,
+              seekers: details.contact,
+            }),
+            ...(typeof details.recentRegistrations === 'number'
+              ? [
+                  {
+                    label: 'Registrations',
+                    value: `${details.recentRegistrations} registration${
+                      details.recentRegistrations === 1 ? '' : 's'
+                    } in the last 30 days`,
+                  },
+                ]
+              : []),
+            { label: 'Last confirmed', value: details.lastVerified },
+          ]}
+        >
+          {actionList}
+        </DetailCard>
+      ) : (
+        actionList
+      )}
 
       {progress ? (
         hasOpen ? (
@@ -645,18 +616,20 @@ export function EventVerificationEmail({
                 and two of its four checks are mutually exclusive, so at most
                 three can be open at once — never enough to read as a scolding. */}
             {progress.open.map((suggestion) => (
-              <DetailRow key={suggestion.key} label={suggestion.label}>
+              <Text key={suggestion.key} style={openItem}>
+                <strong>{suggestion.label}</strong>
+                <br />
                 {suggestion.detail}
-              </DetailRow>
+              </Text>
             ))}
             {/* Only with ticks beneath it — a listing that passes nothing yet
                 would otherwise get an "Already done" heading over thin air. */}
             {progress.done.length > 0 ? (
               <>
-                <Text style={{ ...styles.hint, margin: '18px 0 4px', fontWeight: 600 }}>
+                <Text style={{ ...openItem, margin: '18px 0 4px', fontWeight: 700 }}>
                   {COPY.listing.doneHeading}
                 </Text>
-                {renderDoneTicks(progress.done, brand.colors.primary, doneItemIndented)}
+                {renderDoneTicks(progress.done, tick)}
               </>
             ) : null}
           </Section>
@@ -664,11 +637,11 @@ export function EventVerificationEmail({
           // Complete: no bar, boxed. A full-width bar would only restate the
           // word "complete", and the ticks name every check it would have
           // counted — but without the bar or a `SectionHeading` the note needs
-          // the box to read as its own thing rather than as more event details.
+          // the box to read as its own thing rather than as more class details.
           <Section style={completeCallout}>
             <Text style={completeHeading}>{listingCopy.heading}</Text>
             <Text style={{ ...styles.hint, margin: '0 0 8px' }}>{listingCopy.intro}</Text>
-            {renderDoneTicks(progress.done, brand.colors.primary, doneItem)}
+            {renderDoneTicks(progress.done, tick)}
           </Section>
         )
       ) : null}

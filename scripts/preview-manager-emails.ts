@@ -84,12 +84,12 @@ const SCENARIOS: Scenario[] = [
   },
   {
     label: 'classes · three, one flagged, one not on the map',
-    note: 'full details for up to three classes',
+    note: 'each class gets its own card',
     managed: { events: [FIXTURE.thursday, FIXTURE.garden, FIXTURE.draft] },
   },
   {
     label: 'classes · five',
-    note: 'above three, one line each and one "Update your classes" link',
+    note: 'every class keeps its own card, however many there are',
     managed: {
       events: [
         FIXTURE.thursday,
@@ -303,9 +303,9 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
   await write('regions', FIXTURE.city, { name: 'Lyon' })
   await write('regions', FIXTURE.venue, { name: 'Maison des Associations' })
   await write('regions', FIXTURE.citySecond, { name: 'Villeurbanne' })
-  for (const [id, title, domain] of [
-    [FIXTURE.installedSite, 'Sahaja Yoga France', 'sahajayoga.fr'],
-    [FIXTURE.newSite, 'Sahaja Yoga Lyon', 'sahajayoga-lyon.fr'],
+  for (const [id, title, domain, page] of [
+    [FIXTURE.installedSite, 'Sahaja Yoga France', 'sahajayoga.fr', '/cours-de-meditation'],
+    [FIXTURE.newSite, 'Sahaja Yoga Lyon', 'sahajayoga-lyon.fr', '/carte'],
   ] as const) {
     // Groups are written whole, or their other columns are cleared. A class's
     // site is read off the verified domain, so that one changes too.
@@ -322,7 +322,7 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
     await write('clients', id, {
       title,
       label: title,
-      site: { ...site, domain },
+      site: { ...site, domain, page },
       canonical: {
         ...canonical,
         verification: verification?.verified

@@ -234,7 +234,11 @@ export async function resolveRecipients(args: {
   return {
     recipients,
     regionManager: region
-      ? { name: managerDisplayName(region.manager), email: region.manager.email }
+      ? {
+          name: managerDisplayName(region.manager),
+          email: region.manager.email,
+          region: region.regionName,
+        }
       : null,
   }
 }

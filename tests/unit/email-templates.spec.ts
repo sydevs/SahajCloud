@@ -20,7 +20,6 @@ import { EventImportSummaryEmail } from '@/emails/EventImportSummaryEmail'
 import { buildReplyBody, EventRegistrationEmail } from '@/emails/EventRegistrationEmail'
 import {
   type ClassEntry,
-  FULL_CLASS_DETAILS_LIMIT,
   namesAnything,
   ResponsibilityEmail,
   type ResponsibilityEmailProps,
@@ -44,6 +43,7 @@ const responsibility = (props: Partial<ResponsibilityEmailProps>): Responsibilit
   roles: [],
   openUrl: null,
   settingsUrl: 'https://cloud.test/x?t=settings',
+  supportEmail: 'help@example.test',
   ...props,
 })
 
@@ -56,7 +56,7 @@ const classEntry = (title: string, overrides: Partial<ClassEntry> = {}): ClassEn
   flagged: false,
   viewUrl: `https://cloud.test/x?t=view-${title}`,
   updateUrl: `https://cloud.test/x?t=update-${title}`,
-  regionManager: { email: 'rm@example.test', name: 'Jean' },
+  regionManager: { email: 'rm@example.test', name: 'Jean', region: 'Lyon' },
   ...overrides,
 })
 
@@ -64,7 +64,6 @@ const classes = (items: ClassEntry[], created = false): ResponsibilityEmailProps
   items,
   created,
   site: null,
-  updateAllUrl: 'https://cloud.test/x?t=all',
 })
 
 const region = (title: string) => ({
@@ -101,7 +100,10 @@ describe('ResponsibilityEmail', () => {
 
     expect(html).toContain(item.viewUrl!)
     expect(html).toContain(item.updateUrl)
-    expect(html).toContain('mailto:rm@example.test?subject=About%20Lyon')
+    // Asking the region manager comes before doing it yourself (owner decision, 2026-12-04).
+    expect(html.indexOf('mailto:rm@example.test?subject=About%20Lyon')).toBeLessThan(
+      html.indexOf(item.updateUrl),
+    )
   })
 
   it('gives no map link to a class that is not on the map', async () => {
@@ -114,38 +116,14 @@ describe('ResponsibilityEmail', () => {
     expect(html).not.toContain('t=view-')
   })
 
-  it('gives each class its own links up to the limit, and one list link above it', async () => {
-    const titles = (n: number) => Array.from({ length: n }, (_, i) => classEntry(`Class ${i}`))
-    const full = await renderHtml(
-      createElement(
-        ResponsibilityEmail,
-        responsibility({ classes: classes(titles(FULL_CLASS_DETAILS_LIMIT)) }),
-      ),
-    )
-    const listed = await renderHtml(
-      createElement(
-        ResponsibilityEmail,
-        responsibility({ classes: classes(titles(FULL_CLASS_DETAILS_LIMIT + 1)) }),
-      ),
-    )
-
-    expect(full).toContain('t=update-Class 0')
-    expect(full).not.toContain('t=all')
-    expect(listed).toContain('t=all')
-    expect(listed).not.toContain('t=update-Class 0')
-    // One shared region manager, so the list carries one ask, not one per class.
-    expect(count(listed, 'mailto:rm@example.test')).toBe(1)
-  })
-
-  it('drops the shared ask when a long list’s classes have different region managers', async () => {
-    const items = Array.from({ length: FULL_CLASS_DETAILS_LIMIT + 1 }, (_, i) =>
-      classEntry(`Class ${i}`, { regionManager: { email: `rm${i}@example.test`, name: 'R' } }),
-    )
+  it('gives every class its own card and links, however many there are', async () => {
+    const items = Array.from({ length: 6 }, (_, i) => classEntry(`Class ${i}`))
     const html = await renderHtml(
       createElement(ResponsibilityEmail, responsibility({ classes: classes(items) })),
     )
 
-    expect(html).not.toContain('mailto:rm')
+    for (const item of items) expect(html, item.title).toContain(item.updateUrl)
+    expect(count(html, 'mailto:rm@example.test')).toBe(items.length)
   })
 
   /** One heading per kind, and the card's own is never a repeat of the first. */
@@ -188,7 +166,8 @@ describe('ResponsibilityEmail', () => {
               domain: 'lyon.test',
               installed: false,
               guideUrl: 'https://cloud.test/x?t=guide',
-              siteUrl: 'https://lyon.test/',
+              mapPage: 'lyon.test/classes',
+              viewUrl: 'https://cloud.test/x?t=site',
             },
           ],
           pages: [
@@ -206,7 +185,8 @@ describe('ResponsibilityEmail', () => {
       't=open-Lyon',
       't=map-Lyon',
       't=guide',
-      'https://lyon.test/',
+      't=site',
+      'mailto:help@example.test',
       't=edit',
       'https://web.test/home',
     ]) {
@@ -246,7 +226,7 @@ describe('brand configurability', () => {
     expect(web).toContain(webBrand.productName) // "WeMeditate Web"
     expect(web).toContain(webBrand.colors.primary) // "#F07855"
     expect(atlas).toContain(atlasBrand.productName) // "Sahaj Atlas"
-    expect(atlas).toContain(atlasBrand.colors.primary) // "#4a8cd4"
+    expect(atlas).toContain(atlasBrand.colors.primary) // "#2b6db5"
 
     // ...and no other project's brand bleeds in.
     expect(web).not.toContain(atlasBrand.productName)
@@ -650,15 +630,12 @@ describe('text on a brand gradient', () => {
     expect(brandTextColor({ dark: '#997a00', light: '#ffffe0', primary: '#ff0' })).toBe('#000000')
   })
 
-  it('picks black on every project brand', () => {
-    // White clears no stop of any of them, so only a service palette reaches white.
-    for (const [primary, light] of [
-      ['#F07855', '#FF9477'],
-      ['#61aaa0', '#72b3a9'],
-      ['#4a8cd4', '#6fa3dd'],
-    ]) {
-      expect(brandTextColor({ dark: primary, light, primary })).toBe('#000000')
-    }
+  it('picks black on the We Meditate brands and white on the Atlas’s', () => {
+    // The Atlas blue was darkened so white passes WCAG and APCA on both stops
+    // (owner decision, 2026-12-04); the We Meditate pair stay light enough for black.
+    expect(brandTextColor(getEmailBrand('wemeditate-web').colors)).toBe('#000000')
+    expect(brandTextColor(getEmailBrand('wemeditate-app').colors)).toBe('#000000')
+    expect(brandTextColor(getEmailBrand('sahaj-atlas').colors)).toBe('#ffffff')
   })
 
   it('takes the colour that reads where Outlook drops the gradient', () => {

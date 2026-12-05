@@ -19,6 +19,7 @@ import {
 } from 'react-email'
 
 import type { BrandColors } from '@/lib/branding'
+import { darken } from '@/lib/branding'
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import type { EmailStrings } from '@/lib/translations/emailStrings'
 import type { ProjectSlug } from '@/payload-types'
@@ -81,8 +82,28 @@ function readableTextOn(painted: string, ...rest: string[]): '#000000' | '#fffff
   return over('#000000', decisive) >= over('#ffffff', decisive) ? '#000000' : '#ffffff'
 }
 
+/**
+ * The brand shade a link, a secondary button's label and an action icon are
+ * drawn in: the brand's `dark`, darkened only as far as it must go to read at
+ * WCAG AA (4.5:1) on the card, the darker of the two surfaces text sits on.
+ *
+ * ⚠ **A brand's own `dark` is not readable as text on every brand.** We Meditate's
+ * coral measured 3.4:1 and the app's teal 3.7:1, so every link in their emails
+ * failed. The surfaces keep the brand's colours; only text drawn in them moves.
+ */
+export function brandLinkColor(colors: BrandColors): string {
+  let color = colors.dark
+  for (let step = 0; step < 50 && contrastRatio(color, CARD_BACKGROUND) < 4.5; step += 1) {
+    color = darken(color, 2)
+  }
+  return color
+}
+
+/** The card every email's content sits on; a white frame inside it is lighter still. */
+export const CARD_BACKGROUND = '#f9f9f9'
+
 /** WCAG 2.x contrast ratio between two `#RRGGBB` colours. */
-function contrastRatio(a: string, b: string): number {
+export function contrastRatio(a: string, b: string): number {
   const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x)
 
   return (light + 0.05) / (dark + 0.05)
@@ -117,7 +138,8 @@ export const styles = {
   // `word-wrap` too: AOL, GMX and Windows Mail ignore `word-break`, and an
   // unbroken fallback URL then widens the whole email on a phone.
   link: { wordBreak: 'break-all', wordWrap: 'break-word' },
-  footer: { fontSize: '12px', color: '#999999', margin: 0 },
+  // #6b7280, not a lighter grey: 12px small print still needs 4.5:1 on the card.
+  footer: { fontSize: '12px', color: '#6b7280', margin: 0 },
   hr: { borderColor: '#dddddd', margin: '30px 0' },
 } satisfies Record<string, CSSProperties>
 
@@ -195,7 +217,7 @@ export function ActionList({
             />
           </Column>
           <Column style={actionLabelCell}>
-            <Link href={action.href} style={{ ...actionLink, color: brand.colors.dark }}>
+            <Link href={action.href} style={{ ...actionLink, color: brandLinkColor(brand.colors) }}>
               {action.label}
             </Link>
             {action.note ? <span style={actionNote}> {action.note}</span> : null}
@@ -213,6 +235,119 @@ const actionIcon: CSSProperties = { display: 'block', marginTop: '2px' }
 const actionLabelCell: CSSProperties = { verticalAlign: 'top', padding: '4px 0' }
 const actionLink: CSSProperties = { fontSize: '16px', fontWeight: 700, textDecoration: 'none' }
 const actionNote: CSSProperties = { fontSize: '14px', color: '#6b7280' }
+
+/** One line of a {@link DetailCard}: a bold label, and its value on the line below. */
+export interface CardDetail {
+  label: string
+  value: ReactNode
+}
+
+/**
+ * A white card about one thing — a class, a region, a website: its name as a
+ * heading of its own, each detail as a bold label over its value, then what the
+ * reader can do about it.
+ *
+ * ⚠ **The one way a class is shown in a manager email** (owner decision,
+ * 2026-12-04): the welcome and the monthly check render the same card and
+ * differ only in the actions passed as `children`. A region and a website use
+ * it too, so every thing an email names reads the same way.
+ */
+export function DetailCard({
+  children,
+  details,
+  notice,
+  title,
+}: {
+  children?: ReactNode
+  details: CardDetail[]
+  /** Said before the details — a warning about the thing, when there is one. */
+  notice?: ReactNode
+  title: ReactNode
+}) {
+  return (
+    <Section style={detailCard}>
+      <Heading as="h3" style={detailCardTitle}>
+        {title}
+      </Heading>
+      {notice}
+      {details.map((detail) => (
+        <Text key={detail.label} style={detailCardLine}>
+          <strong>{detail.label}:</strong>
+          <br />
+          {detail.value}
+        </Text>
+      ))}
+      {children}
+    </Section>
+  )
+}
+
+const detailCard: CSSProperties = {
+  backgroundColor: '#ffffff',
+  borderRadius: '6px',
+  padding: '16px 18px 4px',
+  margin: '0 0 20px',
+}
+const detailCardTitle: CSSProperties = {
+  fontSize: '18px',
+  fontWeight: 700,
+  color: '#1f2937',
+  lineHeight: 1.35,
+  margin: '0 0 12px',
+}
+const detailCardLine: CSSProperties = {
+  fontSize: '15px',
+  color: '#1f2937',
+  lineHeight: 1.5,
+  margin: '0 0 12px',
+}
+
+/** What a class card says about a class: when, where, and who seekers can reach. */
+export function classDetails({
+  brand,
+  breaks,
+  location,
+  online,
+  schedule,
+  seekers,
+}: {
+  brand: EmailBrand
+  /** Scheduled breaks, one line each. */
+  breaks?: string[]
+  /** The address, or the online link. */
+  location?: string
+  online: boolean
+  schedule?: string
+  /** `null` or absent: the listing shows no phone or email. */
+  seekers?: null | string
+}): CardDetail[] {
+  const where =
+    location && /^https?:\/\//.test(location) ? (
+      <Link href={location} style={{ ...styles.link, color: brandLinkColor(brand.colors) }}>
+        {location}
+      </Link>
+    ) : (
+      location
+    )
+  return [
+    ...(schedule ? [{ label: 'When', value: schedule }] : []),
+    ...(breaks && breaks.length > 0
+      ? [
+          {
+            label: 'Scheduled breaks',
+            value: breaks.map((line, index) => (
+              <Fragment key={index}>
+                {index > 0 ? <br /> : null}
+                {line}
+              </Fragment>
+            )),
+          },
+        ]
+      : []),
+    ...(location ? [{ label: online ? 'Online' : 'Where', value: where }] : []),
+    { label: 'Seekers can reach', value: seekers || 'No phone or email is shown' },
+  ]
+}
 
 /** A label-above-value itinerary line. */
 function StackedDetailRow({ label, children }: { label: string; children: ReactNode }) {
@@ -244,7 +379,7 @@ export function EventItinerary({
   when?: ReactNode
 }) {
   const { location } = details
-  const accent = brand.colors.primary
+  const accent = brandLinkColor(brand.colors)
   return (
     <>
       <Section style={detailBlock}>
@@ -324,9 +459,9 @@ type BrandButtonVariant = 'primary' | 'secondary'
 function brandButtonVariantStyle(brand: EmailBrand, variant: BrandButtonVariant): CSSProperties {
   return variant === 'secondary'
     ? {
-        color: brand.colors.primary,
+        color: brandLinkColor(brand.colors),
         backgroundColor: '#ffffff',
-        border: `1px solid ${brand.colors.primary}`,
+        border: `1px solid ${brandLinkColor(brand.colors)}`,
       }
     : {
         color: brandTextColor(brand.colors),
@@ -441,7 +576,7 @@ export function ProgressBar({
   )
 }
 
-/** Small uppercase label above a detail table (Event details, Registration answers, …). */
+/** A heading for one part of an email (Registration answers, Make your class easier to find, …). */
 export function SectionHeading({ children }: { children: ReactNode }) {
   return (
     <Heading as="h3" style={sectionHeading}>
@@ -552,7 +687,7 @@ const headerTitle: CSSProperties = {
 }
 
 const card: CSSProperties = {
-  backgroundColor: '#f9f9f9',
+  backgroundColor: CARD_BACKGROUND,
   padding: '28px 20px',
   borderRadius: '0 0 8px 8px',
 }
@@ -587,16 +722,15 @@ const button: CSSProperties = {
   display: 'inline-block',
 }
 
-// Small uppercase section label. Shared so every template's section headers
-// (Event details, Registration answers, Event manager, …) match. The generous
-// top margin separates a section from the content above it.
+// Shared so every template's section headers match. Body-coloured and in
+// sentence case: a small grey uppercase label read as a caption, not as the
+// start of a part of the email. The top margin separates it from what precedes.
 const sectionHeading: CSSProperties = {
   margin: '28px 0 10px',
-  fontSize: '12px',
+  fontSize: '17px',
   fontWeight: 700,
-  color: '#6b7280',
-  textTransform: 'uppercase',
-  letterSpacing: '0.04em',
+  color: '#1f2937',
+  lineHeight: 1.35,
 }
 
 // Guest-itinerary stacked row: brand-coloured uppercase label above its value.

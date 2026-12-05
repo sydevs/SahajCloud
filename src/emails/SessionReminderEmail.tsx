@@ -5,7 +5,7 @@ import type { EmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import type { EmailBrand } from '@/plugins/email'
 
-import { EmailLayout, EventItinerary, styles } from './EmailLayout'
+import { brandLinkColor, EmailLayout, EventItinerary, styles } from './EmailLayout'
 
 export interface SessionReminderEmailProps {
   /** Registrant's display name. */
@@ -45,7 +45,7 @@ export function SessionReminderEmail({
         <>
           {strings.reminder_footer_reason}
           <br />
-          <Link href={unsubscribeUrl} style={{ color: brand.colors.primary }}>
+          <Link href={unsubscribeUrl} style={{ color: brandLinkColor(brand.colors) }}>
             {strings.unsubscribe_cta}
           </Link>
         </>

@@ -8,7 +8,7 @@ import type { EmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import type { EmailBrand } from '@/plugins/email'
 
-import { EmailLayout, EventItinerary, styles } from './EmailLayout'
+import { brandLinkColor, EmailLayout, EventItinerary, styles } from './EmailLayout'
 
 export interface RegistrationConfirmationEmailProps {
   /** Registrant's display name. */
@@ -53,7 +53,7 @@ export function RegistrationConfirmationEmail({
           {websiteUrl ? (
             <>
               <br />
-              <Link href={websiteUrl} style={{ color: brand.colors.primary }}>
+              <Link href={websiteUrl} style={{ color: brandLinkColor(brand.colors) }}>
                 {t('footer_website', { name: brand.productName })}
               </Link>
             </>

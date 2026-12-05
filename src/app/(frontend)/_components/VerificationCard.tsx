@@ -12,9 +12,9 @@ import {
 } from './PublicPage'
 
 /**
- * The class's key facts, matching the reminder email's "Class details" table
- * (same fields + order). `details` is the shared `EventDetails` built by
- * `buildEventEmailDetails`, so the page and email never drift.
+ * The class's key facts: the shared `EventDetails` built by
+ * `buildEventEmailDetails`, which the reminder email's class card renders too,
+ * so the page and email never drift.
  */
 export function EventSummary({ brand, details }: { brand: EmailBrand; details: EventDetails }) {
   const isUrl = /^https?:\/\//.test(details.location)

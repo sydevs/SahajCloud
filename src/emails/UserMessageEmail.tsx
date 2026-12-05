@@ -2,7 +2,14 @@ import { Link, Section, Text } from 'react-email'
 
 import type { EmailBrand } from '@/plugins/email'
 
-import { AnswerList, DetailRow, EmailLayout, SectionHeading, styles } from './EmailLayout'
+import {
+  AnswerList,
+  brandLinkColor,
+  DetailRow,
+  EmailLayout,
+  SectionHeading,
+  styles,
+} from './EmailLayout'
 
 /**
  * What the sender's client knew about where the message came from.
@@ -122,7 +129,7 @@ export function UserMessageEmail({
             A message came in from{' '}
             <Link
               href={`mailto:${senderEmail}`}
-              style={{ ...styles.link, color: brand.colors.primary }}
+              style={{ ...styles.link, color: brandLinkColor(brand.colors) }}
             >
               {senderEmail}
             </Link>

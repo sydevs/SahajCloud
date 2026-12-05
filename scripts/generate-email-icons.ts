@@ -17,6 +17,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import sharp from 'sharp'
 
+import { brandLinkColor } from '@/emails/EmailLayout'
 import { getBrandColors } from '@/lib/branding'
 import { getProjectSlugs } from '@/plugins/access'
 import { EMAIL_ICON_PATH, EMAIL_ICONS, emailIconFile } from '@/plugins/email/icons'
@@ -38,7 +39,8 @@ async function main() {
     for (const project of getProjectSlugs()) {
       const svg = renderToStaticMarkup(
         createElement(component, {
-          color: getBrandColors(project).dark,
+          // The link's own colour, so an icon never reads fainter than its label.
+          color: brandLinkColor(getBrandColors(project)),
           size: SIZE,
           strokeWidth: 2.25,
         }),

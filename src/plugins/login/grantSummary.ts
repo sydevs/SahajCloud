@@ -4,11 +4,11 @@ import { flattenAllFields } from 'payload'
 
 import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
-import { reportedMountsFor } from '@/lib/clients/site'
+import { primaryPageUrl, reportedMountsFor } from '@/lib/clients/site'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
 import { computeCommunityVerdict } from '@/lib/eventVerification/communityFeedback'
 import { DEFAULT_LOCALE, getLocaleLabel } from '@/lib/locales'
-import { addressOneLine, scheduleOneLine } from '@/lib/notifications/eventDetails'
+import { addressOneLine, scheduleOneLine, seekersOneLine } from '@/lib/notifications/eventDetails'
 import { findManagerForRegion, managerDisplayName } from '@/lib/notifications/recipients'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
@@ -56,6 +56,13 @@ export interface ResponsibilityItem {
   details?: ItemDetails
 }
 
+/** A region manager a reader can write to, named with the region they look after. */
+export interface RegionContact {
+  email: string
+  name: string
+  region: string
+}
+
 /**
  * What the responsibility email says about one document, by kind.
  *
@@ -84,8 +91,8 @@ export type ItemDetails =
       created: boolean
       /** The host its public page is on, or would be once published. */
       site: null | string
-      /** Who to ask about a mistake: the nearest region manager who is not them. */
-      regionManager: null | { email: string; name: string }
+      /** Who to ask about a mistake: the nearest region manager who is not them, and their region. */
+      regionManager: null | RegionContact
     }
   | {
       kind: 'region'
@@ -98,6 +105,8 @@ export type ItemDetails =
       domain: null | string
       /** Whether the map has been seen on that site: verified, or reported by the widget. */
       installed: boolean
+      /** The page the map is meant to be on, or `null` before the Install tab names one. */
+      mapPage: null | string
     }
   | {
       kind: 'page'
@@ -438,7 +447,7 @@ function itemDescriber({
   /** Absent only where the caller holds no request; the counts and the site need one. */
   req: PayloadRequest | undefined
 }): (collection: string, record: Record<string, unknown>) => Promise<ItemDetails | undefined> {
-  const regionManagers = new Map<number, Promise<null | { email: string; name: string }>>()
+  const regionManagers = new Map<number, Promise<null | RegionContact>>()
   const regionManager = (regionId: number) => {
     if (!regionManagers.has(regionId)) {
       regionManagers.set(
@@ -448,7 +457,11 @@ function itemDescriber({
           req,
         }).then((found) =>
           found?.manager.email
-            ? { email: found.manager.email, name: managerDisplayName(found.manager) }
+            ? {
+                email: found.manager.email,
+                name: managerDisplayName(found.manager),
+                region: found.regionName,
+              }
             : null,
         ),
       )
@@ -509,25 +522,19 @@ async function describeEvent(
     req,
   }: {
     created: boolean
-    regionManager: (regionId: number) => Promise<null | { email: string; name: string }>
+    regionManager: (regionId: number) => Promise<null | RegionContact>
     req: PayloadRequest | undefined
   },
 ): Promise<ItemDetails> {
   const online = event.eventType === 'online'
   const regionId = relationId(event.region)
-  const seekers = event.allowContact
-    ? [event.contactName, event.contactPhone, event.contactEmail]
-        .map((part) => part?.trim())
-        .filter(Boolean)
-    : []
-  const reachable = Boolean(event.contactPhone?.trim() || event.contactEmail?.trim())
 
   return {
     kind: 'event',
     schedule: scheduleOneLine(event.schedule),
     online,
     location: online ? (event.onlineUrl ?? '') : addressOneLine(event.address ?? {}),
-    seekers: event.allowContact && reachable ? seekers.join(' · ') : null,
+    seekers: seekersOneLine(event),
     flagged: computeCommunityVerdict({
       confirmations: event.systemMeta?.communityFeedback?.confirmations ?? 0,
       denials: event.systemMeta?.communityFeedback?.denials ?? 0,
@@ -578,11 +585,11 @@ async function countClasses(region: Region, req: PayloadRequest): Promise<number
   return totalDocs
 }
 
-/** A website's host, and whether the map has been seen there yet. */
+/** A website's host, the page the map belongs on, and whether it has been seen there yet. */
 function describeClient(client: Client): ItemDetails {
   const domain = client.site?.domain?.trim() || null
   const installed =
     Boolean(client.canonical?.verification?.verified) ||
     reportedMountsFor(client.embedMetadata, client.site).length > 0
-  return { kind: 'client', domain, installed }
+  return { kind: 'client', domain, installed, mapPage: primaryPageUrl(client.site) }
 }

@@ -40,10 +40,15 @@ export const PROJECT_BRAND_COLORS: Record<ProjectSlug, BrandColors> = {
     light: '#72b3a9',
   },
   'sahaj-atlas': {
-    // Royal Blue - exploration, wisdom
-    primary: '#4a8cd4',
-    dark: '#2d6db8',
-    light: '#6fa3dd',
+    // Royal Blue - exploration, wisdom. ⚠ Dark enough that white text on both
+    // gradient stops passes WCAG AA (5.3 and 4.8) and APCA (Lc 81 and 78),
+    // while black fails APCA — so the email header and buttons are white by
+    // either measure (owner decision, 2026-12-04). `dark` stays light enough
+    // to be the admin's accent fill: 3.2:1 on the dark theme's page, and under
+    // 7:1 on the light one (`project-theme-contrast.spec.ts`).
+    primary: '#2b6db5',
+    dark: '#2763a5',
+    light: '#2e74c2',
   },
 }
 
@@ -402,10 +407,10 @@ const LIGHT_ANCHORS: Record<ProjectSlug, Record<number, string>> = {
     50: '#eff3fb',
     100: '#d6e3f5',
     150: '#b8d0ee',
-    200: '#95bae6',
-    250: '#6fa3dd',
-    300: '#4a8cd4',
-    400: '#2d6db8',
+    200: '#5a96d8',
+    250: '#2e74c2',
+    300: '#2b6db5',
+    400: '#2763a5',
     500: '#245896',
     600: '#1c4374',
     700: '#142e52',

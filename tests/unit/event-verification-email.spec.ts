@@ -82,7 +82,7 @@ const completeProgress: EventListingProgress = {
 
 const EVENT_URL = 'https://cloud.test/event/1042'
 
-const regionManager = { name: 'Rohan Patil', email: 'rohan.patil@example.com' }
+const regionManager = { name: 'Rohan Patil', email: 'rohan.patil@example.com', region: 'Pune' }
 
 /**
  * The action list's icons, in order. Each action leads with its own icon, so
@@ -123,10 +123,10 @@ describe('EventVerificationEmail', () => {
     },
   )
 
-  it('leads with the contact person’s answer, then the details, the ask and the map', async () => {
+  it('leads with the contact person’s answer, then the ask, the details and the map', async () => {
     const html = await render({ level: 'due', regionManager, eventUrl: EVENT_URL })
 
-    expect(actionIcons(html)).toEqual(['circle-check', 'square-pen', 'mail', 'map-pin'])
+    expect(actionIcons(html)).toEqual(['circle-check', 'mail', 'square-pen', 'map-pin'])
     expect(html).toContain(baseProps.updateUrl)
     // The answer is the contact person's own words (owner decision, 2026-12-04).
     expect(html).toContain('Yes, it’s still running')
@@ -140,7 +140,7 @@ describe('EventVerificationEmail', () => {
     },
   )
 
-  it('renders the event details summary table', async () => {
+  it('renders the class card', async () => {
     const html = await render({ level: 'due' })
     expect(html).toContain(details.location)
     expect(html).toContain(details.schedule)
@@ -352,7 +352,6 @@ describe('EventVerificationEmail', () => {
     it('names the manager, and asks in the ask’s own words', async () => {
       const html = await render({ level: 'due', regionManager })
 
-      expect(html).toMatch(/Reply to this email to reach/)
       expect(html).toContain(regionManager.name)
       // The ask hands the listing up; the region CTA chases it down. Sending
       // either one's wording would read as written by the wrong person.
@@ -364,16 +363,14 @@ describe('EventVerificationEmail', () => {
     })
 
     it.each(['due', 'escalated', 'urgent', 'expired'] as const)(
-      'leaves the %s reminder no ask and no reply line when nobody is above it',
+      'leaves the %s reminder no ask when nobody is above it',
       async (level) => {
         // ⚠ Asserted as absences, not as byte-identity against the no-prop
         // render: both sides of that comparison lack the prop, so anything
-        // rendered unconditionally appears in each and it passes anyway. A
-        // reply line with a 'your region manager' fallback survived it.
+        // rendered unconditionally appears in each and it passes anyway.
         const absent = await render({ level, regionManager: undefined })
 
         expect(actionIcons(absent)).not.toContain('mail')
-        expect(absent).not.toMatch(/Reply to this email to reach/)
       },
     )
 
@@ -387,7 +384,6 @@ describe('EventVerificationEmail', () => {
       })
 
       expect(html).not.toContain(`mailto:${regionManager.email}`)
-      expect(html).not.toMatch(/Reply to this email to reach/)
     })
   })
 
@@ -396,7 +392,7 @@ describe('EventVerificationEmail', () => {
     expect(html).toContain('forward it')
   })
 
-  it('renders without a details table when none is supplied', async () => {
+  it('renders without a class card when no details are supplied', async () => {
     const html = await renderHtml(
       createElement(EventVerificationEmail, {
         name: 'Sam',
