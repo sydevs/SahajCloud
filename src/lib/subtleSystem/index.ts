@@ -27,3 +27,11 @@ export const SUBTLE_SYSTEM_NODE_OPTIONS = [
 ] as const
 
 export type SubtleSystemNodeSlug = (typeof SUBTLE_SYSTEM_NODE_OPTIONS)[number]['value']
+
+/**
+ * The display label for a node slug, falling back to the slug itself for one
+ * the list above does not hold.
+ */
+export function subtleSystemNodeLabel(slug: string): string {
+  return SUBTLE_SYSTEM_NODE_OPTIONS.find((option) => option.value === slug)?.label ?? slug
+}

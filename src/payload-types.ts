@@ -3055,6 +3055,25 @@ export interface Meditation {
    */
   title?: string | null;
   /**
+   * The language-neutral slug of this meditation's dominant subtle-system node, for a front-end composing a localized name of its own. Public Title is the English wording of the same node.
+   */
+  titleNode?:
+    | (
+        | 'mooladhara'
+        | 'swadhistan'
+        | 'nabhi'
+        | 'void'
+        | 'anahat'
+        | 'vishuddhi'
+        | 'agnya'
+        | 'sahasrara'
+        | 'kundalini'
+        | 'pingala'
+        | 'ida'
+        | 'sushumna'
+      )
+    | null;
+  /**
    * Choose an image tagged “meditation”.
    */
   thumbnail?: (number | null) | Image;
@@ -4524,6 +4543,7 @@ export interface MeditationsSelect<T extends boolean = true> {
   durationMinutes?: T;
   transcript?: T;
   title?: T;
+  titleNode?: T;
   thumbnail?: T;
   type?: T;
   tagAssignments?:
