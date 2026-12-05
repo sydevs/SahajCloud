@@ -1,5 +1,7 @@
 'use server'
 
+import type { Payload } from 'payload'
+
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getPayload } from 'payload'
@@ -7,6 +9,7 @@ import { getPayload } from 'payload'
 import {
   issueMagicLink,
   magicLinkEmailSchema,
+  renewExpiredLink,
   returnPath,
   sessionCookieParts,
   SIGNIN_VALID_FOR,
@@ -51,42 +54,75 @@ const MALFORMED: SignInOutcome = {
 }
 
 /**
- * Server Action behind the sign-in form.
+ * The answer "Send me a fresh link" gets, for an expired link the page was
+ * opened with: a sign-in link to the account's stored address, returning to the
+ * page the old one opened (`renewExpiredLink`).
+ */
+const RENEWED: SignInOutcome = {
+  tone: 'success',
+  title: 'Check your email',
+  message: `A fresh link is on its way to the address the old one was sent to. It is valid for ${SIGNIN_VALID_FOR}.`,
+}
+
+/**
+ * Both paths swallow a failed send, for the reason the request endpoint does:
+ * only a real address gets as far as a send, so a surfaced transport failure
+ * would report that the address is real.
  *
- * It parses with the endpoint's own schema and runs the endpoint's own body, so
- * the throttle, the eligibility refusal and the uniform answer have a single
- * implementation — see `issueMagicLink`.
+ * Nothing downstream can report it either. The answer above is uniform by
+ * design, and no acting manager exists here — the page is open to anyone,
+ * which is the point (#1039).
+ */
+function swallowFailure(payload: Payload, error: unknown, what: string): void {
+  payload.logger.error({
+    msg: `managers sign-in page: could not ${what}`,
+    error: error instanceof Error ? error.message : String(error),
+  })
+  captureFailure({ error, source: 'signIn' })
+}
+
+/**
+ * Server Action behind the sign-in form, in both the states it has: a typed
+ * address, and an expired link to renew.
+ *
+ * For a typed address it parses with the endpoint's own schema and runs the
+ * endpoint's own body, so the throttle, the eligibility refusal and the uniform
+ * answer have a single implementation — see `issueMagicLink`.
  */
 export async function requestSignInLinkAction(
   _prev: SignInOutcome | null,
   formData: FormData,
 ): Promise<SignInOutcome> {
+  const payload = await getPayload({ config: payloadConfig })
+  // Not the bare `managersLogin`: that has no `previewAutoSignIn`, so a preview's
+  // own form would mail a manager a link rather than sign them in.
+  const config = managersLoginHere()
+
+  // ⚠ **Only the renew form carries a token, and its presence is the whole
+  // test.** Branching on the value instead would answer an empty token one way
+  // and a refused one another, which is the difference this must not have: the
+  // token is request-supplied here too.
+  const token = formData.get('token')
+  if (typeof token === 'string') {
+    try {
+      await renewExpiredLink({ config, payload, token })
+    } catch (error) {
+      swallowFailure(payload, error, 'renew an expired link')
+    }
+    return RENEWED
+  }
+
   const parsed = magicLinkEmailSchema.safeParse({
     email: formData.get('email'),
     redirect: formData.get('redirect') ?? undefined,
   })
   if (!parsed.success) return MALFORMED
 
-  const payload = await getPayload({ config: payloadConfig })
-  // Not the bare `managersLogin`: that has no `previewAutoSignIn`, so a preview's
-  // own form would mail a manager a link rather than sign them in.
-  const config = managersLoginHere()
-
   let signedIn: Awaited<ReturnType<typeof issueMagicLink>>
   try {
     signedIn = await issueMagicLink({ payload, config, ...parsed.data })
   } catch (error) {
-    // Swallowed for the same reason the endpoint swallows it: only a real
-    // address gets as far as a send, so a surfaced transport failure would
-    // report that the address is real.
-    payload.logger.error({
-      msg: 'managers sign-in page: could not issue a sign-in link',
-      error: error instanceof Error ? error.message : String(error),
-    })
-    // The answer below is uniform by design, so nothing downstream can report
-    // this. No acting manager exists here either — the page is open to anyone,
-    // which is the point (#1039).
-    captureFailure({ error, source: 'signIn' })
+    swallowFailure(payload, error, 'issue a sign-in link')
     return SENT
   }
 

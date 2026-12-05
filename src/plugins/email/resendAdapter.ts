@@ -1,3 +1,4 @@
+import type { EmailTag } from './tags'
 import type { Attachment as NodemailerAttachment } from 'nodemailer/lib/mailer'
 import type { EmailAdapter, SendEmailOptions } from 'payload'
 import type { CreateEmailOptions } from 'resend'
@@ -90,6 +91,16 @@ function toAddressList(
   return addresses.length > 0 ? addresses : undefined
 }
 
+/** Pass `tags` through when it is the `EmailTag[]` shape, and drop it otherwise. */
+function toResendTags(tags: unknown): CreateEmailOptions['tags'] {
+  if (!Array.isArray(tags)) return undefined
+  const valid = tags.filter(
+    (tag): tag is EmailTag =>
+      typeof tag?.name === 'string' && typeof tag?.value === 'string' && tag.value !== '',
+  )
+  return valid.length > 0 ? valid : undefined
+}
+
 export const resendAdapter = (): EmailAdapter => {
   return ({ payload }) => {
     const apiKey = serverEnv.RESEND_API_KEY
@@ -146,6 +157,10 @@ export const resendAdapter = (): EmailAdapter => {
         )
 
         // Convert Payload's SendEmailOptions to Resend's format
+        // Not a nodemailer field: a sender that tags a message adds `tags`
+        // beside the standard ones (`EmailTag`, `./tags.ts`).
+        const tags = toResendTags((message as { tags?: unknown }).tags)
+
         const { data, error } = await resend.emails
           .send({
             from: (message.from as string) || MANAGER_EMAIL_FROM,
@@ -155,6 +170,7 @@ export const resendAdapter = (): EmailAdapter => {
             text: message.text as string,
             ...(replyTo && { replyTo }),
             ...(attachments && { attachments }),
+            ...(tags && { tags }),
           })
           .catch((thrown: unknown) => {
             capture({

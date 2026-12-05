@@ -133,7 +133,7 @@ async function notifyManager(args: {
 
     await sendRegistrationNotification({
       payload: req.payload,
-      recipient: { channel, destination, name: managerDisplayName(manager) },
+      recipient: { channel, destination, managerId: manager.id, name: managerDisplayName(manager) },
       event,
       registrantName,
       registrantEmail,

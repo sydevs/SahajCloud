@@ -25,10 +25,10 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 
+import type { WebhookLogger } from '@/lib/endpoints/webhookDelivery'
 import { serverEnv } from '@/lib/env'
 import { createWorkerSafeLogger } from '@/lib/logger/workerSafeLogger'
 import { transcribeStreamVideo } from '@/lib/transcripts/sync'
-import type { WebhookLogger } from '@/plugins/storage/cloudflareStreamWebhook'
 import { handleStreamWebhook } from '@/plugins/storage/cloudflareStreamWebhook'
 
 import config from '@payload-config'

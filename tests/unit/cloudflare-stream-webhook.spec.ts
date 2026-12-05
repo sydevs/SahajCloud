@@ -10,7 +10,7 @@ import type { Mock } from 'vitest'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { WebhookLogger } from '@/plugins/storage/cloudflareStreamWebhook'
+import type { WebhookLogger } from '@/lib/endpoints/webhookDelivery'
 
 import {
   computeStreamSignature,

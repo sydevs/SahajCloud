@@ -1,5 +1,6 @@
 import type { BrandColors } from '@/lib/branding'
-import { getBrandColors } from '@/lib/branding'
+import { darken, getBrandColors } from '@/lib/branding'
+import { contrastRatio } from '@/lib/branding/themeColors'
 import type { SiteFields } from '@/lib/clients/site'
 import { clientPublicTitle } from '@/lib/clients/site'
 import { getServerUrl } from '@/lib/utilities/serverUrl'
@@ -19,6 +20,8 @@ export interface EmailBrand {
   productName: string
   /** Brand colors (primary / dark / light) for the project. */
   colors: BrandColors
+  /** What text drawn in the brand is: links, action icons, ticks ({@link brandLinkColor}). */
+  linkColor: string
   /** Absolute URL to the project icon — a PNG (email-safe), since emails can't
    * resolve relative paths and render SVG/WebP poorly. */
   iconUrl: string
@@ -41,11 +44,33 @@ export const DEFAULT_EMAIL_PROJECT: ProjectSlug = 'wemeditate-web'
  *   {@link DEFAULT_EMAIL_PROJECT}; every send may override it.
  */
 export function getEmailBrand(project: ProjectSlug = DEFAULT_EMAIL_PROJECT): EmailBrand {
+  const colors = getBrandColors(project)
   return {
     productName: getProjectLabel(project),
-    colors: getBrandColors(project),
+    colors,
+    linkColor: brandLinkColor(colors),
     iconUrl: `${getServerUrl()}${getProjectEmailIcon(project)}`,
   }
+}
+
+/** The card every email's content sits on; a white frame inside it is lighter still. */
+export const CARD_BACKGROUND = '#eff1f4'
+
+/**
+ * The brand shade a link, a secondary button's label and an action icon are
+ * drawn in: the brand's `dark`, darkened only as far as it must go to read at
+ * WCAG AA (4.5:1) on the card, the darker of the two surfaces text sits on.
+ *
+ * ⚠ **A brand's own `dark` is not readable as text on every brand.** We Meditate's
+ * coral measured 3.4:1 and the app's teal 3.7:1, so every link in their emails
+ * failed. The surfaces keep the brand's colours; only text drawn in them moves.
+ */
+export function brandLinkColor(colors: BrandColors): string {
+  let color = colors.dark
+  for (let step = 0; step < 50 && contrastRatio(color, CARD_BACKGROUND) < 4.5; step += 1) {
+    color = darken(color, 2)
+  }
+  return color
 }
 
 /**
@@ -89,16 +114,18 @@ export function getClientEmailBrand(
   client: Pick<Client, 'color1' | 'color2' | 'logo' | 'title'> & { site?: SiteFields | null },
 ): EmailBrand {
   const fallback = getEmailBrand('sahaj-atlas')
+  const colors: BrandColors = {
+    primary: client.color1 || fallback.colors.primary,
+    light: client.color2 || fallback.colors.light,
+    // `Clients` has no dark variant, and `dark` is what links are drawn from,
+    // so a service's links take its own colour rather than the Atlas blue.
+    dark: client.color1 || fallback.colors.dark,
+  }
 
   return {
     productName: clientPublicTitle(client) ?? fallback.productName,
-    colors: {
-      primary: client.color1 || fallback.colors.primary,
-      light: client.color2 || fallback.colors.light,
-      // `Clients` has no dark variant — the layout only uses primary + light
-      // for the gradient, so inheriting the project's dark keeps BrandColors whole.
-      dark: fallback.colors.dark,
-    },
+    colors,
+    linkColor: brandLinkColor(colors),
     iconUrl: resolveClientLogoUrl(client.logo) ?? getEmailBrand('wemeditate-web').iconUrl,
   }
 }

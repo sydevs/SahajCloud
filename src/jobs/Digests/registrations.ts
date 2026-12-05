@@ -96,14 +96,29 @@ export async function registrationGroups(args: {
     page++
   }
 
-  return events
-    .filter((event) => rowsByEvent.get(event.id)?.length)
-    .map((event) => {
-      const rows = rowsByEvent.get(event.id) ?? []
-      return {
-        allUrl: adminDocUrl('events', `${event.id}/registrations`),
-        heading: `${event.title?.trim() || `Event #${event.id}`} · ${rows.length} new`,
-        rows,
-      }
-    })
+  return Promise.all(
+    events
+      .filter((event) => rowsByEvent.get(event.id)?.length)
+      .map(async (event) => {
+        const rows = rowsByEvent.get(event.id) ?? []
+        const { totalDocs } = await req.payload.count({
+          collection: 'user-submissions',
+          where: {
+            and: [
+              activeRegistrationWhere,
+              { event: { equals: event.id } },
+              { createdAt: { less_than_equal: runStart.toISOString() } },
+            ],
+          },
+          overrideAccess: true,
+          req: localeIsolatedReq(req),
+        })
+        return {
+          allTime: totalDocs,
+          allUrl: adminDocUrl('events', `${event.id}/registrations`),
+          title: event.title?.trim() || `Event #${event.id}`,
+          rows,
+        }
+      }),
+  )
 }

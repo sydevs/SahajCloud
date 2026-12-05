@@ -1,380 +1,426 @@
 /**
- * Operator script: send the manager-facing AUTH emails — the invitation
- * (`InviteEmail`, #839) and the sign-in link (`SignInLinkEmail`, #837) — to a
- * Mailpit capture inbox, for visual review. Prints a direct preview link per
- * scenario.
+ * Operator script: send every manager email the login plugin composes — the
+ * responsibility email in each shape, the sign-in link, and the bounce notice —
+ * to a Mailpit capture inbox, for visual review. Prints a direct preview link
+ * per scenario.
  *
  * Usage:
- *   pnpm tsx scripts/preview-manager-emails.ts
+ *   DATABASE_URL=<a database holding the preview fixture> \
+ *     pnpm tsx scripts/preview-manager-emails.ts
  *
- * No database is touched. The four existing `preview-*-emails` scripts cover
- * registrant and event mail; none renders a manager auth email.
+ * Any local dev database holds the fixture (`src/fixture`, loaded at boot), as
+ * does a Railway PR preview's.
  *
- * ⚠ **It drives the real composition, not the template.** Every invitation
- * goes through `composeInvitations`, the function both senders run — the queue
- * task and `issueMagicLink`'s resend — so the subject, the brand, the button
- * and every line are exactly what a real send produces. The `payload` stub
- * answers only the database reads (the `locale: 'all'` roles read, and a
- * `find` per managed collection), and its collection configs are the real
- * ones, so the preview cannot drift.
+ * ⚠ **It drives the real composition against the fixture, inside one
+ * transaction it rolls back.** A responsibility email reads a lot — the
+ * nearest region manager, a region's class count, the site a class is on,
+ * whether a website shows the map — and a stub answering all of it drifted the
+ * day it was written. So each scenario creates its reader, names them on
+ * fixture rows, and calls `composeResponsibilityEmails` as the queue does;
+ * nothing it writes survives the run. It refuses a database without the
+ * fixture, so it cannot be pointed at production by mistake.
+ *
+ * The bounce notice renders its template directly: `recordEmailBounce` reads
+ * outside any transaction, so it could not see a reader this script made.
  */
 
-import type { CollectionConfig, Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
+import { createElement } from 'react'
 
+import { PAGE } from '@/fixture/content-ids'
+import { EVENT_IDS } from '@/fixture/events'
+import { ID } from '@/fixture/ids'
+import { REGION_IDS } from '@/fixture/regions'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
-import { flattenAllFields } from 'payload'
 
+import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
 loadEnvFiles()
 
-// Absolute icon URLs must resolve for the reviewer. Default to production,
-// since the Mailpit viewer cannot reach a localhost URL.
-process.env.SAHAJCLOUD_URL ||= 'https://cloud.sydevelopers.com'
+/** Who assigns everything below. */
+const ASSIGNER = { id: ID.managers.admin, name: 'Anna Schmidt', email: 'anna.schmidt@example.org' }
 
-const SECRET = 'preview-only-secret'
-const ATLAS = 'https://sahajatlas.com'
-
-/**
- * A managed document as the stub returns it: a title, its public page if it has
- * one, and — for a class — the stored fields the invitation's own brief reads.
- */
-type Doc = {
-  title: string
-  url?: string
-  /** What `describeEvent` composes its three lines from. */
-  listing?: {
-    eventType?: 'offline' | 'online'
-    address?: { city?: string; country?: string; street?: string }
-    contactName?: string
-    contactPhone?: string
-    schedule?: Record<string, unknown>
-    /** Attendee denials, which is what marks a class adopted after a flag. */
-    denials?: number
-  }
-}
-
-type Managed = Partial<Record<'events' | 'pages' | 'regions', Doc[]>>
+type Collection = 'clients' | 'events' | 'pages' | 'regions'
 
 interface Scenario {
   label: string
   note: string
-  name: string
-  type: 'admin' | 'manager'
-  /** Accepted before — then the email is a notice with a button to the admin. */
-  accepted?: boolean
-  /** The manager's own `currentProject`. `null` for anyone who never signed in. */
-  currentProject?: null | string
-  /** Who assigned it, for a queued invitation. */
-  assignedBy?: string
-  /** What a `locale: 'all'` read of `roles` returns. */
-  roles: Record<string, string[]>
-  /** The documents naming the manager. */
-  managed: Managed
-  /**
-   * What was queued, for an invitation the queue sends. Absent for a resend,
-   * which names everything held.
-   */
-  queued?: boolean
+  /** Named on these, as the queue records it. */
+  managed?: Partial<Record<Collection, number[]>>
+  /** Of `managed.events`, the classes created with the reader already on them. */
+  created?: number[]
+  /** Roles added, per locale. */
+  roles?: Record<string, string[]>
 }
-
-const event = (title: string, published = true): Doc => ({
-  title,
-  ...(published && { url: `${ATLAS}/berlin/${title.toLowerCase().replaceAll(' ', '-')}` }),
-})
-
-/** A real-looking class, so a brief has something to say. */
-const listedEvent = (title: string, denials = 0): Doc => ({
-  ...event(title),
-  listing: {
-    eventType: 'offline',
-    address: { street: '14 Kastanienallee', city: 'Berlin', country: 'Germany' },
-    contactName: 'Lena Fischer',
-    contactPhone: '+49 30 1234 5678',
-    schedule: {
-      firstDate: '2027-01-05T18:30:00.000Z',
-      firstDate_tz: 'Europe/Berlin',
-      recurrenceType: 'WEEKLY',
-      interval: 1,
-      weekdays: ['tuesday'],
-    },
-    denials,
-  },
-})
 
 const SCENARIOS: Scenario[] = [
   {
-    label: 'atlas · first assignment',
-    note: 'an admin names a new manager on a region and two events — one not yet published',
-    name: 'Lena Fischer',
-    type: 'manager',
-    assignedBy: 'Anna Schmidt',
-    // No stored role: being named on the region and the events IS the Atlas
-    // role, and the `managed` block below is what the email names.
-    roles: {},
-    managed: {
-      regions: [{ title: 'Berlin', url: `${ATLAS}/germany/berlin` }],
-      events: [event('Tuesday Evening Meditation'), event('Sunday Morning Introduction', false)],
-    },
-    queued: true,
+    label: 'class · added with them on it',
+    note: 'an assigner creates a class and names the reader its contact person',
+    managed: { events: [EVENT_IDS.thursday] },
+    created: [EVENT_IDS.thursday],
   },
   {
-    label: 'atlas · adoption, a class the community flagged',
-    note: 'the brief under each class: when and where it meets, what the listing still needs, and why it was taken down',
-    name: 'Mira Keller',
-    type: 'manager',
-    assignedBy: 'Anna Schmidt',
-    roles: {},
-    managed: {
-      events: [listedEvent('Thursday Morning Meditation', 4), listedEvent('Saturday Beginners')],
-    },
-    queued: true,
+    label: 'class · handed over, no public contact',
+    note: 'an existing online class passed to the reader; seekers see no phone or email',
+    managed: { events: [EVENT_IDS.onlineDaily] },
   },
   {
-    label: 'atlas · one event',
-    note: 'a single event — the heading names it',
-    name: 'Tom Becker',
-    type: 'manager',
-    assignedBy: 'Anna Schmidt',
-    roles: {},
-    managed: { events: [event('Meditation in the Park')] },
-    queued: true,
+    label: 'classes · three, one flagged, one not on the map',
+    note: 'each class gets its own card',
+    managed: { events: [EVENT_IDS.thursday, EVENT_IDS.garden, EVENT_IDS.draft] },
   },
   {
-    label: 'atlas · accepted, new events',
-    note: 'a manager who has confirmed — told what is new, with a button to their notification settings',
-    name: 'Amélie Rousseau',
-    type: 'manager',
-    accepted: true,
-    currentProject: 'sahaj-atlas',
-    assignedBy: 'Anna Schmidt',
-    roles: {},
+    label: 'classes · five',
+    note: 'every class keeps its own card, however many there are',
     managed: {
       events: [
-        event('Lunchtime Stress Relief'),
-        event('Beginners Workshop'),
-        event('Evening Sitting', false),
+        EVENT_IDS.thursday,
+        EVENT_IDS.onlineDaily,
+        EVENT_IDS.garden,
+        EVENT_IDS.reminded,
+        EVENT_IDS.escalated,
       ],
     },
-    queued: true,
   },
   {
-    label: 'atlas · unrelated current project',
-    note: 'current project WeMeditate Web, but everything assigned is Atlas — branded Sahaj Atlas',
-    name: 'Marco Bianchi',
-    type: 'manager',
-    accepted: true,
-    currentProject: 'wemeditate-web',
-    roles: {},
-    managed: { regions: [{ title: 'Milan', url: `${ATLAS}/italy/milan` }] },
-    queued: true,
+    label: 'region',
+    note: 'made region manager of a city',
+    managed: { regions: [ID.regions.city] },
   },
   {
-    label: 'we meditate · new role',
-    note: 'a role and nothing to look after — the heading names the role',
-    name: 'Claire Martin',
-    type: 'manager',
-    assignedBy: 'Anna Schmidt',
+    label: 'website · map installed',
+    note: 'asked to look after a site that already shows the map',
+    managed: { clients: [ID.clients.first] },
+  },
+  {
+    label: 'website · map not installed yet',
+    note: 'asked to look after a site that has not put the map up',
+    managed: { clients: [ID.clients.second] },
+  },
+  {
+    label: 'atlas · region, website and classes together',
+    note: 'several kinds in one save: one email, a heading per kind',
+    managed: {
+      regions: [ID.regions.city],
+      clients: [ID.clients.second],
+      events: [EVENT_IDS.thursday, EVENT_IDS.garden],
+    },
+  },
+  {
+    label: 'we meditate · page',
+    note: 'asked to look after a page on the We Meditate website',
+    managed: { pages: [PAGE.welcome] },
+  },
+  {
+    label: 'we meditate · role',
+    note: 'given a role and nothing to look after',
     roles: { fr: ['web-translator'] },
-    managed: {},
-    queued: true,
   },
   {
-    label: 'we meditate · pages',
-    note: 'a translator named on two pages, one unpublished',
-    name: 'Claire Martin',
-    type: 'manager',
-    accepted: true,
-    currentProject: 'wemeditate-web',
-    roles: {},
-    managed: {
-      pages: [
-        { title: 'About Sahaja Yoga', url: 'https://wemeditate.com/about' },
-        { title: 'Meditation for Beginners' },
-      ],
-    },
-    queued: true,
-  },
-  {
-    label: 'two projects',
-    note: 'an Atlas event and a We Meditate page assigned together — one email per project',
-    name: 'Priya Shah',
-    type: 'manager',
-    assignedBy: 'Anna Schmidt',
+    label: 'two projects at once',
+    note: 'a class and a role in one save: one email per project',
+    managed: { events: [EVENT_IDS.thursday] },
     roles: { fr: ['web-translator'] },
-    managed: {
-      events: [event('Tuesday Evening Meditation')],
-      pages: [{ title: 'About Sahaja Yoga', url: 'https://wemeditate.com/about' }],
-    },
-    queued: true,
-  },
-  {
-    label: 'resend · imported atlas manager',
-    note: 'an unaccepted manager asks for a link — the invitation names everything they hold',
-    name: 'Ravi Menon',
-    type: 'manager',
-    roles: {},
-    managed: {
-      regions: [
-        { title: 'Bavaria', url: `${ATLAS}/germany/bavaria` },
-        { title: 'Hesse', url: `${ATLAS}/germany/hesse` },
-      ],
-      events: [
-        event('Tuesday Evening Meditation'),
-        event('Sunday Morning Introduction'),
-        event('Meditation in the Park'),
-        event('Beginners Workshop', false),
-      ],
-    },
   },
 ]
 
 async function main() {
-  const { collections, Managers } = await import('@/collections')
-  const { managerJoins } = await import('@/plugins/login/grantSummary')
+  const payload = await loadPayloadWithoutSchemaChanges()
+  // After the boot, like the config: these reach `serverEnv`, which reads the
+  // environment once, on import.
+  const { createLocalReq, initTransaction, killTransaction } = await import('payload')
   const { managersLogin } = await import('@/collections/Managers/login')
-  const { generateEmail, generateEmailSubject } = await import('@/plugins/login/mail')
-  const { composeInvitations } = await import('@/plugins/login/invite')
-  const { SIGNIN_VALID_FOR } = await import('@/plugins/login')
+  const { composeResponsibilityEmails, SIGNIN_VALID_FOR } = await import('@/plugins/login')
+  const { generateEmail, SIGNIN_SUBJECT } = await import('@/plugins/login/mail')
+  const { BounceNoticeEmail, bounceNoticeSubject } = await import('@/emails/BounceNoticeEmail')
+  const { renderEmail } = await import('@/plugins/email')
 
-  const { transport, messageUrl } = createCaptureTransport()
-  const previews: { label: string; note: string; url: false | string }[] = []
+  await refuseWithoutFixture(payload)
 
-  const send = async (
+  const { capture, report } = createCaptureTransport()
+  /** Every scenario is read by one person, so only the sender varies. */
+  const send = (
     scenario: { label: string; note: string },
-    subject: string,
-    body: { html: string; text: string },
-  ) => {
-    const info = await transport.sendMail({
-      from: 'SahajCloud preview <dev@wemeditate.com>',
-      to: 'manager-preview@example.com',
-      // Label the inbox row so scenarios are distinguishable at a glance. The
-      // real subject still appears inside the message.
-      subject: `[${scenario.label}] ${subject}`,
-      ...body,
+    mail: { from?: string; html: string; replyTo?: string; subject: string; text: string },
+  ) =>
+    capture(scenario, {
+      ...mail,
+      from: mail.from ?? 'SahajCloud preview <dev@wemeditate.com>',
+      to: 'Maria Rossi <maria.rossi@example.org>',
     })
-    previews.push({ label: scenario.label, note: scenario.note, url: messageUrl(info) })
-  }
 
-  // ⚠ **Every collection the summary reads config from, derived from the joins
-  // `Managers` declares.** A hand-written list of four was one short the day
-  // `managedClients` was added, and this script threw on every run — which is
-  // invisible until somebody asks it for a preview.
-  const joined = new Set<string>([
-    Managers.slug,
-    ...managerJoins(Managers.fields).map((join) => join.collection as string),
-  ])
-  // As Payload sanitizes them: flattened fields, and labels filled in from the slug.
-  const stubbed = Object.fromEntries(
-    (collections as CollectionConfig[])
-      .filter((collection) => joined.has(collection.slug))
-      .map((collection) => {
-        const words = collection.slug.charAt(0).toUpperCase() + collection.slug.slice(1)
-        const { plural, singular } = collection.labels ?? {}
-        return [
-          collection.slug,
-          {
-            config: {
-              ...collection,
-              flattenedFields: flattenAllFields({ fields: collection.fields }),
-              labels: {
-                plural: typeof plural === 'string' ? plural : words,
-                singular: typeof singular === 'string' ? singular : words.replace(/s$/, ''),
-              },
-            },
-          },
-        ]
-      }),
-  )
-
-  for (const scenario of SCENARIOS) {
-    // The two reads a summary makes: the roles, and a `find` per managed collection.
-    const payload = {
-      secret: SECRET,
-      collections: stubbed,
-      findByID: async () => ({ roles: scenario.roles }),
-      find: async ({ collection }: { collection: keyof Managed }) => {
-        const titleField = stubbed[collection]!.config.admin?.useAsTitle ?? 'id'
-        return {
-          docs: (scenario.managed[collection] ?? []).map((doc, index) => ({
-            id: index + 1,
-            [titleField]: doc.title,
-            webUrl: doc.url ?? null,
-            ...doc.listing,
-            ...(doc.listing?.denials
-              ? { systemMeta: { communityFeedback: { denials: doc.listing.denials } } }
-              : {}),
-          })),
-        }
-      },
-    } as unknown as Payload
-
-    // What the queue would hold: everything this scenario names, as new.
-    const only = scenario.queued
-      ? {
+  const req = await createLocalReq({}, payload)
+  await initTransaction(req)
+  try {
+    await dressFixture(payload, req)
+    for (const [index, scenario] of SCENARIOS.entries()) {
+      // A request of its own in the same transaction: reads memoize on the
+      // request, and a memo from before a write would print the old row.
+      const scenarioReq = await createLocalReq({}, payload)
+      scenarioReq.transactionID = req.transactionID
+      const reader = await createReader(payload, scenarioReq, index)
+      await assign(payload, scenarioReq, reader.id, scenario)
+      const mails = await composeResponsibilityEmails({
+        assigner: ASSIGNER,
+        config: managersLogin,
+        doc: reader,
+        only: {
+          managed: scenario.managed,
+          created: scenario.created ? { events: scenario.created } : undefined,
           roles: scenario.roles,
-          managed: Object.fromEntries(
-            Object.entries(scenario.managed).map(([slug, docs]) => [
-              slug,
-              docs.map((_, index) => index + 1),
-            ]),
-          ),
-        }
-      : undefined
-
-    const invitations = await composeInvitations({
-      assignedBy: scenario.assignedBy,
-      config: managersLogin,
-      doc: {
-        id: 42,
-        email: 'manager-preview@example.com',
-        name: scenario.name,
-        type: scenario.type,
-        currentProject: scenario.currentProject ?? null,
-        _verified: scenario.accepted === true,
-      },
-      only,
-      payload,
-    })
-    if (invitations.length === 0) throw new Error(`${scenario.label}: the invitation named nothing`)
-
-    // One email per project: label each with its sender when there are several.
-    for (const invitation of invitations) {
-      const label =
-        invitations.length > 1
-          ? `${scenario.label} (${invitation.from.replace(/ <.*/, '')})`
-          : scenario.label
-      await send({ label, note: scenario.note }, invitation.subject, invitation)
+          by: ASSIGNER.id,
+        },
+        payload,
+        req: scenarioReq,
+      })
+      if (mails.length === 0) throw new Error(`${scenario.label}: the email named nothing`)
+      for (const mail of mails) {
+        // One email per project: name the product when there are several.
+        const product = mail.from.match(/ via (.*?) </)?.[1]
+        const label = mails.length > 1 ? `${scenario.label} (${product})` : scenario.label
+        await send({ label, note: scenario.note }, mail)
+      }
     }
+  } finally {
+    await killTransaction(req)
   }
 
-  // The sibling an accepted manager gets instead, so the two can be compared.
   const signInArgs = {
-    doc: { id: 42, email: 'manager-preview@example.com', name: 'Jo Smith' },
-    project: undefined,
-    signInUrl: `${process.env.SAHAJCLOUD_URL}${managersLogin.requestPagePath}?token=PREVIEW-TOKEN`,
+    doc: { id: 42, email: 'maria.rossi@example.org', name: 'Maria Rossi' },
+    project: 'sahaj-atlas' as const,
+    signInUrl: `${process.env.SAHAJCLOUD_URL ?? ''}${managersLogin.requestPagePath}?token=PREVIEW`,
     validFor: SIGNIN_VALID_FOR,
   }
   await send(
-    { label: 'sign-in link', note: 'what an ACCEPTED manager gets when they ask for a link' },
-    generateEmailSubject(signInArgs),
-    await generateEmail(signInArgs),
+    { label: 'sign-in link', note: 'what anyone who asks for a link gets' },
+    { subject: SIGNIN_SUBJECT, ...(await generateEmail(signInArgs)) },
   )
 
-  console.log('\n━━━ Manager auth email previews ━━━\n')
-  console.log('Source: in-memory fixtures')
-  console.log(`\nMailpit inbox (all messages): ${process.env.MAILPIT_URL ?? '(set MAILPIT_URL)'}`)
-  console.log('  credentials: MAILPIT_UI_AUTH in .env.claude.local — messages kept 7 days')
-  console.log(`\nIcons and links resolve against: ${process.env.SAHAJCLOUD_URL}`)
-  console.log(`\nDirect preview links:\n`)
-  for (const { label, note, url } of previews) {
-    console.log(`  ${label}`)
-    console.log(`    ${url}`)
-    console.log(`    ${note}\n`)
+  const server = process.env.SAHAJCLOUD_URL ?? 'http://localhost:3000'
+  const bounced = { email: 'maria.rosi@exmaple.org', name: 'Maria Rossi' }
+  const bounceNotices = [
+    {
+      label: 'bounce · to the region manager',
+      note: 'a class email bounced; the nearest region manager is told',
+      props: {
+        name: 'Jean Moreau',
+        project: 'sahaj-atlas' as const,
+        bounced: { ...bounced, url: null },
+        items: [{ kind: 'class' as const, title: 'Thursday Evening Meditation', url: server }],
+        reason: { kind: 'region' as const, regionName: 'Lyon' },
+        supportEmail: 'contact@sydevelopers.com',
+      },
+    },
+    {
+      label: 'bounce · to the assigner',
+      note: 'a We Meditate page email bounced; whoever assigned it is told',
+      props: {
+        name: 'Anna Schmidt',
+        project: 'wemeditate-web' as const,
+        bounced: { ...bounced, url: null },
+        items: [{ kind: 'page' as const, title: 'Welcome to meditation', url: server }],
+        reason: { kind: 'assigner' as const },
+        supportEmail: 'contact@sydevelopers.com',
+      },
+    },
+    {
+      label: 'bounce · to support',
+      note: 'nobody nearer could be told; support gets the account link too',
+      props: {
+        name: 'SahajCloud support',
+        project: 'sahaj-atlas' as const,
+        bounced: { ...bounced, url: server },
+        items: [{ kind: 'website' as const, title: 'Sahaja Yoga Lyon', url: server }],
+        reason: { kind: 'support' as const },
+        supportEmail: 'contact@sydevelopers.com',
+      },
+    },
+  ]
+  for (const { label, note, props } of bounceNotices) {
+    await send(
+      { label, note },
+      {
+        subject: bounceNoticeSubject(props),
+        ...(await renderEmail(createElement(BounceNoticeEmail, props))),
+      },
+    )
   }
 
-  process.exit(0)
+  report('Manager email previews', [`\nIcons and links resolve against: ${server}`])
+  exitAfterFlush(0)
+}
+
+/** Stop unless the fixture's admin is there: the one proof this is not production. */
+async function refuseWithoutFixture(payload: Payload) {
+  const admin = await payload
+    .findByID({ collection: 'managers', id: ID.managers.admin, depth: 0, overrideAccess: true })
+    .catch(() => null)
+  if (!admin?.email?.endsWith('@fixture.invalid')) {
+    console.error('This database holds no preview fixture. Point DATABASE_URL at a dev database.')
+    process.exit(1)
+  }
+}
+
+/** Real-looking names for the rows the emails print, so the copy reads as it will. */
+async function dressFixture(payload: Payload, req: PayloadRequest) {
+  const write = (collection: Collection | 'managers', id: number, data: Record<string, unknown>) =>
+    payload.db.updateOne({ collection, id, data, req, returning: false })
+
+  await write('managers', ID.managers.regionManager, {
+    name: 'Jean Moreau',
+    email: 'jean.moreau@example.org',
+  })
+  await write('regions', ID.regions.country, { name: 'France' })
+  await write('regions', REGION_IDS.region, { name: 'Auvergne-Rhône-Alpes' })
+  await write('regions', ID.regions.city, { name: 'Lyon' })
+  await write('regions', ID.regions.venue, { name: 'Maison des Associations' })
+  await write('regions', REGION_IDS.citySecond, { name: 'Villeurbanne' })
+  for (const [id, title, domain, page] of [
+    [ID.clients.first, 'Sahaja Yoga France', 'sahajayoga.fr', '/cours-de-meditation'],
+    [ID.clients.second, 'Sahaja Yoga Lyon', 'sahajayoga-lyon.fr', '/carte'],
+  ] as const) {
+    // Groups are written whole, or their other columns are cleared. A class's
+    // site is read off the verified domain, so that one changes too.
+    const { canonical, site } = await payload.findByID({
+      collection: 'clients',
+      id,
+      depth: 0,
+      overrideAccess: true,
+      req,
+      select: { canonical: true, site: true },
+    })
+    const verification = canonical?.verification as
+      undefined | { verified?: null | Record<string, unknown> }
+    await write('clients', id, {
+      title,
+      label: title,
+      site: { ...site, domain, page },
+      canonical: {
+        ...canonical,
+        verification: verification?.verified
+          ? { ...verification, verified: { ...verification.verified, domain } }
+          : verification,
+      },
+    })
+  }
+
+  const lyon = {
+    country: 'FR',
+    region: 'Auvergne-Rhône-Alpes',
+    city: 'Lyon',
+    postCode: '69004',
+  }
+  await write('events', EVENT_IDS.thursday, {
+    title: 'Thursday Evening Meditation',
+    contactName: 'Maria',
+    contactPhone: '+33 6 12 34 56 78',
+    contactEmail: 'maria.rossi@example.org',
+    address: {
+      ...lyon,
+      venueName: 'Maison des Associations',
+      street: '28 Rue Denfert-Rochereau',
+      latitude: 45.7772,
+      longitude: 4.8273,
+    },
+  })
+  await write('events', EVENT_IDS.onlineDaily, { title: 'Morning Meditation Online' })
+  await write('events', EVENT_IDS.garden, {
+    title: 'Saturday Morning Meditation',
+    address: {
+      ...lyon,
+      venueName: null,
+      street: '12 Place Bellecour',
+      latitude: 45.7578,
+      longitude: 4.832,
+    },
+    // Visitors said it no longer meets, and the map took it down.
+    systemMeta: { communityFeedback: { confirmations: 0, denials: 6 } },
+  })
+  await write('events', EVENT_IDS.draft, {
+    title: 'Tuesday Lunchtime Meditation',
+    address: {
+      ...lyon,
+      venueName: null,
+      street: '5 Rue Mercière',
+      latitude: 45.7625,
+      longitude: 4.8317,
+    },
+  })
+  await write('events', EVENT_IDS.reminded, { title: 'Monthly Introduction Evening' })
+  await write('events', EVENT_IDS.escalated, { title: 'Sunday Family Meditation' })
+}
+
+/** A new account, as an assigner's first save would leave it. */
+async function createReader(payload: Payload, req: PayloadRequest, index: number) {
+  const doc = await payload.db.create({
+    collection: 'managers',
+    data: {
+      name: 'Maria Rossi',
+      email: `maria.rossi.${index}@example.org`,
+      type: 'manager',
+      _verified: false,
+    },
+    req,
+    returning: true,
+  })
+  return { ...doc, id: doc.id as number, email: doc.email as string, name: doc.name as string }
+}
+
+/** Name the reader on what the scenario lists, as the assigner's saves would. */
+async function assign(payload: Payload, req: PayloadRequest, readerId: number, scenario: Scenario) {
+  for (const [collection, ids] of Object.entries(scenario.managed ?? {}) as [
+    Collection,
+    number[],
+  ][]) {
+    for (const id of ids) {
+      if (collection === 'events') {
+        await payload.db.updateOne({
+          collection,
+          id,
+          data: { manager: readerId },
+          req,
+          returning: false,
+        })
+        continue
+      }
+      // A region or a website keeps its other managers: the nearest one is who
+      // a class email offers to write to.
+      const current = (await payload.findByID({
+        collection,
+        id,
+        depth: 0,
+        overrideAccess: true,
+        req,
+        select: { managers: true },
+      })) as { managers?: (number | { id: number })[] | null }
+      const managers = (current.managers ?? []).map((each) =>
+        typeof each === 'object' ? each.id : each,
+      )
+      await payload.db.updateOne({
+        collection,
+        id,
+        data: { managers: [...managers, readerId] },
+        req,
+        returning: false,
+      })
+    }
+  }
+  // Through the Local API: the adapter's own write does not reach a localized
+  // `hasMany` select. `context.seed` keeps the queue out of it.
+  for (const [locale, roles] of Object.entries(scenario.roles ?? {})) {
+    await payload.update({
+      collection: 'managers',
+      id: readerId,
+      data: { roles: roles as never },
+      locale: locale as never,
+      overrideAccess: true,
+      context: { seed: true },
+      req,
+    })
+  }
 }
 
 main().catch((error) => {

@@ -12,6 +12,7 @@ Copy `.env.example` and configure it.
 - `DATABASE_URL` — PostgreSQL connection string: `postgres://user:password@host:5432/dbname`.
 - `NEXT_PUBLIC_LOG_LEVEL` — `silent` | `error` | `warn` | `info` | `debug`, for the server Pino logger and the client logger.
 - `RESEND_API_KEY` — Resend API key. Falls back to a mock in dev.
+- `RESEND_WEBHOOK_SECRET` — the `whsec_…` signing secret of the Resend webhook subscribed to `email.bounced` at `/api/webhooks/resend` (production only; `docs/rules/email.md`). Unset, the route answers 503 and reports it.
 - `TURNSTILE_SECRET_KEY`, `TURNSTILE_SITE_KEY` — the Cloudflare Turnstile pair, both held here: the secret verifies every public write, and the site key renders the Atlas widget's challenge page (`GET /api/atlas/challenge`). `.env` carries Cloudflare's always-passes test pair. Production sets both — see `DEPLOYMENT.md` → Captcha.
 - `LEMONFOX_API_KEY` — Lemonfox speech-to-text key, for meditation transcripts. Optional, and an empty value counts as unset. Without it transcription is unavailable: a request writes a failed transcript row saying so, queues no job, and nothing stands in for the real text.
 

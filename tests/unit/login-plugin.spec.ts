@@ -73,6 +73,8 @@ const WIRED_ROUTES = [
   'post /request-magic-link',
   // Every kind of link — the token's own audience picks the rules.
   'post /redeem',
+  // A public page's link, recorded on its way out. It signs nobody in.
+  'get /follow',
 ]
 
 /**

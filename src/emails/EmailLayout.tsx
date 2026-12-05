@@ -19,11 +19,13 @@ import {
 } from 'react-email'
 
 import type { BrandColors } from '@/lib/branding'
+import { contrastRatio } from '@/lib/branding/themeColors'
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import type { EmailStrings } from '@/lib/translations/emailStrings'
-import type { EmailBrand } from '@/plugins/email'
-import { responsibilityLabel } from '@/plugins/login/grantSummary'
-import type { Responsibility, ResponsibilityItem } from '@/plugins/login/grantSummary'
+import { mailtoHref } from '@/lib/utilities/mailto'
+import type { ProjectSlug } from '@/payload-types'
+import type { EmailBrand, EmailIcon } from '@/plugins/email'
+import { CARD_BACKGROUND, emailIconUrl, getEmailBrand } from '@/plugins/email'
 
 /**
  * Non-breaking space, spelled out rather than typed literally: it is the only
@@ -81,32 +83,6 @@ function readableTextOn(painted: string, ...rest: string[]): '#000000' | '#fffff
   return over('#000000', decisive) >= over('#ffffff', decisive) ? '#000000' : '#ffffff'
 }
 
-/** WCAG 2.x contrast ratio between two `#RRGGBB` colours. */
-function contrastRatio(a: string, b: string): number {
-  const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x)
-
-  return (light + 0.05) / (dark + 0.05)
-}
-
-/**
- * WCAG relative luminance — sRGB channels linearised, then weighted.
- *
- * ⚠ **`#RGB` is expanded first.** `colorField`'s validator accepts the short form,
- * so a service really can store `#ff0`; read six digits off it and every channel
- * is `NaN`, which reads as "white is fine" — the exact defect this is here for.
- */
-function relativeLuminance(hex: string): number {
-  const clean = hex.replace('#', '')
-  const digits = clean.length === 3 ? [...clean].map((digit) => digit + digit).join('') : clean
-  const channel = (offset: number) => {
-    const value = parseInt(digits.substring(offset, offset + 2), 16) / 255
-
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-  }
-
-  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
-}
-
 /**
  * Neutral, non-brand structural styles shared across templates. Brand colors
  * never appear here — they are resolved per-send from `EmailBrand`.
@@ -117,7 +93,9 @@ export const styles = {
   // `word-wrap` too: AOL, GMX and Windows Mail ignore `word-break`, and an
   // unbroken fallback URL then widens the whole email on a phone.
   link: { wordBreak: 'break-all', wordWrap: 'break-word' },
-  footer: { fontSize: '12px', color: '#999999', margin: 0 },
+  // #5f6673, not a lighter grey: 12px small print still needs 4.5:1 on the card.
+  footer: { fontSize: '12px', color: '#5f6673', margin: 0 },
+  footerLink: { color: '#5f6673', textDecoration: 'underline' },
   hr: { borderColor: '#dddddd', margin: '30px 0' },
 } satisfies Record<string, CSSProperties>
 
@@ -125,7 +103,7 @@ const labelColumn: CSSProperties = {
   width: '38%',
   padding: '8px 12px',
   verticalAlign: 'top',
-  color: '#6b7280',
+  color: '#5f6673',
   fontWeight: 600,
   fontSize: '14px',
   borderBottom: '1px solid #eef0f2',
@@ -151,104 +129,201 @@ export function DetailRow({ label, children }: { label: string; children: ReactN
   )
 }
 
+/** One action in an {@link ActionList}. */
+export interface EmailAction {
+  href: string
+  icon: EmailIcon
+  label: ReactNode
+  /** Plain words after the link, e.g. "if something isn't right". */
+  note?: ReactNode
+}
+
 /**
- * One row per kind of document a manager looks after, each item linked to its
- * public page or marked not yet public. The invitation and the Atlas migration
- * email list responsibilities the same way.
+ * "Email Jean Dupont, manager for Lyon" — the region manager above a class,
+ * written the same way in every template that offers them.
  */
-export function ResponsibilityRows({
-  brand,
-  responsibilities,
+export function regionManagerAction({
+  body,
+  manager,
+  note,
+  subject,
 }: {
-  brand: EmailBrand
-  responsibilities: Responsibility[]
+  body?: string
+  manager: { email: string; name: string; region: string }
+  note?: ReactNode
+  subject: string
+}): EmailAction {
+  return {
+    href: mailtoHref(manager.email, subject, body),
+    icon: 'mail',
+    label: `Email ${manager.name}, manager for ${manager.region}`,
+    ...(note !== undefined && { note }),
+  }
+}
+
+/** The class or region on the public map. */
+export function viewOnMapAction(href: string): EmailAction {
+  return { href, icon: 'map-pin', label: 'View on the map' }
+}
+
+/**
+ * What the reader can do, as a list of bold links each led by an icon.
+ *
+ * ⚠ **Links, not buttons, wherever an email offers more than one action** (owner
+ * decision, 2026-12-04): a row of two or three buttons reads as a form to fill
+ * in, and a reader who has not opened the Atlas in years needs to see each
+ * choice in words. An email with one action keeps its `BrandButton`.
+ *
+ * The icon is a hosted PNG, since no email client draws `<svg>`, and it is
+ * decorative: the link's own words name the action, so `alt` is empty.
+ */
+export function ActionList({ actions, project }: { actions: EmailAction[]; project: ProjectSlug }) {
+  if (actions.length === 0) return null
+  // The icons are drawn per project, so the label colour comes from the same brand.
+  const { linkColor } = getEmailBrand(project)
+  return (
+    <Section style={actionList}>
+      {actions.map((action, index) => (
+        <Row key={index}>
+          <Column style={actionIconCell}>
+            <Img
+              src={emailIconUrl(action.icon, project)}
+              width="20"
+              height="20"
+              alt=""
+              style={actionIcon}
+            />
+          </Column>
+          <Column style={actionLabelCell}>
+            <Link href={action.href} style={{ ...actionLink, color: linkColor }}>
+              {action.label}
+            </Link>
+            {action.note ? <span style={actionNote}> {action.note}</span> : null}
+          </Column>
+        </Row>
+      ))}
+    </Section>
+  )
+}
+
+const actionList: CSSProperties = { margin: '4px 0 20px' }
+// Fixed width so every label starts on one line, whichever icon leads it.
+const actionIconCell: CSSProperties = { width: '30px', verticalAlign: 'top', padding: '4px 0' }
+const actionIcon: CSSProperties = { display: 'block', marginTop: '2px' }
+const actionLabelCell: CSSProperties = { verticalAlign: 'top', padding: '4px 0' }
+const actionLink: CSSProperties = { fontSize: '16px', fontWeight: 700, textDecoration: 'none' }
+const actionNote: CSSProperties = { fontSize: '14px', color: '#5f6673' }
+
+/** One row of a {@link DetailCard}'s fact table. */
+export interface CardDetail {
+  label: string
+  value: ReactNode
+}
+
+/**
+ * A white card about one thing — a class, a region, a website: its name as a
+ * heading of its own, its details as the `DetailRow` fact table the signup
+ * notice uses, then what the reader can do about it.
+ *
+ * ⚠ **The one way a class is shown in a manager email** (owner decision,
+ * 2026-12-04): the welcome and the monthly check render the same card and
+ * differ only in their `actions`. A region and a website use it too, so every
+ * thing an email names reads the same way.
+ */
+export function DetailCard({
+  actions,
+  details,
+  notice,
+  project,
+  title,
+}: {
+  /** What the reader can do about this one thing. None renders nothing. */
+  actions?: EmailAction[]
+  details: CardDetail[]
+  /** Said before the details — a warning about the thing, when there is one. */
+  notice?: ReactNode
+  project: ProjectSlug
+  title: ReactNode
 }) {
   return (
-    <>
-      {responsibilities.map((responsibility) => (
-        <DetailRow key={responsibility.label} label={responsibilityLabel(responsibility)}>
-          {responsibility.items.map((item, index) => (
-            <Fragment key={index}>
-              {index > 0 ? <br /> : null}
-              {item.url ? (
-                <Link href={item.url} style={{ color: brand.colors.primary }}>
-                  {item.title}
-                </Link>
-              ) : (
-                <>
-                  {item.title}
-                  <span style={notYetPublic}> (Not yet public)</span>
-                </>
-              )}
-              {item.event ? <EventBrief event={item.event} /> : null}
-            </Fragment>
-          ))}
-        </DetailRow>
-      ))}
-    </>
+    <Section style={detailCard}>
+      <Heading as="h3" style={detailCardTitle}>
+        {title}
+      </Heading>
+      {notice}
+      <Section style={detailCardTable}>
+        {details.map((detail) => (
+          <DetailRow key={detail.label} label={detail.label}>
+            {detail.value}
+          </DetailRow>
+        ))}
+      </Section>
+      <ActionList actions={actions ?? []} project={project} />
+    </Section>
   )
 }
 
-const notYetPublic: CSSProperties = {
-  fontSize: '12px',
-  color: '#6b7280',
-  fontStyle: 'italic',
+const detailCard: CSSProperties = {
+  backgroundColor: '#ffffff',
+  borderRadius: '6px',
+  padding: '16px 18px 4px',
+  margin: '0 0 20px',
 }
+const detailCardTitle: CSSProperties = {
+  fontSize: '18px',
+  fontWeight: 700,
+  color: '#1f2937',
+  lineHeight: 1.35,
+  margin: '0 0 12px',
+}
+const detailCardTable: CSSProperties = { margin: '0 0 12px' }
 
-const brief: CSSProperties = { fontSize: '12px', color: '#4b5563', lineHeight: '18px' }
-
-const flaggedNote: CSSProperties = { ...brief, color: '#b45309' }
-
-/**
- * What a class the manager has just been given looks like today: when and
- * where it meets, what the listing is still missing, and — for one the
- * community had voted down — why it was off the map.
- *
- * ⚠ **Shown under the class, not as a section of its own.** An invitation can
- * name several classes, and a section would have to say which one it was
- * about. The flagged line comes first, because it is the one fact that changes
- * what the manager should do before anything else.
- *
- * ⚠ **Plain lines, not `DetailRow` and `ProgressBar`.** Both are section-level:
- * each draws its own table, and this sits inside a `DetailRow`'s value, under
- * one item of a list. `EventVerificationEmail` is the full-width rendering of
- * the same two shapes.
- */
-function EventBrief({ event }: { event: NonNullable<ResponsibilityItem['event']> }) {
-  const { contact, flagged, location, locationLabel, progress, schedule } = event
-  const stillToDo = progress?.open.map((suggestion) => suggestion.label) ?? []
-  // An empty line is not a blank one: an imported listing can carry no schedule
-  // or no address at all, and printing the label alone reads as a defect.
-  const lines = [
-    schedule,
-    location && `${locationLabel}: ${location}`,
-    contact,
-    progress &&
-      `Listing checklist: ${progress.resolved} of ${progress.total} done${
-        stillToDo.length ? ` — still to do: ${stillToDo.join(', ')}` : ''
-      }`,
-  ].filter((line): line is string => Boolean(line))
-
-  return (
-    <>
-      {flagged ? (
-        <div style={flaggedNote}>
-          Attendees reported they could not find this class, so it was taken off the map. Please
-          check the details before anything else.
-        </div>
-      ) : null}
-      {lines.length ? (
-        <div style={brief}>
-          {lines.map((line, index) => (
-            <Fragment key={index}>
-              {index > 0 ? <br /> : null}
-              {line}
-            </Fragment>
-          ))}
-        </div>
-      ) : null}
-    </>
-  )
+/** What a class card says about a class: when, where, and who seekers can reach. */
+export function classDetails({
+  breaks,
+  linkColor,
+  location,
+  online,
+  schedule,
+  seekers,
+}: {
+  /** Scheduled breaks, one line each. */
+  breaks?: string[]
+  /** The brand's `linkColor`, for an online class's link. */
+  linkColor: string
+  /** The address, or the online link. */
+  location?: string
+  online: boolean
+  schedule?: string
+  /** `null` or absent: the listing shows no phone or email. */
+  seekers?: null | string
+}): CardDetail[] {
+  const where =
+    location && /^https?:\/\//.test(location) ? (
+      <Link href={location} style={{ ...styles.link, color: linkColor }}>
+        {location}
+      </Link>
+    ) : (
+      location
+    )
+  return [
+    ...(schedule ? [{ label: 'When', value: schedule }] : []),
+    ...(breaks && breaks.length > 0
+      ? [
+          {
+            label: 'Scheduled breaks',
+            value: breaks.map((line, index) => (
+              <Fragment key={index}>
+                {index > 0 ? <br /> : null}
+                {line}
+              </Fragment>
+            )),
+          },
+        ]
+      : []),
+    ...(location ? [{ label: online ? 'Online' : 'Where', value: where }] : []),
+    { label: 'Seekers can reach', value: seekers || 'No phone or email is shown' },
+  ]
 }
 
 /** A label-above-value itinerary line. */
@@ -281,7 +356,7 @@ export function EventItinerary({
   when?: ReactNode
 }) {
   const { location } = details
-  const accent = brand.colors.primary
+  const accent = brand.linkColor
   return (
     <>
       <Section style={detailBlock}>
@@ -321,21 +396,21 @@ export function EventItinerary({
   )
 }
 
-/** Question-and-answer pairs, each question above its answer; `compact` inside a table row. */
-export function AnswerPairs({
-  answers,
-  compact,
-}: {
-  answers: { label: string; value: string }[]
-  compact?: boolean
-}) {
-  // Keyed by position: a form can ask the same question twice.
-  return answers.map((answer, index) => (
-    <Fragment key={index}>
-      <Text style={compact ? compactQuestion : answerQuestion}>{answer.label}</Text>
-      <Text style={compact ? compactValue : answerValue}>{answer.value}</Text>
-    </Fragment>
-  ))
+/** "What happens next", as a bulleted list; nothing when there is no step. */
+export function NextSteps({ steps }: { steps: ReactNode[] }) {
+  if (steps.length === 0) return null
+  return (
+    <Section style={{ margin: '0 0 16px' }}>
+      <Text style={nextHeading}>What happens next</Text>
+      <ul style={nextList}>
+        {steps.map((step, index) => (
+          <li key={index} style={nextItem}>
+            {step}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  )
 }
 
 /** Forwarded question-and-answer pairs under one heading; nothing when there are none. */
@@ -350,7 +425,13 @@ export function AnswerList({
   return (
     <Section>
       <SectionHeading>{heading}</SectionHeading>
-      <AnswerPairs answers={answers} />
+      {/* Keyed by position: a form can ask the same question twice. */}
+      {answers.map((answer, index) => (
+        <Fragment key={index}>
+          <Text style={answerQuestion}>{answer.label}</Text>
+          <Text style={answerValue}>{answer.value}</Text>
+        </Fragment>
+      ))}
     </Section>
   )
 }
@@ -361,9 +442,9 @@ type BrandButtonVariant = 'primary' | 'secondary'
 function brandButtonVariantStyle(brand: EmailBrand, variant: BrandButtonVariant): CSSProperties {
   return variant === 'secondary'
     ? {
-        color: brand.colors.primary,
+        color: brand.linkColor,
         backgroundColor: '#ffffff',
-        border: `1px solid ${brand.colors.primary}`,
+        border: `1px solid ${brand.linkColor}`,
       }
     : {
         color: brandTextColor(brand.colors),
@@ -376,25 +457,13 @@ interface BrandButtonProps {
   href: string
   brand: EmailBrand
   children: ReactNode
-  /** `primary` (filled brand gradient) or `secondary` (outlined). */
-  variant?: BrandButtonVariant
-  /** Trim the top margin so a secondary button sits close under the primary. */
-  tight?: boolean
 }
 
-/** Call-to-action button — filled brand gradient, or an outlined secondary. */
-export function BrandButton({
-  href,
-  brand,
-  children,
-  variant = 'primary',
-  tight,
-}: BrandButtonProps) {
-  const variantStyle = brandButtonVariantStyle(brand, variant)
-
+/** Call-to-action button, filled with the brand gradient. */
+export function BrandButton({ href, brand, children }: BrandButtonProps) {
   return (
-    <Section style={tight ? buttonContainerTight : buttonContainer}>
-      <Button href={href} style={{ ...button, ...variantStyle }}>
+    <Section style={buttonContainer}>
+      <Button href={href} style={{ ...button, ...brandButtonVariantStyle(brand, 'primary') }}>
         {children}
       </Button>
     </Section>
@@ -471,14 +540,14 @@ export function ProgressBar({
           </Column>
         ) : null}
       </Row>
-      <Text style={{ fontSize: '13px', color: '#6b7280', margin: '6px 0 0', fontWeight: 600 }}>
+      <Text style={{ fontSize: '13px', color: '#5f6673', margin: '6px 0 0', fontWeight: 600 }}>
         {caption}
       </Text>
     </Section>
   )
 }
 
-/** Small uppercase label above a detail table (Event details, Registration answers, …). */
+/** A heading for one part of an email (Registration answers, Make your class easier to find, …). */
 export function SectionHeading({ children }: { children: ReactNode }) {
   return (
     <Heading as="h3" style={sectionHeading}>
@@ -589,7 +658,7 @@ const headerTitle: CSSProperties = {
 }
 
 const card: CSSProperties = {
-  backgroundColor: '#f9f9f9',
+  backgroundColor: CARD_BACKGROUND,
   padding: '28px 20px',
   borderRadius: '0 0 8px 8px',
 }
@@ -606,11 +675,6 @@ const buttonContainer: CSSProperties = {
   margin: '30px 0',
 }
 
-const buttonContainerTight: CSSProperties = {
-  textAlign: 'center',
-  margin: '0 0 30px',
-}
-
 // A small horizontal gap between buttons sitting inline in a centered row.
 const buttonInRow: CSSProperties = {
   margin: '0 6px',
@@ -624,22 +688,21 @@ const button: CSSProperties = {
   display: 'inline-block',
 }
 
-// Small uppercase section label. Shared so every template's section headers
-// (Event details, Registration answers, Event manager, …) match. The generous
-// top margin separates a section from the content above it.
+// Shared so every template's section headers match. Body-coloured and in
+// sentence case: a small grey uppercase label read as a caption, not as the
+// start of a part of the email. The top margin separates it from what precedes.
 const sectionHeading: CSSProperties = {
   margin: '28px 0 10px',
-  fontSize: '12px',
+  fontSize: '17px',
   fontWeight: 700,
-  color: '#6b7280',
-  textTransform: 'uppercase',
-  letterSpacing: '0.04em',
+  color: '#1f2937',
+  lineHeight: 1.35,
 }
 
 // Guest-itinerary stacked row: brand-coloured uppercase label above its value.
 const stackedRow: CSSProperties = { margin: '16px 0' }
 const stackedLabel: CSSProperties = {
-  color: '#6b7280',
+  color: '#5f6673',
   fontSize: '12px',
   fontWeight: 'bold',
   letterSpacing: '0.06em',
@@ -669,5 +732,11 @@ const answerValue: CSSProperties = {
   margin: '0 0 12px',
   whiteSpace: 'pre-wrap',
 }
-const compactQuestion: CSSProperties = { ...answerQuestion, color: '#6b7280', fontSize: '12px' }
-const compactValue: CSSProperties = { ...answerValue, fontSize: '13px', margin: '0 0 6px' }
+const nextHeading: CSSProperties = {
+  color: '#374151',
+  fontSize: '14px',
+  fontWeight: 700,
+  margin: '0 0 4px',
+}
+const nextList: CSSProperties = { margin: 0, paddingLeft: '22px' }
+const nextItem: CSSProperties = { color: '#4b5563', fontSize: '14px', margin: '0 0 4px' }

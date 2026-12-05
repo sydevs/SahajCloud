@@ -120,10 +120,7 @@ export function UserMessageEmail({
         {senderEmail ? (
           <>
             A message came in from{' '}
-            <Link
-              href={`mailto:${senderEmail}`}
-              style={{ ...styles.link, color: brand.colors.primary }}
-            >
+            <Link href={`mailto:${senderEmail}`} style={{ ...styles.link, color: brand.linkColor }}>
               {senderEmail}
             </Link>
             . Reply to this email to answer them directly.

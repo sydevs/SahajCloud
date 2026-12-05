@@ -97,7 +97,7 @@ describe('manager magic-link sign-in', () => {
 
   const expectRefused = (
     answer: { headers: Headers; status: number },
-    reason: 'expired' | 'invalid' | 'invite-accepted',
+    reason: 'expired' | 'invalid',
   ) => {
     expect(answer.status).toBe(302)
     expect(answer.headers.get('Location')).toBe(
@@ -210,7 +210,7 @@ describe('manager magic-link sign-in', () => {
 
       const sent = emailAdapter.findEmailByTo(manager.email)
       expect(sent).toBeDefined()
-      expect(sent!.subject).toContain('sign-in link')
+      expect(sent!.subject).toContain('sign in')
       expect(await stampOf(manager.id)).toBeTruthy()
     })
 
@@ -420,13 +420,13 @@ describe('manager magic-link sign-in', () => {
       expectRefused(await consume(aged), 'expired')
     })
 
-    it('spends an invitation by the invitation rules, never as the sign-in link', async () => {
+    it('opens a legacy invitation by its own rules, leaving the sign-in link outstanding', async () => {
       const manager = await activeManager()
       const link = await linkTokenFor(manager.email)
 
       // Same claims, same instant, valid signature — only the audience differs.
-      // The audience picks the rules: an accepted account's invitation is spent,
-      // and the sign-in link it mimics is left outstanding.
+      // The audience picks the rules: a legacy invitation spends nothing, so
+      // the sign-in link it mimics is left outstanding.
       const invite = await signInviteToken(
         {
           collection: 'managers',
@@ -436,7 +436,7 @@ describe('manager magic-link sign-in', () => {
         payload.secret,
       )
 
-      expectRefused(await consume(invite), 'invite-accepted')
+      expectSignedIn(await consume(invite))
       expectSignedIn(await consume(link))
     })
 

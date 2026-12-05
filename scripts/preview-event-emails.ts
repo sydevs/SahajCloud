@@ -109,7 +109,7 @@ async function persistSampleEvent(): Promise<SampleData> {
 
   let imageId: number | undefined
   try {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="#4a8cd4"/><text x="50%" y="50%" fill="#fff" font-family="sans-serif" font-size="32" text-anchor="middle" dominant-baseline="middle">Saturday Meditation</text></svg>`
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="#2b6db5"/><text x="50%" y="50%" fill="#fff" font-family="sans-serif" font-size="32" text-anchor="middle" dominant-baseline="middle">Saturday Meditation</text></svg>`
     const image = await payload.create({
       collection: 'images',
       data: { alt: 'Saturday Morning Meditation banner' },
@@ -292,7 +292,8 @@ async function main() {
   const nodemailer = (await import('nodemailer')).default
   const { EventVerificationEmail } = await import('@/emails/EventVerificationEmail')
   const { renderEmail } = await import('@/plugins/email')
-  const { reminderButtonUrl } = await import('@/jobs/ExpireEvents/verifyUrl')
+  const { reminderLinks } = await import('@/jobs/ExpireEvents/verifyUrl')
+  const { subjectFor } = await import('@/lib/notifications/channels/email')
   const { formatLongDate } = await import('@/lib/notifications')
   const { EVENT_QUALITY_CHECK_METADATA } = await import('@/lib/eventQuality')
 
@@ -348,7 +349,7 @@ async function main() {
 
   const secret = process.env.PAYLOAD_SECRET || 'preview-secret'
 
-  const { transport, messageUrl } = createCaptureTransport()
+  const { capture, report } = createCaptureTransport()
 
   // Illustrative timing: a shared unpublish date in the future, "today"
   // once expired, and a sample "last verified" age and event-manager
@@ -365,7 +366,11 @@ async function main() {
       { label: 'WhatsApp', value: '+91 98765 43210' },
     ],
   }
-  const regionManager = { name: 'Rohan Patil', email: 'rohan.patil@example.com' }
+  const regionManager = {
+    name: 'Rohan Patil',
+    email: 'rohan.patil@example.com',
+    region: 'Maharashtra',
+  }
 
   // The event manager gets all four levels. Region managers get looped
   // in from escalated onward, with a different framing and the
@@ -387,11 +392,13 @@ async function main() {
     { level: 'expired', audience: 'region' },
   ]
 
-  const previews: { label: string; url: string | false }[] = []
   for (const { level, audience, regionManager: replyTo } of combos) {
-    // The same button ExpireEvents mints, per audience.
-    const verifyUrl = await reminderButtonUrl({
+    // The same links ExpireEvents mints, per audience. Published events link to
+    // the map; expired, unpublished ones do not.
+    const links = await reminderLinks({
       event: { id: sample.eventId, title: sample.eventTitle },
+      eventUrl:
+        level === 'expired' ? null : `https://wemeditate.com/map#/!/events/${sample.eventId}`,
       managerId: sample.managerId,
       now: new Date(),
       role: audience,
@@ -401,10 +408,7 @@ async function main() {
       createElement(EventVerificationEmail, {
         name: audience === 'region' ? 'Rohan Patil' : sample.managerName,
         eventTitle: sample.eventTitle,
-        verifyUrl,
-        // Published events link to the map. Expired, unpublished ones do not.
-        eventUrl:
-          level === 'expired' ? null : `https://wemeditate.com/map#/!/events/${sample.eventId}`,
+        ...links,
         level,
         audience,
         details: sample.details,
@@ -419,38 +423,33 @@ async function main() {
         regionManager: replyTo,
       }),
     )
-    const info = await transport.sendMail({
-      from: 'Sahaj Atlas <dev@wemeditate.com>',
-      to: audience === 'region' ? regionManager.email : sample.managerEmail,
-      // The header the template's reply line promises — the whole point of
-      // reviewing these in a real client rather than in a render test.
-      ...(replyTo && { replyTo: [{ name: replyTo.name, address: replyTo.email }] }),
-      subject: `[${audience}/${level}] ${sample.eventTitle}`,
-      ...body,
-    })
-    previews.push({
-      // Only the manager audience has two forms to tell apart: a region
-      // manager is the contact, so their own copy never carries one.
-      label: `${audience} · ${level}${audience === 'manager' && !replyTo ? ' · no region mgr' : ''}`,
-      url: messageUrl(info),
-    })
+    await capture(
+      {
+        // Only the manager audience has two forms to tell apart: a region
+        // manager is the contact, so their own copy never carries one.
+        label: `${audience} · ${level}${audience === 'manager' && !replyTo ? ' · no region mgr' : ''}`,
+      },
+      {
+        from: 'Sahaj Atlas <dev@wemeditate.com>',
+        to: audience === 'region' ? regionManager.email : sample.managerEmail,
+        // The header the template's reply line promises — the whole point of
+        // reviewing these in a real client rather than in a render test.
+        ...(replyTo && { replyTo: [{ name: replyTo.name, address: replyTo.email }] }),
+        subject: subjectFor(level, audience, sample.eventTitle),
+        ...body,
+      },
+    )
   }
 
-  console.log('\n━━━ Event verification reminder previews ━━━\n')
-  console.log(`Event:    "${sample.eventTitle}"`)
-  console.log(`Manager:  ${sample.managerName} <${sample.managerEmail}>`)
-  if (sample.adminUrl) console.log(`Admin:    ${sample.adminUrl}`)
-  if (sample.regionLine) console.log(`Region:   ${sample.regionLine}`)
-  if (!process.env.PERSIST_EVENT)
-    console.log('(render-only — no database written; set PERSIST_EVENT=1 to seed the event)')
-  console.log(
-    `
-Mailpit inbox (all messages): ${process.env.MAILPIT_URL ?? '(set MAILPIT_URL)'}`,
-  )
-  console.log('  credentials: MAILPIT_UI_AUTH in .env.claude.local — messages kept 7 days')
-  console.log(`\nDirect preview links:`)
-  for (const { label, url } of previews) console.log(`  ${label.padEnd(20)} ${url}`)
-  console.log('')
+  report('Event verification reminder previews', [
+    `\nEvent:    "${sample.eventTitle}"`,
+    `Manager:  ${sample.managerName} <${sample.managerEmail}>`,
+    ...(sample.adminUrl ? [`Admin:    ${sample.adminUrl}`] : []),
+    ...(sample.regionLine ? [`Region:   ${sample.regionLine}`] : []),
+    ...(process.env.PERSIST_EVENT
+      ? []
+      : ['(render-only — no database written; set PERSIST_EVENT=1 to seed the event)']),
+  ])
 
   process.exit(0)
 }
