@@ -71,7 +71,7 @@ function upcomingOccurrences(schedule: Event['schedule'], window: ReminderWindow
   const raw = schedule?.recurrenceType ? rule.between(window.start, window.end, true) : rule.all()
 
   return raw
-    .map((zdt) => new Date(Number(zdt.epochMilliseconds)).toISOString())
+    .map((zdt) => new Date(zdt.epochMilliseconds).toISOString())
     .filter((iso) => withinReminderWindow(iso, window))
 }
 

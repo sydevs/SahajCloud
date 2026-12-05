@@ -245,21 +245,22 @@ every collection or global the app does not stamp (`clients`, `managers`, `users
 
 **Editing the rule** takes the dashboard or a Cache-Rules-scoped API token. That token is
 `CLOUDFLARE_CLAUDE_KEY` in `.env.claude.local` (`docs/environment.md`), which is gitignored and
-local-only, so no cloud session carries it. `CLOUDFLARE_CACHE_PURGE_TOKEN` is purge-scoped and
-cannot edit rules.
+local-only, so no cloud session carries it. `CLOUDFLARE_API_KEY` can purge but cannot edit
+rules.
 
-**Purge-on-write**: set `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_CACHE_PURGE_TOKEN` (scoped to
-`Cache Purge` on this zone) to enable best-effort `Cache-Tag` purge when a cached collection or
-global is written. Unset, every purge is a **silent no-op** and the `s-maxage` TTL is the only
-invalidation.
+**Purge-on-write**: set `CLOUDFLARE_ZONE_ID`, and give `CLOUDFLARE_API_KEY` the zone's
+`Cache Purge` permission, to enable best-effort `Cache-Tag` purge when a cached collection or
+global is written. It runs only on the Railway `production` environment: PR previews fork
+production's variables, but the zone's cache is production's. With the zone unset, every purge
+is a **silent no-op** and the `s-maxage` TTL is the only invalidation.
 
 > **⚠️ Tag purge is not Enterprise-only.** Cloudflare opened all five purge methods —
 > everything, prefix, hostname, URL, tag — to **every plan** in April 2025
 > ([changelog](https://developers.cloudflare.com/changelog/post/2025-04-01-purge-for-all/)).
 > So these credentials are the invalidation path on our plan, not optional polish for one we do
-> not have. **Confirm both variables are set on the Railway production service, and that the
-> token's scope includes cache purge** — unset, `cachePlugin`'s purge logs a warn, returns
-> `false`, and the TTL is all that invalidates. Limits are generous against our use: we purge one
+> not have. **Confirm `CLOUDFLARE_ZONE_ID` is set on the Railway production service, and that
+> `CLOUDFLARE_API_KEY`'s scope includes cache purge** — unset, the purge returns `false`; a key
+> without the permission gets a 403 and logs a warn. Either way the TTL is all that invalidates. Limits are generous against our use: we purge one
 > tag per write, against a 100-tags-per-call ceiling. (#710)
 
 ### Globals are cacheable reads too (#710)
@@ -373,9 +374,10 @@ Never paste a secret into git or email.
 - `CLOUDFLARE_ACCOUNT_ID` — derives the R2 endpoint
 - `CLOUDFLARE_R2_DELIVERY_URL` — public delivery URL, e.g. `https://assets.sydevelopers.com`
 - `CLOUDFLARE_IMAGES_DELIVERY_URL`, `CLOUDFLARE_STREAM_DELIVERY_URL`, `CLOUDFLARE_STREAM_WEBHOOK_SECRET`
-- `CLOUDFLARE_API_KEY` — one token for Images, Stream, and the per-PR preview address
-  (Workers KV Storage:Edit, Workers Scripts:Edit, Zone:Read, zone Workers Routes:Edit)
-- `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_CACHE_PURGE_TOKEN` — enable purge-on-write; unset, every purge is a silent no-op (see [Edge Cache](#edge-cache-cloudflare-cache-rule))
+- `CLOUDFLARE_API_KEY` — the app's one account-owned token: Images:Edit, Stream:Edit and Browser
+  Rendering:Edit on the account, and Cache Purge on the zone. The preview address runs in CI on the
+  org secret `CLOUDFLARE_API_TOKEN` instead (see Previews above)
+- `CLOUDFLARE_ZONE_ID` — enables purge-on-write in production; unset, every purge is a silent no-op (see [Edge Cache](#edge-cache-cloudflare-cache-rule))
 
 ### Sentry and Resend
 

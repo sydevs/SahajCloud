@@ -1,16 +1,22 @@
+import { fixupConfigRules } from '@eslint/compat'
+import { defineConfig, globalIgnores } from 'eslint/config'
 import coreWebVitals from 'eslint-config-next/core-web-vitals'
 import typescript from 'eslint-config-next/typescript'
+import unusedImports from 'eslint-plugin-unused-imports'
 
-const eslintConfig = [
-  // Next.js recommended configs (flat config arrays)
-  ...coreWebVitals,
-  ...typescript,
+export default defineConfig([
+  // ⚠ eslint-plugin-import 2.32 calls `sourceCode.getTokenOrCommentAfter`, which ESLint 10
+  // removed, so `import/order` crashes on its first report. `fixupConfigRules` restores the
+  // removed APIs. Drop it once eslint-plugin-import, eslint-plugin-react and
+  // eslint-plugin-jsx-a11y all declare ESLint 10 support.
+  // These configs register `import` and `react-hooks` themselves, so no block below may
+  // register its own copy: ESLint refuses a second plugin object under one name.
+  ...fixupConfigRules([...coreWebVitals, ...typescript]),
 
   // Global rules
   {
     plugins: {
-      'unused-imports': (await import('eslint-plugin-unused-imports')).default,
-      import: (await import('eslint-plugin-import')).default,
+      'unused-imports': unusedImports,
     },
     rules: {
       // Console warnings (good for production code)
@@ -117,41 +123,33 @@ const eslintConfig = [
   // React hooks: turn off two rules. Older code uses patterns that Next.js
   // 16's stricter rules now flag as noise.
   {
-    plugins: {
-      'react-hooks': (await import('eslint-plugin-react-hooks')).default,
-    },
     rules: {
       'react-hooks/set-state-in-effect': 'off',
       'react-hooks/refs': 'off',
     },
   },
 
-  // Global ignores
-  {
-    ignores: [
-      '.next/',
-      '.wrangler/',
-      '.open-next/',
-      '.claude/',
-      'node_modules/',
-      'dist/',
-      'build/',
-      'coverage/',
-      'src/migrations/',
-      'scripts/',
-      // Auto-generated files
-      'src/payload-types.ts',
-      'src/payload-generated-schema.ts',
-      'src/app/(payload)/admin/importMap.js',
-      'src/app/(payload)/api/graphql-playground/route.ts',
-      'src/app/(payload)/layout.tsx',
-      'src/app/(payload)/admin/\\[\\[...segments\\]\\]/not-found.tsx',
-      'src/app/(payload)/admin/\\[\\[...segments\\]\\]/page.tsx',
-      'src/app/(payload)/api/\\[...slug\\]/route.ts',
-      'src/app/(payload)/api/graphql/route.ts',
-      'worker-configuration.d.ts',
-    ],
-  },
-]
-
-export default eslintConfig
+  globalIgnores([
+    '.next/',
+    '.wrangler/',
+    '.open-next/',
+    '.claude/',
+    'node_modules/',
+    'dist/',
+    'build/',
+    'coverage/',
+    'src/migrations/',
+    'scripts/',
+    // Auto-generated files
+    'src/payload-types.ts',
+    'src/payload-generated-schema.ts',
+    'src/app/(payload)/admin/importMap.js',
+    'src/app/(payload)/api/graphql-playground/route.ts',
+    'src/app/(payload)/layout.tsx',
+    'src/app/(payload)/admin/\\[\\[...segments\\]\\]/not-found.tsx',
+    'src/app/(payload)/admin/\\[\\[...segments\\]\\]/page.tsx',
+    'src/app/(payload)/api/\\[...slug\\]/route.ts',
+    'src/app/(payload)/api/graphql/route.ts',
+    'worker-configuration.d.ts',
+  ]),
+])
