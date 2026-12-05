@@ -2,15 +2,16 @@
  * Invisible translation-key marks: a string carries the key it was translated from, in characters
  * a browser never draws, so a translation preview can find every place one key is on screen.
  *
- * ⚠ **One protocol across three repos, kept byte-identical rather than shared as a package**:
- * this file, SahajCloud's `src/lib/livePreview/translationMarks.ts` (its email preview), and
- * WeMeditateWeb's copy. A consumer marks its strings, and the admin's translation row sends
- * `{ type: TRANSLATION_FOCUS_MESSAGE, key }` to the preview frame. Change all three or none.
+ * ⚠ **One protocol in two repos, kept byte-identical rather than shared as a package**:
+ * SahajAtlasWeb's `src/config/live-preview/translation-marks.ts` (the widget) and SahajCloud's
+ * `src/lib/livePreview/translationMarks.ts` (its email preview). A consumer marks its strings, and
+ * the admin's translation row sends `{ type: TRANSLATION_FOCUS_MESSAGE, key }` to the preview
+ * frame. Change both or neither.
  *
  * The four digit characters are the zero-width set `@vercel/stega` also encodes in, and both
  * delimiters are default-ignorable, so no font draws them. Hand-rolled rather than depending on
- * that package: the key alphabet here is ASCII, and a 40-line codec needs no dependency in three
- * repos.
+ * that package: the key alphabet here is ASCII, and a 40-line codec needs no dependency in either
+ * repo.
  *
  * ⚠ **Marked copy is only for a preview.** A mark makes an empty string non-empty and adds
  * characters a `.length`, a comparison or a `split` will see, so nothing outside a preview
