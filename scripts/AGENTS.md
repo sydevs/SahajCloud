@@ -39,8 +39,7 @@ feature branch would migrate production (#1138). Only a local-only script, such 
 - **`import-region-shapes.ts`** — fills `regions.shape` for every country and state from Natural Earth
   admin-0/admin-1 files (paths passed as flags; matching in `lib/regionShapeMatch.ts`). ⚠ **A dry run
   until `--write`**, which sets the column through `payload.db`, below the hooks: a Local API save
-  would make `nestedDocsPlugin` resave every descendant. `--from-json` matches a REST dump offline
-  and boots nothing.
+  would make `nestedDocsPlugin` resave every descendant.
 - **`signin-link.ts`** — ⚠ **production's break-glass entry** when email delivery is down (#840).
   A script, not a route, so it grants nothing without `DATABASE_URL` and `PAYLOAD_SECRET`.
 - **`redeem-signin-link.ts`** — the way to authenticate a remote seed run (`seeds/AGENTS.md`). ⚠

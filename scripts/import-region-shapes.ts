@@ -22,16 +22,11 @@
  * Usage:
  *   pnpm tsx scripts/import-region-shapes.ts --adm0 <ne adm0.geojson> --adm1 <ne adm1.geojson>
  *   pnpm tsx scripts/import-region-shapes.ts --adm0 … --adm1 … --write [--force] [--only <slug,…>]
- *   pnpm tsx scripts/import-region-shapes.ts --adm0 … --adm1 … --from-json <regions.json> [--out <shapes.json>]
  *
- * `--from-json` reads the regions from a REST dump (`{ docs: [{ id, slug, name, level, parent }] }`)
- * instead of the database, boots nothing, and never writes. `--out` saves the built shapes,
- * keyed `<country>/<region>`, to a file for inspection.
- *
- * Env vars required (not with --from-json): DATABASE_URL, PAYLOAD_SECRET.
+ * Env vars required: DATABASE_URL, PAYLOAD_SECRET.
  */
 import dotenv from 'dotenv'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 
 import type { RegionShape } from '@/payload-types'
 
@@ -48,9 +43,7 @@ interface Options {
   adm0: string
   adm1: string
   force: boolean
-  fromJson?: string
   only?: Set<string>
-  out?: string
   write: boolean
 }
 
@@ -69,10 +62,8 @@ function parseArgs(argv: string[]): Options {
     adm0,
     adm1,
     force: argv.includes('--force'),
-    fromJson: value('--from-json'),
-    out: value('--out'),
     only: only ? new Set(only.split(',').map((slug) => slug.trim())) : undefined,
-    write: argv.includes('--write') && value('--from-json') === undefined,
+    write: argv.includes('--write'),
   }
 }
 
@@ -88,16 +79,12 @@ interface Row {
 
 const kb = (bytes: number) => (bytes / 1024).toFixed(1).padStart(6)
 
-async function loadRows(options: Options): Promise<{
-  rows: RegionRow[]
-  existing: Set<number>
-  payload?: Awaited<ReturnType<typeof loadPayloadWithoutSchemaChanges>>
-}> {
-  if (options.fromJson) {
-    const dump = JSON.parse(readFileSync(options.fromJson, 'utf8')) as
-      { docs: RegionRow[] } | RegionRow[]
-    return { rows: Array.isArray(dump) ? dump : dump.docs, existing: new Set() }
-  }
+async function main(): Promise<void> {
+  dotenv.config({ path: ['.env.local', '.env'] })
+  const options = parseArgs(process.argv.slice(2))
+  const admin0 = readFeatures(options.adm0)
+  const admin1 = readFeatures(options.adm1)
+
   const payload = await loadPayloadWithoutSchemaChanges()
   const { docs } = await payload.find({
     collection: 'regions',
@@ -108,17 +95,7 @@ async function loadRows(options: Options): Promise<{
     select: { name: true, slug: true, level: true, parent: true, shape: true },
   })
   const existing = new Set(docs.filter((doc) => doc.shape != null).map((doc) => doc.id))
-  return { rows: docs as RegionRow[], existing, payload }
-}
-
-async function main(): Promise<void> {
-  dotenv.config({ path: ['.env.local', '.env'] })
-  const options = parseArgs(process.argv.slice(2))
-  const admin0 = readFeatures(options.adm0)
-  const admin1 = readFeatures(options.adm1)
-
-  const { rows: regionRows, existing, payload } = await loadRows(options)
-  const subjects = subjectsFromRegions(regionRows).filter(
+  const subjects = subjectsFromRegions(docs as RegionRow[]).filter(
     (subject) => !options.only || options.only.has(subject.slug),
   )
 
@@ -161,21 +138,8 @@ async function main(): Promise<void> {
     console.log(`  no shape: ${subject.countrySlug}/${subject.slug} (${match.detail})`)
   }
 
-  if (options.out) {
-    const shapes = Object.fromEntries(
-      plan.flatMap(({ subject, built }) =>
-        built ? [[`${subject.countrySlug}/${subject.slug}`, built.shape]] : [],
-      ),
-    )
-    writeFileSync(options.out, JSON.stringify(shapes))
-  }
-
-  if (!options.write || !payload) {
-    console.log(
-      options.fromJson
-        ? '\nOffline: nothing was read or written.'
-        : '\nDry run: pass --write to store them.',
-    )
+  if (!options.write) {
+    console.log('\nDry run: pass --write to store them.')
     exitAfterFlush(unmatched.length > 0 ? 1 : 0)
     return
   }
