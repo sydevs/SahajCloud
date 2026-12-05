@@ -10,6 +10,8 @@
 
 import type { OpenItemFilter, OpenItemPill } from './filters'
 
+import { formatEmbedBox, MIN_EMBED_BOX } from '@/lib/clients/site'
+import type { VerifiedEmbed } from '@/lib/clients/verification'
 import {
   isPublishedStage,
   LADDER_STEPS,
@@ -128,6 +130,14 @@ export type OpenItemRow =
           checkedAt: string
           /** The page the map belongs on, while the nightly check cannot find it there. */
           missingOn: null | string
+          /** The element's box, where the last check found it too small to browse in. */
+          tooSmall: null | NonNullable<VerifiedEmbed['tooSmall']>
+          /**
+           * Whether a search check the site can pass is failing.
+           *
+           * ⚠ Carried, never inferred. A row is open for any one of the three.
+           */
+          searchProblem: boolean
           /** Whether the site still holds its region's links, which the third miss releases. */
           owned: boolean
           /** When the misses released the region, or `null`. */
@@ -214,6 +224,16 @@ const STATUS_TABLE = {
     label: 'Map not found',
     pill: 'error',
     rank: 2,
+    filter: null,
+    counts: true,
+  },
+  // In no filter, like `map-not-found` above, and below it: visitors reach the
+  // page and the links still work, so what they cannot do is browse the map
+  // they were sent to. ⚠ Tied with `search-problem`.
+  'embed-too-small': {
+    label: 'Map too small',
+    pill: 'warning',
+    rank: 3,
     filter: null,
     counts: true,
   },
@@ -388,9 +408,9 @@ function eventStatuses(event: OpenItemEvent, now: Date): OpenItemStatus[] {
  * What is wrong with a service's map, said in a volunteer's terms (#1055): which
  * page and which check is the Install tab's to say, and the row links there.
  *
- * ⚠ **A missing map outranks a search problem, and hides it.** The SEO checks
- * run only on a pass that found the map, so while it is missing their stored
- * result describes a page that is not there.
+ * ⚠ **A missing map outranks the other two, and hides them.** The SEO checks and
+ * the box are both read off a pass that found the map, so while it is missing
+ * their stored result describes a page that is not there.
  */
 function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenItemStatus[] {
   const action = { label: 'Review', target: rowTarget(row) }
@@ -436,13 +456,38 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
         }
     return [status('map-not-found', { lines, action, prompt })]
   }
-  return [
-    status('search-problem', {
-      lines,
-      action,
-      prompt: { before: 'Google is unable to read your map embed. ', link, after: '' },
-    }),
-  ]
+  // Both can stand at once. The box is pushed first because the two share a
+  // rank, so this order is what picks the lead pill — matching the order the
+  // Install tab reads them in (`INSTALL_PROBLEMS`). Nothing enforces that
+  // agreement across the two files; reordering either is a decision.
+  const statuses: OpenItemStatus[] = []
+  if (row.tooSmall) {
+    const box = formatEmbedBox(row.tooSmall)
+    statuses.push(
+      status('embed-too-small', {
+        lines: [`${box} pixels — needs at least ${MIN_EMBED_BOX}`, ...lines],
+        action,
+        prompt: {
+          before: `Your atlas is ${box} pixels on your page, too small for the map. `,
+          link,
+          after: ` and give it at least ${MIN_EMBED_BOX} pixels.`,
+        },
+      }),
+    )
+  }
+  if (row.searchProblem) {
+    statuses.push(
+      status('search-problem', {
+        lines,
+        action,
+        prompt: { before: 'Google is unable to read your map embed. ', link, after: '' },
+      }),
+    )
+  }
+  // ⚠ Total, like `eventStatuses`: the loader emits no such row today, and a
+  // caller reading `placing` would throw rather than show nothing.
+  if (statuses.length === 0) statuses.push(status('up-to-date', { lines, action: null }))
+  return statuses
 }
 
 /** The document a row is, which its title links to. */
