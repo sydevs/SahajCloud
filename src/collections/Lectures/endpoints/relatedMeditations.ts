@@ -1,4 +1,5 @@
 import type { Endpoint, Where } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
@@ -9,6 +10,7 @@ import {
   type MeditationCardData,
 } from '@/lib/meditations/meditationShape'
 import { scoreMeditationByNodes } from '@/lib/meditations/nodeWeights'
+import { errorResponseDoc, pathIdParam, relevanceDocsResponse } from '@/lib/openapi/operations'
 import type { Lecture, Meditation, MeditationsSelect, SubtleSystemNode } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -44,6 +46,58 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100),
   excludedMeditationIds: commaSeparatedIntIds,
 })
+
+const openapi = {
+  tags: ['Lectures'],
+  summary: 'Meditations related to a lecture',
+  description:
+    'Returns daily meditations contextually relevant to a lecture, ranked by ' +
+    "the topical overlap between the lecture's tagged `subtleSystemNodes` and " +
+    "each candidate meditation's cached on-screen node weights " +
+    '(`subtleSystemNodeWeights`). The mirror of ' +
+    '`GET /api/meditations/{id}/related-lectures`. Zero-overlap meditations are ' +
+    'dropped; if fewer than `limit` relevance matches survive shaping, the ' +
+    'remaining slots are topped up with daily meditations by recency ' +
+    '(`createdAt` DESC). Each result is a flat `MeditationCardData` card — the ' +
+    'response shape is fixed, so there are no `select`/`populate` params (unlike ' +
+    'passthrough endpoints such as `/api/events/geojson`). Sets ' +
+    '`Cache-Control: public, max-age=600, s-maxage=600`.',
+  operationId: 'lectureRelatedMeditations',
+  parameters: [
+    pathIdParam('id', 'ID of the lecture whose context drives the ranking.'),
+    {
+      name: 'limit',
+      in: 'query',
+      required: true,
+      description: 'Maximum number of meditation cards to return (1–100).',
+      schema: { type: 'integer', minimum: 1, maximum: 100 },
+    },
+    {
+      name: 'excludedMeditationIds',
+      in: 'query',
+      required: false,
+      description:
+        'Comma-separated meditation IDs to exclude (e.g. meditations the user ' +
+        'has already seen), e.g. `3,4,5`.',
+      schema: { type: 'string', pattern: '^\\d+(,\\d+)*$' },
+    },
+  ],
+  responses: {
+    '200': relevanceDocsResponse(
+      '#/components/schemas/MeditationCardData',
+      ['relevance', 'fallback'],
+      'Related meditations. `source` is `relevance` when every card is a ' +
+        'genuine topical-overlap match, or `fallback` when recency top-ups were ' +
+        'mixed in (or relevance matched nothing). `relevanceCount` is the number ' +
+        'of leading `docs` that are genuine relevance matches (equals ' +
+        '`docs.length` when `source` is `relevance`; `0` when relevance matched ' +
+        'nothing).',
+    ),
+    '400': errorResponseDoc('Missing lecture id, or query param validation failed.'),
+    '403': errorResponseDoc('Caller is not an active API client.'),
+    '404': errorResponseDoc('Lecture not found.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/lectures/:id/related-meditations
@@ -86,6 +140,7 @@ const querySchema = z.object({
 export const lectureRelatedMeditations: Endpoint = {
   path: '/:id/related-meditations',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireActiveClient(req)
     if (denied) return denied

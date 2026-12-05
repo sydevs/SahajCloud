@@ -1,4 +1,5 @@
 import type { Endpoint, Where } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
@@ -12,6 +13,13 @@ import {
   type LecturePlayerData,
 } from '@/lib/lectures/lectureShape'
 import { recomputeWeightsForMeditation } from '@/lib/meditations/nodeWeights'
+import {
+  audiencesIdsParam,
+  forAudienceLimitParam,
+  errorResponseDoc,
+  pathIdParam,
+  relevanceDocsResponse,
+} from '@/lib/openapi/operations'
 import type {
   Lecture,
   LecturesSelect,
@@ -65,6 +73,74 @@ const querySchema = z.object({
   userChoice: z.coerce.number().int().optional(),
   excludedLectureIds: commaSeparatedIntIds,
 })
+
+const openapi = {
+  tags: ['Meditations'],
+  summary: 'Lectures related to a meditation',
+  description:
+    'Returns lectures contextually relevant to a meditation, ranked by ' +
+    "the topical overlap between the meditation's on-screen chakras " +
+    "(its frames' `subtleSystemNodes`, weighted by on-screen seconds) " +
+    "and each lecture's tagged `subtleSystemNodes`. " +
+    'By default, lectures with no chakra overlap are excluded — they ' +
+    'have no relevance signal. ' +
+    'When `userChoice` is set, candidates expand to lectures that ' +
+    'either carry that tag OR have positive chakra overlap (OR ' +
+    'semantics). Results are split into two groups: Group 1 — ' +
+    'userChoice-tagged lectures (weight DESC, id ASC, including ' +
+    'zero-overlap ones); Group 2 — non-tagged lectures with positive ' +
+    'overlap (weight DESC, id ASC). ' +
+    'Pass `audiences` (resolved via `GET /api/audiences/for-user`) to ' +
+    'restrict the candidate pool to lectures eligible for this viewer. ' +
+    'Use `excludedLectureIds` to omit already-watched lectures. ' +
+    'When no lecture matches the relevance criteria, the response falls ' +
+    'back to the generic audience feed (same selection as ' +
+    '`GET /api/lectures/for-audience`); the `source` field reports which ' +
+    'strategy was used, and `excludedLectureIds` are relaxed only if they ' +
+    'would otherwise leave the feed empty. ' +
+    'This endpoint sets `Cache-Control: public, max-age=600, s-maxage=600`.',
+  operationId: 'meditationLectures',
+  parameters: [
+    pathIdParam('id', 'ID of the meditation whose context drives the ranking.'),
+    audiencesIdsParam,
+    forAudienceLimitParam(100),
+    {
+      name: 'userChoice',
+      in: 'query',
+      required: false,
+      description:
+        'Optional ID of a UserChoices doc. Expands candidates to ' +
+        'lectures that either carry this tag OR have positive ' +
+        'subtle-system-node overlap with the meditation (OR semantics). ' +
+        'Tagged lectures are returned first as a group (weight DESC, ' +
+        'including zero-weight); non-tagged positive-overlap lectures ' +
+        'follow.',
+      schema: { type: 'integer' },
+    },
+    {
+      name: 'excludedLectureIds',
+      in: 'query',
+      required: false,
+      description:
+        'Comma-separated lecture IDs to exclude (e.g. lectures the ' + 'user has already watched).',
+      schema: { type: 'string' },
+    },
+  ],
+  responses: {
+    '200': relevanceDocsResponse(
+      '#/components/schemas/LecturePlayerData',
+      ['relevance', 'audience-fallback'],
+      'Related lectures. `source` is `relevance` when `docs` are ranked ' +
+        'by chakra overlap, or `audience-fallback` when nothing matched and ' +
+        '`docs` come from the generic audience feed instead. `relevanceCount` ' +
+        'is the number of leading `docs` that are genuine relevance matches ' +
+        '(equals `docs.length` for `relevance`, `0` for `audience-fallback`).',
+    ),
+    '400': errorResponseDoc('Query param validation failed.'),
+    '403': errorResponseDoc('Caller is not an active API client.'),
+    '404': errorResponseDoc('Meditation not found.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/meditations/:id/related-lectures
@@ -123,6 +199,7 @@ const querySchema = z.object({
 export const meditationLectures: Endpoint = {
   path: '/:id/related-lectures',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireActiveClient(req)
     if (denied) return denied

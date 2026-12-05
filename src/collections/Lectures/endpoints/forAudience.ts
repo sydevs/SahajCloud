@@ -1,4 +1,5 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
@@ -6,6 +7,12 @@ import { audiencesQueryParamSchema } from '@/lib/audiences/audiencesQueryParam'
 import { parseQuery, requireActiveClient } from '@/lib/endpoints'
 import { selectAudienceFeed } from '@/lib/lectures/audienceFeed'
 import { LECTURE_FEED_POPULATE, LECTURE_FEED_SELECT } from '@/lib/lectures/lectureShape'
+import {
+  audiencesIdsParam,
+  forAudienceLimitParam,
+  docsResponse,
+  errorResponseDoc,
+} from '@/lib/openapi/operations'
 import type { Lecture } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -14,6 +21,30 @@ const querySchema = z.object({
   audiences: audiencesQueryParamSchema,
   limit: z.coerce.number().int().min(1).max(100),
 })
+
+const openapi = {
+  tags: ['Lectures'],
+  summary: 'Audience-targeted lecture feed',
+  description:
+    'Returns a feed of lectures whose attached audiences overlap the ' +
+    'supplied `audiences` ID list (OR semantics). Lectures with ' +
+    '`priority > 0` are always returned first, sorted by priority ' +
+    'descending; ties within a priority level are randomised. The ' +
+    'remaining lectures (priority ≤ 0) are returned in random order. ' +
+    'Each lecture is shaped into a flat, player-ready record matching ' +
+    '`LecturePlayerData`. Records carrying `startTime`/`stopTime` denote ' +
+    'a playback window within the lecture; `fullLectureId` (when set) ' +
+    'points at a related lecture for editorial grouping. ' +
+    'Resolve `audiences` first via `GET /api/audiences/for-user`; this ' +
+    'endpoint sets `Cache-Control: public, max-age=600, s-maxage=600`.',
+  operationId: 'lecturesForAudience',
+  parameters: [audiencesIdsParam, forAudienceLimitParam(100)],
+  responses: {
+    '200': docsResponse('#/components/schemas/LecturePlayerData', 'Audience-filtered docs.'),
+    '400': errorResponseDoc('Query param validation failed.'),
+    '403': errorResponseDoc('Caller is not an active API client.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/lectures/for-audience
@@ -39,6 +70,7 @@ const querySchema = z.object({
 export const lecturesForAudience: Endpoint = {
   path: '/for-audience',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireActiveClient(req)
     if (denied) return denied

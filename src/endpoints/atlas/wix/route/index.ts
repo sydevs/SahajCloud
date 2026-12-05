@@ -1,8 +1,15 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
+import { MAX_ATLAS_ROUTE_LENGTH } from '@/endpoints/atlas/seo/atlasRoute'
 import { siteHosts } from '@/lib/clients/site'
 import { parseQuery, readFailureResponse, requireClientAccess } from '@/lib/endpoints'
 import { baseLanguage, DEFAULT_LOCALE, localeForLanguage } from '@/lib/locales'
+import {
+  errorResponseDoc,
+  ROOT_ENDPOINT_FORBIDDEN,
+  queryParameters,
+} from '@/lib/openapi/operations'
 import type { Client } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
@@ -17,6 +24,42 @@ import {
   wixNotFound,
   wixRouteAnswer,
 } from '../shape'
+
+const openapi = {
+  tags: ['Atlas'],
+  summary: 'One atlas route, shaped for a Wix Velo router',
+  description:
+    'The same resolution `GET /api/atlas/seo` answers, in the shape a Wix Velo ' +
+    'router hands to `ok()` / `redirect()` / `notFound()`. Use this **only** from a ' +
+    'Wix site: every other host wants `/api/atlas/seo`. The CMS generates the ' +
+    '`backend/routers.js` that calls this, on the service’s Install tab — do not ' +
+    'hand-write it.\n\n' +
+    '**Every page answer is HTTP 200**, with the page’s own answer in `status`: the ' +
+    'router has to render something for every path Wix hands it, and an HTTP 404 ' +
+    'here is indistinguishable from the endpoint being gone. A view route ' +
+    '(`/gb/london/calendar`, `/search`) renders and publishes its canonical; a moved ' +
+    'route (`/events/1204`, a re-slugged country) is a `301`.\n\n' +
+    'Cache the answer for `cacheSeconds` — a server-rendered site reads this once per ' +
+    'page view, and the router’s own cache is what bounds the volume. Sets ' +
+    '`Cache-Control: public, max-age=300, s-maxage=300`.',
+  operationId: 'atlasWixRoute',
+  parameters: queryParameters(wixRouteQuery),
+  responses: {
+    '200': {
+      description: 'The page to render, the route to redirect to, or `status: 404`. Always 200.',
+      content: {
+        'application/json': {
+          schema: { $ref: '#/components/schemas/AtlasWixRouteResponse' },
+        },
+      },
+    },
+    '400': errorResponseDoc(
+      `\`path\` is missing, empty, or over ${MAX_ATLAS_ROUTE_LENGTH} characters.`,
+    ),
+    '403': errorResponseDoc(ROOT_ENDPOINT_FORBIDDEN),
+    '500': errorResponseDoc('The page metadata could not be built.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/atlas/wix/route?path=/ca/ontario&lang=en
@@ -53,6 +96,7 @@ import {
 export const atlasWixRoute: Endpoint = {
   path: '/atlas/wix/route',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireClientAccess(req)
     if (denied) return denied

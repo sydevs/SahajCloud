@@ -1,6 +1,9 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { emptyPaginatedResponse, requireActiveClient } from '@/lib/endpoints'
+import { selectParameter } from '@/lib/openapi/clientReadParametersDocs'
+import { docsResponse, errorResponseDoc, pathIdParam } from '@/lib/openapi/operations'
 import type { Meditation, Song } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -37,6 +40,45 @@ function resolveSelectedFields(rawSelect: unknown): Set<AllowedField> {
   return selected.size > 0 ? selected : new Set(ALLOWED_FIELDS)
 }
 
+const openapi = {
+  tags: ['Meditations'],
+  summary: 'Background-music songs for a meditation',
+  description:
+    'Returns the songs offered as background music for a meditation: every ' +
+    "song tagged with the meditation's single `songTag` that is flagged " +
+    '`includeForMeditations`, returned in randomized order (the set is ' +
+    'deterministic for a fixed meditation; only ordering varies). Capped at ' +
+    'an internal limit of 100 — there is no client-facing `limit` param. ' +
+    'Each song is trimmed to `id`, `title`, `url`, and `tags` (an array of ' +
+    'song-tag IDs); the `select` query param narrows the response within ' +
+    'that allowlist (`id` is always present). A meditation with no `songTag` ' +
+    'returns an empty paginated response. The body matches the built-in ' +
+    'Payload list shape (`docs` plus pagination metadata).',
+  operationId: 'meditationSongs',
+  parameters: [
+    pathIdParam('id', 'ID of the meditation whose background-music songs to fetch.'),
+    {
+      ...selectParameter,
+      required: false,
+      description:
+        'Optional Payload REST bracket-notation select to narrow the ' +
+        'returned fields within the `{ id, title, url, tags }` allowlist, ' +
+        'e.g. `?select[title]=true`. Out-of-allowlist keys are ignored; ' +
+        '`id` is always returned; omitting `select` returns all four fields.',
+    },
+  ],
+  responses: {
+    '200': docsResponse(
+      '#/components/schemas/MeditationSong',
+      'Paginated list of background-music songs (randomized order).',
+      { paginated: true },
+    ),
+    '400': errorResponseDoc('Missing or invalid meditation id.'),
+    '403': errorResponseDoc('Caller is not an active API client.'),
+    '404': errorResponseDoc('Meditation not found.'),
+  },
+} satisfies CustomEndpointDocumentation
+
 /**
  * GET /api/meditations/:id/songs
  *
@@ -57,6 +99,7 @@ function resolveSelectedFields(rawSelect: unknown): Set<AllowedField> {
 export const meditationSongs: Endpoint = {
   path: '/:id/songs',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireActiveClient(req)
     if (denied) return denied

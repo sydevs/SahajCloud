@@ -148,7 +148,7 @@ Rate limiting is Cloudflare's, at the edge, as for every client route. On top of
 
   `mergeEmbedReport` (`embedMetadata.ts`) computes the decision. The endpoint applies it in one statement — `|| $1::jsonb` merges, `- $2::text[]` deletes evicted keys. Both halves matter: `||` alone can't delete, so the column would grow unbounded while the cap stayed inert.
 
-- Registered in the OpenAPI shim but stays `x-internal` (`docs/rules/openapi.md`).
+- Documented with `custom.openapi` but stays `x-internal` (`docs/rules/openapi.md`).
 
 Tests: `tests/unit/client-embed-metadata.spec.ts` (mount keys incl. `?p=`, the merge), `tests/unit/embed-verification.spec.ts` (marker parsing, error classification, failed/inconclusive), `tests/int/client-canonical.int.spec.ts` (the hook, the endpoint, the job ladder, the cap, and that enabling ownership re-roots `webUrl` while `webPath` stays byte-identical).
 

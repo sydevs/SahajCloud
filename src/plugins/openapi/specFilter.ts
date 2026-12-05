@@ -14,15 +14,15 @@
 
 import type { CollectionSlug } from 'payload'
 
-import type { ProjectSlug } from '@/payload-types'
-import { getAllProjectCollections, getProjectCollections } from '@/plugins/access'
-import type { ContentSlug } from '@/plugins/access/types'
-
 import {
   CLIENT_READ_PARAMETERS,
   FIND_BY_ID_PARAMETERS,
   LIST_PARAMETERS,
-} from './clientReadParametersDocs'
+} from '@/lib/openapi/clientReadParametersDocs'
+import type { ProjectSlug } from '@/payload-types'
+import { getAllProjectCollections, getProjectCollections } from '@/plugins/access'
+import type { ContentSlug } from '@/plugins/access/types'
+
 import { xUserIdParameter } from './rateLimitingDocs'
 
 /**
@@ -203,10 +203,31 @@ function injectSecurityScheme(spec: OpenAPISpec): OpenAPISpec {
 
   // Remove OAuth2-based schemes (payload-oapi adds 'ApiKey' as OAuth2 password flow)
   const filteredSchemes: Record<string, OpenAPISecurityScheme> = {}
+  const removed = new Set<string>()
   for (const [name, scheme] of Object.entries(existingSchemes)) {
     // Keep only non-OAuth2 schemes (removes the default 'ApiKey' password flow)
     if (scheme.type !== 'oauth2') {
       filteredSchemes[name] = scheme
+    } else {
+      removed.add(name)
+    }
+  }
+
+  // ⚠ An operation's own `security` replaces the spec-wide one, and payload-oapi
+  // writes one naming the removed scheme on nearly every operation. Left as is,
+  // each would require a scheme the document no longer defines. `[]` (no
+  // credential, e.g. the calendar feed) is kept.
+  for (const pathItem of Object.values(spec.paths ?? {})) {
+    for (const operation of Object.values(pathItem)) {
+      const security = (operation as OpenAPIOperation | undefined)?.security
+      if (!Array.isArray(security)) continue
+      ;(operation as OpenAPIOperation).security = security.map((requirement) =>
+        Object.fromEntries(
+          Object.entries(requirement as Record<string, string[]>).map(([name, scopes]) =>
+            removed.has(name) ? ['API-Key', []] : [name, scopes],
+          ),
+        ),
+      )
     }
   }
 
@@ -307,8 +328,8 @@ function isBaseCollectionPath(path: string): boolean {
  * Injects `select` / `populate` / `depth` / `limit` / `page` parameters into
  * collection list + findByID GET operations.
  *
- * `payload-oapi` v0.2.5 doesn't surface these params in the auto-generated
- * spec, so Scalar's request-builder panel shows nothing about them. This
+ * `payload-oapi` documents neither `select` nor `populate`, and the rest as bare
+ * types, so Scalar's request-builder panel says nothing of the contract. This
  * walks the filtered spec and adds `$ref`s so clients can discover the
  * bracket-notation format (the source of the #419 confusion).
  *
@@ -432,7 +453,7 @@ export function filterSpec(spec: OpenAPISpec, options: FilterOptions = {}): Open
       // Mark the auto-generated base-collection POST (create) unless the
       // collection is in ALLOW_POST_FOR. A hand-authored custom POST subpath is
       // never a base collection path, so this branch never marks one — whether
-      // such a subpath is documented at all is `CUSTOM_ENDPOINT_PATHS`' question.
+      // such a subpath is documented at all is its own `custom.openapi`'s question.
       if (
         method === 'post' &&
         isBaseCollectionPath(path) &&

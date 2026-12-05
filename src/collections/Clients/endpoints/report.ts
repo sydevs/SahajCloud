@@ -1,4 +1,5 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
@@ -11,6 +12,7 @@ import {
 } from '@/lib/clients/embedMetadata'
 import { siteHosts } from '@/lib/clients/site'
 import { errorResponse, parseBody, requireClientAccess } from '@/lib/endpoints'
+import { errorResponseDoc } from '@/lib/openapi/operations'
 import type { Client } from '@/payload-types'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 import { getPgPool, isHostAllowed, quotedDbSchema } from '@/plugins/usage'
@@ -59,22 +61,47 @@ export interface ClientEmbedReportResponse {
   updated: boolean
 }
 
-const bodySchema = z.object({
-  /**
-   * The page the embed is mounted on, as two fields.
-   *
-   * Separate rather than one URL because that is what the shipped widget sends
-   * (sydevs/SahajAtlasWeb#159) — and because the split is what lets the path be
-   * checked on its own. The widget strips the host page's query string and
-   * fragment before sending; `parseMountKey` re-checks rather than trusting it.
-   */
-  origin: z.string().max(MAX_MOUNT_KEY_LENGTH),
-  pathname: z.string().max(MAX_MOUNT_KEY_LENGTH),
-  mode: z.enum(EMBED_MODES),
-  topLevel: z.boolean(),
-  urlWritable: z.boolean(),
-  paramPersisted: z.boolean(),
-  routing: z.enum(ROUTING_MODES),
+/**
+ * The request body, and the `ClientEmbedReportRequest` component
+ * (`@/plugins/openapi/endpointSchemas`) published from it, so the documented shape cannot drift
+ * from the accepted one.
+ *
+ * The page the embed is mounted on arrives as two fields rather than one URL: that is what the
+ * shipped widget sends (sydevs/SahajAtlasWeb#159), and the split is what lets the path be checked
+ * on its own. The widget strips the host page's query string and fragment before sending;
+ * `parseMountKey` re-checks rather than trusting it.
+ */
+export const embedReportBody = z.object({
+  origin: z
+    .string()
+    .max(MAX_MOUNT_KEY_LENGTH)
+    .describe(
+      'Bare origin of the host page, e.g. `https://sahajayoga.nl`. No path, query or fragment.',
+    ),
+  pathname: z
+    .string()
+    .max(MAX_MOUNT_KEY_LENGTH)
+    .describe(
+      'Path of the host page, e.g. `/locatelessons`. No query string or fragment — the one ' +
+        'exception is a WordPress default permalink, `?p=<digits>`, which is kept because such ' +
+        'sites cannot name their page any other way.',
+    ),
+  mode: z
+    .enum(EMBED_MODES)
+    .describe(
+      '`iframe` when the widget is running inside a frame it did not create, ' +
+        '`inline` when it rendered directly into the host document.',
+    ),
+  topLevel: z
+    .boolean()
+    .describe('Whether the widget is running in the top-level browsing context.'),
+  urlWritable: z.boolean().describe('Whether the widget can write to the host page’s URL.'),
+  paramPersisted: z
+    .boolean()
+    .describe('Whether a written URL parameter survived a reload of the host page.'),
+  routing: z
+    .enum(ROUTING_MODES)
+    .describe('How the widget encodes its state into that URL. There is no `hash` option.'),
 })
 
 /** Human-readable refusal per {@link parseMountKey} rejection reason. */
@@ -86,6 +113,60 @@ const MOUNT_KEY_MESSAGES = {
   credentials: '`origin` must not carry credentials.',
   too_long: 'The reported mount is too long.',
 } as const
+
+/**
+ * Registered so the contract is written down and reachable from
+ * `/api/openapi-raw.json`, but `clients` is in `ALWAYS_HIDDEN_COLLECTIONS`
+ * (and in no project), so `filterSpec` marks this `x-internal` and the public
+ * Scalar UI does not render it. That is the right outcome: this is the
+ * first-party widget's telemetry channel, not a surface a third-party
+ * integrator calls, and advertising it only invites forged reports.
+ */
+const openapi = {
+  tags: ['Clients'],
+  summary: 'Report an observed embed mount',
+  description:
+    'The Sahaj Atlas widget reports what it observed about the page it is ' +
+    'installed on. Records accumulate keyed by **origin + pathname**, so a site ' +
+    'with several embeds produces one record per mount rather than overwriting a ' +
+    'single one. Requires a published client key. `url` must be origin + pathname ' +
+    'only — a query string or fragment is rejected (`400`), not silently stripped, ' +
+    'because the widget already strips them and a payload carrying either means it ' +
+    'is misbehaving. Both the request `Origin`/`Referer` **and** the reported ' +
+    '`url`’s host must be in the client’s domain (`site.domain`, or its www twin). The report is ' +
+    'observation only: it decides whether a mount currently *qualifies* as ' +
+    'canonical, never which mount *is* canonical — a human sets that on the ' +
+    'client. Repeating a recent identical observation is answered `updated: false` ' +
+    'without a write.',
+  operationId: 'clientEmbedReport',
+  requestBody: {
+    required: true,
+    content: {
+      'application/json': {
+        schema: { $ref: '#/components/schemas/ClientEmbedReportRequest' },
+      },
+    },
+  },
+  responses: {
+    '200': {
+      description: 'Report accepted. `updated` is false when nothing changed.',
+      content: {
+        'application/json': {
+          schema: { $ref: '#/components/schemas/ClientEmbedReportResponse' },
+        },
+      },
+    },
+    '400': errorResponseDoc(
+      'Request body failed validation, or `url` was not an absolute http(s) URL of ' +
+        'origin + pathname only. `errors[0].code` is `invalid_url`, ' +
+        '`unsupported_scheme`, `query_or_fragment`, `credentials`, or `too_long`.',
+    ),
+    '403': errorResponseDoc(
+      'Caller is not an active API client, its `Origin`/`Referer` is not the ' +
+        'client’s domain, or the reported `url` is on a host that is not.',
+    ),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * POST /api/clients/report
@@ -126,11 +207,12 @@ const MOUNT_KEY_MESSAGES = {
 export const clientEmbedReport: Endpoint = {
   path: '/report',
   method: 'post',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireClientAccess(req)
     if (denied) return denied
 
-    const parsed = await parseBody(req, bodySchema)
+    const parsed = await parseBody(req, embedReportBody)
     if (!parsed.ok) return parsed.response
     const { origin, pathname, ...observation } = parsed.data
 

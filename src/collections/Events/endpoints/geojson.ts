@@ -1,9 +1,13 @@
 import type { EventFeature, GeoJsonPoint } from './responseTypes'
 import type { Endpoint, PopulateType, SelectType, Sort, Where } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { INVALID_TEXT_REPRESENTATION, mapPostgresCastError } from '@/lib/databaseErrors'
 import { readFailureResponse, requireActiveClient } from '@/lib/endpoints'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
+import { LOCALES } from '@/lib/locales'
+import { CLIENT_READ_PARAMETERS, LIST_PARAMETERS } from '@/lib/openapi/clientReadParametersDocs'
+import { errorResponseDoc } from '@/lib/openapi/operations'
 import type { Event } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 
@@ -49,6 +53,87 @@ const toBoolean = (value: unknown): boolean | undefined => {
   if (value === false || value === 'false') return false
   return undefined
 }
+
+const openapi = {
+  tags: ['Events'],
+  summary: 'Events as a GeoJSON FeatureCollection',
+  description:
+    'A thin GeoJSON wrapper over a standard published-events read. Accepts the ' +
+    'same query params as `GET /api/events` (`where`, `select`, `populate`, ' +
+    '`depth`, `limit`, `page`, `sort`, `locale`) and enforces the same client ' +
+    'rules: `select` is required (400 if missing) and `populate` is required ' +
+    "when `depth > 1`. Each feature's `geometry` is a `Point` at " +
+    '`[address.longitude, address.latitude]` — select those fields to populate ' +
+    'it; events without coordinates (online events, or coords not selected) ' +
+    'return `geometry: null` and are still included. `properties` is the ' +
+    'selected/populated event document verbatim (internal field names). Payload ' +
+    'pagination metadata is returned as foreign members alongside `features`. ' +
+    'Sets `Cache-Control: public, max-age=300, s-maxage=300`.\n\n' +
+    '**Finished events are excluded.** An event is finished once its schedule ' +
+    'has fully run out — `schedule.lastDate`, the end of the final ' +
+    "occurrence's *local* day, is in the past — so an event running today stays " +
+    'in the feed until midnight in its own timezone. Events with no fixed end ' +
+    '(an open-ended recurrence) and dormant `inactive` events are never ' +
+    'finished. The filter is part of the underlying read, so `totalDocs` and ' +
+    'pagination reflect the filtered set, and **your `where` cannot re-include ' +
+    'finished events here**.\n\n' +
+    '**Drafts and events with no `region` are excluded** the same way, for ' +
+    'every caller: the feed serves published events only, each with a ' +
+    '`region`, even to a live-preview request.\n\n' +
+    '`GET /api/events` applies the same default, but there it *can* be ' +
+    'overridden: a `where` that references `schedule.lastDate` (e.g. ' +
+    '`where[schedule.lastDate][less_than]=2026-01-01T00:00:00Z`) opts out and ' +
+    'returns past events. `GET /api/events/{id}` is never filtered — a finished ' +
+    'event still resolves, with a working `webPath` / `webUrl`, so old links ' +
+    'keep opening.',
+  operationId: 'eventsGeoJson',
+  parameters: [
+    // The standard client read params, forwarded straight into the events read, so the same
+    // `select`/`populate` rules apply.
+    ...LIST_PARAMETERS.filter((name) => name !== 'locale').map(
+      (name) => CLIENT_READ_PARAMETERS[name],
+    ),
+    {
+      name: 'where',
+      in: 'query',
+      required: false,
+      description:
+        'Standard Payload `where` filter in bracket notation, e.g. ' +
+        '`where[eventType][equals]=offline`. Applied to the underlying events read.',
+      schema: { type: 'object', additionalProperties: true },
+    },
+    {
+      name: 'sort',
+      in: 'query',
+      required: false,
+      description: 'Field to sort by; prefix with `-` for descending (e.g. `-createdAt`).',
+      schema: { type: 'string' },
+    },
+    {
+      name: 'locale',
+      in: 'query',
+      required: false,
+      // `all` is deliberately absent: `events` has no localized field, so a
+      // cross-locale read of this endpoint resolves to the same feature
+      // collection. The `locale` parameter on the collection reads documents it
+      // (`clientReadParametersDocs.ts`), which is where a consumer looks.
+      description: 'Locale for localized fields. Defaults to the request locale.',
+      schema: { type: 'string', enum: LOCALES.map((l) => l.code) },
+    },
+  ],
+  responses: {
+    '200': {
+      description: 'A GeoJSON FeatureCollection of events.',
+      content: {
+        'application/json': {
+          schema: { $ref: '#/components/schemas/EventFeatureCollection' },
+        },
+      },
+    },
+    '400': errorResponseDoc('`select` missing, or `populate` missing at `depth > 1`.'),
+    '403': errorResponseDoc('Caller is not an active API client.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/events/geojson
@@ -104,6 +189,7 @@ const toBoolean = (value: unknown): boolean | undefined => {
 export const eventsGeoJson: Endpoint = {
   path: '/geojson',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireActiveClient(req)
     if (denied) return denied

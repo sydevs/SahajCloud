@@ -1,9 +1,17 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
 import { audiencesQueryParamSchema } from '@/lib/audiences/audiencesQueryParam'
 import { parseQuery, requireActiveClient } from '@/lib/endpoints'
+import {
+  audiencesIdsParam,
+  forAudienceLimitParam,
+  docsResponse,
+  errorResponseDoc,
+  queryParameters,
+} from '@/lib/openapi/operations'
 import { weightedSample } from '@/lib/utilities/weightedSample'
 import type { AppCard, AppCardsSelect } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
@@ -84,9 +92,37 @@ const APP_CARD_SELECT: AppCardsSelect<true> = {
 
 const querySchema = z.object({
   audiences: audiencesQueryParamSchema,
-  targetSection: z.enum(['hero', 'highlights', 'lectures']),
+  targetSection: z
+    .enum(['hero', 'highlights', 'lectures'])
+    .describe('Section of the app where the card will be shown.'),
   limit: z.coerce.number().int().min(1).max(20),
 })
+
+const openapi = {
+  tags: ['App Cards'],
+  summary: 'Audience-targeted app cards',
+  description:
+    'Returns published app cards targeting the requested `targetSection`, ' +
+    'filtered to those whose `audiences` overlap the supplied list (OR ' +
+    'semantics), and further restricted to cards whose `conditions` are ' +
+    'all present in the supplied list (AND semantics — all condition ' +
+    'audience IDs on the card must appear in `audiences`; cards with no ' +
+    'conditions pass automatically). Results are weighted-random sampled ' +
+    'by `weight`. ' +
+    'Resolve `audiences` first via `GET /api/audiences/for-user`; this ' +
+    'endpoint sets `Cache-Control: public, max-age=600, s-maxage=600`.',
+  operationId: 'appCardsForAudience',
+  parameters: [
+    audiencesIdsParam,
+    ...queryParameters(querySchema.pick({ targetSection: true })),
+    forAudienceLimitParam(20),
+  ],
+  responses: {
+    '200': docsResponse('#/components/schemas/AppCard', 'Audience-filtered docs.'),
+    '400': errorResponseDoc('Query param validation failed.'),
+    '403': errorResponseDoc('Caller is not an active API client.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/app-cards/for-audience
@@ -109,6 +145,7 @@ const querySchema = z.object({
 export const appCardsForAudience: Endpoint = {
   path: '/for-audience',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireActiveClient(req)
     if (denied) return denied

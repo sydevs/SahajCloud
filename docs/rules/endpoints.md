@@ -44,7 +44,7 @@ export const myEndpoint: Endpoint = {
 
 ## Root-level endpoints (the exception)
 
-Almost every endpoint belongs to a collection and lives in its `endpoints/` folder. A resource that belongs to **no** collection goes in `src/endpoints/` and registers on the config root instead, by joining `rootEndpoints` in `src/endpoints/index.ts`. A spec reads that array to hold the OpenAPI shim to it, so an endpoint registered any other way escapes the check:
+Almost every endpoint belongs to a collection and lives in its `endpoints/` folder. A resource that belongs to **no** collection goes in `src/endpoints/` and registers on the config root instead, by joining `rootEndpoints` in `src/endpoints/index.ts`. A spec reads that array to hold the OpenAPI document to it, and the spec filter reads it to decide which root paths to publish, so an endpoint registered any other way escapes both:
 
 ```typescript
 // src/endpoints/index.ts — payload.config.ts spreads `rootEndpoints` into `endpoints`
@@ -142,20 +142,20 @@ handler: async (req) => {
 
 **An endpoint gated on a collection permission takes `requireManagerPermission`, or `requireCollectionPermission` when an API client is a legitimate caller too** — both from `@/lib/endpoints`, differing only in whether `requireActiveManager` runs first. ⚠ **Neither replaces `requireActiveClient`**: a client-facing endpoint still calls that first, or it loses the rejected-credential signal above and, as a root endpoint, the origin and usage calls anchored to it. Never spell the permission check out at the handler — the scope it passes is `roleScopeFromLocale(req.locale)`, and `tests/unit/endpoint-permission-gate.spec.ts` fails a call written out under `src/collections/**` or `src/endpoints/**` (#701, #969).
 
-### 2. Register it in the OpenAPI shim
+### 2. Document it with `custom.openapi`
 
-`payload-oapi` does not auto-generate paths for custom collection endpoints, so a new one stays invisible in `/api/docs` until hand-authored. For every endpoint:
+`payload-oapi` documents a custom endpoint only when it carries an OpenAPI operation, so a new one stays invisible in `/api/docs` until it has one. For every client-facing endpoint:
 
-- Add the path to `CUSTOM_ENDPOINT_PATHS` in `src/plugins/openapi/customEndpoints.ts` (keep the `/api/` prefix — project visibility keys off it), plus any response schema in `CUSTOM_ENDPOINT_SCHEMAS`.
+- Declare `const openapi = { … } satisfies CustomEndpointDocumentation` above the endpoint and set `custom: { openapi }` on it. Build it from `@/lib/openapi/operations` and `@/lib/openapi/clientReadParametersDocs`; a response schema it names by `$ref` goes in `CUSTOM_ENDPOINT_SCHEMAS` (`src/plugins/openapi/endpointSchemas.ts`).
 - Document every path and query param, and match the response schema to the handler's return type exactly.
 - Add the path and schema to the guard in `tests/unit/openapi-custom-endpoints.spec.ts`.
 - Add a row to the custom-endpoint table in `docs/rules/openapi.md`.
 
-See `docs/rules/openapi.md` for the full shim contract.
+A manager-only endpoint carries no `custom.openapi`, and is listed as such in `openapi-endpoint-coverage.spec.ts`. See `docs/rules/openapi.md` for the full contract.
 
 ### 3. select / populate — match the output model
 
-**Passthrough endpoints** forward the query into a Payload read and return the docs (`GET /api/events/geojson`). These **must** accept and document `select`, `populate`, and `depth` — reuse `selectParameter`, `populateParameter`, and `depthParameter` from `clientReadParametersDocs.ts`, and enforce the client read contract: `select` required, and `populate` required when `depth > 1`.
+**Passthrough endpoints** forward the query into a Payload read and return the docs (`GET /api/events/geojson`). These **must** accept and document `select`, `populate`, and `depth` — reuse `selectParameter`, `populateParameter` and `depthParameter` from `clientReadParametersDocs.ts` — or the whole list as `LIST_PARAMETERS` over `CLIENT_READ_PARAMETERS`, as `geojson.ts` does, so a parameter added there reaches the endpoint too — and enforce the client read contract: `select` required, and `populate` required when `depth > 1`.
 
 ⚠ **A passthrough coercing `limit` or `page` itself must forward an uncoercible value, not drop it.** Payload's `parseParams` runs on its own REST layer and nowhere else, so such a handler coerces qs's strings by hand — and dropping what it cannot read substitutes payload's default, leaving the client gate nothing to refuse. That is how `?limit=abc` answered 200 on the geojson feed while `/api/events` answered 400 (#889). `toBoundedNumber` there is the shape: coerce what coerces, forward what does not.
 
