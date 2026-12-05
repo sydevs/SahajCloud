@@ -27,6 +27,10 @@
 import type { Payload, PayloadRequest } from 'payload'
 import { createElement } from 'react'
 
+import { PAGE } from '@/fixture/content-ids'
+import { EVENT_IDS } from '@/fixture/events'
+import { ID } from '@/fixture/ids'
+import { REGION_IDS } from '@/fixture/regions'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
@@ -35,28 +39,8 @@ import { createCaptureTransport } from './mailpit-transport'
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
 loadEnvFiles()
 
-/** The fixture rows the scenarios use (`src/fixture/*.ts`). */
-const FIXTURE = {
-  admin: 1_001_001,
-  regionManager: 1_001_002,
-  country: 1_002_001,
-  region: 1_002_004,
-  city: 1_002_002,
-  venue: 1_002_003,
-  citySecond: 1_002_005,
-  thursday: 1_025_001,
-  onlineDaily: 1_025_002,
-  reminded: 1_025_003,
-  escalated: 1_025_004,
-  draft: 1_025_010,
-  garden: 1_025_012,
-  installedSite: 1_022_001,
-  newSite: 1_022_002,
-  page: 1_014_001,
-} as const
-
 /** Who assigns everything below. */
-const ASSIGNER = { id: FIXTURE.admin, name: 'Anna Schmidt', email: 'anna.schmidt@example.org' }
+const ASSIGNER = { id: ID.managers.admin, name: 'Anna Schmidt', email: 'anna.schmidt@example.org' }
 
 type Collection = 'clients' | 'events' | 'pages' | 'regions'
 
@@ -75,60 +59,60 @@ const SCENARIOS: Scenario[] = [
   {
     label: 'class · added with them on it',
     note: 'an assigner creates a class and names the reader its contact person',
-    managed: { events: [FIXTURE.thursday] },
-    created: [FIXTURE.thursday],
+    managed: { events: [EVENT_IDS.thursday] },
+    created: [EVENT_IDS.thursday],
   },
   {
     label: 'class · handed over, no public contact',
     note: 'an existing online class passed to the reader; seekers see no phone or email',
-    managed: { events: [FIXTURE.onlineDaily] },
+    managed: { events: [EVENT_IDS.onlineDaily] },
   },
   {
     label: 'classes · three, one flagged, one not on the map',
     note: 'each class gets its own card',
-    managed: { events: [FIXTURE.thursday, FIXTURE.garden, FIXTURE.draft] },
+    managed: { events: [EVENT_IDS.thursday, EVENT_IDS.garden, EVENT_IDS.draft] },
   },
   {
     label: 'classes · five',
     note: 'every class keeps its own card, however many there are',
     managed: {
       events: [
-        FIXTURE.thursday,
-        FIXTURE.onlineDaily,
-        FIXTURE.garden,
-        FIXTURE.reminded,
-        FIXTURE.escalated,
+        EVENT_IDS.thursday,
+        EVENT_IDS.onlineDaily,
+        EVENT_IDS.garden,
+        EVENT_IDS.reminded,
+        EVENT_IDS.escalated,
       ],
     },
   },
   {
     label: 'region',
     note: 'made region manager of a city',
-    managed: { regions: [FIXTURE.city] },
+    managed: { regions: [ID.regions.city] },
   },
   {
     label: 'website · map installed',
     note: 'asked to look after a site that already shows the map',
-    managed: { clients: [FIXTURE.installedSite] },
+    managed: { clients: [ID.clients.first] },
   },
   {
     label: 'website · map not installed yet',
     note: 'asked to look after a site that has not put the map up',
-    managed: { clients: [FIXTURE.newSite] },
+    managed: { clients: [ID.clients.second] },
   },
   {
     label: 'atlas · region, website and classes together',
     note: 'several kinds in one save: one email, a heading per kind',
     managed: {
-      regions: [FIXTURE.city],
-      clients: [FIXTURE.newSite],
-      events: [FIXTURE.thursday, FIXTURE.garden],
+      regions: [ID.regions.city],
+      clients: [ID.clients.second],
+      events: [EVENT_IDS.thursday, EVENT_IDS.garden],
     },
   },
   {
     label: 'we meditate · page',
     note: 'asked to look after a page on the We Meditate website',
-    managed: { pages: [FIXTURE.page] },
+    managed: { pages: [PAGE.welcome] },
   },
   {
     label: 'we meditate · role',
@@ -138,7 +122,7 @@ const SCENARIOS: Scenario[] = [
   {
     label: 'two projects at once',
     note: 'a class and a role in one save: one email per project',
-    managed: { events: [FIXTURE.thursday] },
+    managed: { events: [EVENT_IDS.thursday] },
     roles: { fr: ['web-translator'] },
   },
 ]
@@ -279,7 +263,7 @@ async function main() {
 /** Stop unless the fixture's admin is there: the one proof this is not production. */
 async function refuseWithoutFixture(payload: Payload) {
   const admin = await payload
-    .findByID({ collection: 'managers', id: FIXTURE.admin, depth: 0, overrideAccess: true })
+    .findByID({ collection: 'managers', id: ID.managers.admin, depth: 0, overrideAccess: true })
     .catch(() => null)
   if (!admin?.email?.endsWith('@fixture.invalid')) {
     console.error('This database holds no preview fixture. Point DATABASE_URL at a dev database.')
@@ -292,18 +276,18 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
   const write = (collection: Collection | 'managers', id: number, data: Record<string, unknown>) =>
     payload.db.updateOne({ collection, id, data, req, returning: false })
 
-  await write('managers', FIXTURE.regionManager, {
+  await write('managers', ID.managers.regionManager, {
     name: 'Jean Moreau',
     email: 'jean.moreau@example.org',
   })
-  await write('regions', FIXTURE.country, { name: 'France' })
-  await write('regions', FIXTURE.region, { name: 'Auvergne-Rhône-Alpes' })
-  await write('regions', FIXTURE.city, { name: 'Lyon' })
-  await write('regions', FIXTURE.venue, { name: 'Maison des Associations' })
-  await write('regions', FIXTURE.citySecond, { name: 'Villeurbanne' })
+  await write('regions', ID.regions.country, { name: 'France' })
+  await write('regions', REGION_IDS.region, { name: 'Auvergne-Rhône-Alpes' })
+  await write('regions', ID.regions.city, { name: 'Lyon' })
+  await write('regions', ID.regions.venue, { name: 'Maison des Associations' })
+  await write('regions', REGION_IDS.citySecond, { name: 'Villeurbanne' })
   for (const [id, title, domain, page] of [
-    [FIXTURE.installedSite, 'Sahaja Yoga France', 'sahajayoga.fr', '/cours-de-meditation'],
-    [FIXTURE.newSite, 'Sahaja Yoga Lyon', 'sahajayoga-lyon.fr', '/carte'],
+    [ID.clients.first, 'Sahaja Yoga France', 'sahajayoga.fr', '/cours-de-meditation'],
+    [ID.clients.second, 'Sahaja Yoga Lyon', 'sahajayoga-lyon.fr', '/carte'],
   ] as const) {
     // Groups are written whole, or their other columns are cleared. A class's
     // site is read off the verified domain, so that one changes too.
@@ -336,7 +320,7 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
     city: 'Lyon',
     postCode: '69004',
   }
-  await write('events', FIXTURE.thursday, {
+  await write('events', EVENT_IDS.thursday, {
     title: 'Thursday Evening Meditation',
     contactName: 'Maria',
     contactPhone: '+33 6 12 34 56 78',
@@ -349,8 +333,8 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
       longitude: 4.8273,
     },
   })
-  await write('events', FIXTURE.onlineDaily, { title: 'Morning Meditation Online' })
-  await write('events', FIXTURE.garden, {
+  await write('events', EVENT_IDS.onlineDaily, { title: 'Morning Meditation Online' })
+  await write('events', EVENT_IDS.garden, {
     title: 'Saturday Morning Meditation',
     address: {
       ...lyon,
@@ -362,7 +346,7 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
     // Visitors said it no longer meets, and the map took it down.
     systemMeta: { communityFeedback: { confirmations: 0, denials: 6 } },
   })
-  await write('events', FIXTURE.draft, {
+  await write('events', EVENT_IDS.draft, {
     title: 'Tuesday Lunchtime Meditation',
     address: {
       ...lyon,
@@ -372,8 +356,8 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
       longitude: 4.8317,
     },
   })
-  await write('events', FIXTURE.reminded, { title: 'Monthly Introduction Evening' })
-  await write('events', FIXTURE.escalated, { title: 'Sunday Family Meditation' })
+  await write('events', EVENT_IDS.reminded, { title: 'Monthly Introduction Evening' })
+  await write('events', EVENT_IDS.escalated, { title: 'Sunday Family Meditation' })
 }
 
 /** A new account, as an assigner's first save would leave it. */
