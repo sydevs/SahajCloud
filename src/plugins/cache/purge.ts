@@ -1,17 +1,19 @@
 import { serverEnv } from '@/lib/env'
+import { railwayEnvironmentName } from '@/lib/env/deploymentEnvironment'
 
 /**
  * Best-effort Cloudflare edge-cache purge.
  *
- * Purges by `Cache-Tag` or by exact `files` URL. It is a no-op — returning
- * `false` — unless both `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_CACHE_PURGE_TOKEN`
- * are set, so it's inert in dev, in preview, and anywhere the edge cache isn't
- * wired up yet. It never throws: a failed purge must not fail the content write
- * that triggered it (the edge TTL is the backstop invalidation).
+ * Purges by `Cache-Tag` or by exact `files` URL. It never throws: a failed
+ * purge must not fail the content write that triggered it (the edge TTL is
+ * the backstop invalidation).
  *
- * Set both variables on any environment that fronts a Cache Rule — see
- * `DEPLOYMENT.md` § Edge Cache for which plans support tag purge, the token
- * scope, and what an unset pair costs.
+ * ⚠ **Production only, by environment name.** PR previews fork production's
+ * variables, so they carry the same key and zone, but the zone's cache is
+ * production's: a preview edit must not purge it.
+ *
+ * See `DEPLOYMENT.md` § Edge Cache for the token scope and what an unset zone
+ * costs.
  *
  * See `cachePlugin`'s write hooks (`index.ts`) for the callers and `./policy`
  * (`CACHEABLE_SLUGS`, `CACHEABLE_GLOBALS`) for the `Cache-Tag`s these
@@ -46,8 +48,8 @@ export async function purgeCloudflareCache(
   { fetchFn = fetch, logger = NOOP_LOGGER }: PurgeDeps = {},
 ): Promise<boolean> {
   const zoneId = serverEnv.CLOUDFLARE_ZONE_ID
-  const token = serverEnv.CLOUDFLARE_CACHE_PURGE_TOKEN
-  if (!zoneId || !token) return false
+  const token = serverEnv.CLOUDFLARE_API_KEY
+  if (railwayEnvironmentName() !== 'production' || !zoneId || !token) return false
 
   const body = input.tags?.length
     ? { tags: input.tags }
