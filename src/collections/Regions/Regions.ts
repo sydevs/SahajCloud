@@ -17,6 +17,7 @@ import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
+import { regionShapeProblem } from './regionShape'
 import { buildRegionWebPath } from './webPath'
 
 /**
@@ -30,6 +31,9 @@ import { buildRegionWebPath } from './webPath'
  */
 const isManualLocation = (data: Record<string, unknown>): boolean =>
   isManualMapboxId(data?.mapboxId)
+
+/** Only a country or a state has an outline the atlas draws. */
+const hasShape = (level: unknown): boolean => level === 'country' || level === 'region'
 
 /**
  * Condition for a per-level `children` join. It shows the tab only once the
@@ -122,6 +126,8 @@ export const Regions: CollectionConfig = {
     childrenRegions: false,
     childrenCities: false,
     childrenVenues: false,
+    // A shape runs to tens of kilobytes. Only a read that names it gets it.
+    shape: false,
   },
   hooks: {
     beforeChange: [fillRegionPoint],
@@ -326,6 +332,19 @@ export const Regions: CollectionConfig = {
                   admin: { description: 'Radius in meters.', condition: isManualLocation },
                 },
               ],
+            },
+            {
+              name: 'shape',
+              type: 'json',
+              validate: (value, { jsonError }) =>
+                jsonError !== undefined
+                  ? 'The shape is not valid JSON.'
+                  : (regionShapeProblem(value) ?? true),
+              admin: {
+                description:
+                  'A GeoJSON Polygon or MultiPolygon geometry (not a Feature), as drawn or exported at geojson.io. The atlas map outlines it and frames the camera on it. Leave empty to show no outline.',
+                condition: (data) => hasShape(data?.level),
+              },
             },
           ],
         },

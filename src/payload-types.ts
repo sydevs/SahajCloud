@@ -1574,6 +1574,18 @@ export interface Region {
    * Radius in meters.
    */
   radius?: number | null;
+  /**
+   * A GeoJSON Polygon or MultiPolygon geometry (not a Feature), as drawn or exported at geojson.io. The atlas map outlines it and frames the camera on it. Leave empty to show no outline.
+   */
+  shape?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   events?: {
     docs?: (number | Event)[];
     hasNextPage?: boolean;
@@ -5136,6 +5148,7 @@ export interface RegionsSelect<T extends boolean = true> {
   latitude?: T;
   longitude?: T;
   radius?: T;
+  shape?: T;
   events?: T;
   childrenRegions?: T;
   childrenCities?: T;
