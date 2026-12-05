@@ -27,7 +27,12 @@ export const extractAudioDuration =
 
     let duration: number | undefined
     try {
-      const { format } = await parseBuffer(req.file.data, { mimeType: req.file.mimetype })
+      const { format } = await parseBuffer(
+        req.file.data,
+        { mimeType: req.file.mimetype },
+        // Only the duration is read, so an embedded cover is parsed for nothing.
+        { skipCovers: true },
+      )
       duration = format.duration == null ? undefined : Math.round(format.duration)
     } catch (error) {
       req.payload.logger.warn({
