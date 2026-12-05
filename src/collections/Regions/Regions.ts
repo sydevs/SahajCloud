@@ -2,12 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 
-import {
-  hideUntilCreated,
-  legacyMigrationFields,
-  publicUrlFields,
-  slugField,
-} from '@/fields'
+import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
 import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'

@@ -17,8 +17,7 @@ const polygon = z
  * ⚠ No `minItems` anywhere: json-schema-to-typescript turns one into a tuple type, so a ring
  * of four would generate a four-position tuple that no built geometry can be assigned to.
  */
-export const regionShapeSchema = z
-  .discriminatedUnion('type', [
-    z.object({ type: z.literal('Polygon'), coordinates: polygon }),
-    z.object({ type: z.literal('MultiPolygon'), coordinates: z.array(polygon) }),
-  ])
+export const regionShapeSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('Polygon'), coordinates: polygon }),
+  z.object({ type: z.literal('MultiPolygon'), coordinates: z.array(polygon) }),
+])

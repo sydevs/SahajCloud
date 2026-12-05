@@ -18,7 +18,9 @@ import path from 'node:path'
 
 import { type CountryShapes, SHAPES_DIR } from '../src/collections/Regions/shapeOf'
 import { type Area, buildShape } from './lib/regionShapeGeometry'
-import { countryOfStateCode, groupShapeSources } from './lib/regionShapeSources'
+import { countryOfStateCode, groupShapeSources, type NeFeature } from './lib/regionShapeSources'
+
+type NeArea = Area & NeFeature
 
 function flag(name: string): string {
   const at = process.argv.indexOf(name)
@@ -27,8 +29,8 @@ function flag(name: string): string {
   return value
 }
 
-const readFeatures = async (file: string): Promise<Area[]> =>
-  (JSON.parse(await readFile(file, 'utf8')) as { features: Area[] }).features
+const readFeatures = async (file: string): Promise<NeArea[]> =>
+  (JSON.parse(await readFile(file, 'utf8')) as { features: NeArea[] }).features
 
 async function main(): Promise<void> {
   const sources = groupShapeSources(
