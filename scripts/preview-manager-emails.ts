@@ -150,7 +150,7 @@ async function main() {
   const { createLocalReq, initTransaction, killTransaction } = await import('payload')
   const { managersLogin } = await import('@/collections/Managers/login')
   const { composeResponsibilityEmails, SIGNIN_VALID_FOR } = await import('@/plugins/login')
-  const { generateEmail, generateEmailSubject } = await import('@/plugins/login/mail')
+  const { generateEmail, SIGNIN_SUBJECT } = await import('@/plugins/login/mail')
   const { BounceNoticeEmail, bounceNoticeSubject } = await import('@/emails/BounceNoticeEmail')
   const { renderEmail } = await import('@/plugins/email')
 
@@ -216,7 +216,7 @@ async function main() {
   }
   await send(
     { label: 'sign-in link', note: 'what anyone who asks for a link gets' },
-    { subject: generateEmailSubject(signInArgs), ...(await generateEmail(signInArgs)) },
+    { subject: SIGNIN_SUBJECT, ...(await generateEmail(signInArgs)) },
   )
 
   const server = process.env.SAHAJCLOUD_URL ?? 'http://localhost:3000'

@@ -9,23 +9,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { managersLogin } from '@/collections/Managers/login'
-import { emailFrom, generateEmailSubject } from '@/plugins/login/mail'
-import type { LoginMailArgs } from '@/plugins/login/types'
-
-const args = (project: LoginMailArgs['project']): LoginMailArgs => ({
-  doc: { email: 'a@example.test', id: 1, name: 'A' },
-  project,
-  signInUrl: 'https://example.test/admin/login?token=t',
-  validFor: '15 minutes',
-})
+import { emailFrom, SIGNIN_SUBJECT } from '@/plugins/login/mail'
 
 describe('the sign-in mail', () => {
-  it('brands the sender from the project it is given, and names SahajCloud alike in each', () => {
+  it('brands the sender from the project it is given', () => {
     expect(emailFrom('sahaj-atlas')).toMatch(/^Sahaj Atlas </)
-    // The subject names what the link opens, which is the same in every project.
-    expect(generateEmailSubject(args('sahaj-atlas'))).toBe(
-      generateEmailSubject(args('wemeditate-web')),
-    )
+    // The subject names what the link opens, so it carries no project.
+    expect(SIGNIN_SUBJECT).toContain('SahajCloud')
   })
 
   it('falls back to the default brand when no project is resolved', () => {

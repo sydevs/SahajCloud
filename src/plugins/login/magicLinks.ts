@@ -4,7 +4,7 @@ import type { CollectionSlug, Payload } from 'payload'
 import { z } from 'zod'
 
 import { signInLinkUrl } from './links'
-import { emailFrom, generateEmail, generateEmailSubject } from './mail'
+import { emailFrom, generateEmail, SIGNIN_SUBJECT } from './mail'
 import { recordReached } from './reached'
 import { createSession } from './session'
 import {
@@ -173,7 +173,7 @@ export async function issueMagicLink({
   await payload.sendEmail({
     to: account.email,
     from: emailFrom(args.project),
-    subject: generateEmailSubject(args),
+    subject: SIGNIN_SUBJECT,
     ...(await generateEmail(args)),
   })
 }

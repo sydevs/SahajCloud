@@ -3,7 +3,7 @@ import type { LoginMailArgs } from './types'
 import { createElement } from 'react'
 
 import { SignInLinkEmail } from '@/emails/SignInLinkEmail'
-import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
+import { headerDisplayName } from '@/lib/utilities/emailSafeText'
 import { getEmailBrand, MANAGER_EMAIL_FROM, renderEmail } from '@/plugins/email'
 
 /**
@@ -27,12 +27,13 @@ export function generateEmail({
   )
 }
 
-/** @see generateEmail */
-export function generateEmailSubject(_args: LoginMailArgs): string {
-  // SahajCloud by name in every project: it is what the link opens, and the
-  // product rides the `From` name.
-  return stripNewlines('Your link to sign in to SahajCloud')
-}
+/**
+ * The sign-in mail's subject.
+ *
+ * SahajCloud by name in every project: it is what the link opens, and the
+ * product rides the `From` name.
+ */
+export const SIGNIN_SUBJECT = 'Your link to sign in to SahajCloud'
 
 /**
  * Envelope `From`, not overridable.
