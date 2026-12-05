@@ -7244,12 +7244,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "email_bounced_at": {
-          "name": "email_bounced_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "current_project": {
           "name": "current_project",
           "type": "enum_managers_current_project",
@@ -7282,6 +7276,12 @@
         "digest_watermarks": {
           "name": "digest_watermarks",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email_bounced_at": {
+          "name": "email_bounced_at",
+          "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -11226,45 +11226,6 @@
         }
       },
       "foreignKeys": {
-        "_app_cards_v_locales_version_default_meditation_id_meditations_id_fk": {
-          "name": "_app_cards_v_locales_version_default_meditation_id_meditations_id_fk",
-          "tableFrom": "_app_cards_v_locales",
-          "tableTo": "meditations",
-          "columnsFrom": [
-            "version_default_meditation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "_app_cards_v_locales_version_starting_soon_meditation_id_meditations_id_fk": {
-          "name": "_app_cards_v_locales_version_starting_soon_meditation_id_meditations_id_fk",
-          "tableFrom": "_app_cards_v_locales",
-          "tableTo": "meditations",
-          "columnsFrom": [
-            "version_starting_soon_meditation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "_app_cards_v_locales_version_live_now_meditation_id_meditations_id_fk": {
-          "name": "_app_cards_v_locales_version_live_now_meditation_id_meditations_id_fk",
-          "tableFrom": "_app_cards_v_locales",
-          "tableTo": "meditations",
-          "columnsFrom": [
-            "version_live_now_meditation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "_app_cards_v_locales_parent_id_fk": {
           "name": "_app_cards_v_locales_parent_id_fk",
           "tableFrom": "_app_cards_v_locales",
@@ -11276,6 +11237,45 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "_app_cards_v_locales_version_default_meditation_id__a3f0a486_fk": {
+          "name": "_app_cards_v_locales_version_default_meditation_id__a3f0a486_fk",
+          "tableFrom": "_app_cards_v_locales",
+          "tableTo": "meditations",
+          "columnsFrom": [
+            "version_default_meditation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "_app_cards_v_locales_version_starting_soon_meditati_8b5ff625_fk": {
+          "name": "_app_cards_v_locales_version_starting_soon_meditati_8b5ff625_fk",
+          "tableFrom": "_app_cards_v_locales",
+          "tableTo": "meditations",
+          "columnsFrom": [
+            "version_starting_soon_meditation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "_app_cards_v_locales_version_live_now_meditation_id_82256d0a_fk": {
+          "name": "_app_cards_v_locales_version_live_now_meditation_id_82256d0a_fk",
+          "tableFrom": "_app_cards_v_locales",
+          "tableTo": "meditations",
+          "columnsFrom": [
+            "version_live_now_meditation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -21397,32 +21397,6 @@
         }
       },
       "foreignKeys": {
-        "wm_app_config_locales_self_realization_meditation_id_meditations_id_fk": {
-          "name": "wm_app_config_locales_self_realization_meditation_id_meditations_id_fk",
-          "tableFrom": "wm_app_config_locales",
-          "tableTo": "meditations",
-          "columnsFrom": [
-            "self_realization_meditation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "wm_app_config_locales_post_realization_lecture_id_lectures_id_fk": {
-          "name": "wm_app_config_locales_post_realization_lecture_id_lectures_id_fk",
-          "tableFrom": "wm_app_config_locales",
-          "tableTo": "lectures",
-          "columnsFrom": [
-            "post_realization_lecture_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "wm_app_config_locales_parent_id_fk": {
           "name": "wm_app_config_locales_parent_id_fk",
           "tableFrom": "wm_app_config_locales",
@@ -21434,6 +21408,32 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "wm_app_config_locales_self_realization_meditation_i_0f16873f_fk": {
+          "name": "wm_app_config_locales_self_realization_meditation_i_0f16873f_fk",
+          "tableFrom": "wm_app_config_locales",
+          "tableTo": "meditations",
+          "columnsFrom": [
+            "self_realization_meditation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "wm_app_config_locales_post_realization_lecture_id_l_d17a1c89_fk": {
+          "name": "wm_app_config_locales_post_realization_lecture_id_l_d17a1c89_fk",
+          "tableFrom": "wm_app_config_locales",
+          "tableTo": "lectures",
+          "columnsFrom": [
+            "post_realization_lecture_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -29653,6 +29653,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "af5bc84e-e0eb-4dbc-b89f-4586ef26638c",
+  "id": "6b01925c-58ff-4858-85f2-44d4e7ca1f44",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
