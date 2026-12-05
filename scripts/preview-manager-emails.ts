@@ -25,14 +25,15 @@
  */
 
 import type { Payload, PayloadRequest } from 'payload'
-
-import dotenv from 'dotenv'
 import { createElement } from 'react'
+
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 import { createCaptureTransport } from './mailpit-transport'
 
-dotenv.config({ path: ['.env.local', '.env'] })
+// Shell env wins, then .env.local, then .env (see seeds/env.ts).
+loadEnvFiles()
 
 /** The fixture rows the scenarios use (`src/fixture/*.ts`). */
 const FIXTURE = {

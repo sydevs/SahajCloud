@@ -23,7 +23,7 @@
  * Each URL costs one Browser Rendering call. It is a real render, not a
  * fetch.
  */
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 /**
  * The marker contract from sydevs/SahajAtlasWeb `src/lib/readiness.ts`.
@@ -55,7 +55,7 @@ function markerPage(marker: Record<string, unknown> | null): string {
 }
 
 async function main(): Promise<void> {
-  dotenv.config({ path: ['.env.local', '.env'] })
+  loadEnvFiles()
 
   // Imported after dotenv: these modules read `serverEnv`, which validates on access.
   const { verifyEmbed, resultFromRender } = await import('../src/lib/embedVerification/verifyEmbed')

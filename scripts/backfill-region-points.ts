@@ -19,14 +19,14 @@
  *
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
  */
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { lookupMapboxPoint } from '../src/lib/mapbox/geocoder'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 async function main(): Promise<void> {
-  dotenv.config({ path: ['.env.local', '.env'] })
+  loadEnvFiles()
   // `--force` beside `--apply`, as `scripts/AGENTS.md` asks of any script that
   // changes state.
   const apply = process.argv.includes('--apply') || process.argv.includes('--force')
