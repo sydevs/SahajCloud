@@ -18,6 +18,7 @@
 
 import type { Payload, PayloadRequest } from 'payload'
 
+import { markText } from '@/lib/livePreview/translationMarks'
 import { DEFAULT_LOCALE, type LocaleCode } from '@/lib/locales'
 
 /**
@@ -139,6 +140,38 @@ export function mergeEmailStrings(base: EmailStrings, translations: unknown): Em
   }
 
   return resolved
+}
+
+const PLURAL_FORM = /_(zero|one|two|few|many|other)$/
+
+/**
+ * The key a translator edits one of these strings under: `recurrence_*` lives
+ * in the `event.recurrence` group, and a plural form belongs to its base key.
+ */
+export function emailStringSchemaKey(key: EmailStringKey): string {
+  if (key.startsWith(RECURRENCE_PREFIX))
+    return `event.recurrence.${key.slice(RECURRENCE_PREFIX.length)}`
+
+  return `emails.${key.replace(PLURAL_FORM, '')}`
+}
+
+/**
+ * {@link mergeEmailStrings}, with every resolved value carrying its key's
+ * invisible mark so a translation preview can outline the one being edited.
+ *
+ * ⚠ **Only a preview session may call this** — a mark makes an empty string
+ * non-empty and adds characters a `.length` or a comparison will see
+ * (`@/lib/livePreview/translationMarks`). Nothing that delivers mail marks.
+ */
+export function markEmailStrings(base: EmailStrings, translations: unknown): EmailStrings {
+  const merged = mergeEmailStrings(base, translations)
+
+  return Object.fromEntries(
+    Object.entries(merged).map(([key, value]) => [
+      key,
+      markText(value, emailStringSchemaKey(key as EmailStringKey)),
+    ]),
+  ) as EmailStrings
 }
 
 /**

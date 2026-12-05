@@ -13,13 +13,13 @@ import { describe, expect, it } from 'vitest'
 
 import { previewOrigin, translationKey } from '@/components/admin/TranslationsRow/focusTarget'
 import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmationEmail'
-import { emailStringSchemaKey } from '@/globals/SahajAtlasTranslations/endpoints/emailPreview'
 import { isAdminPreviewPage } from '@/lib/livePreview/adminPages'
-import { markText, readMarks } from '@/lib/livePreview/translationMarks'
+import { readMarks } from '@/lib/livePreview/translationMarks'
 import {
+  emailStringSchemaKey,
   EMAIL_STRING_DEFAULTS,
+  markEmailStrings,
   mergeEmailStrings,
-  type EmailStrings,
 } from '@/lib/translations/emailStrings'
 import { getEmailBrand, renderEmail } from '@/plugins/email'
 
@@ -58,12 +58,7 @@ describe('the email strings a preview marks', () => {
   })
 
   it('keep their keys through a real template render', async () => {
-    const strings = Object.fromEntries(
-      Object.entries(EMAIL_STRING_DEFAULTS).map(([key, value]) => [
-        key,
-        markText(value, emailStringSchemaKey(key as keyof EmailStrings)),
-      ]),
-    ) as EmailStrings
+    const strings = markEmailStrings(EMAIL_STRING_DEFAULTS, {})
 
     const { html } = await renderEmail(
       createElement(RegistrationConfirmationEmail, {

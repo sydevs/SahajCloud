@@ -7,18 +7,12 @@ import { PostEventFollowUpEmail } from '@/emails/PostEventFollowUpEmail'
 import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmationEmail'
 import { SessionReminderEmail } from '@/emails/SessionReminderEmail'
 import { parseBody, requireActiveManager } from '@/lib/endpoints'
-import { markText } from '@/lib/livePreview/translationMarks'
 import { isValidLocale, type LocaleCode } from '@/lib/locales'
 import {
   buildRegistrationEmailDetails,
   buildReminderEmailDetails,
 } from '@/lib/notifications/registrationDetails'
-import {
-  mergeEmailStrings,
-  resolveEmailStrings,
-  type EmailStringKey,
-  type EmailStrings,
-} from '@/lib/translations/emailStrings'
+import { markEmailStrings, resolveEmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import type { Event } from '@/payload-types'
 import { getEmailBrand, renderEmail } from '@/plugins/email'
@@ -46,28 +40,6 @@ export interface EmailPreviewResponse {
     working: string
   }
 }
-
-const RECURRENCE_PREFIX = 'recurrence_'
-const PLURAL_FORM = /_(zero|one|two|few|many|other)$/
-
-/**
- * The key a translator sees for one email string: `recurrence_*` lives in the
- * `event.recurrence` group, and a plural form belongs to its base key.
- */
-export function emailStringSchemaKey(key: EmailStringKey): string {
-  if (key.startsWith(RECURRENCE_PREFIX))
-    return `event.recurrence.${key.slice(RECURRENCE_PREFIX.length)}`
-
-  return `emails.${key.replace(PLURAL_FORM, '')}`
-}
-
-const marked = (strings: EmailStrings): EmailStrings =>
-  Object.fromEntries(
-    Object.entries(strings).map(([key, value]) => [
-      key,
-      markText(value, emailStringSchemaKey(key as EmailStringKey)),
-    ]),
-  ) as EmailStrings
 
 const SAMPLE_TITLE = 'Thursday Evening Meditation'
 const SAMPLE_NAME = 'Maria'
@@ -137,7 +109,7 @@ export const atlasEmailPreview: Endpoint = {
 
     const locale = parsed.data.locale as LocaleCode
     const english = await resolveEmailStrings({ locale: 'en', payload: req.payload, req })
-    const strings = marked(mergeEmailStrings(english, parsed.data.data))
+    const strings = markEmailStrings(english, parsed.data.data)
     const t = createTranslator(strings, locale)
     const brand = getEmailBrand('sahaj-atlas')
 
