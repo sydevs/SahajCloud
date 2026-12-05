@@ -291,4 +291,34 @@ describe('Regions child-join recursive descendants', () => {
       ).rejects.toMatchObject(refused)
     })
   })
+
+  describe("a state's ISO 3166-2 code", () => {
+    // The field is shown only at `level: 'region'`, and Payload skips a validator under a false
+    // `admin.condition` — so the refusal is a field hook, which runs whatever the level. A level
+    // the field is hidden on is the only thing that tells the two apart (#1329).
+    it('is refused its shape at a level the field is hidden on', async () => {
+      await expect(
+        createRegion({
+          name: 'Hidden Code City',
+          level: 'city',
+          mapboxId: 'wp.isoHiddenCity',
+          parent: countryA,
+          isoCode: 'not a code',
+        }),
+      ).rejects.toMatchObject({
+        data: { errors: [{ path: 'isoCode', message: expect.stringContaining('ISO 3166-2') }] },
+      })
+    })
+
+    it('is stored upper-case on the state it belongs to', async () => {
+      const state = await createRegion({
+        name: 'Coded State',
+        level: 'region',
+        mapboxId: 'wp.isoCodedState',
+        parent: countryA,
+        isoCode: ' in-mh ',
+      })
+      expect((await readRegion(state)).isoCode).toBe('IN-MH')
+    })
+  })
 })
