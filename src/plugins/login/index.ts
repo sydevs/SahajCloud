@@ -22,7 +22,6 @@
  * caller, and exporting them would invite a collection to wire its own copy.
  */
 
-export { FOLLOW_PATH } from './endpoints/follow'
 export { REDEEM_PATH } from './endpoints/redeem'
 export { EXPIRED_REASON, preflight } from './preflight'
 export { composeResponsibilityEmails } from './invite'
@@ -30,7 +29,7 @@ export { INVITATION_DELAY_MS } from './invitations'
 export { setImpersonatedProject } from './impersonation/endpoints'
 export { followLinkUrl, pageLinkUrl } from './links'
 export { emailFrom } from './mail'
-export { hasAcceptedFlag, recordReached, recordReachedByToken } from './reached'
+export { recordReached, recordReachedByToken } from './reached'
 export { lastLoginAt, loginPlugin, magicLinkIssuedAt } from './loginPlugin'
 export {
   issueMagicLink,
@@ -48,7 +47,6 @@ export {
   INVITE_TOKEN_TTL_MS,
   isAdminPath,
   LINK_TOKEN_TTL_MS,
-  LINK_VALID_FOR,
   readAnyLoginToken,
   readInviteToken,
   readLinkToken,

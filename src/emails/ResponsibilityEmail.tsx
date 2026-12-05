@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Fragment } from 'react'
 import { Link, Text } from 'react-email'
 
+import { mailtoHref } from '@/lib/utilities/mailto'
 import type { ProjectSlug } from '@/payload-types'
 import { getEmailBrand } from '@/plugins/email'
 
@@ -115,7 +116,7 @@ export function ResponsibilityEmail(props: ResponsibilityEmailProps) {
       footer={
         <>
           {`You're getting this because ${props.assigner ? `${props.assigner} added you` : 'you were added'} in SahajCloud, where ${SYSTEM_PURPOSE[project]}. `}
-          <Link href={settingsUrl} style={{ color: '#6b7280', textDecoration: 'underline' }}>
+          <Link href={settingsUrl} style={styles.footerLink}>
             Choose which emails you get
           </Link>
           .
@@ -154,15 +155,12 @@ interface Section {
 
 /**
  * The subject: the leading section's, so the inbox line names the widest thing
- * the email gives — a region before the classes inside it.
+ * the email gives — a region before the classes inside it. `null` when the
+ * email names nothing, and then it is never sent.
  */
-export function responsibilitySubject(props: ResponsibilityEmailProps): string {
-  return buildSections(props)[0]?.subject ?? 'Your access to SahajCloud'
+export function responsibilitySubject(props: ResponsibilityEmailProps): null | string {
+  return buildSections(props)[0]?.subject ?? null
 }
-
-/** Whether the email names anything at all. One that does not is never sent. */
-export const namesAnything = (props: ResponsibilityEmailProps): boolean =>
-  buildSections(props).length > 0
 
 function buildSections(props: ResponsibilityEmailProps): Section[] {
   return [
@@ -181,8 +179,8 @@ function regionSection({
   supportEmail,
 }: ResponsibilityEmailProps): null | Section {
   if (regions.length === 0) return null
-  const brand = getEmailBrand(project)
   const names = joinList(regions.map((region) => region.title))
+  const short = subjectNames(regions, 'regions')
   const single = regions.length === 1 ? regions[0]! : null
   const opening = assigner
     ? `${assigner} has made you the region manager for ${names}.`
@@ -194,8 +192,8 @@ function regionSection({
     heading: single ? `You're the region manager for ${single.title}` : 'Your regions',
     preview: opening,
     subject: assigner
-      ? `${assigner} made you the region manager for ${subjectNames(regions, 'regions')}`
-      : `You're now the region manager for ${subjectNames(regions, 'regions')}`,
+      ? `${assigner} made you the region manager for ${short}`
+      : `You're now the region manager for ${short}`,
     body: (
       <>
         <Text style={styles.paragraph}>{opening}</Text>
@@ -208,7 +206,6 @@ function regionSection({
         {regions.map((region) => (
           <DetailCard key={region.openUrl} title={region.title} details={regionDetails(region)}>
             <ActionList
-              brand={brand}
               project={project}
               actions={[
                 {
@@ -224,11 +221,10 @@ function regionSection({
           </DetailCard>
         ))}
         <ActionList
-          brand={brand}
           project={project}
           actions={[
             {
-              href: `mailto:${supportEmail}?subject=${encodeURIComponent(`Region manager for ${names}`)}`,
+              href: mailtoHref(supportEmail, `Region manager for ${names}`),
               icon: 'mail',
               label: `Email ${supportEmail}`,
               note: 'if you need help',
@@ -259,9 +255,12 @@ function regionDetails(region: RegionEntry): CardDetail[] {
 
 function websiteSection({ assigner, project, websites }: ResponsibilityEmailProps): null | Section {
   if (websites.length === 0) return null
-  const brand = getEmailBrand(project)
   const named = (site: WebsiteEntry) => site.domain ?? site.title
   const names = joinList(websites.map(named))
+  const short = subjectNames(
+    websites.map((site) => ({ title: named(site) })),
+    'websites',
+  )
   const opening = assigner
     ? `${assigner} has listed you as the person who looks after the Sahaja Yoga class map on ${names}.`
     : `You're now the person who looks after the Sahaja Yoga class map on ${names}.`
@@ -271,14 +270,8 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
     heading: websites.length === 1 ? `Your class map on ${names}` : 'Your websites',
     preview: opening,
     subject: assigner
-      ? `${assigner} asked you to look after the class map on ${subjectNames(
-          websites.map((site) => ({ title: named(site) })),
-          'websites',
-        )}`
-      : `You now look after the class map on ${subjectNames(
-          websites.map((site) => ({ title: named(site) })),
-          'websites',
-        )}`,
+      ? `${assigner} asked you to look after the class map on ${short}`
+      : `You now look after the class map on ${short}`,
     body: (
       <>
         <Text style={styles.paragraph}>{opening}</Text>
@@ -301,7 +294,6 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
             ]}
           >
             <ActionList
-              brand={brand}
               project={project}
               actions={[
                 { href: site.guideUrl, icon: 'wrench', label: 'Open the install guide' },
@@ -328,7 +320,7 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
 
 function classSection({ assigner, classes, project }: ResponsibilityEmailProps): null | Section {
   if (!classes || classes.items.length === 0) return null
-  const brand = getEmailBrand(project)
+  const { linkColor } = getEmailBrand(project)
   const { created, items, site } = classes
   const count = items.length
   const one = count === 1
@@ -353,7 +345,7 @@ function classSection({ assigner, classes, project }: ResponsibilityEmailProps):
       <>
         <Text style={styles.paragraph}>{opening} Here are the details:</Text>
         {items.map((item) => (
-          <ClassCard key={item.updateUrl} brand={brand} item={item} project={project} />
+          <ClassCard key={item.updateUrl} item={item} linkColor={linkColor} project={project} />
         ))}
         <NextStep>
           About once a month we&apos;ll email you to check{' '}
@@ -366,12 +358,12 @@ function classSection({ assigner, classes, project }: ResponsibilityEmailProps):
 
 /** The same card the monthly check shows for a class; only the actions differ. */
 function ClassCard({
-  brand,
   item,
+  linkColor,
   project,
 }: {
-  brand: ReturnType<typeof getEmailBrand>
   item: ClassEntry
+  linkColor: string
   project: ProjectSlug
 }) {
   return (
@@ -388,10 +380,9 @@ function ClassCard({
           {item.viewUrl ? null : <Text style={warning}>It isn&apos;t on the map yet.</Text>}
         </>
       }
-      details={classDetails({ brand, ...item })}
+      details={classDetails({ linkColor, ...item })}
     >
       <ActionList
-        brand={brand}
         project={project}
         actions={[
           ...(item.viewUrl
@@ -410,9 +401,8 @@ function askAction(
   manager: { email: string; name: string; region: string },
   about: string,
 ): EmailAction {
-  const subject = encodeURIComponent(`About ${about}`)
   return {
-    href: `mailto:${manager.email}?subject=${subject}`,
+    href: mailtoHref(manager.email, `About ${about}`),
     icon: 'mail',
     label: `Email ${manager.name}, manager for ${manager.region}`,
     note: 'if something isn’t right',
@@ -421,9 +411,9 @@ function askAction(
 
 function pageSection({ assigner, pages, project }: ResponsibilityEmailProps): null | Section {
   if (pages.length === 0) return null
-  const brand = getEmailBrand(project)
   const single = pages.length === 1 ? pages[0]! : null
-  const what = single ? `the page “${single.title}”` : `${pages.length} pages`
+  const short = single ? `“${single.title}”` : `${pages.length} pages`
+  const what = single ? `the page ${short}` : short
   const opening = assigner
     ? `${assigner} has asked you to look after ${what} on We Meditate.`
     : `You now look after ${what} on We Meditate.`
@@ -433,8 +423,8 @@ function pageSection({ assigner, pages, project }: ResponsibilityEmailProps): nu
     heading: single ? 'Your We Meditate page' : 'Your We Meditate pages',
     preview: opening,
     subject: assigner
-      ? `${assigner} asked you to look after ${single ? `“${single.title}”` : `${pages.length} pages`} on We Meditate`
-      : `You now look after ${single ? `“${single.title}”` : `${pages.length} pages`} on We Meditate`,
+      ? `${assigner} asked you to look after ${short} on We Meditate`
+      : `You now look after ${short} on We Meditate`,
     body: (
       <>
         <Text style={styles.paragraph}>
@@ -444,7 +434,6 @@ function pageSection({ assigner, pages, project }: ResponsibilityEmailProps): nu
           <Fragment key={page.editUrl}>
             {single ? null : <Text style={itemTitle}>{page.title}</Text>}
             <ActionList
-              brand={brand}
               project={project}
               actions={[
                 { href: page.editUrl, icon: 'square-pen', label: 'Edit the page' },
@@ -469,7 +458,6 @@ function accessSection({
   roles,
 }: ResponsibilityEmailProps): null | Section {
   if (roles.length === 0) return null
-  const brand = getEmailBrand(project)
   const who = assigner ?? 'Someone'
   const opening =
     roles.length === 1
@@ -495,7 +483,6 @@ function accessSection({
         ) : null}
         {openUrl ? (
           <ActionList
-            brand={brand}
             project={project}
             actions={[{ href: openUrl, icon: 'log-in', label: 'Open SahajCloud' }]}
           />

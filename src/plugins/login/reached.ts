@@ -59,10 +59,7 @@ export async function recordReached({
  * {@link recordReached} for a delivered token, live or expired, on a page that
  * holds the token rather than the account — the sign-in page and the logged-out
  * verify page. An expired link still counts: it is authentic, so whoever opened
- * it was mailed at that address.
- *
- * ⚠ **It never throws.** It runs on a page's `GET`, beside the page's own read,
- * and a failed bookkeeping write must not cost the reader the page.
+ * it was mailed at that address. Never throws, like {@link recordReachedById}.
  */
 export async function recordReachedByToken({
   config,
@@ -73,14 +70,32 @@ export async function recordReachedByToken({
   payload: Payload
   token: null | string | undefined
 }): Promise<void> {
+  const read = await readAnyLoginToken(token, payload.secret)
+  const claims =
+    read.status === 'valid' ? read.token.claims : read.status === 'expired' ? read.claims : null
+  if (!claims || claims.collection !== config.slug) return
+  await recordReachedById({ config, id: claims.userId, payload })
+}
+
+/**
+ * {@link recordReached} for an account known only by its id — a token's claim.
+ *
+ * ⚠ **It never throws.** Every caller runs on a `GET`, beside its own read or
+ * redirect, and a failed bookkeeping write must not cost the reader the page.
+ */
+export async function recordReachedById({
+  config,
+  id,
+  payload,
+}: {
+  config: LoginCollectionConfig
+  id: number | string
+  payload: Payload
+}): Promise<void> {
   try {
-    const read = await readAnyLoginToken(token, payload.secret)
-    const claims =
-      read.status === 'valid' ? read.token.claims : read.status === 'expired' ? read.claims : null
-    if (!claims || claims.collection !== config.slug) return
     const account = (await payload.findByID({
       collection: config.slug,
-      id: claims.userId,
+      id,
       depth: 0,
       // `as never`: `joins` narrows per collection — see `createSession`.
       joins: false as never,
@@ -89,6 +104,7 @@ export async function recordReachedByToken({
     })) as unknown as LoginDocument
     await recordReached({ account, config, payload })
   } catch (error) {
+    // A deleted account, or a failed write.
     payload.logger.warn({
       msg: 'login: could not record a delivered link as reached',
       error: error instanceof Error ? error.message : String(error),

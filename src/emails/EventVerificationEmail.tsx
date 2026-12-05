@@ -182,8 +182,6 @@ interface CopyVars {
   title: ReactNode
   /** The event manager's name (bold) — for region copy. */
   manager: ReactNode
-  /** The product/brand name, e.g. "Sahaj Atlas". */
-  brandName: string
   /** The unpublish date (bold), or "shortly" when unknown. */
   deadline: ReactNode
   /** The region linking a region manager to the event (bold) — region copy. */
@@ -477,7 +475,6 @@ export function EventVerificationEmail({
   const vars: CopyVars = {
     title: <strong>{eventTitle}</strong>,
     manager: <strong>{eventManager?.name ?? 'the contact person'}</strong>,
-    brandName: brand.productName,
     deadline: deadline ? <strong>{deadline}</strong> : 'shortly',
     region: <strong>{regionName ?? 'your region'}</strong>,
     sinceLastVerified,
@@ -530,7 +527,7 @@ export function EventVerificationEmail({
     { href: updateUrl, icon: 'square-pen', label: COPY.update },
     ...(eventUrl ? [{ href: eventUrl, icon: 'map-pin' as const, label: COPY.view }] : []),
   ]
-  const actionList = <ActionList actions={actions} brand={brand} project={project} />
+  const actionList = <ActionList actions={actions} project={project} />
   const tick = brand.linkColor
 
   return (
@@ -574,8 +571,8 @@ export function EventVerificationEmail({
           title={details.title}
           details={[
             ...classDetails({
-              brand,
               breaks: details.breaks,
+              linkColor: brand.linkColor,
               location: details.location,
               online: details.locationLabel === 'Online',
               schedule: details.schedule,

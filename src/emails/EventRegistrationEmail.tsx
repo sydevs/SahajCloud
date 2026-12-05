@@ -147,7 +147,6 @@ export function EventRegistrationEmail({
       <AnswerList answers={answers} heading="Their answers" />
 
       <ActionList
-        brand={brand}
         project={project}
         actions={[
           { href: replyHref, icon: 'reply', label: `Reply to ${registrantName}` },

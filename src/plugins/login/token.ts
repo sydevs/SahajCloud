@@ -67,9 +67,6 @@ export const INVITE_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
  */
 export const LINK_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
-/** How long a page link lasts, as an email can tell its reader. Derived from the TTL. */
-export const LINK_VALID_FOR = `${LINK_TOKEN_TTL_MS / 86_400_000} days`
-
 export interface LoginTokenClaims {
   /** The auth collection `userId` addresses. */
   collection: string
@@ -249,12 +246,8 @@ export interface FollowTokenClaims {
 /** Whether `url` is an absolute web address a follow link may forward to. */
 export function isWebUrl(url: unknown): url is string {
   if (typeof url !== 'string') return false
-  try {
-    const { protocol } = new URL(url)
-    return protocol === 'https:' || protocol === 'http:'
-  } catch {
-    return false
-  }
+  const protocol = URL.parse(url)?.protocol
+  return protocol === 'https:' || protocol === 'http:'
 }
 
 /**

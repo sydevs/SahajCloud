@@ -4,7 +4,6 @@ import type { CollectionSlug, Payload, PayloadRequest } from 'payload'
 import { createElement } from 'react'
 
 import {
-  namesAnything,
   ResponsibilityEmail,
   type ResponsibilityEmailProps,
   responsibilitySubject,
@@ -119,11 +118,12 @@ export async function composeResponsibilityEmails({
       summary,
       assigner: assignerName,
     })
-    if (!namesAnything(props)) continue
+    const subject = responsibilitySubject(props)
+    if (!subject) continue
     mails.push({
       from: emailFrom(project, assignerName),
       ...(replyTo ? { replyTo } : {}),
-      subject: stripNewlines(responsibilitySubject(props)),
+      subject: stripNewlines(subject),
       tags: responsibilityTags({
         assigner: assigner?.id,
         documents: summary.responsibilities.map(({ collection, items }) => ({

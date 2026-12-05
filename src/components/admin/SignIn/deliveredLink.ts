@@ -71,14 +71,6 @@ export async function deliveredLink(
   const confirmation = { actionUrl: redeemUrl(token), email: account.email }
 
   switch (delivered.kind) {
-    // shortcut: a legacy invitation signs in to the dashboard; delete with `INVITE_TOKEN_KIND`.
-    case 'invite':
-      return {
-        ...confirmation,
-        heading: `Sign in as ${who}`,
-        detail: address,
-        submitLabel: 'Continue',
-      }
     case 'link':
       return {
         ...confirmation,
@@ -86,6 +78,8 @@ export async function deliveredLink(
         detail: [address, `opens “${delivered.claims.label}”`].filter(Boolean).join(' · '),
         submitLabel: 'Continue',
       }
+    // shortcut: a legacy invitation signs in to the dashboard; delete with `INVITE_TOKEN_KIND`.
+    case 'invite':
     case 'signin':
       return {
         ...confirmation,

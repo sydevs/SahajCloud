@@ -1,7 +1,7 @@
-import type { LoginCollectionConfig, LoginDocument } from '../types'
+import type { LoginCollectionConfig } from '../types'
 import type { Endpoint } from 'payload'
 
-import { recordReached } from '../reached'
+import { recordReachedById } from '../reached'
 import { readFollowToken } from '../token'
 
 export const FOLLOW_PATH = '/follow'
@@ -40,24 +40,7 @@ export function follow(config: LoginCollectionConfig): Endpoint {
         })
       }
 
-      try {
-        const account = (await payload.findByID({
-          collection: config.slug,
-          id: read.claims.userId,
-          depth: 0,
-          // `joins` narrows per collection; see `preflight`.
-          joins: false as never,
-          overrideAccess: true,
-          select: { _verified: true, ...config.select },
-        })) as unknown as LoginDocument
-        await recordReached({ account, config, payload })
-      } catch (error) {
-        // A deleted account, or a failed write: the reader still gets the page.
-        payload.logger.warn({
-          msg: `${FOLLOW_PATH}: could not record the click`,
-          error: error instanceof Error ? error.message : String(error),
-        })
-      }
+      await recordReachedById({ config, id: read.claims.userId, payload })
 
       return new Response(null, {
         status: 302,

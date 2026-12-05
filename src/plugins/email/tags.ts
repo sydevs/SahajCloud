@@ -31,7 +31,10 @@ export type TaggedCollection = (typeof DOCUMENT_TAGS)[number]
 
 const clean = (value: string) => value.replace(UNSAFE, '_').slice(0, TAG_MAX)
 
-/** Ids joined with `-`, as many as fit in one value. A bounce notice names those. */
+/**
+ * Ids joined with `-`, as many as fit in one value. A bounce notice names those.
+ * shortcut: ids past the 256-character limit go unnamed in a bounce notice; split across tags if one email ever names that many.
+ */
 function joinIds(ids: (number | string)[]): string {
   let value = ''
   for (const id of ids.map((each) => clean(String(each)))) {

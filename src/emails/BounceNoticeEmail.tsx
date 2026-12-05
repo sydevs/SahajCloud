@@ -85,7 +85,7 @@ export function BounceNoticeEmail({
       <Text style={styles.paragraph}>
         {items.length === 0 ? 'It was about their access to SahajCloud.' : 'It was about:'}
       </Text>
-      <ActionList actions={actions} brand={brand} project={project} />
+      <ActionList actions={actions} project={project} />
       <Text style={styles.paragraph}>
         If you know their right address, reply to this email and we’ll correct it.
         {hasClass ? ' Or choose another contact person for the class.' : ''}

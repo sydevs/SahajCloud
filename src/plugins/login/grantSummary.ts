@@ -202,13 +202,8 @@ export function managerJoins(
 }
 
 /**
- * How one kind of managed document is named: the singular for a count of one,
- * the plural otherwise.
- *
- * The invitation email's list and the preview sign-in picker both label a row
- * this way, so one rule is what keeps them agreeing. `inviteHeading` is not a
- * third caller: its subject counts the items instead ("1 region", "4 events"),
- * lowercase.
+ * How the preview sign-in picker names one kind of managed document: the
+ * singular for a count of one, the plural otherwise.
  */
 export const responsibilityLabel = (responsibility: Responsibility): string =>
   responsibility.items.length === 1 ? responsibility.singular : responsibility.label
@@ -560,13 +555,8 @@ async function eventSite(
 }
 
 /** A URL's host without its `www.` — how a reader names a site. */
-export const hostOf = (url: string): null | string => {
-  try {
-    return new URL(url).host.replace(/^www\./, '')
-  } catch {
-    return null
-  }
-}
+export const hostOf = (url: string): null | string =>
+  URL.parse(url)?.host.replace(/^www\./, '') ?? null
 
 /** The classes the map draws across a region's whole subtree. */
 async function countClasses(region: Region, req: PayloadRequest): Promise<number> {

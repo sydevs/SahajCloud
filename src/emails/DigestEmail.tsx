@@ -7,14 +7,7 @@ import type { ActionPrompt } from '@/lib/atlasOverview/status'
 import type { ProjectSlug } from '@/payload-types'
 import { getEmailBrand } from '@/plugins/email'
 
-import {
-  AnswerPairs,
-  BrandButton,
-  EmailLayout,
-  NBSP,
-  SectionHeading,
-  styles,
-} from './EmailLayout'
+import { AnswerPairs, BrandButton, EmailLayout, NBSP, SectionHeading, styles } from './EmailLayout'
 
 /** One block of tiles, with the heading it sits under. */
 export interface DigestTileBlock {

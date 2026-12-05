@@ -20,7 +20,6 @@ import { EventImportSummaryEmail } from '@/emails/EventImportSummaryEmail'
 import { buildReplyBody, EventRegistrationEmail } from '@/emails/EventRegistrationEmail'
 import {
   type ClassEntry,
-  namesAnything,
   ResponsibilityEmail,
   type ResponsibilityEmailProps,
   responsibilitySubject,
@@ -195,8 +194,8 @@ describe('ResponsibilityEmail', () => {
   })
 
   it('names nothing without a class, region, website, page or role', () => {
-    expect(namesAnything(responsibility({}))).toBe(false)
-    expect(namesAnything(responsibility({ roles: ['edit meditations'] }))).toBe(true)
+    expect(responsibilitySubject(responsibility({}))).toBeNull()
+    expect(responsibilitySubject(responsibility({ roles: ['edit meditations'] }))).not.toBeNull()
   })
 
   it('links the footer to the reader’s email settings', async () => {

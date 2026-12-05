@@ -23,7 +23,7 @@ import { describe, expect, it } from 'vitest'
 
 import { managersLogin, MANAGER_SIGNIN_PATH } from '@/collections/Managers/login'
 import { readResponsibilityTags } from '@/plugins/email'
-import { LINK_VALID_FOR, readLinkToken, summarizeGrants } from '@/plugins/login'
+import { readLinkToken, summarizeGrants } from '@/plugins/login'
 import { composeResponsibilityEmails } from '@/plugins/login/invite'
 import { readFollowToken } from '@/plugins/login/token'
 
@@ -511,11 +511,5 @@ describe('composeResponsibilityEmails', () => {
 
   it('composes nothing when there is nothing to name', async () => {
     expect(await compose({}, { events: [FINISHED] })).toEqual([])
-  })
-})
-
-describe('LINK_VALID_FOR', () => {
-  it('is derived from the TTL, so the copy cannot outlive the token', () => {
-    expect(LINK_VALID_FOR).toBe('30 days')
   })
 })

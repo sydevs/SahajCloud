@@ -24,7 +24,7 @@ import type { RegistrationEmailDetails } from '@/lib/notifications/registrationD
 import type { EmailStrings } from '@/lib/translations/emailStrings'
 import type { ProjectSlug } from '@/payload-types'
 import type { EmailBrand, EmailIcon } from '@/plugins/email'
-import { CARD_BACKGROUND, emailIconUrl } from '@/plugins/email'
+import { CARD_BACKGROUND, emailIconUrl, getEmailBrand } from '@/plugins/email'
 
 /**
  * Non-breaking space, spelled out rather than typed literally: it is the only
@@ -94,6 +94,7 @@ export const styles = {
   link: { wordBreak: 'break-all', wordWrap: 'break-word' },
   // #6b7280, not a lighter grey: 12px small print still needs 4.5:1 on the card.
   footer: { fontSize: '12px', color: '#6b7280', margin: 0 },
+  footerLink: { color: '#6b7280', textDecoration: 'underline' },
   hr: { borderColor: '#dddddd', margin: '30px 0' },
 } satisfies Record<string, CSSProperties>
 
@@ -147,16 +148,10 @@ export interface EmailAction {
  * The icon is a hosted PNG, since no email client draws `<svg>`, and it is
  * decorative: the link's own words name the action, so `alt` is empty.
  */
-export function ActionList({
-  actions,
-  brand,
-  project,
-}: {
-  actions: EmailAction[]
-  brand: EmailBrand
-  project: ProjectSlug
-}) {
+export function ActionList({ actions, project }: { actions: EmailAction[]; project: ProjectSlug }) {
   if (actions.length === 0) return null
+  // The icons are drawn per project, so the label colour comes from the same brand.
+  const { linkColor } = getEmailBrand(project)
   return (
     <Section style={actionList}>
       {actions.map((action, index) => (
@@ -171,7 +166,7 @@ export function ActionList({
             />
           </Column>
           <Column style={actionLabelCell}>
-            <Link href={action.href} style={{ ...actionLink, color: brand.linkColor }}>
+            <Link href={action.href} style={{ ...actionLink, color: linkColor }}>
               {action.label}
             </Link>
             {action.note ? <span style={actionNote}> {action.note}</span> : null}
@@ -253,16 +248,17 @@ const detailCardTable: CSSProperties = { margin: '0 0 12px' }
 
 /** What a class card says about a class: when, where, and who seekers can reach. */
 export function classDetails({
-  brand,
   breaks,
+  linkColor,
   location,
   online,
   schedule,
   seekers,
 }: {
-  brand: EmailBrand
   /** Scheduled breaks, one line each. */
   breaks?: string[]
+  /** The brand's `linkColor`, for an online class's link. */
+  linkColor: string
   /** The address, or the online link. */
   location?: string
   online: boolean
@@ -272,7 +268,7 @@ export function classDetails({
 }): CardDetail[] {
   const where =
     location && /^https?:\/\//.test(location) ? (
-      <Link href={location} style={{ ...styles.link, color: brand.linkColor }}>
+      <Link href={location} style={{ ...styles.link, color: linkColor }}>
         {location}
       </Link>
     ) : (
@@ -423,25 +419,13 @@ interface BrandButtonProps {
   href: string
   brand: EmailBrand
   children: ReactNode
-  /** `primary` (filled brand gradient) or `secondary` (outlined). */
-  variant?: BrandButtonVariant
-  /** Trim the top margin so a secondary button sits close under the primary. */
-  tight?: boolean
 }
 
-/** Call-to-action button — filled brand gradient, or an outlined secondary. */
-export function BrandButton({
-  href,
-  brand,
-  children,
-  variant = 'primary',
-  tight,
-}: BrandButtonProps) {
-  const variantStyle = brandButtonVariantStyle(brand, variant)
-
+/** Call-to-action button, filled with the brand gradient. */
+export function BrandButton({ href, brand, children }: BrandButtonProps) {
   return (
-    <Section style={tight ? buttonContainerTight : buttonContainer}>
-      <Button href={href} style={{ ...button, ...variantStyle }}>
+    <Section style={buttonContainer}>
+      <Button href={href} style={{ ...button, ...brandButtonVariantStyle(brand, 'primary') }}>
         {children}
       </Button>
     </Section>
@@ -651,11 +635,6 @@ const cardHeading: CSSProperties = {
 const buttonContainer: CSSProperties = {
   textAlign: 'center',
   margin: '30px 0',
-}
-
-const buttonContainerTight: CSSProperties = {
-  textAlign: 'center',
-  margin: '0 0 30px',
 }
 
 // A small horizontal gap between buttons sitting inline in a centered row.
