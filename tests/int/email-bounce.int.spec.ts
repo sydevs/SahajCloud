@@ -130,6 +130,21 @@ describe('recordEmailBounce', () => {
     expect(mailTo(assigner.email)).toHaveLength(1)
   })
 
+  it('announces a second email bouncing from an address flagged minutes before', async () => {
+    const bounced = await testData.createManager(payload, { name: 'Bri Bounced' })
+    const page = await testData.createPage(payload, { managers: [bounced.id] })
+    const first = new Date()
+    const documents = [{ collection: 'pages', ids: [page.id] }]
+
+    await recordEmailBounce({ bounce: bounceOf(bounced, documents, first), payload })
+    await recordEmailBounce({
+      bounce: bounceOf(bounced, documents, new Date(first.getTime() + 60_000)),
+      payload,
+    })
+
+    expect(mailTo(assigner.email)).toHaveLength(2)
+  })
+
   it('flags an address another email bounced from, and tells nobody', async () => {
     const bounced = await testData.createManager(payload, { name: 'Bill Bounced' })
 

@@ -29,6 +29,7 @@ export { composeResponsibilityEmails } from './invite'
 export { INVITATION_DELAY_MS } from './invitations'
 export { setImpersonatedProject } from './impersonation/endpoints'
 export { followLinkUrl, pageLinkUrl } from './links'
+export { emailFrom } from './mail'
 export { hasAcceptedFlag, recordReached, recordReachedByToken } from './reached'
 export { lastLoginAt, loginPlugin, magicLinkIssuedAt } from './loginPlugin'
 export {

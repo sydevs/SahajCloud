@@ -124,7 +124,16 @@ export async function findManagerForRegion(
   const region = options.breadcrumbs
     ? { breadcrumbs: options.breadcrumbs }
     : await payload
-        .findByID({ collection: 'regions', id: regionId, depth: 0, overrideAccess: true, req })
+        .findByID({
+          collection: 'regions',
+          id: regionId,
+          depth: 0,
+          overrideAccess: true,
+          // The chain is all this reads, so skip the four joins and the URL virtuals.
+          select: { breadcrumbs: true },
+          joins: false,
+          req,
+        })
         .catch(() => null)
 
   const breadcrumbIds = Array.isArray(region?.breadcrumbs)

@@ -11,19 +11,17 @@ import {
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { findManagerForRegion, managerDisplayName } from '@/lib/notifications/recipients'
 import { adminDocPath, adminDocUrl } from '@/lib/utilities/adminUrl'
-import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
+import { stripNewlines } from '@/lib/utilities/emailSafeText'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Manager, ProjectSlug } from '@/payload-types'
 import {
-  getEmailBrand,
-  MANAGER_EMAIL_FROM,
   readResponsibilityTags,
   renderEmail,
   type ResponsibilityTags,
   type TaggedCollection,
 } from '@/plugins/email'
 import type { Bounce } from '@/plugins/email/resendWebhook'
-import { pageLinkUrl } from '@/plugins/login'
+import { emailFrom, pageLinkUrl } from '@/plugins/login'
 
 import { MANAGER_INACTIVE, managersLogin } from './login'
 
@@ -36,9 +34,12 @@ import { MANAGER_INACTIVE, managersLogin } from './login'
  * assigned them, and anything with nobody nearer to support (owner decision,
  * 2026-12-04).
  *
- * ⚠ **Resend retries a delivery we answer 5xx**, and may deliver one twice.
- * An address flagged within the hour is therefore not announced again, and the
- * flag is written only after the notices go out, so a failed send is retried.
+ * ⚠ **Resend retries a delivery we answer 5xx, and may deliver one twice.** So
+ * the flag is claimed first, by one conditional UPDATE keyed on this bounce's
+ * own instant, and only the delivery whose write lands announces it. A failed
+ * send gives the claim back, so Resend's retry announces it again. Another
+ * email bouncing from the same address carries another instant, and is
+ * announced in its own right.
  */
 export async function recordEmailBounce({
   bounce,
@@ -48,6 +49,7 @@ export async function recordEmailBounce({
   payload: Payload
 }): Promise<void> {
   const tags = readResponsibilityTags(bounce.tags)
+  const at = bounce.bouncedAt.toISOString()
   for (const address of bounce.to) {
     const { docs } = await payload.find({
       collection: 'managers',
@@ -61,21 +63,32 @@ export async function recordEmailBounce({
     const manager = docs[0]
     if (!manager) continue
 
-    const lastFlag = manager.emailBouncedAt ? new Date(manager.emailBouncedAt).getTime() : null
-    const announced = lastFlag !== null && bounce.bouncedAt.getTime() - lastFlag < HOUR_MS
-    if (!announced && tags?.manager === manager.id) {
-      await sendBounceNotices({ manager, payload, tags })
-    }
-    await payload.db.updateOne({
+    const claimed = await payload.db.updateOne({
       collection: 'managers',
-      id: manager.id,
-      data: { emailBouncedAt: bounce.bouncedAt.toISOString() },
-      returning: false,
+      where: {
+        and: [
+          { id: { equals: manager.id } },
+          { or: [{ emailBouncedAt: { exists: false } }, { emailBouncedAt: { not_equals: at } }] },
+        ],
+      },
+      data: { emailBouncedAt: at },
+      options: { atomic: true },
     })
+    if (!claimed || tags?.manager !== manager.id) continue
+
+    try {
+      await sendBounceNotices({ manager, payload, tags })
+    } catch (error) {
+      await payload.db.updateOne({
+        collection: 'managers',
+        id: manager.id,
+        data: { emailBouncedAt: manager.emailBouncedAt ?? null },
+        returning: false,
+      })
+      throw error
+    }
   }
 }
-
-const HOUR_MS = 60 * 60 * 1000
 
 type BouncedManager = Pick<Manager, 'email' | 'id' | 'name'>
 
@@ -85,7 +98,6 @@ interface Notice {
   recipient: null | Pick<Manager, 'email' | 'id' | 'name'>
   reason: BounceNoticeEmailProps['reason']
   items: { collection: TaggedCollection; id: number; kind: BouncedItem['kind']; title: string }[]
-  access: boolean
 }
 
 const KINDS: Record<TaggedCollection, BouncedItem['kind']> = {
@@ -108,32 +120,44 @@ async function sendBounceNotices({
   tags: ResponsibilityTags
 }) {
   const notices = new Map<string, Notice>()
-  const noticeFor = (
-    key: string,
-    recipient: Notice['recipient'],
-    reason: Notice['reason'],
-  ): Notice => {
-    if (!notices.has(key)) notices.set(key, { recipient, reason, items: [], access: false })
+  const noticeFor = (key: string, recipient: Notice['recipient'], reason: Notice['reason']) => {
+    if (!notices.has(key)) notices.set(key, { recipient, reason, items: [] })
     return notices.get(key)!
   }
-  let assigner: Notice['recipient'] | undefined
+  let assigner: Promise<Notice['recipient']> | undefined
   const assignerNotice = async (): Promise<Notice> => {
-    assigner ??= await readAssigner(payload, tags.assigner, manager.id)
-    return assigner
-      ? noticeFor(`manager:${assigner.id}`, assigner, { kind: 'assigner' })
+    assigner ??= readAssigner(payload, tags.assigner, manager.id)
+    const found = await assigner
+    return found
+      ? noticeFor(`manager:${found.id}`, found, { kind: 'assigner' })
       : noticeFor('support', null, { kind: 'support' })
   }
+  // One walk per region, however many of the email's classes sit in it.
+  const regionManagers = new Map<number, ReturnType<typeof findManagerForRegion>>()
+  const regionManager = (region: number) => {
+    if (!regionManagers.has(region)) {
+      regionManagers.set(
+        region,
+        findManagerForRegion(payload, region, { excludeManagerId: manager.id }),
+      )
+    }
+    return regionManagers.get(region)!
+  }
 
-  for (const collection of Object.keys(tags.documents) as TaggedCollection[]) {
-    for (const doc of await readDocuments(payload, collection, tags.documents[collection] ?? [])) {
+  const collections = Object.keys(tags.documents) as TaggedCollection[]
+  const read = await Promise.all(
+    collections.map((collection) =>
+      readDocuments(payload, collection, tags.documents[collection] ?? []),
+    ),
+  )
+  for (const [index, collection] of collections.entries()) {
+    for (const doc of read[index]!) {
       const item = { collection, id: doc.id, kind: KINDS[collection], title: doc.title }
       if (!REGIONAL.includes(collection)) {
         ;(await assignerNotice()).items.push(item)
         continue
       }
-      const found = doc.region
-        ? await findManagerForRegion(payload, doc.region, { excludeManagerId: manager.id })
-        : null
+      const found = doc.region ? await regionManager(doc.region) : null
       const notice = found
         ? noticeFor(`manager:${found.manager.id}`, found.manager, {
             kind: 'region',
@@ -144,10 +168,9 @@ async function sendBounceNotices({
     }
   }
   // An email naming nothing still held was about access, which its assigner gave.
-  if (notices.size === 0) (await assignerNotice()).access = true
+  if (notices.size === 0) await assignerNotice()
 
   const project = (tags.project || 'sahaj-atlas') as ProjectSlug
-  const brand = getEmailBrand(project)
   const bouncedName = managerDisplayName(manager)
   for (const notice of notices.values()) {
     const recipient = notice.recipient
@@ -174,13 +197,12 @@ async function sendBounceNotices({
             : adminDocUrl(item.collection, item.id),
         })),
       ),
-      access: notice.access,
       reason: notice.reason,
       supportEmail: CONTACT_EMAIL,
     }
     await payload.sendEmail({
       to: recipient?.email ?? CONTACT_EMAIL,
-      from: `${headerDisplayName(brand.productName)} <${MANAGER_EMAIL_FROM}>`,
+      from: emailFrom(project),
       ...(recipient ? { replyTo: CONTACT_EMAIL } : {}),
       subject: stripNewlines(bounceNoticeSubject(props)),
       ...(await renderEmail(createElement(BounceNoticeEmail, props))),
@@ -224,20 +246,18 @@ async function readDocuments(
     overrideAccess: true,
     pagination: false,
     // Typed per collection, and `collection` here is a union of four.
-    joins: false as never,
+    select: {
+      [titleField]: true,
+      ...(collection === 'events' || collection === 'clients' ? { region: true } : {}),
+    } as never,
     trash: true,
   })
-  return docs.map((doc) => {
-    const fields = doc as unknown as Record<string, unknown>
-    const title = fields[titleField]
+  return (docs as { id: number; [field: string]: unknown }[]).map((doc) => {
+    const title = doc[titleField]
     return {
       id: doc.id,
       region:
-        collection === 'regions'
-          ? doc.id
-          : collection === 'pages'
-            ? null
-            : relationId(fields.region),
+        collection === 'regions' ? doc.id : collection === 'pages' ? null : relationId(doc.region),
       title: typeof title === 'string' && title ? title : `#${doc.id}`,
     }
   })

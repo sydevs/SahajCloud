@@ -26,9 +26,8 @@ export interface BounceNoticeEmailProps {
     /** Their account in SahajCloud, for a reader who can correct the address. */
     url: null | string
   }
+  /** Empty when the email was about their access alone. */
   items: BouncedItem[]
-  /** The email also named a role. */
-  access: boolean
   reason: BounceNoticeReason
   /** Where a reply reaches someone who can correct the address. */
   supportEmail: string
@@ -51,7 +50,6 @@ export const bounceNoticeSubject = ({ bounced }: Pick<BounceNoticeEmailProps, 'b
  * Meditate work, or support when there is nobody nearer.
  */
 export function BounceNoticeEmail({
-  access,
   bounced,
   items,
   name,
@@ -76,7 +74,7 @@ export function BounceNoticeEmail({
       brand={brand}
       heading={bounceNoticeSubject({ bounced })}
       previewText={`We couldn’t reach ${bounced.name} at ${bounced.email}.`}
-      footer={<Text style={styles.footer}>{footerFor(reason, bounced.name)}</Text>}
+      footer={footerFor(reason, bounced.name)}
     >
       <Text style={styles.paragraph}>Hi {name},</Text>
       <Text style={styles.paragraph}>
@@ -85,11 +83,7 @@ export function BounceNoticeEmail({
         or may no longer be in use.
       </Text>
       <Text style={styles.paragraph}>
-        {items.length === 0
-          ? 'It was about their access to SahajCloud.'
-          : access
-            ? 'It was about these, and their access to SahajCloud:'
-            : 'It was about:'}
+        {items.length === 0 ? 'It was about their access to SahajCloud.' : 'It was about:'}
       </Text>
       <ActionList actions={actions} brand={brand} project={project} />
       <Text style={styles.paragraph}>

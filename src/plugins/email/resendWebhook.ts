@@ -5,6 +5,10 @@
  * Kept out of the route file because a Next.js route may export only its
  * HTTP methods and config.
  *
+ * Verified by hand rather than with `resend.webhooks.verify`: that needs a
+ * Resend client, whose constructor refuses without an API key, and its one
+ * thrown error does not tell a missing header (400) from a forged one (401).
+ *
  * @see https://resend.com/docs/dashboard/webhooks/verify-webhooks-requests
  */
 import { timingSafeEqual } from 'node:crypto'
@@ -115,8 +119,7 @@ function readBounce(event: unknown): Bounce | null {
  *
  * ⚠ **A throw from `onBounce` answers 500**, so Resend retries the delivery.
  * `onBounce` must therefore be safe to run twice for one bounce
- * (`recordEmailBounce` skips the notice for an address it flagged within the
- * hour).
+ * (`recordEmailBounce` claims each bounce once).
  */
 export async function handleResendWebhook({
   headers,
@@ -159,7 +162,17 @@ export async function handleResendWebhook({
   }
 
   const bounce = readBounce(event)
-  if (!bounce) return { status: 200, body: { ignored: true } }
+  if (!bounce) {
+    const { data, type } = (event ?? {}) as {
+      data?: { bounce?: { type?: unknown } }
+      type?: unknown
+    }
+    // Logged so a change in how Resend words a bounce cannot silence the feature unseen.
+    if (type === 'email.bounced') {
+      logger.info({ msg: 'Resend bounce ignored, not permanent', bounceType: data?.bounce?.type })
+    }
+    return { status: 200, body: { ignored: true } }
+  }
 
   try {
     await onBounce(bounce)
