@@ -551,8 +551,7 @@ function verificationPace(frequency: string): string {
 
 /** Why seekers cannot see a class, and what puts it back. */
 const OFF_MAP: Record<'draft' | 'expired' | 'unknown', string> = {
-  draft:
-    'It isn’t on the map yet, because it hasn’t been published. Check the details, then choose Publish.',
+  draft: 'This class still needs to be published. It’s not yet public.',
   expired:
     'It was taken off the map because nobody confirmed it was still running. Check the details, then choose Publish to bring it back.',
   unknown: 'It isn’t on the map yet.',

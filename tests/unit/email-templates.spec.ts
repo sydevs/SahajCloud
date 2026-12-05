@@ -117,7 +117,7 @@ describe('ResponsibilityEmail', () => {
 
     expect(html).toContain(item.updateUrl)
     expect(html).not.toContain('t=view-')
-    expect(html).toContain('been published')
+    expect(html).toContain('still needs to be published')
   })
 
   it('gives every class its own card and links, however many there are', async () => {
