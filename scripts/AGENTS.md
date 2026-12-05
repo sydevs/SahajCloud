@@ -60,7 +60,8 @@ feature branch would migrate production (#1138). Only a local-only script, such 
   re-read before and after every write. It deploys fresh, never redeploys, because a redeploy
   reuses the old settings snapshot.
 - **`select-unit-specs.mjs`** — ⚠ **`.mjs`, not `.ts`**: the hook imports it under plain `node`,
-  which loads no TypeScript unflagged on Node 22.17.
+  with no loader. Node strips types unflagged from 22.18, so a `.ts` would load today — and would
+  tie the hook to that floor to carry no types at all.
 - **`hook-run.mjs`** — the hooks' logic lives in `scripts/` rather than `.claude/`, a protected
   path, so an unattended run can change it (#993). ⚠ **`CLAUDE_PROJECT_DIR` names the workspace for
   a session started there**, so a hook addressed through it alone was not found in a worktree.
