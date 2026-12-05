@@ -11,12 +11,14 @@
  * and polygons it holds and its size, and writes nothing. A region that already has a shape is
  * skipped unless `--force`.
  *
- * ⚠ **A write goes through the Local API with the collection's hooks, and a save cascades.**
- * `nestedDocsPlugin` resaves every descendant of the region it saves, each running its own hooks
- * (breadcrumbs, the point lookup, the sidebar and edge-cache revalidation), so one country is
- * one write per class and venue beneath it. Nothing but `shape` is sent, and the cascade only
- * re-derives what is already stored. ⚠ A write that does not return within `--timeout-ms` ends
- * the run (exit 2), and a re-run carries on, since a region with a shape is skipped.
+ * ⚠ **A write sets the column through the database adapter, below the collection's hooks.** A
+ * Local API save would cascade: `nestedDocsPlugin` resaves every descendant of the region it saves,
+ * each running its own hooks (the point lookup, the sidebar and edge-cache purges), so one country
+ * would be a write per state, city and venue beneath it, for a column none of them derive anything
+ * from. The shape is built here, so the field's validator is not needed to vouch for it. An edge
+ * cache still holding the region expires within its TTL. ⚠ A write that does not return within
+ * `--timeout-ms` ends the run (exit 2), and a re-run carries on, since a region with a shape is
+ * skipped.
  *
  * Usage:
  *   pnpm tsx scripts/import-region-shapes.ts --adm0 <ne adm0.geojson> --adm1 <ne adm1.geojson>
@@ -206,7 +208,7 @@ async function main(): Promise<void> {
 
   const dbHost = new URL(process.env.DATABASE_URL ?? 'postgres://unset').host
   console.warn(
-    `\nWriting shapes to the database at ${dbHost}. Every save also resaves the region's descendants.`,
+    `\nWriting shapes to the database at ${dbHost}, below the collection's hooks.`,
   )
   let stored = 0
   let skipped = 0
@@ -221,13 +223,11 @@ async function main(): Promise<void> {
       await withWatchdog(
         `Writing ${subject.slug}`,
         options.timeoutMs,
-        payload.update({
+        payload.db.updateOne({
           collection: 'regions',
           id: subject.id,
           data: { shape: built.shape satisfies RegionShape },
-          depth: 0,
-          overrideAccess: true,
-          select: { slug: true },
+          returning: false,
         }),
       )
       stored++
