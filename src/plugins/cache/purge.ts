@@ -4,12 +4,9 @@ import { railwayEnvironmentName } from '@/lib/env/deploymentEnvironment'
 /**
  * Best-effort Cloudflare edge-cache purge.
  *
- * Purges by `Cache-Tag` or by exact `files` URL, authenticated with the
- * all-purpose `CLOUDFLARE_API_KEY`, which must carry the zone's Cache Purge
- * permission. It is a no-op — returning `false` — off the Railway `production`
- * environment, or when `CLOUDFLARE_ZONE_ID` or the key is unset. It never
- * throws: a failed purge must not fail the content write that triggered it (the
- * edge TTL is the backstop invalidation).
+ * Purges by `Cache-Tag` or by exact `files` URL. It never throws: a failed
+ * purge must not fail the content write that triggered it (the edge TTL is
+ * the backstop invalidation).
  *
  * ⚠ **Production only, by environment name.** PR previews fork production's
  * variables, so they carry the same key and zone, but the zone's cache is
