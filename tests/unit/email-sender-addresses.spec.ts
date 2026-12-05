@@ -112,6 +112,7 @@ const CASES: {
           recipientName: 'Mgr',
           registrations: [
             {
+              allTime: 12,
               allUrl: 'https://cloud.example.org/admin/collections/events/7/registrations',
               heading: 'Sunday meditation · 1 new',
               rows: [{ email: REGISTRANT, name: 'Asha' }],

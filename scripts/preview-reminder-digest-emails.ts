@@ -264,6 +264,7 @@ function buildStressGroups(
   ] // ~35 registrations across 7 events
   let person = 0
   return events.map(({ count, title }, e) => ({
+    allTime: count * 4 + e,
     allUrl: `${ADMIN}/${2000 + e}/registrations`,
     heading: `${title} · ${count} new`,
     rows: Array.from({ length: count }, (_, r) => {

@@ -48,6 +48,8 @@ export interface ItemTableRow {
 export interface DigestRegistrationGroup {
   /** The event's Registrations tab (#1069). */
   allUrl: string
+  /** Every active registration the event has ever had, the new ones included. */
+  allTime: number
   heading: string
   rows: {
     answers?: { label: string; value: string }[]
@@ -178,7 +180,7 @@ function ItemTable({ accent, rows }: { accent: string; rows: ItemTableRow[] }) {
  */
 function RegistrationTable({
   accent,
-  group: { allUrl, heading, rows },
+  group: { allTime, allUrl, heading, rows },
 }: {
   accent: string
   group: DigestRegistrationGroup
@@ -226,7 +228,7 @@ function RegistrationTable({
       </table>
       <Text style={styles.hint}>
         <Link href={allUrl} style={{ color: accent }}>
-          All registrations
+          All-time registrations ({allTime})
         </Link>
       </Text>
     </Section>
