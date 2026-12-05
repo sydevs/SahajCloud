@@ -89,7 +89,8 @@ export const NOTIFICATION_TYPES = [
   {
     key: 'event_verification',
     title: 'Re-verification period',
-    description: 'How often we ask you to confirm the details of the events you run',
+    description:
+      "How often we ask you to confirm the details of the classes you're the contact person for",
     frequencyOptions: ['Monthly', '3 Months', '6 Months', '9 Months'],
     defaultFrequency: '3 Months',
     roles: ['program'],
