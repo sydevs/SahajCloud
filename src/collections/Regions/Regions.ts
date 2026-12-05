@@ -34,9 +34,6 @@ import { buildRegionWebPath } from './webPath'
 const isManualLocation = (data: Record<string, unknown>): boolean =>
   isManualMapboxId(data?.mapboxId)
 
-/** Only a country or a state has an outline the atlas draws. */
-const hasShape = (level: unknown): boolean => level === 'country' || level === 'region'
-
 /**
  * Condition for a per-level `children` join. It shows the tab only once the
  * document exists, and only when the current node's level is an allowed
@@ -348,7 +345,8 @@ export const Regions: CollectionConfig = {
               admin: {
                 description:
                   'A GeoJSON Polygon or MultiPolygon geometry (not a Feature), as drawn or exported at geojson.io. The atlas map outlines it and frames the camera on it. Leave empty to show no outline.',
-                condition: (data) => hasShape(data?.level),
+                // Only a country or a state has an outline the atlas draws.
+                condition: (data) => data?.level === 'country' || data?.level === 'region',
               },
             }),
           ],
