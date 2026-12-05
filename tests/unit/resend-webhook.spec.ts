@@ -2,16 +2,19 @@
  * The Resend webhook: Svix signature verification, and which deliveries reach
  * the bounce handler. Pure — the handler takes the bounce callback, so no
  * Payload boots here; `recordEmailBounce` is the callback the route passes.
+ *
+ * ⚠ **The clock is faked, not injected.** `standardwebhooks` reads `Date.now()`
+ * inside `verify`, so the freshness window can only be moved from outside.
  */
 import { createHmac } from 'node:crypto'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const reportHandlerFailure = vi.fn()
 vi.mock('@/plugins/sentry/handlerFailure', () => ({ reportHandlerFailure }))
 vi.mock('@/plugins/storage/previewIsolation', () => ({ isProductionDeployment: () => true }))
 
-const { handleResendWebhook, verifyResendSignature } = await import('@/plugins/email/resendWebhook')
+const { handleResendWebhook } = await import('@/plugins/email/resendWebhook')
 
 const KEY = Buffer.from('resend-webhook-spec-key-32-bytes')
 const SECRET = `whsec_${KEY.toString('base64')}`
@@ -42,54 +45,55 @@ const handle = (rawBody: string, { headers = sign(rawBody) } = {}) => {
   const onBounce = vi.fn(async () => {})
   return {
     onBounce,
-    result: handleResendWebhook({ headers, logger, now: NOW, onBounce, rawBody, secret: SECRET }),
+    result: handleResendWebhook({ headers, logger, onBounce, rawBody, secret: SECRET }),
   }
 }
 
 beforeEach(() => {
   reportHandlerFailure.mockClear()
+  vi.useFakeTimers()
+  vi.setSystemTime(NOW * 1000)
 })
 
-describe('verifyResendSignature', () => {
-  const verify = (rawBody: string, headers: ReturnType<typeof sign>, now = NOW) =>
-    verifyResendSignature({ headers, now, rawBody, secret: SECRET })
+afterEach(() => {
+  vi.useRealTimers()
+})
 
-  it('accepts a delivery signed with the secret', async () => {
-    await expect(verify('{}', sign('{}'))).resolves.toEqual({ ok: true })
-  })
+describe('handleResendWebhook signature verification', () => {
+  const status = async (rawBody: string, headers: ReturnType<typeof sign>) =>
+    (await handle(rawBody, { headers }).result).status
 
   it('accepts any one matching signature, as during a secret rotation', async () => {
-    const good = sign('{}')
-    const stale = sign('{}', { key: Buffer.from('an-older-key') })
-    const headers = { ...good, signature: `${stale.signature} v2,abc ${good.signature}` }
+    const body = bounced()
+    const good = sign(body)
+    const stale = sign(body, { key: Buffer.from('an-older-key') })
 
-    await expect(verify('{}', headers)).resolves.toEqual({ ok: true })
+    await expect(
+      status(body, { ...good, signature: `${stale.signature} v2,abc ${good.signature}` }),
+    ).resolves.toBe(200)
   })
 
   it('refuses a body altered after signing, or one signed with another key', async () => {
-    await expect(verify('{"a":1}', sign('{}'))).resolves.toEqual({ ok: false, reason: 'mismatch' })
-    await expect(verify('{}', sign('{}', { key: Buffer.from('other') }))).resolves.toEqual({
-      ok: false,
-      reason: 'mismatch',
-    })
+    const body = bounced()
+
+    await expect(status(body, sign('{}'))).resolves.toBe(401)
+    await expect(status(body, sign(body, { key: Buffer.from('other') }))).resolves.toBe(401)
   })
 
   it('refuses a delivery outside five minutes, so a captured one cannot be replayed', async () => {
-    const headers = sign('{}', { at: NOW - 301 })
+    const body = bounced()
+    const headers = sign(body, { at: NOW - 301 })
 
-    await expect(verify('{}', headers)).resolves.toEqual({ ok: false, reason: 'stale' })
-    await expect(verify('{}', headers, NOW - 1)).resolves.toEqual({ ok: true })
+    await expect(status(body, headers)).resolves.toBe(401)
+    vi.setSystemTime((NOW - 1) * 1000)
+    await expect(status(body, headers)).resolves.toBe(200)
   })
 
   it('names a missing header apart from a malformed timestamp', async () => {
-    await expect(verify('{}', { ...sign('{}'), id: '' })).resolves.toEqual({
-      ok: false,
-      reason: 'missing',
-    })
-    await expect(verify('{}', { ...sign('{}'), timestamp: 'soon' })).resolves.toEqual({
-      ok: false,
-      reason: 'malformed',
-    })
+    const body = bounced()
+
+    await expect(status(body, { ...sign(body), id: '' })).resolves.toBe(400)
+    await expect(status(body, { ...sign(body), timestamp: 'soon' })).resolves.toBe(401)
   })
 })
 
@@ -135,7 +139,6 @@ describe('handleResendWebhook', () => {
     const result = await handleResendWebhook({
       headers: sign(body),
       logger,
-      now: NOW,
       onBounce,
       rawBody: body,
       secret: undefined,
@@ -155,7 +158,6 @@ describe('handleResendWebhook', () => {
     const result = await handleResendWebhook({
       headers: sign(body),
       logger,
-      now: NOW,
       onBounce,
       rawBody: body,
       secret: SECRET,
