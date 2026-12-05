@@ -25,9 +25,9 @@
  *
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET.
  */
-import dotenv from 'dotenv'
 import { readFileSync } from 'node:fs'
 
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 import type { RegionSystemMeta } from '@/payload-types'
 
 import type { NeFeature, RegionRow, RegionSubject, ShapeMatch } from './lib/regionShapeMatch'
@@ -80,7 +80,7 @@ interface Row {
 const kb = (bytes: number) => (bytes / 1024).toFixed(1).padStart(6)
 
 async function main(): Promise<void> {
-  dotenv.config({ path: ['.env.local', '.env'] })
+  loadEnvFiles()
   const options = parseArgs(process.argv.slice(2))
   const admin0 = readFeatures(options.adm0)
   const admin1 = readFeatures(options.adm1)
