@@ -3,7 +3,7 @@ import type { ProjectSlug } from '@/payload-types'
 
 /**
  * The Lucide icons an email's action list shows, each a PNG per project in its
- * dark brand colour. Email clients render no `<svg>`, so `scripts/generate-email-icons.ts`
+ * dark brand colour. Email clients render no `<svg>`, so `scripts/generate-email-pngs.ts`
  * draws these from `lucide-react` and the PNGs are committed under
  * `public/emails/icons/`. Re-run it after adding a name here.
  *
