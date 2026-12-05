@@ -15,8 +15,8 @@ import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/a
 import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
+import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
-import { isoCodeProblem, normaliseIsoCode } from './isoCode'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { buildRegionWebPath } from './webPath'
 
@@ -284,8 +284,7 @@ export const Regions: CollectionConfig = {
               type: 'text',
               label: 'ISO code',
               unique: true,
-              hooks: { beforeValidate: [({ value }) => normaliseIsoCode(value)] },
-              validate: (value: unknown) => isoCodeProblem(value) ?? true,
+              hooks: { beforeValidate: [requireIsoCodeShape] },
               admin: {
                 condition: (data) => data?.level === 'region',
                 description:
