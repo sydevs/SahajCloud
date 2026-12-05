@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/env', () => ({
   serverEnv: {
     CLOUDFLARE_ZONE_ID: undefined,
-    CLOUDFLARE_CACHE_PURGE_TOKEN: undefined,
+    CLOUDFLARE_API_KEY: undefined,
   },
 }))
 
@@ -16,23 +16,34 @@ import { purgeCloudflareCache } from '@/plugins/cache/purge'
 
 const env = serverEnv as {
   CLOUDFLARE_ZONE_ID?: string
-  CLOUDFLARE_CACHE_PURGE_TOKEN?: string
+  CLOUDFLARE_API_KEY?: string
 }
 const logger = { warn: vi.fn(), debug: vi.fn() }
 
 function configure() {
   env.CLOUDFLARE_ZONE_ID = 'zone123'
-  env.CLOUDFLARE_CACHE_PURGE_TOKEN = 'token-abc'
+  env.CLOUDFLARE_API_KEY = 'token-abc'
+  vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'production')
 }
 
 describe('purgeCloudflareCache', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     env.CLOUDFLARE_ZONE_ID = undefined
-    env.CLOUDFLARE_CACHE_PURGE_TOKEN = undefined
+    env.CLOUDFLARE_API_KEY = undefined
+    vi.unstubAllEnvs()
   })
 
   it('is a no-op (returns false, no request) when zone/token are unset', async () => {
+    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'production')
+    const fetchFn = vi.fn()
+    expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(false)
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
+  it("is a no-op on a PR preview, which carries production's key and zone", async () => {
+    configure()
+    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'pr-1234')
     const fetchFn = vi.fn()
     expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(false)
     expect(fetchFn).not.toHaveBeenCalled()
