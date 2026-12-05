@@ -140,21 +140,17 @@ async function main() {
 
   await refuseWithoutFixture(payload)
 
-  const { transport, messageUrl } = createCaptureTransport()
-  const previews: { label: string; note: string; url: string }[] = []
-  const send = async (
-    { label, note }: { label: string; note: string },
+  const { capture, report } = createCaptureTransport()
+  /** Every scenario is read by one person, so only the sender varies. */
+  const send = (
+    scenario: { label: string; note: string },
     mail: { from?: string; html: string; replyTo?: string; subject: string; text: string },
-  ) => {
-    const info = await transport.sendMail({
+  ) =>
+    capture(scenario, {
+      from: 'SahajCloud preview <dev@wemeditate.com>',
       ...mail,
-      from: mail.from ?? 'SahajCloud preview <dev@wemeditate.com>',
       to: 'Maria Rossi <maria.rossi@example.org>',
-      // Labels the inbox row; the real subject follows it.
-      subject: `[${label}] ${mail.subject}`,
     })
-    previews.push({ label, note, url: messageUrl(info) })
-  }
 
   const req = await createLocalReq({}, payload)
   await initTransaction(req)
@@ -253,10 +249,7 @@ async function main() {
     )
   }
 
-  console.log('\n━━━ Manager email previews ━━━\n')
-  console.log(`Mailpit inbox: ${process.env.MAILPIT_URL ?? '(set MAILPIT_URL)'}`)
-  console.log(`Icons and links resolve against: ${server}\n`)
-  for (const { label, note, url } of previews) console.log(`  ${label}\n    ${url}\n    ${note}\n`)
+  report('Manager email previews', [`\nIcons and links resolve against: ${server}`])
   exitAfterFlush(0)
 }
 

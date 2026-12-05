@@ -349,7 +349,7 @@ async function main() {
 
   const secret = process.env.PAYLOAD_SECRET || 'preview-secret'
 
-  const { transport, messageUrl } = createCaptureTransport()
+  const { capture, report } = createCaptureTransport()
 
   // Illustrative timing: a shared unpublish date in the future, "today"
   // once expired, and a sample "last verified" age and event-manager
@@ -392,7 +392,6 @@ async function main() {
     { level: 'expired', audience: 'region' },
   ]
 
-  const previews: { label: string; url: string | false }[] = []
   for (const { level, audience, regionManager: replyTo } of combos) {
     // The same links ExpireEvents mints, per audience. Published events link to
     // the map; expired, unpublished ones do not.
@@ -424,38 +423,33 @@ async function main() {
         regionManager: replyTo,
       }),
     )
-    const info = await transport.sendMail({
-      from: 'Sahaj Atlas <dev@wemeditate.com>',
-      to: audience === 'region' ? regionManager.email : sample.managerEmail,
-      // The header the template's reply line promises — the whole point of
-      // reviewing these in a real client rather than in a render test.
-      ...(replyTo && { replyTo: [{ name: replyTo.name, address: replyTo.email }] }),
-      subject: `[${audience}/${level}] ${subjectFor(level, audience, sample.eventTitle)}`,
-      ...body,
-    })
-    previews.push({
-      // Only the manager audience has two forms to tell apart: a region
-      // manager is the contact, so their own copy never carries one.
-      label: `${audience} · ${level}${audience === 'manager' && !replyTo ? ' · no region mgr' : ''}`,
-      url: messageUrl(info),
-    })
+    await capture(
+      {
+        // Only the manager audience has two forms to tell apart: a region
+        // manager is the contact, so their own copy never carries one.
+        label: `${audience} · ${level}${audience === 'manager' && !replyTo ? ' · no region mgr' : ''}`,
+      },
+      {
+        from: 'Sahaj Atlas <dev@wemeditate.com>',
+        to: audience === 'region' ? regionManager.email : sample.managerEmail,
+        // The header the template's reply line promises — the whole point of
+        // reviewing these in a real client rather than in a render test.
+        ...(replyTo && { replyTo: [{ name: replyTo.name, address: replyTo.email }] }),
+        subject: subjectFor(level, audience, sample.eventTitle),
+        ...body,
+      },
+    )
   }
 
-  console.log('\n━━━ Event verification reminder previews ━━━\n')
-  console.log(`Event:    "${sample.eventTitle}"`)
-  console.log(`Manager:  ${sample.managerName} <${sample.managerEmail}>`)
-  if (sample.adminUrl) console.log(`Admin:    ${sample.adminUrl}`)
-  if (sample.regionLine) console.log(`Region:   ${sample.regionLine}`)
-  if (!process.env.PERSIST_EVENT)
-    console.log('(render-only — no database written; set PERSIST_EVENT=1 to seed the event)')
-  console.log(
-    `
-Mailpit inbox (all messages): ${process.env.MAILPIT_URL ?? '(set MAILPIT_URL)'}`,
-  )
-  console.log('  credentials: MAILPIT_UI_AUTH in .env.claude.local — messages kept 7 days')
-  console.log(`\nDirect preview links:`)
-  for (const { label, url } of previews) console.log(`  ${label.padEnd(20)} ${url}`)
-  console.log('')
+  report('Event verification reminder previews', [
+    `\nEvent:    "${sample.eventTitle}"`,
+    `Manager:  ${sample.managerName} <${sample.managerEmail}>`,
+    ...(sample.adminUrl ? [`Admin:    ${sample.adminUrl}`] : []),
+    ...(sample.regionLine ? [`Region:   ${sample.regionLine}`] : []),
+    ...(process.env.PERSIST_EVENT
+      ? []
+      : ['(render-only — no database written; set PERSIST_EVENT=1 to seed the event)']),
+  ])
 
   process.exit(0)
 }
