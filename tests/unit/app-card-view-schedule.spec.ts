@@ -87,6 +87,42 @@ describe('app-card view schedule', () => {
     })
   })
 
+  // The cases above all omit `recurrenceType`, so they take the one-off branch.
+  it('takes a recurring series\u2019 next occurrence, not its first date', () => {
+    expect(
+      timeline({
+        type: 'event',
+        schedule: {
+          firstDate: '2026-05-20T14:00:00.000Z',
+          firstDate_tz: 'UTC',
+          endTime: '15:00',
+          recurrenceType: 'DAILY',
+          interval: 1,
+        },
+        startingSoon: { enabled: true, threshold: '1:00' },
+        liveNow: { enabled: true, threshold: '0:00' },
+      }),
+    ).toEqual({
+      timezone: 'UTC',
+      schedule: {
+        '00:00': 'default',
+        '13:00': 'startingSoon',
+        '14:00': 'liveNow',
+        '15:00': 'default',
+      },
+    })
+  })
+
+  it('has no timeline for a one-off event already past', () => {
+    expect(
+      timeline({
+        type: 'event',
+        schedule: { firstDate: '2026-05-01T14:00:00.000Z', firstDate_tz: 'UTC', endTime: '15:00' },
+        liveNow: { enabled: true, threshold: '0:00' },
+      }),
+    ).toBeNull()
+  })
+
   it('lets a view that opens exactly at 00:00 own that key', () => {
     expect(
       timeline({

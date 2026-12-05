@@ -62,7 +62,7 @@ The "Admin Access" section in `AGENTS.md` covers each environment's way in; none
 
   ⚠ **This is `https://sahajatlas.com`, the replacement.** `atlas.sydevelopers.com` is the legacy service: it serves none of the document paths the Live Preview panel points at, so preview aimed there 404s. Production carried the legacy value (visible in the admin's own CSP `frame-src`), which is why atlas live preview did not work. Changing it moves the preview target, the CSP `frame-src` and the `csrf` allowlist together.
 
-  ⚠ `next.config.ts` falls back to a literal when this is unset at **build** time, which is any local or CI build. That fallback must stay equal to the production value above — it was left pointing at the legacy host, so such a build emitted a `frame-src` admitting the old atlas and blocking the real one.
+  `frame-src` admits `https://sahajatlas.com` whatever this says, because the admin's Public Map (`/admin/map`) always frames the live atlas — never this variable, which locally names a dev build.
 
 - `WEMEDITATE_ATLAS_BASE_PATH` — optional, default `/map`. Feeds the fallback `webUrl` for a region no client owns: `WEMEDITATE_WEB_URL + WEMEDITATE_ATLAS_BASE_PATH + webPath`.
 
