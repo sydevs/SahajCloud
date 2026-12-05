@@ -66,17 +66,14 @@ changes under it.
 
 **`adminPage` is the other one, and it outranks the document's refusal.** It names a page this
 admin hosts (`ADMIN_PREVIEW_PAGES`, `src/lib/livePreview/adminPages.ts`) for a tab whose words no
-consumer site renders — today the atlas `emails` tab, whose page
-(`src/app/(frontend)/live-preview/emails`) answers Payload's handshake itself and renders every
-registrant email from the unsaved form through `POST /api/globals/sy-atlas-translations/email-preview`.
-It needs neither the consumer site nor its signing key, so a `no-key` panel still shows it.
+consumer site renders, so it needs neither the consumer site nor its signing key and a `no-key`
+panel still shows it. ⚠ The declaration arrives by contract sync, so a name this build lacks must
+fall through to that refusal rather than leave the panel where it was.
 
-**Focusing a translation row outlines that string in the preview.** A row posts
-`{ type: 'translation-focus', key }` to the frame's own origin (`useTranslationFocus`, beside
-`TranslationsRow`), and a preview that marks its strings (`@/lib/livePreview/translationMarks`,
-byte-identical with SahajAtlasWeb's `src/config/live-preview/translation-marks.ts`) outlines every
-place the key shows and answers with a count. A count of 0 shows "Not on this preview screen." under the row; a preview
-that marks nothing never answers, and the row says nothing.
+**Focusing a translation row tells the preview which key to outline.** `useTranslationFocus`
+(beside `TranslationsRow`) posts `TRANSLATION_FOCUS_MESSAGE` to the frame's own origin, and a
+preview that marks its strings (`@/lib/livePreview/translationMarks`) answers with a count. A
+preview that marks nothing never answers, so the row says nothing rather than reporting zero.
 
 Declared today in `translationsSchema.json` (a `preview` key beside `screenshot`, read on top-level groups only) and on the Meditations frame and Transcript tabs, which declare `autoOpen` with no path. `user-submissions` declares a conditioned pair: `autoOpen` for a proposal and `autoClose` for every other intake, because Payload keeps one open/closed preference per collection and a panel left open on a proposal would otherwise greet the next contact message.
 
