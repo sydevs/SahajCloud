@@ -129,6 +129,21 @@ export function isAdminPath(to: unknown): to is string {
 }
 
 /**
+ * The three claims every kind carries, re-read off a verified token.
+ *
+ * The signature already proves we minted it, so a failure here is a token from
+ * an older shape of these claims — malformed rather than expired. Each reader
+ * adds the checks its own kind owns.
+ */
+function baseClaims(claims: Partial<LoginTokenClaims>): LoginTokenClaims | null {
+  const { collection, issuedAt, userId } = claims
+  if (typeof collection !== 'string' || typeof issuedAt !== 'number' || userId === undefined) {
+    return null
+  }
+  return { collection, issuedAt, userId }
+}
+
+/**
  * The sign/read pair for one of the two kinds that carry only the base claims.
  * `now` is injectable for deterministic tests.
  */
@@ -148,21 +163,10 @@ function baseKind(kind: string, ttlMs: number) {
       const result = await verifyToken<LoginTokenClaims>(token, kind, secret, now)
       if (result.status !== 'valid') return result
 
-      // The signature already proves we minted it; this only catches a token
-      // from an older shape of these claims, which is malformed rather than expired.
-      const { collection, issuedAt, to, userId } = result.claims
-      if (
-        typeof collection !== 'string' ||
-        typeof issuedAt !== 'number' ||
-        userId === undefined ||
-        (to !== undefined && !isAdminPath(to))
-      ) {
-        return { status: 'invalid' }
-      }
-      return {
-        status: 'valid',
-        claims: { collection, issuedAt, userId, ...(to !== undefined && { to }) },
-      }
+      const base = baseClaims(result.claims)
+      const { to } = result.claims
+      if (!base || (to !== undefined && !isAdminPath(to))) return { status: 'invalid' }
+      return { status: 'valid', claims: { ...base, ...(to !== undefined && { to }) } }
     },
   }
 }
@@ -201,13 +205,10 @@ export async function readLinkToken(
   const result = await verifyToken<LinkTokenClaims>(token, LINK_TOKEN_KIND, secret, now)
   if (result.status !== 'valid') return result
 
-  // As in `baseKind`: the signature proves we minted it, so this only refuses an
-  // older claim shape — and a `to` this server would never redirect to.
-  const { collection, issuedAt, label, tab, to, userId, verifies } = result.claims
+  const base = baseClaims(result.claims)
+  const { label, tab, to, verifies } = result.claims
   if (
-    typeof collection !== 'string' ||
-    typeof issuedAt !== 'number' ||
-    userId === undefined ||
+    !base ||
     typeof label !== 'string' ||
     !isAdminPath(to) ||
     (verifies !== undefined && typeof verifies !== 'number') ||
@@ -218,11 +219,9 @@ export async function readLinkToken(
   return {
     status: 'valid',
     claims: {
-      collection,
-      issuedAt,
+      ...base,
       label,
       to,
-      userId,
       ...(verifies !== undefined && { verifies }),
       ...(tab !== undefined && { tab }),
     },
@@ -270,16 +269,10 @@ export async function readFollowToken(
 ): Promise<{ status: 'invalid' } | { status: 'valid'; claims: FollowTokenClaims }> {
   const result = await verifyToken<FollowTokenClaims>(token, FOLLOW_TOKEN_KIND, secret)
   if (result.status !== 'valid') return { status: 'invalid' }
-  const { collection, issuedAt, url, userId } = result.claims
-  if (
-    typeof collection !== 'string' ||
-    typeof issuedAt !== 'number' ||
-    userId === undefined ||
-    !isWebUrl(url)
-  ) {
-    return { status: 'invalid' }
-  }
-  return { status: 'valid', claims: { collection, issuedAt, url, userId } }
+  const base = baseClaims(result.claims)
+  const { url } = result.claims
+  if (!base || !isWebUrl(url)) return { status: 'invalid' }
+  return { status: 'valid', claims: { ...base, url } }
 }
 
 /** The kinds that open the sign-in page, as the rest of the plugin names them. */
