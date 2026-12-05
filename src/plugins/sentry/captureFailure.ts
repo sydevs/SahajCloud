@@ -117,7 +117,7 @@ export const captureFailure = ({
           ? 'error'
           : 'warning',
       // ⚠ **The IP belongs on `user.ip_address`, never in an `extra`** — the
-      // only field `sendDefaultPii: false` and the project's IP setting act on.
+      // only field `dataCollection.userInfo: false` and the project's IP setting act on.
       // A rejected caller has no `req.user`, so the arms never overlap.
       user: req?.user
         ? {

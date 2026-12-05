@@ -2235,7 +2235,7 @@ export interface Import {
     | 'zu'
   )[];
   /**
-   * Place each class at its own `latitude` and `longitude` columns instead of where Mapbox finds its address. Rows without coordinates still use the address lookup, and every row is still filed under the city Mapbox finds for it.
+   * Place each class at its own `latitude` and `longitude` columns instead of where Mapbox finds its address. Rows without coordinates still use the address lookup, and every row is still filed under the city Mapbox finds for it. A row whose point is more than 100 km from that city is skipped, so a swapped pair is caught rather than published.
    */
   trustCoordinates?: boolean | null;
   manager?: (number | null) | Manager;
@@ -8963,9 +8963,13 @@ export interface SyAtlasTranslationsCommonChromeStrings {
    */
   back_to_class?: string;
   /**
-   * Back control on a country page, which returns to the map of every country.
+   * Back control on a country page over the full map, which returns to the map of every country. Embedded in a page, the same control says `back_to_all_classes`.
    */
   back_to_world_map?: string;
+  /**
+   * Back control on a country page, the online classes and the add-a-class form when the atlas is embedded in a page. It returns to the first screen: the search, the online classes and every country.
+   */
+  back_to_all_classes?: string;
   /**
    * Back control on a class opened from a search, and the spoken name of the arrow beside the search box on the results. `%{place}` = the first part of the searched place, such as `Prague`.
    */
@@ -9165,7 +9169,7 @@ export interface SyAtlasTranslationsCommonMapStrings {
    */
   show?: string;
   /**
-   * Button at the bottom of the expanded map that closes it and returns the visitor to the inline embed.
+   * Name of the round × button in the expanded map's top-right corner, shown on hover and read by screen readers. It closes the map and returns the visitor to the page.
    */
   close?: string;
   [k: string]: unknown;
@@ -9474,9 +9478,17 @@ export interface SyAtlasTranslationsFiltersMoreStrings {
 }
 export interface SyAtlasTranslationsOnlineStrings {
   /**
-   * Online view heading, its row on the Countries list, its link on a Region, and the name Back says for it.
+   * Online classes' row on the Countries list, its link on a Region, and the name Back says for it.
    */
   title?: string;
+  /**
+   * Heading of the online classes when no place is chosen: the inline embed's page heading, and the panel's title.
+   */
+  page_title?: string;
+  /**
+   * Heading of a place's online classes: the inline embed's page heading, and the panel's title. `%{place}` = the country, region or town.
+   */
+  place_title?: string;
   /**
    * Short line under the Online classes row on the Countries list, saying these classes belong to no place.
    */
@@ -9895,9 +9907,13 @@ export interface SyAtlasTranslationsRegistrationFormStrings {
 }
 export interface SyAtlasTranslationsRegistrationErrorsStrings {
   /**
-   * Validation: the name field is empty or incomplete.
+   * Validation: the name field is empty or too short.
    */
   name?: string;
+  /**
+   * Validation: the name field contains a digit, or a symbol other than a space, hyphen, apostrophe or full stop.
+   */
+  name_symbols?: string;
   /**
    * Validation: no first class was chosen.
    */

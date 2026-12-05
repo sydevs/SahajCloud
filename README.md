@@ -6,7 +6,7 @@ A headless content management system built with **Next.js 16** and **PayloadCMS 
 
 ## Prerequisites
 
-- **Node.js**: 22.17.0 (see `.node-version`)
+- **Node.js**: 22.23.5 (see `.node-version`)
 - **pnpm**: `^11` (see `packageManager` in `package.json`)
 - **PostgreSQL**: a local instance for development
 

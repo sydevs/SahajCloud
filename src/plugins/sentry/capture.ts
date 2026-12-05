@@ -61,7 +61,7 @@ interface CaptureCommon {
   fingerprint?: string[]
   /**
    * ⚠ **A caller's IP belongs here, never in an `extra`.** `user.ip_address` is
-   * the only field `sendDefaultPii: false` and the project's "Prevent Storing
+   * the only field `dataCollection.userInfo: false` and the project's "Prevent Storing
    * of IP Addresses" setting act on; an `extra` is opaque context no scrubber
    * reaches. Ignored where `user` names someone.
    */
