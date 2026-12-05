@@ -29,15 +29,8 @@ const bodySchema = z.object({
   data: z.unknown(),
 })
 
-/** The sample emails, in the order a registrant receives them. */
-export const PREVIEW_EMAILS = [
-  'confirmation',
-  'confirmation-online',
-  'reminder',
-  'followup',
-] as const
-
-export type PreviewEmailId = (typeof PREVIEW_EMAILS)[number]
+/** The sample emails a translator is shown. The panel owns their order. */
+export type PreviewEmailId = 'confirmation' | 'confirmation-online' | 'followup' | 'reminder'
 
 export interface EmailPreviewResponse {
   emails: Record<PreviewEmailId, { html: string; subject: string }>
