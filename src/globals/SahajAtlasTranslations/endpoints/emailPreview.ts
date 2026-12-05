@@ -11,10 +11,10 @@ import { isValidLocale, type LocaleCode } from '@/lib/locales'
 import {
   buildRegistrationEmailDetails,
   buildReminderEmailDetails,
+  type RegistrationEmailEvent,
 } from '@/lib/notifications/registrationDetails'
 import { markEmailStrings, resolveEmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
-import type { Event } from '@/payload-types'
 import { getEmailBrand, renderEmail } from '@/plugins/email'
 
 const bodySchema = z.object({
@@ -50,14 +50,18 @@ const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as const
  * line a real class fills — schedule, session count, venue, host — is drawn.
  * Nothing here is read from the database.
  */
-function sampleEvent(eventType: 'offline' | 'online'): { event: Event; firstDate: string } {
+function sampleEvent(eventType: 'offline' | 'online'): {
+  event: RegistrationEmailEvent
+  firstDate: string
+} {
   const first = new Date()
   first.setUTCDate(first.getUTCDate() + 7)
   first.setUTCHours(18, 0, 0, 0)
   const firstDate = first.toISOString()
 
-  const event = {
+  const event: RegistrationEmailEvent = {
     id: 0,
+    description: null,
     title: SAMPLE_TITLE,
     eventType,
     onlineUrl: 'https://example.org/join',
@@ -81,7 +85,7 @@ function sampleEvent(eventType: 'offline' | 'online'): { event: Event; firstDate
       endingType: 'count',
       count: 8,
     },
-  } as unknown as Event
+  }
 
   return { event, firstDate }
 }
