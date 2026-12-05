@@ -16,8 +16,8 @@ import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
 import { requireParent } from './hooks/requireParent'
-import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { isoCodeProblem, normaliseIsoCode } from './isoCode'
+import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { buildRegionWebPath } from './webPath'
 
 /**
