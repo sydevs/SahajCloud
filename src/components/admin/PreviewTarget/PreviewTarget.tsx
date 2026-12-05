@@ -13,6 +13,7 @@ import {
   trackPanelUrl,
 } from '@/components/admin/helpers/panelUrl'
 import type { PreviewTarget as PreviewTargetDeclaration } from '@/fields/previewTargetField'
+import { isAdminPreviewPage } from '@/lib/livePreview/adminPages'
 import { isLivePreviewUnavailableUrl } from '@/lib/livePreview/unavailable'
 
 import { composeTargetUrl } from './composeTargetUrl'
@@ -82,7 +83,11 @@ export const PreviewTarget: UIFieldClientComponent = ({ field }) => {
 
     trackPanelUrl(url)
 
-    if (target.adminPage) {
+    // A name this admin does not host falls through to the document's own
+    // answer: the declaration is synced from SahajAtlasWeb, so an upstream page
+    // this build lacks is the expected case, and a branch returning here would
+    // leave the panel wherever it already was.
+    if (isAdminPreviewPage(target.adminPage)) {
       if (composePanelPage(setURL, target.adminPage, url)) repointed.current = true
       return
     }

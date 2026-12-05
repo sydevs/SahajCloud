@@ -17,7 +17,7 @@
  * an explanation page in place of the site.
  */
 
-import { ADMIN_PREVIEW_PAGES, isAdminPreviewPage } from '@/lib/livePreview/adminPages'
+import { ADMIN_PREVIEW_PAGES, type AdminPreviewPage } from '@/lib/livePreview/adminPages'
 import { livePreviewUnavailableUrl, type PanelComposedReason } from '@/lib/livePreview/unavailable'
 
 let lastComposedUrl: null | string = null
@@ -88,11 +88,9 @@ export function composePanelNotice(
  */
 export function composePanelPage(
   setURL: (url: string) => void,
-  page: string,
+  page: AdminPreviewPage,
   currentUrl?: null | string,
 ): boolean {
-  if (!isAdminPreviewPage(page)) return false
-
   const url = new URL(ADMIN_PREVIEW_PAGES[page], window.location.origin).toString()
   if (url === currentUrl) return false
 
