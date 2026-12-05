@@ -45,22 +45,12 @@ export async function sendEmailReminder(
   recipient: ResolvedRecipient,
   reminder: ReminderPayload,
 ): Promise<void> {
+  // The template's props are `ReminderPayload` plus the greeting, so a spread
+  // keeps a new reminder field from needing a line here as well.
   const { html, text } = await renderEmail(
     createElement(EventVerificationEmail, {
+      ...reminder,
       name: recipient.manager.name || recipient.destination,
-      eventTitle: reminder.eventTitle,
-      verifyUrl: reminder.verifyUrl,
-      updateUrl: reminder.updateUrl,
-      eventUrl: reminder.eventUrl,
-      level: reminder.level,
-      audience: reminder.audience,
-      details: reminder.details,
-      listingProgress: reminder.listingProgress,
-      deadline: reminder.deadline,
-      sinceLastVerified: reminder.sinceLastVerified,
-      regionName: reminder.regionName,
-      eventManager: reminder.eventManager,
-      regionManager: reminder.regionManager,
     }),
   )
 
