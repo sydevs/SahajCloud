@@ -7,9 +7,13 @@ import { encodeKey } from '@/lib/livePreview/translationMarks'
  * protocol: copy it beside that consumer, as the marks module's header says.
  *
  * The outlines sit in a fixed overlay of their own, never on the marked elements, so the page's
- * layout, its focus order and its own `outline`s are left exactly as they were. They follow the
- * page each frame while a key is focused, since a drawer can open, a list can scroll or a live
- * edit can rewrap the text under them.
+ * layout, its focus order and its own `outline`s are left exactly as they were.
+ *
+ * Three things move them — a mutation, a scroll, a resize — and each is an event. What an event
+ * cannot give is the frames **after** it: a drawer slides, a list scrolls smoothly, a live edit
+ * rewraps over several frames, and none of those emits a second event. So each one redraws and
+ * then follows the page for {@link FOLLOW_FRAMES}, rather than a loop that never stops while a
+ * key is focused.
  */
 
 /** The attributes a translated string can also sit in. */
@@ -19,6 +23,12 @@ const ATTRIBUTES = ['placeholder', 'aria-label', 'title', 'alt'] as const
 const MIN_SIZE = 2
 
 const OUTLINE = '#e5484d'
+
+/**
+ * Frames a redraw keeps following the page after a change — long enough for a drawer or a smooth
+ * scroll to land. A continuous scroll restarts it on every event, so it is a tail, not a budget.
+ */
+const FOLLOW_FRAMES = 30
 
 type Target = Element | Range
 
@@ -81,6 +91,7 @@ export function createTranslationHighlighter(doc: Document = document): Translat
   let targets: Target[] = []
   let stale = true
   let frame = 0
+  let remaining = 0
 
   const scan = () => {
     targets = []
@@ -88,7 +99,7 @@ export function createTranslationHighlighter(doc: Document = document): Translat
     stale = false
   }
 
-  const draw = () => {
+  const paint = () => {
     if (stale) scan()
 
     const rects = targets.flatMap(rectsOf)
@@ -104,24 +115,51 @@ export function createTranslationHighlighter(doc: Document = document): Translat
         `width:${rect.width + 6}px;height:${rect.height + 6}px;` +
         `outline:2px solid ${OUTLINE};border-radius:4px;background:${OUTLINE}1a`
     })
-
-    if (mark) frame = win.requestAnimationFrame(draw)
   }
+
+  const draw = () => {
+    paint()
+    frame = mark && remaining-- > 0 ? win.requestAnimationFrame(draw) : 0
+  }
+
+  /** Redraw now, then follow the page while whatever moved it settles. */
+  const follow = () => {
+    if (!mark) return
+
+    remaining = FOLLOW_FRAMES
+    win.cancelAnimationFrame(frame)
+    frame = win.requestAnimationFrame(draw)
+  }
+
+  const onMove = () => follow()
 
   // The overlay's own redraws are mutations too, so they are ignored rather than rescanning the
   // page for every frame they paint.
   const observer = new MutationObserver((records) => {
-    if (records.some((record) => !layer.contains(record.target))) stale = true
+    if (!records.some((record) => !layer.contains(record.target))) return
+
+    stale = true
+    follow()
   })
+
+  // Capture, because the scroller that moves a target is often not the document.
+  const listen = (add: boolean) => {
+    const method = add ? 'addEventListener' : 'removeEventListener'
+
+    doc[method]('scroll', onMove, { capture: true })
+    win[method]('resize', onMove)
+  }
 
   return {
     focus(key) {
       win.cancelAnimationFrame(frame)
+      frame = 0
       mark = key ? encodeKey(key) : null
       stale = true
 
       if (!mark) {
         observer.disconnect()
+        listen(false)
         layer.replaceChildren()
         layer.remove()
 
@@ -135,6 +173,7 @@ export function createTranslationHighlighter(doc: Document = document): Translat
         childList: true,
         subtree: true,
       })
+      listen(true)
       scan()
 
       const visible = targets.filter((target) => rectsOf(target).length > 0)
@@ -143,7 +182,7 @@ export function createTranslationHighlighter(doc: Document = document): Translat
       if (first && !rectsOf(first).some((rect) => onScreen(rect, win)))
         elementOf(first)?.scrollIntoView({ block: 'center', inline: 'nearest' })
 
-      draw()
+      follow()
 
       return visible.length
     },
