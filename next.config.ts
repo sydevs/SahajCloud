@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next'
 
 import { withPayload } from '@payloadcms/next/withPayload'
-import { withSentryConfig } from '@sentry/nextjs'
+import { withSentryConfig } from '@sentry/nextjs/config'
 
 import { PUBLIC_ATLAS_ORIGIN } from './src/lib/atlas/publicUrl'
 import { deploymentEnvironment, railwayEnvironmentName } from './src/lib/env/deploymentEnvironment'

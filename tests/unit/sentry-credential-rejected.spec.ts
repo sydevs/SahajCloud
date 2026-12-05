@@ -125,8 +125,8 @@ describe('a 403 whose credential was rejected', () => {
   })
 
   it('reports the IP on Sentry`s own user field, where the PII scrubbers reach it', () => {
-    // In an `extra` it would be opaque context, past both `sendDefaultPii:
-    // false` and the project`s "Prevent Storing of IP Addresses" setting.
+    // In an `extra` it would be opaque context, past both
+    // `dataCollection.userInfo: false` and the project`s "Prevent Storing of IP Addresses" setting.
     expect(captured().user).toEqual({ ip_address: IP })
     expect(extras()).not.toHaveProperty('ip')
   })
