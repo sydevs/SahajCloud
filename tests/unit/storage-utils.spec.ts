@@ -1027,26 +1027,40 @@ describe('storagePlugin R2 filename hook wiring', () => {
     // Cover every collection currently in `r2FilenameHookModes` plus a
     // non-R2 collection (`pages`) and the pure Cloudflare-Images collection
     // (`images`) which must NOT receive the hook.
-    const r2Backed = ['meditations', 'songs', 'user-choices', 'song-tags', 'frames', 'files']
+    //
+    // Matched by tag, not by count: `cloudStoragePlugin` adds a `beforeOperation`
+    // hook of its own to every collection it manages (3.94.2), `images` included.
+    vi.doMock('@/plugins/storage/r2FilenameHook', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('@/plugins/storage/r2FilenameHook')>()),
+      createR2FilenameBeforeOperationHook: (mode: string) =>
+        Object.assign(() => undefined, { r2Mode: mode }),
+    }))
+    const expectedModes: Record<string, string> = {
+      meditations: 'always',
+      songs: 'always',
+      'user-choices': 'always',
+      'song-tags': 'always',
+      frames: 'other-only',
+      files: 'other-only',
+    }
     const nonR2 = ['pages', 'images', 'videos']
-    const result = (await runStoragePlugin([...r2Backed, ...nonR2])) as {
-      collections: Array<{ slug: string; hooks?: { beforeOperation?: unknown[] } }>
-    }
+    try {
+      const result = (await runStoragePlugin([...Object.keys(expectedModes), ...nonR2])) as {
+        collections: Array<{ slug: string; hooks?: { beforeOperation?: unknown[] } }>
+      }
+      const r2Modes = (slug: string) =>
+        (result.collections.find((c) => c.slug === slug)?.hooks?.beforeOperation ?? [])
+          .map((hook) => (hook as { r2Mode?: string }).r2Mode)
+          .filter(Boolean)
 
-    for (const slug of r2Backed) {
-      const collection = result.collections.find((c) => c.slug === slug)
-      expect(
-        collection?.hooks?.beforeOperation?.length,
-        `expected ${slug} to receive a preassignment hook`,
-      ).toBeGreaterThanOrEqual(1)
-    }
-
-    for (const slug of nonR2) {
-      const collection = result.collections.find((c) => c.slug === slug)
-      expect(
-        collection?.hooks?.beforeOperation?.length ?? 0,
-        `expected ${slug} NOT to receive a preassignment hook`,
-      ).toBe(0)
+      for (const [slug, mode] of Object.entries(expectedModes)) {
+        expect(r2Modes(slug), `expected ${slug} to receive a preassignment hook`).toEqual([mode])
+      }
+      for (const slug of nonR2) {
+        expect(r2Modes(slug), `expected ${slug} NOT to receive a preassignment hook`).toEqual([])
+      }
+    } finally {
+      vi.doUnmock('@/plugins/storage/r2FilenameHook')
     }
   })
 
@@ -1056,16 +1070,39 @@ describe('storagePlugin R2 filename hook wiring', () => {
     // real wiring and assert they agree.
     const { client, send } = makeMockS3()
 
-    const result = (await runStoragePlugin(['meditations'])) as {
-      collections: Array<{ slug: string; hooks?: { beforeOperation?: unknown[] } }>
-    }
+    // Tagged, not indexed: `cloudStoragePlugin` attaches `beforeOperation` hooks of
+    // its own (3.94.2), and the one that lands first is upstream's to change. The tag
+    // wraps the real hook, so the round trip below runs the behaviour under test.
+    vi.doMock('@/plugins/storage/r2FilenameHook', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('@/plugins/storage/r2FilenameHook')>()
+      return {
+        ...actual,
+        createR2FilenameBeforeOperationHook: (mode: string) =>
+          Object.assign(actual.createR2FilenameBeforeOperationHook(mode as never), {
+            r2Mode: mode,
+          }),
+      }
+    })
 
-    const meditationsCollection = result.collections.find((c) => c.slug === 'meditations')
-    const beforeOpHook = meditationsCollection?.hooks?.beforeOperation?.[0] as (args: {
+    let beforeOpHook: (args: {
       args: { req: Record<string, unknown> }
       operation: 'create' | 'update'
     }) => unknown
-    expect(beforeOpHook).toBeDefined()
+
+    try {
+      const result = (await runStoragePlugin(['meditations'])) as {
+        collections: Array<{ slug: string; hooks?: { beforeOperation?: unknown[] } }>
+      }
+
+      const meditationsCollection = result.collections.find((c) => c.slug === 'meditations')
+      const ours = (meditationsCollection?.hooks?.beforeOperation ?? []).filter(
+        (hook) => (hook as { r2Mode?: string }).r2Mode === 'always',
+      )
+      expect(ours, 'expected exactly one preassignment hook on meditations').toHaveLength(1)
+      beforeOpHook = ours[0] as typeof beforeOpHook
+    } finally {
+      vi.doUnmock('@/plugins/storage/r2FilenameHook')
+    }
 
     // Stage 1 — Payload's `beforeOperation` phase: hook renames req.file.name
     // to a final R2 key and sets the context flag.
