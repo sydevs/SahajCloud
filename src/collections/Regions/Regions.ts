@@ -270,6 +270,7 @@ export const Regions: CollectionConfig = {
                   searchTypes: 'country,region,place,address', // fallback if level unset
                   populateName: true,
                   populateCountrySlug: true,
+                  populateIsoCode: true,
                   allowManual: true,
                   // A country must be geocoded (no hand-entered coordinates).
                   allowManualByValue: { country: false },
