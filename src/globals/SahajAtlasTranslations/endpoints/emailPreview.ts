@@ -9,9 +9,13 @@ import { SessionReminderEmail } from '@/emails/SessionReminderEmail'
 import { parseBody, requireActiveManager } from '@/lib/endpoints'
 import { isValidLocale, type LocaleCode } from '@/lib/locales'
 import {
+  sampleEvent,
+  SAMPLE_EVENT_TITLE,
+  SAMPLE_REGISTRANT_NAME,
+} from '@/lib/livePreview/sampleEvent'
+import {
   buildRegistrationEmailDetails,
   buildReminderEmailDetails,
-  type RegistrationEmailEvent,
 } from '@/lib/notifications/registrationDetails'
 import { markEmailStrings, resolveEmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
@@ -39,55 +43,6 @@ export interface EmailPreviewResponse {
     intro: string
     working: string
   }
-}
-
-const SAMPLE_TITLE = 'Thursday Evening Meditation'
-const SAMPLE_NAME = 'Maria'
-const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as const
-
-/**
- * A weekly eight-session course, a week from now at 7 pm London time, so every
- * line a real class fills — schedule, session count, venue, host — is drawn.
- * Nothing here is read from the database.
- */
-function sampleEvent(eventType: 'offline' | 'online'): {
-  event: RegistrationEmailEvent
-  firstDate: string
-} {
-  const first = new Date()
-  first.setUTCDate(first.getUTCDate() + 7)
-  first.setUTCHours(18, 0, 0, 0)
-  const firstDate = first.toISOString()
-
-  const event: RegistrationEmailEvent = {
-    id: 0,
-    description: null,
-    title: SAMPLE_TITLE,
-    eventType,
-    onlineUrl: 'https://example.org/join',
-    address: {
-      street: '12 Example Street',
-      city: 'London',
-      postCode: 'SW1A 1AA',
-      country: 'GB',
-      latitude: 51.5074,
-      longitude: -0.1278,
-    },
-    contactName: 'Priya Deshmukh',
-    contactPhone: '+44 20 7946 0000',
-    schedule: {
-      firstDate,
-      firstDate_tz: 'Europe/London',
-      recurrenceType: 'WEEKLY',
-      interval: 1,
-      weekdays: [WEEKDAYS[first.getUTCDay()]],
-      endTime: '20:30',
-      endingType: 'count',
-      count: 8,
-    },
-  }
-
-  return { event, firstDate }
 }
 
 /**
@@ -129,34 +84,34 @@ export const atlasEmailPreview: Endpoint = {
         brand,
         details: buildRegistrationEmailDetails(sample.event, { locale, strings }),
         locale,
-        name: SAMPLE_NAME,
+        name: SAMPLE_REGISTRANT_NAME,
         strings,
         websiteUrl: 'https://example.org',
       })
 
-    const subject = t('confirmation_subject', { event: SAMPLE_TITLE })
+    const subject = t('confirmation_subject', { event: SAMPLE_EVENT_TITLE })
     const [first, second, reminder, followup] = await Promise.all([
       render(subject, confirmation(inPerson)),
       render(subject, confirmation(online)),
       render(
-        t('reminder_subject', { event: SAMPLE_TITLE }),
+        t('reminder_subject', { event: SAMPLE_EVENT_TITLE }),
         createElement(SessionReminderEmail, {
           brand,
           details: buildReminderEmailDetails(inPerson.event, inPerson.firstDate, {
             locale,
             strings,
           }),
-          name: SAMPLE_NAME,
+          name: SAMPLE_REGISTRANT_NAME,
           strings,
           unsubscribeUrl: '#',
         }),
       ),
       render(
-        t('followup_subject', { event: SAMPLE_TITLE }),
+        t('followup_subject', { event: SAMPLE_EVENT_TITLE }),
         createElement(PostEventFollowUpEmail, {
           brand,
-          eventTitle: SAMPLE_TITLE,
-          registrantName: SAMPLE_NAME,
+          eventTitle: SAMPLE_EVENT_TITLE,
+          registrantName: SAMPLE_REGISTRANT_NAME,
           sections: [{ confirmUrl: '#', denyUrl: '#', type: 'feedback-ask' }],
           strings,
         }),
@@ -177,7 +132,7 @@ export const atlasEmailPreview: Endpoint = {
         errorMessage: strings.unsubscribe_error_message,
         errorTitle: strings.unsubscribe_error_title,
         heading: strings.unsubscribe_heading,
-        intro: t('unsubscribe_intro', { event: SAMPLE_TITLE }),
+        intro: t('unsubscribe_intro', { event: SAMPLE_EVENT_TITLE }),
         working: strings.unsubscribe_working,
       },
     }

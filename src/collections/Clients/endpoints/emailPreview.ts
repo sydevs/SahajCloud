@@ -5,7 +5,9 @@ import { z } from 'zod'
 
 import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmationEmail'
 import { errorResponse, parseBody, requireActiveManager } from '@/lib/endpoints'
+import { sampleEvent, SAMPLE_REGISTRANT_NAME } from '@/lib/livePreview/sampleEvent'
 import type { LocaleCode } from '@/lib/locales'
+import { buildRegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import { resolveEmailStrings } from '@/lib/translations/emailStrings'
 import type { Client, Image } from '@/payload-types'
 import { getClientEmailBrand, renderEmail } from '@/plugins/email'
@@ -16,19 +18,6 @@ const bodySchema = z.object({
   logo: z.union([z.number(), z.string()]).nullish(),
   name: z.string().nullish(),
 })
-
-/**
- * One fixed class and registrant, so the sample shows the branding rather than
- * the data: nothing here is read from the database, and no row is touched.
- */
-const SAMPLE = {
-  contact: null,
-  description: null,
-  eventTitle: 'Thursday Evening Meditation',
-  location: { type: 'online' as const, joinUrl: 'https://example.org/join' },
-  scheduleLine: 'Every Thursday, 7:00 – 8:30 PM',
-  sessions: 4,
-}
 
 /**
  * `POST /api/clients/:id/email-preview`
@@ -74,17 +63,16 @@ export const clientEmailPreview: Endpoint = {
       title: parsed.data.name ?? null,
     })
 
+    const locale = (client.language ?? null) as LocaleCode | null
+    const strings = await resolveEmailStrings({ locale, payload: req.payload, req })
+
     const { html } = await renderEmail(
       createElement(RegistrationConfirmationEmail, {
         brand,
-        details: SAMPLE,
-        locale: (client.language ?? null) as LocaleCode | null,
-        name: 'Maria Rossi',
-        strings: await resolveEmailStrings({
-          locale: (client.language ?? null) as LocaleCode | null,
-          payload: req.payload,
-          req,
-        }),
+        details: buildRegistrationEmailDetails(sampleEvent('online').event, { locale, strings }),
+        locale,
+        name: SAMPLE_REGISTRANT_NAME,
+        strings,
         websiteUrl: null,
       }),
     )
