@@ -12,10 +12,10 @@ import type { Payload } from 'payload'
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { recordEmailBounce } from '@/plugins/email/emailBounce'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import type { Manager } from '@/payload-types'
 import { responsibilityTags } from '@/plugins/email'
+import { recordEmailBounce } from '@/plugins/email/emailBounce'
 import type { Bounce } from '@/plugins/email/resendWebhook'
 
 import { testData } from '../utils/testData'
