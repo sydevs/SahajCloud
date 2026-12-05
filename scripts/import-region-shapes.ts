@@ -207,9 +207,7 @@ async function main(): Promise<void> {
   }
 
   const dbHost = new URL(process.env.DATABASE_URL ?? 'postgres://unset').host
-  console.warn(
-    `\nWriting shapes to the database at ${dbHost}, below the collection's hooks.`,
-  )
+  console.warn(`\nWriting shapes to the database at ${dbHost}, below the collection's hooks.`)
   let stored = 0
   let skipped = 0
   const failures: string[] = []
