@@ -6,15 +6,17 @@ import { useLivePreviewContext } from '@payloadcms/ui'
 import { useEffect, useRef } from 'react'
 
 import {
-  composePanelNotice,
-  composePanelPage,
+  composePanelPath,
   composePanelUrl,
   panelDefaultUrl,
   trackPanelUrl,
 } from '@/components/admin/helpers/panelUrl'
 import type { PreviewTarget as PreviewTargetDeclaration } from '@/fields/previewTargetField'
-import { isAdminPreviewPage } from '@/lib/livePreview/adminPages'
-import { isLivePreviewUnavailableUrl } from '@/lib/livePreview/unavailable'
+import { ADMIN_PREVIEW_PAGES, isAdminPreviewPage } from '@/lib/livePreview/adminPages'
+import {
+  isLivePreviewUnavailableUrl,
+  livePreviewUnavailableUrl,
+} from '@/lib/livePreview/unavailable'
 
 import { composeTargetUrl } from './composeTargetUrl'
 
@@ -88,7 +90,8 @@ export const PreviewTarget: UIFieldClientComponent = ({ field }) => {
     // this build lacks is the expected case, and a branch returning here would
     // leave the panel wherever it already was.
     if (isAdminPreviewPage(target.adminPage)) {
-      if (composePanelPage(setURL, target.adminPage, url)) repointed.current = true
+      if (composePanelPath(setURL, ADMIN_PREVIEW_PAGES[target.adminPage], url))
+        repointed.current = true
       return
     }
 
@@ -98,7 +101,8 @@ export const PreviewTarget: UIFieldClientComponent = ({ field }) => {
     if (!resolved || isLivePreviewUnavailableUrl(resolved)) return
 
     if (target.unavailable) {
-      if (composePanelNotice(setURL, target.unavailable, url)) repointed.current = true
+      if (composePanelPath(setURL, livePreviewUnavailableUrl(target.unavailable), url))
+        repointed.current = true
       return
     }
 

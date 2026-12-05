@@ -17,9 +17,6 @@
  * an explanation page in place of the site.
  */
 
-import { ADMIN_PREVIEW_PAGES, type AdminPreviewPage } from '@/lib/livePreview/adminPages'
-import { livePreviewUnavailableUrl, type PanelComposedReason } from '@/lib/livePreview/unavailable'
-
 let lastComposedUrl: null | string = null
 let serverResolvedUrl: null | string = null
 
@@ -39,19 +36,6 @@ export function panelDefaultUrl(): null | string {
   return serverResolvedUrl
 }
 
-/**
- * The explanation page, absolute against the admin window.
- *
- * ⚠ `livePreviewUnavailableUrl` is root-relative on purpose, for the panel URL
- * Payload resolves itself. `setURL` takes a URL, so a field moving the panel
- * resolves it — here, once, rather than at each call site, where two fields
- * could resolve the same reason against different origins and stop recognising
- * each other's output.
- */
-function panelNoticeUrl(reason: PanelComposedReason): string {
-  return new URL(livePreviewUnavailableUrl(reason), window.location.origin).toString()
-}
-
 /** Points the panel at a URL of our own, and remembers it as ours. */
 export function composePanelUrl(setURL: (url: string) => void, url: string): void {
   lastComposedUrl = url
@@ -59,39 +43,24 @@ export function composePanelUrl(setURL: (url: string) => void, url: string): voi
 }
 
 /**
- * Points the panel at an explanation, unless it is showing that one already.
- * Answers whether it moved, which is what a caller owing a restore records.
+ * Points the panel at a root-relative page of this admin's, unless it is
+ * showing that one already. Answers whether it moved, which is what a caller
+ * owing a restore records.
  *
- * ⚠ **The one way a browser puts an explanation in the panel.** The watchdog
- * and a tab's `unavailable` declaration both arrive here, so neither can
- * resolve the page against an origin the other would not recognise, and
- * neither can reach `setURL` without {@link composePanelUrl} recording it.
+ * ⚠ **The one way a browser puts a page of ours in the panel** — an
+ * explanation (`livePreviewUnavailableUrl`) or a hosted preview
+ * (`ADMIN_PREVIEW_PAGES`). `setURL` takes a URL, so the resolve against the
+ * admin window happens here, once: at two call sites, two fields could resolve
+ * the same path against different origins and stop recognising each other's
+ * output, and neither could reach `setURL` without {@link composePanelUrl}
+ * recording it.
  */
-export function composePanelNotice(
+export function composePanelPath(
   setURL: (url: string) => void,
-  reason: PanelComposedReason,
+  path: string,
   currentUrl?: null | string,
 ): boolean {
-  const url = panelNoticeUrl(reason)
-  if (url === currentUrl) return false
-
-  composePanelUrl(setURL, url)
-  return true
-}
-
-/**
- * Points the panel at a page this admin hosts, unless it is there already.
- * Answers whether it moved, as {@link composePanelNotice} does.
- *
- * Resolved against the admin window for the reason the notice is: one origin
- * for every field that composes it.
- */
-export function composePanelPage(
-  setURL: (url: string) => void,
-  page: AdminPreviewPage,
-  currentUrl?: null | string,
-): boolean {
-  const url = new URL(ADMIN_PREVIEW_PAGES[page], window.location.origin).toString()
+  const url = new URL(path, window.location.origin).toString()
   if (url === currentUrl) return false
 
   composePanelUrl(setURL, url)
