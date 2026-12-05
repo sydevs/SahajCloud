@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Store a real outline on every country and state: `regions.shape`, a bare GeoJSON Polygon or
- * MultiPolygon the Sahaj Atlas map outlines and frames. The outlines come from Natural Earth
- * (public domain) 10m admin-0 and admin-1 files, matched to each region by ISO code (a country)
- * or by name, then by NE's own grouping, then by `RECIPES` (a state, see
- * `scripts/lib/regionShapeMatch.ts`), dissolved when a state is several NE parts, and simplified
- * to a few tens of KB.
+ * Store a real outline on every country and state: `regions.systemMeta.shape`, a bare GeoJSON
+ * Polygon or MultiPolygon the Sahaj Atlas map outlines and frames. The outlines come from Natural
+ * Earth (public domain) 10m admin-0 and admin-1 files, joined on ISO codes: a country's slug, a
+ * state's `isoCode` (`scripts/lib/regionShapeMatch.ts`). A state is dissolved when NE holds it as
+ * several parts, and every outline is simplified to a few tens of KB. A state with no code gets
+ * no outline, and is listed as such.
  *
  * **A dry run unless `--write`.** It prints, per region, how it matched, how many NE features
  * and polygons it holds and its size, and writes nothing. A region that already has a shape is
@@ -15,9 +15,9 @@
  * Local API save would cascade: `nestedDocsPlugin` resaves every descendant of the region it saves,
  * each running its own hooks (the point lookup, the sidebar and edge-cache purges), so one country
  * would be a write per state, city and venue beneath it, for a column none of them derive anything
- * from. The shape is built here, so the field's validator is not needed to vouch for it. An edge
- * cache still holding the region expires within its TTL. A write that fails is listed and the
- * run exits 1; a re-run carries on, since a region with a shape is skipped.
+ * from. The shape is built here, so no validator is needed to vouch for it. An edge cache still
+ * holding the region expires within its TTL. A write that fails, or a code NE does not hold, is
+ * listed and the run exits 1; a re-run carries on, since a region with a shape is skipped.
  *
  * Usage:
  *   pnpm tsx scripts/import-region-shapes.ts --adm0 <ne adm0.geojson> --adm1 <ne adm1.geojson>
@@ -28,13 +28,13 @@
 import dotenv from 'dotenv'
 import { readFileSync } from 'node:fs'
 
-import type { RegionShape } from '@/payload-types'
+import type { RegionSystemMeta } from '@/payload-types'
 
 import type { NeFeature, RegionRow, RegionSubject, ShapeMatch } from './lib/regionShapeMatch'
 
 import type { Area } from './lib/regionShapeGeometry'
 import { buildShape } from './lib/regionShapeGeometry'
-import { matchCountry, matchRegion, subjectsFromRegions } from './lib/regionShapeMatch'
+import { matchCountry, matchState, subjectsFromRegions } from './lib/regionShapeMatch'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 type NeArea = Area & NeFeature
@@ -92,9 +92,10 @@ async function main(): Promise<void> {
     pagination: false,
     overrideAccess: true,
     where: { level: { in: ['country', 'region'] } },
-    select: { name: true, slug: true, level: true, parent: true, shape: true },
+    select: { slug: true, level: true, parent: true, isoCode: true, systemMeta: true },
   })
-  const existing = new Set(docs.filter((doc) => doc.shape != null).map((doc) => doc.id))
+  const meta = new Map<number, RegionSystemMeta>(docs.map((doc) => [doc.id, doc.systemMeta ?? {}]))
+  const existing = new Set(docs.filter((doc) => doc.systemMeta?.shape != null).map((doc) => doc.id))
   const subjects = subjectsFromRegions(docs as RegionRow[]).filter(
     (subject) => !options.only || options.only.has(subject.slug),
   )
@@ -103,7 +104,7 @@ async function main(): Promise<void> {
     const match =
       subject.level === 'country'
         ? matchCountry(subject.slug, admin0)
-        : matchRegion(subject, admin0, admin1)
+        : matchState(subject.isoCode, admin1)
     return {
       subject,
       match,
@@ -118,7 +119,7 @@ async function main(): Promise<void> {
       [
         subject.level.padEnd(7),
         `${subject.countrySlug}/${subject.slug}`.padEnd(42),
-        match.kind.padEnd(6),
+        match.kind.padEnd(7),
         `${String(match.features.length).padStart(3)} feat`,
         built ? `${String(built.polygons).padStart(3)} poly ${kb(built.bytes)} KB` : '         -',
         match.detail,
@@ -127,14 +128,15 @@ async function main(): Promise<void> {
   }
 
   const totalBytes = plan.reduce((sum, { built }) => sum + (built?.bytes ?? 0), 0)
-  const unmatched = plan.filter(({ built }) => !built)
+  // A state with no code is left without an outline on purpose; only a code NE lacks is a fault.
+  const unmatched = plan.filter(({ match }) => match.kind === 'none')
   const byKind = new Map<string, number>()
   for (const { match } of plan) byKind.set(match.kind, (byKind.get(match.kind) ?? 0) + 1)
   console.log(
     `\n${plan.length} regions, ${[...byKind].map(([kind, n]) => `${n} ${kind}`).join(', ')}; ` +
       `${(totalBytes / 1024).toFixed(0)} KB in all.`,
   )
-  for (const { subject, match } of unmatched) {
+  for (const { subject, match } of plan.filter(({ built }) => !built)) {
     console.log(`  no shape: ${subject.countrySlug}/${subject.slug} (${match.detail})`)
   }
 
@@ -159,7 +161,9 @@ async function main(): Promise<void> {
       await payload.db.updateOne({
         collection: 'regions',
         id: subject.id,
-        data: { shape: built.shape satisfies RegionShape },
+        data: {
+          systemMeta: { ...meta.get(subject.id), shape: built.shape } satisfies RegionSystemMeta,
+        },
         returning: false,
       })
       stored++

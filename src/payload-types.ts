@@ -1590,7 +1590,7 @@ export interface Region {
    * Radius in meters.
    */
   radius?: number | null;
-  shape?: RegionShape;
+  systemMeta?: RegionSystemMeta;
   events?: {
     docs?: (number | Event)[];
     hasNextPage?: boolean;
@@ -1651,6 +1651,9 @@ export interface Region {
     | null;
   updatedAt: string;
   createdAt: string;
+}
+export interface RegionSystemMeta {
+  shape?: RegionShape;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -5154,7 +5157,7 @@ export interface RegionsSelect<T extends boolean = true> {
   latitude?: T;
   longitude?: T;
   radius?: T;
-  shape?: T;
+  systemMeta?: T;
   events?: T;
   childrenRegions?: T;
   childrenCities?: T;

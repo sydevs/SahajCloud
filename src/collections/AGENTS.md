@@ -454,11 +454,10 @@ validate: (value, options) => {
 ```
 
 Keep a custom validator only for a rule the schema cannot carry — a
-cross-key constraint, one that depends on `operation`, or one that reads a
-position in an array (draft-07 states that with tuple `items`, which Ajv 8
-refuses). `Managers.notificationPreferences`, `Meditations.frames` and
-`Regions.shape` are the three examples;
-`tests/unit/json-field-schemas.spec.ts` fails if any stops composing.
+cross-key constraint, or one that depends on `operation`.
+`Managers.notificationPreferences` and `Meditations.frames` are the two
+examples; `tests/unit/json-field-schemas.spec.ts` fails if either stops
+composing.
 
 **Leave the shape open where it is genuinely open** — a verbatim legacy
 import, or a third-party payload. Say so in a one-line comment naming

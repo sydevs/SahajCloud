@@ -2,94 +2,48 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { regionShapeProblem } from '@/collections/Regions/regionShape'
+import { regionShapeSchema } from '@/collections/Regions/regionShape'
 
 import { buildShape } from '../../scripts/lib/regionShapeGeometry'
 import {
   matchCountry,
-  matchRegion,
-  normalise,
+  matchState,
   subjectsFromRegions,
   type NeFeature,
 } from '../../scripts/lib/regionShapeMatch'
 
 const feature = (properties: Record<string, unknown>): NeFeature => ({ properties })
 
-describe('normalise', () => {
-  it('compares by lower-cased letters, whatever the script', () => {
-    expect(normalise("Provence-Alpes-Côte d'Azur")).toBe(normalise('Provence Alpes Cote-d-Azur'))
-    expect(normalise('Niederösterreich')).toBe('niederosterreich')
-    expect(normalise('София-град')).toBe('софияград')
-    expect(normalise('Москва')).toBe('москва')
-    expect(normalise(null)).toBe('')
+describe('matchState', () => {
+  const maharashtra = feature({ iso_3166_2: 'IN-MH', name_en: 'Maharashtra' })
+  const paris = feature({ iso_3166_2: 'FR-75', region_cod: 'FR-IDF\t', name_en: 'Paris' })
+  const essonne = feature({ iso_3166_2: 'FR-91', region_cod: 'FR-IDF', name_en: 'Essonne' })
+  const admin1 = [maharashtra, paris, essonne]
+
+  it('finds the feature its code names, or every feature NE groups under it', () => {
+    expect(matchState('IN-MH', admin1).features).toEqual([maharashtra])
+    expect(matchState('FR-IDF', admin1).features).toEqual([paris, essonne])
+  })
+
+  it('leaves a state with no code alone, and reports a code NE does not hold', () => {
+    expect(matchState(null, admin1)).toMatchObject({ kind: 'uncoded', features: [] })
+    expect(matchState('GB-WLS', admin1)).toMatchObject({ kind: 'none', features: [] })
   })
 })
 
-describe('matchRegion', () => {
-  const italy = [
-    // NE tags Imperia with Lazio's alias, so an alias must never outvote the grouping field.
-    feature({ iso_a2: 'IT', name: 'Imperia', name_alt: 'Lacio|Latium', region: 'Liguria' }),
-    feature({ iso_a2: 'IT', name: 'Rome', name_alt: 'Lacio|Latium', region: 'Lazio' }),
-    feature({ iso_a2: 'IT', name: 'Latina', region: 'Lazio' }),
-    feature({
-      iso_a2: 'IT',
-      name: 'Bozen',
-      name_en: 'Trentino-South Tyrol',
-      region: 'Trentino-Alto Adige',
-    }),
-    feature({ iso_a2: 'IT', name: 'Trento', region: 'Trentino-Alto Adige' }),
-  ]
-  const subject = (countrySlug: string, slug: string, name: string) => ({
-    countrySlug,
-    level: 'region' as const,
-    name,
-    slug,
-  })
-
-  it('prefers a name field to a group, and a group to an alias', () => {
-    const lazio = matchRegion(subject('it', 'lazio', 'Lazio'), [], italy)
-    expect(lazio.kind).toBe('group')
-    expect(lazio.features).toHaveLength(2)
-  })
-
-  it('tries each side of a slash', () => {
-    const trentino = matchRegion(
-      subject('it', 'trentino-alto-adige-südtirol', 'Trentino-Alto Adige/Südtirol'),
-      [],
-      italy,
-    )
-    expect(trentino.features).toHaveLength(2)
-  })
-
-  it('stays inside its own country', () => {
-    const georgia = [
-      feature({ iso_a2: 'GE', name: 'Georgia' }),
-      feature({ iso_a2: 'US', name: 'Georgia' }),
-    ]
-    const match = matchRegion(subject('us', 'georgia', 'Georgia'), [], georgia)
-    expect(match.features).toEqual([georgia[1]])
-  })
-
-  it('matches a localized name when no English one does', () => {
-    const russia = [feature({ iso_a2: 'RU', name: 'Moskva', name_ru: 'Москва' })]
-    expect(matchRegion(subject('ru', 'москва', 'Москва'), [], russia).kind).toBe('alias')
-  })
-
-  it('builds a composition from its recipe', () => {
-    const england = [
-      feature({ iso_a2: 'GB', geonunit: 'England', region: 'East Midlands' }),
-      feature({ iso_a2: 'GB', geonunit: 'England', region: 'West Midlands' }),
-      feature({ iso_a2: 'GB', geonunit: 'England', region: 'East' }),
-      feature({ iso_a2: 'GB', geonunit: 'Scotland', region: 'Eastern' }),
-    ]
-    const midlands = matchRegion(subject('gb', 'midlands', 'Midlands'), [], england)
-    expect(midlands.kind).toBe('recipe')
-    expect(midlands.features).toEqual([england[0], england[1]])
-    expect(matchRegion(subject('gb', 'east', 'East'), [], england).features).toEqual([england[2]])
-  })
-
-  it('reports none rather than guessing', () => {
-    expect(matchRegion(subject('it', 'atlantis', 'Atlantis'), [], italy).kind).toBe('none')
+describe('subjectsFromRegions', () => {
+  it('carries each state its country and code, and skips cities', () => {
+    const subjects = subjectsFromRegions([
+      { id: 1, level: 'country', slug: 'in' },
+      { id: 2, level: 'region', slug: 'maharashtra', parent: 1, isoCode: 'IN-MH' },
+      { id: 3, level: 'region', slug: 'midlands', parent: { id: 1 } },
+      { id: 4, level: 'city', slug: 'pune', parent: 2 },
+    ])
+    expect(subjects.map(({ slug, countrySlug, isoCode }) => [slug, countrySlug, isoCode])).toEqual([
+      ['in', 'in', null],
+      ['maharashtra', 'in', 'IN-MH'],
+      ['midlands', 'in', null],
+    ])
   })
 })
 
@@ -128,7 +82,7 @@ describe('buildShape', () => {
     const apart = buildShape([box(0, 0), box(10, 10)], 'region')
     expect(apart?.shape.type).toBe('MultiPolygon')
     expect(apart?.polygons).toBe(2)
-    expect(regionShapeProblem(apart?.shape)).toBeNull()
+    expect(regionShapeSchema.safeParse(apart?.shape).success).toBe(true)
   })
 
   it('rounds to three decimals and coarsens until the shape fits', () => {
@@ -146,7 +100,7 @@ describe('buildShape', () => {
     expect(built).not.toBeNull()
     expect(built?.bytes).toBeLessThanOrEqual(2_000)
     expect(built?.coarsened).toBeGreaterThan(0)
-    expect(regionShapeProblem(built?.shape)).toBeNull()
+    expect(regionShapeSchema.safeParse(built?.shape).success).toBe(true)
     expect(JSON.stringify(built?.shape)).not.toMatch(/\.\d{4,}/)
   })
 })
@@ -161,7 +115,7 @@ const adm1Path = process.env.REGION_SHAPES_ADM1
 const regionsPath = process.env.REGION_SHAPES_REGIONS
 
 describe.skipIf(!adm0Path || !adm1Path || !regionsPath)('production regions', () => {
-  it('every country and state finds its outline', () => {
+  it('every country and coded state finds its outline', () => {
     const read = (path: string) =>
       (JSON.parse(readFileSync(path, 'utf8')) as { features: NeFeature[] }).features
     const admin0 = read(adm0Path as string)
@@ -175,7 +129,7 @@ describe.skipIf(!adm0Path || !adm1Path || !regionsPath)('production regions', ()
       const match =
         subject.level === 'country'
           ? matchCountry(subject.slug, admin0)
-          : matchRegion(subject, admin0, admin1)
+          : matchState(subject.isoCode, admin1)
       return {
         region: `${subject.countrySlug}/${subject.slug}`,
         kind: match.kind,

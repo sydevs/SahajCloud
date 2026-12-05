@@ -1,10 +1,14 @@
 import type { CollectionConfig } from 'payload'
 
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
-import { json as jsonFieldValidation } from 'payload/shared'
 
-import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
-import { jsonField } from '@/fields/jsonField'
+import {
+  hideUntilCreated,
+  legacyMigrationFields,
+  publicUrlFields,
+  slugField,
+  systemMetaField,
+} from '@/fields'
 import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'
@@ -12,7 +16,11 @@ import { serverEnv } from '@/lib/env/server'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
-import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
+import {
+  isAdminManager,
+  ownedRegionFilterOptions,
+  regionManagersFieldAccess,
+} from '@/plugins/access'
 
 import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
@@ -20,7 +28,7 @@ import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
 import { requireParent } from './hooks/requireParent'
 import { isoCodeProblem, normaliseIsoCode } from './isoCode'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
-import { regionShapeProblem, regionShapeSchema } from './regionShape'
+import { regionShapeSchema } from './regionShape'
 import { buildRegionWebPath } from './webPath'
 
 /**
@@ -126,8 +134,8 @@ export const Regions: CollectionConfig = {
     childrenRegions: false,
     childrenCities: false,
     childrenVenues: false,
-    // A shape runs to tens of kilobytes. Only a read that names it gets it.
-    shape: false,
+    // An outline runs to tens of kilobytes. Only a read that names it gets it.
+    systemMeta: false,
   },
   hooks: {
     beforeChange: [fillRegionPoint],
@@ -346,21 +354,16 @@ export const Regions: CollectionConfig = {
                 },
               ],
             },
-            jsonField({
-              name: 'shape',
-              schemaTitle: 'RegionShape',
-              schema: regionShapeSchema,
-              // Composed, not replaced: the built-in validator is what runs the schema.
-              validate: (value, options) => {
-                const shape = jsonFieldValidation(value, options)
-                if (shape !== true) return shape
-                return regionShapeProblem(value) ?? true
-              },
+            systemMetaField({
+              schemaTitle: 'RegionSystemMeta',
+              namespaces: { shape: regionShapeSchema },
               admin: {
+                // The outline `scripts/import-region-shapes.ts` writes from the state's ISO code:
+                // tens of KB of coordinates for an admin to check, never a value to edit.
+                condition: (data, _siblingData, { user }) =>
+                  (data?.level === 'country' || data?.level === 'region') && isAdminManager(user),
                 description:
-                  'A GeoJSON Polygon or MultiPolygon geometry (not a Feature), as drawn or exported at geojson.io. The atlas map outlines it and frames the camera on it. Leave empty to show no outline.',
-                // Only a country or a state has an outline the atlas draws.
-                condition: (data) => data?.level === 'country' || data?.level === 'region',
+                  'The outline the atlas map draws round this country or state, and frames the camera on.',
               },
             }),
           ],

@@ -29,28 +29,30 @@ export default fixture('regions', [
       longitude: -0.12,
       radius: 400000,
       // An invented outline: a mainland and one island, for the atlas to outline and frame.
-      shape: {
-        type: 'MultiPolygon',
-        coordinates: [
-          [
+      systemMeta: {
+        shape: {
+          type: 'MultiPolygon',
+          coordinates: [
             [
-              [-1.5, 50.8],
-              [1.2, 50.8],
-              [1.2, 52.5],
-              [-1.5, 52.5],
-              [-1.5, 50.8],
+              [
+                [-1.5, 50.8],
+                [1.2, 50.8],
+                [1.2, 52.5],
+                [-1.5, 52.5],
+                [-1.5, 50.8],
+              ],
+            ],
+            [
+              [
+                [1.34, 51.17],
+                [1.69, 51.17],
+                [1.69, 51.42],
+                [1.34, 51.42],
+                [1.34, 51.17],
+              ],
             ],
           ],
-          [
-            [
-              [1.34, 51.17],
-              [1.69, 51.17],
-              [1.69, 51.42],
-              [1.34, 51.42],
-              [1.34, 51.17],
-            ],
-          ],
-        ],
+        },
       },
     },
   },
@@ -69,17 +71,19 @@ export default fixture('regions', [
       latitude: 51.8,
       longitude: -0.2,
       radius: 120000,
-      shape: {
-        type: 'Polygon',
-        coordinates: [
-          [
-            [-0.72, 51.36],
-            [0.38, 51.36],
-            [0.38, 52.28],
-            [-0.72, 52.28],
-            [-0.72, 51.36],
+      systemMeta: {
+        shape: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [-0.72, 51.36],
+              [0.38, 51.36],
+              [0.38, 52.28],
+              [-0.72, 52.28],
+              [-0.72, 51.36],
+            ],
           ],
-        ],
+        },
       },
     },
   },
@@ -189,17 +193,19 @@ export default fixture('regions', [
       latitude: 48.5,
       longitude: 2.3,
       radius: 350000,
-      shape: {
-        type: 'Polygon',
-        coordinates: [
-          [
-            [0.42, 47.36],
-            [4.27, 47.36],
-            [4.27, 49.96],
-            [0.42, 49.96],
-            [0.42, 47.36],
+      systemMeta: {
+        shape: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [0.42, 47.36],
+              [4.27, 47.36],
+              [4.27, 49.96],
+              [0.42, 49.96],
+              [0.42, 47.36],
+            ],
           ],
-        ],
+        },
       },
     },
   },
@@ -216,17 +222,19 @@ export default fixture('regions', [
       latitude: 48.7,
       longitude: 2.1,
       radius: 90000,
-      shape: {
-        type: 'Polygon',
-        coordinates: [
-          [
-            [1.56, 48.2],
-            [2.76, 48.2],
-            [2.76, 49.13],
-            [1.56, 49.13],
-            [1.56, 48.2],
+      systemMeta: {
+        shape: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [1.56, 48.2],
+              [2.76, 48.2],
+              [2.76, 49.13],
+              [1.56, 49.13],
+              [1.56, 48.2],
+            ],
           ],
-        ],
+        },
       },
     },
   },
