@@ -25,7 +25,6 @@ type Target = Element | Range
 export type TranslationHighlighter = {
   /** Outline `key` wherever it is shown, or clear the outlines for `null`. Returns the count. */
   focus: (key: string | null) => number
-  destroy: () => void
 }
 
 const sized = (rect: DOMRect) => rect.width >= MIN_SIZE && rect.height >= MIN_SIZE
@@ -147,9 +146,6 @@ export function createTranslationHighlighter(doc: Document = document): Translat
       draw()
 
       return visible.length
-    },
-    destroy() {
-      this.focus(null)
     },
   }
 }

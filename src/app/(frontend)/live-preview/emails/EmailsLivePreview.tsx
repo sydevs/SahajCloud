@@ -123,7 +123,7 @@ export function EmailsLivePreview({ brand, iconSrc }: { brand: EmailBrand; iconS
 
     return () => {
       window.removeEventListener('message', onMessage)
-      outlines.destroy()
+      outlines.focus(null)
     }
   }, [])
 
