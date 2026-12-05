@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
+import { jsonField } from '@/fields/jsonField'
 import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'
@@ -11,12 +12,16 @@ import { livePreviewUrl } from '@/lib/livePreview/url'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
+import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
 import { requireParent } from './hooks/requireParent'
+import { isoCodeProblem, normaliseIsoCode } from './isoCode'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
+import { regionShapeSchema } from './regionShape'
+import { shapeOf } from './shapeOf'
 import { buildRegionWebPath } from './webPath'
 
 /**
@@ -122,6 +127,8 @@ export const Regions: CollectionConfig = {
     childrenRegions: false,
     childrenCities: false,
     childrenVenues: false,
+    // An outline runs to tens of kilobytes. Only a read that names it gets it.
+    shape: false,
   },
   hooks: {
     beforeChange: [fillRegionPoint],
@@ -279,6 +286,19 @@ export const Regions: CollectionConfig = {
               },
             },
             {
+              name: 'isoCode',
+              type: 'text',
+              label: 'ISO code',
+              unique: true,
+              hooks: { beforeValidate: [({ value }) => normaliseIsoCode(value)] },
+              validate: (value: unknown) => isoCodeProblem(value) ?? true,
+              admin: {
+                condition: (data) => data?.level === 'region',
+                description:
+                  "The state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. The atlas outlines the state from it. Leave it empty where no code names the region, such as a grouping of counties.",
+              },
+            },
+            {
               type: 'row',
               fields: [
                 {
@@ -327,6 +347,17 @@ export const Regions: CollectionConfig = {
                 },
               ],
             },
+            jsonField({
+              name: 'shape',
+              schemaTitle: 'RegionShape',
+              schema: regionShapeSchema,
+              // Computed from Natural Earth files kept in the repo (`./shapeOf.ts`), so nobody
+              // edits it and no row stores it.
+              virtual: true,
+              custom: virtualFieldInputs('level', 'slug', 'isoCode'),
+              hooks: { afterRead: [({ siblingData }) => shapeOf(siblingData)] },
+              admin: { disabled: true },
+            }),
           ],
         },
         {
