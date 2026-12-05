@@ -7,12 +7,12 @@ import { PostEventFollowUpEmail } from '@/emails/PostEventFollowUpEmail'
 import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmationEmail'
 import { SessionReminderEmail } from '@/emails/SessionReminderEmail'
 import { parseBody, requireActiveManager } from '@/lib/endpoints'
-import { isValidLocale, type LocaleCode } from '@/lib/locales'
 import {
   sampleEvent,
   SAMPLE_EVENT_TITLE,
   SAMPLE_REGISTRANT_NAME,
 } from '@/lib/livePreview/sampleEvent'
+import { isValidLocale, type LocaleCode } from '@/lib/locales'
 import {
   buildRegistrationEmailDetails,
   buildReminderEmailDetails,
