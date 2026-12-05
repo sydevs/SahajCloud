@@ -16,9 +16,9 @@ export const isoCodeOrNull = (value: unknown): string | null => {
 }
 
 /**
- * Stores a state's ISO 3166-2 code (`IN-MH`, `FR-IDF`, `IT-62`), refuses anything that is not
- * one, and stores empty as null so the unique index holds every state no code names. The code is
- * the key a state's outline is joined on in Natural Earth (#1357).
+ * Stores a state's ISO 3166-2 code (`IN-MH`, `FR-IDF`, `IT-62`), the key the atlas finds its
+ * outline by, and refuses anything that is not one. Empty is stored as null, so the unique index
+ * holds any number of states no code names.
  *
  * ⚠ **A hook, not `validate`.** The field is shown only at `level: 'region'`, and Payload skips a
  * validator under a false `admin.condition` — so on `validate` the refusal would miss every
