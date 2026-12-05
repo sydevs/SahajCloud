@@ -356,7 +356,7 @@ function classSection({ assigner, classes, project }: ResponsibilityEmailProps):
           {registersOnline > 0
             ? `${registrationNote({ count: registersOnline, frequency: registrationEmails, of: count })} `
             : null}
-          {`${verificationPace(verifyEvery)} we'll email you to check ${one ? 'the class is' : 'your classes are'} still running. One click is enough to confirm.`}
+          {`${verificationPace(verifyEvery)} we’ll email you to check ${one ? 'the class is' : 'your classes are'} still running. One click is enough to confirm.`}
         </NextStep>
       </>
     ),
