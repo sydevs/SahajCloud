@@ -16,9 +16,8 @@
  * each running its own hooks (the point lookup, the sidebar and edge-cache purges), so one country
  * would be a write per state, city and venue beneath it, for a column none of them derive anything
  * from. The shape is built here, so the field's validator is not needed to vouch for it. An edge
- * cache still holding the region expires within its TTL. ⚠ A write that does not return within
- * `--timeout-ms` ends the run (exit 2), and a re-run carries on, since a region with a shape is
- * skipped.
+ * cache still holding the region expires within its TTL. A write that fails is listed and the
+ * run exits 1; a re-run carries on, since a region with a shape is skipped.
  *
  * Usage:
  *   pnpm tsx scripts/import-region-shapes.ts --adm0 <ne adm0.geojson> --adm1 <ne adm1.geojson>
@@ -52,7 +51,6 @@ interface Options {
   fromJson?: string
   only?: Set<string>
   out?: string
-  timeoutMs: number
   write: boolean
 }
 
@@ -74,33 +72,12 @@ function parseArgs(argv: string[]): Options {
     fromJson: value('--from-json'),
     out: value('--out'),
     only: only ? new Set(only.split(',').map((slug) => slug.trim())) : undefined,
-    timeoutMs: Number(value('--timeout-ms') ?? 120_000),
     write: argv.includes('--write') && value('--from-json') === undefined,
   }
 }
 
 const readFeatures = (path: string): NeArea[] =>
   (JSON.parse(readFileSync(path, 'utf8')) as { features: NeArea[] }).features
-
-/**
- * Ends the process when `work` outlives `ms`. ⚠ An awaited write that hangs would otherwise keep
- * the run, and the connection it holds, open for ever.
- */
-async function withWatchdog<T>(label: string, ms: number, work: Promise<T>): Promise<T> {
-  let timer: NodeJS.Timeout | undefined
-  const watchdog = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      console.error(`\n${label} did not finish within ${ms} ms; stopping. Re-run to carry on.`)
-      exitAfterFlush(2)
-      reject(new Error(`${label} timed out`))
-    }, ms)
-  })
-  try {
-    return await Promise.race([work, watchdog])
-  } finally {
-    clearTimeout(timer)
-  }
-}
 
 interface Row {
   built: ReturnType<typeof buildShape>
@@ -121,11 +98,7 @@ async function loadRows(options: Options): Promise<{
       { docs: RegionRow[] } | RegionRow[]
     return { rows: Array.isArray(dump) ? dump : dump.docs, existing: new Set() }
   }
-  const payload = await withWatchdog(
-    'Booting Payload',
-    options.timeoutMs,
-    loadPayloadWithoutSchemaChanges(),
-  )
+  const payload = await loadPayloadWithoutSchemaChanges()
   const { docs } = await payload.find({
     collection: 'regions',
     depth: 0,
@@ -219,16 +192,12 @@ async function main(): Promise<void> {
       continue
     }
     try {
-      await withWatchdog(
-        `Writing ${subject.slug}`,
-        options.timeoutMs,
-        payload.db.updateOne({
-          collection: 'regions',
-          id: subject.id,
-          data: { shape: built.shape satisfies RegionShape },
-          returning: false,
-        }),
-      )
+      await payload.db.updateOne({
+        collection: 'regions',
+        id: subject.id,
+        data: { shape: built.shape satisfies RegionShape },
+        returning: false,
+      })
       stored++
       console.log(`stored ${subject.countrySlug}/${subject.slug}`)
     } catch (error) {
