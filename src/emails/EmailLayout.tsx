@@ -236,7 +236,7 @@ const actionLabelCell: CSSProperties = { verticalAlign: 'top', padding: '4px 0' 
 const actionLink: CSSProperties = { fontSize: '16px', fontWeight: 700, textDecoration: 'none' }
 const actionNote: CSSProperties = { fontSize: '14px', color: '#6b7280' }
 
-/** One line of a {@link DetailCard}: a bold label, and its value on the line below. */
+/** One row of a {@link DetailCard}'s fact table. */
 export interface CardDetail {
   label: string
   value: ReactNode
@@ -244,8 +244,8 @@ export interface CardDetail {
 
 /**
  * A white card about one thing — a class, a region, a website: its name as a
- * heading of its own, each detail as a bold label over its value, then what the
- * reader can do about it.
+ * heading of its own, its details as the `DetailRow` fact table the signup
+ * notice uses, then what the reader can do about it.
  *
  * ⚠ **The one way a class is shown in a manager email** (owner decision,
  * 2026-12-04): the welcome and the monthly check render the same card and
@@ -270,13 +270,13 @@ export function DetailCard({
         {title}
       </Heading>
       {notice}
-      {details.map((detail) => (
-        <Text key={detail.label} style={detailCardLine}>
-          <strong>{detail.label}:</strong>
-          <br />
-          {detail.value}
-        </Text>
-      ))}
+      <Section style={detailCardTable}>
+        {details.map((detail) => (
+          <DetailRow key={detail.label} label={detail.label}>
+            {detail.value}
+          </DetailRow>
+        ))}
+      </Section>
       {children}
     </Section>
   )
@@ -295,12 +295,7 @@ const detailCardTitle: CSSProperties = {
   lineHeight: 1.35,
   margin: '0 0 12px',
 }
-const detailCardLine: CSSProperties = {
-  fontSize: '15px',
-  color: '#1f2937',
-  lineHeight: 1.5,
-  margin: '0 0 12px',
-}
+const detailCardTable: CSSProperties = { margin: '0 0 12px' }
 
 /** What a class card says about a class: when, where, and who seekers can reach. */
 export function classDetails({
