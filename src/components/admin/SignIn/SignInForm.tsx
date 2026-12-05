@@ -5,7 +5,7 @@ import type { ChangeEvent } from 'react'
 import { Banner, Button, TextInput } from '@payloadcms/ui'
 import { useActionState, useState } from 'react'
 
-import { renewLinkAction, requestSignInLinkAction } from './actions'
+import { requestSignInLinkAction } from './actions'
 import styles from './SignIn.module.css'
 
 /** A refused link, stated above the form that fixes it — see `NOTICES`. */
@@ -38,32 +38,20 @@ export function SignInForm({
   returnTo?: string
 }) {
   const [outcome, formAction, pending] = useActionState(requestSignInLinkAction, null)
-  const [renewed, renewAction, renewing] = useActionState(renewLinkAction, null)
   const [email, setEmail] = useState('')
-  const done = outcome?.tone === 'success' ? outcome : renewed
 
-  if (done?.tone === 'success') {
+  if (outcome?.tone === 'success') {
     return (
       <div className={styles.stack}>
-        <h2>{done.title}</h2>
-        <p>{done.message}</p>
+        <h2>{outcome.title}</h2>
+        <p>{outcome.message}</p>
       </div>
     )
   }
 
-  if (notice?.renew && !outcome) {
-    return (
-      <form action={renewAction} className={styles.stack}>
-        <input name="token" type="hidden" value={notice.renew} />
-        <Banner type={notice.tone}>
-          <strong>{notice.title}</strong> {notice.message}
-        </Banner>
-        <Button buttonStyle="primary" disabled={renewing} size="large" type="submit">
-          {renewing ? 'Sending…' : 'Send me a fresh link'}
-        </Button>
-      </form>
-    )
-  }
+  // An expired link names whose link to renew, so the reader types nothing: the
+  // token goes back as it arrived and the address comes off the account.
+  const renew = outcome ? null : notice?.renew
 
   return (
     <form action={formAction} className={styles.stack}>
@@ -73,24 +61,30 @@ export function SignInForm({
           <strong>{notice.title}</strong> {notice.message}
         </Banner>
       ) : null}
-      <p>
-        Enter your email address and we will send you a link that signs you in.
-        <br />
-        No password needed.
-      </p>
-      <TextInput
-        htmlAttributes={{ autoComplete: 'email' }}
-        label="Email"
-        onChange={(event: ChangeEvent<HTMLInputElement>) => setEmail(event.target.value)}
-        path="email"
-        placeholder="you@example.org"
-        required
-        showError={outcome?.tone === 'error'}
-        value={email}
-      />
+      {renew ? (
+        <input name="token" type="hidden" value={renew} />
+      ) : (
+        <>
+          <p>
+            Enter your email address and we will send you a link that signs you in.
+            <br />
+            No password needed.
+          </p>
+          <TextInput
+            htmlAttributes={{ autoComplete: 'email' }}
+            label="Email"
+            onChange={(event: ChangeEvent<HTMLInputElement>) => setEmail(event.target.value)}
+            path="email"
+            placeholder="you@example.org"
+            required
+            showError={outcome?.tone === 'error'}
+            value={email}
+          />
+        </>
+      )}
       {outcome ? <Banner type="error">{outcome.message}</Banner> : null}
       <Button buttonStyle="primary" disabled={pending} size="large" type="submit">
-        {pending ? 'Sending…' : 'Email me a sign-in link'}
+        {pending ? 'Sending…' : renew ? 'Send me a fresh link' : 'Email me a sign-in link'}
       </Button>
     </form>
   )

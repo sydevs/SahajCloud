@@ -53,7 +53,6 @@ describe('manager sign-in page', () => {
   let anon: RestClient
   let cleanup: () => Promise<void>
   let requestSignInLinkAction: (typeof import('@/components/admin/SignIn/actions'))['requestSignInLinkAction']
-  let renewLinkAction: (typeof import('@/components/admin/SignIn/actions'))['renewLinkAction']
   let deliveredLink: (typeof import('@/components/admin/SignIn/deliveredLink'))['deliveredLink']
 
   /** Submit the form, as `useActionState` does — `redirect` is its hidden field. */
@@ -61,6 +60,13 @@ describe('manager sign-in page', () => {
     const form = new FormData()
     if (email !== undefined) form.set('email', email as string)
     if (redirect !== undefined) form.set('redirect', redirect)
+    return requestSignInLinkAction(null, form)
+  }
+
+  /** Submit the renew form, whose one field is the expired link's own token. */
+  const submitRenew = (token: string) => {
+    const form = new FormData()
+    form.set('token', token)
     return requestSignInLinkAction(null, form)
   }
 
@@ -88,8 +94,7 @@ describe('manager sign-in page', () => {
     anon = createAnonRestClient(env)
 
     configRef.current = payload.config
-    ;({ renewLinkAction, requestSignInLinkAction } =
-      await import('@/components/admin/SignIn/actions'))
+    ;({ requestSignInLinkAction } = await import('@/components/admin/SignIn/actions'))
     ;({ deliveredLink } = await import('@/components/admin/SignIn/deliveredLink'))
   })
 
@@ -293,9 +298,7 @@ describe('manager sign-in page', () => {
       ).toBe(true)
 
       emailAdapter.clearCapturedEmails()
-      const form = new FormData()
-      form.set('token', expired)
-      expect(await renewLinkAction(null, form)).toMatchObject({ tone: 'success' })
+      expect(await submitRenew(expired)).toMatchObject({ tone: 'success' })
 
       const fresh = await readSigninToken(tokenMailedTo(manager.email), payload.secret)
       expect(fresh.status === 'valid' && fresh.claims).toMatchObject({
@@ -316,13 +319,7 @@ describe('manager sign-in page', () => {
       )
       emailAdapter.clearCapturedEmails()
 
-      const answers = await Promise.all(
-        [live, 'not-a-token', ''].map((token) => {
-          const form = new FormData()
-          form.set('token', token)
-          return renewLinkAction(null, form)
-        }),
-      )
+      const answers = await Promise.all([live, 'not-a-token', ''].map(submitRenew))
 
       expect(new Set(answers.map((answer) => JSON.stringify(answer))).size).toBe(1)
       expect(emailAdapter.findEmailByTo(manager.email)).toBeUndefined()
