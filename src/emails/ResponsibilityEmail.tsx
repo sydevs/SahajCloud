@@ -214,19 +214,16 @@ function regionSection({
           <li>review changes visitors suggest for classes in {where}</li>
         </ul>
         {regions.map((region) => (
-          <DetailCard key={region.openUrl} title={region.title} details={regionDetails(region)}>
-            <ActionList
-              project={project}
-              actions={[
-                {
-                  href: region.openUrl,
-                  icon: 'log-in',
-                  label: `Open ${region.title} in SahajCloud`,
-                },
-                ...(region.viewUrl ? [viewOnMapAction(region.viewUrl)] : []),
-              ]}
-            />
-          </DetailCard>
+          <DetailCard
+            key={region.openUrl}
+            project={project}
+            title={region.title}
+            details={regionDetails(region)}
+            actions={[
+              { href: region.openUrl, icon: 'log-in', label: `Open ${region.title} in SahajCloud` },
+              ...(region.viewUrl ? [viewOnMapAction(region.viewUrl)] : []),
+            ]}
+          />
         ))}
         <ActionList
           project={project}
@@ -284,6 +281,7 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
         {websites.map((site) => (
           <DetailCard
             key={site.guideUrl}
+            project={project}
             title={named(site)}
             details={[
               { label: 'Map page', value: site.mapPage ?? 'Not chosen yet' },
@@ -298,23 +296,19 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
                 ),
               },
             ]}
-          >
-            <ActionList
-              project={project}
-              actions={[
-                { href: site.guideUrl, icon: 'wrench', label: 'Open the install guide' },
-                ...(site.viewUrl
-                  ? [
-                      {
-                        href: site.viewUrl,
-                        icon: 'globe' as const,
-                        label: site.mapPage ? 'View map on your site' : 'View your site',
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-          </DetailCard>
+            actions={[
+              { href: site.guideUrl, icon: 'wrench', label: 'Open the install guide' },
+              ...(site.viewUrl
+                ? [
+                    {
+                      href: site.viewUrl,
+                      icon: 'globe' as const,
+                      label: site.mapPage ? 'View map on your site' : 'View your site',
+                    },
+                  ]
+                : []),
+            ]}
+          />
         ))}
         <NextSteps
           steps={[
@@ -353,7 +347,30 @@ function classSection({ assigner, classes, project }: ResponsibilityEmailProps):
       <>
         <Text style={styles.paragraph}>{opening} Here are the details:</Text>
         {items.map((item) => (
-          <ClassCard key={item.updateUrl} item={item} linkColor={linkColor} project={project} />
+          <DetailCard
+            key={item.updateUrl}
+            project={project}
+            title={item.title}
+            notice={classNotice(item)}
+            details={classDetails({ linkColor, ...item })}
+            actions={[
+              ...(item.viewUrl ? [viewOnMapAction(item.viewUrl)] : []),
+              ...(item.regionManager
+                ? [
+                    regionManagerAction({
+                      manager: item.regionManager,
+                      note: 'if something isn’t right',
+                      subject: `About ${item.title}`,
+                    }),
+                  ]
+                : []),
+              {
+                href: item.updateUrl,
+                icon: 'square-pen' as const,
+                label: 'Update the details yourself',
+              },
+            ]}
+          />
         ))}
         <NextSteps
           steps={[
@@ -374,52 +391,18 @@ function classSection({ assigner, classes, project }: ResponsibilityEmailProps):
   }
 }
 
-/** The same card the regular check shows for a class; only the actions differ. */
-function ClassCard({
-  item,
-  linkColor,
-  project,
-}: {
-  item: ClassEntry
-  linkColor: string
-  project: ProjectSlug
-}) {
-  return (
-    <DetailCard
-      title={item.title}
-      notice={
-        <>
-          {item.flagged ? (
-            <Text style={warning}>
-              Visitors reported they couldn&apos;t find this class, so it was taken off the map.
-              Please check the details first.
-            </Text>
-          ) : null}
-          {item.flagged || item.viewUrl ? null : (
-            <Text style={warning}>{OFF_MAP[item.offMap ?? 'unknown']}</Text>
-          )}
-        </>
-      }
-      details={classDetails({ linkColor, ...item })}
-    >
-      <ActionList
-        project={project}
-        actions={[
-          ...(item.viewUrl ? [viewOnMapAction(item.viewUrl)] : []),
-          ...(item.regionManager
-            ? [
-                regionManagerAction({
-                  manager: item.regionManager,
-                  note: 'if something isn’t right',
-                  subject: `About ${item.title}`,
-                }),
-              ]
-            : []),
-          { href: item.updateUrl, icon: 'square-pen', label: 'Update the details yourself' },
-        ]}
-      />
-    </DetailCard>
-  )
+/** Why a class is not on the map, when it is not. */
+function classNotice(item: ClassEntry) {
+  if (item.flagged) {
+    return (
+      <Text style={warning}>
+        Visitors reported they couldn&apos;t find this class, so it was taken off the map. Please
+        check the details first.
+      </Text>
+    )
+  }
+  if (item.viewUrl) return null
+  return <Text style={warning}>{OFF_MAP[item.offMap ?? 'unknown']}</Text>
 }
 
 function pageSection({ assigner, pages, project }: ResponsibilityEmailProps): null | Section {

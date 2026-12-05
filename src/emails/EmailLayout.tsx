@@ -227,19 +227,22 @@ export interface CardDetail {
  *
  * ⚠ **The one way a class is shown in a manager email** (owner decision,
  * 2026-12-04): the welcome and the monthly check render the same card and
- * differ only in the actions passed as `children`. A region and a website use
- * it too, so every thing an email names reads the same way.
+ * differ only in their `actions`. A region and a website use it too, so every
+ * thing an email names reads the same way.
  */
 export function DetailCard({
-  children,
+  actions,
   details,
   notice,
+  project,
   title,
 }: {
-  children?: ReactNode
+  /** What the reader can do about this one thing. None renders nothing. */
+  actions?: EmailAction[]
   details: CardDetail[]
   /** Said before the details — a warning about the thing, when there is one. */
   notice?: ReactNode
+  project: ProjectSlug
   title: ReactNode
 }) {
   return (
@@ -255,7 +258,7 @@ export function DetailCard({
           </DetailRow>
         ))}
       </Section>
-      {children}
+      <ActionList actions={actions ?? []} project={project} />
     </Section>
   )
 }

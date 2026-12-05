@@ -521,7 +521,6 @@ export function EventVerificationEmail({
     { href: updateUrl, icon: 'square-pen', label: COPY.update },
     ...(eventUrl ? [viewOnMapAction(eventUrl)] : []),
   ]
-  const actionList = <ActionList actions={actions} project={project} />
   const tick = brand.linkColor
 
   return (
@@ -551,6 +550,7 @@ export function EventVerificationEmail({
 
       {audience === 'region' && eventManager ? (
         <DetailCard
+          project={project}
           title="Contact person"
           details={[
             { label: 'Name', value: eventManager.name },
@@ -562,7 +562,9 @@ export function EventVerificationEmail({
       {/* The welcome email's card for the same class; only the actions differ. */}
       {details ? (
         <DetailCard
+          project={project}
           title={details.title}
+          actions={actions}
           details={[
             ...classDetails({
               breaks: details.breaks,
@@ -584,11 +586,9 @@ export function EventVerificationEmail({
               : []),
             { label: 'Last confirmed', value: details.lastVerified },
           ]}
-        >
-          {actionList}
-        </DetailCard>
+        />
       ) : (
-        actionList
+        <ActionList actions={actions} project={project} />
       )}
 
       {progress ? (
