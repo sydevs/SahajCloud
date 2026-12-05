@@ -9,6 +9,7 @@ import { Events } from '@/collections/Events/Events'
 import { Lectures } from '@/collections/Lectures/Lectures'
 import { Managers } from '@/collections/Managers/Managers'
 import { Meditations } from '@/collections/Meditations/Meditations'
+import { Regions } from '@/collections/Regions/Regions'
 import { Transcripts } from '@/collections/Transcripts/Transcripts'
 import { Videos } from '@/collections/Videos/Videos'
 import { WeMeditateAppStatus } from '@/globals/WeMeditateAppStatus/WeMeditateAppStatus'
@@ -201,6 +202,54 @@ describe('Managers.notificationPreferences', () => {
 
   it('accepts the seeded default', () => {
     expect(runFieldValidate(field, buildDefaultNotificationPreferences())).toBe(true)
+  })
+})
+
+describe('Regions.shape', () => {
+  const field = jsonField(Regions.fields, 'shape')
+  const square = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+    [0, 0],
+  ]
+
+  it('is wired onto the column', () => {
+    expect(field.jsonSchema?.schema.title).toBe('RegionShape')
+  })
+
+  it('composes the built-in validator rather than replacing it', () => {
+    // A Feature passes the ring rules — it has no rings to judge — and fails the
+    // schema, so only the composition rejects it.
+    expect(
+      runFieldValidate(field, { type: 'Feature', geometry: { type: 'Polygon', coordinates: [] } }),
+    ).not.toBe(true)
+    // And the rule no draft-07 schema can state.
+    expect(runFieldValidate(field, { type: 'Polygon', coordinates: [square.slice(0, 4)] })).toMatch(
+      /is not closed/,
+    )
+  })
+
+  it('accepts both geometries, and every empty value', () => {
+    expect(runSchema(field, { type: 'Polygon', coordinates: [square] })).toBe(true)
+    expect(runSchema(field, { type: 'MultiPolygon', coordinates: [[square]] })).toBe(true)
+    for (const empty of [undefined, null, {}]) {
+      expect(runSchema(field, empty)).toBe(true)
+    }
+  })
+
+  it('refuses anything but a bare Polygon or MultiPolygon geometry', () => {
+    expect(runSchema(field, { type: 'Point', coordinates: [1, 2] })).not.toBe(true)
+    expect(runSchema(field, [square])).not.toBe(true)
+    expect(runSchema(field, { type: 'Polygon' })).not.toBe(true)
+    // The depth belongs to the type it declares, which is what keeps a reader's
+    // narrowing on `type` honest.
+    expect(runSchema(field, { type: 'MultiPolygon', coordinates: square })).not.toBe(true)
+    // Closed: a GeoJSON Feature's keys must not ride along on the geometry.
+    expect(runSchema(field, { type: 'Polygon', coordinates: [square], properties: {} })).not.toBe(
+      true,
+    )
   })
 })
 

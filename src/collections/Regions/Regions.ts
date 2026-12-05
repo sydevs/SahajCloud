@@ -1,8 +1,10 @@
 import type { CollectionConfig } from 'payload'
 
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
+import { json as jsonFieldValidation } from 'payload/shared'
 
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
+import { jsonField } from '@/fields/jsonField'
 import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'
@@ -17,7 +19,7 @@ import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
-import { regionShapeProblem } from './regionShape'
+import { regionShapeProblem, regionShapeSchema } from './regionShape'
 import { buildRegionWebPath } from './webPath'
 
 /**
@@ -333,19 +335,22 @@ export const Regions: CollectionConfig = {
                 },
               ],
             },
-            {
+            jsonField({
               name: 'shape',
-              type: 'json',
-              validate: (value, { jsonError }) =>
-                jsonError !== undefined
-                  ? 'The shape is not valid JSON.'
-                  : (regionShapeProblem(value) ?? true),
+              schemaTitle: 'RegionShape',
+              schema: regionShapeSchema,
+              // Composed, not replaced: the built-in validator is what runs the schema.
+              validate: (value, options) => {
+                const shape = jsonFieldValidation(value, options)
+                if (shape !== true) return shape
+                return regionShapeProblem(value) ?? true
+              },
               admin: {
                 description:
                   'A GeoJSON Polygon or MultiPolygon geometry (not a Feature), as drawn or exported at geojson.io. The atlas map outlines it and frames the camera on it. Leave empty to show no outline.',
                 condition: (data) => hasShape(data?.level),
               },
-            },
+            }),
           ],
         },
         {

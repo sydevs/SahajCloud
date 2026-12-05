@@ -13,6 +13,18 @@ export type Subtitles = {
   durationMs?: number;
   [k: string]: unknown;
 }[];
+export type RegionShape =
+  | {
+      type: 'Polygon';
+      /**
+       * An outer ring, then any holes. Each ring repeats its first position as its last.
+       */
+      coordinates: number[][][];
+    }
+  | {
+      type: 'MultiPolygon';
+      coordinates: number[][][][];
+    };
 export type EventImportResults = {
   /**
    * The row's line in the volunteer's spreadsheet, header included.
@@ -1574,18 +1586,7 @@ export interface Region {
    * Radius in meters.
    */
   radius?: number | null;
-  /**
-   * A GeoJSON Polygon or MultiPolygon geometry (not a Feature), as drawn or exported at geojson.io. The atlas map outlines it and frames the camera on it. Leave empty to show no outline.
-   */
-  shape?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  shape?: RegionShape;
   events?: {
     docs?: (number | Event)[];
     hasNextPage?: boolean;

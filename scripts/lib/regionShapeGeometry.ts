@@ -3,7 +3,7 @@ import { simplify } from '@turf/simplify'
 import { truncate } from '@turf/truncate'
 import { union } from '@turf/union'
 
-import type { RegionShape } from '../../src/collections/Regions/regionShape'
+import type { RegionShape } from '@/payload-types'
 
 /** A Natural Earth feature as the geometry half needs it: an area with whatever properties. */
 export interface Area {

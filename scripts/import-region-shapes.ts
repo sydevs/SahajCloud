@@ -34,7 +34,8 @@
 import dotenv from 'dotenv'
 import { readFileSync, writeFileSync } from 'node:fs'
 
-import type { RegionShape } from '../src/collections/Regions/regionShape'
+import type { RegionShape } from '@/payload-types'
+
 import type { NeFeature, RegionRow, RegionSubject, ShapeMatch } from './lib/regionShapeMatch'
 
 import type { Area } from './lib/regionShapeGeometry'
