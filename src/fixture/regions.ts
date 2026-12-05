@@ -39,6 +39,8 @@ export default fixture('regions', [
       mapboxId: manual('northmarch'),
       name: 'Fixture Northmarch',
       slug: 'fixture-northmarch',
+      // ISO 3166-1 leaves the X* codes to its users, so no real state holds one.
+      isoCode: 'XV-NM',
       generateSlug: false,
       latitude: 51.8,
       longitude: -0.2,
@@ -161,6 +163,7 @@ export default fixture('regions', [
       mapboxId: manual('tamarind-coast'),
       name: 'Fixture Tamarind Coast',
       slug: 'fixture-tamarind-coast',
+      isoCode: 'XT-TC',
       generateSlug: false,
       latitude: 48.7,
       longitude: 2.1,
