@@ -6,13 +6,17 @@ import { useLivePreviewContext } from '@payloadcms/ui'
 import { useEffect, useRef } from 'react'
 
 import {
-  composePanelNotice,
+  composePanelPath,
   composePanelUrl,
   panelDefaultUrl,
   trackPanelUrl,
 } from '@/components/admin/helpers/panelUrl'
 import type { PreviewTarget as PreviewTargetDeclaration } from '@/fields/previewTargetField'
-import { isLivePreviewUnavailableUrl } from '@/lib/livePreview/unavailable'
+import { ADMIN_PREVIEW_PAGES, isAdminPreviewPage } from '@/lib/livePreview/adminPages'
+import {
+  isLivePreviewUnavailableUrl,
+  livePreviewUnavailableUrl,
+} from '@/lib/livePreview/unavailable'
 
 import { composeTargetUrl } from './composeTargetUrl'
 
@@ -38,8 +42,8 @@ import { composeTargetUrl } from './composeTargetUrl'
  *   tab from putting the real atlas back in a panel that should be explaining
  *   itself.
  *
- * ⚠ **`unavailable` is the one target that changes the origin**, and
- * `composeTargetUrl` is not asked about it. The declaration is a reason code
+ * ⚠ **`unavailable` and `adminPage` are the targets that change the origin**,
+ * and `composeTargetUrl` is not asked about either. Each declaration is a name
  * rather than a URL, so it carries no origin and no credential, and it lands on
  * the admin's own origin. See `previewTargetField`.
  */
@@ -80,13 +84,25 @@ export const PreviewTarget: UIFieldClientComponent = ({ field }) => {
     if (!isLivePreviewEnabled || !target || !url) return
 
     trackPanelUrl(url)
+
+    // A name this admin does not host falls through to the document's own
+    // answer: the declaration is synced from SahajAtlasWeb, so an upstream page
+    // this build lacks is the expected case, and a branch returning here would
+    // leave the panel wherever it already was.
+    if (isAdminPreviewPage(target.adminPage)) {
+      if (composePanelPath(setURL, ADMIN_PREVIEW_PAGES[target.adminPage], url))
+        repointed.current = true
+      return
+    }
+
     const resolved = panelDefaultUrl()
     // The document's own refusal outranks a tab's: a service with no atlas is
     // told that on every tab, not that its preview belongs to a tab it lacks.
     if (!resolved || isLivePreviewUnavailableUrl(resolved)) return
 
     if (target.unavailable) {
-      if (composePanelNotice(setURL, target.unavailable, url)) repointed.current = true
+      if (composePanelPath(setURL, livePreviewUnavailableUrl(target.unavailable), url))
+        repointed.current = true
       return
     }
 

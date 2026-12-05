@@ -2,25 +2,35 @@
  * TranslationsRow — shared layout for string + richText translation rows.
  *
  * 2-column grid (title | input). In non-EN locales the English reference
- * appears below the input field. Stacks vertically below 768px.
+ * appears below the input field. Stacks when the row itself is narrow.
  */
 
 /* ----------------------------------------------------------------------- */
 /* Shared row layout                                                       */
 /* ----------------------------------------------------------------------- */
 
+/* The row is its own size container because the form's width, not the
+   viewport's, decides the room: an open Live Preview halves the form on a
+   wide screen, which a media query cannot see. A container cannot restyle
+   itself, so the grid sits on the inner `__layout`. */
 .translations-row {
-  display: grid;
-  grid-template-columns: 340px 1fr;
-  gap: calc(var(--base) * 0.75);
-  align-items: start;
+  container-type: inline-size;
   padding: calc(var(--base) * 0.5) 0;
   border-bottom: 1px solid var(--theme-elevation-100);
 }
 
-@media (max-width: 768px) {
-  .translations-row {
+.translations-row__layout {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: calc(var(--base) * 0.75);
+  align-items: start;
+}
+
+/* 340px of header leaves the input under 260px below this width. */
+@container (max-width: 620px) {
+  .translations-row__layout {
     grid-template-columns: 1fr;
+    gap: calc(var(--base) * 0.4);
   }
 }
 
@@ -303,4 +313,8 @@
 
 .translations-row__lexical-link-input button:hover {
   background: var(--theme-elevation-100);
+}
+
+.translations-row__absent {
+  color: var(--theme-elevation-500);
 }

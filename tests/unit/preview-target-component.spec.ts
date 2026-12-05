@@ -150,6 +150,15 @@ describe('PreviewTarget', () => {
     expect(panel.open).toBe(false)
   })
 
+  it('points the panel at an admin-hosted page for an `adminPage` target, refusal or not', () => {
+    // A page this admin hosts needs neither the consumer site nor its signing
+    // key, so a document whose own URL is an explanation still shows it.
+    panel.url = `${window.location.origin}/live-preview-unavailable?reason=no-key`
+    openTab({ adminPage: 'emails' })
+
+    expect(panel.url).toBe(`${window.location.origin}/live-preview/emails`)
+  })
+
   it('re-applies that target when the resolved URL changes under it', () => {
     // A save on this tab re-resolves `livePreview.url` and calls `setURL` with
     // the real atlas, which would put it back in a panel that should be
