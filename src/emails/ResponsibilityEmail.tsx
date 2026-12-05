@@ -123,7 +123,7 @@ export function ResponsibilityEmail(props: ResponsibilityEmailProps) {
       previewText={lead?.preview}
       footer={
         <>
-          {`You're getting this because ${props.assigner ? `${props.assigner} added you` : 'you were added'} in SahajCloud, where ${SYSTEM_PURPOSE[project]}. `}
+          {`You’re getting this because ${props.assigner ? `${props.assigner} added you` : 'you were added'} in SahajCloud, where ${SYSTEM_PURPOSE[project]}. `}
           <Link href={settingsUrl} style={styles.footerLink}>
             Choose which emails you get
           </Link>

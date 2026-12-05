@@ -92,9 +92,9 @@ export const styles = {
   // `word-wrap` too: AOL, GMX and Windows Mail ignore `word-break`, and an
   // unbroken fallback URL then widens the whole email on a phone.
   link: { wordBreak: 'break-all', wordWrap: 'break-word' },
-  // #6b7280, not a lighter grey: 12px small print still needs 4.5:1 on the card.
-  footer: { fontSize: '12px', color: '#6b7280', margin: 0 },
-  footerLink: { color: '#6b7280', textDecoration: 'underline' },
+  // #5f6673, not a lighter grey: 12px small print still needs 4.5:1 on the card.
+  footer: { fontSize: '12px', color: '#5f6673', margin: 0 },
+  footerLink: { color: '#5f6673', textDecoration: 'underline' },
   hr: { borderColor: '#dddddd', margin: '30px 0' },
 } satisfies Record<string, CSSProperties>
 
@@ -102,7 +102,7 @@ const labelColumn: CSSProperties = {
   width: '38%',
   padding: '8px 12px',
   verticalAlign: 'top',
-  color: '#6b7280',
+  color: '#5f6673',
   fontWeight: 600,
   fontSize: '14px',
   borderBottom: '1px solid #eef0f2',
@@ -183,7 +183,7 @@ const actionIconCell: CSSProperties = { width: '30px', verticalAlign: 'top', pad
 const actionIcon: CSSProperties = { display: 'block', marginTop: '2px' }
 const actionLabelCell: CSSProperties = { verticalAlign: 'top', padding: '4px 0' }
 const actionLink: CSSProperties = { fontSize: '16px', fontWeight: 700, textDecoration: 'none' }
-const actionNote: CSSProperties = { fontSize: '14px', color: '#6b7280' }
+const actionNote: CSSProperties = { fontSize: '14px', color: '#5f6673' }
 
 /** One row of a {@link DetailCard}'s fact table. */
 export interface CardDetail {
@@ -508,7 +508,7 @@ export function ProgressBar({
           </Column>
         ) : null}
       </Row>
-      <Text style={{ fontSize: '13px', color: '#6b7280', margin: '6px 0 0', fontWeight: 600 }}>
+      <Text style={{ fontSize: '13px', color: '#5f6673', margin: '6px 0 0', fontWeight: 600 }}>
         {caption}
       </Text>
     </Section>
@@ -670,7 +670,7 @@ const sectionHeading: CSSProperties = {
 // Guest-itinerary stacked row: brand-coloured uppercase label above its value.
 const stackedRow: CSSProperties = { margin: '16px 0' }
 const stackedLabel: CSSProperties = {
-  color: '#6b7280',
+  color: '#5f6673',
   fontSize: '12px',
   fontWeight: 'bold',
   letterSpacing: '0.06em',

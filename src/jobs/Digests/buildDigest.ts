@@ -86,6 +86,14 @@ const ROLE_LABELS: Record<ManagerRole, string> = {
   admin: 'Sahaj Atlas',
 }
 
+/** Why each role's email reaches its reader, finishing "You’re getting this because…". */
+const ROLE_REASONS: Record<ManagerRole, string> = {
+  program: 'you’re the contact person for classes on Sahaj Atlas',
+  region: 'you’re a region manager on Sahaj Atlas',
+  service: 'you look after the Sahaj Atlas class map on a website',
+  admin: 'you’re a Sahaj Atlas administrator',
+}
+
 /** One role's email, plus what the run needs to record afterwards. */
 export interface BuiltDigest {
   /** Preference keys whose watermark this send advances. */
@@ -307,6 +315,7 @@ export async function buildDigest(args: {
       dashboardUrl: adminUrl('/'),
       date: formatLongDate(runStart.toISOString()),
       heading: ROLE_LABELS[role],
+      reason: ROLE_REASONS[role],
       notificationsUrl: adminUrl('/account'),
       openItems,
       recipientName: manager.name || null,

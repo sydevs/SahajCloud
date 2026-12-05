@@ -40,7 +40,7 @@ const openItem: CSSProperties = {
  * straight into the class card above it.
  */
 const completeCallout: CSSProperties = {
-  backgroundColor: '#f3f4f6',
+  backgroundColor: '#ffffff',
   borderLeft: '4px solid #9ca3af',
   borderRadius: '4px',
   padding: '12px 14px',

@@ -116,7 +116,7 @@ export async function registrationGroups(args: {
         return {
           allTime: totalDocs,
           allUrl: adminDocUrl('events', `${event.id}/registrations`),
-          heading: `${event.title?.trim() || `Event #${event.id}`} · ${rows.length} new`,
+          title: event.title?.trim() || `Event #${event.id}`,
           rows,
         }
       }),

@@ -41,7 +41,7 @@ const eventManager: EventManagerContact = {
  * generated caption, and the complete state's grey callout.
  */
 const PROGRESS_CAPTION = /\d+ of \d+ complete/
-const COMPLETE_CALLOUT = /background-color:#f3f4f6;border-left:4px solid #9ca3af/
+const COMPLETE_CALLOUT = /background-color:#ffffff;border-left:4px solid #9ca3af/
 
 const check = (key: string) => EVENT_QUALITY_CHECK_METADATA[key]
 

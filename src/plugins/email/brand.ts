@@ -54,7 +54,7 @@ export function getEmailBrand(project: ProjectSlug = DEFAULT_EMAIL_PROJECT): Ema
 }
 
 /** The card every email's content sits on; a white frame inside it is lighter still. */
-export const CARD_BACKGROUND = '#f9f9f9'
+export const CARD_BACKGROUND = '#eff1f4'
 
 /**
  * The brand shade a link, a secondary button's label and an action icon are

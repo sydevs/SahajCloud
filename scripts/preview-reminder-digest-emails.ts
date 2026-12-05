@@ -266,7 +266,7 @@ function buildStressGroups(
   return events.map(({ count, title }, e) => ({
     allTime: count * 4 + e,
     allUrl: `${ADMIN}/${2000 + e}/registrations`,
-    heading: `${title} · ${count} new`,
+    title,
     rows: Array.from({ length: count }, (_, r) => {
       const name = NAMES[person % NAMES.length]!
       const answers = QA[person % QA.length]!
@@ -368,6 +368,7 @@ function digestScenarios(
       props: {
         ...SHELL,
         heading: 'Your events',
+        reason: 'you’re the contact person for classes on Sahaj Atlas',
         openItems: { rows: [overdue, changed, draft] },
         recipientName: 'Priya Deshmukh',
         registrations: buildStressGroups(shape).slice(0, 2),
@@ -391,6 +392,7 @@ function digestScenarios(
       props: {
         ...SHELL,
         heading: 'Your regions',
+        reason: 'you’re a region manager on Sahaj Atlas',
         openItems: { rows: [overdue, changed, noManager, proposed] },
         recipientName: 'Sam Okafor',
         statistics: [
@@ -433,6 +435,7 @@ function digestScenarios(
           },
         ],
         heading: 'Sahaj Atlas',
+        reason: 'you’re a Sahaj Atlas administrator',
         openItems: { rows: [unmanaged, proposed, refused] },
         recipientName: 'Rosa Delgado',
         summary: '3 open items',
@@ -445,6 +448,7 @@ function digestScenarios(
       props: {
         ...SHELL,
         heading: 'Your events',
+        reason: 'you’re the contact person for classes on Sahaj Atlas',
         recipientName: 'Lena Novak',
         registrations: buildStressGroups(shape),
         summary: '35 new registrations',
