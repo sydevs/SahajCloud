@@ -606,8 +606,8 @@ describe('Event verification lifecycle', () => {
       })
 
       const html = await remindOnce(event.id, 'Evening Sitting for Night-Shift Nurses')
-      // The complete state's grey box, which no other state draws.
-      expect(html).toContain('border-left:4px solid #9ca3af')
+      // The complete state's own note, which no other state renders.
+      expect(html).toContain('Your class is easy to find')
       // The ticks name what passed. The bar is dropped once there's no
       // progress left to show, so the caption goes with it.
       expect(html).toContain('Has 3+ photos')
