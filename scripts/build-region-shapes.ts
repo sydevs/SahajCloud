@@ -26,6 +26,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { parseArgs } from 'node:util'
 
 import type { RegionShape } from '@/payload-types'
 
@@ -52,13 +53,6 @@ const MAPBOX_SPELLINGS: Record<string, string> = {
 interface Outline {
   properties: { code: string }
   geometry: RegionShape | null
-}
-
-function flag(name: string): string {
-  const at = process.argv.indexOf(name)
-  const value = at >= 0 ? process.argv[at + 1] : undefined
-  if (!value) throw new Error(`Pass ${name} <path to a Natural Earth GeoJSON file>.`)
-  return value
 }
 
 /**
@@ -106,8 +100,11 @@ async function outlines(
 }
 
 async function main(): Promise<void> {
-  const adm0 = flag('--adm0')
-  const adm1 = flag('--adm1')
+  const { adm0, adm1 } = parseArgs({
+    options: { adm0: { type: 'string' }, adm1: { type: 'string' } },
+  }).values
+  if (!adm0 || !adm1)
+    throw new Error('Pass --adm0 and --adm1 <path to a Natural Earth GeoJSON file>.')
   const countries = await outlines(adm0, 'ISO_A2_EH', '/^[A-Z]{2}$/', 60, 10_000)
   const states = [
     ...(await outlines(adm1, 'iso_3166_2', ISO_3166_2, 130, 3_000)),
