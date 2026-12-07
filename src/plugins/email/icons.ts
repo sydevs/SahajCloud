@@ -2,13 +2,12 @@ import { getServerUrl } from '@/lib/utilities/serverUrl'
 import type { ProjectSlug } from '@/payload-types'
 
 /**
- * The Lucide icons an email's action list shows, each a PNG per project in its
- * dark brand colour. Email clients render no `<svg>`, so `scripts/generate-email-pngs.ts`
- * draws these from `lucide-react` and the PNGs are committed under
- * `public/emails/icons/`. Re-run it after adding a name here.
+ * The Lucide icons an email's action list shows. Email clients render no
+ * `<svg>`, so each is served as a PNG in the project's link colour, drawn on
+ * request by `GET /emails/icons/<icon>-<project>.png` (`./iconPng`).
  *
  * ⚠ **A delivered email loads its icons from this server for as long as it is
- * kept**, so a file is never renamed or deleted once a release has mailed it.
+ * kept**, so once a release has mailed one, never rename it or retire the route.
  */
 export const EMAIL_ICONS = [
   'circle-check',
@@ -24,7 +23,7 @@ export const EMAIL_ICONS = [
 
 export type EmailIcon = (typeof EMAIL_ICONS)[number]
 
-/** Where the PNGs are served from, under `public/`. */
+/** The route the icons are served from. */
 export const EMAIL_ICON_PATH = '/emails/icons'
 
 /** The file name for one icon in one project's colour. */
