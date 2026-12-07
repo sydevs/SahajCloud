@@ -26,7 +26,8 @@ export const wixRouteQuery = z.object({
     .max(20)
     .optional()
     .describe(
-      'Language subtag from `request.baseUrl`, e.g. `fr`. Empty for the site’s own language.',
+      'Language subtag from `request.baseUrl`, e.g. `fr`. Empty for the site’s own language; ' +
+        'any other gets `noindex` on sub-routes.',
     ),
 })
 
