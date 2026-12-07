@@ -8939,6 +8939,7 @@ export interface SyAtlasTranslation {
     errors?: SyAtlasTranslationsSubmitErrorsStrings;
     summary?: SyAtlasTranslationsSubmitSummaryStrings;
     review?: SyAtlasTranslationsSubmitReviewStrings;
+    duplicate?: SyAtlasTranslationsSubmitDuplicateStrings;
     done?: SyAtlasTranslationsSubmitDoneStrings;
   };
   correction?: {
@@ -9134,6 +9135,10 @@ export interface SyAtlasTranslationsSearchChromeStrings {
    * Hint text inside the empty search box.
    */
   placeholder?: string;
+  /**
+   * Shown under a place or address search box while the places matching what was typed are being looked up.
+   */
+  searching?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSearchResultsStrings {
@@ -10214,6 +10219,10 @@ export interface SyAtlasTranslationsSubmitErrorsStrings {
    */
   address_required?: string;
   /**
+   * Step 1: under the venue's address, when the building chosen from the list has no street address the class can be saved with. %{building} is the building's name, as the list showed it.
+   */
+  no_street_address?: string;
+  /**
    * Step 1: no city chosen for an online class.
    */
   city_required?: string;
@@ -10347,6 +10356,29 @@ export interface SyAtlasTranslationsSubmitReviewStrings {
    * The send button.
    */
   send?: string;
+  [k: string]: unknown;
+}
+export interface SyAtlasTranslationsSubmitDuplicateStrings {
+  /**
+   * Heading of the notice.
+   */
+  title?: string;
+  /**
+   * Line under the heading, above the classes found.
+   */
+  body?: string;
+  /**
+   * Button the sender presses to say their class is not one of those shown.
+   */
+  distinct?: string;
+  /**
+   * Line in the note our team receives after that button. %{classes} = the classes shown, as a list.
+   */
+  note?: string;
+  /**
+   * One class inside that line. %{title} = its name, %{id} = its number.
+   */
+  note_class?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSubmitDoneStrings {
@@ -11166,6 +11198,7 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
         errors?: T;
         summary?: T;
         review?: T;
+        duplicate?: T;
         done?: T;
       };
   correction?:
