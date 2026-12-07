@@ -1,11 +1,7 @@
 /**
- * The one fixed class every registrant-email preview renders from — the
- * translations tab's Emails page and a service's branding sample.
- *
- * A weekly eight-session course, a week from now at 7 pm London time, so every
- * line a real class fills — schedule, session count, venue, host — is drawn.
- * Nothing here is read from the database, and no row is touched: a preview
- * shows the words and the branding, never the data.
+ * The one fixed class every registrant-email preview renders from: a weekly
+ * eight-session course a week from now at 7 pm London time, so every line a
+ * real class fills is drawn. Nothing is read from the database.
  */
 
 import type { RegistrationEmailEvent } from '@/lib/notifications/registrationDetails'

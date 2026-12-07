@@ -1,11 +1,7 @@
 /**
- * The translation-key protocol between a translations row and the Live Preview
- * frame (`@/lib/livePreview/translationPreview`), at its two ends in this repo:
- * the key a row names, and the marks the email preview renders with.
- *
- * The module's own behaviour is pinned in `translation-preview.spec.ts`. What
- * this pins is that a key survives a real email template render, and that each
- * email string names the key a translator actually edits it under.
+ * The two ends of the translation-key protocol in this repo: the key a row names, and the marks
+ * the email preview renders with. The shared module's own behaviour is in
+ * `translation-preview.spec.ts`.
  */
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'

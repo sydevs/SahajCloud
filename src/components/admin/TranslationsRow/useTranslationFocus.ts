@@ -11,12 +11,9 @@ import {
 import { previewOrigin } from './focusTarget'
 
 /**
- * Tells the Live Preview frame which translation is being edited, so it can
- * outline that string wherever it is on screen, and hears back whether it is.
- *
- * Posted to the frame's own origin and nowhere else, and only an answer from
- * that window counts. A preview that marks nothing never answers, so `absent`
- * names a key only when a preview counted it and found none.
+ * Tells the Live Preview frame which translation is being edited, and hears back whether it is on
+ * screen. Posts to the frame's own origin only, and only that window's answer counts. A preview
+ * that marks nothing never answers, so `absent` names a key only when a preview counted none.
  */
 export function useTranslationFocus(): {
   absent: null | string
@@ -50,12 +47,11 @@ export function useTranslationFocus(): {
     (key: null | string) => {
       sent.current = key
       setAbsent(null)
-      if (!origin) return
-
-      iframeRef.current?.contentWindow?.postMessage(
-        { key, type: TRANSLATION_FOCUS_MESSAGE },
-        origin,
-      )
+      if (origin)
+        iframeRef.current?.contentWindow?.postMessage(
+          { key, type: TRANSLATION_FOCUS_MESSAGE },
+          origin,
+        )
     },
     [iframeRef, origin],
   )

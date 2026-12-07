@@ -41,13 +41,12 @@ type Incoming = {
 }
 
 /**
- * One email, in a shadow root of its own: its styles stay in it, and the
+ * One email in its own shadow root: its styles stay in it, and the
  * highlighter, which walks shadow roots, finds its marked strings in the same
- * pass as the page's. A frame per email would be a document per email, each
- * needing its own highlighter and its own scroll into view.
+ * pass as the page's (an iframe per email would need a highlighter each).
  *
- * The markup is this server's own template render, every string in it escaped
- * by React; parsed in an inert document, so nothing in it runs.
+ * The markup is this server's own escaped template render, parsed in an inert
+ * document, so nothing in it runs.
  */
 function EmailBody({ html }: { html: string }) {
   const host = useRef<HTMLDivElement>(null)
@@ -146,8 +145,7 @@ export function EmailsLivePreview({ brand, iconSrc }: { brand: EmailBrand; iconS
         setPreview((await response.json()) as EmailPreviewResponse)
         setFailed(false)
       } catch {
-        // An abort is the ordinary path, and a network failure leaves the last
-        // rendering on screen.
+        // An abort is routine; a network failure keeps the last rendering.
       }
     }, SETTLE_MS)
 

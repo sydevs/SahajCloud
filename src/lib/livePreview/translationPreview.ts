@@ -115,17 +115,17 @@ export type TranslationHighlighter = {
 
 const sized = (rect: DOMRect) => rect.width >= MIN_SIZE && rect.height >= MIN_SIZE
 
-// Text keeps full-size rects inside a clipped 1px box, so a text target is judged by its element.
-const rectsOf = (target: Target): DOMRect[] => {
-  const box = target instanceof Range ? target.startContainer.parentElement : null
-
-  if (box && !sized(box.getBoundingClientRect())) return []
-
-  return [...target.getClientRects()].filter(sized)
-}
-
 const elementOf = (target: Target): Element | null =>
   target instanceof Range ? target.startContainer.parentElement : target
+
+// Text keeps full-size rects inside a clipped 1px box, so a text target is judged by its element.
+const rectsOf = (target: Target): DOMRect[] => {
+  const box = target instanceof Range ? elementOf(target) : null
+
+  return box && !sized(box.getBoundingClientRect())
+    ? []
+    : [...target.getClientRects()].filter(sized)
+}
 
 function findTargets(root: Document | ShadowRoot, mark: string, into: Target[]) {
   const doc = root instanceof Document ? root : root.ownerDocument
@@ -219,8 +219,6 @@ export function createTranslationHighlighter(doc: Document = document): Translat
     frame = win.requestAnimationFrame(draw)
   }
 
-  const onMove = () => follow()
-
   // The overlay's own redraws are mutations too, so they are ignored rather than rescanning the
   // page for every frame they paint.
   const observer = new MutationObserver((records) => {
@@ -234,8 +232,8 @@ export function createTranslationHighlighter(doc: Document = document): Translat
   const listen = (add: boolean) => {
     const method = add ? 'addEventListener' : 'removeEventListener'
 
-    doc[method]('scroll', onMove, { capture: true })
-    win[method]('resize', onMove)
+    doc[method]('scroll', follow, { capture: true })
+    win[method]('resize', follow)
   }
 
   return {
@@ -264,11 +262,13 @@ export function createTranslationHighlighter(doc: Document = document): Translat
       listen(true)
       scan()
 
-      const visible = targets.filter((target) => rectsOf(target).length > 0)
+      const visible = targets
+        .map((target) => ({ rects: rectsOf(target), target }))
+        .filter((v) => v.rects.length)
       const first = visible[0]
 
-      if (first && !rectsOf(first).some((rect) => onScreen(rect, win)))
-        elementOf(first)?.scrollIntoView({ block: 'center', inline: 'nearest' })
+      if (first && !first.rects.some((rect) => onScreen(rect, win)))
+        elementOf(first.target)?.scrollIntoView({ block: 'center', inline: 'nearest' })
 
       follow()
 

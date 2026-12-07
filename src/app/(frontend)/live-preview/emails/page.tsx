@@ -14,14 +14,10 @@ export const metadata: Metadata = {
 const BRAND = 'sahaj-atlas' as const
 
 /**
- * The Live Preview panel of the atlas translations' Emails tab: every registrant
- * email and the unsubscribe page, drawn from the words in the form as they are
- * typed. Registrant mail is sent from this server, so no consumer site could
- * show it.
- *
- * Hosted here, on the admin's own origin, for the reason
- * `live-preview-unavailable` is: the CSP `frame-src` already admits it, and the
- * admin's session cookie reaches the endpoint that renders the emails.
+ * Live Preview panel of the atlas translations' Emails tab. Registrant mail is
+ * sent from this server, so no consumer site could show it. Hosted on the
+ * admin's origin for the reason `live-preview-unavailable` is: the CSP
+ * `frame-src` admits it and the session cookie reaches the rendering endpoint.
  */
 export default function EmailsLivePreviewPage() {
   return <EmailsLivePreview brand={getEmailBrand(BRAND)} iconSrc={getProjectEmailIcon(BRAND)} />
