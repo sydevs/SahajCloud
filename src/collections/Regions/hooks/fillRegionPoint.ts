@@ -5,7 +5,7 @@ import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
 
-import { isoCodeProblem, normaliseIsoCode } from '../isoCode'
+import { isoCodeOrNull } from './requireIsoCodeShape'
 
 /**
  * Gives a Mapbox-identified region its own point in `latitude` / `longitude`,
@@ -20,8 +20,8 @@ import { isoCodeProblem, normaliseIsoCode } from '../isoCode'
  * on a new place, or where the state has none yet. A code the same write
  * changes is the editor's, and stays.
  *
- * ⚠ **This runs after validation**, so a code Mapbox sends is held to the
- * field's own check here, and dropped when it fails it.
+ * ⚠ **This runs after validation**, so `isoCodeOrNull` is what holds a code Mapbox
+ * sends to the field's own shape, and drops one that fails it.
  *
  * ⚠ **A save cascades, so one country costs a lookup per point-less
  * descendant.** `nestedDocsPlugin` resaves the whole subtree below a changed
@@ -59,18 +59,13 @@ export const fillRegionPoint: CollectionBeforeChangeHook<Region> = async ({
     const level = data.level ?? originalDoc?.level
     const current = data.isoCode === undefined ? originalDoc?.isoCode : data.isoCode
     const typed = data.isoCode !== undefined && data.isoCode !== (originalDoc?.isoCode ?? null)
-    const isoCode = normaliseIsoCode(outcome.isoCode)
-    const takesCode =
-      level === 'region' &&
-      !!isoCode &&
-      !isoCodeProblem(isoCode) &&
-      !typed &&
-      (idChanged || !current)
+    const isoCode = isoCodeOrNull(outcome.isoCode)
+    const takesCode = level === 'region' && !!isoCode && !typed && (idChanged || !current)
     return {
       ...data,
       latitude: outcome.latitude,
       longitude: outcome.longitude,
-      ...(takesCode && { isoCode: isoCode as string }),
+      ...(takesCode && { isoCode }),
     }
   }
 

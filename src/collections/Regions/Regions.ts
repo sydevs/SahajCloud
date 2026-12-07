@@ -17,8 +17,8 @@ import { virtualFieldInputs } from '@/plugins/virtualFields'
 import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
+import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
-import { isoCodeProblem, normaliseIsoCode } from './isoCode'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { regionShapeSchema } from './regionShape'
 import { shapeOf } from './shapeOf'
@@ -276,6 +276,7 @@ export const Regions: CollectionConfig = {
                   searchTypes: 'country,region,place,address', // fallback if level unset
                   populateName: true,
                   populateCountrySlug: true,
+                  populateIsoCode: true,
                   allowManual: true,
                   // A country must be geocoded (no hand-entered coordinates).
                   allowManualByValue: { country: false },
@@ -290,12 +291,11 @@ export const Regions: CollectionConfig = {
               type: 'text',
               label: 'ISO code',
               unique: true,
-              hooks: { beforeValidate: [({ value }) => normaliseIsoCode(value)] },
-              validate: (value: unknown) => isoCodeProblem(value) ?? true,
+              hooks: { beforeValidate: [requireIsoCodeShape] },
               admin: {
                 condition: (data) => data?.level === 'region',
                 description:
-                  "The state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. The atlas outlines the state from it. Leave it empty where no code names the region, such as a grouping of counties.",
+                  "The state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. The atlas outlines the state from it. No two regions share a code. Leave it empty where no code names the region, such as a grouping of counties.",
               },
             },
             {
