@@ -3,24 +3,41 @@
  * Write the outlines the Regions `shape` field reads (`src/collections/Regions/shapeOf.ts`): one
  * file per country, `src/collections/Regions/shapes/<alpha-2>.json`, holding the country's
  * outline and every state's by ISO 3166-2 code. They come from Natural Earth (public domain) 10m
- * admin-0 and admin-1 GeoJSON, grouped in `lib/regionShapeSources.ts`. A state NE holds as
- * several parts is dissolved, and every outline is simplified to a few tens of KB.
+ * admin-0 and admin-1 GeoJSON, dissolved and simplified by mapshaper.
  *
- * Touches no database: the output is committed, and ships with the next deploy. A re-run replaces
- * every file, so a code NE drops goes with it.
+ * A state is the admin-1 feature its code names (`iso_3166_2`), or every feature Natural Earth
+ * groups under a code (`region_cod`, trimmed: some French values carry a tab), as France's and
+ * Italy's regions are their departments and provinces. A country is every admin-0 feature whose
+ * `ISO_A2_EH` names it: `ISO_A2` is -99 for France and Norway, and `CN-TW` for Taiwan. So
+ * Australia takes in its external territories, which the atlas frames only when a class is there.
+ *
+ * Each outline keeps detail in proportion to its size, so a city-state is as recognisable as
+ * Siberia; the cap keeps the largest (Nunavut) near 70 KB.
+ *
+ * Touches no database: commit the output, which ships with the next deploy. A re-run replaces
+ * every file. mapshaper runs through `pnpm dlx` at a pinned version rather than as a dependency:
+ * this runs about once a year, and its tree is ~80 packages.
  *
  * Usage:
  *   pnpm tsx scripts/build-region-shapes.ts --adm0 <ne_10m_admin_0_countries.geojson> \
  *     --adm1 <ne_10m_admin_1_states_provinces.geojson>
  */
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { type CountryShapes, SHAPES_DIR } from '../src/collections/Regions/shapeOf'
-import { type Area, buildShape } from './lib/regionShapeGeometry'
-import { countryOfStateCode, groupShapeSources, type NeFeature } from './lib/regionShapeSources'
+import type { RegionShape } from '@/payload-types'
 
-type NeArea = Area & NeFeature
+import { type CountryShapes, SHAPES_DIR } from '../src/collections/Regions/shapeOf'
+
+const MAPSHAPER = 'mapshaper@0.8.21'
+const ISO_3166_2 = '/^[A-Z]{2}-[A-Z0-9]{1,3}$/'
+
+interface Outline {
+  properties: { code: string }
+  geometry: RegionShape | null
+}
 
 function flag(name: string): string {
   const at = process.argv.indexOf(name)
@@ -29,38 +46,74 @@ function flag(name: string): string {
   return value
 }
 
-const readFeatures = async (file: string): Promise<NeArea[]> =>
-  (JSON.parse(await readFile(file, 'utf8')) as { features: NeArea[] }).features
+/**
+ * One outline per `code`: the input's features, filtered, dissolved on the code, and simplified
+ * to an interval (metres) of `1 / detail` of the outline's own width, capped at `cap`.
+ */
+async function outlines(
+  input: string,
+  code: string,
+  test: string,
+  detail: number,
+  cap: number,
+): Promise<Outline[]> {
+  const dir = await mkdtemp(path.join(tmpdir(), 'region-shapes-'))
+  const output = path.join(dir, 'out.json')
+  try {
+    execFileSync(
+      'pnpm',
+      [
+        'dlx',
+        MAPSHAPER,
+        '-i',
+        input,
+        '-each',
+        `code = ${code}`,
+        '-filter',
+        `${test}.test(code)`,
+        '-dissolve',
+        'code',
+        '-simplify',
+        'variable',
+        `interval=Math.min(${cap}, Math.sqrt(this.area) / ${detail})`,
+        'keep-shapes',
+        '-o',
+        output,
+        'format=geojson',
+        'precision=0.001',
+      ],
+      { stdio: ['ignore', 'ignore', 'inherit'] },
+    )
+    return (JSON.parse(await readFile(output, 'utf8')) as { features: Outline[] }).features
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
 
 async function main(): Promise<void> {
-  const sources = groupShapeSources(
-    await readFeatures(flag('--adm0')),
-    await readFeatures(flag('--adm1')),
-  )
+  const adm0 = flag('--adm0')
+  const adm1 = flag('--adm1')
+  const countries = await outlines(adm0, 'ISO_A2_EH', '/^[A-Z]{2}$/', 60, 10_000)
+  const states = [
+    ...(await outlines(adm1, 'iso_3166_2', ISO_3166_2, 130, 3_000)),
+    ...(await outlines(adm1, 'String(region_cod || "").trim()', ISO_3166_2, 130, 3_000)),
+  ]
 
   const files = new Map<string, CountryShapes>()
+  // A state is filed by its code's country, which is not always NE's own (`US-PR`, Crimea's `UA-*`).
   const fileOf = (code: string) => {
-    const key = code.toLowerCase()
+    const key = code.slice(0, 2).toLowerCase()
     let file = files.get(key)
     if (!file) files.set(key, (file = { country: null, states: {} }))
     return file
   }
-  const failed: string[] = []
-  const coarsened: string[] = []
-  const build = (code: string, features: Area[], level: 'country' | 'region') => {
-    const built = buildShape(features, level)
-    if (!built) failed.push(code)
-    else if (built.coarsened > 0) coarsened.push(`${code} ×${2 ** built.coarsened}`)
-    return built?.shape ?? null
+  for (const { properties, geometry } of countries) {
+    if (geometry) fileOf(properties.code).country = geometry
   }
-
-  for (const [code, features] of sources.countries) {
-    const shape = build(code, features, 'country')
-    if (shape) fileOf(code).country = shape
-  }
-  for (const [code, features] of [...sources.states].sort(([a], [b]) => a.localeCompare(b))) {
-    const shape = build(code, features, 'region')
-    if (shape) fileOf(countryOfStateCode(code)).states[code] = shape
+  for (const { properties, geometry } of states.sort((a, b) =>
+    a.properties.code.localeCompare(b.properties.code),
+  )) {
+    if (geometry) fileOf(properties.code).states[properties.code] ??= geometry
   }
 
   await mkdir(SHAPES_DIR, { recursive: true })
@@ -74,13 +127,11 @@ async function main(): Promise<void> {
     await writeFile(path.join(SHAPES_DIR, `${code}.json`), `${text}\n`)
   }
 
-  const states = [...files.values()].reduce((n, file) => n + Object.keys(file.states).length, 0)
+  const stateCount = [...files.values()].reduce((n, f) => n + Object.keys(f.states).length, 0)
   console.log(
     `${files.size} files, ${[...files.values()].filter((f) => f.country).length} countries, ` +
-      `${states} states, ${(bytes / 1024 / 1024).toFixed(1)} MB.`,
+      `${stateCount} states, ${(bytes / 1024 / 1024).toFixed(1)} MB.`,
   )
-  if (coarsened.length) console.log(`Coarsened to fit: ${coarsened.join(', ')}`)
-  if (failed.length) console.log(`No outline built: ${failed.join(', ')}`)
 }
 
 main().catch((error) => {
