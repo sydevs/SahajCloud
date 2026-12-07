@@ -44,25 +44,6 @@ export interface CountryShapes {
 /** Read once per country per process: a file is up to a few hundred KB, and never changes. */
 const loaded = new Map<string, Promise<CountryShapes | null>>()
 
-function countryShapes(code: string): Promise<CountryShapes | null> {
-  // The code reaches a file path, so only two letters may.
-  if (!/^[a-z]{2}$/.test(code)) return Promise.resolve(null)
-  let shapes = loaded.get(code)
-  if (!shapes) {
-    shapes = readFile(path.join(SHAPES_DIR, `${code}.json`), 'utf8').then(
-      (text) => JSON.parse(text) as CountryShapes,
-      (error: NodeJS.ErrnoException) => {
-        // A country Natural Earth does not hold has no file.
-        if (error.code === 'ENOENT') return null
-        loaded.delete(code)
-        throw error
-      },
-    )
-    loaded.set(code, shapes)
-  }
-  return shapes
-}
-
 export interface ShapeInputs {
   isoCode?: string | null
   level?: string | null
@@ -74,6 +55,22 @@ export interface ShapeInputs {
  */
 export async function shapeOf({ level, isoCode }: ShapeInputs): Promise<RegionShape> {
   if (!isoCode || (level !== 'country' && level !== 'region')) return null
-  const shapes = await countryShapes(isoCode.slice(0, 2).toLowerCase())
+  const code = isoCode.slice(0, 2).toLowerCase()
+  // The code reaches a file path, so only two letters may.
+  if (!/^[a-z]{2}$/.test(code)) return null
+  let file = loaded.get(code)
+  if (!file) {
+    file = readFile(path.join(SHAPES_DIR, `${code}.json`), 'utf8').then(
+      (text) => JSON.parse(text) as CountryShapes,
+      (error: NodeJS.ErrnoException) => {
+        // A country Natural Earth does not hold has no file.
+        if (error.code === 'ENOENT') return null
+        loaded.delete(code)
+        throw error
+      },
+    )
+    loaded.set(code, file)
+  }
+  const shapes = await file
   return (level === 'country' ? shapes?.country : shapes?.states[isoCode]) ?? null
 }
