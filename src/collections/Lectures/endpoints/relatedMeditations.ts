@@ -1,4 +1,5 @@
 import type { Endpoint, Where } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
@@ -9,6 +10,14 @@ import {
   type MeditationCardData,
 } from '@/lib/meditations/meditationShape'
 import { scoreMeditationByNodes } from '@/lib/meditations/nodeWeights'
+import {
+  CLIENT_FORBIDDEN,
+  errorResponseDoc,
+  idListParam,
+  pathIdParam,
+  queryParameters,
+  relevanceDocsResponse,
+} from '@/lib/openapi/operations'
 import type { Lecture, Meditation, MeditationsSelect, SubtleSystemNode } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -41,9 +50,38 @@ export type RelatedMeditationsResponse = {
 }
 
 const querySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100),
+  limit: z.coerce.number().int().min(1).max(100).describe('Maximum number of docs to return.'),
   excludedMeditationIds: commaSeparatedIntIds,
 })
+
+const openapi = {
+  tags: ['Lectures'],
+  summary: 'Retrieve related meditations',
+  description:
+    'Use this to suggest a meditation after a lecture. Returns daily meditations ' +
+    'ranked by chakra overlap with the lecture, topped up with the newest daily ' +
+    'meditations to fill `limit`.',
+  operationId: 'lectureRelatedMeditations',
+  parameters: [
+    pathIdParam('id', 'Lecture ID.'),
+    ...queryParameters(querySchema.pick({ limit: true })),
+    idListParam(
+      'excludedMeditationIds',
+      'Comma-separated meditation IDs to exclude, e.g. ones already seen.',
+    ),
+  ],
+  responses: {
+    '200': relevanceDocsResponse(
+      '#/components/schemas/MeditationCardData',
+      ['relevance', 'fallback'],
+      'Related meditations. `source` is `fallback` when newest meditations were added; ' +
+        '`relevanceCount` counts the leading ranked matches.',
+    ),
+    '400': errorResponseDoc('Invalid lecture ID or query.'),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
+    '404': errorResponseDoc('Lecture not found.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/lectures/:id/related-meditations
@@ -86,6 +124,7 @@ const querySchema = z.object({
 export const lectureRelatedMeditations: Endpoint = {
   path: '/:id/related-meditations',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireActiveClient(req)
     if (denied) return denied

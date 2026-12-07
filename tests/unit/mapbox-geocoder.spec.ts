@@ -423,7 +423,33 @@ describe('lookupMapboxPoint', () => {
       status: 'found',
       latitude: 46.812187,
       longitude: -71.20278,
+      isoCode: null,
     })
+  })
+
+  it('reads a country’s or state’s ISO code off its own layer', async () => {
+    const region = (featureType: string) => ({
+      features: [
+        {
+          properties: {
+            mapbox_id: QUEBEC,
+            feature_type: featureType,
+            context: {
+              country: { mapbox_id: QUEBEC, country_code: 'CA' },
+              region: { mapbox_id: QUEBEC, region_code: 'QC', region_code_full: 'CA-QC' },
+            },
+          },
+          geometry: { coordinates: [-71.20278, 46.812187] },
+        },
+      ],
+    })
+    stubFetch(() => ({ body: region('region') }))
+    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ isoCode: 'CA-QC' })
+    stubFetch(() => ({ body: region('country') }))
+    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ isoCode: 'CA' })
+    // A city carries both layers, which are its state's and country's codes, not its own.
+    stubFetch(() => ({ body: region('place') }))
+    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ isoCode: null })
   })
 
   it('refuses a feature whose id is not the one asked for', async () => {

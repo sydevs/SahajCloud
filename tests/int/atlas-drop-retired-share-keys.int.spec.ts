@@ -12,15 +12,16 @@
 import type { MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
-import { sql } from '@payloadcms/db-postgres'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { RETIRED, up } from '@/migrations/20261127_210000_atlas_drop_retired_share_keys'
 
+import { retiredGroupValue, seedRetiredGroups } from '../utils/retiredTranslationGroups'
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
 const SLUG = 'sy-atlas-translations'
+const TABLE = 'sy_atlas_translations'
 const FULL = 'This class is full'
 
 describe('atlas translations: the retired Share view keys', () => {
@@ -34,20 +35,10 @@ describe('atlas translations: the retired Share view keys', () => {
 
     // Through the API first, so the row and its version row exist at all.
     await payload.updateGlobal({ slug: SLUG, data: { event: { display: { class_full: FULL } } } })
-    // Then the retired keys, raw, underneath the validator.
-    await withSchema(payload, async (tx) => {
-      for (const [group, keys] of Object.entries(RETIRED)) {
-        const patch = JSON.stringify(Object.fromEntries(keys.map((key) => [key, 'Old copy'])))
-        const col = sql.identifier(group)
-        const versionCol = sql.identifier(`version_${group}`)
-        await tx.execute(sql`
-          UPDATE "sy_atlas_translations_locales"
-            SET ${col} = coalesce(${col}, '{}'::jsonb) || ${patch}::jsonb`)
-        await tx.execute(sql`
-          UPDATE "_sy_atlas_translations_v_locales"
-            SET ${versionCol} = coalesce(${versionCol}, '{}'::jsonb) || ${patch}::jsonb`)
-      }
-    })
+  })
+
+  beforeEach(async () => {
+    await seedRetiredGroups(payload, TABLE, RETIRED)
   })
 
   afterAll(async () => {
@@ -69,6 +60,8 @@ describe('atlas translations: the retired Share view keys', () => {
     expect(stored.event?.display).toEqual({ class_full: FULL })
     expect(stored.share ?? {}).not.toHaveProperty('title')
     expect(stored.share ?? {}).not.toHaveProperty('title_class')
-    expect(stored.common?.errors ?? {}).not.toHaveProperty('share_unavailable_class')
+    await expect(retiredGroupValue(payload, TABLE, 'common_errors')).resolves.not.toHaveProperty(
+      'share_unavailable_class',
+    )
   })
 })

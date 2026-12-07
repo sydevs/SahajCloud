@@ -63,7 +63,9 @@ export const WeMeditateWebTranslations: GlobalConfig = {
   hooks: {
     afterRead: [clientEnglishFallback(translationsSchema as TranslationsSchema)],
   },
-  label: 'Translations',
+  // ⚠ Distinct across the three projects: payload-oapi names a global's components after its
+  // label, and a shared name fails the whole OpenAPI document (docs/rules/openapi.md).
+  label: 'Web Translations',
   fields: [
     {
       type: 'tabs',

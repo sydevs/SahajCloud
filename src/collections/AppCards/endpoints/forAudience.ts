@@ -1,9 +1,18 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
 import { audiencesQueryParamSchema } from '@/lib/audiences/audiencesQueryParam'
 import { parseQuery, requireActiveClient } from '@/lib/endpoints'
+import {
+  audiencesIdsParam,
+  CLIENT_FORBIDDEN,
+  docsResponse,
+  errorResponseDoc,
+  QUERY_INVALID,
+  queryParameters,
+} from '@/lib/openapi/operations'
 import { weightedSample } from '@/lib/utilities/weightedSample'
 import type { AppCard, AppCardsSelect } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
@@ -84,9 +93,27 @@ const APP_CARD_SELECT: AppCardsSelect<true> = {
 
 const querySchema = z.object({
   audiences: audiencesQueryParamSchema,
-  targetSection: z.enum(['hero', 'highlights', 'lectures']),
-  limit: z.coerce.number().int().min(1).max(20),
+  targetSection: z
+    .enum(['hero', 'highlights', 'lectures'])
+    .describe('Section of the app where the card will be shown.'),
+  limit: z.coerce.number().int().min(1).max(20).describe('Maximum number of docs to return.'),
 })
+
+const openapi = {
+  tags: ['App Cards'],
+  summary: 'Retrieve app cards for audiences',
+  description:
+    'Use this to choose which cards to show a user in one section of the app. Returns ' +
+    'published cards for `targetSection` that match any of their audiences and all of ' +
+    "each card's conditions, picked at random weighted by `weight`.",
+  operationId: 'appCardsForAudience',
+  parameters: [audiencesIdsParam, ...queryParameters(querySchema.omit({ audiences: true }))],
+  responses: {
+    '200': docsResponse('#/components/schemas/AppCard', 'App cards for the audiences.'),
+    '400': errorResponseDoc(QUERY_INVALID),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/app-cards/for-audience
@@ -109,6 +136,7 @@ const querySchema = z.object({
 export const appCardsForAudience: Endpoint = {
   path: '/for-audience',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireActiveClient(req)
     if (denied) return denied
