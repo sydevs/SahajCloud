@@ -124,20 +124,11 @@ const MOUNT_KEY_MESSAGES = {
  */
 const openapi = {
   tags: ['Clients'],
-  summary: 'Report an observed embed mount',
+  summary: 'Report an embed',
   description:
-    'The Sahaj Atlas widget reports what it observed about the page it is ' +
-    'installed on. Records accumulate keyed by **origin + pathname**, so a site ' +
-    'with several embeds produces one record per mount rather than overwriting a ' +
-    'single one. Requires a published client key. `url` must be origin + pathname ' +
-    'only — a query string or fragment is rejected (`400`), not silently stripped, ' +
-    'because the widget already strips them and a payload carrying either means it ' +
-    'is misbehaving. Both the request `Origin`/`Referer` **and** the reported ' +
-    '`url`’s host must be in the client’s domain (`site.domain`, or its www twin). The report is ' +
-    'observation only: it decides whether a mount currently *qualifies* as ' +
-    'canonical, never which mount *is* canonical — a human sets that on the ' +
-    'client. Repeating a recent identical observation is answered `updated: false` ' +
-    'without a write.',
+    'Sent by the Sahaj Atlas widget to record a page it is embedded on, one record ' +
+    'per origin and path. `url` must have no query or fragment, and both it and the ' +
+    "request's origin must be on the client's domain.",
   operationId: 'clientEmbedReport',
   requestBody: {
     required: true,
@@ -156,14 +147,9 @@ const openapi = {
         },
       },
     },
-    '400': errorResponseDoc(
-      'Request body failed validation, or `url` was not an absolute http(s) URL of ' +
-        'origin + pathname only. `errors[0].code` is `invalid_url`, ' +
-        '`unsupported_scheme`, `query_or_fragment`, `credentials`, or `too_long`.',
-    ),
+    '400': errorResponseDoc('Invalid body or `url`. `errors[0].code` gives the reason.'),
     '403': errorResponseDoc(
-      'Caller is not an active API client, its `Origin`/`Referer` is not the ' +
-        'client’s domain, or the reported `url` is on a host that is not.',
+      'Not an active API client, or the request or `url` is not on the client’s domain.',
     ),
   },
 } satisfies CustomEndpointDocumentation

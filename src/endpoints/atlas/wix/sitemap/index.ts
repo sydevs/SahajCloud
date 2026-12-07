@@ -23,30 +23,16 @@ import { wixSitemapEntries } from '../shape'
 
 const openapi = {
   tags: ['Atlas'],
-  summary: 'Every atlas page this client owns, as Wix sitemap entries',
+  summary: 'Retrieve the atlas sitemap for Wix',
   description:
-    'The same ownership resolution `GET /api/atlas/sitemap` answers, as the list a ' +
-    'Velo `*_SiteMap` function returns. Use this **only** from a Wix site.\n\n' +
-    '**An array, not an envelope**, because that is what Wix returns. ' +
-    '`/api/atlas/sitemap`’s `generated` timestamp is deliberately absent — it is the ' +
-    'one field that moves between two otherwise identical answers, and Wix caches ' +
-    'whole responses.\n\n' +
-    '**Every `url` is relative and carries `prefix`** — `/free-classes/ca/ontario` — ' +
-    'which is the opposite of `redirect` on `/api/atlas/wix/route`: a redirect passes ' +
-    'through the router, which composes its own prefix, and a sitemap entry does not. ' +
-    '**Only pages on this client’s own site** (`site.domain`, or its www twin) are ' +
-    'listed; a client with no domain gets `[]`, which is an answer rather than an ' +
-    'error. Finished classes are excluded, and a document whose canonical cannot be ' +
-    'published is omitted rather than sent empty — both as on `/api/atlas/sitemap`. ' +
-    'Sets `Cache-Control: public, max-age=300, s-maxage=300` on ' +
-    '`Vary: Authorization`.',
+    '`GET /api/atlas/sitemap`, as entries for a Wix Velo `*_SiteMap` function. For ' +
+    'Wix sites only. URLs are relative and start with `prefix`; only pages on the ' +
+    "client's own domain are listed.",
   operationId: 'atlasWixSitemap',
   parameters: queryParameters(wixSitemapQuery),
   responses: {
     '200': {
-      description:
-        'Every page this client owns on its own site, ascending by route. Empty when ' +
-        'it owns none, or has no domain.',
+      description: 'Sitemap entries, sorted by route; empty when none.',
       content: {
         'application/json': {
           schema: {
@@ -56,7 +42,7 @@ const openapi = {
         },
       },
     },
-    '400': errorResponseDoc('`prefix` is missing, or not one lowercase path segment.'),
+    '400': errorResponseDoc('Invalid `prefix`.'),
     '403': errorResponseDoc(ROOT_ENDPOINT_FORBIDDEN),
     '500': errorResponseDoc('The sitemap could not be built.'),
   },

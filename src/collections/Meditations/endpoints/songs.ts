@@ -42,38 +42,26 @@ function resolveSelectedFields(rawSelect: unknown): Set<AllowedField> {
 
 const openapi = {
   tags: ['Meditations'],
-  summary: 'Background-music songs for a meditation',
+  summary: 'Retrieve songs for a meditation',
   description:
-    'Returns the songs offered as background music for a meditation: every ' +
-    "song tagged with the meditation's single `songTag` that is flagged " +
-    '`includeForMeditations`, returned in randomized order (the set is ' +
-    'deterministic for a fixed meditation; only ordering varies). Capped at ' +
-    'an internal limit of 100 — there is no client-facing `limit` param. ' +
-    'Each song is trimmed to `id`, `title`, `url`, and `tags` (an array of ' +
-    'song-tag IDs); the `select` query param narrows the response within ' +
-    'that allowlist (`id` is always present). A meditation with no `songTag` ' +
-    'returns an empty paginated response. The body matches the built-in ' +
-    'Payload list shape (`docs` plus pagination metadata).',
+    "Background-music songs for the meditation's song tag, in random order. Returns " +
+    'up to 100.',
   operationId: 'meditationSongs',
   parameters: [
-    pathIdParam('id', 'ID of the meditation whose background-music songs to fetch.'),
+    pathIdParam('id', 'Meditation ID.'),
     {
       ...selectParameter,
       required: false,
       description:
-        'Optional Payload REST bracket-notation select to narrow the ' +
-        'returned fields within the `{ id, title, url, tags }` allowlist, ' +
-        'e.g. `?select[title]=true`. Out-of-allowlist keys are ignored; ' +
-        '`id` is always returned; omitting `select` returns all four fields.',
+        'Fields to return from `id`, `title`, `url` and `tags`, e.g. `select[title]=true`. ' +
+        'Defaults to all four.',
     },
   ],
   responses: {
-    '200': docsResponse(
-      '#/components/schemas/MeditationSong',
-      'Paginated list of background-music songs (randomized order).',
-      { paginated: true },
-    ),
-    '400': errorResponseDoc('Missing or invalid meditation id.'),
+    '200': docsResponse('#/components/schemas/MeditationSong', 'Songs, in random order.', {
+      paginated: true,
+    }),
+    '400': errorResponseDoc('Invalid meditation ID.'),
     '403': errorResponseDoc('Caller is not an active API client.'),
     '404': errorResponseDoc('Meditation not found.'),
   },

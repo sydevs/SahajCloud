@@ -159,25 +159,12 @@ export function calendarFeedAnswer(
 
 const openapi = {
   tags: ['Events'],
-  summary: "Subscribe to one class's calendar feed",
+  summary: 'Subscribe to an event calendar',
   description:
-    'One class as an iCalendar (RFC 5545) document, for a calendar app to ' +
-    '**subscribe** to rather than download. Carries the full recurrence with a ' +
-    '`VTIMEZONE` component, a stable `UID`, and `REFRESH-INTERVAL` / ' +
-    '`X-PUBLISHED-TTL` refresh hints.\n\n' +
-    '**No API key is accepted, and none is needed.** A calendar service fetches ' +
-    'this server-side on a subscriber’s behalf, carrying no credential, no ' +
-    '`Origin` and no `Referer`, so the signed `token` in the path is the whole ' +
-    'access control. Read it off `calendarFeedUrl` on `GET /api/events/{id}`; it ' +
-    'cannot be derived from the class. These fetches are counted in no site’s ' +
-    'usage figures.\n\n' +
-    '**A withdrawn class answers `STATUS:CANCELLED` for 90 days**, with the same ' +
-    '`UID` and a higher `SEQUENCE`, so a subscribed calendar removes it without ' +
-    'the subscriber doing anything. After that window it is a 404, as is a class ' +
-    'whose schedule has fully run out.\n\n' +
-    '⚠ **The refresh hints are hints.** Apple’s interval is a user setting, ' +
-    'Google publishes none, and an Outlook importer may ignore ' +
-    '`X-PUBLISHED-TTL` outright. Expect a change to be picked up within a day.',
+    'One event as an iCalendar feed for calendar apps to subscribe to. Takes no API ' +
+    'key: the signed token in the path is the access control, so use the URL from the ' +
+    "event's `calendarFeedUrl`. A withdrawn event answers `STATUS:CANCELLED` for 90 " +
+    'days, then 404.',
   operationId: 'eventCalendarFeed',
   // ⚠ Clears the spec-wide `API-Key` requirement `specFilter` applies to every
   // operation. Left inherited, the published contract would demand a credential
@@ -188,9 +175,7 @@ const openapi = {
       name: 'file',
       in: 'path',
       required: true,
-      description:
-        "The class's signed feed token followed by `.ics`, as the last segment of " +
-        '`calendarFeedUrl`. Take the whole URL from there: the token cannot be derived.',
+      description: 'The signed feed token plus `.ics`, from `calendarFeedUrl`.',
       schema: { type: 'string', pattern: '\\.ics$' },
     },
   ],
@@ -200,9 +185,7 @@ const openapi = {
       content: { 'text/calendar': { schema: { type: 'string' } } },
     },
     '404': errorResponseDoc(
-      'No such feed. An unknown, tampered or wrong-kind token, a path not ending ' +
-        '`.ics`, a finished class, and one withdrawn more than 90 days ago are ' +
-        'deliberately indistinguishable.',
+      'Unknown token, or the event has finished or was withdrawn over 90 days ago.',
     ),
   },
 } satisfies CustomEndpointDocumentation

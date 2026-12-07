@@ -13,20 +13,18 @@ const paramsSchema = z.object({
 
 const openapi = {
   tags: ['Meditation Frames'],
-  summary: 'List frames for a narrator',
-  description:
-    "Returns frames filtered by the narrator's gender (`imageSet`), sorted " +
-    'to show images before videos. Up to 100 frames are returned.',
+  summary: 'Retrieve frames for a narrator',
+  description: "Frames matching the narrator's gender, images first. Returns up to 100.",
   operationId: 'framesByNarrator',
-  parameters: [pathIdParam('narratorId', 'ID of the narrator whose frames to fetch.')],
+  parameters: [pathIdParam('narratorId', 'Narrator ID.')],
   responses: {
     '200': docsResponse(
       '#/components/schemas/MeditationFrame',
       'Frames for the narrator, images first.',
       { paginated: true },
     ),
-    '400': errorResponseDoc('Missing or invalid narratorId.'),
-    '403': errorResponseDoc('Caller does not have frames read access.'),
+    '400': errorResponseDoc('Invalid narrator ID.'),
+    '403': errorResponseDoc('Caller cannot read frames.'),
     '404': errorResponseDoc('Narrator not found.'),
   },
 } satisfies CustomEndpointDocumentation

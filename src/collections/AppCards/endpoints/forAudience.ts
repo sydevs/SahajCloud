@@ -100,17 +100,10 @@ const querySchema = z.object({
 
 const openapi = {
   tags: ['App Cards'],
-  summary: 'Audience-targeted app cards',
+  summary: 'Retrieve app cards for audiences',
   description:
-    'Returns published app cards targeting the requested `targetSection`, ' +
-    'filtered to those whose `audiences` overlap the supplied list (OR ' +
-    'semantics), and further restricted to cards whose `conditions` are ' +
-    'all present in the supplied list (AND semantics — all condition ' +
-    'audience IDs on the card must appear in `audiences`; cards with no ' +
-    'conditions pass automatically). Results are weighted-random sampled ' +
-    'by `weight`. ' +
-    'Resolve `audiences` first via `GET /api/audiences/for-user`; this ' +
-    'endpoint sets `Cache-Control: public, max-age=600, s-maxage=600`.',
+    'Published app cards for a `targetSection`, matching any of the given audiences ' +
+    "and all of each card's conditions. Picked at random, weighted by `weight`.",
   operationId: 'appCardsForAudience',
   parameters: [
     audiencesIdsParam,
@@ -118,7 +111,7 @@ const openapi = {
     forAudienceLimitParam(20),
   ],
   responses: {
-    '200': docsResponse('#/components/schemas/AppCard', 'Audience-filtered docs.'),
+    '200': docsResponse('#/components/schemas/AppCard', 'App cards for the audiences.'),
     '400': errorResponseDoc('Query param validation failed.'),
     '403': errorResponseDoc('Caller is not an active API client.'),
   },

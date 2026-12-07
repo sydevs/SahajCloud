@@ -40,11 +40,7 @@ export const audiencesIdsParam: Parameter = {
   name: 'audiences',
   in: 'query',
   required: true,
-  description:
-    'Comma-separated audience IDs the caller qualifies for, e.g. `1,2,3`. ' +
-    'Resolve via `GET /api/audiences/for-user`. Server-side the list is ' +
-    'deduplicated and sorted ascending, so `3,1,2` and `2,3,1,2` are ' +
-    'treated identically and share the same edge-cache key.',
+  description: 'Comma-separated audience IDs from `GET /api/audiences/for-user`, e.g. `1,2,3`.',
   schema: { type: 'string', pattern: '^\\d+(,\\d+)*$' },
 }
 
@@ -156,8 +152,7 @@ export const errorResponseDoc = (description: string): Response => ({
 
 /** The 403 every root Atlas endpoint answers: no client guard passed, or the origin gate. */
 export const ROOT_ENDPOINT_FORBIDDEN =
-  'Caller is not an active API client, or its `Origin`/`Referer` is not in the client’s ' +
-  'domain (`site.domain`, or its www twin).'
+  'Not an active API client, or the request is not from the client’s domain.'
 
 /** A Zod schema as the OpenAPI 3.1 schema object (JSON Schema 2020-12) it describes. */
 export function fromZod(schema: z.ZodType): Schema {

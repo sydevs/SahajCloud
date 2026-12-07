@@ -63,19 +63,10 @@ const audienceQueryParameters: NonNullable<CustomEndpointDocumentation['paramete
 
 const openapi = {
   tags: ['Audiences'],
-  summary: 'Resolve eligible audience IDs for a user',
+  summary: 'Resolve audiences for a user',
   description:
-    'Resolves the Audiences a user qualifies for based on progress data ' +
-    '(path step, meditation/lecture counts) and context (country, timezone). ' +
-    'All six query params are required. Returns the combined IDs of matching ' +
-    'progress and context audiences. ' +
-    'Progress audiences are evaluated via a SQL WHERE query. ' +
-    'Context audiences (country gate) are fetched and JS-filtered. ' +
-    'Mobile clients call this once per state change and pass the result ' +
-    'as `audiences` to the `/for-audience` data endpoints, keeping those ' +
-    'endpoints edge-cacheable. ' +
-    'IDs are returned sorted ascending for byte-stable responses. ' +
-    'Sets `Cache-Control: public, max-age=300, s-maxage=300`.',
+    'Returns the IDs of the audiences a user qualifies for, from their progress and ' +
+    'location. Pass them as `audiences` to the `for-audience` endpoints.',
   operationId: 'audiencesForUser',
   parameters: [...audienceQueryParameters],
   responses: {

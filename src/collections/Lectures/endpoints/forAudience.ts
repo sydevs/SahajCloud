@@ -24,23 +24,14 @@ const querySchema = z.object({
 
 const openapi = {
   tags: ['Lectures'],
-  summary: 'Audience-targeted lecture feed',
+  summary: 'Retrieve lectures for audiences',
   description:
-    'Returns a feed of lectures whose attached audiences overlap the ' +
-    'supplied `audiences` ID list (OR semantics). Lectures with ' +
-    '`priority > 0` are always returned first, sorted by priority ' +
-    'descending; ties within a priority level are randomised. The ' +
-    'remaining lectures (priority ≤ 0) are returned in random order. ' +
-    'Each lecture is shaped into a flat, player-ready record matching ' +
-    '`LecturePlayerData`. Records carrying `startTime`/`stopTime` denote ' +
-    'a playback window within the lecture; `fullLectureId` (when set) ' +
-    'points at a related lecture for editorial grouping. ' +
-    'Resolve `audiences` first via `GET /api/audiences/for-user`; this ' +
-    'endpoint sets `Cache-Control: public, max-age=600, s-maxage=600`.',
+    'Lectures for any of the given audiences, as player-ready records. Higher ' +
+    '`priority` comes first; the rest are in random order.',
   operationId: 'lecturesForAudience',
   parameters: [audiencesIdsParam, forAudienceLimitParam(100)],
   responses: {
-    '200': docsResponse('#/components/schemas/LecturePlayerData', 'Audience-filtered docs.'),
+    '200': docsResponse('#/components/schemas/LecturePlayerData', 'Lectures for the audiences.'),
     '400': errorResponseDoc('Query param validation failed.'),
     '403': errorResponseDoc('Caller is not an active API client.'),
   },

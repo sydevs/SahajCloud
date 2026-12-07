@@ -20,20 +20,13 @@ export const wixRouteQuery = z.object({
     .string()
     .min(1)
     .max(MAX_ATLAS_ROUTE_LENGTH)
-    .describe(
-      'The atlas route, as the router reads it off `request.path` — `/ca/ontario`. A ' +
-        '`sahaj-atlas-probe-*` path is answered as the atlas root with `robots: noindex`, ' +
-        'which the CMS’s routing probe depends on.',
-    ),
+    .describe('The atlas route from `request.path`, e.g. `/ca/ontario`.'),
   lang: z
     .string()
     .max(20)
     .optional()
     .describe(
-      'The page’s language subtag (`fr`), from `request.baseUrl` on a Multilingual site. ' +
-        'Empty means the service’s own language. Any other language gets `robots: noindex` ' +
-        'on sub-routes, since nothing in the atlas is translated; one with no SEO locale is ' +
-        'answered in English rather than refused.',
+      'Language subtag from `request.baseUrl`, e.g. `fr`. Empty for the site’s own language.',
     ),
 })
 
@@ -47,10 +40,7 @@ export const wixSitemapQuery = z.object({
     .regex(WIX_PREFIX_PATTERN, {
       message: 'A router prefix is one lowercase path segment, e.g. free-classes.',
     })
-    .describe(
-      'The router’s dynamic-page prefix, one lowercase path segment — `free-classes`. ' +
-        'Spliced into every entry’s `url`.',
-    ),
+    .describe('The router’s page prefix, e.g. `free-classes`.'),
 })
 
 /**

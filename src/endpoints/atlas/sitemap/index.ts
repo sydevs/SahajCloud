@@ -11,39 +11,15 @@ import { resolveAtlasSitemap } from './resolve'
 
 const openapi = {
   tags: ['Atlas'],
-  summary: 'Every atlas URL this client owns, for a sitemap',
+  summary: 'Retrieve the atlas sitemap',
   description:
-    'Every atlas route **your client owns**, as the canonical URL you would publish ' +
-    'for it. Each `loc` is the document’s own `webUrl` — the identical value ' +
-    '`GET /api/atlas/seo` returns as `canonical` for the `route` beside it, so a ' +
-    'sitemap and a page’s `<link rel="canonical">` cannot disagree. **Do not rebuild ' +
-    'this from `/api/regions` + `/api/events/geojson`**: a second implementation of ' +
-    'the URL rule is free to disagree about mount joining, trailing slashes and ' +
-    'query-vs-path routing, and a sitemap that disagrees is a set of 404s submitted ' +
-    'to a crawler on purpose.\n\n' +
-    '**What is in it.** Ownership is per-subtree, the **nearest** declaring client ' +
-    'winning — a country-level client’s answer excludes a city another client owns. ' +
-    'A region with no classes beneath it is still published. **Finished classes are ' +
-    'excluded**, as they are from `GET /api/events/geojson`. A document whose ' +
-    'canonical cannot be published — nothing in its ancestry owns it, or a blank slug ' +
-    'in the chain — is **omitted**, never sent as `null`. Owning nothing is ' +
-    '`{ "urls": [] }` and a `200`, not a 404.\n\n' +
-    '**One client may additionally be the canonical *fallback***, receiving every ' +
-    'route no other client owns, so pages nobody declares are in somebody’s sitemap ' +
-    'rather than nobody’s. No other client’s answer changes. There is **no ' +
-    'pagination**: size your fetch against the corpus rather than your subtree, since ' +
-    'the fallback client’s answer approaches the whole atlas — low thousands of ' +
-    'entries and a few hundred KB, where a subtree owner’s is tens.\n\n' +
-    '`lastmod` is the document’s `updatedAt`. Entries are sorted by `route`, and ' +
-    '`generated` is the only field that moves between two otherwise identical ' +
-    'answers, so diff `urls` rather than the whole body. Unlike `/api/atlas/seo` this ' +
-    'answer is **per-client**: cached on `Vary: Authorization`, and it sets ' +
-    '`Cache-Control: public, max-age=300, s-maxage=300`.',
+    'Canonical URLs of every atlas page this client owns, the same as `canonical` ' +
+    'from `GET /api/atlas/seo`. Not paginated. Finished events are excluded.',
   operationId: 'atlasSitemap',
   parameters: [],
   responses: {
     '200': {
-      description: 'Every canonical URL this client owns. Empty `urls` when it owns no subtree.',
+      description: 'Canonical URLs this client owns; empty when none.',
       content: {
         'application/json': {
           schema: { $ref: '#/components/schemas/AtlasSitemapResponse' },

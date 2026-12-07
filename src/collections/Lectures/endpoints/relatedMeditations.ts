@@ -49,22 +49,13 @@ const querySchema = z.object({
 
 const openapi = {
   tags: ['Lectures'],
-  summary: 'Meditations related to a lecture',
+  summary: 'Retrieve related meditations',
   description:
-    'Returns daily meditations contextually relevant to a lecture, ranked by ' +
-    "the topical overlap between the lecture's tagged `subtleSystemNodes` and " +
-    "each candidate meditation's cached on-screen node weights " +
-    '(`subtleSystemNodeWeights`). The mirror of ' +
-    '`GET /api/meditations/{id}/related-lectures`. Zero-overlap meditations are ' +
-    'dropped; if fewer than `limit` relevance matches survive shaping, the ' +
-    'remaining slots are topped up with daily meditations by recency ' +
-    '(`createdAt` DESC). Each result is a flat `MeditationCardData` card — the ' +
-    'response shape is fixed, so there are no `select`/`populate` params (unlike ' +
-    'passthrough endpoints such as `/api/events/geojson`). Sets ' +
-    '`Cache-Control: public, max-age=600, s-maxage=600`.',
+    'Daily meditations ranked by chakra overlap with the lecture, topped up with the ' +
+    'newest daily meditations to fill `limit`.',
   operationId: 'lectureRelatedMeditations',
   parameters: [
-    pathIdParam('id', 'ID of the lecture whose context drives the ranking.'),
+    pathIdParam('id', 'Lecture ID.'),
     {
       name: 'limit',
       in: 'query',
@@ -76,9 +67,7 @@ const openapi = {
       name: 'excludedMeditationIds',
       in: 'query',
       required: false,
-      description:
-        'Comma-separated meditation IDs to exclude (e.g. meditations the user ' +
-        'has already seen), e.g. `3,4,5`.',
+      description: 'Comma-separated meditation IDs to exclude, e.g. ones already seen.',
       schema: { type: 'string', pattern: '^\\d+(,\\d+)*$' },
     },
   ],
@@ -86,14 +75,10 @@ const openapi = {
     '200': relevanceDocsResponse(
       '#/components/schemas/MeditationCardData',
       ['relevance', 'fallback'],
-      'Related meditations. `source` is `relevance` when every card is a ' +
-        'genuine topical-overlap match, or `fallback` when recency top-ups were ' +
-        'mixed in (or relevance matched nothing). `relevanceCount` is the number ' +
-        'of leading `docs` that are genuine relevance matches (equals ' +
-        '`docs.length` when `source` is `relevance`; `0` when relevance matched ' +
-        'nothing).',
+      'Related meditations. `source` is `fallback` when newest meditations were added; ' +
+        '`relevanceCount` counts the leading ranked matches.',
     ),
-    '400': errorResponseDoc('Missing lecture id, or query param validation failed.'),
+    '400': errorResponseDoc('Invalid lecture ID or query.'),
     '403': errorResponseDoc('Caller is not an active API client.'),
     '404': errorResponseDoc('Lecture not found.'),
   },
