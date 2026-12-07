@@ -1,7 +1,30 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
+import { z } from 'zod'
+
 import type { RegionShape } from '@/payload-types'
+
+const position = z
+  .array(z.number())
+  .describe('`[longitude, latitude]`, with an optional third altitude value.')
+
+const polygon = z
+  .array(z.array(position))
+  .describe('An outer ring, then any holes. Each ring repeats its first position as its last.')
+
+/**
+ * A region's outline: a bare GeoJSON Polygon or MultiPolygon, WGS84 `[lon, lat]`. The virtual
+ * `shape` field reads it from the files below, so the schema types the field rather than
+ * vouching for anyone's input.
+ *
+ * ⚠ No `minItems` anywhere: json-schema-to-typescript turns one into a tuple type, so a ring
+ * of four would generate a four-position tuple that no built geometry can be assigned to.
+ */
+export const regionShapeSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('Polygon'), coordinates: polygon }),
+  z.object({ type: z.literal('MultiPolygon'), coordinates: z.array(polygon) }),
+])
 
 /**
  * The outlines of one country and its states, as `scripts/build-region-shapes.ts` writes them

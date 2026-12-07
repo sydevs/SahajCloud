@@ -3,8 +3,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { regionShapeSchema } from '@/collections/Regions/regionShape'
-import { SHAPES_DIR, shapeOf } from '@/collections/Regions/shapeOf'
+import { regionShapeSchema, SHAPES_DIR, shapeOf } from '@/collections/Regions/shapeOf'
 
 describe('shapeOf', () => {
   it("reads a country's or state's outline by its code", async () => {

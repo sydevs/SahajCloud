@@ -20,8 +20,7 @@ import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
 import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
-import { regionShapeSchema } from './regionShape'
-import { shapeOf } from './shapeOf'
+import { regionShapeSchema, shapeOf } from './shapeOf'
 import { buildRegionWebPath } from './webPath'
 
 /**
