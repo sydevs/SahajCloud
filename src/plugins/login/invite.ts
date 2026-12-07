@@ -285,32 +285,36 @@ function previewPageUrl(webPath: null | string | undefined): null | string {
 }
 
 /**
- * What each role lets someone do, in one plain sentence, given the language it
- * is held in. A role with no sentence here falls back to its label.
+ * What each role lets someone do, in one plain sentence given the language it is
+ * held in, and where "Open SahajCloud" lands for it. A role missing from here
+ * falls back to its label and to the home page.
  */
-const ROLE_SENTENCES: Record<string, (language: string) => string> = {
-  'web-translator': (language) => `translate the We Meditate website into ${language}`,
-  'meditations-editor': (language) => `add and edit ${language} meditations in the We Meditate app`,
-  'path-editor': (language) => `edit the lessons of the Path in the We Meditate app (${language})`,
+const ROLES: Record<string, { landing: CollectionSlug; sentence: (language: string) => string }> = {
+  'web-translator': {
+    landing: 'pages',
+    sentence: (language) => `translate the We Meditate website into ${language}`,
+  },
+  'meditations-editor': {
+    landing: 'meditations',
+    sentence: (language) => `add and edit ${language} meditations in the We Meditate app`,
+  },
+  'path-editor': {
+    landing: 'lessons',
+    sentence: (language) => `edit the lessons of the Path in the We Meditate app (${language})`,
+  },
 }
 
 function roleSentences(grants: LocaleGrant[]): string[] {
   return grants.flatMap(({ locale, roles, slugs }) =>
     slugs.map(
-      (slug, index) => ROLE_SENTENCES[slug]?.(locale) ?? `work as ${roles[index]} (${locale})`,
+      (slug, index) => ROLES[slug]?.sentence(locale) ?? `work as ${roles[index]} (${locale})`,
     ),
   )
 }
 
 /** Where "Open SahajCloud" lands: the first role's own list, else the home page. */
-const ROLE_LANDINGS: Record<string, CollectionSlug> = {
-  'web-translator': 'pages',
-  'meditations-editor': 'meditations',
-  'path-editor': 'lessons',
-}
-
 function landingFor(grants: LocaleGrant[]): string {
-  const collection = grants.flatMap(({ slugs }) => slugs).map((slug) => ROLE_LANDINGS[slug])[0]
+  const collection = grants.flatMap(({ slugs }) => slugs).map((slug) => ROLES[slug]?.landing)[0]
   // `/admin/`, not `/admin`: a signed `to` must sit under `/admin/` (`isAdminPath`).
   return collection ? adminPath(`/collections/${collection}`) : '/admin/'
 }
