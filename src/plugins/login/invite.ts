@@ -135,15 +135,7 @@ export async function composeResponsibilityEmails({
       from: emailFrom(project, assignerName),
       ...(replyTo ? { replyTo } : {}),
       subject: stripNewlines(subject),
-      tags: responsibilityTags({
-        assigner: assigner?.id,
-        documents: summary.responsibilities.map(({ collection, items }) => ({
-          collection,
-          ids: items.map((item) => item.id),
-        })),
-        manager: doc.id,
-        project,
-      }),
+      tags: responsibilityTags({ assigner: assigner?.id, manager: doc.id, project }),
       ...(await renderEmail(createElement(ResponsibilityEmail, props))),
     })
   }

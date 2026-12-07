@@ -19,7 +19,7 @@ import type { Manager, ProjectSlug } from '@/payload-types'
 import { emailFrom, pageLinkUrl } from '@/plugins/login'
 
 import { renderEmail } from './render'
-import { readResponsibilityTags, type ResponsibilityTags, type TaggedCollection } from './tags'
+import { readResponsibilityTags, type ResponsibilityTags } from './tags'
 
 /**
  * A permanent bounce from Resend: flag the address, and when the email was a
@@ -93,22 +93,25 @@ type Recipient = Pick<Manager, 'email' | 'id' | 'name'>
 interface Notice {
   recipient: null | Recipient
   reason: BounceNoticeEmailProps['reason']
-  items: TaggedDocument[]
+  items: HeldDocument[]
 }
 
-interface TaggedDocument {
-  collection: TaggedCollection
+type HeldCollection = 'clients' | 'events' | 'pages' | 'regions'
+
+interface HeldDocument {
+  collection: HeldCollection
   id: number
   title: string
   /** Where its nearest region manager is found; a page has none, and goes to its assigner. */
   region: null | number
 }
 
-const KINDS: Record<TaggedCollection, BouncedItem['kind']> = {
-  clients: 'website',
-  events: 'class',
-  pages: 'page',
-  regions: 'region',
+/** What a notice calls each kind of document, and the field naming its managers. */
+const HELD: Record<HeldCollection, { field: 'manager' | 'managers'; kind: BouncedItem['kind'] }> = {
+  clients: { field: 'managers', kind: 'website' },
+  events: { field: 'manager', kind: 'class' },
+  pages: { field: 'managers', kind: 'page' },
+  regions: { field: 'managers', kind: 'region' },
 }
 
 async function sendBounceNotices({
@@ -120,7 +123,7 @@ async function sendBounceNotices({
   payload: Payload
   tags: ResponsibilityTags
 }) {
-  const documents = await readDocuments(payload, tags.documents)
+  const documents = await readHeld(payload, manager.id)
   const assigner = await readAssigner(payload, tags.assigner, manager.id)
   const regions = new Set(documents.flatMap(({ region }) => region ?? []))
   const nearest = new Map(
@@ -169,7 +172,7 @@ async function sendBounceNotices({
       },
       items: await Promise.all(
         items.map(async ({ collection, id, title }) => ({
-          kind: KINDS[collection],
+          kind: HELD[collection].kind,
           title,
           url: recipient
             ? await pageLinkUrl(
@@ -214,20 +217,19 @@ async function readAssigner(
   return assigner && assigner.type !== MANAGER_INACTIVE ? assigner : null
 }
 
-/** Each tagged document still there, trashed or not. */
-async function readDocuments(
-  payload: Payload,
-  documents: ResponsibilityTags['documents'],
-): Promise<TaggedDocument[]> {
+/**
+ * Everything the bounced manager looks after now. The address is bad for all of
+ * it, not only for what the bounced email named (owner decision, 2026-12-07).
+ */
+async function readHeld(payload: Payload, managerId: number): Promise<HeldDocument[]> {
   const read = await Promise.all(
-    (Object.entries(documents) as [TaggedCollection, number[]][]).map(async ([collection, ids]) => {
+    (Object.keys(HELD) as HeldCollection[]).map(async (collection) => {
       const { docs } = await payload.find({
         collection,
-        where: { id: { in: ids } },
+        where: { [HELD[collection].field]: { in: [managerId] } },
         depth: 0,
         overrideAccess: true,
         pagination: false,
-        trash: true,
       })
       const titleField = payload.collections[collection].config.admin.useAsTitle ?? 'id'
       return (docs as unknown as { id: number; [field: string]: unknown }[]).map((doc) => {

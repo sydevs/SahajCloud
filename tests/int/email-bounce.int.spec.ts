@@ -28,12 +28,8 @@ describe('recordEmailBounce', () => {
   let assigner: Manager
   let regionManager: Manager
 
-  /** The bounce Resend reports for a responsibility email naming `documents`. */
-  const bounceOf = (
-    manager: Manager,
-    documents: { collection: string; ids: number[] }[],
-    at = new Date(),
-  ): Bounce => ({
+  /** The bounce Resend reports for a responsibility email to `manager`. */
+  const bounceOf = (manager: Manager, at = new Date()): Bounce => ({
     type: 'email.bounced',
     created_at: at.toISOString(),
     data: {
@@ -47,7 +43,6 @@ describe('recordEmailBounce', () => {
       tags: Object.fromEntries(
         responsibilityTags({
           assigner: assigner.id,
-          documents,
           manager: manager.id,
           project: 'sahaj-atlas',
         }).map((tag) => [tag.name, tag.value]),
@@ -88,7 +83,7 @@ describe('recordEmailBounce', () => {
     const event = await testData.createEvent(payload, { manager: bounced.id, region: region.id })
 
     await recordEmailBounce({
-      bounce: bounceOf(bounced, [{ collection: 'events', ids: [event.id] }]),
+      bounce: bounceOf(bounced),
       payload,
     })
 
@@ -111,10 +106,7 @@ describe('recordEmailBounce', () => {
     })
 
     await recordEmailBounce({
-      bounce: bounceOf(bounced, [
-        { collection: 'pages', ids: [page.id] },
-        { collection: 'events', ids: [event.id] },
-      ]),
+      bounce: bounceOf(bounced),
       payload,
     })
 
@@ -129,8 +121,8 @@ describe('recordEmailBounce', () => {
 
   it('announces a bounce once, however often Resend delivers it', async () => {
     const bounced = await testData.createManager(payload, { name: 'Bo Bounced' })
-    const page = await testData.createPage(payload, { managers: [bounced.id] })
-    const bounce = bounceOf(bounced, [{ collection: 'pages', ids: [page.id] }])
+    await testData.createPage(payload, { managers: [bounced.id] })
+    const bounce = bounceOf(bounced)
 
     await recordEmailBounce({ bounce, payload })
     await recordEmailBounce({ bounce, payload })
@@ -140,13 +132,12 @@ describe('recordEmailBounce', () => {
 
   it('announces a second email bouncing from an address flagged minutes before', async () => {
     const bounced = await testData.createManager(payload, { name: 'Bri Bounced' })
-    const page = await testData.createPage(payload, { managers: [bounced.id] })
+    await testData.createPage(payload, { managers: [bounced.id] })
     const first = new Date()
-    const documents = [{ collection: 'pages', ids: [page.id] }]
 
-    await recordEmailBounce({ bounce: bounceOf(bounced, documents, first), payload })
+    await recordEmailBounce({ bounce: bounceOf(bounced, first), payload })
     await recordEmailBounce({
-      bounce: bounceOf(bounced, documents, new Date(first.getTime() + 60_000)),
+      bounce: bounceOf(bounced, new Date(first.getTime() + 60_000)),
       payload,
     })
 
@@ -156,7 +147,7 @@ describe('recordEmailBounce', () => {
   it('flags an address another email bounced from, and tells nobody', async () => {
     const bounced = await testData.createManager(payload, { name: 'Bill Bounced' })
 
-    const bounce = bounceOf(bounced, [])
+    const bounce = bounceOf(bounced)
     await recordEmailBounce({
       bounce: {
         ...bounce,

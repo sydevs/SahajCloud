@@ -492,7 +492,7 @@ describe('composeResponsibilityEmails', () => {
     expect(bySelf?.replyTo).toBeUndefined()
   })
 
-  it('tags each email with its reader, its assigner and what it named, for a bounce', async () => {
+  it('tags each email with its reader and its assigner, for a bounce', async () => {
     const [mail] = await compose(
       {},
       { regions: [BERLIN], events: [TUESDAY] },
@@ -503,7 +503,6 @@ describe('composeResponsibilityEmails', () => {
 
     expect(readResponsibilityTags(tags)).toEqual({
       assigner: 3,
-      documents: { events: [TUESDAY.id], regions: [BERLIN.id] },
       manager: 7,
       project: 'sahaj-atlas',
     })
