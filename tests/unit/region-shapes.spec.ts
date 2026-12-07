@@ -7,20 +7,20 @@ import { regionShapeSchema } from '@/collections/Regions/regionShape'
 import { SHAPES_DIR, shapeOf } from '@/collections/Regions/shapeOf'
 
 describe('shapeOf', () => {
-  it("reads a country's outline by its slug and a state's by its code", async () => {
-    expect((await shapeOf({ level: 'country', slug: 'in' }))?.type).toBe('MultiPolygon')
+  it("reads a country's or state's outline by its code", async () => {
+    expect((await shapeOf({ level: 'country', isoCode: 'IN' }))?.type).toBe('MultiPolygon')
     expect((await shapeOf({ level: 'region', isoCode: 'IN-MH' }))?.type).toMatch(/Polygon$/)
   })
 
-  it('gives none to a state with no code, a city, or a code Natural Earth lacks', async () => {
-    expect(await shapeOf({ level: 'region', isoCode: null, slug: 'england' })).toBeNull()
-    expect(await shapeOf({ level: 'city', slug: 'in' })).toBeNull()
+  it('gives none to a place with no code, a city, or a code Natural Earth lacks', async () => {
+    expect(await shapeOf({ level: 'region', isoCode: null })).toBeNull()
+    expect(await shapeOf({ level: 'city', isoCode: 'IN' })).toBeNull()
     expect(await shapeOf({ level: 'region', isoCode: 'XV-NM' })).toBeNull()
-    expect(await shapeOf({ level: 'country', slug: 'fixture-vasanta' })).toBeNull()
+    expect(await shapeOf({ level: 'country', isoCode: 'XV' })).toBeNull()
   })
 
-  it('reads no path a slug spells', async () => {
-    expect(await shapeOf({ level: 'country', slug: '../shapes/in' })).toBeNull()
+  it('reads no path a code spells', async () => {
+    expect(await shapeOf({ level: 'country', isoCode: '../shapes/in' })).toBeNull()
   })
 })
 

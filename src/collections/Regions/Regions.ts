@@ -354,7 +354,7 @@ export const Regions: CollectionConfig = {
               // Computed from Natural Earth files kept in the repo (`./shapeOf.ts`), so nobody
               // edits it and no row stores it.
               virtual: true,
-              custom: virtualFieldInputs('level', 'slug', 'isoCode'),
+              custom: virtualFieldInputs('level', 'isoCode'),
               hooks: { afterRead: [({ siblingData }) => shapeOf(siblingData)] },
               admin: { disabled: true },
             }),

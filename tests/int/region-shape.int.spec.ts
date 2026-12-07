@@ -9,7 +9,7 @@ import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
  * `shape` is computed on read from the files in `src/collections/Regions/shapes/`, off the
- * region's level, slug and code. The atlas selects it alone, so the inputs have to come back
+ * region's level and code. The atlas selects it alone, so the inputs have to come back
  * into the select by themselves (`virtualFieldInputs`).
  */
 describe('Regions shape', () => {
@@ -32,6 +32,16 @@ describe('Regions shape', () => {
     const read = await payload.findByID({
       collection: 'regions',
       id: state.id,
+      select: { shape: true },
+    })
+    expect(read.shape?.type).toMatch(/Polygon$/)
+  })
+
+  it("reads a country's by its code too", async () => {
+    const country = await testData.createRegion(payload, { level: 'country', isoCode: 'IS' })
+    const read = await payload.findByID({
+      collection: 'regions',
+      id: country.id,
       select: { shape: true },
     })
     expect(read.shape?.type).toMatch(/Polygon$/)

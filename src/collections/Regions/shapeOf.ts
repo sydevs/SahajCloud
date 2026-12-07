@@ -20,7 +20,7 @@ export interface CountryShapes {
 const loaded = new Map<string, Promise<CountryShapes | null>>()
 
 function countryShapes(code: string): Promise<CountryShapes | null> {
-  // The slug and the code reach a file path, so only two letters may.
+  // The code reaches a file path, so only two letters may.
   if (!/^[a-z]{2}$/.test(code)) return Promise.resolve(null)
   let shapes = loaded.get(code)
   if (!shapes) {
@@ -41,18 +41,14 @@ function countryShapes(code: string): Promise<CountryShapes | null> {
 export interface ShapeInputs {
   isoCode?: string | null
   level?: string | null
-  slug?: string | null
 }
 
 /**
- * A country's outline by its slug, which is its ISO alpha-2 code (#1341), or a state's by its
- * `isoCode`. Anything else, and a state with no code (the UK's nations), has none.
+ * A country's or state's outline, by its `isoCode`. Anything else, and a place with no code (the
+ * UK's groupings of counties), has none.
  */
-export async function shapeOf({ level, slug, isoCode }: ShapeInputs): Promise<RegionShape | null> {
-  if (level === 'country' && slug) return (await countryShapes(slug))?.country ?? null
-  if (level === 'region' && isoCode) {
-    const shapes = await countryShapes(isoCode.slice(0, 2).toLowerCase())
-    return shapes?.states[isoCode] ?? null
-  }
-  return null
+export async function shapeOf({ level, isoCode }: ShapeInputs): Promise<RegionShape | null> {
+  if (!isoCode || (level !== 'country' && level !== 'region')) return null
+  const shapes = await countryShapes(isoCode.slice(0, 2).toLowerCase())
+  return (level === 'country' ? shapes?.country : shapes?.states[isoCode]) ?? null
 }
