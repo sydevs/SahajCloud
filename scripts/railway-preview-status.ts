@@ -19,6 +19,7 @@
 
 import type { FixtureRefusal } from '../src/fixture/gate'
 
+import { stripNewlines } from '../src/lib/utilities/emailSafeText'
 import { isRecord } from '../src/lib/utilities/isRecord'
 
 export interface CommitStatus {
@@ -312,12 +313,6 @@ export async function pollHealth(deps: HealthDeps): Promise<HealthOutcome> {
 export type FixtureOutcome =
   'behind' | 'failed' | 'fieldless' | 'loaded' | 'loading' | 'off' | 'silent'
 
-/** The rows a terminal answer named. Empty for every other ending. */
-export interface FixtureResult {
-  outcome: FixtureOutcome
-  refused: FixtureRefusal[]
-}
-
 const FIXTURE_ERRORS: Record<Exclude<FixtureOutcome, 'loaded'>, string> = {
   behind:
     '::error title=The preview never reported its fixture as this commit::`/api/health` answered ' +
@@ -325,9 +320,9 @@ const FIXTURE_ERRORS: Record<Exclude<FixtureOutcome, 'loaded'>, string> = {
     "describes the previous deploy's rows. Check the PR environment's deploy list in Railway.",
   failed:
     '::error title=The preview fixture failed to load::`/api/health` reports `fixture: failed`. ' +
-    'Fix the entry under `src/fixture/` and push. Where this names no row, the build predates ' +
-    'the `fixtureRefused` field and the deploy log carries them as `[fixture] <collection> <id> ' +
-    'failed to load`.',
+    'Fix the entry under `src/fixture/` and push. Where no row is named, read the deploy log: ' +
+    'it carries each as `[fixture] <collection> <id> failed to load`, and a load that stopped ' +
+    'before reporting as `[fixture] the load stopped`.',
   fieldless:
     '::error title=The preview reports no fixture::`/api/health` has no `fixture` field, so the ' +
     'build predates the boot-time fixture. Merge the base branch into this one and push.',
@@ -345,32 +340,31 @@ const FIXTURE_ERRORS: Record<Exclude<FixtureOutcome, 'loaded'>, string> = {
 }
 
 /**
- * The `::error` annotation for an ending that is not `loaded`, naming every row
- * the answer carried (#1368). An annotation ends at its first newline, so each
- * message is flattened onto this one.
+ * The annotation for an ending that is not `loaded`, naming the rows the answer
+ * carried (#1368). An annotation ends at its first newline, so every message
+ * is flattened onto this one line.
  */
 export function fixtureError(
   outcome: Exclude<FixtureOutcome, 'loaded'>,
   refused: FixtureRefusal[],
 ): string {
   if (refused.length === 0) return FIXTURE_ERRORS[outcome]
-  // shortcut: 200 characters a message, because a refused insert carries its
-  // whole statement and parameters — 20 of them measured a 17 KB answer. Raise
-  // it when a cut hides a cause; `/api/health` carries each message whole.
+  // shortcut: 200 characters a message, raise it when a cut hides a cause
   const rows = refused
-    .map(({ slug, id, message }) => `${slug} ${id} — ${message.replace(/\s+/g, ' ').slice(0, 200)}`)
+    .map(({ slug, id, message }) => `${slug} ${id} — ${stripNewlines(message).slice(0, 200)}`)
     .join('; ')
   return `${FIXTURE_ERRORS[outcome]} Payload refused: ${rows}`
 }
 
-/** What `/api/health` published about the rows its load refused. */
 const refusalsIn = (body: unknown): FixtureRefusal[] =>
   isRecord(body) && Array.isArray(body.fixtureRefused)
-    ? body.fixtureRefused.filter(isRecord).map((row) => ({
-        slug: String(row.slug),
-        id: Number(row.id),
-        message: String(row.message),
-      }))
+    ? body.fixtureRefused.filter(
+        (row): row is FixtureRefusal =>
+          isRecord(row) &&
+          typeof row.slug === 'string' &&
+          typeof row.id === 'number' &&
+          typeof row.message === 'string',
+      )
     : []
 
 export type FixtureDeps = HealthDeps
@@ -385,7 +379,9 @@ export type FixtureDeps = HealthDeps
  * about the *previous* fixture, so the lane would go green on rows the PR's
  * links do not open.
  */
-export async function pollFixture(deps: FixtureDeps): Promise<FixtureResult> {
+export async function pollFixture(
+  deps: FixtureDeps,
+): Promise<{ outcome: FixtureOutcome; refused: FixtureRefusal[] }> {
   const { fetchHealth, expectedSha, timeoutMs, pollIntervalMs, sleep, now, log } = deps
   const deadline = now() + timeoutMs
   let attempt = 0
