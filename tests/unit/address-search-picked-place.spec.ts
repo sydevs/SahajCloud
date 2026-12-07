@@ -116,24 +116,27 @@ describe('readPickedPlace', () => {
     })
   })
 
-  describe("a picked state's own ISO 3166-2 code", () => {
+  describe("a picked country's or state's own ISO code", () => {
     const picked = (featureType: string) =>
       readPickedPlace({
         properties: {
           feature_type: featureType,
-          context: { region: { region_code: 'MH', region_code_full: 'IN-MH' } },
+          context: {
+            country: { country_code: 'IN' },
+            region: { region_code: 'MH', region_code_full: 'IN-MH' },
+          },
         },
-      }).regionIsoCode
+      }).isoCode
 
-    it('keeps the country prefix the address sibling drops', () => {
+    it("is a country's alpha-2 code, and a state's with the prefix the address sibling drops", () => {
+      expect(picked('country')).toBe('IN')
       expect(picked('region')).toBe('IN-MH')
     })
 
-    // A city carries its state's context, and a city holds no ISO 3166-2 code
-    // of its own — writing one would put it under the column's unique index.
-    it('is left unset for anything other than a state', () => {
+    // A city carries its state's and country's context, and holds no code of its own —
+    // writing one would put it under the column's unique index.
+    it('is left unset for anything finer than a state', () => {
       expect(picked('place')).toBeUndefined()
-      expect(picked('country')).toBeUndefined()
     })
   })
 })

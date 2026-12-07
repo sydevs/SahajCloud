@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
  * Give every Mapbox-identified region its own point (`latitude` / `longitude`),
- * and every state its `isoCode`: the same lookup the Regions `fillRegionPoint`
+ * and every country and state its `isoCode`: the same lookup the Regions `fillRegionPoint`
  * hook runs on a save. The atlas places an online class at its city's point,
- * and outlines a state by its code.
+ * and outlines a country or state by its code.
  *
  * Walks every region whose `mapboxId` is a real id (not `manual…`) and whose
- * coordinates are empty, or that is a state with no code, asks Mapbox for each
+ * coordinates are empty, or that is a country or state with no code, asks Mapbox for each
  * id in turn, and prints what it would write. Manual regions are never touched,
- * and a state Mapbox gives no code keeps none.
+ * and a place Mapbox gives no code keeps none.
  *
  * **A dry run unless `--apply` is passed.** `--apply` stores the points through
  * the Local API, so each write runs the collection's hooks and the nested-docs
@@ -55,7 +55,8 @@ async function main(): Promise<void> {
   })
   const needsPoint = (region: (typeof docs)[number]) =>
     region.latitude == null || region.longitude == null
-  const needsCode = (region: (typeof docs)[number]) => region.level === 'region' && !region.isoCode
+  const needsCode = (region: (typeof docs)[number]) =>
+    (region.level === 'country' || region.level === 'region') && !region.isoCode
   const todo = docs.filter(
     (region) =>
       typeof region.mapboxId === 'string' &&

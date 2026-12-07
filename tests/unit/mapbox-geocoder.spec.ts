@@ -427,7 +427,7 @@ describe('lookupMapboxPoint', () => {
     })
   })
 
-  it('reads a state’s ISO code off its own region layer', async () => {
+  it('reads a country’s or state’s ISO code off its own layer', async () => {
     const region = (featureType: string) => ({
       features: [
         {
@@ -435,6 +435,7 @@ describe('lookupMapboxPoint', () => {
             mapbox_id: QUEBEC,
             feature_type: featureType,
             context: {
+              country: { mapbox_id: QUEBEC, country_code: 'CA' },
               region: { mapbox_id: QUEBEC, region_code: 'QC', region_code_full: 'CA-QC' },
             },
           },
@@ -444,7 +445,9 @@ describe('lookupMapboxPoint', () => {
     })
     stubFetch(() => ({ body: region('region') }))
     expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ isoCode: 'CA-QC' })
-    // A city inside the state carries the same layer, which is its state's code, not its own.
+    stubFetch(() => ({ body: region('country') }))
+    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ isoCode: 'CA' })
+    // A city carries both layers, which are its state's and country's codes, not its own.
     stubFetch(() => ({ body: region('place') }))
     expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ isoCode: null })
   })

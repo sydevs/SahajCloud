@@ -122,17 +122,22 @@ describe('Regions fillRegionPoint', () => {
     expect(await stored(region.id)).toEqual({ latitude: 1, longitude: 2 })
   })
 
-  describe("a state's ISO code", () => {
+  describe('a country or state ISO code', () => {
     const state = async (mapboxId: string, extra: Record<string, unknown> = {}) => {
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: null }
       const country = await create(`mbx-iso-country-${++seq}`)
       lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'ca-qc' }
       return create(mapboxId, { level: 'region', parent: country.id, ...extra })
     }
 
-    it('comes from the same lookup, and never onto a country', async () => {
+    it('comes from the same lookup, each level taking only its own shape of code', async () => {
       lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'CA-QC' }
-      const country = await create(`mbx-iso-c-${++seq}`)
-      expect(country.isoCode ?? null).toBeNull()
+      const misfiled = await create(`mbx-iso-c-${++seq}`)
+      expect(misfiled.isoCode ?? null).toBeNull()
+
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'ca' }
+      const country = await create(`mbx-iso-ca-${++seq}`)
+      expect(country.isoCode).toBe('CA')
 
       const region = await state(`mbx-iso-s-${++seq}`)
       expect(region.isoCode).toBe('CA-QC')

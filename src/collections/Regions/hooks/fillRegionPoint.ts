@@ -16,8 +16,8 @@ import { isoCodeOrNull } from './requireIsoCodeShape'
  * or finds either coordinate empty. Anything else is a write that needs no
  * point, and costs no request.
  *
- * The same answer gives a state its `isoCode`, the key its outline is read by:
- * on a new place, or where the state has none yet. A code the same write
+ * The same answer gives a country or state its `isoCode`: on a new place, or
+ * where it has none yet. A code the same write
  * changes is the editor's, and stays.
  *
  * ⚠ **This runs after validation**, so `isoCodeOrNull` is what holds a code Mapbox
@@ -59,8 +59,8 @@ export const fillRegionPoint: CollectionBeforeChangeHook<Region> = async ({
     const level = data.level ?? originalDoc?.level
     const current = data.isoCode === undefined ? originalDoc?.isoCode : data.isoCode
     const typed = data.isoCode !== undefined && data.isoCode !== (originalDoc?.isoCode ?? null)
-    const isoCode = isoCodeOrNull(outcome.isoCode)
-    const takesCode = level === 'region' && !!isoCode && !typed && (idChanged || !current)
+    const isoCode = isoCodeOrNull(outcome.isoCode, level)
+    const takesCode = !!isoCode && !typed && (idChanged || !current)
     return {
       ...data,
       latitude: outcome.latitude,
