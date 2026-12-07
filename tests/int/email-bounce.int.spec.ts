@@ -218,6 +218,20 @@ describe('recordEmailBounce', () => {
     expect(await bouncedAt(bounced.id)).toBe(second.toISOString())
   })
 
+  it('does not re-announce one event redelivered after a sign-in', async () => {
+    const bounced = await testData.createManager(payload, { name: 'Bly Bounced' })
+    await testData.createPage(payload, { managers: [bounced.id] })
+    const first = new Date()
+    const bounce = bounceOf(bounced, first)
+    await recordEmailBounce({ bounce, payload })
+    await stamp(bounced.id, { lastLoginAt: new Date(first.getTime() + 60_000).toISOString() })
+    emailAdapter.clearCapturedEmails()
+
+    await recordEmailBounce({ bounce, payload })
+
+    expect(mailTo(CONTACT_EMAIL)).toHaveLength(0)
+  })
+
   it('tells a region manager who has signed in since their own bounce', async () => {
     const above = await testData.createManager(payload, { name: 'Ash Above' })
     const bounced = await testData.createManager(payload, { name: 'Bud Bounced' })

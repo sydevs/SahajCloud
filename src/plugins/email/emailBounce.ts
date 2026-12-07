@@ -64,6 +64,10 @@ export async function recordEmailBounce({
     const manager = docs[0]
     if (!manager) continue
     if (hasBouncedEmail(manager)) continue
+    // Resend may deliver one event twice, and a sign-in between the two would
+    // otherwise let the second past the check above. The stamp IS this event's
+    // own `created_at`, so carrying it already is proof it was announced.
+    if (manager.emailBouncedAt === at) continue
 
     const held = manager.emailBouncedAt ?? null
     const claimed = await payload.db.updateOne({
