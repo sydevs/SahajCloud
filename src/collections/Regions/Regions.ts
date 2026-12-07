@@ -15,6 +15,7 @@ import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/a
 import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
+import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
 import { buildRegionWebPath } from './webPath'
@@ -269,6 +270,7 @@ export const Regions: CollectionConfig = {
                   searchTypes: 'country,region,place,address', // fallback if level unset
                   populateName: true,
                   populateCountrySlug: true,
+                  populateIsoCode: true,
                   allowManual: true,
                   // A country must be geocoded (no hand-entered coordinates).
                   allowManualByValue: { country: false },
@@ -276,6 +278,18 @@ export const Regions: CollectionConfig = {
                 },
                 description:
                   'Search for this place (country, region, city, or venue) to set its geographic identity, or "Enter manually" to provide your own coordinates.',
+              },
+            },
+            {
+              name: 'isoCode',
+              type: 'text',
+              label: 'ISO code',
+              unique: true,
+              hooks: { beforeValidate: [requireIsoCodeShape] },
+              admin: {
+                condition: (data) => data?.level === 'country' || data?.level === 'region',
+                description:
+                  "A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. Leave it empty where no code names the region, such as a grouping of counties.",
               },
             },
             {

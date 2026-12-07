@@ -11,7 +11,12 @@ import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
 const lookup = vi.hoisted(() => ({
-  outcome: { status: 'found', latitude: 46.812187, longitude: -71.20278 } as PointOutcome,
+  outcome: {
+    status: 'found',
+    latitude: 46.812187,
+    longitude: -71.20278,
+    isoCode: null,
+  } as PointOutcome,
   calls: [] as string[],
 }))
 const reported = vi.hoisted(() => ({ calls: [] as Array<{ level?: string }> }))
@@ -75,7 +80,7 @@ describe('Regions fillRegionPoint', () => {
   })
 
   beforeEach(() => {
-    lookup.outcome = { status: 'found', latitude: 46.812187, longitude: -71.20278 }
+    lookup.outcome = { status: 'found', latitude: 46.812187, longitude: -71.20278, isoCode: null }
     lookup.calls = []
     reported.calls = []
   })
@@ -110,17 +115,60 @@ describe('Regions fillRegionPoint', () => {
     await payload.update({ collection: 'regions', id: region.id, data: { name: 'Renamed' } })
     expect(lookup.calls).toEqual([])
 
-    lookup.outcome = { status: 'found', latitude: 1, longitude: 2 }
+    lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: null }
     const next = `${id}-next`
     await payload.update({ collection: 'regions', id: region.id, data: { mapboxId: next } })
     expect(lookup.calls).toEqual([next])
     expect(await stored(region.id)).toEqual({ latitude: 1, longitude: 2 })
   })
 
+  describe('a country or state ISO code', () => {
+    const state = async (mapboxId: string, extra: Record<string, unknown> = {}) => {
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: null }
+      const country = await create(`mbx-iso-country-${++seq}`)
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'ca-qc' }
+      return create(mapboxId, { level: 'region', parent: country.id, ...extra })
+    }
+
+    it('comes from the same lookup, each level taking only its own shape of code', async () => {
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'CA-QC' }
+      const misfiled = await create(`mbx-iso-c-${++seq}`)
+      expect(misfiled.isoCode ?? null).toBeNull()
+
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'ca' }
+      const country = await create(`mbx-iso-ca-${++seq}`)
+      expect(country.isoCode).toBe('CA')
+
+      const region = await state(`mbx-iso-s-${++seq}`)
+      expect(region.isoCode).toBe('CA-QC')
+    })
+
+    it('keeps a code the editor typed, and takes a new place’s code over an old one', async () => {
+      const region = await state(`mbx-iso-typed-${++seq}`, { isoCode: 'CA-ON' })
+      expect(region.isoCode).toBe('CA-ON')
+
+      // The admin form sends every field, so the old code rides along unchanged.
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'CA-BC' }
+      const moved = await payload.update({
+        collection: 'regions',
+        id: region.id,
+        data: { mapboxId: `mbx-iso-moved-${++seq}`, isoCode: 'CA-ON' },
+      })
+      expect(moved.isoCode).toBe('CA-BC')
+    })
+
+    it('drops a code that fails the field’s own check', async () => {
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'QUEBEC' }
+      const country = await create(`mbx-iso-bad-c-${++seq}`)
+      const region = await create(`mbx-iso-bad-${++seq}`, { level: 'region', parent: country.id })
+      expect(region.isoCode ?? null).toBeNull()
+    })
+  })
+
   it('fills a missing point on a later save', async () => {
     lookup.outcome = { status: 'unavailable' }
     const region = await create(`mbx-late-${++seq}`)
-    lookup.outcome = { status: 'found', latitude: 3, longitude: 4 }
+    lookup.outcome = { status: 'found', latitude: 3, longitude: 4, isoCode: null }
     await payload.update({ collection: 'regions', id: region.id, data: { name: 'Again' } })
     expect(await stored(region.id)).toEqual({ latitude: 3, longitude: 4 })
   })
