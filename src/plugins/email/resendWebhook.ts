@@ -11,8 +11,8 @@ import type { EmailBouncedEvent, WebhookEventPayload } from 'resend'
 
 import { Resend } from 'resend'
 
-import type { WebhookLogger, WebhookRefusal } from '@/lib/endpoints/webhookDelivery'
-import { readWebhookDelivery } from '@/lib/endpoints/webhookDelivery'
+import type { WebhookLogger, WebhookRefusal } from '@/lib/webhooks/delivery'
+import { readWebhookDelivery } from '@/lib/webhooks/delivery'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 
 const HANDLER = 'resend-webhook'

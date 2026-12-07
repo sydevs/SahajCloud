@@ -11,8 +11,8 @@ import { timingSafeEqual } from 'node:crypto'
 
 import { z } from 'zod'
 
-import type { WebhookLogger, WebhookRefusal } from '@/lib/endpoints/webhookDelivery'
-import { configGapLevel, readWebhookDelivery } from '@/lib/endpoints/webhookDelivery'
+import type { WebhookLogger, WebhookRefusal } from '@/lib/webhooks/delivery'
+import { configGapLevel, readWebhookDelivery } from '@/lib/webhooks/delivery'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 
 import {

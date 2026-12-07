@@ -2,10 +2,6 @@
  * The preamble every signed webhook route answers before it reads its own
  * event: no secret configured, a delivery that is not the sender's, a body that
  * is not JSON. Each handler then holds only its event logic.
- *
- * ⚠ **Deep-imported, never through `@/lib/endpoints`.** That barrel pulls
- * `payload` in at runtime, and a webhook route's helpers are deliberately
- * Payload-free — the route boots Payload only for an event that needs it.
  */
 import type { Payload } from 'payload'
 

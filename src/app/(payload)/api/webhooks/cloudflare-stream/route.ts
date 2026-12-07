@@ -25,7 +25,7 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 
-import type { WebhookLogger } from '@/lib/endpoints/webhookDelivery'
+import type { WebhookLogger } from '@/lib/webhooks/delivery'
 import { serverEnv } from '@/lib/env'
 import { createWorkerSafeLogger } from '@/lib/logger/workerSafeLogger'
 import { transcribeStreamVideo } from '@/lib/transcripts/sync'
