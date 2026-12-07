@@ -199,7 +199,7 @@ describe('Manager contacts (#908)', () => {
       expect(await tableFor(outsider, 'events', event.id)).toBeNull()
     })
 
-    it('carries the name, a mailto-ready email, whether it bounced and the last sign-in, nothing else', async () => {
+    it('carries the name, a mailto-ready email, the last sign-in and any bounce since, nothing else', async () => {
       const rows = await tableFor(countryManager, 'events', event.id)
       expect(rows).toHaveLength(1)
       expect(Object.keys(rows![0]!).sort()).toEqual([
@@ -210,19 +210,26 @@ describe('Manager contacts (#908)', () => {
         'name',
       ])
       expect(rows![0]!.email).toBe(REMINDER_DESTINATION)
-      expect(rows![0]!.bounced).toBe(false)
+      expect(rows![0]!.bounced).toBeNull()
     })
 
-    it('marks an address our last email bounced from, until it changes', async () => {
+    it('says when an address bounced, until a sign-in since or a new address', async () => {
       const [row] = (await tableFor(countryManager, 'events', event.id))!
-      // What the Resend webhook writes.
-      await payload.db.updateOne({
-        collection: 'managers',
-        id: row!.id,
-        data: { emailBouncedAt: new Date().toISOString() },
-        returning: false,
-      })
-      expect((await tableFor(countryManager, 'events', event.id))![0]!.bounced).toBe(true)
+      const bounce = async (emailBouncedAt: string, lastLoginAt: null | string = null) => {
+        // What the Resend webhook writes, beside a sign-in.
+        await payload.db.updateOne({
+          collection: 'managers',
+          id: row!.id,
+          data: { emailBouncedAt, lastLoginAt },
+          returning: false,
+        })
+        return (await tableFor(countryManager, 'events', event.id))![0]!.bounced
+      }
+
+      expect(await bounce('2026-12-01T09:00:00.000Z')).toMatch(/^Email bounced 1 Dec 2026/)
+      // Signing in took a link delivered to the address, so it works again.
+      expect(await bounce('2026-12-01T09:00:00.000Z', '2026-12-02T09:00:00.000Z')).toBeNull()
+      expect(await bounce('2026-12-03T09:00:00.000Z', '2026-12-02T09:00:00.000Z')).not.toBeNull()
 
       // A corrected address clears it (`clearEmailBounce`) — and the old one is put back after.
       await payload.update({
@@ -232,7 +239,7 @@ describe('Manager contacts (#908)', () => {
         overrideAccess: true,
       })
       const [after] = (await tableFor(countryManager, 'events', event.id))!
-      expect(after!.bounced).toBe(false)
+      expect(after!.bounced).toBeNull()
       await payload.update({
         collection: 'managers',
         id: row!.id,

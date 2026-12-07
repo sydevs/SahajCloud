@@ -11,8 +11,8 @@ export type ManagerContactTableRow = {
   name: string
   /** `null` for an unsaved addition the reader never typed the address of. */
   email: string | null
-  /** Our last email to the address bounced, so it is probably wrong. */
-  bounced?: boolean
+  /** When our email to the address bounced, if they have not signed in since. */
+  bounced?: null | string
   /** The place they look after. The column shows only where a row names one. */
   region?: string
   /**
@@ -63,10 +63,9 @@ export function ManagerContactsTable({ rows }: { rows: ManagerContactTableRow[] 
     accessor: 'email',
     cells: rows.map((row) =>
       row.email ? (
-        <span key={row.id}>
-          <a href={`mailto:${row.email}`}>{row.email}</a>
-          {row.bounced ? <span className={styles.bounced}> · Email bounced</span> : null}
-        </span>
+        <a key={row.id} href={`mailto:${row.email}`}>
+          {row.email}
+        </a>
       ) : (
         muted(row.id, '—')
       ),
@@ -98,11 +97,23 @@ const muted = (key: number, text: string) => (
 function lastSignInCell(row: ManagerContactTableRow) {
   // An unsaved addition picked from the list: nothing about them is known yet.
   if (row.lastSignIn === undefined) return muted(row.id, '—')
-  if (row.lastSignIn === null) return muted(row.id, 'Never')
-  const { stale, text } = row.lastSignIn
+  const signIn =
+    row.lastSignIn === null ? (
+      <span className={styles.never}>Never</span>
+    ) : (
+      <span className={row.lastSignIn.stale ? `${styles.signIn} ${styles.stale}` : styles.signIn}>
+        {row.lastSignIn.text}
+      </span>
+    )
   return (
-    <span key={row.id} className={stale ? `${styles.signIn} ${styles.stale}` : styles.signIn}>
-      {text}
+    <span key={row.id}>
+      {signIn}
+      {row.bounced ? (
+        <>
+          <br />
+          <span className={styles.bounced}>{row.bounced}</span>
+        </>
+      ) : null}
     </span>
   )
 }

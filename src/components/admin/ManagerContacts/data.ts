@@ -11,8 +11,11 @@ export type ManagerContactRow = {
   id: number
   name: string
   email: string
-  /** Our last email to the address could not be delivered. */
-  bounced: boolean
+  /**
+   * `Email bounced 1 Dec 2026`, or `null`: no bounce, or a sign-in since, which
+   * only a link delivered to the address can give.
+   */
+  bounced: null | string
   /** `10 Nov 2026 - 3 weeks ago`, formatted against the server's "now". */
   lastSignIn: { text: string; stale: boolean } | null
 }
@@ -79,6 +82,15 @@ function lastSignIn(iso: null | string | undefined, now: Date): ManagerContactRo
   }
 }
 
+function bounced(
+  bouncedAt: null | string | undefined,
+  lastLoginAt: null | string | undefined,
+): ManagerContactRow['bounced'] {
+  if (!bouncedAt) return null
+  if (lastLoginAt && new Date(lastLoginAt) >= new Date(bouncedAt)) return null
+  return `Email bounced ${formatShortDate(bouncedAt)}`
+}
+
 /**
  * The managers named on a region or an event, with how to reach them — or
  * `null` when the caller may not see them.
@@ -123,7 +135,7 @@ export async function loadManagerContacts(
         id: manager.id,
         name: manager.name,
         email: manager.email,
-        bounced: Boolean(manager.emailBouncedAt),
+        bounced: bounced(manager.emailBouncedAt, manager.lastLoginAt),
         lastSignIn: lastSignIn(manager.lastLoginAt, now),
       },
     ]
