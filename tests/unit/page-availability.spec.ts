@@ -25,7 +25,7 @@ describe('the availability table', () => {
     const rows = pageAvailability(
       true,
       placed({ web: tagged('wisdom'), app: named('Explore Page', 'Lessons Page', 'Music Page') }),
-      { web: 'https://web.test/en/x' },
+      'https://web.test/en/x',
     )
     expect(rows).toEqual([
       {
@@ -82,16 +82,27 @@ describe('the availability table', () => {
   })
 
   it('names the field that includes a draft, and links nothing', () => {
-    const rows = pageAvailability(false, placed({ app: named('Live Meditations Reminder Page') }), {
-      app: 'https://app.test/x',
-    })
-    expect(rows[1]).toEqual({
-      service: 'app',
-      label: 'App',
-      status: 'Not published',
-      pillStyle: 'warning',
-      note: 'Listed in “Live Meditations Reminder Page”',
-    })
+    const rows = pageAvailability(
+      false,
+      placed({ web: tagged('wisdom'), app: named('Live Meditations Reminder Page') }),
+      'https://web.test/en/x',
+    )
+    expect(rows).toEqual([
+      {
+        service: 'web',
+        label: 'Website',
+        status: 'Not published',
+        pillStyle: 'warning',
+        note: 'Tagged “wisdom”',
+      },
+      {
+        service: 'app',
+        label: 'App',
+        status: 'Not published',
+        pillStyle: 'warning',
+        note: 'Listed in “Live Meditations Reminder Page”',
+      },
+    ])
   })
 
   it('reports inclusion first when a draft is included nowhere', () => {

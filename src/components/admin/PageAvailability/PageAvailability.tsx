@@ -9,12 +9,7 @@ import { StackedTable } from '@/components/admin/helpers/stackedTable'
 import { isPublished } from '@/fields/publicUrlFields'
 import { loadServicePages, pagePlacement } from '@/lib/pageServices'
 
-import {
-  AVAILABILITY_DESCRIPTION,
-  PAGE_SERVICES,
-  pageAvailability,
-  type PagePlacements,
-} from './availability'
+import { PAGE_SERVICES, pageAvailability, type PagePlacements } from './availability'
 import styles from './PageAvailability.module.css'
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
 
@@ -54,10 +49,7 @@ const PageAvailability: UIFieldServerComponent = async ({ field, id, path, req }
     ),
   ) as PagePlacements
 
-  // The app row takes no link: `appUrl` is a `wemeditate://` route a browser cannot open.
-  const rows = pageAvailability(isPublished(page._status, req.locale), placements, {
-    web: page.webUrl,
-  })
+  const rows = pageAvailability(isPublished(page._status, req.locale), placements, page.webUrl)
 
   return (
     <div className="field-type" style={mergeFieldStyles(field.admin)}>
@@ -101,7 +93,11 @@ const PageAvailability: UIFieldServerComponent = async ({ field, id, path, req }
           ]}
           rows={rows.map((row) => ({ id: row.service }))}
         />
-        <FieldDescription description={AVAILABILITY_DESCRIPTION} path={path} />
+        {/* A `ui` field's config carries no description, so the words live here. */}
+        <FieldDescription
+          description="Where people can see this page. The website and the app each choose their pages in their own settings, by name or by tag."
+          path={path}
+        />
       </div>
     </div>
   )

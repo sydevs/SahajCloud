@@ -18,9 +18,6 @@ export interface AvailabilityRow {
 /** Where a page stands in each service: what places it, or nothing. */
 export type PagePlacements = Readonly<Record<PageService, PagePlacement | null>>
 
-/** Each service's public address for the page, where a browser can open one. */
-export type PageUrls = Readonly<Partial<Record<PageService, string | null>>>
-
 /**
  * Each service's own name.
  *
@@ -31,10 +28,6 @@ const SERVICE_LABELS = {
   web: 'Website',
   app: 'App',
 } as const satisfies Record<PageService, string>
-
-/** The field's description: a `ui` field's config takes none, so it lives here. */
-export const AVAILABILITY_DESCRIPTION =
-  'Where people can see this page. The website and the app each choose their pages in their own settings, by name or by tag.'
 
 /** Every service that places pages, in the order the table lists them. */
 export const PAGE_SERVICES = Object.keys(SERVICE_LABELS) as PageService[]
@@ -56,7 +49,7 @@ function because(placement: PagePlacement): string {
 export function pageAvailability(
   published: boolean,
   placements: PagePlacements,
-  urls: PageUrls = {},
+  webUrl: string | null = null,
 ): AvailabilityRow[] {
   // Amber only where nothing includes the page: a page one service carries and
   // the other does not is an ordinary page, not a state to colour as a problem.
@@ -75,7 +68,9 @@ export function pageAvailability(
     }
     const note = because(placement)
     if (!published) return { service, label, status: 'Not published', pillStyle: 'warning', note }
-    const href = urls[service]
+    // Only the website has an address a browser opens: `appUrl` is a
+    // `wemeditate://` route, so the app row is never a link.
+    const href = service === 'web' ? webUrl : null
     return {
       service,
       label,
