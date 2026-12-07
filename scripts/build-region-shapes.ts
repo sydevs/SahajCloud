@@ -34,6 +34,21 @@ import { type CountryShapes, SHAPES_DIR } from '../src/collections/Regions/shape
 const MAPSHAPER = 'mapshaper@0.8.21'
 const ISO_3166_2 = '/^[A-Z]{2}-[A-Z0-9]{1,3}$/'
 
+/**
+ * Codes Mapbox gives a place (`region_code_full`, which fills `isoCode`) that Natural Earth spells
+ * otherwise, each filed again under Mapbox's spelling. France's overseas regions come back under
+ * their own country code, and Corsica under its pre-2018 code. A two-letter source is a country.
+ */
+const MAPBOX_SPELLINGS: Record<string, string> = {
+  'FR-20R': 'FR-COR',
+  'GF-GF': 'FR-GUF',
+  'GP-GP': 'FR-GUA',
+  'MQ-MQ': 'FR-MTQ',
+  'PF-PF': 'PF',
+  'RE-RE': 'FR-LRE',
+  'YT-YT': 'FR-MAY',
+}
+
 interface Outline {
   properties: { code: string }
   geometry: RegionShape | null
@@ -114,6 +129,12 @@ async function main(): Promise<void> {
     a.properties.code.localeCompare(b.properties.code),
   )) {
     if (geometry) fileOf(properties.code).states[properties.code] ??= geometry
+  }
+  for (const [spelling, source] of Object.entries(MAPBOX_SPELLINGS)) {
+    const file = files.get(source.slice(0, 2).toLowerCase())
+    const shape = source.length === 2 ? file?.country : file?.states[source]
+    if (!shape) throw new Error(`Natural Earth has no ${source}, which ${spelling} stands for.`)
+    fileOf(spelling).states[spelling] = shape
   }
 
   await mkdir(SHAPES_DIR, { recursive: true })

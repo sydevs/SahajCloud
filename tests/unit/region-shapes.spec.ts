@@ -12,6 +12,15 @@ describe('shapeOf', () => {
     expect((await shapeOf({ level: 'region', isoCode: 'IN-MH' }))?.type).toMatch(/Polygon$/)
   })
 
+  it('reads the codes Mapbox spells differently from Natural Earth', async () => {
+    const corsica = await shapeOf({ level: 'region', isoCode: 'FR-20R' })
+    expect(corsica).toEqual(await shapeOf({ level: 'region', isoCode: 'FR-COR' }))
+    expect(corsica).not.toBeNull()
+    for (const isoCode of ['GF-GF', 'GP-GP', 'MQ-MQ', 'PF-PF', 'RE-RE', 'YT-YT']) {
+      expect((await shapeOf({ level: 'region', isoCode }))?.type, isoCode).toMatch(/Polygon$/)
+    }
+  })
+
   it('gives none to a place with no code, a city, or a code Natural Earth lacks', async () => {
     expect(await shapeOf({ level: 'region', isoCode: null })).toBeNull()
     expect(await shapeOf({ level: 'city', isoCode: 'IN' })).toBeNull()
