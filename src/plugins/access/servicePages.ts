@@ -68,7 +68,7 @@ export async function servicePagesClause(
  * whose SQL varies by adapter.
  */
 export function servicePagesWhere(services: readonly ServicePages[]): Where {
-  const ids = new Set(services.flatMap((pages) => [...pages.ids]))
+  const ids = new Set(services.flatMap((pages) => [...pages.named.keys()]))
   const tags = new Set(services.flatMap((pages) => pages.tags))
 
   const clauses: Where[] = []

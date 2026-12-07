@@ -61,12 +61,17 @@ describe('servicePagesFromConfig', () => {
   })
 
   it('collects every page a page field names, at any depth', () => {
-    expect([...pages.ids].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 6])
+    expect([...pages.named.keys()].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 6])
   })
 
   it('ignores relationships to other collections', () => {
-    expect(pages.ids.has(99)).toBe(false)
-    expect(pages.ids.has(5)).toBe(false)
+    expect(pages.named.has(99)).toBe(false)
+    expect(pages.named.has(5)).toBe(false)
+  })
+
+  it('labels each page with every field naming it, in words where no label is set', () => {
+    expect(pages.named.get(1)).toEqual(['Home Page', 'Target'])
+    expect(pages.named.get(2)).toEqual(['Class Pages'])
   })
 
   it('reads the tag list', () => {
@@ -75,7 +80,7 @@ describe('servicePagesFromConfig', () => {
 
   it('answers an empty set for an unsaved configuration', () => {
     const empty = servicePagesFromConfig(FIELDS, {})
-    expect(empty.ids.size).toBe(0)
+    expect(empty.named.size).toBe(0)
     expect(empty.tags).toEqual([])
   })
 })
@@ -84,7 +89,10 @@ describe('pagePlacement', () => {
   const pages = servicePagesFromConfig(FIELDS, { homePage: 1, pageTags: ['wisdom', 'event'] })
 
   it('names the field over the tag, so one edit is enough to take the page off', () => {
-    expect(pagePlacement({ id: 1, tags: ['wisdom'] }, pages)).toEqual({ by: 'name' })
+    expect(pagePlacement({ id: 1, tags: ['wisdom'] }, pages)).toEqual({
+      by: 'name',
+      fields: ['Home Page'],
+    })
   })
 
   it('names the tag that matched, not the first tag the page carries', () => {
@@ -137,7 +145,7 @@ describe('loadServicePages', () => {
       expect.objectContaining({ slug: 'wm-app-config', depth: 0 }),
     )
     results.forEach((r) => expect(r).toBe(results[0]))
-    expect([...results[0]!.ids]).toEqual([1])
+    expect([...results[0]!.named.keys()]).toEqual([1])
   })
 
   // ⚠ The hooks run on a write's response inside its open transaction, and a

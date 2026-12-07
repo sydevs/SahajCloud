@@ -51,14 +51,17 @@ export function StackedTable({
   appearance,
   columns,
   rows,
+  verticalAlign = 'top',
 }: {
   appearance?: 'condensed' | 'default'
   columns: StackedColumn[]
+  /** Payload's `Table` tops every cell; a row of one-line values reads better centred. */
+  verticalAlign?: 'middle' | 'top'
   /** `Table` reads nothing off a row but `id`. */
   rows: { id: number | string }[]
 }) {
   return (
-    <div className={styles.stacked}>
+    <div className={`${styles.stacked} ${verticalAlign === 'middle' ? styles.middle : ''}`}>
       <Table
         appearance={appearance}
         columns={columns.map(({ accessor, cells, heading, label }, index) => {

@@ -17,12 +17,16 @@ const placed = (placements: Partial<PagePlacements>): PagePlacements => ({
   ...placements,
 })
 
-const named = { by: 'name' } as const
+const named = (...fields: string[]) => ({ by: 'name', fields }) as const
 const tagged = (tag: string) => ({ by: 'tag', tag }) as const
 
 describe('the availability table', () => {
-  it('marks a published page published, naming the tag only where a tag includes it', () => {
-    const rows = pageAvailability(true, placed({ web: tagged('wisdom'), app: named }))
+  it('marks a published page published, saying what includes it and linking where it is served', () => {
+    const rows = pageAvailability(
+      true,
+      placed({ web: tagged('wisdom'), app: named('Explore Page', 'Lessons Page', 'Music Page') }),
+      { web: 'https://web.test/en/x' },
+    )
     expect(rows).toEqual([
       {
         service: 'web',
@@ -30,13 +34,20 @@ describe('the availability table', () => {
         status: 'Published',
         pillStyle: 'success',
         note: 'Tagged “wisdom”',
+        href: 'https://web.test/en/x',
       },
-      { service: 'app', label: 'App', status: 'Published', pillStyle: 'success' },
+      {
+        service: 'app',
+        label: 'App',
+        status: 'Published',
+        pillStyle: 'success',
+        note: 'Listed in “Explore Page” and 2 more',
+      },
     ])
   })
 
   it('leaves a service that does not include the page grey when the other does', () => {
-    const rows = pageAvailability(true, placed({ web: named }))
+    const rows = pageAvailability(true, placed({ web: named('Home Page') }))
     expect(rows[1]).toEqual({
       service: 'app',
       label: 'App',
@@ -67,6 +78,19 @@ describe('the availability table', () => {
       status: 'Not published',
       pillStyle: 'warning',
       note: 'Tagged “technique”',
+    })
+  })
+
+  it('names the field that includes a draft, and links nothing', () => {
+    const rows = pageAvailability(false, placed({ app: named('Live Meditations Reminder Page') }), {
+      app: 'https://app.test/x',
+    })
+    expect(rows[1]).toEqual({
+      service: 'app',
+      label: 'App',
+      status: 'Not published',
+      pillStyle: 'warning',
+      note: 'Listed in “Live Meditations Reminder Page”',
     })
   })
 

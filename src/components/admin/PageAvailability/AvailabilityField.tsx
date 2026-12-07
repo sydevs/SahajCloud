@@ -4,7 +4,7 @@ import type { AvailabilityRow } from './availability'
 import type { StaticDescription, StaticLabel } from 'payload'
 import type { CSSProperties } from 'react'
 
-import { FieldDescription, FieldLabel, Pill } from '@payloadcms/ui'
+import { ExternalLinkIcon, FieldDescription, FieldLabel, Pill } from '@payloadcms/ui'
 import React from 'react'
 
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
@@ -39,6 +39,7 @@ export function AvailabilityField({
       <div className={`field-type__wrap ${styles.availability}`}>
         <StackedTable
           appearance="condensed"
+          verticalAlign="middle"
           columns={[
             {
               accessor: 'service',
@@ -53,7 +54,19 @@ export function AvailabilityField({
             {
               accessor: 'status',
               cells: rows.map((row) => (
-                <Pill key={row.service} pillStyle={row.pillStyle} size="small">
+                <Pill
+                  key={row.service}
+                  pillStyle={row.pillStyle}
+                  size="small"
+                  {...(row.href
+                    ? {
+                        to: row.href,
+                        icon: <ExternalLinkIcon />,
+                        // `elementProps` is typed for a ref, but Pill spreads it onto its link.
+                        elementProps: { target: '_blank', rel: 'noreferrer' } as never,
+                      }
+                    : {})}
+                >
                   {row.status}
                 </Pill>
               )),

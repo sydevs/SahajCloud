@@ -63,7 +63,10 @@ describe('servicePagesClause', () => {
 })
 
 /** A service's placed set, stated rather than walked out of a configuration. */
-const places = (ids: number[], tags: string[]): ServicePages => ({ ids: new Set(ids), tags })
+const places = (ids: number[], tags: string[]): ServicePages => ({
+  named: new Map(ids.map((id) => [id, ['Pages']])),
+  tags,
+})
 
 describe('servicePagesWhere', () => {
   it('ORs the named ids with the listed tags', () => {

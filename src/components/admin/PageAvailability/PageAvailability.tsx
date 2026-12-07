@@ -30,7 +30,11 @@ const PageAvailability: UIFieldServerComponent = async ({ field, id, path, req }
   const pageId = typeof id === 'string' ? Number(id) : id
   if (pageId == null || Number.isNaN(pageId)) return null
 
-  const page = await readAsRequestUser(req, 'pages', pageId, { _status: true, tags: true })
+  const page = await readAsRequestUser(req, 'pages', pageId, {
+    _status: true,
+    tags: true,
+    webUrl: true,
+  })
   if (!page) return null
 
   const placements = Object.fromEntries(
@@ -47,7 +51,10 @@ const PageAvailability: UIFieldServerComponent = async ({ field, id, path, req }
       description={AVAILABILITY_DESCRIPTION}
       label={field.label}
       path={path}
-      rows={pageAvailability(isPublished(page._status, req.locale), placements)}
+      // The app row takes no link: `appUrl` is a `wemeditate://` route a browser cannot open.
+      rows={pageAvailability(isPublished(page._status, req.locale), placements, {
+        web: page.webUrl,
+      })}
       style={mergeFieldStyles(field.admin)}
     />
   )

@@ -122,7 +122,7 @@ describe('preview fixture loader', () => {
       for (const service of Object.keys(PAGE_SERVICE_GLOBALS) as PageService[]) {
         const req = { payload, context: {} } as unknown as PayloadRequest
         const placed = await loadServicePages(req, service)
-        expect(placed.ids.size, service).toBeGreaterThan(0)
+        expect(placed.named.size, service).toBeGreaterThan(0)
         expect(placed.tags.length, service).toBeGreaterThan(0)
       }
     })

@@ -13,7 +13,7 @@
  */
 import type { FlattenedField, GlobalSlug, PayloadRequest } from 'payload'
 
-import { valueIsValueWithRelation } from 'payload/shared'
+import { toWords, valueIsValueWithRelation } from 'payload/shared'
 
 import { isRecord } from '@/lib/utilities/isRecord'
 import { relationId } from '@/lib/utilities/relationId'
@@ -33,8 +33,8 @@ export const SERVICE_PAGE_TAGS_FIELD = 'pageTags'
 
 /** Every page one service's configuration places. */
 export interface ServicePages {
-  /** The pages its own page fields name. */
-  ids: ReadonlySet<number>
+  /** The pages its own page fields name, each with the labels of the fields naming it. */
+  named: ReadonlyMap<number, readonly string[]>
   /** The tags whose pages it also takes. */
   tags: readonly string[]
 }
@@ -73,7 +73,7 @@ export function servicePagesFromConfig(
   fields: readonly FlattenedField[],
   data: unknown,
 ): ServicePages {
-  const ids = new Set<number>()
+  const named = new Map<number, string[]>()
 
   const walk = (level: readonly FlattenedField[], value: unknown) => {
     if (!isRecord(value)) return
@@ -82,7 +82,9 @@ export function servicePagesFromConfig(
       if (field.type === 'relationship' && namesPages(field.relationTo)) {
         for (const entry of Array.isArray(own) ? own : [own]) {
           const id = pageId(entry)
-          if (id != null) ids.add(id)
+          if (id == null) continue
+          const labels = named.get(id) ?? []
+          named.set(id, [...labels, fieldLabel(field)])
         }
       } else if (field.type === 'group' || field.type === 'tab') {
         walk(field.flattenedFields, own)
@@ -104,13 +106,13 @@ export function servicePagesFromConfig(
 
   const tags = root?.[SERVICE_PAGE_TAGS_FIELD]
   return {
-    ids,
+    named,
     tags: Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === 'string') : [],
   }
 }
 
 /** How a service places a page: it names the page itself, or lists a tag the page carries. */
-export type PagePlacement = { by: 'name' } | { by: 'tag'; tag: string }
+export type PagePlacement = { by: 'name'; fields: readonly string[] } | { by: 'tag'; tag: string }
 
 /**
  * What places this page in a service, or `null` where nothing does.
@@ -124,9 +126,15 @@ export function pagePlacement(
   pages: ServicePages,
 ): PagePlacement | null {
   const id = relationId(page.id)
-  if (id != null && pages.ids.has(id)) return { by: 'name' }
+  const fields = id == null ? undefined : pages.named.get(id)
+  if (fields) return { by: 'name', fields }
   const tag = (page.tags ?? []).find((value) => pages.tags.includes(value))
   return tag ? { by: 'tag', tag } : null
+}
+
+/** A field's own label, or its name in words where the label is not plain text. */
+function fieldLabel(field: FlattenedField): string {
+  return 'label' in field && typeof field.label === 'string' ? field.label : toWords(field.name)
 }
 
 function namesPages(relationTo: string | string[]): boolean {

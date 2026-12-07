@@ -9,12 +9,17 @@ export interface AvailabilityRow {
   label: string
   status: string
   pillStyle: NonNullable<PillProps['pillStyle']>
-  /** The tag that includes the page, where a tag does. */
+  /** What includes the page there: the configuration field naming it, or its tag. */
   note?: string
+  /** Where a published row is served, for its pill to open. */
+  href?: string
 }
 
 /** Where a page stands in each service: what places it, or nothing. */
 export type PagePlacements = Readonly<Record<PageService, PagePlacement | null>>
+
+/** Each service's public address for the page, where a browser can open one. */
+export type PageUrls = Readonly<Partial<Record<PageService, string | null>>>
 
 /**
  * Each service's own name.
@@ -34,17 +39,24 @@ export const AVAILABILITY_DESCRIPTION =
 /** Every service that places pages, in the order the table lists them. */
 export const PAGE_SERVICES = Object.keys(SERVICE_LABELS) as PageService[]
 
+/** What includes the page, so taking it off a service is one edit to find. */
+function because(placement: PagePlacement): string {
+  if (placement.by === 'tag') return `Tagged “${placement.tag}”`
+  const [first, ...rest] = placement.fields
+  return rest.length ? `Listed in “${first}” and ${rest.length} more` : `Listed in “${first}”`
+}
+
 /**
  * Where a page is available, one row per service.
  *
  * A service that does not include the page is not waiting on publish, and an
  * included page nobody published is served nowhere — so each row resolves to
- * one status in that order. A page named in a configuration needs no note (the
- * field's description says so); a tag does, since it is the one edit to find.
+ * one status in that order.
  */
 export function pageAvailability(
   published: boolean,
   placements: PagePlacements,
+  urls: PageUrls = {},
 ): AvailabilityRow[] {
   // Amber only where nothing includes the page: a page one service carries and
   // the other does not is an ordinary page, not a state to colour as a problem.
@@ -61,10 +73,16 @@ export function pageAvailability(
         pillStyle: nowhere ? 'warning' : 'light-gray',
       }
     }
-    const note = placement.by === 'tag' ? `Tagged “${placement.tag}”` : undefined
-    const row = published
-      ? { service, label, status: 'Published', pillStyle: 'success' as const }
-      : { service, label, status: 'Not published', pillStyle: 'warning' as const }
-    return note ? { ...row, note } : row
+    const note = because(placement)
+    if (!published) return { service, label, status: 'Not published', pillStyle: 'warning', note }
+    const href = urls[service]
+    return {
+      service,
+      label,
+      status: 'Published',
+      pillStyle: 'success',
+      note,
+      ...(href ? { href } : {}),
+    }
   })
 }
