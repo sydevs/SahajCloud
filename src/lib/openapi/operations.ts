@@ -22,10 +22,27 @@ type Response = Exclude<
 >
 // `Schema` cannot spell `type: ['integer', 'null']`: openapi-types gives a parameter the 3.0
 // schema type, and only the response side carries the 3.1 one.
-type ResponseSchema = Exclude<
-  NonNullable<NonNullable<Response['content']>[string]['schema']>,
-  { $ref: string }
->
+type BodySchema = NonNullable<NonNullable<Response['content']>[string]['schema']>
+type ResponseSchema = Exclude<BodySchema, { $ref: string }>
+
+/** A JSON response with the given body schema. */
+export const jsonResponse = (schema: BodySchema, description: string): Response => ({
+  description,
+  content: { 'application/json': { schema } },
+})
+
+/** A JSON response whose body is the named component schema. */
+export const refResponse = (name: string, description: string): Response =>
+  jsonResponse({ $ref: `#/components/schemas/${name}` }, description)
+
+/** A comma-separated list of integer IDs in a query parameter, e.g. `1,2,3`. */
+export const idListParam = (name: string, description: string, required = false): Parameter => ({
+  name,
+  in: 'query',
+  required,
+  description,
+  schema: { type: 'string', pattern: '^\\d+(,\\d+)*$' },
+})
 
 /**
  * The `audiences` query parameter accepted by the three `/for-audience` data
@@ -36,21 +53,11 @@ type ResponseSchema = Exclude<
  *
  * Mirrors the Zod schema in `src/lib/audiences/audiencesQueryParam.ts`.
  */
-export const audiencesIdsParam: Parameter = {
-  name: 'audiences',
-  in: 'query',
-  required: true,
-  description: 'Comma-separated audience IDs from `GET /api/audiences/for-user`, e.g. `1,2,3`.',
-  schema: { type: 'string', pattern: '^\\d+(,\\d+)*$' },
-}
-
-export const forAudienceLimitParam = (max: number): Parameter => ({
-  name: 'limit',
-  in: 'query',
-  required: true,
-  description: `Maximum number of docs to return (1–${max}).`,
-  schema: { type: 'integer', minimum: 1, maximum: max },
-})
+export const audiencesIdsParam = idListParam(
+  'audiences',
+  'Comma-separated audience IDs from `GET /api/audiences/for-user`, e.g. `1,2,3`.',
+  true,
+)
 
 /** A `{id}`-style path parameter. Payload reads a route param as a string, whatever it holds. */
 export const pathIdParam = (name: string, description: string): Parameter => ({
@@ -87,21 +94,18 @@ export const docsResponse = (
   itemSchemaRef: string,
   description: string,
   { paginated = false }: { paginated?: boolean } = {},
-): Response => ({
-  description,
-  content: {
-    'application/json': {
-      schema: {
-        type: 'object',
-        required: paginated ? ['docs', ...Object.keys(PAGINATION_PROPERTIES)] : ['docs'],
-        properties: {
-          docs: { type: 'array', items: { $ref: itemSchemaRef } },
-          ...(paginated ? PAGINATION_PROPERTIES : {}),
-        },
+): Response =>
+  jsonResponse(
+    {
+      type: 'object',
+      required: paginated ? ['docs', ...Object.keys(PAGINATION_PROPERTIES)] : ['docs'],
+      properties: {
+        docs: { type: 'array', items: { $ref: itemSchemaRef } },
+        ...(paginated ? PAGINATION_PROPERTIES : {}),
       },
     },
-  },
-})
+    description,
+  )
 
 /**
  * The `{ docs, source, relevanceCount }` body the two relevance endpoints answer —
@@ -112,43 +116,40 @@ export const relevanceDocsResponse = (
   itemSchemaRef: string,
   sources: readonly [string, string],
   description: string,
-): Response => ({
-  description,
-  content: {
-    'application/json': {
-      schema: {
-        type: 'object',
-        required: ['docs', 'source', 'relevanceCount'],
-        properties: {
-          docs: { type: 'array', items: { $ref: itemSchemaRef } },
-          source: {
-            type: 'string',
-            enum: [...sources],
-            description: 'Which selection strategy produced `docs`.',
-          },
-          relevanceCount: {
-            type: 'integer',
-            description: 'Number of leading `docs` that are genuine relevance matches.',
-          },
+): Response =>
+  jsonResponse(
+    {
+      type: 'object',
+      required: ['docs', 'source', 'relevanceCount'],
+      properties: {
+        docs: { type: 'array', items: { $ref: itemSchemaRef } },
+        source: {
+          type: 'string',
+          enum: [...sources],
+          description: 'Which selection strategy produced `docs`.',
+        },
+        relevanceCount: {
+          type: 'integer',
+          description: 'Number of leading `docs` that are genuine relevance matches.',
         },
       },
     },
-  },
-})
+    description,
+  )
 
 /**
  * Every custom endpoint answers a 4xx with `{ errors: [...] }` — Zod-validated
  * ones return `parsed.error.issues` directly, the rest `[{ message }]` — which
  * is the `ErrorResponse` component (`@/plugins/openapi`).
  */
-export const errorResponseDoc = (description: string): Response => ({
-  description,
-  content: {
-    'application/json': {
-      schema: { $ref: '#/components/schemas/ErrorResponse' },
-    },
-  },
-})
+export const errorResponseDoc = (description: string): Response =>
+  refResponse('ErrorResponse', description)
+
+/** The 403 a client endpoint answers when the caller is not an active API client. */
+export const CLIENT_FORBIDDEN = 'Caller is not an active API client.'
+
+/** The 400 a client endpoint answers when its query fails validation. */
+export const QUERY_INVALID = 'Query param validation failed.'
 
 /** The 403 every root Atlas endpoint answers: no client guard passed, or the origin gate. */
 export const ROOT_ENDPOINT_FORBIDDEN =

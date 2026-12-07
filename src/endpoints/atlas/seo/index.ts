@@ -12,7 +12,7 @@ import {
 } from '@/lib/endpoints'
 import type { LocaleCode } from '@/lib/locales'
 import { DEFAULT_LOCALE, isValidLocale, LOCALES } from '@/lib/locales'
-import { errorResponseDoc, ROOT_ENDPOINT_FORBIDDEN } from '@/lib/openapi/operations'
+import { errorResponseDoc, refResponse, ROOT_ENDPOINT_FORBIDDEN } from '@/lib/openapi/operations'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
 
@@ -62,14 +62,10 @@ const openapi = {
     },
   ],
   responses: {
-    '200': {
-      description: 'Metadata and content for the resolved root, region or event.',
-      content: {
-        'application/json': {
-          schema: { $ref: '#/components/schemas/AtlasSeoResponse' },
-        },
-      },
-    },
+    '200': refResponse(
+      'AtlasSeoResponse',
+      'Metadata and content for the resolved root, region or event.',
+    ),
     '400': errorResponseDoc('Invalid `route` or `locale`.'),
     '403': errorResponseDoc(ROOT_ENDPOINT_FORBIDDEN),
     '404': errorResponseDoc('No such region or event, or not a valid route.'),

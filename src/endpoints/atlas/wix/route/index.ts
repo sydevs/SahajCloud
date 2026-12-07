@@ -6,8 +6,9 @@ import { parseQuery, readFailureResponse, requireClientAccess } from '@/lib/endp
 import { baseLanguage, DEFAULT_LOCALE, localeForLanguage } from '@/lib/locales'
 import {
   errorResponseDoc,
-  ROOT_ENDPOINT_FORBIDDEN,
   queryParameters,
+  refResponse,
+  ROOT_ENDPOINT_FORBIDDEN,
 } from '@/lib/openapi/operations'
 import type { Client } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
@@ -35,14 +36,10 @@ const openapi = {
   operationId: 'atlasWixRoute',
   parameters: queryParameters(wixRouteQuery),
   responses: {
-    '200': {
-      description: 'The page to render, a route to redirect to, or `status: 404`.',
-      content: {
-        'application/json': {
-          schema: { $ref: '#/components/schemas/AtlasWixRouteResponse' },
-        },
-      },
-    },
+    '200': refResponse(
+      'AtlasWixRouteResponse',
+      'The page to render, a route to redirect to, or `status: 404`.',
+    ),
     '400': errorResponseDoc('Invalid `path`.'),
     '403': errorResponseDoc(ROOT_ENDPOINT_FORBIDDEN),
     '500': errorResponseDoc('The page metadata could not be built.'),

@@ -5,7 +5,12 @@ import { z } from 'zod'
 
 import { resolveAudienceIds } from '@/lib/audiences/resolve'
 import { parseQuery, requireActiveClient } from '@/lib/endpoints'
-import { errorResponseDoc } from '@/lib/openapi/operations'
+import {
+  CLIENT_FORBIDDEN,
+  errorResponseDoc,
+  QUERY_INVALID,
+  refResponse,
+} from '@/lib/openapi/operations'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
@@ -71,16 +76,9 @@ const openapi = {
   operationId: 'audiencesForUser',
   parameters: [...audienceQueryParameters],
   responses: {
-    '200': {
-      description: 'List of eligible audience IDs.',
-      content: {
-        'application/json': {
-          schema: { $ref: '#/components/schemas/AudienceIdList' },
-        },
-      },
-    },
-    '400': errorResponseDoc('Query param validation failed.'),
-    '403': errorResponseDoc('Caller is not an active API client.'),
+    '200': refResponse('AudienceIdList', 'List of eligible audience IDs.'),
+    '400': errorResponseDoc(QUERY_INVALID),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
   },
 } satisfies CustomEndpointDocumentation
 

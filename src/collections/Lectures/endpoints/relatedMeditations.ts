@@ -10,7 +10,14 @@ import {
   type MeditationCardData,
 } from '@/lib/meditations/meditationShape'
 import { scoreMeditationByNodes } from '@/lib/meditations/nodeWeights'
-import { errorResponseDoc, pathIdParam, relevanceDocsResponse } from '@/lib/openapi/operations'
+import {
+  CLIENT_FORBIDDEN,
+  errorResponseDoc,
+  idListParam,
+  pathIdParam,
+  queryParameters,
+  relevanceDocsResponse,
+} from '@/lib/openapi/operations'
 import type { Lecture, Meditation, MeditationsSelect, SubtleSystemNode } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -43,7 +50,7 @@ export type RelatedMeditationsResponse = {
 }
 
 const querySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100),
+  limit: z.coerce.number().int().min(1).max(100).describe('Maximum number of docs to return.'),
   excludedMeditationIds: commaSeparatedIntIds,
 })
 
@@ -57,20 +64,11 @@ const openapi = {
   operationId: 'lectureRelatedMeditations',
   parameters: [
     pathIdParam('id', 'Lecture ID.'),
-    {
-      name: 'limit',
-      in: 'query',
-      required: true,
-      description: 'Maximum number of meditation cards to return (1–100).',
-      schema: { type: 'integer', minimum: 1, maximum: 100 },
-    },
-    {
-      name: 'excludedMeditationIds',
-      in: 'query',
-      required: false,
-      description: 'Comma-separated meditation IDs to exclude, e.g. ones already seen.',
-      schema: { type: 'string', pattern: '^\\d+(,\\d+)*$' },
-    },
+    ...queryParameters(querySchema.pick({ limit: true })),
+    idListParam(
+      'excludedMeditationIds',
+      'Comma-separated meditation IDs to exclude, e.g. ones already seen.',
+    ),
   ],
   responses: {
     '200': relevanceDocsResponse(
@@ -80,7 +78,7 @@ const openapi = {
         '`relevanceCount` counts the leading ranked matches.',
     ),
     '400': errorResponseDoc('Invalid lecture ID or query.'),
-    '403': errorResponseDoc('Caller is not an active API client.'),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
     '404': errorResponseDoc('Lecture not found.'),
   },
 } satisfies CustomEndpointDocumentation

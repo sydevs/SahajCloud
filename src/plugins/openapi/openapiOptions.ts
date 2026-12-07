@@ -13,6 +13,9 @@ type Spec = Parameters<NonNullable<PluginOptions['adjustGeneratedSpec']>>[0]
  */
 export const openapiOptions = {
   openapiVersion: '3.1',
+  authEndpoint: '/openapi-auth',
+  filters: {},
+  apiBasePath: null,
   metadata: {
     title: 'Sahaj Cloud API',
     version: '1.0.0',
@@ -45,6 +48,7 @@ export function restoreFindByIdResponses(spec: Spec): void {
       continue
     }
     item.get.responses = {
+      ...item.get.responses,
       200: { $ref: `#/components/responses/${name}Response` },
       404: { $ref: `#/components/responses/${name}NotFoundResponse` },
     }

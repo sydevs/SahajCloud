@@ -3,7 +3,7 @@ import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { readFailureResponse, requireClientAccess, requireIntegerClientId } from '@/lib/endpoints'
-import { errorResponseDoc, ROOT_ENDPOINT_FORBIDDEN } from '@/lib/openapi/operations'
+import { errorResponseDoc, refResponse, ROOT_ENDPOINT_FORBIDDEN } from '@/lib/openapi/operations'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
 
@@ -19,14 +19,7 @@ const openapi = {
   operationId: 'atlasSitemap',
   parameters: [],
   responses: {
-    '200': {
-      description: 'Canonical URLs this client owns; empty when none.',
-      content: {
-        'application/json': {
-          schema: { $ref: '#/components/schemas/AtlasSitemapResponse' },
-        },
-      },
-    },
+    '200': refResponse('AtlasSitemapResponse', 'Canonical URLs this client owns; empty when none.'),
     '403': errorResponseDoc(ROOT_ENDPOINT_FORBIDDEN),
     '500': errorResponseDoc('The sitemap could not be built.'),
   },

@@ -11,12 +11,14 @@ const paramsSchema = z.object({
   narratorId: z.string().min(1),
 })
 
+const FRAMES_LIMIT = 100
+
 const openapi = {
   tags: ['Meditation Frames'],
   summary: 'Retrieve frames for a narrator',
   description:
     'Use this to choose the visuals for a guided meditation: it lists the frames that ' +
-    "suit the narrator's voice, images first. Returns up to 100.",
+    `match the narrator's gender, images first. Returns up to ${FRAMES_LIMIT}.`,
   operationId: 'framesByNarrator',
   parameters: [pathIdParam('narratorId', 'Narrator ID.')],
   responses: {
@@ -99,7 +101,7 @@ export const framesByNarrator: Endpoint = {
       collection: 'frames',
       where: { imageSet: { equals: narrator.gender } },
       sort: 'mimeType',
-      limit: 100,
+      limit: FRAMES_LIMIT,
       depth: 1,
       overrideAccess: false,
       req: trustedReq,

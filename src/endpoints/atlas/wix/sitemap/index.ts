@@ -10,8 +10,9 @@ import {
 } from '@/lib/endpoints'
 import {
   errorResponseDoc,
-  ROOT_ENDPOINT_FORBIDDEN,
+  jsonResponse,
   queryParameters,
+  ROOT_ENDPOINT_FORBIDDEN,
 } from '@/lib/openapi/operations'
 import type { Client } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
@@ -31,17 +32,10 @@ const openapi = {
   operationId: 'atlasWixSitemap',
   parameters: queryParameters(wixSitemapQuery),
   responses: {
-    '200': {
-      description: 'Sitemap entries, sorted by route; empty when none.',
-      content: {
-        'application/json': {
-          schema: {
-            type: 'array',
-            items: { $ref: '#/components/schemas/AtlasWixSitemapEntry' },
-          },
-        },
-      },
-    },
+    '200': jsonResponse(
+      { type: 'array', items: { $ref: '#/components/schemas/AtlasWixSitemapEntry' } },
+      'Sitemap entries, sorted by route; empty when none.',
+    ),
     '400': errorResponseDoc('Invalid `prefix`.'),
     '403': errorResponseDoc(ROOT_ENDPOINT_FORBIDDEN),
     '500': errorResponseDoc('The sitemap could not be built.'),

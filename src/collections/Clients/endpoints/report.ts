@@ -12,7 +12,7 @@ import {
 } from '@/lib/clients/embedMetadata'
 import { siteHosts } from '@/lib/clients/site'
 import { errorResponse, parseBody, requireClientAccess } from '@/lib/endpoints'
-import { errorResponseDoc } from '@/lib/openapi/operations'
+import { errorResponseDoc, refResponse } from '@/lib/openapi/operations'
 import type { Client } from '@/payload-types'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 import { getPgPool, isHostAllowed, quotedDbSchema } from '@/plugins/usage'
@@ -114,21 +114,15 @@ const MOUNT_KEY_MESSAGES = {
   too_long: 'The reported mount is too long.',
 } as const
 
-/**
- * Registered so the contract is written down and reachable from
- * `/api/openapi-raw.json`, but `clients` is in `ALWAYS_HIDDEN_COLLECTIONS`
- * (and in no project), so `filterSpec` marks this `x-internal` and the public
- * Scalar UI does not render it. That is the right outcome: this is the
- * first-party widget's telemetry channel, not a surface a third-party
- * integrator calls, and advertising it only invites forged reports.
- */
+/** Declared internal: the widget's own telemetry channel, not an integrator surface (`docs/rules/openapi.md`). */
 const openapi = {
-  tags: ['Clients'],
+  tags: ['Services'],
+  'x-internal': true,
   summary: 'Report an embed',
   description:
     'Used by the Sahaj Atlas widget to tell the CMS which page it is embedded on, one ' +
-    'record per origin and path. `url` must have no query or fragment, and both it ' +
-    "and the request's origin must be on the client's domain.",
+    "record per `origin` and `pathname`. The page and the request's origin must both be " +
+    "on the client's domain.",
   operationId: 'clientEmbedReport',
   requestBody: {
     required: true,
@@ -139,20 +133,16 @@ const openapi = {
     },
   },
   responses: {
-    '200': {
-      description: 'Report accepted. `updated` is false when nothing changed.',
-      content: {
-        'application/json': {
-          schema: { $ref: '#/components/schemas/ClientEmbedReportResponse' },
-        },
-      },
-    },
-    '400': errorResponseDoc('Invalid body or `url`. `errors[0].code` gives the reason.'),
+    '200': refResponse(
+      'ClientEmbedReportResponse',
+      'Report accepted. `updated` is false when nothing changed.',
+    ),
+    '400': errorResponseDoc('Invalid body or page address. `errors[0].code` gives the reason.'),
     '403': errorResponseDoc(
-      'Not an active API client, or the request or `url` is not on the client’s domain.',
+      'Not an active API client, or the request or the page is not on the client’s domain.',
     ),
   },
-} satisfies CustomEndpointDocumentation
+} satisfies CustomEndpointDocumentation & { 'x-internal'?: boolean }
 
 /**
  * POST /api/clients/report

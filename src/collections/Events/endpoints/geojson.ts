@@ -7,7 +7,7 @@ import { readFailureResponse, requireActiveClient } from '@/lib/endpoints'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
 import { LOCALES } from '@/lib/locales'
 import { CLIENT_READ_PARAMETERS, LIST_PARAMETERS } from '@/lib/openapi/clientReadParametersDocs'
-import { errorResponseDoc } from '@/lib/openapi/operations'
+import { CLIENT_FORBIDDEN, errorResponseDoc, refResponse } from '@/lib/openapi/operations'
 import type { Event } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 
@@ -97,16 +97,9 @@ const openapi = {
     },
   ],
   responses: {
-    '200': {
-      description: 'A GeoJSON FeatureCollection of events.',
-      content: {
-        'application/json': {
-          schema: { $ref: '#/components/schemas/EventFeatureCollection' },
-        },
-      },
-    },
+    '200': refResponse('EventFeatureCollection', 'A GeoJSON FeatureCollection of events.'),
     '400': errorResponseDoc('`select` missing, or `populate` missing at `depth > 1`.'),
-    '403': errorResponseDoc('Caller is not an active API client.'),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
   },
 } satisfies CustomEndpointDocumentation
 

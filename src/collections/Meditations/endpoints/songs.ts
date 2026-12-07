@@ -3,7 +3,12 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { emptyPaginatedResponse, requireActiveClient } from '@/lib/endpoints'
 import { selectParameter } from '@/lib/openapi/clientReadParametersDocs'
-import { docsResponse, errorResponseDoc, pathIdParam } from '@/lib/openapi/operations'
+import {
+  CLIENT_FORBIDDEN,
+  docsResponse,
+  errorResponseDoc,
+  pathIdParam,
+} from '@/lib/openapi/operations'
 import type { Meditation, Song } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -45,7 +50,7 @@ const openapi = {
   summary: 'Retrieve songs for a meditation',
   description:
     'Use this to offer background music while a user meditates. Returns the songs in ' +
-    "the meditation's song tag, in random order, up to 100.",
+    `the meditation's song tag, in random order, up to ${SONG_LIMIT}.`,
   operationId: 'meditationSongs',
   parameters: [
     pathIdParam('id', 'Meditation ID.'),
@@ -62,7 +67,7 @@ const openapi = {
       paginated: true,
     }),
     '400': errorResponseDoc('Invalid meditation ID.'),
-    '403': errorResponseDoc('Caller is not an active API client.'),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
     '404': errorResponseDoc('Meditation not found.'),
   },
 } satisfies CustomEndpointDocumentation

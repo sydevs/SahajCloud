@@ -9,9 +9,11 @@ import { selectAudienceFeed } from '@/lib/lectures/audienceFeed'
 import { LECTURE_FEED_POPULATE, LECTURE_FEED_SELECT } from '@/lib/lectures/lectureShape'
 import {
   audiencesIdsParam,
-  forAudienceLimitParam,
+  CLIENT_FORBIDDEN,
   docsResponse,
   errorResponseDoc,
+  QUERY_INVALID,
+  queryParameters,
 } from '@/lib/openapi/operations'
 import type { Lecture } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
@@ -19,7 +21,7 @@ import { asTrustedReq } from '@/plugins/usage/hooks'
 
 const querySchema = z.object({
   audiences: audiencesQueryParamSchema,
-  limit: z.coerce.number().int().min(1).max(100),
+  limit: z.coerce.number().int().min(1).max(100).describe('Maximum number of docs to return.'),
 })
 
 const openapi = {
@@ -30,11 +32,11 @@ const openapi = {
     'their audiences as player-ready records, higher `priority` first and the rest in ' +
     'random order.',
   operationId: 'lecturesForAudience',
-  parameters: [audiencesIdsParam, forAudienceLimitParam(100)],
+  parameters: [audiencesIdsParam, ...queryParameters(querySchema.pick({ limit: true }))],
   responses: {
     '200': docsResponse('#/components/schemas/LecturePlayerData', 'Lectures for the audiences.'),
-    '400': errorResponseDoc('Query param validation failed.'),
-    '403': errorResponseDoc('Caller is not an active API client.'),
+    '400': errorResponseDoc(QUERY_INVALID),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
   },
 } satisfies CustomEndpointDocumentation
 

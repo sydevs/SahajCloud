@@ -13,7 +13,9 @@ import { readJobStageConfig } from '@/components/admin/JobStageView/stages'
 import { rootEndpoints } from '@/endpoints'
 import { depthParameter } from '@/lib/openapi/clientReadParametersDocs'
 import { isRecord } from '@/lib/utilities/isRecord'
+import type { ProjectSlug } from '@/payload-types'
 import config from '@/payload.config'
+import { getProjectSlugs } from '@/plugins/access'
 import { generateFilteredSpec, generateSpec } from '@/plugins/openapi/filteredSpec'
 import { filterSpec, rootEndpointPathsFrom, type OpenAPISpec } from '@/plugins/openapi/specFilter'
 
@@ -381,8 +383,6 @@ describe('the readiness marker reaches payload-types', { timeout: TIMEOUT }, () 
 
 /**
  * The OpenAPI document, generated from the sanitized config as `/api/openapi.json` generates it.
- * These live here rather than in `openapi-custom-endpoints.spec.ts` so that only one spec pays the
- * config import; the rest of the OpenAPI rules stay there with no Payload config at all.
  */
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const
 
@@ -403,6 +403,17 @@ const specRequest = async () => {
     protocol: 'https:',
     headers: new Headers({ host: 'cloud.test' }),
   }
+}
+
+// One generation per project for the whole file: each one costs about 0.2 s.
+const filteredSpecs = new Map<ProjectSlug | null, Promise<OpenAPISpec>>()
+const filteredSpecFor = (project: ProjectSlug | null): Promise<OpenAPISpec> => {
+  let spec = filteredSpecs.get(project)
+  if (!spec) {
+    spec = specRequest().then((req) => generateFilteredSpec(req, project))
+    filteredSpecs.set(project, spec)
+  }
+  return spec
 }
 
 const collectRefs = (node: unknown, refs: Set<string> = new Set()): Set<string> => {
@@ -432,7 +443,7 @@ describe('the generated document (OpenAPI)', { timeout: TIMEOUT }, () => {
   // into a `custom.openapi` can name nothing. Two did, for as long as a guessed
   // naming rule stood in for the generator.
   it('resolves every $ref to a component that exists', async () => {
-    const spec = await generateFilteredSpec(await specRequest(), null)
+    const spec = await filteredSpecFor(null)
     const components = spec.components as Record<string, Record<string, unknown>>
     const unresolved = [...collectRefs(spec)].filter((ref) => {
       const [, kind, name] = /^#\/components\/(\w+)\/(.+)$/.exec(ref) ?? []
@@ -442,7 +453,7 @@ describe('the generated document (OpenAPI)', { timeout: TIMEOUT }, () => {
   })
 
   it('requires only security schemes the document defines', async () => {
-    const spec = await generateFilteredSpec(await specRequest(), null)
+    const spec = await filteredSpecFor(null)
     const schemes = Object.keys(spec.components?.securitySchemes ?? {})
     const undefinedSchemes = operationsIn(spec).flatMap(([key, operation]) =>
       ((operation.security ?? []) as Record<string, string[]>[]).flatMap((requirement) =>
@@ -457,7 +468,7 @@ describe('the generated document (OpenAPI)', { timeout: TIMEOUT }, () => {
   // `restoreFindByIdResponses` — payload-oapi 0.3 documents the read with the
   // `{ message, doc }` envelope a write returns.
   it('documents a by-id read as the bare document it returns', async () => {
-    const spec = await generateFilteredSpec(await specRequest(), null)
+    const spec = await filteredSpecFor(null)
     const envelopes = operationsIn(spec)
       .filter(([key]) => key.startsWith('get ') && key.endsWith('/{id}'))
       .filter(([, operation]) =>
@@ -470,8 +481,8 @@ describe('the generated document (OpenAPI)', { timeout: TIMEOUT }, () => {
   // Payload's own root routes sit on the sanitized `config.endpoints`, which is
   // why the exemption reads the repo's `rootEndpoints` instead.
   it("keeps Payload's /api/access out of every project", async () => {
-    for (const project of ['sahaj-atlas', 'wemeditate-web', 'wemeditate-app', null] as const) {
-      const spec = await generateFilteredSpec(await specRequest(), project)
+    for (const project of [...getProjectSlugs(), null]) {
+      const spec = await filteredSpecFor(project)
       expect(spec.paths?.['/api/access']?.get?.['x-internal'], String(project)).toBe(true)
     }
   })
@@ -503,8 +514,8 @@ describe('root endpoints in the filtered spec (OpenAPI)', { timeout: TIMEOUT }, 
   it('stays visible in every project spec despite owning no collection', async () => {
     // A root endpoint names no collection, so without the root-path exemption
     // the project tier reads it as "not in this project" and hides it everywhere.
-    for (const project of ['sahaj-atlas', 'wemeditate-web', 'wemeditate-app'] as const) {
-      const filtered = await generateFilteredSpec(await specRequest(), project)
+    for (const project of getProjectSlugs()) {
+      const filtered = await filteredSpecFor(project)
       const paths = documentedRootPaths(filtered)
       expect(paths).toContain('/api/atlas/seo')
       expect(paths).toContain('/api/atlas/sitemap')

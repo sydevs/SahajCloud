@@ -7,9 +7,10 @@ import { audiencesQueryParamSchema } from '@/lib/audiences/audiencesQueryParam'
 import { parseQuery, requireActiveClient } from '@/lib/endpoints'
 import {
   audiencesIdsParam,
-  forAudienceLimitParam,
+  CLIENT_FORBIDDEN,
   docsResponse,
   errorResponseDoc,
+  QUERY_INVALID,
   queryParameters,
 } from '@/lib/openapi/operations'
 import { weightedSample } from '@/lib/utilities/weightedSample'
@@ -95,7 +96,7 @@ const querySchema = z.object({
   targetSection: z
     .enum(['hero', 'highlights', 'lectures'])
     .describe('Section of the app where the card will be shown.'),
-  limit: z.coerce.number().int().min(1).max(20),
+  limit: z.coerce.number().int().min(1).max(20).describe('Maximum number of docs to return.'),
 })
 
 const openapi = {
@@ -106,15 +107,11 @@ const openapi = {
     'published cards for `targetSection` that match any of their audiences and all of ' +
     "each card's conditions, picked at random weighted by `weight`.",
   operationId: 'appCardsForAudience',
-  parameters: [
-    audiencesIdsParam,
-    ...queryParameters(querySchema.pick({ targetSection: true })),
-    forAudienceLimitParam(20),
-  ],
+  parameters: [audiencesIdsParam, ...queryParameters(querySchema.omit({ audiences: true }))],
   responses: {
     '200': docsResponse('#/components/schemas/AppCard', 'App cards for the audiences.'),
-    '400': errorResponseDoc('Query param validation failed.'),
-    '403': errorResponseDoc('Caller is not an active API client.'),
+    '400': errorResponseDoc(QUERY_INVALID),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
   },
 } satisfies CustomEndpointDocumentation
 

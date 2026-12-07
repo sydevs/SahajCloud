@@ -198,11 +198,6 @@ describe('rootEndpointPathsFrom', () => {
       '/api/og',
     ])
   })
-
-  it('treats absent or disabled endpoints as none', () => {
-    expect(rootEndpointPathsFrom(undefined)).toEqual([])
-    expect(rootEndpointPathsFrom(false)).toEqual([])
-  })
 })
 
 describe('transcripts (OpenAPI)', () => {

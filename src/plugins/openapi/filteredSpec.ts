@@ -15,12 +15,7 @@ type SpecRequest = Pick<PayloadRequest, 'payload' | 'protocol' | 'headers'>
 
 /** The unfiltered document, as payload-oapi's own `/openapi-raw.json` serves it. */
 export async function generateSpec(req: SpecRequest): Promise<OpenAPISpec> {
-  return (await generateV31Spec(req, {
-    ...openapiOptions,
-    authEndpoint: '/openapi-auth', // Required by generator for security schemes
-    filters: {},
-    apiBasePath: null,
-  })) as OpenAPISpec
+  return (await generateV31Spec(req, openapiOptions)) as OpenAPISpec
 }
 
 /**

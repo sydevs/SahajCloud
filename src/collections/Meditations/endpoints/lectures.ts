@@ -15,9 +15,12 @@ import {
 import { recomputeWeightsForMeditation } from '@/lib/meditations/nodeWeights'
 import {
   audiencesIdsParam,
-  forAudienceLimitParam,
+  CLIENT_FORBIDDEN,
   errorResponseDoc,
+  idListParam,
   pathIdParam,
+  QUERY_INVALID,
+  queryParameters,
   relevanceDocsResponse,
 } from '@/lib/openapi/operations'
 import type {
@@ -69,7 +72,7 @@ export type RelatedLecturesResponse = {
 
 const querySchema = z.object({
   audiences: audiencesQueryParamSchema,
-  limit: z.coerce.number().int().min(1).max(100),
+  limit: z.coerce.number().int().min(1).max(100).describe('Maximum number of docs to return.'),
   userChoice: z.coerce.number().int().optional(),
   excludedLectureIds: commaSeparatedIntIds,
 })
@@ -85,7 +88,7 @@ const openapi = {
   parameters: [
     pathIdParam('id', 'Meditation ID.'),
     audiencesIdsParam,
-    forAudienceLimitParam(100),
+    ...queryParameters(querySchema.pick({ limit: true })),
     {
       name: 'userChoice',
       in: 'query',
@@ -94,13 +97,10 @@ const openapi = {
         'User Choice ID. Lectures with this tag come first, even with no chakra overlap.',
       schema: { type: 'integer' },
     },
-    {
-      name: 'excludedLectureIds',
-      in: 'query',
-      required: false,
-      description: 'Comma-separated lecture IDs to exclude, e.g. ones already watched.',
-      schema: { type: 'string' },
-    },
+    idListParam(
+      'excludedLectureIds',
+      'Comma-separated lecture IDs to exclude, e.g. ones already watched.',
+    ),
   ],
   responses: {
     '200': relevanceDocsResponse(
@@ -109,8 +109,8 @@ const openapi = {
       'Related lectures. `source` is `audience-fallback` when nothing matched; ' +
         '`relevanceCount` counts the leading ranked matches.',
     ),
-    '400': errorResponseDoc('Query param validation failed.'),
-    '403': errorResponseDoc('Caller is not an active API client.'),
+    '400': errorResponseDoc(QUERY_INVALID),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
     '404': errorResponseDoc('Meditation not found.'),
   },
 } satisfies CustomEndpointDocumentation
