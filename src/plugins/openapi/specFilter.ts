@@ -428,6 +428,13 @@ export function filterSpec(spec: OpenAPISpec, options: FilterOptions = {}): Open
         continue
       }
 
+      // The public intake is in no project, so that project membership grants no read of
+      // it; its create alone is published to every project rather than to none.
+      const isPublicIntake =
+        method === 'post' &&
+        isBaseCollectionPath(path) &&
+        ALLOW_POST_FOR.includes(collection as CollectionSlug)
+
       let shouldMark = false
 
       // Tier 1: Mark if collection is always hidden (system collections)
@@ -436,7 +443,7 @@ export function filterSpec(spec: OpenAPISpec, options: FilterOptions = {}): Open
       }
 
       // Tier 2: Mark if collection is not in allowed collections for this project
-      if (isNotInAllowedCollections) {
+      if (isNotInAllowedCollections && !isPublicIntake) {
         shouldMark = true
       }
 
@@ -454,11 +461,7 @@ export function filterSpec(spec: OpenAPISpec, options: FilterOptions = {}): Open
       // collection is in ALLOW_POST_FOR. A hand-authored custom POST subpath is
       // never a base collection path, so this branch never marks one — whether
       // such a subpath is documented at all is its own `custom.openapi`'s question.
-      if (
-        method === 'post' &&
-        isBaseCollectionPath(path) &&
-        !ALLOW_POST_FOR.includes(collection as CollectionSlug)
-      ) {
+      if (method === 'post' && isBaseCollectionPath(path) && !isPublicIntake) {
         shouldMark = true
       }
 

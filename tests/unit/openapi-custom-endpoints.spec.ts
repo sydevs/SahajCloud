@@ -81,19 +81,10 @@ describe('Atlas events custom endpoints (OpenAPI)', () => {
       expect(op('/api/events', 'get')['x-internal']).toBeFalsy()
     })
 
-    it('hides the user-submissions POST — ALLOW_POST_FOR is necessary but not sufficient', () => {
-      // Two independent tiers can hide a POST, and the unified intake clears
-      // only one of them. `ALLOW_POST_FOR` stops the create-specific rule from
-      // hiding it, but tier 2 hides every path whose collection is in no
-      // project — and `user-submissions` is deliberately in none, because
-      // project membership is what grants implicit read to a project's roles,
-      // and this collection carries every kind of personal data it takes in.
-      //
-      // So the public intake is discoverable from the generated types (which is
-      // how the Atlas SDK consumes it) rather than from /api/docs. Anyone who
-      // wants this POST documented needs to change project membership, not this
-      // list — which would also open reads.
-      expect(op('/api/user-submissions', 'post')['x-internal']).toBe(true)
+    it('publishes the user-submissions POST, though the collection is in no project', () => {
+      // `user-submissions` stays out of every project so no role gains implicit read of it.
+      expect(op('/api/user-submissions', 'post')['x-internal']).toBeFalsy()
+      expect(op('/api/user-submissions', 'get')['x-internal']).toBe(true)
     })
   })
 })

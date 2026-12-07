@@ -70,9 +70,7 @@ filterSpec(rawSpec, {
 
 **`ALLOW_POST_FOR`** lists the collections that may accept POST in the public spec: `user-submissions`, the one public intake.
 
-**`ALLOW_POST_FOR` is necessary but not sufficient.** Two independent tiers can each mark a POST `x-internal`: clearing the create-specific one leaves the second untouched, since **any path whose collection is in no project is hidden**. Both public intakes sit in no project on purpose — that is what stops project membership granting implicit read to a project's roles — so both POSTs stay `x-internal` despite this list. Clients discover them through the generated types, not `/api/docs`.
-
-To document one of them, change project membership instead — which also grants that project's roles implicit read, so add it only if they should have it — — not another entry here. `tests/unit/openapi-custom-endpoints.spec.ts` pins both directions.
+**An `ALLOW_POST_FOR` create is published to every project**, even though `user-submissions` is in none. It sits in no project on purpose — membership would grant that project's roles implicit read of the personal data it holds — so the project tier exempts only its base `POST`; its reads stay `x-internal`. `tests/unit/openapi-custom-endpoints.spec.ts` pins both.
 
 **Project-based filtering.** With a project specified, only its collections show. Otherwise the union of all client-role collections shows. This uses `getProjectCollections()` and `getRoleOptions()` from `@/plugins/access` — not duplicate helpers.
 
