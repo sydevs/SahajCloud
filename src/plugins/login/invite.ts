@@ -13,12 +13,12 @@ import { weMeditatePreviewUrl } from '@/lib/env'
 import { notificationFrequency } from '@/lib/notifications/preferences'
 import { adminDocPath, adminPath } from '@/lib/utilities/adminUrl'
 import { stripNewlines } from '@/lib/utilities/emailSafeText'
+import { hostOf } from '@/lib/utilities/url'
 import type { NotificationPreferences } from '@/payload-types'
 import { renderEmail } from '@/plugins/email'
 
 import {
   type GrantSummary,
-  hostOf,
   type ItemDetails,
   type LocaleGrant,
   type PendingInvitation,

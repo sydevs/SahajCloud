@@ -18,6 +18,7 @@ import {
 import { findManagerForRegion, managerDisplayName } from '@/lib/notifications/recipients'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
+import { hostOf } from '@/lib/utilities/url'
 import type { Client, Event, ProjectSlug, Region } from '@/payload-types'
 import {
   getJoinProject,
@@ -530,6 +531,8 @@ async function describeEvent(
 ): Promise<ItemDetails> {
   const online = event.eventType === 'online'
   const regionId = relationId(event.region)
+  const base =
+    event.webUrl ?? (req ? await getCanonicalUrlBase(req, regionId).catch(() => null) : null)
 
   return {
     kind: 'event',
@@ -542,7 +545,8 @@ async function describeEvent(
       denials: event.systemMeta?.communityFeedback?.denials ?? 0,
     }).denied,
     created,
-    site: await eventSite(event, regionId, req),
+    // Unpublished, the host is the one its region's canonical owner resolves to.
+    site: base ? hostOf(base) : null,
     regionManager: regionId === null ? null : await regionManager(regionId),
     registersOnline: event.registrationMode !== 'external',
     offMap:
@@ -553,24 +557,6 @@ async function describeEvent(
           : 'draft',
   }
 }
-
-/**
- * The host a class's page is on — or, unpublished, the host it will be on,
- * which is the one its region's canonical owner resolves to.
- */
-async function eventSite(
-  event: Event,
-  regionId: null | number,
-  req: PayloadRequest | undefined,
-): Promise<null | string> {
-  const base =
-    event.webUrl ?? (req ? await getCanonicalUrlBase(req, regionId).catch(() => null) : null)
-  return base ? hostOf(base) : null
-}
-
-/** A URL's host without its `www.` — how a reader names a site. */
-export const hostOf = (url: string): null | string =>
-  URL.parse(url)?.host.replace(/^www\./, '') ?? null
 
 /** The classes the map draws across a region's whole subtree. */
 async function countClasses(region: Region, req: PayloadRequest): Promise<number> {
