@@ -104,6 +104,22 @@ describe('recordEmailBounce', () => {
     expect(notices[0]?.html).toContain(`/admin/collections/managers/${bounced.id}`)
   })
 
+  it('tells support when the nearest region manager is bounced too', async () => {
+    const above = await testData.createManager(payload, { name: 'Dia Dead' })
+    const bounced = await testData.createManager(payload, { name: 'Bix Bounced' })
+    const region = await testData.createRegion(payload, { managers: [above.id] })
+    const event = await testData.createEvent(payload, { manager: bounced.id, region: region.id })
+    await recordEmailBounce({ bounce: bounceOf(above), payload })
+    emailAdapter.clearCapturedEmails()
+
+    await recordEmailBounce({ bounce: bounceOf(bounced), payload })
+
+    expect(mailTo(above.email)).toHaveLength(0)
+    const notices = mailTo(CONTACT_EMAIL)
+    expect(notices).toHaveLength(1)
+    expect(notices[0]?.html).toContain(event.title)
+  })
+
   it('announces an address once, however often Resend delivers or it bounces', async () => {
     const bounced = await testData.createManager(payload, { name: 'Bo Bounced' })
     await testData.createPage(payload, { managers: [bounced.id] })

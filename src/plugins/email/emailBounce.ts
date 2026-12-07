@@ -113,13 +113,14 @@ async function sendBounceNotices({ manager, payload }: { manager: Recipient; pay
   const regions = new Set(documents.flatMap(({ region }) => region ?? []))
   const nearest = new Map(
     await Promise.all(
-      [...regions].map(
-        async (region) =>
-          [
-            region,
-            await findManagerForRegion(payload, region, { excludeManagerId: manager.id }),
-          ] as const,
-      ),
+      [...regions].map(async (region) => {
+        const found = await findManagerForRegion(payload, region, {
+          excludeManagerId: manager.id,
+        })
+        // A region manager whose own address has bounced cannot read the notice,
+        // so the documents under them go to support instead.
+        return [region, found?.manager.emailBouncedAt ? null : found] as const
+      }),
     ),
   )
 
