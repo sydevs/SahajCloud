@@ -11,7 +11,7 @@ import {
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { weMeditatePreviewUrl } from '@/lib/env'
 import { notificationFrequency } from '@/lib/notifications/preferences'
-import { adminDocPath, adminUrl } from '@/lib/utilities/adminUrl'
+import { adminDocPath, adminPath } from '@/lib/utilities/adminUrl'
 import { stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { NotificationPreferences } from '@/payload-types'
 import { renderEmail } from '@/plugins/email'
@@ -162,8 +162,6 @@ function linkMaker({
       url ? followLinkUrl(config, doc.id, url, secret, now) : Promise.resolve(null),
   }
 }
-
-const adminPath = (path: `/${string}`) => new URL(adminUrl(path)).pathname
 
 async function emailProps({
   assigner,
