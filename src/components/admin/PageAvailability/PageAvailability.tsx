@@ -6,7 +6,12 @@ import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { isPublished } from '@/fields/publicUrlFields'
 import { loadServicePages, pagePlacement } from '@/lib/pageServices'
 
-import { PAGE_SERVICES, pageAvailability, type PagePlacements } from './availability'
+import {
+  AVAILABILITY_DESCRIPTION,
+  PAGE_SERVICES,
+  pageAvailability,
+  type PagePlacements,
+} from './availability'
 import { AvailabilityField } from './AvailabilityField'
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
 
@@ -21,7 +26,7 @@ import { readAsRequestUser } from '../helpers/readAsRequestUser'
  * It reads the **published** row, not the draft the editor is typing into,
  * because that is the one a service serves.
  */
-const PageAvailability: UIFieldServerComponent = async ({ field, id, req }) => {
+const PageAvailability: UIFieldServerComponent = async ({ field, id, path, req }) => {
   const pageId = typeof id === 'string' ? Number(id) : id
   if (pageId == null || Number.isNaN(pageId)) return null
 
@@ -39,8 +44,10 @@ const PageAvailability: UIFieldServerComponent = async ({ field, id, req }) => {
 
   return (
     <AvailabilityField
+      description={AVAILABILITY_DESCRIPTION}
       label={field.label}
-      report={pageAvailability(isPublished(page._status, req.locale), placements)}
+      path={path}
+      rows={pageAvailability(isPublished(page._status, req.locale), placements)}
       style={mergeFieldStyles(field.admin)}
     />
   )

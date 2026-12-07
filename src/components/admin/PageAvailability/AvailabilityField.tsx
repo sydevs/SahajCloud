@@ -1,10 +1,10 @@
 'use client'
 
-import type { PageAvailabilityReport } from './availability'
-import type { StaticLabel } from 'payload'
+import type { AvailabilityRow } from './availability'
+import type { StaticDescription, StaticLabel } from 'payload'
 import type { CSSProperties } from 'react'
 
-import { FieldLabel } from '@payloadcms/ui'
+import { FieldDescription, FieldLabel, Pill } from '@payloadcms/ui'
 import React from 'react'
 
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
@@ -12,29 +12,31 @@ import { StackedTable } from '@/components/admin/helpers/stackedTable'
 import styles from './PageAvailability.module.css'
 
 /**
- * Where the page stands in each service, as one condensed table — the shape the
- * Install tab's progress uses, since both answer "which of these is done" at a
- * glance.
+ * Where the page stands in each service, as one condensed table of service and
+ * status — a status `Pill` as the event Registrations table draws one.
  *
- * The field's whole client half: `StackedTable` and `FieldLabel` are client
- * components, and nothing here reads form state, so the server component beside
- * it hands over a finished report. ⚠ **`FieldLabel` is passed no `path`**, so it
- * renders a `<span>` rather than a label resolving to a control this read-only
- * panel does not have (`docs/rules/admin-ui.md`).
+ * The field's whole client half: nothing here reads form state, so the server
+ * component beside it hands over finished rows. ⚠ **`FieldLabel` is passed no
+ * `path`**, so it renders a `<span>` rather than a label resolving to a control
+ * this read-only panel does not have (`docs/rules/admin-ui.md`).
  */
 export function AvailabilityField({
+  description,
   label,
-  report: { hint, rows },
+  path,
+  rows,
   style,
 }: {
+  description?: StaticDescription
   label?: StaticLabel
-  report: PageAvailabilityReport
+  path: string
+  rows: AvailabilityRow[]
   style?: CSSProperties
 }): React.ReactElement {
   return (
     <div className="field-type" style={style}>
       <FieldLabel label={label} />
-      <div className="field-type__wrap">
+      <div className={`field-type__wrap ${styles.availability}`}>
         <StackedTable
           appearance="condensed"
           columns={[
@@ -46,21 +48,21 @@ export function AvailabilityField({
                   {row.note ? <span className={styles.note}>{row.note}</span> : null}
                 </span>
               )),
-              heading: 'Service',
+              heading: null,
             },
             {
               accessor: 'status',
               cells: rows.map((row) => (
-                <span className={`${styles.status} ${styles[row.tone]}`} key={row.service}>
+                <Pill key={row.service} pillStyle={row.pillStyle} size="small">
                   {row.status}
-                </span>
+                </Pill>
               )),
-              heading: 'Status',
+              heading: null,
             },
           ]}
           rows={rows.map((row) => ({ id: row.service }))}
         />
-        {hint ? <p className={styles.hint}>{hint}</p> : null}
+        <FieldDescription description={description} path={path} />
       </div>
     </div>
   )

@@ -1,3 +1,9 @@
+/* Each row names its service, so the table needs no header row. Payload's
+   `Table` always renders one; `StackedTable` hides it on a phone already. */
+.availability :global(thead) {
+  display: none;
+}
+
 .service {
   display: inline-flex;
   flex-direction: column;
@@ -10,28 +16,8 @@
   overflow-wrap: anywhere;
 }
 
-.status {
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.success {
-  color: var(--theme-success-500);
-}
-
-.warning {
-  color: var(--theme-warning-500);
-}
-
-/* Not placed is an ordinary state, so it reads quietly rather than as a verdict. */
-.neutral {
-  font-weight: 400;
-  color: var(--theme-elevation-500);
-}
-
-.hint {
-  margin: calc(var(--base) * 0.4) 0 0;
-  font-size: 0.85em;
-  line-height: 1.4;
-  color: var(--theme-elevation-500);
+/* Payload's `Table` keeps a list view's bottom margin; a field's description
+   sits right under its control. */
+.availability :global(.table) {
+  margin-bottom: 0;
 }

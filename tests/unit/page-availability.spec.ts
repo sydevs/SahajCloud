@@ -21,66 +21,57 @@ const named = { by: 'name' } as const
 const tagged = (tag: string) => ({ by: 'tag', tag }) as const
 
 describe('the availability table', () => {
-  it('names what placed a published page in each service, and asks for nothing', () => {
-    const { rows, hint } = pageAvailability(true, placed({ web: tagged('wisdom'), app: named }))
+  it('marks a published page published, naming the tag only where a tag includes it', () => {
+    const rows = pageAvailability(true, placed({ web: tagged('wisdom'), app: named }))
     expect(rows).toEqual([
       {
         service: 'web',
         label: 'Website',
-        status: 'Available',
-        tone: 'success',
+        status: 'Published',
+        pillStyle: 'success',
         note: 'Tagged “wisdom”',
       },
-      {
-        service: 'app',
-        label: 'App',
-        status: 'Available',
-        tone: 'success',
-        note: 'Named in its configuration',
-      },
+      { service: 'app', label: 'App', status: 'Published', pillStyle: 'success' },
     ])
-    // Placed in both, so there is nothing left to name it in.
-    expect(hint).toBeUndefined()
   })
 
-  it('leaves a service that carries the page alone, and says where to place the other', () => {
-    const { rows, hint } = pageAvailability(true, placed({ web: named }))
-    expect(rows[1]).toEqual({ service: 'app', label: 'App', status: 'Not placed', tone: 'neutral' })
-    expect(hint).toContain('We Meditate App › Configuration')
-    expect(hint).not.toContain('We Meditate Web')
+  it('leaves a service that does not include the page grey when the other does', () => {
+    const rows = pageAvailability(true, placed({ web: named }))
+    expect(rows[1]).toEqual({
+      service: 'app',
+      label: 'App',
+      status: 'Not included',
+      pillStyle: 'light-gray',
+    })
   })
 
-  it('colours both rows amber when no configuration places a published page', () => {
-    const { rows, hint } = pageAvailability(true, placed({}))
-    expect(rows.map((row) => [row.status, row.tone])).toEqual([
-      ['Not placed', 'warning'],
-      ['Not placed', 'warning'],
+  it('colours both rows amber when no configuration includes the page', () => {
+    const rows = pageAvailability(true, placed({}))
+    expect(rows.map((row) => [row.status, row.pillStyle])).toEqual([
+      ['Not included', 'warning'],
+      ['Not included', 'warning'],
     ])
-    expect(hint).toContain('We Meditate Web › Configuration')
-    expect(hint).toContain('We Meditate App › Configuration')
   })
 
-  it('reports publish as the blocker on a placed row, and placement on the other', () => {
-    const { rows, hint } = pageAvailability(false, placed({ app: tagged('technique') }))
+  it('reports publish as the blocker on an included row, and inclusion on the other', () => {
+    const rows = pageAvailability(false, placed({ app: tagged('technique') }))
     expect(rows[0]).toEqual({
       service: 'web',
       label: 'Website',
-      status: 'Not placed',
-      tone: 'neutral',
+      status: 'Not included',
+      pillStyle: 'light-gray',
     })
     expect(rows[1]).toEqual({
       service: 'app',
       label: 'App',
       status: 'Not published',
-      tone: 'warning',
+      pillStyle: 'warning',
       note: 'Tagged “technique”',
     })
-    expect(hint).toContain('We Meditate Web › Configuration')
   })
 
-  it('asks for a placement first when a draft has none', () => {
-    const { rows, hint } = pageAvailability(false, placed({}))
-    expect(rows.every((row) => row.status === 'Not placed')).toBe(true)
-    expect(hint).toContain('We Meditate Web › Configuration')
+  it('reports inclusion first when a draft is included nowhere', () => {
+    const rows = pageAvailability(false, placed({}))
+    expect(rows.every((row) => row.status === 'Not included')).toBe(true)
   })
 })
