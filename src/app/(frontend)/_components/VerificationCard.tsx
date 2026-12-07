@@ -11,6 +11,15 @@ import {
   type PageAction,
 } from './PublicPage'
 
+/** Each string on its own line. */
+const stacked = (values: string[]): ReactNode =>
+  values.map((line, i) => (
+    <span key={i}>
+      {line}
+      {i < values.length - 1 ? <br /> : null}
+    </span>
+  ))
+
 /**
  * The class's key facts: the shared `EventDetails` built by
  * `buildEventEmailDetails`, which the reminder email's class card renders too,
@@ -32,18 +41,11 @@ export function EventSummary({ brand, details }: { brand: EmailBrand; details: E
     })
   }
   if (details.schedule) rows.push({ label: 'Schedule', value: details.schedule })
-  if (details.breaks && details.breaks.length > 0) {
-    rows.push({
-      label: 'Scheduled breaks',
-      value: details.breaks.map((line, i) => (
-        <span key={i}>
-          {line}
-          {i < details.breaks!.length - 1 ? <br /> : null}
-        </span>
-      )),
-    })
+  if (details.breaks?.length)
+    rows.push({ label: 'Scheduled breaks', value: stacked(details.breaks) })
+  if (details.contact?.length) {
+    rows.push({ label: 'Seekers can reach', value: stacked(details.contact) })
   }
-  if (details.contact) rows.push({ label: 'Seekers can reach', value: details.contact })
   if (typeof details.recentRegistrations === 'number') {
     rows.push({
       label: 'Registrations',
