@@ -19,7 +19,11 @@ So it loads on every Railway preview and every local `pnpm dev`. `/api/health` r
 `fixture: loading | loaded | failed | off`, and boots Payload itself when nothing has yet, since
 Payload otherwise boots on first use. CI's `Wait for the preview's fixture` step polls the Railway
 host until `loaded` and fails on anything else, naming which (`scripts/wait-preview-fixture.ts`).
-A failed row is logged in full as `[fixture] <collection> <id> failed to load`.
+
+A failed row is logged in full as `[fixture] <collection> <id> failed to load`, and named in the
+answer's `fixtureRefused` — its slug, its id and Payload's message, absent unless a row was
+refused. The CI annotation prints those rows, because a cloud session can read neither Railway's
+deploy log nor a gated preview, and so diagnosed nothing (#1368).
 
 ## Adding or changing an entry
 

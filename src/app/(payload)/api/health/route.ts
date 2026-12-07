@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 
-import { fixtureEnabled, fixtureStatus, type FixtureStatus } from '@/fixture/gate'
+import { fixtureEnabled, fixtureRefusals, fixtureStatus, type FixtureStatus } from '@/fixture/gate'
 import { deploymentEnvironment } from '@/lib/env/deploymentEnvironment'
 
 /**
@@ -25,6 +25,9 @@ async function fixtureHealth(): Promise<FixtureStatus> {
 
 export async function GET() {
   try {
+    const fixture = await fixtureHealth()
+    const refused = fixtureRefusals()
+
     // Basic health check - ensure the application is running
     const health = {
       status: 'ok',
@@ -44,9 +47,14 @@ export async function GET() {
       // and tells the reader to merge the base (#1124), so omitting it on any
       // path would send them there for nothing.
       commit: process.env.RAILWAY_GIT_COMMIT_SHA || 'unknown',
-      // CI waits for `loaded` on the head commit, and fails on `failed`. Only
-      // the word: the error is in the deploy log.
-      fixture: await fixtureHealth(),
+      // CI waits for `loaded` on the head commit, and fails on `failed`.
+      fixture,
+      // ⚠ **Absent unless the load refused a row**, so a preview that loaded
+      // answers byte-for-byte as it did before this key existed. Railway's
+      // deploy log was the only record of which row, and a cloud session
+      // cannot read it (#1368). The route is unauthenticated and never
+      // production, so a message is invented content — the stack stays out.
+      ...(refused.length > 0 ? { fixtureRefused: refused } : {}),
     }
 
     return NextResponse.json(health, { status: 200 })

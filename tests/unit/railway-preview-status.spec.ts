@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   classifyStatuses,
   discoverPreview,
+  fixtureError,
   HEALTH_ERRORS,
   pollFixture,
   pollHealth,
@@ -372,7 +373,7 @@ describe('pollFixture', () => {
       if (answer instanceof Error) throw answer
       return answer
     })
-    const outcome = pollFixture({
+    const result = pollFixture({
       fetchHealth,
       expectedSha: HEAD_SHA,
       timeoutMs: 60_000,
@@ -383,7 +384,7 @@ describe('pollFixture', () => {
       now: () => clock,
       log: () => {},
     })
-    return { outcome, fetchHealth }
+    return { result, outcome: result.then((r) => r.outcome), fetchHealth }
   }
 
   it('waits a load out until it ends', async () => {
@@ -404,6 +405,44 @@ describe('pollFixture', () => {
     await expect(run([{ commit: HEAD_SHA, fixture: 'loading' }]).outcome).resolves.toBe('loading')
     await expect(run([{ commit: HEAD_SHA, status: 'ok' }]).outcome).resolves.toBe('fieldless')
     await expect(run([new Error('HTTP 502')]).outcome).resolves.toBe('silent')
+  })
+
+  // Railway's deploy log was the only record of which row Payload refused, and
+  // a cloud session cannot read it (#1368).
+  it('carries every row a failed answer named, flattened and cut to one line', async () => {
+    // A refused insert carries its whole statement and parameters, so the
+    // annotation keeps each row's identity and cuts its message.
+    const longMessage = `Failed query: ${'x'.repeat(400)}`
+    const rows = [
+      { slug: 'regions', id: 1_002_001, message: 'The following field is invalid: isoCode' },
+      { slug: 'images', id: 1_004_002, message: 'Refused\n  on two lines' },
+      { slug: 'meditations', id: 1_015_001, message: longMessage },
+    ]
+    const { outcome, refused } = await run([
+      { commit: HEAD_SHA, fixture: 'failed', fixtureRefused: rows },
+    ]).result
+    expect(outcome).toBe('failed')
+    expect(refused).toEqual(rows)
+
+    const annotation = fixtureError('failed', refused)
+    expect(annotation).toContain('regions 1002001 — The following field is invalid: isoCode')
+    expect(annotation).toContain('images 1004002 — Refused on two lines')
+    expect(annotation).toContain(`meditations 1015001 — ${longMessage.slice(0, 200)}`)
+    expect(annotation).not.toContain(longMessage.slice(0, 201))
+    // An ::error annotation ends at its first newline, so a row's own newline
+    // would drop every row after it out of the GitHub check.
+    expect(annotation).not.toContain('\n')
+  })
+
+  it('names no row for a build older than the field, and still names the failure', async () => {
+    const { result } = run([{ commit: HEAD_SHA, fixture: 'failed' }])
+    const { outcome, refused } = await result
+    expect(outcome).toBe('failed')
+    expect(refused).toEqual([])
+    const annotation = fixtureError('failed', refused)
+    expect(annotation).toMatch(/fixture: failed/)
+    expect(annotation).toMatch(/deploy log/)
+    expect(annotation).not.toMatch(/Payload refused:/)
   })
 
   // A replica still on the previous deploy reports that deploy's fixture as

@@ -48,15 +48,29 @@ export const fixtureEnabled = (): boolean =>
   })
 
 /**
+ * A row the load refused, as `/api/health` publishes it. The message, never the
+ * error: an error does not serialise, and the route is unauthenticated.
+ */
+export interface FixtureRefusal {
+  slug: string
+  id: number
+  message: string
+}
+
+/**
  * On `globalThis`, because the health route and `onInit` can sit in different
  * server bundles that each hold their own copy of this module.
  */
-const state = globalThis as { __sahajFixture?: { status: FixtureStatus } }
+const state = globalThis as {
+  __sahajFixture?: { status: FixtureStatus; refused: FixtureRefusal[] }
+}
 
 export const fixtureStatus = (): FixtureStatus | undefined => state.__sahajFixture?.status
 
-export const setFixtureStatus = (status: FixtureStatus): void => {
-  state.__sahajFixture = { status }
+export const fixtureRefusals = (): FixtureRefusal[] => state.__sahajFixture?.refused ?? []
+
+export const setFixtureStatus = (status: FixtureStatus, refused: FixtureRefusal[] = []): void => {
+  state.__sahajFixture = { status, refused }
 }
 
 /**
@@ -76,7 +90,14 @@ export function startFixtureLoad(payload: Payload): void {
       for (const { slug, id, error } of report.errors) {
         payload.logger.error({ err: error }, `[fixture] ${slug} ${id} failed to load`)
       }
-      setFixtureStatus(report.errors.length ? 'failed' : 'loaded')
+      setFixtureStatus(
+        report.errors.length ? 'failed' : 'loaded',
+        report.errors.map(({ slug, id, error }) => ({
+          slug,
+          id,
+          message: error instanceof Error ? error.message : String(error),
+        })),
+      )
       payload.logger.info(
         `[fixture] ${report.errors.length ? 'FAILED' : 'loaded'} in ${Date.now() - started} ms: ` +
           `${report.created} created, ${report.updated} updated, ${report.deleted} deleted, ` +
