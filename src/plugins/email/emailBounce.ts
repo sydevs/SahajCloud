@@ -127,8 +127,6 @@ const HELD: Record<
   regions: { kind: 'region', region: (doc) => (typeof doc.id === 'number' ? doc.id : null) },
 }
 
-const isHeld = (collection: string): collection is HeldCollection => collection in HELD
-
 async function sendBounceNotices({ manager, payload }: { manager: Recipient; payload: Payload }) {
   const documents = await readHeld(payload, manager.id)
   const regions = new Set(documents.flatMap(({ region }) => region ?? []))
@@ -219,11 +217,11 @@ async function sendBounceNotices({ manager, payload }: { manager: Recipient; pay
  */
 async function readHeld(payload: Payload, managerId: number): Promise<HeldDocument[]> {
   const joins = managerJoins(payload.collections[MANAGERS_COLLECTION].config.fields).filter(
-    ({ collection }) => isHeld(collection),
+    (join): join is typeof join & { collection: HeldCollection } => join.collection in HELD,
   )
   const read = await Promise.all(
     joins.map(async (join) => {
-      const collection = join.collection as HeldCollection
+      const { collection } = join
       const { docs } = await payload.find({
         collection,
         where: { and: [{ [join.on]: { in: [managerId] } }, ...(join.where ? [join.where] : [])] },
