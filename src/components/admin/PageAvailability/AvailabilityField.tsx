@@ -4,9 +4,10 @@ import type { AvailabilityRow } from './availability'
 import type { StaticDescription, StaticLabel } from 'payload'
 import type { CSSProperties } from 'react'
 
-import { ExternalLinkIcon, FieldDescription, FieldLabel, Pill } from '@payloadcms/ui'
+import { FieldDescription, FieldLabel, Pill } from '@payloadcms/ui'
 import React from 'react'
 
+import { ExternalLinkIcon } from '@/components/admin/ExternalLinkIcon'
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
 
 import styles from './PageAvailability.module.css'
@@ -61,7 +62,7 @@ export function AvailabilityField({
                   {...(row.href
                     ? {
                         to: row.href,
-                        icon: <ExternalLinkIcon />,
+                        icon: <ExternalLinkIcon size={10} />,
                         // `elementProps` is typed for a ref, but Pill spreads it onto its link.
                         elementProps: { target: '_blank', rel: 'noreferrer' } as never,
                       }
