@@ -6,6 +6,7 @@ import { Link, Text } from 'react-email'
 import type { InstallProblem } from '@/components/admin/InstallGuide/installModel'
 import { mailtoHref } from '@/lib/utilities/mailto'
 import type { ProjectSlug } from '@/payload-types'
+import type { EmailBrand } from '@/plugins/email'
 import { EMAIL_ICON_TONES, getEmailBrand, PROJECT_PURPOSE } from '@/plugins/email'
 
 import {
@@ -129,7 +130,7 @@ export interface ResponsibilityEmailProps {
 export function ResponsibilityEmail(props: ResponsibilityEmailProps) {
   const { name, project, settingsUrl } = props
   const brand = getEmailBrand(project)
-  const sections = buildSections(props)
+  const sections = buildSections(props, brand)
   const withHeadings = sections.length > 1
   const lead = sections[0]
 
@@ -178,27 +179,24 @@ interface Section {
  * email names nothing, and then it is never sent.
  */
 export function responsibilitySubject(props: ResponsibilityEmailProps): null | string {
-  return buildSections(props)[0]?.subject ?? null
+  return buildSections(props, getEmailBrand(props.project))[0]?.subject ?? null
 }
 
-function buildSections(props: ResponsibilityEmailProps): Section[] {
+function buildSections(props: ResponsibilityEmailProps, brand: EmailBrand): Section[] {
   return [
-    regionSection(props),
-    websiteSection(props),
-    classSection(props),
-    pageSection(props),
-    accessSection(props),
+    regionSection(props, brand),
+    websiteSection(props, brand),
+    classSection(props, brand),
+    pageSection(props, brand),
+    accessSection(props, brand),
   ].filter((section): section is Section => section !== null)
 }
 
-function regionSection({
-  assigner,
-  project,
-  regions,
-  supportEmail,
-}: ResponsibilityEmailProps): null | Section {
+function regionSection(
+  { assigner, regions, supportEmail }: ResponsibilityEmailProps,
+  brand: EmailBrand,
+): null | Section {
   if (regions.length === 0) return null
-  const brand = getEmailBrand(project)
   const titles = regions.map((region) => region.title)
   const names = joinList(titles)
   const short = subjectNames(titles, 'regions')
@@ -269,8 +267,10 @@ function regionDetails(region: RegionEntry): CardDetail[] {
   ]
 }
 
-function websiteSection({ assigner, project, websites }: ResponsibilityEmailProps): null | Section {
-  const brand = getEmailBrand(project)
+function websiteSection(
+  { assigner, websites }: ResponsibilityEmailProps,
+  brand: EmailBrand,
+): null | Section {
   if (websites.length === 0) return null
   const named = (site: WebsiteEntry) => site.domain ?? site.title
   const siteNames = websites.map(named)
@@ -333,8 +333,10 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
   }
 }
 
-function classSection({ assigner, classes, project }: ResponsibilityEmailProps): null | Section {
-  const brand = getEmailBrand(project)
+function classSection(
+  { assigner, classes }: ResponsibilityEmailProps,
+  brand: EmailBrand,
+): null | Section {
   if (!classes || classes.items.length === 0) return null
   const { created, items, registersOnline, registrationEmails, site, verifyEvery } = classes
   const count = items.length
@@ -418,8 +420,10 @@ function classNotice(item: ClassEntry) {
   return <Text style={warning}>{OFF_MAP[item.offMap ?? 'unknown']}</Text>
 }
 
-function pageSection({ assigner, pages, project }: ResponsibilityEmailProps): null | Section {
-  const brand = getEmailBrand(project)
+function pageSection(
+  { assigner, pages }: ResponsibilityEmailProps,
+  brand: EmailBrand,
+): null | Section {
   if (pages.length === 0) return null
   const single = pages.length === 1 ? pages[0]! : null
   const short = single ? `“${single.title}”` : `${pages.length} pages`
@@ -461,14 +465,11 @@ function pageSection({ assigner, pages, project }: ResponsibilityEmailProps): nu
 
 // No full-access copy: promotion to admin sends no email (owner decision,
 // 2026-12-04), and an admin's assignment names only what was assigned.
-function accessSection({
-  assigner,
-  openUrl,
-  project,
-  roles,
-}: ResponsibilityEmailProps): null | Section {
+function accessSection(
+  { assigner, openUrl, roles }: ResponsibilityEmailProps,
+  brand: EmailBrand,
+): null | Section {
   if (roles.length === 0) return null
-  const brand = getEmailBrand(project)
   const who = assigner ?? 'Someone'
   const opening =
     roles.length === 1
