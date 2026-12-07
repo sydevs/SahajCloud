@@ -12,7 +12,7 @@ import {
   validateNotificationPreferences,
 } from '@/lib/notifications/preferences'
 import { adminOnlyFieldAccess, getRoleOptions, getProjectOptions } from '@/plugins/access'
-import { clearEmailBounce } from '@/plugins/email/clearEmailBounce'
+import { clearEmailBounce } from '@/plugins/email/emailBounce'
 
 import { lockManagerFieldReads } from './access'
 import { helpRequest } from './endpoints/helpRequest'
