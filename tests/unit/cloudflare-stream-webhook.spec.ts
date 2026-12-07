@@ -114,7 +114,7 @@ describe('Cloudflare Stream webhook handler', () => {
       const sig = computeStreamSignature(body, STREAM_SECRET, STREAM_NOW_SECONDS)
       const header = `time=${STREAM_NOW_SECONDS},sig1=${sig}`
       const result = await verifySignature(body, header, STREAM_SECRET, STREAM_NOW_SECONDS)
-      expect(result).toEqual({ ok: true })
+      expect(result).toBeNull()
     })
 
     it('rejects a signature signed with the wrong secret', async () => {
@@ -126,7 +126,7 @@ describe('Cloudflare Stream webhook handler', () => {
       )
       const header = `time=${STREAM_NOW_SECONDS},sig1=${sig}`
       const result = await verifySignature(body, header, STREAM_SECRET, STREAM_NOW_SECONDS)
-      expect(result).toEqual({ ok: false, reason: 'mismatch' })
+      expect(result).toEqual({ error: 'Invalid signature', reason: 'mismatch', status: 401 })
     })
 
     it('rejects a stale signature (> 5 minutes in the past)', async () => {
@@ -135,7 +135,7 @@ describe('Cloudflare Stream webhook handler', () => {
       const sig = computeStreamSignature(body, STREAM_SECRET, staleTime)
       const header = `time=${staleTime},sig1=${sig}`
       const result = await verifySignature(body, header, STREAM_SECRET, STREAM_NOW_SECONDS)
-      expect(result).toEqual({ ok: false, reason: 'stale' })
+      expect(result).toEqual({ error: 'Stale signature', reason: 'stale', status: 401 })
     })
 
     it('rejects a signature from > 5 minutes in the future', async () => {
@@ -144,24 +144,32 @@ describe('Cloudflare Stream webhook handler', () => {
       const sig = computeStreamSignature(body, STREAM_SECRET, futureTime)
       const header = `time=${futureTime},sig1=${sig}`
       const result = await verifySignature(body, header, STREAM_SECRET, STREAM_NOW_SECONDS)
-      expect(result).toEqual({ ok: false, reason: 'stale' })
+      expect(result).toEqual({ error: 'Stale signature', reason: 'stale', status: 401 })
     })
 
     it('rejects a missing header', async () => {
       const result = await verifySignature('{}', null, STREAM_SECRET, STREAM_NOW_SECONDS)
-      expect(result).toEqual({ ok: false, reason: 'missing' })
+      expect(result).toEqual({
+        error: 'Bad signature header: missing',
+        reason: 'missing',
+        status: 400,
+      })
     })
 
     it('rejects a malformed header', async () => {
       const result = await verifySignature('{}', 'garbage', STREAM_SECRET, STREAM_NOW_SECONDS)
-      expect(result).toEqual({ ok: false, reason: 'malformed' })
+      expect(result).toEqual({
+        error: 'Bad signature header: malformed',
+        reason: 'malformed',
+        status: 400,
+      })
     })
 
     it('rejects a signature with wrong length (different hex length)', async () => {
       const body = readyStreamPayload()
       const header = `time=${STREAM_NOW_SECONDS},sig1=deadbeef`
       const result = await verifySignature(body, header, STREAM_SECRET, STREAM_NOW_SECONDS)
-      expect(result).toEqual({ ok: false, reason: 'mismatch' })
+      expect(result).toEqual({ error: 'Invalid signature', reason: 'mismatch', status: 401 })
     })
   })
 

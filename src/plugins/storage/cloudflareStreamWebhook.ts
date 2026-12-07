@@ -44,12 +44,6 @@ export function constantTimeEqual(a: string, b: string): boolean {
   return timingSafeEqual(left, right)
 }
 
-export type VerifyFailure = {
-  ok: false
-  reason: 'missing' | 'malformed' | 'stale' | 'mismatch'
-}
-export type VerifyResult = { ok: true } | VerifyFailure
-
 /**
  * Parse a `Webhook-Signature: time=<unix>,sig1=<hex>` header.
  * Tolerates extra segments (e.g. `sig2=...`) and is case-insensitive on keys.
@@ -101,14 +95,14 @@ export async function verifySignature(
   signatureHeader: string | null | undefined,
   secret: string,
   nowSeconds: number = Math.floor(Date.now() / 1000),
-): Promise<VerifyResult> {
-  if (!signatureHeader) return { ok: false, reason: 'missing' }
+): Promise<null | WebhookRefusal> {
+  if (!signatureHeader) return badHeader('missing')
 
   const parsed = parseSignatureHeader(signatureHeader)
-  if (!parsed) return { ok: false, reason: 'malformed' }
+  if (!parsed) return badHeader('malformed')
 
   if (Math.abs(nowSeconds - parsed.time) > FIVE_MINUTES_SECONDS) {
-    return { ok: false, reason: 'stale' }
+    return { error: 'Stale signature', reason: 'stale', status: 401 }
   }
 
   const encoder = new TextEncoder()
@@ -123,28 +117,18 @@ export async function verifySignature(
   const expectedHex = bufferToHex(signed)
 
   if (!constantTimeEqual(parsed.sig.toLowerCase(), expectedHex)) {
-    return { ok: false, reason: 'mismatch' }
+    return { error: 'Invalid signature', reason: 'mismatch', status: 401 }
   }
 
-  return { ok: true }
+  return null
 }
 
-/**
- * How a failed verification is answered: a header we cannot read is the
- * caller's mistake, and anything else is a delivery that is not Cloudflare's.
- */
-function refuseSignature(result: VerifyResult): null | WebhookRefusal {
-  if (result.ok) return null
-  const { reason } = result
-  if (reason === 'missing' || reason === 'malformed') {
-    return { error: `Bad signature header: ${reason}`, reason, status: 400 }
-  }
-  return {
-    error: reason === 'stale' ? 'Stale signature' : 'Invalid signature',
-    reason,
-    status: 401,
-  }
-}
+/** A header we cannot read is the caller's mistake, not a forged delivery. */
+const badHeader = (reason: 'malformed' | 'missing'): WebhookRefusal => ({
+  error: `Bad signature header: ${reason}`,
+  reason,
+  status: 400,
+})
 
 /**
  * The webhook processor. The route handler is a thin wrapper. Callers can inject
@@ -192,7 +176,7 @@ export async function handleStreamWebhook(params: {
     logger,
     rawBody,
     secret,
-    verify: async (key) => refuseSignature(await verifySignature(rawBody, signatureHeader, key)),
+    verify: async (key) => verifySignature(rawBody, signatureHeader, key),
   })
   if (!delivery.ok) return delivery.answer
 
