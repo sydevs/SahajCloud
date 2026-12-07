@@ -13,8 +13,9 @@ const openapi = {
   tags: ['Atlas'],
   summary: 'Retrieve the atlas sitemap',
   description:
-    'Canonical URLs of every atlas page this client owns, the same as `canonical` ' +
-    'from `GET /api/atlas/seo`. Not paginated. Finished events are excluded.',
+    "Use this to add the atlas to a host site's sitemap. Returns the canonical URL of " +
+    'every atlas page this client owns, the same as `canonical` from `GET ' +
+    '/api/atlas/seo`. Not paginated. Finished events are excluded.',
   operationId: 'atlasSitemap',
   parameters: [],
   responses: {

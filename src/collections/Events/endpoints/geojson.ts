@@ -58,11 +58,11 @@ const openapi = {
   tags: ['Events'],
   summary: 'Retrieve events as GeoJSON',
   description:
-    'Published events as a GeoJSON FeatureCollection. Takes the same query parameters ' +
-    'and rules as `GET /api/events`. Select `address.latitude` and ' +
-    '`address.longitude` to get a `Point` geometry; events without them have ' +
-    '`geometry: null`. Finished events, drafts and events with no region are always ' +
-    'excluded.',
+    'Use this to plot classes on a map. Returns published events as a GeoJSON ' +
+    'FeatureCollection and takes the same query parameters and rules as `GET ' +
+    '/api/events`. Select `address.latitude` and `address.longitude` to get a `Point` ' +
+    'geometry; events without them have `geometry: null`. Finished events, drafts and ' +
+    'events with no region are always excluded.',
   operationId: 'eventsGeoJson',
   parameters: [
     // The standard client read params, forwarded straight into the events read, so the same

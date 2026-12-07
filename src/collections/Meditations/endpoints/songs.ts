@@ -44,8 +44,8 @@ const openapi = {
   tags: ['Meditations'],
   summary: 'Retrieve songs for a meditation',
   description:
-    "Background-music songs for the meditation's song tag, in random order. Returns " +
-    'up to 100.',
+    'Use this to offer background music while a user meditates. Returns the songs in ' +
+    "the meditation's song tag, in random order, up to 100.",
   operationId: 'meditationSongs',
   parameters: [
     pathIdParam('id', 'Meditation ID.'),

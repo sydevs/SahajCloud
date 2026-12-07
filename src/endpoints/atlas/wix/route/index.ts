@@ -28,9 +28,10 @@ const openapi = {
   tags: ['Atlas'],
   summary: 'Resolve an atlas route for Wix',
   description:
-    '`GET /api/atlas/seo`, shaped for a Wix Velo router. For Wix sites only: use the ' +
-    "`backend/routers.js` generated on the service's Install tab. Always HTTP 200, " +
-    'with the outcome in `status`. Cache the answer for `cacheSeconds`.',
+    "Use this from a Wix site's router to render an atlas page; other hosts use `GET " +
+    '/api/atlas/seo`. Call it through the `backend/routers.js` generated on the ' +
+    "service's Install tab. Always HTTP 200, with the outcome in `status`. Cache the " +
+    'answer for `cacheSeconds`.',
   operationId: 'atlasWixRoute',
   parameters: queryParameters(wixRouteQuery),
   responses: {

@@ -161,10 +161,10 @@ const openapi = {
   tags: ['Events'],
   summary: 'Subscribe to an event calendar',
   description:
-    'One event as an iCalendar feed for calendar apps to subscribe to. Takes no API ' +
-    'key: the signed token in the path is the access control, so use the URL from the ' +
-    "event's `calendarFeedUrl`. A withdrawn event answers `STATUS:CANCELLED` for 90 " +
-    'days, then 404.',
+    'Use this to let someone add a class to their calendar and keep it up to date: ' +
+    "link to the event's `calendarFeedUrl` and their calendar app subscribes to it. " +
+    'Takes no API key: the signed token in the path is the access control. A ' +
+    'withdrawn event answers `STATUS:CANCELLED` for 90 days, then 404.',
   operationId: 'eventCalendarFeed',
   // ⚠ Clears the spec-wide `API-Key` requirement `specFilter` applies to every
   // operation. Left inherited, the published contract would demand a credential

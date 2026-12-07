@@ -14,7 +14,9 @@ const paramsSchema = z.object({
 const openapi = {
   tags: ['Meditation Frames'],
   summary: 'Retrieve frames for a narrator',
-  description: "Frames matching the narrator's gender, images first. Returns up to 100.",
+  description:
+    'Use this to choose the visuals for a guided meditation: it lists the frames that ' +
+    "suit the narrator's voice, images first. Returns up to 100.",
   operationId: 'framesByNarrator',
   parameters: [pathIdParam('narratorId', 'Narrator ID.')],
   responses: {

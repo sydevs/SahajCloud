@@ -25,9 +25,9 @@ const openapi = {
   tags: ['Atlas'],
   summary: 'Retrieve the atlas sitemap for Wix',
   description:
-    '`GET /api/atlas/sitemap`, as entries for a Wix Velo `*_SiteMap` function. For ' +
-    'Wix sites only. URLs are relative and start with `prefix`; only pages on the ' +
-    "client's own domain are listed.",
+    "Use this from a Wix site's `*_SiteMap` function to list its atlas pages; other " +
+    'hosts use `GET /api/atlas/sitemap`. URLs are relative and start with `prefix`; ' +
+    "only pages on the client's own domain are listed.",
   operationId: 'atlasWixSitemap',
   parameters: queryParameters(wixSitemapQuery),
   responses: {

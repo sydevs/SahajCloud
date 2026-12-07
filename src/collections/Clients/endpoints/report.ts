@@ -126,9 +126,9 @@ const openapi = {
   tags: ['Clients'],
   summary: 'Report an embed',
   description:
-    'Sent by the Sahaj Atlas widget to record a page it is embedded on, one record ' +
-    'per origin and path. `url` must have no query or fragment, and both it and the ' +
-    "request's origin must be on the client's domain.",
+    'Used by the Sahaj Atlas widget to tell the CMS which page it is embedded on, one ' +
+    'record per origin and path. `url` must have no query or fragment, and both it ' +
+    "and the request's origin must be on the client's domain.",
   operationId: 'clientEmbedReport',
   requestBody: {
     required: true,

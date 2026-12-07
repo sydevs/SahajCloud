@@ -26,8 +26,9 @@ const openapi = {
   tags: ['Lectures'],
   summary: 'Retrieve lectures for audiences',
   description:
-    'Lectures for any of the given audiences, as player-ready records. Higher ' +
-    '`priority` comes first; the rest are in random order.',
+    "Use this to fill the app's lecture feed for a user. Returns lectures for any of " +
+    'their audiences as player-ready records, higher `priority` first and the rest in ' +
+    'random order.',
   operationId: 'lecturesForAudience',
   parameters: [audiencesIdsParam, forAudienceLimitParam(100)],
   responses: {

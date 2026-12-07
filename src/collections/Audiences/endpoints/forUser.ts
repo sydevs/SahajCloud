@@ -65,8 +65,9 @@ const openapi = {
   tags: ['Audiences'],
   summary: 'Resolve audiences for a user',
   description:
-    'Returns the IDs of the audiences a user qualifies for, from their progress and ' +
-    'location. Pass them as `audiences` to the `for-audience` endpoints.',
+    "Use this first, whenever the user's progress or location changes, to learn which " +
+    'audiences they belong to. Pass the IDs as `audiences` to the `for-audience` and ' +
+    '`related-lectures` endpoints.',
   operationId: 'audiencesForUser',
   parameters: [...audienceQueryParameters],
   responses: {

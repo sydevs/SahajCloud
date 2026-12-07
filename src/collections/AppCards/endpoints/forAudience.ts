@@ -102,8 +102,9 @@ const openapi = {
   tags: ['App Cards'],
   summary: 'Retrieve app cards for audiences',
   description:
-    'Published app cards for a `targetSection`, matching any of the given audiences ' +
-    "and all of each card's conditions. Picked at random, weighted by `weight`.",
+    'Use this to choose which cards to show a user in one section of the app. Returns ' +
+    'published cards for `targetSection` that match any of their audiences and all of ' +
+    "each card's conditions, picked at random weighted by `weight`.",
   operationId: 'appCardsForAudience',
   parameters: [
     audiencesIdsParam,

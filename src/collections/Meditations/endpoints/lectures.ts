@@ -78,9 +78,9 @@ const openapi = {
   tags: ['Meditations'],
   summary: 'Retrieve related lectures',
   description:
-    'Lectures for the given audiences, ranked by chakra overlap with the meditation. ' +
-    'Lectures tagged with `userChoice` come first. Falls back to `GET ' +
-    '/api/lectures/for-audience` when nothing matches.',
+    "Use this to suggest lectures after a meditation. Returns lectures for the user's " +
+    'audiences, ranked by chakra overlap with the meditation, with lectures tagged ' +
+    "`userChoice` first. Falls back to the user's lecture feed when nothing matches.",
   operationId: 'meditationLectures',
   parameters: [
     pathIdParam('id', 'Meditation ID.'),

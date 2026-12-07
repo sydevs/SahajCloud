@@ -53,20 +53,7 @@ export const selectParameter = {
     type: 'object',
     additionalProperties: FIELD_SELECTION_VALUE_SCHEMA,
   },
-  description: `**Required for API clients.** Specifies which fields to include in the response.
-
-**Format:** bracket notation, one key per field. Nested fields use nested brackets.
-
-\`?select[title]=true&select[slug]=true\` → \`{ select: { title: true, slug: true } }\`
-
-\`?select[meta][image]=true\` → \`{ select: { meta: { image: true } } }\`
-
-⚠️ Comma-separated strings (\`?select=title,slug\`) are rejected with a 400 — PayloadCMS REST uses \`qs-esm\` to parse query strings into nested objects, not delimited strings.
-
-**On rejection** the server returns:
-\`\`\`json
-{ "errors": [{ "message": "The \\"select\\" query parameter is required for API clients. Specify which fields you need in the response." }] }
-\`\`\``,
+  description: `**Required.** Fields to return, in bracket notation: \`select[title]=true&select[meta][image]=true\`. A comma-separated list is rejected with a 400.`,
 } satisfies Parameter
 
 /**
@@ -80,20 +67,7 @@ export const populateParameter = {
     type: 'object',
     additionalProperties: FIELD_SELECTION_VALUE_SCHEMA,
   },
-  description: `**Required when \`depth > 1\`.** Specifies which fields to include on each populated relationship.
-
-**Format:** bracket notation, keyed by collection slug.
-
-\`?populate[narrators][name]=true&populate[narrators][slug]=true\` → \`{ populate: { narrators: { name: true, slug: true } } }\`
-
-Populate \`true\` for an entire collection: \`?populate[narrators]=true\`.
-
-⚠️ Same bracket-notation requirement as \`select\` — comma-separated or dot-path strings are rejected.
-
-**On rejection at \`depth > 1\` without \`populate\`:**
-\`\`\`json
-{ "errors": [{ "message": "The \\"populate\\" query parameter is required when depth > 1." }] }
-\`\`\``,
+  description: `**Required when \`depth > 1\`.** Fields to return on populated documents, keyed by collection: \`populate[narrators][name]=true\`, or \`populate[narrators]=true\` for all.`,
 } satisfies Parameter
 
 /**
@@ -112,15 +86,7 @@ export const depthParameter = {
     maximum: 3,
     default: 2,
   },
-  description: `Number of relationship levels to populate.
-
-- \`0\` — return raw relationship IDs (no nested objects).
-- \`1\` — populate top-level relationships with their full doc.
-- \`2\` — Payload's current server default when \`depth\` is omitted.
-- \`3\` — maximum (server \`maxDepth\`); higher values are clamped down to 3, not rejected.
-- \`>1\` — also populate the relationships **on** those docs. Requires \`populate\` to be set, or the request is rejected with a 400.
-
-Pass \`depth=1\` or \`depth=0\` when you do not need nested relationship traversal. Keep \`depth\` as low as the client needs; deeper depths multiply query work.`,
+  description: `Relationship levels to populate: \`0\` returns IDs only. Defaults to 2; values above 3 are treated as 3. Above 1, \`populate\` is required.`,
 } satisfies Parameter
 
 /** `limit` parameter. Default 10, bounded at both ends by `validateClientQueryParamsHook` (#887, #889). */
@@ -133,9 +99,7 @@ export const limitParameter = {
     maximum: MAX_CLIENT_LIMIT,
     default: 10,
   },
-  description: `Maximum number of docs to return in the \`docs\` array. Defaults to 10. Above ${MAX_CLIENT_LIMIT} the request is rejected with a 400 — paginate instead. An individual endpoint may cap it lower.
-
-\`0\` is Payload's spelling of "no limit", and an unbounded read is rejected with a 400 — as is \`pagination=false\` sent without a \`limit\`, which means the same thing. Read ${MAX_CLIENT_LIMIT} at a time and walk the rest with \`page\`. \`pagination=false\` **with** a \`limit\` is bounded and still allowed: it only skips the \`totalDocs\` count.`,
+  description: `Documents per page. Defaults to 10, at most ${MAX_CLIENT_LIMIT}; \`0\` (no limit) is rejected. Use \`page\` for more.`,
 } satisfies Parameter
 
 /** `page` parameter. 1-based, bounded by `validateClientQueryParamsHook` (#887). */
@@ -148,7 +112,7 @@ export const pageParameter = {
     maximum: MAX_CLIENT_PAGE,
     default: 1,
   },
-  description: `1-based page number for paginated results. Combine with \`limit\` to slice the feed. Above ${MAX_CLIENT_PAGE} the request is rejected with a 400.`,
+  description: `Page number, from 1, at most ${MAX_CLIENT_PAGE}.`,
 } satisfies Parameter
 
 /**
@@ -162,19 +126,7 @@ export const localeParameter = {
   ...PARAMETER_BASE,
   name: 'locale',
   schema: { type: 'string', enum: [...LOCALES.map((l) => l.code), 'all'] },
-  description: `Locale for localized fields. Defaults to the request locale.
-
-\`all\` returns every locale instead of resolving one: each localized field comes back as a \`{ locale: value }\` map, and no fallback is applied.
-
-On \`pages\` and \`app-cards\`, \`_status\` is stored per locale, so \`?locale=all&select[_status]=true\` answers which languages a document is published in:
-
-\`\`\`json
-{ "docs": [ { "id": 12, "_status": { "en": "published", "de": "draft" } } ] }
-\`\`\`
-
-A locale is published only when it says \`published\`. A locale that was never translated is **absent** from the map, not \`draft\`.
-
-⚠️ A client restricted to published documents reads \`_status\` and \`id\` only at \`locale=all\` — request content one locale at a time. See \`docs/rules/api-clients.md\`.`,
+  description: `Locale for localized fields. \`all\` returns each localized field as a \`{ locale: value }\` map, with no fallback. On \`pages\` and \`app-cards\`, \`locale=all&select[_status]=true\` shows which locales are published; an untranslated locale is absent. A client limited to published documents reads only \`id\` and \`_status\` at \`locale=all\`.`,
 } satisfies Parameter
 
 /**

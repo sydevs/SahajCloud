@@ -38,11 +38,12 @@ const openapi = {
   tags: ['Atlas'],
   summary: 'Retrieve SEO for an atlas route',
   description:
-    'Head metadata and page content for one atlas route, such as `/gb/london` or ' +
-    '`/gb/london/1204`. Redirect to `canonical` when it differs from your URL. Emit ' +
-    '`jsonLd` as is. Regions have no description, so `description` is `null` for ' +
-    'them. A route that names no region or event, such as `/search`, returns the ' +
-    'atlas root.',
+    'Use this to server-render a host page for an atlas route, such as `/gb/london` ' +
+    'or `/gb/london/1204`, so search engines see real content. Returns the head ' +
+    'metadata and page content. Redirect to `canonical` when it differs from your ' +
+    'URL, and emit `jsonLd` as is. Regions have no description, so `description` is ' +
+    '`null` for them. A route that names no region or event, such as `/search`, ' +
+    'returns the atlas root.',
   operationId: 'atlasSeo',
   parameters: [
     {

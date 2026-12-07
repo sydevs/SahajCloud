@@ -51,8 +51,9 @@ const openapi = {
   tags: ['Lectures'],
   summary: 'Retrieve related meditations',
   description:
-    'Daily meditations ranked by chakra overlap with the lecture, topped up with the ' +
-    'newest daily meditations to fill `limit`.',
+    'Use this to suggest a meditation after a lecture. Returns daily meditations ' +
+    'ranked by chakra overlap with the lecture, topped up with the newest daily ' +
+    'meditations to fill `limit`.',
   operationId: 'lectureRelatedMeditations',
   parameters: [
     pathIdParam('id', 'Lecture ID.'),
