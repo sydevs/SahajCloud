@@ -7,14 +7,13 @@
  * - **The highlighter.** It outlines every place one marked key is on screen.
  * - **The focus answer.** The admin's translation row posts `{ type: TRANSLATION_FOCUS_MESSAGE, key }`
  *   to the preview frame. The preview outlines the key and answers with how many places show it.
- * - **The unsaved strings.** Payload posts the whole form, and a preview keeps only the strings it
- *   reads.
  *
  * ⚠ **One file in three repos, and SahajCloud's `src/lib/livePreview/translationPreview.ts` is the
  * source.** `contractSync` in claude-workflow's `loop-config.json` copies it byte for byte into
  * SahajAtlasWeb and WeMeditateWeb, and names each copy's path. Edit it only in SahajCloud. That is
  * why it imports nothing: an import would have to resolve the same way in all three repos. Each
- * consumer keeps its own glue, such as the i18next post-processor and Payload's handshake.
+ * consumer keeps its own glue, such as the i18next post-processor, Payload's handshake and the
+ * merge of the posted form, which only it knows the shape of.
  * Whether this becomes a package is sydevs/SahajCloud#1364.
  *
  * ⚠ **Marked copy is only for a preview.** A mark makes an empty string non-empty, and adds
@@ -89,33 +88,6 @@ export function readMarks(text: string): string[] {
 export function stripMarks(text: string): string {
   return text.replace(MARK, '')
 }
-
-// --- The unsaved strings ---
-
-/**
- * The strings in Payload's posted form that `select` names. A blank one is dropped, so the
- * fallback the fetched bundle already holds shows through.
- */
-export function liveStrings(data: unknown, select: object): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-
-  if (!data || typeof data !== 'object') return out
-
-  for (const [name, value] of Object.entries(data)) {
-    const wanted = (select as Record<string, unknown>)[name]
-
-    if (!wanted) continue
-    if (typeof value === 'string') {
-      if (value.trim()) out[name] = value
-    } else if (value && typeof value === 'object') {
-      out[name] = liveStrings(value, wanted === true ? allOf(value) : (wanted as object))
-    }
-  }
-
-  return out
-}
-
-const allOf = (value: object) => Object.fromEntries(Object.keys(value).map((key) => [key, true]))
 
 // --- The highlighter ---
 
