@@ -228,11 +228,7 @@ export async function readLinkToken(
   }
 }
 
-export interface FollowTokenClaims {
-  /** The auth collection `userId` addresses. */
-  collection: string
-  issuedAt: number
-  userId: number | string
+export interface FollowTokenClaims extends Omit<LoginTokenClaims, 'to'> {
   /**
    * The public page to forward to — absolute, `http(s)` only.
    *
@@ -287,12 +283,7 @@ export type LoginToken =
  * Who an expired link was for, and where it led — enough to mail its holder a
  * fresh one, and nothing it could act with. @see renewExpiredLink
  */
-export interface ExpiredLinkClaims {
-  collection: string
-  userId: number | string
-  /** The admin page it opened, when it named one. */
-  to?: string
-}
+export type ExpiredLinkClaims = Omit<LoginTokenClaims, 'issuedAt'>
 
 export type AnyLoginTokenResult =
   | { status: 'expired'; kind: LoginTokenKind; claims?: ExpiredLinkClaims }
