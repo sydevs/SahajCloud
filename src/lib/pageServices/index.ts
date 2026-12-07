@@ -18,6 +18,7 @@ import { toWords, valueIsValueWithRelation } from 'payload/shared'
 import { isRecord } from '@/lib/utilities/isRecord'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
+import { walkFieldValues } from '@/lib/utilities/walkFieldValues'
 import type { Page } from '@/payload-types'
 
 /** Each service that places pages, and the configuration global placing them. */
@@ -65,9 +66,8 @@ export function loadServicePages(req: PayloadRequest, service: PageService): Pro
  * Read a configuration document against its fields: every page a page field
  * names, and the tag list.
  *
- * Pure, so the walk is tested without a database. It descends into named
- * groups, named tabs, array rows and blocks; unnamed containers are already
- * flattened away by Payload.
+ * Pure, so the walk is tested without a database. `walkFieldValues` owns the
+ * descent, so a page field at any depth is read with nothing added here.
  */
 export function servicePagesFromConfig(
   fields: readonly FlattenedField[],
@@ -75,35 +75,17 @@ export function servicePagesFromConfig(
 ): ServicePages {
   const named = new Map<number, string[]>()
 
-  const walk = (level: readonly FlattenedField[], value: unknown) => {
-    if (!isRecord(value)) return
-    for (const field of level) {
-      const own = value[field.name]
-      if (field.type === 'relationship' && namesPages(field.relationTo)) {
-        for (const entry of Array.isArray(own) ? own : [own]) {
-          const id = pageId(entry)
-          if (id == null) continue
-          const labels = named.get(id) ?? []
-          named.set(id, [...labels, fieldLabel(field)])
-        }
-      } else if (field.type === 'group' || field.type === 'tab') {
-        walk(field.flattenedFields, own)
-      } else if (field.type === 'array' && Array.isArray(own)) {
-        for (const row of own) walk(field.flattenedFields, row)
-      } else if (field.type === 'blocks' && Array.isArray(own)) {
-        // shortcut: a block named by slug from `config.blocks` is not walked;
-        // resolve `blockReferences` here once either configuration uses one.
-        for (const row of own) {
-          const block = isRecord(row) ? field.blocks.find((b) => b.slug === row.blockType) : null
-          if (block) walk(block.flattenedFields, row)
-        }
-      }
+  walkFieldValues(fields, data, (field, value) => {
+    if (field.type !== 'relationship' || !namesPages(field.relationTo)) return
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      const id = pageId(entry)
+      if (id == null) continue
+      const labels = named.get(id) ?? []
+      named.set(id, [...labels, fieldLabel(field)])
     }
-  }
+  })
 
   const root = isRecord(data) ? data : null
-  walk(fields, root)
-
   const tags = root?.[SERVICE_PAGE_TAGS_FIELD]
   return {
     named,
