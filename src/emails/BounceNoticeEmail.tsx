@@ -80,7 +80,7 @@ export function BounceNoticeEmail({
           ? 'They have access to SahajCloud, but look after nothing in it yet.'
           : 'Until it is fixed, we can’t reach them about:'}
       </Text>
-      <ActionList actions={actions} project={project} />
+      <ActionList actions={actions} brand={brand} />
       <Text style={styles.paragraph}>
         If you know their right address, reply to this email and we’ll correct it.
         {hasClass ? ' Or choose another contact person for the class.' : ''}

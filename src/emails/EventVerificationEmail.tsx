@@ -568,7 +568,7 @@ export function EventVerificationEmail({
 
       {audience === 'region' && eventManager ? (
         <DetailCard
-          project={project}
+          brand={brand}
           title="Contact person"
           details={[
             { label: 'Name', value: eventManager.name },
@@ -580,7 +580,7 @@ export function EventVerificationEmail({
       {/* The welcome email's card for the same class; only the actions differ. */}
       {details ? (
         <DetailCard
-          project={project}
+          brand={brand}
           title={details.title}
           actions={actions}
           details={[
@@ -606,7 +606,7 @@ export function EventVerificationEmail({
           ]}
         />
       ) : (
-        <ActionList actions={actions} project={project} />
+        <ActionList actions={actions} brand={brand} />
       )}
 
       {progress ? (

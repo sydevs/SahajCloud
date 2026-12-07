@@ -1,3 +1,5 @@
+import type { EmailIconColour } from './icons'
+
 import type { BrandColors } from '@/lib/branding'
 import { darken, getBrandColors } from '@/lib/branding'
 import { contrastRatio } from '@/lib/branding/themeColors'
@@ -22,6 +24,8 @@ export interface EmailBrand {
   colors: BrandColors
   /** What text drawn in the brand is: links, action icons, ticks ({@link brandLinkColor}). */
   linkColor: string
+  /** Which colour an action icon is drawn in, so icon and label match. */
+  iconColour: EmailIconColour
   /** Absolute URL to the project icon — a PNG (email-safe), since emails can't
    * resolve relative paths and render SVG/WebP poorly. */
   iconUrl: string
@@ -49,6 +53,7 @@ export function getEmailBrand(project: ProjectSlug = DEFAULT_EMAIL_PROJECT): Ema
     productName: getProjectLabel(project),
     colors,
     linkColor: brandLinkColor(colors),
+    iconColour: project,
     iconUrl: `${getServerUrl()}${getProjectEmailIcon(project)}`,
   }
 }
@@ -136,6 +141,8 @@ export function getClientEmailBrand(
     productName: clientPublicTitle(client) ?? fallback.productName,
     colors,
     linkColor: brandLinkColor(colors),
+    // A service has no icons of its own, so an action icon stays the Atlas one.
+    iconColour: 'sahaj-atlas',
     iconUrl: resolveClientLogoUrl(client.logo) ?? getEmailBrand('wemeditate-web').iconUrl,
   }
 }

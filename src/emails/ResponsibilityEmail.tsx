@@ -198,6 +198,7 @@ function regionSection({
   supportEmail,
 }: ResponsibilityEmailProps): null | Section {
   if (regions.length === 0) return null
+  const brand = getEmailBrand(project)
   const titles = regions.map((region) => region.title)
   const names = joinList(titles)
   const short = subjectNames(titles, 'regions')
@@ -226,7 +227,7 @@ function regionSection({
         {regions.map((region) => (
           <DetailCard
             key={region.openUrl}
-            project={project}
+            brand={brand}
             title={region.title}
             details={regionDetails(region)}
             actions={[
@@ -236,7 +237,7 @@ function regionSection({
           />
         ))}
         <ActionList
-          project={project}
+          brand={brand}
           actions={[
             {
               href: mailtoHref(supportEmail, `Region manager for ${names}`),
@@ -269,6 +270,7 @@ function regionDetails(region: RegionEntry): CardDetail[] {
 }
 
 function websiteSection({ assigner, project, websites }: ResponsibilityEmailProps): null | Section {
+  const brand = getEmailBrand(project)
   if (websites.length === 0) return null
   const named = (site: WebsiteEntry) => site.domain ?? site.title
   const siteNames = websites.map(named)
@@ -291,7 +293,7 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
         {websites.map((site) => (
           <DetailCard
             key={site.guideUrl}
-            project={project}
+            brand={brand}
             title={named(site)}
             details={[
               { label: 'Map page', value: site.mapPage ?? 'Not chosen yet' },
@@ -332,8 +334,8 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
 }
 
 function classSection({ assigner, classes, project }: ResponsibilityEmailProps): null | Section {
+  const brand = getEmailBrand(project)
   if (!classes || classes.items.length === 0) return null
-  const { linkColor } = getEmailBrand(project)
   const { created, items, registersOnline, registrationEmails, site, verifyEvery } = classes
   const count = items.length
   const one = count === 1
@@ -360,10 +362,10 @@ function classSection({ assigner, classes, project }: ResponsibilityEmailProps):
         {items.map((item) => (
           <DetailCard
             key={item.updateUrl}
-            project={project}
+            brand={brand}
             title={item.title}
             notice={classNotice(item)}
-            details={classDetails({ linkColor, ...item })}
+            details={classDetails({ linkColor: brand.linkColor, ...item })}
             actions={[
               ...(item.viewUrl ? [viewOnMapAction(item.viewUrl)] : []),
               ...(item.regionManager
@@ -417,6 +419,7 @@ function classNotice(item: ClassEntry) {
 }
 
 function pageSection({ assigner, pages, project }: ResponsibilityEmailProps): null | Section {
+  const brand = getEmailBrand(project)
   if (pages.length === 0) return null
   const single = pages.length === 1 ? pages[0]! : null
   const short = single ? `“${single.title}”` : `${pages.length} pages`
@@ -441,7 +444,7 @@ function pageSection({ assigner, pages, project }: ResponsibilityEmailProps): nu
           <Fragment key={page.editUrl}>
             {single ? null : <Text style={itemTitle}>{page.title}</Text>}
             <ActionList
-              project={project}
+              brand={brand}
               actions={[
                 { href: page.editUrl, icon: 'square-pen', label: 'Edit the page' },
                 ...(page.viewUrl
@@ -465,6 +468,7 @@ function accessSection({
   roles,
 }: ResponsibilityEmailProps): null | Section {
   if (roles.length === 0) return null
+  const brand = getEmailBrand(project)
   const who = assigner ?? 'Someone'
   const opening =
     roles.length === 1
@@ -490,7 +494,7 @@ function accessSection({
         ) : null}
         {openUrl ? (
           <ActionList
-            project={project}
+            brand={brand}
             actions={[{ href: openUrl, icon: 'log-in', label: 'Open SahajCloud' }]}
           />
         ) : null}

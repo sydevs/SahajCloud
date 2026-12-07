@@ -23,9 +23,8 @@ import { contrastRatio } from '@/lib/branding/themeColors'
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import type { EmailStrings } from '@/lib/translations/emailStrings'
 import { mailtoHref } from '@/lib/utilities/mailto'
-import type { ProjectSlug } from '@/payload-types'
 import type { EmailBrand, EmailIcon } from '@/plugins/email'
-import { CARD_BACKGROUND, emailIconUrl, getEmailBrand } from '@/plugins/email'
+import { CARD_BACKGROUND, emailIconUrl } from '@/plugins/email'
 
 /**
  * Non-breaking space, spelled out rather than typed literally: it is the only
@@ -177,17 +176,15 @@ export function viewOnMapAction(href: string): EmailAction {
  * The icon is a hosted PNG, since no email client draws `<svg>`, and it is
  * decorative: the link's own words name the action, so `alt` is empty.
  */
-export function ActionList({ actions, project }: { actions: EmailAction[]; project: ProjectSlug }) {
+export function ActionList({ actions, brand }: { actions: EmailAction[]; brand: EmailBrand }) {
   if (actions.length === 0) return null
-  // The icons are drawn per project, so the label colour comes from the same brand.
-  const { linkColor } = getEmailBrand(project)
   return (
     <Section style={actionList}>
       {actions.map((action, index) => (
         <Row key={index}>
           <Column style={actionIconCell}>
             <Img
-              src={emailIconUrl(action.icon, project)}
+              src={emailIconUrl(action.icon, brand.iconColour)}
               width="20"
               height="20"
               alt=""
@@ -195,7 +192,7 @@ export function ActionList({ actions, project }: { actions: EmailAction[]; proje
             />
           </Column>
           <Column style={actionLabelCell}>
-            <Link href={action.href} style={{ ...actionLink, color: linkColor }}>
+            <Link href={action.href} style={{ ...actionLink, color: brand.linkColor }}>
               {action.label}
             </Link>
             {action.note ? <span style={actionNote}> {action.note}</span> : null}
@@ -232,17 +229,17 @@ export interface CardDetail {
  */
 export function DetailCard({
   actions,
+  brand,
   details,
   notice,
-  project,
   title,
 }: {
   /** What the reader can do about this one thing. None renders nothing. */
   actions?: EmailAction[]
+  brand: EmailBrand
   details: CardDetail[]
   /** Said before the details — a warning about the thing, when there is one. */
   notice?: ReactNode
-  project: ProjectSlug
   title: ReactNode
 }) {
   return (
@@ -258,7 +255,7 @@ export function DetailCard({
           </DetailRow>
         ))}
       </Section>
-      <ActionList actions={actions ?? []} project={project} />
+      <ActionList actions={actions ?? []} brand={brand} />
     </Section>
   )
 }
