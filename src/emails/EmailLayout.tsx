@@ -450,23 +450,6 @@ function brandButtonVariantStyle(brand: EmailBrand, variant: BrandButtonVariant)
       }
 }
 
-interface BrandButtonProps {
-  href: string
-  brand: EmailBrand
-  children: ReactNode
-}
-
-/** Call-to-action button, filled with the brand gradient. */
-export function BrandButton({ href, brand, children }: BrandButtonProps) {
-  return (
-    <Section style={buttonContainer}>
-      <Button href={href} style={{ ...button, ...brandButtonVariantStyle(brand, 'primary') }}>
-        {children}
-      </Button>
-    </Section>
-  )
-}
-
 interface BrandButtonRowProps {
   brand: EmailBrand
   /** Buttons rendered inline and centered together as a group. */
@@ -495,6 +478,19 @@ export function BrandButtonRow({ brand, buttons }: BrandButtonRowProps) {
       ))}
     </Section>
   )
+}
+
+/** Call-to-action button, filled with the brand gradient. */
+export function BrandButton({
+  href,
+  brand,
+  children,
+}: {
+  href: string
+  brand: EmailBrand
+  children: ReactNode
+}) {
+  return <BrandButtonRow brand={brand} buttons={[{ href, label: children }]} />
 }
 
 /**
