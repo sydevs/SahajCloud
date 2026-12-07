@@ -1,5 +1,6 @@
 import type { AtlasSeoResponse } from '../../responseTypes'
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
@@ -11,6 +12,7 @@ import {
 } from '@/lib/endpoints'
 import type { LocaleCode } from '@/lib/locales'
 import { DEFAULT_LOCALE, isValidLocale, LOCALES } from '@/lib/locales'
+import { errorResponseDoc, refResponse, ROOT_ENDPOINT_FORBIDDEN } from '@/lib/openapi/operations'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
 
@@ -31,6 +33,45 @@ const querySchema = z.object({
       message: `Unknown locale. Expected one of: ${VALID_LOCALES_LIST}.`,
     }),
 })
+
+const openapi = {
+  tags: ['Atlas'],
+  summary: 'Retrieve SEO for an atlas route',
+  description:
+    'Use this to server-render a host page for an atlas route, such as `/gb/london` ' +
+    'or `/gb/london/1204`, so search engines see real content. Returns the head ' +
+    'metadata and page content. Redirect to `canonical` when it differs from your ' +
+    'URL, and emit `jsonLd` as is. Regions have no description, so `description` is ' +
+    '`null` for them. A route that names no region or event, such as `/search`, ' +
+    'returns the atlas root.',
+  operationId: 'atlasSeo',
+  parameters: [
+    {
+      name: 'route',
+      in: 'query',
+      required: true,
+      description: 'The atlas route, e.g. `/gb/london`, with no query or fragment.',
+      schema: { type: 'string', minLength: 1, maxLength: MAX_ATLAS_ROUTE_LENGTH },
+    },
+    {
+      name: 'locale',
+      in: 'query',
+      required: false,
+      description: 'Locale to render. Defaults to `en`. Does not change `canonical`.',
+      schema: { type: 'string', enum: LOCALES.map((l) => l.code) },
+    },
+  ],
+  responses: {
+    '200': refResponse(
+      'AtlasSeoResponse',
+      'Metadata and content for the resolved root, region or event.',
+    ),
+    '400': errorResponseDoc('Invalid `route` or `locale`.'),
+    '403': errorResponseDoc(ROOT_ENDPOINT_FORBIDDEN),
+    '404': errorResponseDoc('No such region or event, or not a valid route.'),
+    '500': errorResponseDoc('The metadata could not be built.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/atlas/seo?route=/gb/london&locale=fr
@@ -115,6 +156,7 @@ const querySchema = z.object({
 export const atlasSeo: Endpoint = {
   path: '/atlas/seo',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireClientAccess(req)
     if (denied) return denied

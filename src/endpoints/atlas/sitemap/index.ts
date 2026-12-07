@@ -1,11 +1,29 @@
 import type { AtlasSitemapResponse } from '../../responseTypes'
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { readFailureResponse, requireClientAccess, requireIntegerClientId } from '@/lib/endpoints'
+import { errorResponseDoc, refResponse, ROOT_ENDPOINT_FORBIDDEN } from '@/lib/openapi/operations'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
 
 import { resolveAtlasSitemap } from './resolve'
+
+const openapi = {
+  tags: ['Atlas'],
+  summary: 'Retrieve the atlas sitemap',
+  description:
+    "Use this to add the atlas to a host site's sitemap. Returns the canonical URL of " +
+    'every atlas page this client owns, the same as `canonical` from `GET ' +
+    '/api/atlas/seo`. Not paginated. Finished events are excluded.',
+  operationId: 'atlasSitemap',
+  parameters: [],
+  responses: {
+    '200': refResponse('AtlasSitemapResponse', 'Canonical URLs this client owns; empty when none.'),
+    '403': errorResponseDoc(ROOT_ENDPOINT_FORBIDDEN),
+    '500': errorResponseDoc('The sitemap could not be built.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/atlas/sitemap
@@ -61,6 +79,7 @@ import { resolveAtlasSitemap } from './resolve'
 export const atlasSitemap: Endpoint = {
   path: '/atlas/sitemap',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireClientAccess(req)
     if (denied) return denied

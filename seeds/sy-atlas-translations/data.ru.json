@@ -11,48 +11,18 @@
       "back": "Назад",
       "back_to": "Назад к %{title}",
       "close": "Закрыть",
-      "cancel": "Отмена",
       "copied": "Скопировано",
       "widget_label": "Бесплатные занятия медитацией"
-    },
-    "errors": {
-      "generic": "Что-то пошло не так.",
-      "retry": "Повторить",
-      "offline": "Похоже, вы не в сети.",
-      "server": "На наших серверах сейчас неполадки.",
-      "not_found": "Мы не нашли то, что вы искали.",
-      "not_found_event": "Мы не нашли это событие.",
-      "not_found_region": "Мы не нашли это место.",
-      "config": "Atlas настроен на этой странице неверно.",
-      "unavailable": "К этой программе сейчас нельзя присоединиться.",
-      "browse_countries": "Показать все страны",
-      "search_label": "Или найдите место"
-    },
-    "report": {
-      "title": "Сообщить о проблеме",
-      "description": "Расскажите, что не так, и мы передадим это команде.",
-      "message_label": "Что пошло не так?",
-      "message_placeholder": "Опишите, что вы делали и что выглядело неправильно.",
-      "email_placeholder": "vy@example.com",
-      "submit": "Отправить сообщение",
-      "sent": "Спасибо — ваше сообщение уже в пути к команде."
-    },
-    "map": {
-      "find_my_location": "Найти моё местоположение"
-    },
-    "feedback": {
-      "confirmed_title": "Спасибо за подтверждение",
-      "confirmed_body": "Мы сообщим другим, что это занятие продолжается.",
-      "denied_title": "Спасибо, что сообщили",
-      "denied_body": "Мы проверим и обновим эту запись. Извините за ошибку.",
-      "below": "Другие занятия поблизости перечислены ниже."
     }
   },
   "countries": {
     "title": "Бесплатные занятия медитацией",
-    "browse_heading": "Или выберите страну",
     "near_city": "Занятия рядом: %{city}",
-    "locating": "Определяем местоположение…"
+    "locating": "Определяем местоположение…",
+    "find_my_location": "Найти моё местоположение",
+    "online_title": "Онлайн-занятия",
+    "online_subtitle": "Присоединяйтесь откуда угодно",
+    "browse_heading": "Или выберите страну"
   },
   "search": {
     "chrome": {
@@ -60,6 +30,9 @@
       "placeholder": "Введите город или индекс"
     },
     "results": {
+      "distance_from_search": "%{distance} от искомого места",
+      "distance_from_place": "%{distance} от %{place}",
+      "distance_away": "в %{distance}",
       "farther": "Показать удалённые события"
     },
     "country_site": {
@@ -76,11 +49,11 @@
       "show_classes_few": "Показать %{count} занятия",
       "show_classes_many": "Показать %{count} занятий",
       "show_classes_other": "Показать %{count} занятия",
+      "no_match": "Нет подходящих занятий",
       "widen_one": "Убрать %{label} (%{count} занятие)",
       "widen_few": "Убрать %{label} (%{count} занятия)",
       "widen_many": "Убрать %{label} (%{count} занятий)",
       "widen_other": "Убрать %{label} (%{count} занятия)",
-      "no_match": "Нет подходящих занятий",
       "more_area_one": "Ещё %{count} занятие в этом районе.",
       "more_area_few": "Ещё %{count} занятия в этом районе.",
       "more_area_many": "Ещё %{count} занятий в этом районе.",
@@ -95,13 +68,6 @@
     },
     "format": {
       "label": "Формат"
-    },
-    "cadence": {
-      "label": "Периодичность",
-      "daily": "Ежедневно",
-      "weekly": "Еженедельно",
-      "monthly": "Ежемесячно",
-      "once": "Разовое"
     },
     "time": {
       "label": "Время суток",
@@ -118,6 +84,16 @@
       "count_many": "%{count} языков",
       "count_other": "%{count} языка"
     },
+    "more": {
+      "label": "Другие фильтры"
+    },
+    "cadence": {
+      "label": "Периодичность",
+      "daily": "Ежедневно",
+      "weekly": "Еженедельно",
+      "monthly": "Ежемесячно",
+      "once": "Разовое"
+    },
     "dates": {
       "label": "Дата",
       "from": "С",
@@ -125,34 +101,29 @@
       "pill_from": "С %{date}",
       "pill_until": "До %{date}",
       "pill_range": "%{start} – %{end}"
-    },
-    "more": {
-      "label": "Другие фильтры"
     }
   },
-  "online": {
-    "title": "Онлайн-занятия",
-    "subtitle": "Присоединяйтесь откуда угодно"
+  "calendar": {
+    "title": "Календарь",
+    "view_month": "Месяц",
+    "view_week": "Неделя",
+    "view_list": "Список",
+    "times_note": "Время онлайн-занятий — в вашем часовом поясе (%{zone}).",
+    "day_count_one": "%{count} занятие",
+    "day_count_few": "%{count} занятия",
+    "day_count_many": "%{count} занятий",
+    "day_count_other": "%{count} занятия",
+    "more_one": "+ %{count} занятие",
+    "more_few": "+ %{count} занятия",
+    "more_many": "+ %{count} занятий",
+    "more_other": "+ %{count} занятия",
+    "none": "Нет занятий",
+    "next_7_days": "Ближайшие 7 дней",
+    "next_class": "Следующее занятие: %{date}"
   },
   "event": {
     "display": {
-      "about": "Об этом занятии",
       "free_meditation_class": "Бесплатный урок медитации",
-      "chip_today": "Сегодня",
-      "started_on": "Идёт с %{date}",
-      "first_session": "Первое занятие: %{date}",
-      "next_session": "Следующее занятие: %{date}",
-      "registration_closed": "Регистрация закрыта",
-      "registration_required": "Требуется регистрация",
-      "registration_external": "Регистрация на это мероприятие проходит на другом сайте",
-      "online_joining_note": "Ссылку на встречу мы пришлём вам по электронной почте",
-      "contact_to_join_full": "Всё же свяжитесь с организатором",
-      "contact_to_join_late": "Свяжитесь с организатором, чтобы присоединиться позже",
-      "contact_for_timing": "Свяжитесь с организатором, чтобы узнать время",
-      "hosted_from": "Ведущий из %{city}",
-      "distance_away": "в %{distance}",
-      "distance_from_place": "%{distance} от %{place}",
-      "distance_from_search": "%{distance} от искомого места",
       "type_class": "Занятия",
       "type_class_daily": "Ежедневные занятия",
       "type_class_weekly": "Еженедельные занятия",
@@ -163,7 +134,20 @@
       "sessions_count_few": "%{count} занятия",
       "sessions_count_many": "%{count} занятий",
       "sessions_count_other": "%{count} занятия",
-      "register_now": "Зарегистрируйтесь сейчас"
+      "chip_today": "Сегодня",
+      "started_on": "Идёт с %{date}",
+      "first_session": "Первое занятие: %{date}",
+      "next_session": "Следующее занятие: %{date}",
+      "contact_for_timing": "Свяжитесь с организатором, чтобы узнать время",
+      "hosted_from": "Ведущий из %{city}",
+      "online_joining_note": "Ссылку на встречу мы пришлём вам по электронной почте",
+      "registration_required": "Требуется регистрация",
+      "register_now": "Зарегистрируйтесь сейчас",
+      "registration_closed": "Регистрация закрыта",
+      "registration_external": "Регистрация на это мероприятие проходит на другом сайте",
+      "contact_to_join_full": "Всё же свяжитесь с организатором",
+      "contact_to_join_late": "Свяжитесь с организатором, чтобы присоединиться позже",
+      "about": "Об этом занятии"
     },
     "actions": {
       "contact": "Связаться",
@@ -186,34 +170,26 @@
       "monthly_4th": "4-й %{weekday} каждого месяца",
       "monthly_last": "Последний %{weekday} каждого месяца",
       "monthly_date": "Ежемесячно, %{day}-го числа"
+    },
+    "feedback": {
+      "confirmed_title": "Спасибо за подтверждение",
+      "confirmed_body": "Мы сообщим другим, что это занятие продолжается.",
+      "denied_title": "Спасибо, что сообщили",
+      "denied_body": "Мы проверим и обновим эту запись. Извините за ошибку.",
+      "below": "Другие занятия поблизости перечислены ниже."
     }
   },
-  "calendar": {
-    "title": "Календарь",
-    "view_month": "Месяц",
-    "view_week": "Неделя",
-    "view_list": "Список",
-    "day_count_one": "%{count} занятие",
-    "day_count_few": "%{count} занятия",
-    "day_count_many": "%{count} занятий",
-    "day_count_other": "%{count} занятия",
-    "more_one": "+ %{count} занятие",
-    "more_few": "+ %{count} занятия",
-    "more_many": "+ %{count} занятий",
-    "more_other": "+ %{count} занятия",
-    "none": "Нет занятий",
-    "next_7_days": "Ближайшие 7 дней",
-    "next_class": "Следующее занятие: %{date}",
-    "times_note": "Время онлайн-занятий — в вашем часовом поясе (%{zone})."
+  "share": {
+    "native": "Поделиться…"
   },
   "registration": {
     "form": {
       "name": "Ваше имя",
+      "online_notice_title": "Онлайн-сессия",
+      "privacy_policy": "Отправляя сообщение, вы подтверждаете, что соглашаетесь получать последующие сообщения об этом и подобных событиях в соответствии с нашей политикой конфиденциальности.",
       "submit": "Зарегистрироваться",
       "followup": "Вскоре вы получите подтверждение по электронной почте",
-      "invite_friend": "Пригласи друга с собой",
-      "online_notice_title": "Онлайн-сессия",
-      "privacy_policy": "Отправляя сообщение, вы подтверждаете, что соглашаетесь получать последующие сообщения об этом и подобных событиях в соответствии с нашей политикой конфиденциальности."
+      "invite_friend": "Пригласи друга с собой"
     },
     "errors": {
       "name": "Введите свое полное имя"
@@ -225,8 +201,30 @@
       "questions": "У вас есть вопросы к нам?"
     }
   },
-  "share": {
-    "native": "Поделиться…"
+  "errors": {
+    "page": {
+      "not_found_region": "Мы не нашли это место.",
+      "not_found_event": "Мы не нашли это событие.",
+      "not_found": "Мы не нашли то, что вы искали.",
+      "generic": "Что-то пошло не так.",
+      "offline": "Похоже, вы не в сети.",
+      "server": "На наших серверах сейчас неполадки.",
+      "config": "Atlas настроен на этой странице неверно.",
+      "unavailable": "К этой программе сейчас нельзя присоединиться.",
+      "retry": "Повторить",
+      "browse_countries": "Показать все страны",
+      "search_label": "Или найдите место"
+    },
+    "report": {
+      "title": "Сообщить о проблеме",
+      "description": "Расскажите, что не так, и мы передадим это команде.",
+      "message_label": "Что пошло не так?",
+      "message_placeholder": "Опишите, что вы делали и что выглядело неправильно.",
+      "email_placeholder": "vy@example.com",
+      "submit": "Отправить сообщение",
+      "cancel": "Отмена",
+      "sent": "Спасибо — ваше сообщение уже в пути к команде."
+    }
   },
   "seo": {
     "root_title": "Бесплатные занятия медитацией рядом с вами",

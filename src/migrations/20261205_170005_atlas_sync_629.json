@@ -19612,89 +19612,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.wm_web_config_page_tags": {
-      "name": "wm_web_config_page_tags",
-      "schema": "",
-      "columns": {
-        "order": {
-          "name": "order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "parent_id": {
-          "name": "parent_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "enum_wm_web_config_page_tags",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "wm_web_config_page_tags_order_idx": {
-          "name": "wm_web_config_page_tags_order_idx",
-          "columns": [
-            {
-              "expression": "order",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "wm_web_config_page_tags_parent_idx": {
-          "name": "wm_web_config_page_tags_parent_idx",
-          "columns": [
-            {
-              "expression": "parent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "wm_web_config_page_tags_parent_fk": {
-          "name": "wm_web_config_page_tags_parent_fk",
-          "tableFrom": "wm_web_config_page_tags",
-          "tableTo": "wm_web_config",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.wm_web_config": {
       "name": "wm_web_config",
       "schema": "",
@@ -20629,89 +20546,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.wm_app_config_page_tags": {
-      "name": "wm_app_config_page_tags",
-      "schema": "",
-      "columns": {
-        "order": {
-          "name": "order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "parent_id": {
-          "name": "parent_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "enum_wm_app_config_page_tags",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "wm_app_config_page_tags_order_idx": {
-          "name": "wm_app_config_page_tags_order_idx",
-          "columns": [
-            {
-              "expression": "order",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "wm_app_config_page_tags_parent_idx": {
-          "name": "wm_app_config_page_tags_parent_idx",
-          "columns": [
-            {
-              "expression": "parent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "wm_app_config_page_tags_parent_fk": {
-          "name": "wm_app_config_page_tags_parent_fk",
-          "tableFrom": "wm_app_config_page_tags",
-          "tableTo": "wm_app_config",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.wm_app_config_vibe_check_tracks": {
       "name": "wm_app_config_vibe_check_tracks",
       "schema": "",
@@ -20979,12 +20813,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "live_meditations_reminder_page_id": {
-          "name": "live_meditations_reminder_page_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
         "fallback_lecture_id": {
           "name": "fallback_lecture_id",
           "type": "integer",
@@ -21227,21 +21055,6 @@
           "method": "btree",
           "with": {}
         },
-        "wm_app_config_live_meditations_reminder_page_idx": {
-          "name": "wm_app_config_live_meditations_reminder_page_idx",
-          "columns": [
-            {
-              "expression": "live_meditations_reminder_page_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "wm_app_config_fallback_lecture_idx": {
           "name": "wm_app_config_fallback_lecture_idx",
           "columns": [
@@ -21434,19 +21247,6 @@
           "tableTo": "pages",
           "columnsFrom": [
             "terms_page_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "wm_app_config_live_meditations_reminder_page_id_pages_id_fk": {
-          "name": "wm_app_config_live_meditations_reminder_page_id_pages_id_fk",
-          "tableFrom": "wm_app_config",
-          "tableTo": "pages",
-          "columnsFrom": [
-            "live_meditations_reminder_page_id"
           ],
           "columnsTo": [
             "id"
@@ -23155,8 +22955,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "common_report": {
-          "name": "common_report",
+        "common_feedback": {
+          "name": "common_feedback",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23167,8 +22967,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "common_feedback": {
-          "name": "common_feedback",
+        "common_report": {
+          "name": "common_report",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23215,12 +23015,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "filters_cadence": {
-          "name": "filters_cadence",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "filters_days": {
           "name": "filters_days",
           "type": "jsonb",
@@ -23239,20 +23033,26 @@
           "primaryKey": false,
           "notNull": false
         },
-        "filters_dates": {
-          "name": "filters_dates",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "filters_more": {
           "name": "filters_more",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
-        "online": {
-          "name": "online",
+        "filters_cadence": {
+          "name": "filters_cadence",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filters_dates": {
+          "name": "filters_dates",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "calendar": {
+          "name": "calendar",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23275,14 +23075,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "event_feedback": {
+          "name": "event_feedback",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "event_auto_title": {
           "name": "event_auto_title",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
-        "calendar": {
-          "name": "calendar",
+        "share": {
+          "name": "share",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23301,12 +23107,6 @@
         },
         "registration_questions": {
           "name": "registration_questions",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "share": {
-          "name": "share",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23347,6 +23147,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "submit_misplaced": {
+          "name": "submit_misplaced",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submit_errors": {
+          "name": "submit_errors",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "submit_summary": {
           "name": "submit_summary",
           "type": "jsonb",
@@ -23355,6 +23167,18 @@
         },
         "submit_review": {
           "name": "submit_review",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submit_done": {
+          "name": "submit_done",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submit_changes": {
+          "name": "submit_changes",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23371,26 +23195,44 @@
           "primaryKey": false,
           "notNull": false
         },
-        "submit_changes": {
-          "name": "submit_changes",
+        "correction_chrome": {
+          "name": "correction_chrome",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
-        "submit_misplaced": {
-          "name": "submit_misplaced",
+        "correction_fix": {
+          "name": "correction_fix",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
-        "submit_errors": {
-          "name": "submit_errors",
+        "correction_note": {
+          "name": "correction_note",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
-        "submit_done": {
-          "name": "submit_done",
+        "correction_changes": {
+          "name": "correction_changes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "correction_done": {
+          "name": "correction_done",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "errors_page": {
+          "name": "errors_page",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "errors_report": {
+          "name": "errors_report",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23403,6 +23245,12 @@
         },
         "emails": {
           "name": "emails",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "online": {
+          "name": "online",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23689,8 +23537,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "version_common_report": {
-          "name": "version_common_report",
+        "version_common_feedback": {
+          "name": "version_common_feedback",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23701,8 +23549,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "version_common_feedback": {
-          "name": "version_common_feedback",
+        "version_common_report": {
+          "name": "version_common_report",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23749,12 +23597,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "version_filters_cadence": {
-          "name": "version_filters_cadence",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "version_filters_days": {
           "name": "version_filters_days",
           "type": "jsonb",
@@ -23773,20 +23615,26 @@
           "primaryKey": false,
           "notNull": false
         },
-        "version_filters_dates": {
-          "name": "version_filters_dates",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "version_filters_more": {
           "name": "version_filters_more",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
-        "version_online": {
-          "name": "version_online",
+        "version_filters_cadence": {
+          "name": "version_filters_cadence",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_filters_dates": {
+          "name": "version_filters_dates",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_calendar": {
+          "name": "version_calendar",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23809,14 +23657,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "version_event_feedback": {
+          "name": "version_event_feedback",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version_event_auto_title": {
           "name": "version_event_auto_title",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
-        "version_calendar": {
-          "name": "version_calendar",
+        "version_share": {
+          "name": "version_share",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23835,12 +23689,6 @@
         },
         "version_registration_questions": {
           "name": "version_registration_questions",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version_share": {
-          "name": "version_share",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23881,6 +23729,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "version_submit_misplaced": {
+          "name": "version_submit_misplaced",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_submit_errors": {
+          "name": "version_submit_errors",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version_submit_summary": {
           "name": "version_submit_summary",
           "type": "jsonb",
@@ -23889,6 +23749,18 @@
         },
         "version_submit_review": {
           "name": "version_submit_review",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_submit_done": {
+          "name": "version_submit_done",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_submit_changes": {
+          "name": "version_submit_changes",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23905,26 +23777,44 @@
           "primaryKey": false,
           "notNull": false
         },
-        "version_submit_changes": {
-          "name": "version_submit_changes",
+        "version_correction_chrome": {
+          "name": "version_correction_chrome",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
-        "version_submit_misplaced": {
-          "name": "version_submit_misplaced",
+        "version_correction_fix": {
+          "name": "version_correction_fix",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
-        "version_submit_errors": {
-          "name": "version_submit_errors",
+        "version_correction_note": {
+          "name": "version_correction_note",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
-        "version_submit_done": {
-          "name": "version_submit_done",
+        "version_correction_changes": {
+          "name": "version_correction_changes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_correction_done": {
+          "name": "version_correction_done",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_errors_page": {
+          "name": "version_errors_page",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_errors_report": {
+          "name": "version_errors_report",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -23937,6 +23827,12 @@
         },
         "version_emails": {
           "name": "version_emails",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_online": {
+          "name": "version_online",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -24121,8 +24017,7 @@
         "lifestyle",
         "creativity",
         "event",
-        "technique",
-        "subtle-system"
+        "technique"
       ]
     },
     "public.enum_pages_status": {
@@ -24141,8 +24036,7 @@
         "lifestyle",
         "creativity",
         "event",
-        "technique",
-        "subtle-system"
+        "technique"
       ]
     },
     "public.enum__pages_v_published_locale": {
@@ -29396,18 +29290,6 @@
         "nl"
       ]
     },
-    "public.enum_wm_web_config_page_tags": {
-      "name": "enum_wm_web_config_page_tags",
-      "schema": "public",
-      "values": [
-        "wisdom",
-        "lifestyle",
-        "creativity",
-        "event",
-        "technique",
-        "subtle-system"
-      ]
-    },
     "public.enum_wm_web_translations_status": {
       "name": "enum_wm_web_translations_status",
       "schema": "public",
@@ -29472,18 +29354,6 @@
         "en-AU",
         "hu",
         "nl"
-      ]
-    },
-    "public.enum_wm_app_config_page_tags": {
-      "name": "enum_wm_app_config_page_tags",
-      "schema": "public",
-      "values": [
-        "wisdom",
-        "lifestyle",
-        "creativity",
-        "event",
-        "technique",
-        "subtle-system"
       ]
     },
     "public.enum_wm_app_config_vibe_check_tracks_identifier": {
@@ -29873,6 +29743,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "aefefd33-4288-4112-86eb-21328881b661",
+  "id": "16a1a8f6-3cf2-4ad7-a4c0-f95c1b4c6390",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

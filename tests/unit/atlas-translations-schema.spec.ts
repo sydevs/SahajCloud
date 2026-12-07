@@ -221,8 +221,8 @@ describe('atlas translations schema', () => {
             'event.display.chip_today',
             'event.display.class_full',
             'event.display.contact_to_join_full',
-            'common.feedback.confirmed_title',
-            'common.feedback.denied_title',
+            'event.feedback.confirmed_title',
+            'event.feedback.denied_title',
           ] as const
         ).map((key) => [key, [leaf(key).maxLength, leaf(key).strict]]),
       ),
@@ -230,8 +230,8 @@ describe('atlas translations schema', () => {
       'event.display.chip_today': [14, true],
       'event.display.class_full': [36, true],
       'event.display.contact_to_join_full': [40, true],
-      'common.feedback.confirmed_title': [40, true],
-      'common.feedback.denied_title': [40, true],
+      'event.feedback.confirmed_title': [40, true],
+      'event.feedback.denied_title': [40, true],
     })
   })
 

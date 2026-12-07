@@ -14,15 +14,15 @@
 
 import type { CollectionSlug } from 'payload'
 
-import type { ProjectSlug } from '@/payload-types'
-import { getAllProjectCollections, getProjectCollections } from '@/plugins/access'
-import type { ContentSlug } from '@/plugins/access/types'
-
 import {
   CLIENT_READ_PARAMETERS,
   FIND_BY_ID_PARAMETERS,
   LIST_PARAMETERS,
-} from './clientReadParametersDocs'
+} from '@/lib/openapi/clientReadParametersDocs'
+import type { ProjectSlug } from '@/payload-types'
+import { getAllProjectCollections, getProjectCollections } from '@/plugins/access'
+import type { ContentSlug } from '@/plugins/access/types'
+
 import { xUserIdParameter } from './rateLimitingDocs'
 
 /**
@@ -82,11 +82,12 @@ export interface FilterOptions {
   rootEndpointPaths?: string[]
 }
 
-type HttpMethod = 'get' | 'post' | 'patch' | 'delete' | 'put' | 'options' | 'head'
+const HTTP_METHODS = ['get', 'post', 'patch', 'delete', 'put', 'options', 'head'] as const
 
 interface OpenAPIOperation {
   'x-internal'?: boolean
   parameters?: Array<{ $ref?: string; [key: string]: unknown }>
+  security?: Array<Record<string, string[]>>
   [key: string]: unknown
 }
 
@@ -150,10 +151,9 @@ export interface OpenAPISpec {
  * honest.
  */
 export function rootEndpointPathsFrom(
-  endpoints: { path: string }[] | false | undefined,
+  endpoints: readonly { path: string }[],
   apiRoute = '/api',
 ): string[] {
-  if (!endpoints) return []
   return endpoints.map((endpoint) => `${apiRoute}${endpoint.path}`)
 }
 
@@ -203,10 +203,31 @@ function injectSecurityScheme(spec: OpenAPISpec): OpenAPISpec {
 
   // Remove OAuth2-based schemes (payload-oapi adds 'ApiKey' as OAuth2 password flow)
   const filteredSchemes: Record<string, OpenAPISecurityScheme> = {}
+  const removed = new Set<string>()
   for (const [name, scheme] of Object.entries(existingSchemes)) {
     // Keep only non-OAuth2 schemes (removes the default 'ApiKey' password flow)
     if (scheme.type !== 'oauth2') {
       filteredSchemes[name] = scheme
+    } else {
+      removed.add(name)
+    }
+  }
+
+  // ⚠ An operation's own `security` replaces the spec-wide one, and payload-oapi
+  // writes one naming the removed scheme on nearly every operation. Left as is,
+  // each would require a scheme the document no longer defines. `[]` (no
+  // credential, e.g. the calendar feed) is kept.
+  for (const pathItem of Object.values(spec.paths ?? {})) {
+    for (const method of HTTP_METHODS) {
+      const operation = pathItem[method]
+      if (!operation?.security) continue
+      operation.security = operation.security.map((requirement) =>
+        Object.fromEntries(
+          Object.entries(requirement).map(([name, scopes]) =>
+            removed.has(name) ? ['API-Key', []] : [name, scopes],
+          ),
+        ),
+      )
     }
   }
 
@@ -307,8 +328,8 @@ function isBaseCollectionPath(path: string): boolean {
  * Injects `select` / `populate` / `depth` / `limit` / `page` parameters into
  * collection list + findByID GET operations.
  *
- * `payload-oapi` v0.2.5 doesn't surface these params in the auto-generated
- * spec, so Scalar's request-builder panel shows nothing about them. This
+ * `payload-oapi` documents neither `select` nor `populate`, and the rest as bare
+ * types, so Scalar's request-builder panel says nothing of the contract. This
  * walks the filtered spec and adds `$ref`s so clients can discover the
  * bracket-notation format (the source of the #419 confusion).
  *
@@ -398,14 +419,16 @@ export function filterSpec(spec: OpenAPISpec, options: FilterOptions = {}): Open
       CUSTOM_ENDPOINTS_ONLY_COLLECTIONS.includes(collection as ContentSlug) &&
       /^\/api\/[^/]+(\/{[^}]+})?$/.test(path)
 
-    // Process each HTTP method
-    const methods: HttpMethod[] = ['get', 'post', 'patch', 'delete', 'put', 'options', 'head']
-
-    for (const method of methods) {
+    for (const method of HTTP_METHODS) {
       const operation = pathItem[method]
       if (!operation) {
         continue
       }
+
+      // The public intake is in no project, so that project membership grants no read of
+      // it; its create alone is published to every project rather than to none.
+      const isBasePost = method === 'post' && isBaseCollectionPath(path)
+      const isPublicIntake = isBasePost && ALLOW_POST_FOR.includes(collection as CollectionSlug)
 
       let shouldMark = false
 
@@ -415,7 +438,7 @@ export function filterSpec(spec: OpenAPISpec, options: FilterOptions = {}): Open
       }
 
       // Tier 2: Mark if collection is not in allowed collections for this project
-      if (isNotInAllowedCollections) {
+      if (isNotInAllowedCollections && !isPublicIntake) {
         shouldMark = true
       }
 
@@ -432,12 +455,8 @@ export function filterSpec(spec: OpenAPISpec, options: FilterOptions = {}): Open
       // Mark the auto-generated base-collection POST (create) unless the
       // collection is in ALLOW_POST_FOR. A hand-authored custom POST subpath is
       // never a base collection path, so this branch never marks one — whether
-      // such a subpath is documented at all is `CUSTOM_ENDPOINT_PATHS`' question.
-      if (
-        method === 'post' &&
-        isBaseCollectionPath(path) &&
-        !ALLOW_POST_FOR.includes(collection as CollectionSlug)
-      ) {
+      // such a subpath is documented at all is its own `custom.openapi`'s question.
+      if (isBasePost && !isPublicIntake) {
         shouldMark = true
       }
 
