@@ -72,7 +72,7 @@ fall through to that refusal rather than leave the panel where it was.
 
 **Focusing a translation row tells the preview which key to outline.** `useTranslationFocus`
 (beside `TranslationsRow`) posts `TRANSLATION_FOCUS_MESSAGE` to the frame's own origin, and a
-preview that marks its strings (`@/lib/livePreview/translationMarks`) answers with a count. A
+preview that marks its strings (`@/lib/livePreview/translationPreview`) answers with a count. A
 preview that marks nothing never answers, so the row says nothing rather than reporting zero.
 
 Declared today in `translationsSchema.json` (a `preview` key beside `screenshot`, read on top-level groups only) and on the Meditations frame and Transcript tabs, which declare `autoOpen` with no path. `user-submissions` declares a conditioned pair: `autoOpen` for a proposal and `autoClose` for every other intake, because Payload keeps one open/closed preference per collection and a panel left open on a proposal would otherwise greet the next contact message.

@@ -10,12 +10,12 @@ import type {
   PreviewEmailId,
 } from '@/globals/SahajAtlasTranslations/endpoints/emailPreview'
 import {
-  TRANSLATION_FOCUS_MESSAGE,
-  TRANSLATION_FOCUS_RESULT_MESSAGE,
-} from '@/lib/livePreview/translationMarks'
+  answerTranslationFocus,
+  createTranslationHighlighter,
+  type TranslationHighlighter,
+} from '@/lib/livePreview/translationPreview'
 import type { EmailBrand } from '@/plugins/email'
 
-import { createTranslationHighlighter, type TranslationHighlighter } from './translationHighlight'
 import { OutcomeBody, pageHeading, pageLead, primaryButton } from '../../_components/PublicPage'
 
 const GLOBAL_SLUG = 'sy-atlas-translations'
@@ -36,7 +36,6 @@ type FormState = { data: unknown; locale: string }
 type Incoming = {
   data?: unknown
   globalSlug?: string
-  key?: unknown
   locale?: unknown
   type?: string
 }
@@ -105,14 +104,14 @@ export function EmailsLivePreview({ brand, iconSrc }: { brand: EmailBrand; iconS
           data: message.data,
           locale: typeof message.locale === 'string' ? message.locale : 'en',
         })
-      } else if (message?.type === TRANSLATION_FOCUS_MESSAGE) {
-        const key = typeof message.key === 'string' ? message.key : null
+        return
+      }
 
-        focusedKey.current = key
-        owner.postMessage(
-          { count: outlines.focus(key), key, type: TRANSLATION_FOCUS_RESULT_MESSAGE },
-          origin,
-        )
+      const answer = answerTranslationFocus(message, outlines)
+
+      if (answer) {
+        focusedKey.current = answer.key
+        owner.postMessage(answer, origin)
       }
     }
 

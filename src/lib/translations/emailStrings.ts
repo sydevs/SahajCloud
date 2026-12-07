@@ -18,7 +18,7 @@
 
 import type { Payload, PayloadRequest } from 'payload'
 
-import { markText } from '@/lib/livePreview/translationMarks'
+import { markText } from '@/lib/livePreview/translationPreview'
 import { DEFAULT_LOCALE, type LocaleCode } from '@/lib/locales'
 
 /**
@@ -161,7 +161,7 @@ export function emailStringSchemaKey(key: EmailStringKey): string {
  *
  * ⚠ **Only a preview session may call this** — a mark makes an empty string
  * non-empty and adds characters a `.length` or a comparison will see
- * (`@/lib/livePreview/translationMarks`). Nothing that delivers mail marks.
+ * (`@/lib/livePreview/translationPreview`). Nothing that delivers mail marks.
  */
 export function markEmailStrings(base: EmailStrings, translations: unknown): EmailStrings {
   const merged = mergeEmailStrings(base, translations)

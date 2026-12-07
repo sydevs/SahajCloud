@@ -1,12 +1,11 @@
 /**
  * The translation-key protocol between a translations row and the Live Preview
- * frame (`@/lib/livePreview/translationMarks`), at its two ends in this repo:
+ * frame (`@/lib/livePreview/translationPreview`), at its two ends in this repo:
  * the key a row names, and the marks the email preview renders with.
  *
- * The marks module is a byte-identical copy of SahajAtlasWeb's, so its codec is
- * pinned there. What only this repo can break is that a key survives a real
- * email template render, and that each email string names the key a translator
- * actually edits it under.
+ * The module's own behaviour is pinned in `translation-preview.spec.ts`. What
+ * this pins is that a key survives a real email template render, and that each
+ * email string names the key a translator actually edits it under.
  */
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
@@ -14,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 import { previewOrigin, translationKey } from '@/components/admin/TranslationsRow/focusTarget'
 import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmationEmail'
 import { isAdminPreviewPage } from '@/lib/livePreview/adminPages'
-import { readMarks } from '@/lib/livePreview/translationMarks'
+import { readMarks } from '@/lib/livePreview/translationPreview'
 import {
   emailStringSchemaKey,
   EMAIL_STRING_DEFAULTS,

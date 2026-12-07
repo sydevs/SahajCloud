@@ -50,7 +50,7 @@ export interface EmailPreviewResponse {
  *
  * Every registrant email, rendered through the real templates from the words a
  * translator has typed but not saved, each string carrying its key's invisible
- * mark (`@/lib/livePreview/translationMarks`) so the emails tab's preview can
+ * mark (`@/lib/livePreview/translationPreview`) so the emails tab's preview can
  * outline the one being edited. A key left empty shows its English, as the
  * widget's own preview does.
  *

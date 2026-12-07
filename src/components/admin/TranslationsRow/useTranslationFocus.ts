@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   TRANSLATION_FOCUS_MESSAGE,
   TRANSLATION_FOCUS_RESULT_MESSAGE,
-} from '@/lib/livePreview/translationMarks'
+} from '@/lib/livePreview/translationPreview'
 
 import { previewOrigin } from './focusTarget'
 

@@ -7,7 +7,7 @@
  */
 
 /**
- * The key a preview marks a string with (`@/lib/livePreview/translationMarks`):
+ * The key a preview marks a string with (`@/lib/livePreview/translationPreview`):
  * the dotted path a site reads it at, which is also the field's own data path.
  */
 export function translationKey(name: string, parentGroup: null | string, key: string): string {
