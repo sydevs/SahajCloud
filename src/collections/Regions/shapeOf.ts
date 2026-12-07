@@ -21,10 +21,12 @@ const polygon = z
  * ⚠ No `minItems` anywhere: json-schema-to-typescript turns one into a tuple type, so a ring
  * of four would generate a four-position tuple that no built geometry can be assigned to.
  */
-export const regionShapeSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('Polygon'), coordinates: polygon }),
-  z.object({ type: z.literal('MultiPolygon'), coordinates: z.array(polygon) }),
-])
+export const regionShapeSchema = z
+  .discriminatedUnion('type', [
+    z.object({ type: z.literal('Polygon'), coordinates: polygon }),
+    z.object({ type: z.literal('MultiPolygon'), coordinates: z.array(polygon) }),
+  ])
+  .nullable()
 
 /**
  * The outlines of one country and its states, as `scripts/build-region-shapes.ts` writes them
@@ -34,7 +36,7 @@ export const regionShapeSchema = z.discriminatedUnion('type', [
 export const SHAPES_DIR = path.resolve(process.cwd(), 'src/collections/Regions/shapes')
 
 export interface CountryShapes {
-  country: RegionShape | null
+  country: RegionShape
   /** By ISO 3166-2 code. */
   states: Record<string, RegionShape>
 }
@@ -70,7 +72,7 @@ export interface ShapeInputs {
  * A country's or state's outline, by its `isoCode`. Anything else, and a place with no code (the
  * UK's groupings of counties), has none.
  */
-export async function shapeOf({ level, isoCode }: ShapeInputs): Promise<RegionShape | null> {
+export async function shapeOf({ level, isoCode }: ShapeInputs): Promise<RegionShape> {
   if (!isoCode || (level !== 'country' && level !== 'region')) return null
   const shapes = await countryShapes(isoCode.slice(0, 2).toLowerCase())
   return (level === 'country' ? shapes?.country : shapes?.states[isoCode]) ?? null
