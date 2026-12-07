@@ -10,7 +10,7 @@
 import type { EmailTestAdapter } from '../utils/emailTestAdapter'
 import type { Payload } from 'payload'
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CONTACT_EMAIL } from '@/lib/contact'
 import type { Manager } from '@/payload-types'
@@ -134,6 +134,47 @@ describe('recordEmailBounce', () => {
     })
 
     expect(mailTo(CONTACT_EMAIL)).toHaveLength(1)
+  })
+
+  /** Fail the nth `payload.sendEmail` of a run, and let the others through. */
+  const failSendNumber = (n: number) => {
+    const send = payload.sendEmail.bind(payload)
+    let call = 0
+    return vi.spyOn(payload, 'sendEmail').mockImplementation(async (message) => {
+      call += 1
+      if (call === n) throw new Error('Resend refused the address')
+      return send(message)
+    })
+  }
+
+  it('keeps the claim when one notice of two fails to send', async () => {
+    const bounced = await testData.createManager(payload, { name: 'Bart Bounced' })
+    const region = await testData.createRegion(payload, { managers: [regionManager.id] })
+    await testData.createEvent(payload, { manager: bounced.id, region: region.id })
+    await testData.createPage(payload, { managers: [bounced.id] })
+    const spy = failSendNumber(1)
+
+    try {
+      await recordEmailBounce({ bounce: bounceOf(bounced), payload })
+    } finally {
+      spy.mockRestore()
+    }
+
+    // Resend retries a 500, and the retry must not announce again to the one
+    // recipient this attempt did reach.
+    expect(await bouncedAt(bounced.id)).toBeTruthy()
+    expect(emailAdapter.getCapturedEmails()).toHaveLength(1)
+  })
+
+  it('gives the claim back when no notice is sent at all', async () => {
+    const bounced = await testData.createManager(payload, { name: 'Bess Bounced' })
+    await testData.createPage(payload, { managers: [bounced.id] })
+    const spy = failSendNumber(1)
+
+    await expect(recordEmailBounce({ bounce: bounceOf(bounced), payload })).rejects.toThrow()
+    spy.mockRestore()
+
+    expect(await bouncedAt(bounced.id)).toBeFalsy()
   })
 
   it('matches the address whatever case Resend reports it in', async () => {

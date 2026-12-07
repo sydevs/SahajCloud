@@ -33,9 +33,11 @@ import { renderEmail } from './render'
  *
  * ⚠ **Announced once per flagging, and Resend may deliver one bounce twice.** So
  * the flag is claimed by one conditional UPDATE on an unflagged address, and
- * only the delivery whose write lands announces it. A failed send gives the
- * claim back, so Resend's retry announces it again. Changing the address
- * clears the flag (`clearEmailBounce`), so a new address bouncing is news.
+ * only the delivery whose write lands announces it. The claim is given back
+ * only when no notice at all was sent, so Resend's retry of a partial failure
+ * does not announce again to whoever the first attempt reached. Changing the
+ * address clears the flag (`clearEmailBounce`), so a new address bouncing is
+ * news.
  */
 export async function recordEmailBounce({
   bounce,
@@ -140,6 +142,8 @@ async function sendBounceNotices({ manager, payload }: { manager: Recipient; pay
   // Someone holding nothing still holds access, which only support can see to.
   if (notices.size === 0) tell(null, { kind: 'support' })
 
+  let sent = 0
+  let failure: unknown = null
   for (const { items, reason, recipient } of notices.values()) {
     // A notice naming only pages speaks for We Meditate; anything else is Atlas work.
     const project: ProjectSlug =
@@ -172,14 +176,22 @@ async function sendBounceNotices({ manager, payload }: { manager: Recipient; pay
       reason,
       supportEmail: CONTACT_EMAIL,
     }
-    await payload.sendEmail({
-      to: recipient?.email ?? CONTACT_EMAIL,
-      from: emailFrom(project),
-      ...(recipient ? { replyTo: CONTACT_EMAIL } : {}),
-      subject: stripNewlines(bounceNoticeSubject(props)),
-      ...(await renderEmail(createElement(BounceNoticeEmail, props))),
-    })
+    try {
+      await payload.sendEmail({
+        to: recipient?.email ?? CONTACT_EMAIL,
+        from: emailFrom(project),
+        ...(recipient ? { replyTo: CONTACT_EMAIL } : {}),
+        subject: stripNewlines(bounceNoticeSubject(props)),
+        ...(await renderEmail(createElement(BounceNoticeEmail, props))),
+      })
+      sent += 1
+    } catch (error) {
+      // The adapter has already reported it; what matters here is whether the
+      // claim may be given back.
+      failure = error
+    }
   }
+  if (sent === 0 && failure) throw failure
 }
 
 /** Everything the bounced manager looks after now. */
