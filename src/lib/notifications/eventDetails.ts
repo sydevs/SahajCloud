@@ -35,21 +35,20 @@ function ordinal(n: number): string {
 }
 
 /**
- * What a seeker can reach on the listing — name, phone and email — or `null`
- * when it shows no phone or email: contact turned off, or neither filled in.
- * Every manager email's "Seekers can reach" line, so the welcome and the
- * monthly check say the same thing.
+ * What a seeker can reach on the listing — name, phone and email, one line
+ * each — or none when it shows no phone or email: contact turned off, or
+ * neither filled in. Every manager email's "Seekers can reach" row, so the
+ * welcome and the monthly check say the same thing.
  */
-export function seekersOneLine(
+export function seekerContactLines(
   event: Pick<Event, 'allowContact' | 'contactEmail' | 'contactName' | 'contactPhone'>,
-): null | string {
+): string[] {
   if (!event.allowContact || !(event.contactPhone?.trim() || event.contactEmail?.trim())) {
-    return null
+    return []
   }
   return [event.contactName, event.contactPhone, event.contactEmail]
-    .map((part) => part?.trim())
+    .map((part) => part?.trim() ?? '')
     .filter(Boolean)
-    .join(' · ')
 }
 
 /** One-line address: street, room, city, region, "country postCode". */
@@ -226,7 +225,7 @@ export async function buildEventEmailDetails(args: {
     locationLabel: isOnline ? 'Online' : 'Address',
     location: isOnline ? (event.onlineUrl ?? '') : addressOneLine(event.address ?? {}),
     schedule: scheduleOneLine(event.schedule),
-    contact: seekersOneLine(event) ?? undefined,
+    contact: seekerContactLines(event),
     breaks: breaks.length > 0 ? breaks : undefined,
     lastVerified: verifiedAt ? formatLongDate(verifiedAt) : 'Never',
     recentRegistrations,

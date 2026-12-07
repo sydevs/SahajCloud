@@ -310,7 +310,7 @@ async function main() {
           locationLabel: 'Address',
           location: '12 MG Road, 2nd Floor, Cultural Hall, Pune, Maharashtra, IN 411001',
           schedule: 'Every week on Saturday at 9:26 AM',
-          contact: 'Priya Deshmukh · +91 98765 43210',
+          contact: ['Priya Deshmukh', '+91 98765 43210'],
           breaks: ['Diwali break: 21 Jul – 23 Jul 2026'],
           lastVerified: 'Wednesday, 12 March 2026',
           recentRegistrations: 8,

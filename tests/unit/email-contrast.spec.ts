@@ -76,7 +76,7 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
               schedule: 'Tuesdays',
               online: false,
               location: '1 Rue Test',
-              seekers: null,
+              seekers: [],
               flagged: true,
               offMap: 'draft',
               viewUrl: null,
@@ -90,7 +90,7 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
           {
             title: 'Lyon',
             domain: 'lyon.test',
-            installed: false,
+            issues: ['missing'],
             guideUrl: URL,
             mapPage: 'lyon.test/classes',
             viewUrl: URL,
@@ -98,7 +98,7 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
           {
             title: 'Paris',
             domain: 'paris.test',
-            installed: true,
+            issues: [],
             guideUrl: `${URL}2`,
             mapPage: null,
             viewUrl: URL,

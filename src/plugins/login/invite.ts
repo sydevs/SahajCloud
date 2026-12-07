@@ -210,7 +210,7 @@ async function emailProps({
         return {
           title: item.title,
           domain: site?.domain ?? null,
-          installed: site?.installed ?? false,
+          issues: site?.issues ?? ['missing'],
           guideUrl: await links.page(item.title, adminDocPath('clients', item.id, 'install')),
           mapPage: site?.mapPage?.replace(/^https:\/\//, '') ?? null,
           viewUrl: await links.follow(
@@ -256,7 +256,7 @@ async function classesProps(
         schedule: event?.schedule ?? '',
         online: event?.online ?? false,
         location: event?.location ?? '',
-        seekers: event?.seekers ?? null,
+        seekers: event?.seekers ?? [],
         flagged: event?.flagged ?? false,
         offMap: event?.offMap ?? null,
         viewUrl: await links.follow(item.url),

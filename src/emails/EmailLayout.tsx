@@ -278,6 +278,15 @@ const detailCardTitle: CSSProperties = {
 }
 const detailCardTable: CSSProperties = { margin: '0 0 12px' }
 
+/** Each string on its own line, for a detail row's value. */
+export const lines = (values: string[]): ReactNode =>
+  values.map((line, index) => (
+    <Fragment key={index}>
+      {index > 0 ? <br /> : null}
+      {line}
+    </Fragment>
+  ))
+
 /** What a class card says about a class: when, where, and who seekers can reach. */
 export function classDetails({
   breaks,
@@ -295,8 +304,8 @@ export function classDetails({
   location?: string
   online: boolean
   schedule?: string
-  /** `null` or absent: the listing shows no phone or email. */
-  seekers?: null | string
+  /** One line each; none leaves the row out, so nobody is nudged to fill it. */
+  seekers?: string[]
 }): CardDetail[] {
   const where =
     location && /^https?:\/\//.test(location) ? (
@@ -308,21 +317,9 @@ export function classDetails({
     )
   return [
     ...(schedule ? [{ label: 'When', value: schedule }] : []),
-    ...(breaks && breaks.length > 0
-      ? [
-          {
-            label: 'Scheduled breaks',
-            value: breaks.map((line, index) => (
-              <Fragment key={index}>
-                {index > 0 ? <br /> : null}
-                {line}
-              </Fragment>
-            )),
-          },
-        ]
-      : []),
+    ...(breaks?.length ? [{ label: 'Scheduled breaks', value: lines(breaks) }] : []),
     ...(location ? [{ label: online ? 'Online' : 'Where', value: where }] : []),
-    { label: 'Seekers can reach', value: seekers || 'No phone or email is shown' },
+    ...(seekers?.length ? [{ label: 'Seekers can reach', value: lines(seekers) }] : []),
   ]
 }
 

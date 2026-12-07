@@ -2,13 +2,19 @@ import type { CollectionSlug, Field, Payload, PayloadRequest, Where } from 'payl
 
 import { flattenAllFields } from 'payload'
 
+import { buildInstallModel } from '@/components/admin/InstallGuide/installModel'
+import type { InstallIssue } from '@/emails/ResponsibilityEmail'
 import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
-import { primaryPageUrl, reportedMountsFor } from '@/lib/clients/site'
+import { primaryPageUrl } from '@/lib/clients/site'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
 import { computeCommunityVerdict } from '@/lib/eventVerification/communityFeedback'
 import { DEFAULT_LOCALE, getLocaleLabel } from '@/lib/locales'
-import { addressOneLine, scheduleOneLine, seekersOneLine } from '@/lib/notifications/eventDetails'
+import {
+  addressOneLine,
+  scheduleOneLine,
+  seekerContactLines,
+} from '@/lib/notifications/eventDetails'
 import { findManagerForRegion, managerDisplayName } from '@/lib/notifications/recipients'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
@@ -80,11 +86,8 @@ export type ItemDetails =
       online: boolean
       /** The address, or the online link. */
       location: string
-      /**
-       * Who a seeker can reach, as the public listing shows it — or `null` when
-       * the listing shows no phone or email at all.
-       */
-      seekers: null | string
+      /** Who a seeker can reach, as the public listing shows it, one line each. */
+      seekers: string[]
       /** Attendees had reported it missing before it was given to this manager. */
       flagged: boolean
       /** Created in the save that named them, rather than handed over. */
@@ -107,8 +110,8 @@ export type ItemDetails =
       kind: 'client'
       /** The site's own host, or `null` before the Install tab has one. */
       domain: null | string
-      /** Whether the map has been seen on that site: verified, or reported by the widget. */
-      installed: boolean
+      /** What still stands between the site and a working map, in Install tab order; none once it works. */
+      issues: InstallIssue[]
       /** The page the map is meant to be on, or `null` before the Install tab names one. */
       mapPage: null | string
     }
@@ -533,7 +536,7 @@ async function describeEvent(
     schedule: scheduleOneLine(event.schedule),
     online,
     location: online ? (event.onlineUrl ?? '') : addressOneLine(event.address ?? {}),
-    seekers: seekersOneLine(event),
+    seekers: seekerContactLines(event),
     flagged: computeCommunityVerdict({
       confirmations: event.systemMeta?.communityFeedback?.confirmations ?? 0,
       denials: event.systemMeta?.communityFeedback?.denials ?? 0,
@@ -586,11 +589,20 @@ async function countClasses(region: Region, req: PayloadRequest): Promise<number
   return totalDocs
 }
 
-/** A website's host, the page the map belongs on, and whether it has been seen there yet. */
+/**
+ * A website's host, the page the map belongs on, and what its install still needs — read off
+ * the same model as the Install tab's banners, so the email and the tab cannot disagree.
+ */
 function describeClient(client: Client): ItemDetails {
   const domain = client.site?.domain?.trim() || null
-  const installed =
-    Boolean(client.canonical?.verification?.verified) ||
-    reportedMountsFor(client.embedMetadata, client.site).length > 0
-  return { kind: 'client', domain, installed, mapPage: primaryPageUrl(client.site) }
+  const { problems, situation } = buildInstallModel({
+    embedMetadata: client.embedMetadata,
+    verification: client.canonical?.verification,
+    atlasUrl: client.site?.page ?? null,
+    track: null,
+    host: client.site?.domain,
+  })
+  const issues: InstallIssue[] =
+    situation === 'waiting' ? ['missing'] : situation === 'failed' ? ['unconfirmed'] : problems
+  return { kind: 'client', domain, issues, mapPage: primaryPageUrl(client.site) }
 }

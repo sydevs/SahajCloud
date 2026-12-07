@@ -252,7 +252,7 @@ describe('summarizeGrants', () => {
       item.details?.kind === 'event' ? item.details.seekers : undefined,
     )
 
-    expect(seekers).toEqual(['Ana · +33 1', null, null])
+    expect(seekers).toEqual([['Ana', '+33 1'], [], []])
   })
 
   it('tells a class created with the reader from one handed over', async () => {

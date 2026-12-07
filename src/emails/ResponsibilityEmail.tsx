@@ -26,8 +26,8 @@ export interface ClassEntry {
   schedule: string
   online: boolean
   location: string
-  /** What a seeker can reach on the listing, or `null` for no phone or email. */
-  seekers: null | string
+  /** What a seeker can reach on the listing, one line each; none for no phone or email. */
+  seekers: string[]
   /** Visitors had reported it missing before it was given to the reader. */
   flagged: boolean
   /** Why it is not on the map, when it is not. */
@@ -49,10 +49,24 @@ export interface RegionEntry {
   viewUrl: null | string
 }
 
+/**
+ * What a website's map still needs: `missing` before the widget has reported it, `unconfirmed`
+ * when we could not open the page it reported from, then the Install tab's standing problems.
+ */
+export type InstallIssue = 'missing' | 'unconfirmed' | 'room' | 'search'
+
+const INSTALL_ISSUE_TEXT: Record<InstallIssue, string> = {
+  missing: 'We can’t find the map on your site yet. The install guide shows how to add it.',
+  unconfirmed: 'Your site reported the map, but we couldn’t open the page to confirm it.',
+  room: 'The map is too small for visitors to browse.',
+  search: 'Search engines can’t read part of it.',
+}
+
 export interface WebsiteEntry {
   title: string
   domain: null | string
-  installed: boolean
+  /** None once the map works there. */
+  issues: InstallIssue[]
   guideUrl: string
   /** The page the map is meant to be on, as the reader would type it, or `null` before one is chosen. */
   mapPage: null | string
@@ -278,16 +292,7 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
             title={named(site)}
             details={[
               { label: 'Map page', value: site.mapPage ?? 'Not chosen yet' },
-              {
-                label: 'Map',
-                value: site.installed ? (
-                  <span style={found}>✓ Found on your site</span>
-                ) : (
-                  <span style={notFound}>
-                    We can’t find it on your site yet. The install guide shows how to add it.
-                  </span>
-                ),
-              },
+              { label: 'Status', value: <InstallStatus issues={site.issues} /> },
             ]}
             actions={[
               { href: site.guideUrl, icon: 'wrench', label: 'Open the install guide' },
@@ -545,5 +550,19 @@ const tight: CSSProperties = { ...styles.paragraph, margin: '0 0 4px' }
 const bullets: CSSProperties = { margin: '0 0 16px', paddingLeft: '22px', fontSize: '15px' }
 const itemTitle: CSSProperties = { fontSize: '16px', fontWeight: 700, margin: '0 0 6px' }
 const warning: CSSProperties = { fontSize: '14px', color: '#b45309', margin: '0 0 12px' }
+/** A website's install, as one line or, past one issue, a bulleted list. */
+function InstallStatus({ issues }: { issues: InstallIssue[] }) {
+  if (issues.length === 0) return <span style={found}>✓ Found on your site</span>
+  if (issues.length === 1) return <span style={notFound}>{INSTALL_ISSUE_TEXT[issues[0]!]}</span>
+  return (
+    <ul style={{ ...notFound, ...issueList }}>
+      {issues.map((issue) => (
+        <li key={issue}>{INSTALL_ISSUE_TEXT[issue]}</li>
+      ))}
+    </ul>
+  )
+}
+
 const found: CSSProperties = { color: '#15803d' }
 const notFound: CSSProperties = { color: '#b45309' }
+const issueList: CSSProperties = { margin: 0, paddingLeft: '18px' }

@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react'
 
-import { Section, Text } from 'react-email'
+import { Column, Img, Row, Section, Text } from 'react-email'
 
 import { mailtoHref } from '@/lib/utilities/mailto'
 import type { ProjectSlug } from '@/payload-types'
-import { getEmailBrand } from '@/plugins/email'
+import { EMAIL_ICON_TONES, type EmailIcon, emailIconUrl, getEmailBrand } from '@/plugins/email'
 
 import {
   ActionList,
@@ -18,6 +18,16 @@ import {
   styles,
   viewOnMapAction,
 } from './EmailLayout'
+
+const calloutBox: CSSProperties = {
+  borderRadius: '4px',
+  padding: '12px 14px',
+  margin: '4px 0 16px',
+  fontSize: '14px',
+  color: '#1f2937',
+  lineHeight: 1.5,
+}
+const calloutIconCell: CSSProperties = { width: '30px', verticalAlign: 'top', paddingTop: '1px' }
 
 /** One already-passing check, as a ticked line. */
 const doneItem: CSSProperties = {
@@ -76,8 +86,8 @@ export interface EventDetails {
   location: string
   /** One-line schedule summary. */
   schedule: string
-  /** What seekers can reach on the listing (`seekersOneLine`), when it shows any. */
-  contact?: string
+  /** What seekers can reach on the listing (`seekerContactLines`), one line each. */
+  contact?: string[]
   /** Formatted scheduled-break lines, when any. */
   breaks?: string[]
   /** Date the event was last verified (shown in every email). */
@@ -326,7 +336,7 @@ const COPY: {
             along find it. Please look over the details of {title} below.
           </>
         ),
-        callout: ({ deadline }) => <>✅ Let us know by {deadline} to keep it on the map.</>,
+        callout: ({ deadline }) => <>Let us know by {deadline} to keep it on the map.</>,
       },
       escalated: {
         heading: 'Is your Sahaja Yoga class still running?',
@@ -335,7 +345,7 @@ const COPY: {
           <>We haven’t heard back about {title} yet. Please look over its details below.</>
         ),
         callout: ({ deadline }) => (
-          <>⏰ Let us know by {deadline}, or the class will be taken off the map.</>
+          <>Let us know by {deadline}, or the class will be taken off the map.</>
         ),
       },
       urgent: {
@@ -348,7 +358,7 @@ const COPY: {
           </>
         ),
         callout: ({ deadline }) => (
-          <>⚠️ Last reminder — let us know by {deadline}, or the class will be taken off the map.</>
+          <>Last reminder — let us know by {deadline}, or the class will be taken off the map.</>
         ),
       },
       expired: {
@@ -360,7 +370,7 @@ const COPY: {
             If it is still running, let us know and it goes straight back on.
           </>
         ),
-        callout: ({ deadline }) => <>🚫 Taken off the map on {deadline}.</>,
+        callout: ({ deadline }) => <>Taken off the map on {deadline}.</>,
       },
     },
 
@@ -375,7 +385,7 @@ const COPY: {
           </>
         ),
         callout: ({ deadline }) => (
-          <>⏰ They need to answer by {deadline}, or the class will be taken off the map.</>
+          <>They need to answer by {deadline}, or the class will be taken off the map.</>
         ),
       },
       urgent: {
@@ -389,8 +399,7 @@ const COPY: {
         ),
         callout: ({ deadline }) => (
           <>
-            ⚠️ Last notice — they need to answer by {deadline}, or the class will be taken off the
-            map.
+            Last notice — they need to answer by {deadline}, or the class will be taken off the map.
           </>
         ),
       },
@@ -403,18 +412,21 @@ const COPY: {
             {sinceLastVerified}. If it’s still running, please ask {manager} to let us know.
           </>
         ),
-        callout: ({ deadline }) => <>🚫 Taken off the map on {deadline}.</>,
+        callout: ({ deadline }) => <>Taken off the map on {deadline}.</>,
       },
     },
   },
 }
 
-// One colour per level — calm at `due`, escalating to red once unpublished.
-const CALLOUT_COLORS: Record<ReminderLevel, { bg: string; border: string }> = {
-  due: { bg: '#eef5fc', border: '#2b6db5' },
-  escalated: { bg: '#fff8e6', border: '#f0b429' },
-  urgent: { bg: '#fff4e5', border: '#f59e0b' },
-  expired: { bg: '#fdecea', border: '#ef4444' },
+// One look per level — calm at `due`, escalating to red once unpublished.
+const CALLOUTS: Record<
+  ReminderLevel,
+  { bg: string; border: string; icon: EmailIcon; tone: keyof typeof EMAIL_ICON_TONES }
+> = {
+  due: { bg: '#eef5fc', border: '#2b6db5', icon: 'circle-check', tone: 'info' },
+  escalated: { bg: '#fff8e6', border: '#f0b429', icon: 'alarm-clock', tone: 'warning' },
+  urgent: { bg: '#fff4e5', border: '#f59e0b', icon: 'triangle-exclamation-point', tone: 'warning' },
+  expired: { bg: '#fdecea', border: '#ef4444', icon: 'map-pin-off', tone: 'danger' },
 }
 
 /** Look up a variation's copy, throwing for unsupported combinations (region/due). */
@@ -469,7 +481,7 @@ export function EventVerificationEmail({
 }: EventVerificationEmailProps) {
   const brand = getEmailBrand(project)
   const variant = getVariant(audience, level)
-  const calloutColor = CALLOUT_COLORS[level]
+  const callout = CALLOUTS[level]
   const vars: CopyVars = {
     title: <strong>{eventTitle}</strong>,
     manager: <strong>{eventManager?.name ?? 'the contact person'}</strong>,
@@ -535,17 +547,23 @@ export function EventVerificationEmail({
 
       <Section
         style={{
-          backgroundColor: calloutColor.bg,
-          borderLeft: `4px solid ${calloutColor.border}`,
-          borderRadius: '4px',
-          padding: '12px 14px',
-          margin: '4px 0 16px',
-          fontSize: '14px',
-          color: '#1f2937',
-          lineHeight: 1.5,
+          ...calloutBox,
+          backgroundColor: callout.bg,
+          borderLeft: `4px solid ${callout.border}`,
         }}
       >
-        {variant.callout(vars)}
+        <Row>
+          <Column style={calloutIconCell}>
+            <Img
+              src={emailIconUrl(callout.icon, callout.tone)}
+              width="20"
+              height="20"
+              alt=""
+              style={{ display: 'block' }}
+            />
+          </Column>
+          <Column style={{ verticalAlign: 'top' }}>{variant.callout(vars)}</Column>
+        </Row>
       </Section>
 
       {audience === 'region' && eventManager ? (

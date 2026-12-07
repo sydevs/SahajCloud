@@ -27,6 +27,7 @@
 import type { Payload, PayloadRequest } from 'payload'
 import { createElement } from 'react'
 
+import { CLIENT_IDS } from '@/fixture/clients'
 import { PAGE } from '@/fixture/content-ids'
 import { EVENT_IDS } from '@/fixture/events'
 import { ID } from '@/fixture/ids'
@@ -99,6 +100,11 @@ const SCENARIOS: Scenario[] = [
     label: 'website · map not installed yet',
     note: 'asked to look after a site that has not put the map up',
     managed: { clients: [ID.clients.second] },
+  },
+  {
+    label: 'website · live, two things to fix',
+    note: 'the map is too small to browse, and a search check fails: the Status row lists both',
+    managed: { clients: [CLIENT_IDS.tooSmall] },
   },
   {
     label: 'atlas · region, website and classes together',
@@ -303,6 +309,33 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
         verification: verification?.verified
           ? { ...verification, verified: { ...verification.verified, domain } }
           : verification,
+      },
+    })
+  }
+
+  // The narrow site's own install is otherwise sound, so one search failure gives it a second issue.
+  const narrow = await payload.findByID({
+    collection: 'clients',
+    id: CLIENT_IDS.tooSmall,
+    depth: 0,
+    overrideAccess: true,
+    req,
+    select: { canonical: true },
+  })
+  const seo = narrow.canonical?.verification?.seo
+  if (seo) {
+    await write('clients', CLIENT_IDS.tooSmall, {
+      canonical: {
+        ...narrow.canonical,
+        verification: {
+          ...narrow.canonical!.verification!,
+          seo: {
+            ...seo,
+            results: seo.results?.map((result) =>
+              result.check === 'title' ? { ...result, status: 'fail' as const } : result,
+            ),
+          },
+        },
       },
     })
   }

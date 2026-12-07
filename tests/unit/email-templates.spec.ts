@@ -23,6 +23,7 @@ import {
   ResponsibilityEmail,
   type ResponsibilityEmailProps,
   responsibilitySubject,
+  type WebsiteEntry,
 } from '@/emails/ResponsibilityEmail'
 import { SignInLinkEmail } from '@/emails/SignInLinkEmail'
 import { buildUserMessageDetails, UserMessageEmail } from '@/emails/UserMessageEmail'
@@ -51,7 +52,7 @@ const classEntry = (title: string, overrides: Partial<ClassEntry> = {}): ClassEn
   schedule: 'Tuesdays at 19:00',
   online: false,
   location: '1 Rue Test',
-  seekers: null,
+  seekers: [],
   flagged: false,
   offMap: null,
   viewUrl: `https://cloud.test/x?t=view-${title}`,
@@ -192,7 +193,7 @@ describe('ResponsibilityEmail', () => {
             {
               title: 'Lyon site',
               domain: 'lyon.test',
-              installed: false,
+              issues: ['missing'],
               guideUrl: 'https://cloud.test/x?t=guide',
               mapPage: 'lyon.test/classes',
               viewUrl: 'https://cloud.test/x?t=site',
@@ -220,6 +221,47 @@ describe('ResponsibilityEmail', () => {
     ]) {
       expect(html, url).toContain(url)
     }
+  })
+
+  it('lists a website’s issues as bullets only once there is more than one', async () => {
+    const status = (issues: WebsiteEntry['issues']) =>
+      renderHtml(
+        createElement(
+          ResponsibilityEmail,
+          responsibility({
+            websites: [
+              {
+                title: 'Lyon site',
+                domain: 'lyon.test',
+                issues,
+                guideUrl: 'https://cloud.test/x?t=guide',
+                mapPage: null,
+                viewUrl: null,
+              },
+            ],
+          }),
+        ),
+      )
+
+    // "What happens next" is a list of its own, so count what the issues add to it.
+    const items = async (issues: WebsiteEntry['issues']) =>
+      (await status(issues)).match(/<li/g)?.length ?? 0
+
+    expect((await items(['room'])) - (await items([]))).toBe(0)
+    expect((await items(['room', 'search'])) - (await items([]))).toBe(2)
+  })
+
+  it('leaves out who seekers can reach when the listing shows nobody', async () => {
+    const html = (seekers: string[]) =>
+      renderHtml(
+        createElement(
+          ResponsibilityEmail,
+          responsibility({ classes: classes([classEntry('A', { seekers })]) }),
+        ),
+      )
+
+    expect(await html([])).not.toContain('Seekers can reach')
+    expect(await html(['Ana', '+33 1'])).toMatch(/Ana<br\/?>\+33 1/)
   })
 
   it('names nothing without a class, region, website, page or role', () => {
