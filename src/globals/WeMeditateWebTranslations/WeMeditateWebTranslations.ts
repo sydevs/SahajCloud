@@ -47,9 +47,6 @@ export const WeMeditateWebTranslations: GlobalConfig = {
           params: { scope: 'wm-web-translations' },
         }),
     },
-    // The session is scoped, so the consumer mounts no subscriber and answers
-    // no handshake. A watchdog over it would call a working preview blocked.
-    custom: { livePreviewSubscribes: false },
   },
   versions: {
     max: 10,
