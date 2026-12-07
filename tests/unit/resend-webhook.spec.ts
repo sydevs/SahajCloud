@@ -27,25 +27,38 @@ const sign = (body: string, { id = 'msg_1', at = NOW, key = KEY } = {}) => ({
   signature: `v1,${createHmac('sha256', key).update(`${id}.${at}.${body}`).digest('base64')}`,
 })
 
+type Signed = ReturnType<typeof sign>
+
+/** The request headers Resend sends a signed delivery with. */
+const svix = ({ id, signature, timestamp }: Signed) =>
+  new Headers({ 'svix-id': id, 'svix-signature': signature, 'svix-timestamp': timestamp })
+
 const logger = { error: vi.fn(), info: vi.fn(), warn: vi.fn() }
 
-const bounced = (type = 'Permanent') =>
-  JSON.stringify({
-    type: 'email.bounced',
-    created_at: '2026-12-04T10:00:00.000Z',
-    data: {
-      email_id: 'em_1',
-      to: ['jo@example.com'],
-      tags: { kind: 'responsibility', manager: '7' },
-      bounce: { type },
-    },
-  })
+const bounceEvent = (type = 'Permanent') => ({
+  type: 'email.bounced',
+  created_at: '2026-12-04T10:00:00.000Z',
+  data: {
+    email_id: 'em_1',
+    to: ['jo@example.com'],
+    tags: { kind: 'responsibility', manager: '7' },
+    bounce: { type },
+  },
+})
+
+const bounced = (type = 'Permanent') => JSON.stringify(bounceEvent(type))
 
 const handle = (rawBody: string, { headers = sign(rawBody) } = {}) => {
   const onBounce = vi.fn(async () => {})
   return {
     onBounce,
-    result: handleResendWebhook({ headers, logger, onBounce, rawBody, secret: SECRET }),
+    result: handleResendWebhook({
+      headers: svix(headers),
+      logger,
+      onBounce,
+      rawBody,
+      secret: SECRET,
+    }),
   }
 }
 
@@ -60,7 +73,7 @@ afterEach(() => {
 })
 
 describe('handleResendWebhook signature verification', () => {
-  const status = async (rawBody: string, headers: ReturnType<typeof sign>) =>
+  const status = async (rawBody: string, headers: Signed) =>
     (await handle(rawBody, { headers }).result).status
 
   it('accepts any one matching signature, as during a secret rotation', async () => {
@@ -98,16 +111,11 @@ describe('handleResendWebhook signature verification', () => {
 })
 
 describe('handleResendWebhook', () => {
-  it('hands a permanent bounce to the callback, read into its parts', async () => {
+  it('hands a permanent bounce to the callback as Resend sent it', async () => {
     const { onBounce, result } = handle(bounced())
 
     await expect(result).resolves.toEqual({ status: 200, body: { recorded: true } })
-    expect(onBounce).toHaveBeenCalledWith({
-      bouncedAt: new Date('2026-12-04T10:00:00.000Z'),
-      emailId: 'em_1',
-      tags: { kind: 'responsibility', manager: '7' },
-      to: ['jo@example.com'],
-    })
+    expect(onBounce).toHaveBeenCalledWith(bounceEvent())
   })
 
   it('answers every other event 200 and ignores it, a transient bounce included', async () => {
@@ -137,7 +145,7 @@ describe('handleResendWebhook', () => {
     const onBounce = vi.fn(async () => {})
 
     const result = await handleResendWebhook({
-      headers: sign(body),
+      headers: svix(sign(body)),
       logger,
       onBounce,
       rawBody: body,
@@ -156,7 +164,7 @@ describe('handleResendWebhook', () => {
     })
 
     const result = await handleResendWebhook({
-      headers: sign(body),
+      headers: svix(sign(body)),
       logger,
       onBounce,
       rawBody: body,

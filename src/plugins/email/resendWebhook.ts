@@ -13,6 +13,8 @@
  *
  * @see https://resend.com/docs/dashboard/webhooks/verify-webhooks-requests
  */
+import type { EmailBouncedEvent, WebhookEventPayload } from 'resend'
+
 import { Webhook, WebhookVerificationError } from 'standardwebhooks'
 
 import type { WebhookLogger, WebhookRefusal } from '@/lib/endpoints/webhookDelivery'
@@ -21,45 +23,8 @@ import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 
 const HANDLER = 'resend-webhook'
 
-/** The three headers Resend signs a delivery with (Svix). */
-export interface SvixHeaders {
-  id: null | string
-  signature: null | string
-  timestamp: null | string
-}
-
-/** A permanent bounce, as the webhook reports it. */
-export interface Bounce {
-  bouncedAt: Date
-  /** Resend's id for the message. */
-  emailId: string
-  /** The tags the message was sent with, keyed by name. */
-  tags: unknown
-  to: string[]
-}
-
-/** The bounce a delivery reports, or `null` for any other event. */
-function readBounce(event: unknown): Bounce | null {
-  if (!event || typeof event !== 'object') return null
-  const { created_at: createdAt, data, type } = event as Record<string, unknown>
-  if (type !== 'email.bounced' || !data || typeof data !== 'object') return null
-  const fields = data as Record<string, unknown>
-  // A transient bounce (mailbox full, greylisting) is retried by Resend and
-  // says nothing about the address.
-  const bounce = fields.bounce as Record<string, unknown> | undefined
-  if (bounce?.type !== 'Permanent') return null
-  const to = (Array.isArray(fields.to) ? fields.to : [fields.to]).filter(
-    (address): address is string => typeof address === 'string',
-  )
-  if (to.length === 0) return null
-  const at = new Date(typeof createdAt === 'string' ? createdAt : Date.now())
-  return {
-    bouncedAt: Number.isNaN(at.getTime()) ? new Date() : at,
-    emailId: typeof fields.email_id === 'string' ? fields.email_id : '',
-    tags: fields.tags,
-    to,
-  }
-}
+/** A permanent bounce, as Resend's SDK types the event. */
+export type Bounce = EmailBouncedEvent
 
 /**
  * Check a delivery against the secret, as `standardwebhooks` spells the scheme.
@@ -68,16 +33,10 @@ function readBounce(event: unknown): Bounce | null {
  * the three headers are read here and not left to the library, whose one error
  * class cannot tell the two apart.
  */
-async function verifySvix({
-  headers,
-  rawBody,
-  secret,
-}: {
-  headers: SvixHeaders
-  rawBody: string
-  secret: string
-}): Promise<null | WebhookRefusal> {
-  const { id, signature, timestamp } = headers
+function verifySvix(headers: Headers, rawBody: string, secret: string): null | WebhookRefusal {
+  const id = headers.get('svix-id')
+  const signature = headers.get('svix-signature')
+  const timestamp = headers.get('svix-timestamp')
   if (!id || !signature || !timestamp) {
     return { error: 'missing', reason: 'missing', status: 400 }
   }
@@ -101,7 +60,8 @@ async function verifySvix({
 
 /**
  * Verify and read one delivery. Everything but a permanent bounce is answered
- * 200 and ignored, so Resend stops retrying it.
+ * 200 and ignored, so Resend stops retrying it. A verified body is Resend's
+ * own, so it is read as the SDK types it.
  *
  * ⚠ **A throw from `onBounce` answers 500**, so Resend retries the delivery.
  * `onBounce` must therefore be safe to run twice for one bounce
@@ -114,7 +74,7 @@ export async function handleResendWebhook({
   rawBody,
   secret,
 }: {
-  headers: SvixHeaders
+  headers: Headers
   logger: WebhookLogger
   onBounce: (bounce: Bounce) => Promise<void>
   rawBody: string
@@ -126,30 +86,27 @@ export async function handleResendWebhook({
     logger,
     rawBody,
     secret,
-    verify: (key) => verifySvix({ headers, rawBody, secret: key }),
+    verify: async (key) => verifySvix(headers, rawBody, key),
   })
   if (!delivery.ok) return delivery.answer
-  const { event } = delivery
+  const event = delivery.event as WebhookEventPayload
 
-  const bounce = readBounce(event)
-  if (!bounce) {
-    const { data, type } = (event ?? {}) as {
-      data?: { bounce?: { type?: unknown } }
-      type?: unknown
-    }
-    // Logged so a change in how Resend words a bounce cannot silence the feature unseen.
-    if (type === 'email.bounced') {
-      logger.info({ msg: 'Resend bounce ignored, not permanent', bounceType: data?.bounce?.type })
-    }
+  if (event.type !== 'email.bounced') return { status: 200, body: { ignored: true } }
+  // A transient bounce (mailbox full, greylisting) is retried by Resend and says
+  // nothing about the address. Logged, so a change in how Resend words a
+  // permanent one cannot silence the feature unseen.
+  if (event.data.bounce.type !== 'Permanent') {
+    logger.info({ msg: 'Resend bounce ignored, not permanent', bounceType: event.data.bounce.type })
     return { status: 200, body: { ignored: true } }
   }
 
+  const emailId = event.data.email_id
   try {
-    await onBounce(bounce)
+    await onBounce(event)
   } catch (error) {
     reportHandlerFailure({
       error,
-      extra: { emailId: bounce.emailId },
+      extra: { emailId },
       handler: HANDLER,
       logger,
       message: 'Resend bounce could not be recorded',
@@ -157,6 +114,6 @@ export async function handleResendWebhook({
     })
     return { status: 500, body: { error: 'Bounce not recorded' } }
   }
-  logger.info({ msg: 'Resend bounce recorded', emailId: bounce.emailId })
+  logger.info({ msg: 'Resend bounce recorded', emailId })
   return { status: 200, body: { recorded: true } }
 }

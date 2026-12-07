@@ -81,32 +81,27 @@ export interface ResponsibilityTags {
   project: string
 }
 
-/**
- * Read a webhook event's tags back, or `null` for any other kind of email.
- * Resend delivers them as an object keyed by name.
- */
-export function readResponsibilityTags(tags: unknown): null | ResponsibilityTags {
-  if (!tags || typeof tags !== 'object') return null
-  const record = tags as Record<string, unknown>
-  if (record.kind !== RESPONSIBILITY_KIND) return null
-  const manager = Number(record.manager)
+/** Read a webhook event's tags back, or `null` for any other kind of email. */
+export function readResponsibilityTags(
+  tags: Record<string, string> | undefined,
+): null | ResponsibilityTags {
+  if (tags?.kind !== RESPONSIBILITY_KIND) return null
+  const manager = Number(tags.manager)
   if (!Number.isInteger(manager)) return null
-  const ids = (value: unknown) =>
-    typeof value === 'string'
-      ? value
-          .split('-')
-          .map(Number)
-          .filter((id) => Number.isInteger(id) && id > 0)
-      : []
-  const assigner = Number(record.assigner)
+  const ids = (value = '') =>
+    value
+      .split('-')
+      .map(Number)
+      .filter((id) => Number.isInteger(id) && id > 0)
+  const [assigner] = ids(tags.assigner)
   return {
-    assigner: Number.isInteger(assigner) && assigner > 0 ? assigner : null,
+    assigner: assigner ?? null,
     documents: Object.fromEntries(
-      DOCUMENT_TAGS.map((collection) => [collection, ids(record[collection])]).filter(
+      DOCUMENT_TAGS.map((collection) => [collection, ids(tags[collection])]).filter(
         ([, list]) => list.length > 0,
       ),
     ),
     manager,
-    project: typeof record.project === 'string' ? record.project : '',
+    project: tags.project ?? '',
   }
 }

@@ -30,11 +30,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // Read as text first: the signature covers the raw bytes.
   const rawBody = await request.text()
   const result = await handleResendWebhook({
-    headers: {
-      id: request.headers.get('svix-id'),
-      signature: request.headers.get('svix-signature'),
-      timestamp: request.headers.get('svix-timestamp'),
-    },
+    headers: request.headers,
     logger,
     onBounce: async (bounce) =>
       recordEmailBounce({ bounce, payload: await getPayload({ config }) }),

@@ -44,12 +44,13 @@ export async function recordEmailBounce({
   bounce: Bounce
   payload: Payload
 }): Promise<void> {
-  const tags = readResponsibilityTags(bounce.tags)
-  const at = bounce.bouncedAt.toISOString()
-  for (const address of bounce.to) {
+  const tags = readResponsibilityTags(bounce.data.tags)
+  const at = new Date(bounce.created_at).toISOString()
+  for (const address of bounce.data.to) {
     const { docs } = await payload.find({
       collection: 'managers',
-      where: { email: { in: [...new Set([address, address.toLowerCase()])] } },
+      // Payload stores an auth email lowercased.
+      where: { email: { equals: address.toLowerCase() } },
       depth: 0,
       limit: 1,
       overrideAccess: true,

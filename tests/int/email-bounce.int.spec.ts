@@ -34,18 +34,26 @@ describe('recordEmailBounce', () => {
     documents: { collection: string; ids: number[] }[],
     at = new Date(),
   ): Bounce => ({
-    bouncedAt: at,
-    emailId: `em_${manager.id}`,
-    // Resend hands tags back keyed by name.
-    tags: Object.fromEntries(
-      responsibilityTags({
-        assigner: assigner.id,
-        documents,
-        manager: manager.id,
-        project: 'sahaj-atlas',
-      }).map((tag) => [tag.name, tag.value]),
-    ),
-    to: [manager.email],
+    type: 'email.bounced',
+    created_at: at.toISOString(),
+    data: {
+      bounce: { message: 'mailbox unknown', subType: 'General', type: 'Permanent' },
+      created_at: at.toISOString(),
+      email_id: `em_${manager.id}`,
+      from: 'contact@sydevelopers.com',
+      message_id: `msg_${manager.id}`,
+      subject: 'Your Sahaja Yoga classes',
+      // Resend hands tags back keyed by name.
+      tags: Object.fromEntries(
+        responsibilityTags({
+          assigner: assigner.id,
+          documents,
+          manager: manager.id,
+          project: 'sahaj-atlas',
+        }).map((tag) => [tag.name, tag.value]),
+      ),
+      to: [manager.email],
+    },
   })
 
   const bouncedAt = async (id: number) =>
@@ -148,13 +156,12 @@ describe('recordEmailBounce', () => {
   it('flags an address another email bounced from, and tells nobody', async () => {
     const bounced = await testData.createManager(payload, { name: 'Bill Bounced' })
 
+    const bounce = bounceOf(bounced, [])
     await recordEmailBounce({
       bounce: {
-        bouncedAt: new Date(),
-        emailId: 'em_other',
-        tags: undefined,
+        ...bounce,
         // Resend may report the address in another case than we stored it.
-        to: [bounced.email.toUpperCase()],
+        data: { ...bounce.data, tags: undefined, to: [bounced.email.toUpperCase()] },
       },
       payload,
     })
