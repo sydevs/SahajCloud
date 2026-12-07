@@ -110,8 +110,8 @@ function usePayloadSearchTheme(): GeocoderProps['theme'] {
  *    (used by Regions to name a node after the place picked).
  *  - `populateCountrySlug` — when set, writes a picked country's ISO code to the
  *    sibling `slug`, over any value there (Regions; see `requireCountryCodeSlug`).
- *  - `populateIsoCode` — when set, writes a picked state's ISO 3166-2 code to the
- *    sibling `isoCode`, over any value there (Regions).
+ *  - `populateIsoCode` — when set, writes a picked country's or state's ISO code
+ *    to the sibling `isoCode`, over any value there (Regions).
  *
  * Every sibling write but those last two is skip-if-already-populated, so a
  * selection never clobbers values already entered.
@@ -204,11 +204,11 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
     }
     // Overwritten for the same reason. The field's own hook upper-cases and
     // judges the shape, so the code goes over as Mapbox spelled it.
-    if (config.populateIsoCode && picked.regionIsoCode) {
+    if (config.populateIsoCode && picked.isoCode) {
       dispatchFields({
         type: 'UPDATE',
         path: toSiblingPath(path, 'isoCode'),
-        value: picked.regionIsoCode,
+        value: picked.isoCode,
       })
     }
     // Set our own value last: this triggers the form's condition recompute, which

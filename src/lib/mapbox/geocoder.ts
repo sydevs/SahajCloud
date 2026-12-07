@@ -11,12 +11,17 @@
  * with Mapbox — so a column written from one may not be kept (#893).
  */
 
-import type { MapboxContextLayer, MapboxFeature, MapboxMatchCode } from './feature'
-
 import pRetry from 'p-retry'
 
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { isRecord } from '@/lib/utilities/isRecord'
+
+import {
+  type MapboxContextLayer,
+  type MapboxFeature,
+  type MapboxMatchCode,
+  ownIsoCode,
+} from './feature'
 
 /**
  * Geocoding v6, which every lookup in this file runs against.
@@ -319,8 +324,8 @@ export function addressFeatureMapboxId(location: GeocodedLocation): string | nul
 }
 
 /**
- * One stored Mapbox id's own point, or why it has none. `isoCode` is a state's own ISO 3166-2
- * code (`IN-MH`), and null for any other kind of place or a state Mapbox gives none.
+ * One stored Mapbox id's own point, or why it has none. `isoCode` is a country's or state's own
+ * ISO code (`ownIsoCode`), and null for any other kind of place or one Mapbox gives none.
  */
 export type PointOutcome =
   { status: 'found'; latitude: number; longitude: number; isoCode: string | null } | LookupFailure
@@ -351,10 +356,5 @@ export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome>
   if (!coordinates || feature?.properties?.mapbox_id !== mapboxId) return { status: 'missed' }
   const [longitude, latitude] = coordinates
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { status: 'missed' }
-  // v6 lists a feature in its own context, so a state's code sits on its `region` layer.
-  const isoCode =
-    feature.properties?.feature_type === 'region'
-      ? (feature.properties.context?.region?.region_code_full ?? null)
-      : null
-  return { status: 'found', latitude, longitude, isoCode }
+  return { status: 'found', latitude, longitude, isoCode: ownIsoCode(feature) ?? null }
 }

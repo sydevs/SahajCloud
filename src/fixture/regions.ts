@@ -24,6 +24,8 @@ export default fixture('regions', [
       mapboxId: manual('vasanta'),
       name: 'Fixture Vasanta',
       slug: 'fixture-vasanta',
+      // ISO 3166-1 leaves the X* codes to its users, so no real place holds one.
+      isoCode: 'XV',
       generateSlug: false,
       latitude: 51.5,
       longitude: -0.12,
@@ -150,6 +152,7 @@ export default fixture('regions', [
       mapboxId: manual('tamarind'),
       name: 'Fixture Tamarind',
       slug: 'fixture-tamarind',
+      isoCode: 'XT',
       generateSlug: false,
       latitude: 48.5,
       longitude: 2.3,
@@ -164,7 +167,7 @@ export default fixture('regions', [
       mapboxId: manual('tamarind-coast'),
       name: 'Fixture Tamarind Coast',
       slug: 'fixture-tamarind-coast',
-      // ISO 3166-1 leaves the X* codes to its users, so no real state holds one, and no outline.
+      // Invented, so no outline.
       isoCode: 'XT-TC',
       generateSlug: false,
       latitude: 48.7,
