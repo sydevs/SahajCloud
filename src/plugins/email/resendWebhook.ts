@@ -17,9 +17,6 @@ import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 
 const HANDLER = 'resend-webhook'
 
-/** A permanent bounce, as Resend's SDK types the event. */
-export type Bounce = EmailBouncedEvent
-
 /**
  * Check a delivery with Resend's own `webhooks.verify`. A delivery carrying no
  * signature at all is malformed rather than forged, so the headers are read
@@ -73,7 +70,7 @@ export async function handleResendWebhook({
   apiKey: string | undefined
   headers: Headers
   logger: WebhookLogger
-  onBounce: (bounce: Bounce) => Promise<void>
+  onBounce: (bounce: EmailBouncedEvent) => Promise<void>
   rawBody: string
   secret: string | undefined
 }): Promise<{ body: Record<string, unknown>; status: number }> {

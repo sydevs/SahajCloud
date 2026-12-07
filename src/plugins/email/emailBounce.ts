@@ -1,5 +1,5 @@
-import type { Bounce } from './resendWebhook'
 import type { CollectionAfterChangeHook, Payload } from 'payload'
+import type { EmailBouncedEvent } from 'resend'
 
 import { createElement } from 'react'
 
@@ -44,7 +44,7 @@ export async function recordEmailBounce({
   bounce,
   payload,
 }: {
-  bounce: Bounce
+  bounce: EmailBouncedEvent
   payload: Payload
 }): Promise<void> {
   const at = new Date(bounce.created_at).toISOString()

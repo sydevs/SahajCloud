@@ -9,13 +9,13 @@
  */
 import type { EmailTestAdapter } from '../utils/emailTestAdapter'
 import type { Payload } from 'payload'
+import type { EmailBouncedEvent } from 'resend'
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CONTACT_EMAIL } from '@/lib/contact'
 import type { Manager } from '@/payload-types'
 import { recordEmailBounce } from '@/plugins/email/emailBounce'
-import type { Bounce } from '@/plugins/email/resendWebhook'
 
 import { testData } from '../utils/testData'
 import { createTestEnvironmentWithEmail } from '../utils/testHelpers'
@@ -27,7 +27,7 @@ describe('recordEmailBounce', () => {
   let regionManager: Manager
 
   /** The bounce Resend reports for a responsibility email to `manager`. */
-  const bounceOf = (manager: Manager, at = new Date()): Bounce => ({
+  const bounceOf = (manager: Manager, at = new Date()): EmailBouncedEvent => ({
     type: 'email.bounced',
     created_at: at.toISOString(),
     data: {
