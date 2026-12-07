@@ -1,7 +1,7 @@
 import type { PayloadRequest } from 'payload'
 
-import { formatShortDate, humanDurationSince } from '@/lib/notifications/eventDetails'
 import { type EmailBounceState, hasBouncedEmail } from '@/lib/notifications/emailBounced'
+import { formatShortDate, humanDurationSince } from '@/lib/notifications/eventDetails'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { mayReadManagerContacts } from '@/plugins/access'
 import { relationId } from '@/plugins/access/documentManagers'

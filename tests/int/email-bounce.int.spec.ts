@@ -47,6 +47,10 @@ describe('recordEmailBounce', () => {
   const mailTo = (email: string) =>
     emailAdapter.getCapturedEmails().filter((sent) => JSON.stringify(sent.to).includes(email))
 
+  /** Both stamps are locked fields, so only the adapter writes them. */
+  const stamp = (id: number, data: { emailBouncedAt?: string; lastLoginAt?: string }) =>
+    payload.db.updateOne({ collection: 'managers', id, data, returning: false })
+
   beforeAll(async () => {
     const env = await createTestEnvironmentWithEmail()
     payload = env.payload
@@ -195,6 +199,42 @@ describe('recordEmailBounce', () => {
     spy.mockRestore()
 
     expect(await bouncedAt(bounced.id)).toBeFalsy()
+  })
+
+  it('announces a second bounce once a sign-in has retired the first', async () => {
+    const bounced = await testData.createManager(payload, { name: 'Bay Bounced' })
+    await testData.createPage(payload, { managers: [bounced.id] })
+    const first = new Date()
+    await recordEmailBounce({ bounce: bounceOf(bounced, first), payload })
+    // Only a link delivered to the address signs anyone in, so the address took
+    // mail again and the next bounce is news.
+    await stamp(bounced.id, { lastLoginAt: new Date(first.getTime() + 60_000).toISOString() })
+    emailAdapter.clearCapturedEmails()
+
+    const second = new Date(first.getTime() + 120_000)
+    await recordEmailBounce({ bounce: bounceOf(bounced, second), payload })
+
+    expect(mailTo(CONTACT_EMAIL)).toHaveLength(1)
+    expect(await bouncedAt(bounced.id)).toBe(second.toISOString())
+  })
+
+  it('tells a region manager who has signed in since their own bounce', async () => {
+    const above = await testData.createManager(payload, { name: 'Ash Above' })
+    const bounced = await testData.createManager(payload, { name: 'Bud Bounced' })
+    const region = await testData.createRegion(payload, { managers: [above.id] })
+    const event = await testData.createEvent(payload, { manager: bounced.id, region: region.id })
+    const old = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+    await stamp(above.id, {
+      emailBouncedAt: old.toISOString(),
+      lastLoginAt: new Date(old.getTime() + 60_000).toISOString(),
+    })
+
+    await recordEmailBounce({ bounce: bounceOf(bounced), payload })
+
+    const notices = mailTo(above.email)
+    expect(notices).toHaveLength(1)
+    expect(notices[0]?.html).toContain(event.title)
+    expect(mailTo(CONTACT_EMAIL)).toHaveLength(0)
   })
 
   it('matches the address whatever case Resend reports it in', async () => {
