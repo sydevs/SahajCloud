@@ -25,6 +25,11 @@ import { readResponsibilityTags, type ResponsibilityTags, type TaggedCollection 
  * A permanent bounce from Resend: flag the address, and when the email was a
  * responsibility email, tell someone who can correct it.
  *
+ * Who is told follows who can act: Atlas work (classes, regions, websites) goes
+ * to the nearest region manager above it, We Meditate work and roles to whoever
+ * assigned them, and anything with nobody nearer to support (owner decision,
+ * 2026-12-04).
+ *
  * ⚠ **Resend retries a delivery we answer 5xx, and may deliver one twice.** So
  * the flag is claimed first, by one conditional UPDATE keyed on this bounce's
  * own instant, and only the delivery whose write lands announces it. A failed
@@ -68,7 +73,7 @@ export async function recordEmailBounce({
     if (!claimed || tags?.manager !== manager.id) continue
 
     try {
-      await sendBounceNotices(payload, manager, tags)
+      await sendBounceNotices({ manager, payload, tags })
     } catch (error) {
       await payload.db.updateOne({
         collection: 'managers',
@@ -81,147 +86,119 @@ export async function recordEmailBounce({
   }
 }
 
-type Person = Pick<Manager, 'email' | 'id' | 'name'>
+type Recipient = Pick<Manager, 'email' | 'id' | 'name'>
 
-/** One thing the bounced email named: what a notice calls it, and the region whose manager can act. */
-interface Item {
+/** A notice's reader (`null` for the support inbox), why them, and what to tell them. */
+interface Notice {
+  recipient: null | Recipient
+  reason: BounceNoticeEmailProps['reason']
+  items: TaggedDocument[]
+}
+
+interface TaggedDocument {
   collection: TaggedCollection
   id: number
-  kind: BouncedItem['kind']
-  region: null | number
   title: string
+  /** Where its nearest region manager is found; a page has none, and goes to its assigner. */
+  region: null | number
 }
 
-/** One notice's reader, and the key that gathers their items into one email. */
-interface Reader {
-  key: string
-  reason: BounceNoticeEmailProps['reason']
-  /** `null` for the support inbox, which is no one account. */
-  recipient: null | Person
+const KINDS: Record<TaggedCollection, BouncedItem['kind']> = {
+  clients: 'website',
+  events: 'class',
+  pages: 'page',
+  regions: 'region',
 }
 
-const SUPPORT: Reader = { key: 'support', reason: { kind: 'support' }, recipient: null }
-
-/**
- * Per tagged collection: what a notice calls it, and where the region whose
- * manager can act is read from — a region is its own, a class and a website
- * carry one, and a page is the assigner's to correct (owner decision,
- * 2026-12-04).
- */
-const TAGGED: Record<
-  TaggedCollection,
-  { kind: BouncedItem['kind']; region: 'own' | 'relation' | null }
-> = {
-  clients: { kind: 'website', region: 'relation' },
-  events: { kind: 'class', region: 'relation' },
-  pages: { kind: 'page', region: null },
-  regions: { kind: 'region', region: 'own' },
-}
-
-/**
- * Tell whoever can correct the address: the nearest region manager above Atlas
- * work, whoever assigned a page or a role, and support for anything with
- * nobody nearer. One email per reader, however many items they are sent.
- */
-async function sendBounceNotices(payload: Payload, bounced: Person, tags: ResponsibilityTags) {
-  const read = await Promise.all(
-    (Object.entries(tags.documents) as [TaggedCollection, number[]][]).map(([collection, ids]) =>
-      readItems(payload, collection, ids ?? []),
+async function sendBounceNotices({
+  manager,
+  payload,
+  tags,
+}: {
+  manager: Recipient
+  payload: Payload
+  tags: ResponsibilityTags
+}) {
+  const documents = await readDocuments(payload, tags.documents)
+  const assigner = await readAssigner(payload, tags.assigner, manager.id)
+  const regions = new Set(documents.flatMap(({ region }) => region ?? []))
+  const nearest = new Map(
+    await Promise.all(
+      [...regions].map(
+        async (region) =>
+          [
+            region,
+            await findManagerForRegion(payload, region, { excludeManagerId: manager.id }),
+          ] as const,
+      ),
     ),
   )
-  const items = read.flat()
 
-  const assigner = await readAssigner(payload, tags.assigner, bounced.id)
-  const byAssigner: Reader = assigner
-    ? { key: `manager:${assigner.id}`, reason: { kind: 'assigner' }, recipient: assigner }
-    : SUPPORT
-  // One walk per region, however many of the email's classes sit in it.
-  const walks = new Map<number, ReturnType<typeof findManagerForRegion>>()
-  const byRegion = async (region: null | number): Promise<Reader> => {
-    if (region === null) return SUPPORT
-    if (!walks.has(region)) {
-      walks.set(region, findManagerForRegion(payload, region, { excludeManagerId: bounced.id }))
-    }
-    const found = await walks.get(region)!
-    return found
-      ? {
-          key: `manager:${found.manager.id}`,
-          reason: { kind: 'region', regionName: found.regionName },
-          recipient: found.manager,
-        }
-      : SUPPORT
+  const notices = new Map<number | 'support', Notice>()
+  const tell = (recipient: Notice['recipient'], reason: Notice['reason']) => {
+    const key = recipient?.id ?? 'support'
+    if (!notices.has(key)) notices.set(key, { recipient, reason, items: [] })
+    return notices.get(key)!
   }
-
-  const notices = new Map<string, { items: Item[]; reader: Reader }>()
-  const gather = (reader: Reader): Item[] => {
-    const notice = notices.get(reader.key) ?? { items: [], reader }
-    notices.set(reader.key, notice)
-    return notice.items
-  }
-  for (const item of items) {
-    const reader = TAGGED[item.collection].region ? await byRegion(item.region) : byAssigner
-    gather(reader).push(item)
+  const tellAssigner = () =>
+    assigner ? tell(assigner, { kind: 'assigner' }) : tell(null, { kind: 'support' })
+  for (const document of documents) {
+    const found = document.region === null ? null : nearest.get(document.region)
+    const notice =
+      document.collection === 'pages'
+        ? tellAssigner()
+        : found
+          ? tell(found.manager, { kind: 'region', regionName: found.regionName })
+          : tell(null, { kind: 'support' })
+    notice.items.push(document)
   }
   // An email naming nothing still held was about access, which its assigner gave.
-  if (notices.size === 0) gather(byAssigner)
+  if (notices.size === 0) tellAssigner()
 
   const project = (tags.project || 'sahaj-atlas') as ProjectSlug
-  for (const notice of notices.values()) {
-    await sendNotice(payload, { ...notice, bounced, project })
+  for (const { items, reason, recipient } of notices.values()) {
+    const props: BounceNoticeEmailProps = {
+      name: recipient ? managerDisplayName(recipient) : 'SahajCloud support',
+      project,
+      bounced: {
+        email: manager.email,
+        name: managerDisplayName(manager),
+        // Only support can correct an address; anyone else does it by replying.
+        url: recipient ? null : adminDocUrl('managers', manager.id),
+      },
+      items: await Promise.all(
+        items.map(async ({ collection, id, title }) => ({
+          kind: KINDS[collection],
+          title,
+          url: recipient
+            ? await pageLinkUrl(
+                managersLogin,
+                recipient.id,
+                { label: title, to: adminDocPath(collection, id) },
+                payload.secret,
+              )
+            : adminDocUrl(collection, id),
+        })),
+      ),
+      reason,
+      supportEmail: CONTACT_EMAIL,
+    }
+    await payload.sendEmail({
+      to: recipient?.email ?? CONTACT_EMAIL,
+      from: emailFrom(project),
+      ...(recipient ? { replyTo: CONTACT_EMAIL } : {}),
+      subject: stripNewlines(bounceNoticeSubject(props)),
+      ...(await renderEmail(createElement(BounceNoticeEmail, props))),
+    })
   }
 }
 
-async function sendNotice(
-  payload: Payload,
-  {
-    bounced,
-    items,
-    project,
-    reader,
-  }: { bounced: Person; items: Item[]; project: ProjectSlug; reader: Reader },
-) {
-  const { recipient } = reader
-  const props: BounceNoticeEmailProps = {
-    name: recipient ? managerDisplayName(recipient) : 'SahajCloud support',
-    project,
-    bounced: {
-      email: bounced.email,
-      name: managerDisplayName(bounced),
-      // Only support can correct an address; anyone else does it by replying.
-      url: recipient ? null : adminDocUrl('managers', bounced.id),
-    },
-    items: await Promise.all(
-      items.map(async ({ collection, id, kind, title }) => ({
-        kind,
-        title,
-        url: recipient
-          ? await pageLinkUrl(
-              managersLogin,
-              recipient.id,
-              { label: title, to: adminDocPath(collection, id) },
-              payload.secret,
-            )
-          : adminDocUrl(collection, id),
-      })),
-    ),
-    reason: reader.reason,
-    supportEmail: CONTACT_EMAIL,
-  }
-  await payload.sendEmail({
-    to: recipient?.email ?? CONTACT_EMAIL,
-    from: emailFrom(project),
-    ...(recipient ? { replyTo: CONTACT_EMAIL } : {}),
-    subject: stripNewlines(bounceNoticeSubject(props)),
-    ...(await renderEmail(createElement(BounceNoticeEmail, props))),
-  })
-}
-
-/** Whoever assigned the work, unless nobody did or it was the bounced manager. */
+/** Whoever assigned the work, unless nobody did, it was the bounced manager, or they left. */
 async function readAssigner(
   payload: Payload,
   assignerId: null | number,
   bouncedId: number,
-): Promise<null | Person> {
+): Promise<null | Recipient> {
   if (!assignerId || assignerId === bouncedId) return null
   const assigner = await payload
     .findByID({
@@ -236,34 +213,37 @@ async function readAssigner(
   return assigner && assigner.type !== MANAGER_INACTIVE ? assigner : null
 }
 
-/** Each tagged document of one collection still there, titled and placed. */
-async function readItems(
+/** Each tagged document still there, trashed or not. */
+async function readDocuments(
   payload: Payload,
-  collection: TaggedCollection,
-  ids: number[],
-): Promise<Item[]> {
-  if (ids.length === 0) return []
-  const { kind, region } = TAGGED[collection]
-  const titleField = payload.collections[collection].config.admin.useAsTitle ?? 'id'
-  const { docs } = await payload.find({
-    collection,
-    where: { id: { in: ids } },
-    depth: 0,
-    limit: ids.length,
-    overrideAccess: true,
-    pagination: false,
-    // Typed per collection, and `collection` here is a union of four.
-    select: { [titleField]: true, ...(region === 'relation' ? { region: true } : {}) } as never,
-    trash: true,
-  })
-  return (docs as { id: number; [field: string]: unknown }[]).map((doc) => {
-    const title = doc[titleField]
-    return {
-      collection,
-      id: doc.id,
-      kind,
-      region: region === 'own' ? doc.id : region === 'relation' ? relationId(doc.region) : null,
-      title: typeof title === 'string' && title ? title : `#${doc.id}`,
-    }
-  })
+  documents: ResponsibilityTags['documents'],
+): Promise<TaggedDocument[]> {
+  const read = await Promise.all(
+    (Object.entries(documents) as [TaggedCollection, number[]][]).map(async ([collection, ids]) => {
+      const { docs } = await payload.find({
+        collection,
+        where: { id: { in: ids } },
+        depth: 0,
+        overrideAccess: true,
+        pagination: false,
+        trash: true,
+      })
+      const titleField = payload.collections[collection].config.admin.useAsTitle ?? 'id'
+      return (docs as unknown as { id: number; [field: string]: unknown }[]).map((doc) => {
+        const title = doc[titleField]
+        return {
+          collection,
+          id: doc.id,
+          title: typeof title === 'string' && title ? title : `#${doc.id}`,
+          region:
+            collection === 'regions'
+              ? doc.id
+              : collection === 'pages'
+                ? null
+                : relationId(doc.region),
+        }
+      })
+    }),
+  )
+  return read.flat()
 }
