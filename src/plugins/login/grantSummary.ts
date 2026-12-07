@@ -589,6 +589,6 @@ function describeClient(client: Client): ItemDetails {
     host: client.site?.domain,
   })
   const issues: InstallIssue[] =
-    situation === 'waiting' ? ['missing'] : situation === 'failed' ? ['unconfirmed'] : problems
+    situation === 'waiting' || situation === 'failed' ? [situation] : problems
   return { kind: 'client', domain, issues, mapPage: primaryPageUrl(client.site) }
 }

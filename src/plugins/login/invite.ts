@@ -205,7 +205,7 @@ async function emailProps({
         return {
           title: item.title,
           domain: site?.domain ?? null,
-          issues: site?.issues ?? ['missing'],
+          issues: site?.issues ?? ['waiting'],
           guideUrl: await links.page(item.title, adminDocPath('clients', item.id, 'install')),
           mapPage: site?.mapPage?.replace(/^https:\/\//, '') ?? null,
           viewUrl: await links.follow(

@@ -193,7 +193,7 @@ describe('ResponsibilityEmail', () => {
             {
               title: 'Lyon site',
               domain: 'lyon.test',
-              issues: ['missing'],
+              issues: ['waiting'],
               guideUrl: 'https://cloud.test/x?t=guide',
               mapPage: 'lyon.test/classes',
               viewUrl: 'https://cloud.test/x?t=site',
@@ -223,7 +223,7 @@ describe('ResponsibilityEmail', () => {
     }
   })
 
-  it('lists a website’s issues as bullets only once there is more than one', async () => {
+  it('puts each of a website’s issues on its own line', async () => {
     const status = (issues: WebsiteEntry['issues']) =>
       renderHtml(
         createElement(
@@ -243,12 +243,16 @@ describe('ResponsibilityEmail', () => {
         ),
       )
 
-    // "What happens next" is a list of its own, so count what the issues add to it.
+    // "What happens next" is a list of its own, so count what the issues add to it:
+    // a <br> list, never a nested <ul>, which Outlook mangles inside a table cell.
     const items = async (issues: WebsiteEntry['issues']) =>
       (await status(issues)).match(/<li/g)?.length ?? 0
+    expect((await items(['room', 'search'])) - (await items([]))).toBe(0)
 
-    expect((await items(['room'])) - (await items([]))).toBe(0)
-    expect((await items(['room', 'search'])) - (await items([]))).toBe(2)
+    const html = await status(['room', 'search'])
+    expect(html).toContain('too small for visitors to browse')
+    expect(html).toContain('can’t read part of it')
+    expect(await status([])).toContain('Found on your site')
   })
 
   it('leaves out who seekers can reach when the listing shows nobody', async () => {

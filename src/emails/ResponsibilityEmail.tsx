@@ -3,9 +3,10 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Fragment } from 'react'
 import { Link, Text } from 'react-email'
 
+import type { InstallProblem } from '@/components/admin/InstallGuide/installModel'
 import { mailtoHref } from '@/lib/utilities/mailto'
 import type { ProjectSlug } from '@/payload-types'
-import { getEmailBrand, PROJECT_PURPOSE } from '@/plugins/email'
+import { EMAIL_ICON_TONES, getEmailBrand, PROJECT_PURPOSE } from '@/plugins/email'
 
 import {
   ActionList,
@@ -13,6 +14,7 @@ import {
   classDetails,
   DetailCard,
   EmailLayout,
+  lines,
   NextSteps,
   regionManagerAction,
   SectionHeading,
@@ -50,14 +52,15 @@ export interface RegionEntry {
 }
 
 /**
- * What a website's map still needs: `missing` before the widget has reported it, `unconfirmed`
- * when we could not open the page it reported from, then the Install tab's standing problems.
+ * What a website's map still needs, in the Install tab's own vocabulary:
+ * `waiting` before the widget has reported it, `failed` when we could not open
+ * the page it reported from, then that tab's standing problems.
  */
-export type InstallIssue = 'missing' | 'unconfirmed' | 'room' | 'search'
+export type InstallIssue = 'waiting' | 'failed' | InstallProblem
 
 const INSTALL_ISSUE_TEXT: Record<InstallIssue, string> = {
-  missing: 'We can’t find the map on your site yet. The install guide shows how to add it.',
-  unconfirmed: 'Your site reported the map, but we couldn’t open the page to confirm it.',
+  waiting: 'We can’t find the map on your site yet. The install guide shows how to add it.',
+  failed: 'Your site reported the map, but we couldn’t open the page to confirm it.',
   room: 'The map is too small for visitors to browse.',
   search: 'Search engines can’t read part of it.',
 }
@@ -292,7 +295,17 @@ function websiteSection({ assigner, project, websites }: ResponsibilityEmailProp
             title={named(site)}
             details={[
               { label: 'Map page', value: site.mapPage ?? 'Not chosen yet' },
-              { label: 'Status', value: <InstallStatus issues={site.issues} /> },
+              {
+                label: 'Status',
+                value:
+                  site.issues.length === 0 ? (
+                    <span style={found}>✓ Found on your site</span>
+                  ) : (
+                    <span style={notFound}>
+                      {lines(site.issues.map((issue) => INSTALL_ISSUE_TEXT[issue]))}
+                    </span>
+                  ),
+              },
             ]}
             actions={[
               { href: site.guideUrl, icon: 'wrench', label: 'Open the install guide' },
@@ -381,7 +394,7 @@ function classSection({ assigner, classes, project }: ResponsibilityEmailProps):
                   }),
                 ]
               : []),
-            `${verificationPace(verifyEvery)} we’ll email you to check ${one ? 'the class is' : 'your classes are'} still running. One click is enough to confirm.`,
+            `${VERIFICATION_PACES[verifyEvery] ?? VERIFICATION_PACES.Monthly} we’ll email you to check ${one ? 'the class is' : 'your classes are'} still running. One click is enough to confirm.`,
           ]}
         />
       </>
@@ -515,10 +528,11 @@ const REGISTRATION_PACES: Record<string, string> = {
 }
 
 /** "Once a month", "Every 3 months" — a re-verification period, in words. */
-function verificationPace(frequency: string): string {
-  if (frequency === 'Monthly') return 'Once a month'
-  const months = /^(\d+) Months$/.exec(frequency)?.[1]
-  return months ? `Every ${months} months` : 'Every few months'
+const VERIFICATION_PACES: Record<string, string> = {
+  Monthly: 'Once a month',
+  '3 Months': 'Every 3 months',
+  '6 Months': 'Every 6 months',
+  '9 Months': 'Every 9 months',
 }
 
 /** Why seekers cannot see a class, and what puts it back. */
@@ -537,32 +551,19 @@ function subjectNames(names: string[], plural: string): string {
 /**
  * "a", "a and b", "a, b and c".
  *
- * ⚠ Not `Intl.ListFormat('en')`, which spells three items "a, b, and c". The
- * Oxford comma is wording, and the wording here is the owner's.
+ * ⚠ `en-GB`, not `en`: the Oxford comma is wording, and the wording here is the
+ * owner's, so the locale that spells three items "a, b and c" is the contract.
  */
-function joinList(parts: string[]): string {
-  return parts.length > 1
-    ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
-    : (parts[0] ?? '')
-}
+const listFormat = new Intl.ListFormat('en-GB', { style: 'long', type: 'conjunction' })
+const joinList = (parts: string[]): string => listFormat.format(parts)
 
 const tight: CSSProperties = { ...styles.paragraph, margin: '0 0 4px' }
 const bullets: CSSProperties = { margin: '0 0 16px', paddingLeft: '22px', fontSize: '15px' }
 const itemTitle: CSSProperties = { fontSize: '16px', fontWeight: 700, margin: '0 0 6px' }
-const warning: CSSProperties = { fontSize: '14px', color: '#b45309', margin: '0 0 12px' }
-/** A website's install, as one line or, past one issue, a bulleted list. */
-function InstallStatus({ issues }: { issues: InstallIssue[] }) {
-  if (issues.length === 0) return <span style={found}>✓ Found on your site</span>
-  if (issues.length === 1) return <span style={notFound}>{INSTALL_ISSUE_TEXT[issues[0]!]}</span>
-  return (
-    <ul style={{ ...notFound, ...issueList }}>
-      {issues.map((issue) => (
-        <li key={issue}>{INSTALL_ISSUE_TEXT[issue]}</li>
-      ))}
-    </ul>
-  )
+const warning: CSSProperties = {
+  fontSize: '14px',
+  color: EMAIL_ICON_TONES.warning,
+  margin: '0 0 12px',
 }
-
-const found: CSSProperties = { color: '#15803d' }
-const notFound: CSSProperties = { color: '#b45309' }
-const issueList: CSSProperties = { margin: 0, paddingLeft: '18px' }
+const found: CSSProperties = { color: EMAIL_ICON_TONES.success }
+const notFound: CSSProperties = { color: EMAIL_ICON_TONES.warning }

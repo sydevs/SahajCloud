@@ -90,7 +90,7 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
           {
             title: 'Lyon',
             domain: 'lyon.test',
-            issues: ['missing'],
+            issues: ['waiting'],
             guideUrl: URL,
             mapPage: 'lyon.test/classes',
             viewUrl: URL,
