@@ -148,7 +148,6 @@ handler: async (req) => {
 
 - Declare `const openapi = { … } satisfies CustomEndpointDocumentation` above the endpoint and set `custom: { openapi }` on it. Build it from `@/lib/openapi/operations` and `@/lib/openapi/clientReadParametersDocs`; a response schema it names by `$ref` goes in `CUSTOM_ENDPOINT_SCHEMAS` (`src/plugins/openapi/endpointSchemas.ts`).
 - Document every path and query param, and match the response schema to the handler's return type exactly.
-- Add the path and schema to the guard in `tests/unit/openapi-custom-endpoints.spec.ts`.
 - Add a row to the custom-endpoint table in `docs/rules/openapi.md`.
 
 A manager-only endpoint carries no `custom.openapi`, and is listed as such in `openapi-endpoint-coverage.spec.ts`. See `docs/rules/openapi.md` for the full contract.
