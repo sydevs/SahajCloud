@@ -234,9 +234,9 @@ There is no "Confirm your email" step (owner decision, 2026-12-04). `_verified` 
 
 ### A permanent bounce flags the address and tells someone who can fix it
 
-Resend posts each delivery event to `POST /api/webhooks/resend` (`src/app/(payload)/api/webhooks/resend/`), checked with the SDK's `resend.webhooks.verify` (`RESEND_WEBHOOK_SECRET` and `RESEND_API_KEY`, `src/plugins/email/resendWebhook.ts`). A permanent `email.bounced` reaches `recordEmailBounce` (`src/plugins/email/emailBounce.ts`), which finds the manager by the recipient address, stamps their `emailBouncedAt` — shown on the Contact tab and in the managers' contact table — and sends `BounceNoticeEmail` about everything they look after now: to the nearest region manager for Atlas work, else support, pages included (owner decisions, 2026-12-04 and 2026-12-07). Whichever email bounced, the address is bad for all of it. Every other event is answered 200 and ignored.
+Resend posts each delivery event to `POST /api/webhooks/resend` (`src/app/(payload)/api/webhooks/resend/`), checked with the SDK's `resend.webhooks.verify` (`RESEND_WEBHOOK_SECRET` and `RESEND_API_KEY`, `src/plugins/email/resendWebhook.ts`). A permanent `email.bounced` reaches `recordEmailBounce` (`src/plugins/email/emailBounce.ts`), which finds the manager by the recipient address, stamps their `emailBouncedAt` — shown on the Contact tab and in the managers' contact table — and sends `BounceNoticeEmail` about everything they look after now: to the nearest region manager for Atlas work — unless that manager's own address has bounced too — else support, pages included (owner decisions, 2026-12-04 and 2026-12-07). Whichever email bounced, the address is bad for all of it. Every other event is answered 200 and ignored.
 
-- ⚠ **Announced once per flagging, and Resend retries a 500**, so the stamp is claimed first on an unflagged address only, and given back if a notice fails to send.
+- ⚠ **Announced once per flagging, and Resend retries a 500**, so the stamp is claimed first on an unflagged address only, and given back only when no notice was sent at all — a retry must not announce again to whoever the first attempt reached.
 - **Changing the address clears the flag** (`clearEmailBounce`), so a new address bouncing is announced again.
 
 ### A verification reminder verifies in one click, and never on a `GET`
