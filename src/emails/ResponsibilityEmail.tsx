@@ -396,7 +396,7 @@ function classSection({ assigner, classes, project }: ResponsibilityEmailProps):
                   }),
                 ]
               : []),
-            `${VERIFICATION_PACES[verifyEvery] ?? VERIFICATION_PACES.Monthly} we’ll email you to check ${one ? 'the class is' : 'your classes are'} still running. One click is enough to confirm.`,
+            `${VERIFICATION_PACES[verifyEvery] ?? VERIFICATION_PACES['3 Months']} we’ll email you to check ${one ? 'the class is' : 'your classes are'} still running. One click is enough to confirm.`,
           ]}
         />
       </>
@@ -531,7 +531,13 @@ const REGISTRATION_PACES: Record<string, string> = {
   Never: 'and you’ll find who signed up in SahajCloud. You’ve turned off the emails about it.',
 }
 
-/** "Once a month", "Every 3 months" — a re-verification period, in words. */
+/**
+ * "Once a month", "Every 3 months" — a re-verification period, in words.
+ *
+ * ⚠ An unknown cadence must fall back to the same period the scheduler waits,
+ * `DEFAULT_VERIFICATION_PERIOD_DAYS` (`@/lib/eventVerification/periods`), or
+ * the sentence promises a check that does not come.
+ */
 const VERIFICATION_PACES: Record<string, string> = {
   Monthly: 'Once a month',
   '3 Months': 'Every 3 months',
