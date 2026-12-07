@@ -13,26 +13,21 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 
-import type { WebhookLogger } from '@/lib/webhooks/delivery'
 import { serverEnv } from '@/lib/env'
-import { createWorkerSafeLogger } from '@/lib/logger/workerSafeLogger'
+import { webhookLogger } from '@/lib/webhooks/delivery'
 import { recordEmailBounce } from '@/plugins/email/emailBounce'
 import { handleResendWebhook } from '@/plugins/email/resendWebhook'
 
 import config from '@payload-config'
 
 // Payload boots only for a bounce: every other event is answered from the body.
-const logger = createWorkerSafeLogger(
-  serverEnv.NEXT_PUBLIC_LOG_LEVEL ?? 'info',
-) as unknown as WebhookLogger
-
 export async function POST(request: NextRequest): Promise<NextResponse> {
   // Read as text first: the signature covers the raw bytes.
   const rawBody = await request.text()
   const result = await handleResendWebhook({
     apiKey: serverEnv.RESEND_API_KEY,
     headers: request.headers,
-    logger,
+    logger: webhookLogger,
     onBounce: async (bounce) =>
       recordEmailBounce({ bounce, payload: await getPayload({ config }) }),
     rawBody,

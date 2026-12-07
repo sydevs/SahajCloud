@@ -5,12 +5,26 @@
  */
 import type { Payload } from 'payload'
 
+import { serverEnv } from '@/lib/env'
+import { createWorkerSafeLogger } from '@/lib/logger/workerSafeLogger'
 import type { CaptureLevel } from '@/plugins/sentry/capture'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
 
 /** What both webhook handlers log through, and what `reportHandlerFailure` takes. */
 export type WebhookLogger = Pick<Payload['logger'], 'error' | 'info' | 'warn'>
+
+/**
+ * One logger per module, shared by both webhook routes: neither boots Payload
+ * until an event needs it, so neither can log through `payload.logger`.
+ *
+ * ⚠ The cast is because `createWorkerSafeLogger` is typed as `Config['logger']`
+ * — a union including option shapes and `undefined` — while at runtime it
+ * returns the Pino-compatible instance this type names.
+ */
+export const webhookLogger = createWorkerSafeLogger(
+  serverEnv.NEXT_PUBLIC_LOG_LEVEL ?? 'info',
+) as unknown as WebhookLogger
 
 /**
  * A missing secret or credential is the deployment's own gap: an answer on a
