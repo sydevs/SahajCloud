@@ -17,6 +17,7 @@ import { stripNewlines } from '@/lib/utilities/emailSafeText'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Manager, ProjectSlug } from '@/payload-types'
 import { emailFrom, pageLinkUrl } from '@/plugins/login'
+import { managerJoins, MANAGERS_COLLECTION } from '@/plugins/login/grantSummary'
 
 import { renderEmail } from './render'
 
@@ -102,13 +103,22 @@ interface HeldDocument {
   region: null | number
 }
 
-/** What a notice calls each kind of document, and the field naming its managers. */
-const HELD: Record<HeldCollection, { field: 'manager' | 'managers'; kind: BouncedItem['kind'] }> = {
-  clients: { field: 'managers', kind: 'website' },
-  events: { field: 'manager', kind: 'class' },
-  pages: { field: 'managers', kind: 'page' },
-  regions: { field: 'managers', kind: 'region' },
+/**
+ * What a notice calls each kind of document, and where its region is read. A
+ * collection absent from here is not announced; which field names the managers,
+ * and which documents count, come from the `managers` join itself.
+ */
+const HELD: Record<
+  HeldCollection,
+  { kind: BouncedItem['kind']; region: (doc: Record<string, unknown>) => null | number }
+> = {
+  clients: { kind: 'website', region: (doc) => relationId(doc.region) },
+  events: { kind: 'class', region: (doc) => relationId(doc.region) },
+  pages: { kind: 'page', region: () => null },
+  regions: { kind: 'region', region: (doc) => (typeof doc.id === 'number' ? doc.id : null) },
 }
+
+const isHeld = (collection: string): collection is HeldCollection => collection in HELD
 
 async function sendBounceNotices({ manager, payload }: { manager: Recipient; payload: Payload }) {
   const documents = await readHeld(payload, manager.id)
@@ -194,30 +204,34 @@ async function sendBounceNotices({ manager, payload }: { manager: Recipient; pay
   if (sent === 0 && failure) throw failure
 }
 
-/** Everything the bounced manager looks after now. */
+/**
+ * Everything the bounced manager looks after now, driven by the `managers`
+ * joins — the same source `summarizeGrants` lists a responsibility email from,
+ * so the two cannot name different documents. A join's own `where` is applied
+ * with it, which is what leaves out an app's key on `managedClients`.
+ */
 async function readHeld(payload: Payload, managerId: number): Promise<HeldDocument[]> {
+  const joins = managerJoins(payload.collections[MANAGERS_COLLECTION].config.fields).filter(
+    ({ collection }) => isHeld(collection),
+  )
   const read = await Promise.all(
-    (Object.keys(HELD) as HeldCollection[]).map(async (collection) => {
+    joins.map(async (join) => {
+      const collection = join.collection as HeldCollection
       const { docs } = await payload.find({
         collection,
-        where: { [HELD[collection].field]: { in: [managerId] } },
+        where: { and: [{ [join.on]: { in: [managerId] } }, ...(join.where ? [join.where] : [])] },
         depth: 0,
         overrideAccess: true,
         pagination: false,
       })
       const titleField = payload.collections[collection].config.admin.useAsTitle ?? 'id'
-      return (docs as unknown as { id: number; [field: string]: unknown }[]).map((doc) => {
+      return (docs as unknown as Record<string, unknown>[]).map((doc) => {
         const title = doc[titleField]
         return {
           collection,
-          id: doc.id,
+          id: doc.id as number,
           title: typeof title === 'string' && title ? title : `#${doc.id}`,
-          region:
-            collection === 'regions'
-              ? doc.id
-              : collection === 'pages'
-                ? null
-                : relationId(doc.region),
+          region: HELD[collection].region(doc),
         }
       })
     }),

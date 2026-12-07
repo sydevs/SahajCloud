@@ -120,6 +120,26 @@ describe('recordEmailBounce', () => {
     expect(notices[0]?.html).toContain(event.title)
   })
 
+  it('names a website the manager looks after, but not an app key', async () => {
+    const bounced = await testData.createManager(payload, { name: 'Bram Bounced' })
+    const site = await testData.createClient(payload, bounced.id, {
+      label: 'Atlas site',
+      roles: ['sahaj-atlas-client'],
+    })
+    const appKey = await testData.createClient(payload, bounced.id, {
+      label: 'App key',
+      roles: ['wemeditate-app-client'],
+    })
+
+    await recordEmailBounce({ bounce: bounceOf(bounced), payload })
+
+    // `managedClients` counts Atlas services alone, so the responsibility email
+    // and this notice name the same documents.
+    const [notice] = mailTo(CONTACT_EMAIL)
+    expect(notice?.html).toContain(site.label)
+    expect(notice?.html).not.toContain(appKey.label)
+  })
+
   it('announces an address once, however often Resend delivers or it bounces', async () => {
     const bounced = await testData.createManager(payload, { name: 'Bo Bounced' })
     await testData.createPage(payload, { managers: [bounced.id] })
