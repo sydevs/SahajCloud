@@ -1,4 +1,5 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { siteHosts } from '@/lib/clients/site'
 import {
@@ -7,6 +8,12 @@ import {
   requireClientAccess,
   requireIntegerClientId,
 } from '@/lib/endpoints'
+import {
+  errorResponseDoc,
+  jsonResponse,
+  queryParameters,
+  ROOT_ENDPOINT_FORBIDDEN,
+} from '@/lib/openapi/operations'
 import type { Client } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
@@ -14,6 +21,26 @@ import { countClientRead } from '@/plugins/usage'
 import { resolveAtlasSitemap } from '../../sitemap/resolve'
 import { type AtlasWixSitemapEntry, wixSitemapQuery } from '../contract'
 import { wixSitemapEntries } from '../shape'
+
+const openapi = {
+  tags: ['Atlas'],
+  summary: 'Retrieve the atlas sitemap for Wix',
+  description:
+    "Use this from a Wix site's `*_SiteMap` function to list its atlas pages; other " +
+    'hosts use `GET /api/atlas/sitemap`. URLs are relative and start with `prefix`; ' +
+    "only pages on the client's own domain are listed.",
+  operationId: 'atlasWixSitemap',
+  parameters: queryParameters(wixSitemapQuery),
+  responses: {
+    '200': jsonResponse(
+      { type: 'array', items: { $ref: '#/components/schemas/AtlasWixSitemapEntry' } },
+      'Sitemap entries, sorted by route; empty when none.',
+    ),
+    '400': errorResponseDoc('Invalid `prefix`.'),
+    '403': errorResponseDoc(ROOT_ENDPOINT_FORBIDDEN),
+    '500': errorResponseDoc('The sitemap could not be built.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/atlas/wix/sitemap?prefix=free-classes
@@ -33,6 +60,7 @@ import { wixSitemapEntries } from '../shape'
 export const atlasWixSitemap: Endpoint = {
   path: '/atlas/wix/sitemap',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireClientAccess(req)
     if (denied) return denied

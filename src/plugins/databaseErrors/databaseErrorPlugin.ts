@@ -71,7 +71,7 @@ export const databaseErrorPlugin =
 
           // `{ errors: [{ message, code }] }` is the shape every other error in this API
           // uses, and both keys are in the published `ErrorResponse` schema
-          // (`@/plugins/openapi/customEndpoints`). The SQLSTATE is the machine-readable
+          // (`@/plugins/openapi/endpointSchemas`). The SQLSTATE is the machine-readable
           // half, so a client can branch on the cause without parsing Postgres prose.
           return {
             response: {
