@@ -43,6 +43,7 @@ import * as migration_20261204_210516_payload_3_94 from './20261204_210516_paylo
 import * as migration_20261205_060324_email_bounced_at from './20261205_060324_email_bounced_at';
 import * as migration_20261205_154729_verification_three_months from './20261205_154729_verification_three_months';
 import * as migration_20261205_154730_verification_three_months_data from './20261205_154730_verification_three_months_data';
+import * as migration_20261205_170005_atlas_sync_629 from './20261205_170005_atlas_sync_629';
 
 export const migrations = [
   {
@@ -268,6 +269,11 @@ export const migrations = [
   {
     up: migration_20261205_154730_verification_three_months_data.up,
     down: migration_20261205_154730_verification_three_months_data.down,
-    name: '20261205_154730_verification_three_months_data'
+    name: '20261205_154730_verification_three_months_data',
+  },
+  {
+    up: migration_20261205_170005_atlas_sync_629.up,
+    down: migration_20261205_170005_atlas_sync_629.down,
+    name: '20261205_170005_atlas_sync_629'
   },
 ];

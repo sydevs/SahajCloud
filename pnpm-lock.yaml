@@ -140,8 +140,8 @@ importers:
         specifier: 3.94.2
         version: 3.94.2(@typescript/typescript6@6.0.2)(graphql@16.12.0)
       payload-oapi:
-        specifier: ^0.2.5
-        version: 0.2.5(@types/json-schema@7.0.15)(payload@3.94.2(@typescript/typescript6@6.0.2)(graphql@16.12.0))
+        specifier: ^0.3.1
+        version: 0.3.1(payload@3.94.2(@typescript/typescript6@6.0.2)(graphql@16.12.0))
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -4039,10 +4039,6 @@ packages:
   is-alphanumerical@2.0.1:
     resolution: {integrity: sha512-hmbYhX/9MUMF5uh7tOXyK/n0ZvWpad5caBA17GsC6vyuCqaWliRG5K1qS9inmUhEMaOBIW7/whAnSwveW/LtZw==}
 
-  is-arguments@1.2.0:
-    resolution: {integrity: sha512-7bVbi0huj/wrIAOzb8U1aszg9kdi3KN/CyU19CTI7tAoZYEZoL9yCDXpbXN+uPsuWnP02cyug1gleqq+TU+YCA==}
-    engines: {node: '>= 0.4'}
-
   is-array-buffer@3.0.5:
     resolution: {integrity: sha512-DDfANUiiG2wC1qawP66qlTugJeL5HyzMpfr8lLK+jMQirGzNod0B12cFB/9q838Ru27sBwfw78/rdoU7RERz6A==}
     engines: {node: '>= 0.4'}
@@ -4880,8 +4876,9 @@ packages:
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
-  payload-oapi@0.2.5:
-    resolution: {integrity: sha512-jWunOHJV/odvuF37zitF1QgJJ41HWkYFw3razt7RHcRxpWJ9CYNeD7ZLkPLdxxrHAeDj3eAz3VBc4hDChAQ+LQ==}
+  payload-oapi@0.3.1:
+    resolution: {integrity: sha512-9PGYuWD/J446v+SA8L12/CF6h6zYvxZCRfeqzq8mXeawPltA3lr993XGzIjblW62UdyFjefz6DNPkcTuYM+5Kg==}
+    engines: {node: ^18.20.2 || >=20.9.0}
     peerDependencies:
       payload: ^3.0.0
 
@@ -5829,9 +5826,6 @@ packages:
 
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
-
-  util@0.12.5:
-    resolution: {integrity: sha512-kZf/K6hEIrWHI6XqOFUiiMa+79wE/D8Q+NCNAWclkyg3b4d2k7s0QGepNjiABc+aR3N1PAyHL7p6UcLY6LmrnA==}
 
   uuid@13.0.2:
     resolution: {integrity: sha512-vzi9uRZ926x4XV73S/4qQaTwPXM2JBj6/6lI/byHH1jOpCzb0zDbfytgA9LcN/hzb2l7WQSQnxITOVx5un/wGw==}
@@ -9366,7 +9360,7 @@ snapshots:
       eslint: 10.16.0(jiti@2.6.1)
       eslint-import-resolver-node: 0.3.10
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.6.1))(typescript@7.0.2))(eslint@10.16.0(jiti@2.6.1)))(eslint@10.16.0(jiti@2.6.1))
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.6.1))(typescript@7.0.2))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.6.1))(typescript@7.0.2))(eslint@10.16.0(jiti@2.6.1)))(eslint@10.16.0(jiti@2.6.1)))(eslint@10.16.0(jiti@2.6.1))
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.6.1))(typescript@7.0.2))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0(jiti@2.6.1))
       eslint-plugin-jsx-a11y: 6.10.2(eslint@10.16.0(jiti@2.6.1))
       eslint-plugin-react: 7.37.5(eslint@10.16.0(jiti@2.6.1))
       eslint-plugin-react-hooks: 7.1.1(eslint@10.16.0(jiti@2.6.1))
@@ -9400,7 +9394,7 @@ snapshots:
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.6.1))(typescript@7.0.2))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.6.1))(typescript@7.0.2))(eslint@10.16.0(jiti@2.6.1)))(eslint@10.16.0(jiti@2.6.1)))(eslint@10.16.0(jiti@2.6.1))
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.6.1))(typescript@7.0.2))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0(jiti@2.6.1))
     transitivePeerDependencies:
       - supports-color
 
@@ -9415,7 +9409,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.6.1))(typescript@7.0.2))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.6.1))(typescript@7.0.2))(eslint@10.16.0(jiti@2.6.1)))(eslint@10.16.0(jiti@2.6.1)))(eslint@10.16.0(jiti@2.6.1)):
+  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.6.1))(typescript@7.0.2))(eslint-import-resolver-typescript@3.10.1)(eslint@10.16.0(jiti@2.6.1)):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.2.0
@@ -9940,7 +9934,8 @@ snapshots:
 
   imurmurhash@0.1.4: {}
 
-  inherits@2.0.4: {}
+  inherits@2.0.4:
+    optional: true
 
   ini@1.3.8: {}
 
@@ -9958,11 +9953,6 @@ snapshots:
     dependencies:
       is-alphabetical: 2.0.1
       is-decimal: 2.0.1
-
-  is-arguments@1.2.0:
-    dependencies:
-      call-bound: 1.0.4
-      has-tostringtag: 1.0.2
 
   is-array-buffer@3.0.5:
     dependencies:
@@ -10963,15 +10953,13 @@ snapshots:
 
   pathe@2.0.3: {}
 
-  payload-oapi@0.2.5(@types/json-schema@7.0.15)(payload@3.94.2(@typescript/typescript6@6.0.2)(graphql@16.12.0)):
+  payload-oapi@0.3.1(payload@3.94.2(@typescript/typescript6@6.0.2)(graphql@16.12.0)):
     dependencies:
       '@openapi-contrib/json-schema-to-openapi-schema': 4.3.4(@types/json-schema@7.0.15)(openapi-types@12.1.3)
+      '@types/json-schema': 7.0.15
       mutative: 1.3.0
       openapi-types: 12.1.3
       payload: 3.94.2(@typescript/typescript6@6.0.2)(graphql@16.12.0)
-      util: 0.12.5
-    transitivePeerDependencies:
-      - '@types/json-schema'
 
   payload@3.94.2(@typescript/typescript6@6.0.2)(graphql@16.12.0):
     dependencies:
@@ -12136,14 +12124,6 @@ snapshots:
 
   util-deprecate@1.0.2:
     optional: true
-
-  util@0.12.5:
-    dependencies:
-      inherits: 2.0.4
-      is-arguments: 1.2.0
-      is-generator-function: 1.1.2
-      is-typed-array: 1.1.15
-      which-typed-array: 1.1.24
 
   uuid@13.0.2: {}
 
