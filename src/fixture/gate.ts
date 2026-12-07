@@ -58,6 +58,24 @@ export interface FixtureRefusal {
 }
 
 /**
+ * One line for a refused row, its cause first. A refused insert puts the
+ * constraint it broke in `cause.message` and spends `message` on the whole
+ * statement, so the part a reader needs is not at the front of `message`. A
+ * Payload `ValidationError` names each field in `data.errors`.
+ */
+export function refusalMessage(error: unknown): string {
+  const e = error as {
+    message?: string
+    cause?: { message?: string }
+    data?: { errors?: { path: string; message: string }[] }
+  }
+  const fields = e.data?.errors?.map((f) => `${f.path}: ${f.message}`) ?? []
+  return [e.cause?.message, e.message ?? String(error), ...fields]
+    .filter((part): part is string => Boolean(part))
+    .join(' — ')
+}
+
+/**
  * On `globalThis`, because the health route and `onInit` can sit in different
  * server bundles that each hold their own copy of this module.
  */
@@ -95,7 +113,7 @@ export function startFixtureLoad(payload: Payload): void {
         report.errors.map(({ slug, id, error }) => ({
           slug,
           id,
-          message: error instanceof Error ? error.message : String(error),
+          message: refusalMessage(error),
         })),
       )
       payload.logger.info(

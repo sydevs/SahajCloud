@@ -3,7 +3,8 @@ import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { FIXTURES } from '@/fixture'
-import { loadFixture } from '@/fixture/load'
+import { refusalMessage } from '@/fixture/gate'
+import { loadFixture, type LoadReport } from '@/fixture/load'
 import { fixture, type CollectionFixture } from '@/fixture/types'
 
 import { createTestEnvironment } from '../utils/testHelpers'
@@ -33,16 +34,8 @@ describe('preview fixture loader', () => {
     ) as CollectionFixture,
   ]
 
-  /** One line per refused row: its message, its cause, and each field Payload named. */
-  const describe_ = ({ slug, id, error }: { slug: string; id: number; error: unknown }) => {
-    const e = error as {
-      message?: string
-      cause?: { message?: string }
-      data?: { errors?: { path: string; message: string }[] }
-    }
-    const fields = e.data?.errors?.map((f) => `${f.path}: ${f.message}`).join('; ')
-    return `${slug} ${id}: ${e.message ?? String(error)}${e.cause?.message ? ` — ${e.cause.message}` : ''}${fields ? ` [${fields}]` : ''}`
-  }
+  const describe_ = ({ slug, id, error }: LoadReport['errors'][number]) =>
+    `${slug} ${id}: ${refusalMessage(error)}`
 
   const read = (id: number) =>
     payload.findByID({ collection: 'narrators', id, depth: 0, disableErrors: true })
