@@ -124,4 +124,28 @@ describe('readPickedPlace', () => {
       expect(picked('place')).toBeUndefined()
     })
   })
+
+  describe("a picked country's or state's own ISO code", () => {
+    const picked = (featureType: string) =>
+      readPickedPlace({
+        properties: {
+          feature_type: featureType,
+          context: {
+            country: { country_code: 'IN' },
+            region: { region_code: 'MH', region_code_full: 'IN-MH' },
+          },
+        },
+      }).isoCode
+
+    it("is a country's alpha-2 code, and a state's with the prefix the address sibling drops", () => {
+      expect(picked('country')).toBe('IN')
+      expect(picked('region')).toBe('IN-MH')
+    })
+
+    // A city carries its state's and country's context, and holds no code of its own —
+    // writing one would put it under the column's unique index.
+    it('is left unset for anything finer than a state', () => {
+      expect(picked('place')).toBeUndefined()
+    })
+  })
 })

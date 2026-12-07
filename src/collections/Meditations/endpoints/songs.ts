@@ -1,6 +1,14 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { emptyPaginatedResponse, requireActiveClient } from '@/lib/endpoints'
+import { selectParameter } from '@/lib/openapi/clientReadParametersDocs'
+import {
+  CLIENT_FORBIDDEN,
+  docsResponse,
+  errorResponseDoc,
+  pathIdParam,
+} from '@/lib/openapi/operations'
 import type { Meditation, Song } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -37,6 +45,33 @@ function resolveSelectedFields(rawSelect: unknown): Set<AllowedField> {
   return selected.size > 0 ? selected : new Set(ALLOWED_FIELDS)
 }
 
+const openapi = {
+  tags: ['Meditations'],
+  summary: 'Retrieve songs for a meditation',
+  description:
+    'Use this to offer background music while a user meditates. Returns the songs in ' +
+    `the meditation's song tag, in random order, up to ${SONG_LIMIT}.`,
+  operationId: 'meditationSongs',
+  parameters: [
+    pathIdParam('id', 'Meditation ID.'),
+    {
+      ...selectParameter,
+      required: false,
+      description:
+        'Fields to return from `id`, `title`, `url` and `tags`, e.g. `select[title]=true`. ' +
+        'Defaults to all four.',
+    },
+  ],
+  responses: {
+    '200': docsResponse('#/components/schemas/MeditationSong', 'Songs, in random order.', {
+      paginated: true,
+    }),
+    '400': errorResponseDoc('Invalid meditation ID.'),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
+    '404': errorResponseDoc('Meditation not found.'),
+  },
+} satisfies CustomEndpointDocumentation
+
 /**
  * GET /api/meditations/:id/songs
  *
@@ -57,6 +92,7 @@ function resolveSelectedFields(rawSelect: unknown): Set<AllowedField> {
 export const meditationSongs: Endpoint = {
   path: '/:id/songs',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireActiveClient(req)
     if (denied) return denied

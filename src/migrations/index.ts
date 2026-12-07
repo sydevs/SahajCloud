@@ -42,6 +42,7 @@ import * as migration_20261204_174751_import_trust_coordinates from './20261204_
 import * as migration_20261204_210516_payload_3_94 from './20261204_210516_payload_3_94';
 import * as migration_20261205_155245_region_iso_code from './20261205_155245_region_iso_code';
 import * as migration_20261205_170005_atlas_sync_629 from './20261205_170005_atlas_sync_629';
+import * as migration_20261207_210531_region_iso_code_snapshot from './20261207_210531_region_iso_code_snapshot';
 
 export const migrations = [
   {
@@ -262,6 +263,11 @@ export const migrations = [
   {
     up: migration_20261205_170005_atlas_sync_629.up,
     down: migration_20261205_170005_atlas_sync_629.down,
-    name: '20261205_170005_atlas_sync_629'
+    name: '20261205_170005_atlas_sync_629',
+  },
+  {
+    up: migration_20261207_210531_region_iso_code_snapshot.up,
+    down: migration_20261207_210531_region_iso_code_snapshot.down,
+    name: '20261207_210531_region_iso_code_snapshot',
   },
 ];

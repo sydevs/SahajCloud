@@ -140,7 +140,7 @@ Admin-readonly JSON, keyed by **origin + pathname**, one record per mount (`mode
 
 The write path (`Clients/endpoints/report.ts`). Merges into the keyed object. It never replaces it. Since `clients` is excluded from the usage plugin, no `beforeOperation` hook fires here — the handler gates on `requireClientAccess`, which runs the origin check itself, and usage tracking likewise does not apply.
 
-Two origin checks apply: the request's `Origin`/`Referer` must be the service's domain (`siteHosts`), and so must the reported `url`'s host — a client can only describe pages on its own site, and a service with no domain reports nothing. `url` is origin plus pathname only. A query string or fragment is rejected (`400`, `query_or_fragment`), not stripped, since the widget already strips them and a payload carrying either means the widget is misbehaving.
+Two origin checks apply: the request's `Origin`/`Referer` must be the service's domain (`siteHosts`), and so must the host of the reported `origin` — a client can only describe pages on its own site, and a service with no domain reports nothing. `pathname` carries no query string or fragment: either is rejected (`400`, `query_or_fragment`), not stripped, since the widget already strips them and a payload carrying either means the widget is misbehaving.
 
 Rate limiting is Cloudflare's, at the edge, as for every client route. On top of that, a repeat of a recent identical observation gets `updated: false` with **no read and no write** — the widget reports on every page load, so this path carries most of the traffic.
 
@@ -148,7 +148,7 @@ Rate limiting is Cloudflare's, at the edge, as for every client route. On top of
 
   `mergeEmbedReport` (`embedMetadata.ts`) computes the decision. The endpoint applies it in one statement — `|| $1::jsonb` merges, `- $2::text[]` deletes evicted keys. Both halves matter: `||` alone can't delete, so the column would grow unbounded while the cap stayed inert.
 
-- Registered in the OpenAPI shim but stays `x-internal` (`docs/rules/openapi.md`).
+- Documented with `custom.openapi` but stays `x-internal` (`docs/rules/openapi.md`).
 
 Tests: `tests/unit/client-embed-metadata.spec.ts` (mount keys incl. `?p=`, the merge), `tests/unit/embed-verification.spec.ts` (marker parsing, error classification, failed/inconclusive), `tests/int/client-canonical.int.spec.ts` (the hook, the endpoint, the job ladder, the cap, and that enabling ownership re-roots `webUrl` while `webPath` stays byte-identical).
 

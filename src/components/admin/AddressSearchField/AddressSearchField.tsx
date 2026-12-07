@@ -212,6 +212,15 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
         value: picked.isoCode,
       })
     }
+    // Overwritten for the same reason. The field's own hook upper-cases and
+    // judges the shape, so the code goes over as Mapbox spelled it.
+    if (config.populateIsoCode && picked.isoCode) {
+      dispatchFields({
+        type: 'UPDATE',
+        path: toSiblingPath(path, 'isoCode'),
+        value: picked.isoCode,
+      })
+    }
     // Set our own value last: this triggers the form's condition recompute, which
     // reveals dependent fields (the address siblings, or the manual-coordinates row).
     setValue(picked.mapboxId ?? makeManualMapboxId())
