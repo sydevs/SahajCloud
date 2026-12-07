@@ -13,8 +13,7 @@ export interface BouncedItem {
 }
 
 /** Why this reader is the one told. */
-export type BounceNoticeReason =
-  { kind: 'assigner' } | { kind: 'region'; regionName: string } | { kind: 'support' }
+export type BounceNoticeReason = { kind: 'region'; regionName: string } | { kind: 'support' }
 
 export interface BounceNoticeEmailProps {
   /** Recipient display name. */
@@ -26,7 +25,7 @@ export interface BounceNoticeEmailProps {
     /** Their account in SahajCloud, for a reader who can correct the address. */
     url: null | string
   }
-  /** Empty when the email was about their access alone. */
+  /** What they look after; empty when they hold access alone. */
   items: BouncedItem[]
   reason: BounceNoticeReason
   /** Where a reply reaches someone who can correct the address. */
@@ -45,9 +44,9 @@ export const bounceNoticeSubject = ({ bounced }: Pick<BounceNoticeEmailProps, 'b
   `An email to ${bounced.name} bounced`
 
 /**
- * Tells someone who can fix it that a responsibility email could not be
- * delivered: the nearest region manager for Atlas work, the assigner for We
- * Meditate work, or support when there is nobody nearer.
+ * Tells someone who can fix it that an email to a manager could not be
+ * delivered: the nearest region manager for Atlas work, or support when there
+ * is nobody nearer.
  */
 export function BounceNoticeEmail({
   bounced,
@@ -74,16 +73,17 @@ export function BounceNoticeEmail({
       brand={brand}
       heading={bounceNoticeSubject({ bounced })}
       previewText={`We couldn’t reach ${bounced.name} at ${bounced.email}.`}
-      footer={footerFor(reason, bounced.name)}
+      footer={footerFor(reason)}
     >
       <Text style={styles.paragraph}>Hi {name},</Text>
       <Text style={styles.paragraph}>
-        We emailed <strong>{bounced.name}</strong> at <strong>{bounced.email}</strong> to tell them
-        what they now look after, and the email couldn’t be delivered. The address may have a typo,
-        or may no longer be in use.
+        An email to <strong>{bounced.name}</strong> at <strong>{bounced.email}</strong> couldn’t be
+        delivered. The address may have a typo, or may no longer be in use.
       </Text>
       <Text style={styles.paragraph}>
-        {items.length === 0 ? 'It was about their access to SahajCloud.' : 'It was about:'}
+        {items.length === 0
+          ? 'They have access to SahajCloud, but look after nothing in it yet.'
+          : 'Until it is fixed, we can’t reach them about:'}
       </Text>
       <ActionList actions={actions} project={project} />
       <Text style={styles.paragraph}>
@@ -101,12 +101,10 @@ export function BounceNoticeEmail({
   )
 }
 
-function footerFor(reason: BounceNoticeReason, bouncedName: string): string {
+function footerFor(reason: BounceNoticeReason): string {
   switch (reason.kind) {
     case 'region':
       return `You’re getting this because you’re the region manager for ${reason.regionName}, the nearest one to this work.`
-    case 'assigner':
-      return `You’re getting this because you gave ${bouncedName} this work in SahajCloud.`
     case 'support':
       return 'Sent to support, because nobody nearer could be told.'
   }

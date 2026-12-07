@@ -32,8 +32,6 @@ export { renderEmail } from './render'
 export { MANAGER_EMAIL_FROM, USER_EMAIL_FROM } from './senders'
 export { EMAIL_ICON_TONES, emailIconUrl } from './icons'
 export type { EmailIcon } from './icons'
-export { readResponsibilityTags, responsibilityTags } from './tags'
-export type { EmailTag, ResponsibilityTags } from './tags'
 export {
   CARD_BACKGROUND,
   DEFAULT_EMAIL_PROJECT,

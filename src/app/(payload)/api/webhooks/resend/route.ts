@@ -30,6 +30,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // Read as text first: the signature covers the raw bytes.
   const rawBody = await request.text()
   const result = await handleResendWebhook({
+    apiKey: serverEnv.RESEND_API_KEY,
     headers: request.headers,
     logger,
     onBounce: async (bounce) =>

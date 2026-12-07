@@ -3,7 +3,7 @@ import type { Payload } from 'payload'
 
 import { createElement } from 'react'
 
-import { MANAGER_INACTIVE, managersLogin } from '@/collections/Managers/login'
+import { managersLogin } from '@/collections/Managers/login'
 import {
   type BouncedItem,
   BounceNoticeEmail,
@@ -19,23 +19,23 @@ import type { Manager, ProjectSlug } from '@/payload-types'
 import { emailFrom, pageLinkUrl } from '@/plugins/login'
 
 import { renderEmail } from './render'
-import { readResponsibilityTags, type ResponsibilityTags } from './tags'
 
 /**
- * A permanent bounce from Resend: flag the address, and when the email was a
- * responsibility email, tell someone who can correct it.
+ * A permanent bounce from Resend: flag a manager's address, and tell someone
+ * who can correct it. Whichever email bounced, the address is bad for
+ * everything they look after, so that is what the notice names (owner
+ * decision, 2026-12-07).
  *
  * Who is told follows who can act: Atlas work (classes, regions, websites) goes
- * to the nearest region manager above it, We Meditate work and roles to whoever
- * assigned them, and anything with nobody nearer to support (owner decision,
- * 2026-12-04).
+ * to the nearest region manager above it, and anything with nobody nearer —
+ * We Meditate pages included — to support (owner decisions, 2026-12-04 and
+ * 2026-12-07: no Resend tags, so no assigner to tell).
  *
- * ⚠ **Resend retries a delivery we answer 5xx, and may deliver one twice.** So
- * the flag is claimed first, by one conditional UPDATE keyed on this bounce's
- * own instant, and only the delivery whose write lands announces it. A failed
- * send gives the claim back, so Resend's retry announces it again. Another
- * email bouncing from the same address carries another instant, and is
- * announced in its own right.
+ * ⚠ **Announced once per flagging, and Resend may deliver one bounce twice.** So
+ * the flag is claimed by one conditional UPDATE on an unflagged address, and
+ * only the delivery whose write lands announces it. A failed send gives the
+ * claim back, so Resend's retry announces it again. Changing the address
+ * clears the flag (`clearEmailBounce`), so a new address bouncing is news.
  */
 export async function recordEmailBounce({
   bounce,
@@ -44,7 +44,6 @@ export async function recordEmailBounce({
   bounce: Bounce
   payload: Payload
 }): Promise<void> {
-  const tags = readResponsibilityTags(bounce.data.tags)
   const at = new Date(bounce.created_at).toISOString()
   for (const address of bounce.data.to) {
     const { docs } = await payload.find({
@@ -54,7 +53,7 @@ export async function recordEmailBounce({
       depth: 0,
       limit: 1,
       overrideAccess: true,
-      select: { email: true, emailBouncedAt: true, name: true },
+      select: { email: true, name: true },
       joins: false,
     })
     const manager = docs[0]
@@ -62,24 +61,19 @@ export async function recordEmailBounce({
 
     const claimed = await payload.db.updateOne({
       collection: 'managers',
-      where: {
-        and: [
-          { id: { equals: manager.id } },
-          { or: [{ emailBouncedAt: { exists: false } }, { emailBouncedAt: { not_equals: at } }] },
-        ],
-      },
+      where: { and: [{ id: { equals: manager.id } }, { emailBouncedAt: { exists: false } }] },
       data: { emailBouncedAt: at },
       options: { atomic: true },
     })
-    if (!claimed || tags?.manager !== manager.id) continue
+    if (!claimed) continue
 
     try {
-      await sendBounceNotices({ manager, payload, tags })
+      await sendBounceNotices({ manager, payload })
     } catch (error) {
       await payload.db.updateOne({
         collection: 'managers',
         id: manager.id,
-        data: { emailBouncedAt: manager.emailBouncedAt ?? null },
+        data: { emailBouncedAt: null },
         returning: false,
       })
       throw error
@@ -102,7 +96,7 @@ interface HeldDocument {
   collection: HeldCollection
   id: number
   title: string
-  /** Where its nearest region manager is found; a page has none, and goes to its assigner. */
+  /** Where its nearest region manager is found; a page has none, and goes to support. */
   region: null | number
 }
 
@@ -114,17 +108,8 @@ const HELD: Record<HeldCollection, { field: 'manager' | 'managers'; kind: Bounce
   regions: { field: 'managers', kind: 'region' },
 }
 
-async function sendBounceNotices({
-  manager,
-  payload,
-  tags,
-}: {
-  manager: Recipient
-  payload: Payload
-  tags: ResponsibilityTags
-}) {
+async function sendBounceNotices({ manager, payload }: { manager: Recipient; payload: Payload }) {
   const documents = await readHeld(payload, manager.id)
-  const assigner = await readAssigner(payload, tags.assigner, manager.id)
   const regions = new Set(documents.flatMap(({ region }) => region ?? []))
   const nearest = new Map(
     await Promise.all(
@@ -144,23 +129,22 @@ async function sendBounceNotices({
     if (!notices.has(key)) notices.set(key, { recipient, reason, items: [] })
     return notices.get(key)!
   }
-  const tellAssigner = () =>
-    assigner ? tell(assigner, { kind: 'assigner' }) : tell(null, { kind: 'support' })
   for (const document of documents) {
     const found = document.region === null ? null : nearest.get(document.region)
-    const notice =
-      document.collection === 'pages'
-        ? tellAssigner()
-        : found
-          ? tell(found.manager, { kind: 'region', regionName: found.regionName })
-          : tell(null, { kind: 'support' })
+    const notice = found
+      ? tell(found.manager, { kind: 'region', regionName: found.regionName })
+      : tell(null, { kind: 'support' })
     notice.items.push(document)
   }
-  // An email naming nothing still held was about access, which its assigner gave.
-  if (notices.size === 0) tellAssigner()
+  // Someone holding nothing still holds access, which only support can see to.
+  if (notices.size === 0) tell(null, { kind: 'support' })
 
-  const project = (tags.project || 'sahaj-atlas') as ProjectSlug
   for (const { items, reason, recipient } of notices.values()) {
+    // A notice naming only pages speaks for We Meditate; anything else is Atlas work.
+    const project: ProjectSlug =
+      items.length > 0 && items.every(({ collection }) => collection === 'pages')
+        ? 'wemeditate-web'
+        : 'sahaj-atlas'
     const props: BounceNoticeEmailProps = {
       name: recipient ? managerDisplayName(recipient) : 'SahajCloud support',
       project,
@@ -197,30 +181,7 @@ async function sendBounceNotices({
   }
 }
 
-/** Whoever assigned the work, unless nobody did, it was the bounced manager, or they left. */
-async function readAssigner(
-  payload: Payload,
-  assignerId: null | number,
-  bouncedId: number,
-): Promise<null | Recipient> {
-  if (!assignerId || assignerId === bouncedId) return null
-  const assigner = await payload
-    .findByID({
-      collection: 'managers',
-      id: assignerId,
-      depth: 0,
-      overrideAccess: true,
-      select: { email: true, name: true, type: true },
-      joins: false,
-    })
-    .catch(() => null)
-  return assigner && assigner.type !== MANAGER_INACTIVE ? assigner : null
-}
-
-/**
- * Everything the bounced manager looks after now. The address is bad for all of
- * it, not only for what the bounced email named (owner decision, 2026-12-07).
- */
+/** Everything the bounced manager looks after now. */
 async function readHeld(payload: Payload, managerId: number): Promise<HeldDocument[]> {
   const read = await Promise.all(
     (Object.keys(HELD) as HeldCollection[]).map(async (collection) => {

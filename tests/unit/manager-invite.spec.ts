@@ -22,7 +22,6 @@ import { decodeJwt } from 'jose'
 import { describe, expect, it } from 'vitest'
 
 import { managersLogin, MANAGER_SIGNIN_PATH } from '@/collections/Managers/login'
-import { readResponsibilityTags } from '@/plugins/email'
 import { readLinkToken, summarizeGrants } from '@/plugins/login'
 import { composeResponsibilityEmails } from '@/plugins/login/invite'
 import { readFollowToken } from '@/plugins/login/token'
@@ -490,22 +489,6 @@ describe('composeResponsibilityEmails', () => {
     expect(byAnna?.from).toMatch(/^Anna Schmidt via Sahaj Atlas </)
     expect(byAnna?.replyTo).toBe(anna.email)
     expect(bySelf?.replyTo).toBeUndefined()
-  })
-
-  it('tags each email with its reader and its assigner, for a bounce', async () => {
-    const [mail] = await compose(
-      {},
-      { regions: [BERLIN], events: [TUESDAY] },
-      {},
-      { assigner: { id: 3, name: 'Anna' } },
-    )
-    const tags = Object.fromEntries(mail!.tags.map((tag) => [tag.name, tag.value]))
-
-    expect(readResponsibilityTags(tags)).toEqual({
-      assigner: 3,
-      manager: 7,
-      project: 'sahaj-atlas',
-    })
   })
 
   it('composes nothing when there is nothing to name', async () => {

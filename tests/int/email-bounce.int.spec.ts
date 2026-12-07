@@ -1,8 +1,8 @@
 /**
- * A permanent bounce of a responsibility email (`recordEmailBounce`): the
+ * A permanent bounce of an email to a manager (`recordEmailBounce`): the
  * address is flagged, and someone who can correct it is told — the nearest
- * region manager for Atlas work, the assigner for a page, support when nobody
- * nearer can be (owner decision, 2026-12-04).
+ * region manager for Atlas work, support for a page or when nobody nearer can
+ * be (owner decisions, 2026-12-04 and 2026-12-07).
  *
  * The webhook's own signature and event filtering are unit-tested
  * (`resend-webhook.spec.ts`); this is the half that needs the database.
@@ -14,7 +14,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { CONTACT_EMAIL } from '@/lib/contact'
 import type { Manager } from '@/payload-types'
-import { responsibilityTags } from '@/plugins/email'
 import { recordEmailBounce } from '@/plugins/email/emailBounce'
 import type { Bounce } from '@/plugins/email/resendWebhook'
 
@@ -25,7 +24,6 @@ describe('recordEmailBounce', () => {
   let payload: Payload
   let emailAdapter: EmailTestAdapter
   let cleanup: () => Promise<void>
-  let assigner: Manager
   let regionManager: Manager
 
   /** The bounce Resend reports for a responsibility email to `manager`. */
@@ -39,14 +37,6 @@ describe('recordEmailBounce', () => {
       from: 'contact@sydevelopers.com',
       message_id: `msg_${manager.id}`,
       subject: 'Your Sahaja Yoga classes',
-      // Resend hands tags back keyed by name.
-      tags: Object.fromEntries(
-        responsibilityTags({
-          assigner: assigner.id,
-          manager: manager.id,
-          project: 'sahaj-atlas',
-        }).map((tag) => [tag.name, tag.value]),
-      ),
       to: [manager.email],
     },
   })
@@ -62,7 +52,6 @@ describe('recordEmailBounce', () => {
     payload = env.payload
     emailAdapter = env.emailAdapter
     cleanup = env.cleanup
-    assigner = await testData.createManager(payload, { name: 'Anna Assigner', type: 'manager' })
     regionManager = await testData.createManager(payload, {
       name: 'Rohan Region',
       type: 'manager',
@@ -92,11 +81,11 @@ describe('recordEmailBounce', () => {
     expect(notice?.subject).toContain('Bea Bounced')
     expect(notice?.html).toContain(event.title)
     expect(notice?.html).toContain(region.name)
-    // Nobody else hears of it: the assigner is told only about We Meditate work.
-    expect(mailTo(assigner.email)).toHaveLength(0)
+    // Nobody else hears of it: support is told only what no region manager can take.
+    expect(mailTo(CONTACT_EMAIL)).toHaveLength(0)
   })
 
-  it('tells whoever assigned a page, and support about a class nobody above can take', async () => {
+  it('tells support about a page, and a class nobody above can take, in one notice', async () => {
     const bounced = await testData.createManager(payload, { name: 'Ben Bounced' })
     const page = await testData.createPage(payload, { managers: [bounced.id] })
     const orphanRegion = await testData.createRegion(payload)
@@ -105,59 +94,41 @@ describe('recordEmailBounce', () => {
       region: orphanRegion.id,
     })
 
-    await recordEmailBounce({
-      bounce: bounceOf(bounced),
-      payload,
-    })
+    await recordEmailBounce({ bounce: bounceOf(bounced), payload })
 
-    const [toAssigner] = mailTo(assigner.email)
-    expect(toAssigner?.html).toContain(page.title)
-    expect(toAssigner?.html).not.toContain(event.title)
-    const [toSupport] = mailTo(CONTACT_EMAIL)
-    expect(toSupport?.html).toContain(event.title)
+    const notices = mailTo(CONTACT_EMAIL)
+    expect(notices).toHaveLength(1)
+    expect(notices[0]?.html).toContain(page.title)
+    expect(notices[0]?.html).toContain(event.title)
     // Support can correct the address itself, so it gets the account too.
-    expect(toSupport?.html).toContain(`/admin/collections/managers/${bounced.id}`)
+    expect(notices[0]?.html).toContain(`/admin/collections/managers/${bounced.id}`)
   })
 
-  it('announces a bounce once, however often Resend delivers it', async () => {
+  it('announces an address once, however often Resend delivers or it bounces', async () => {
     const bounced = await testData.createManager(payload, { name: 'Bo Bounced' })
     await testData.createPage(payload, { managers: [bounced.id] })
-    const bounce = bounceOf(bounced)
-
-    await recordEmailBounce({ bounce, payload })
-    await recordEmailBounce({ bounce, payload })
-
-    expect(mailTo(assigner.email)).toHaveLength(1)
-  })
-
-  it('announces a second email bouncing from an address flagged minutes before', async () => {
-    const bounced = await testData.createManager(payload, { name: 'Bri Bounced' })
-    await testData.createPage(payload, { managers: [bounced.id] })
     const first = new Date()
+    const bounce = bounceOf(bounced, first)
 
-    await recordEmailBounce({ bounce: bounceOf(bounced, first), payload })
+    await recordEmailBounce({ bounce, payload })
+    await recordEmailBounce({ bounce, payload })
     await recordEmailBounce({
       bounce: bounceOf(bounced, new Date(first.getTime() + 60_000)),
       payload,
     })
 
-    expect(mailTo(assigner.email)).toHaveLength(2)
+    expect(mailTo(CONTACT_EMAIL)).toHaveLength(1)
   })
 
-  it('flags an address another email bounced from, and tells nobody', async () => {
+  it('matches the address whatever case Resend reports it in', async () => {
     const bounced = await testData.createManager(payload, { name: 'Bill Bounced' })
-
     const bounce = bounceOf(bounced)
+
     await recordEmailBounce({
-      bounce: {
-        ...bounce,
-        // Resend may report the address in another case than we stored it.
-        data: { ...bounce.data, tags: undefined, to: [bounced.email.toUpperCase()] },
-      },
+      bounce: { ...bounce, data: { ...bounce.data, to: [bounced.email.toUpperCase()] } },
       payload,
     })
 
     expect(await bouncedAt(bounced.id)).toBeTruthy()
-    expect(emailAdapter.getCapturedEmails()).toHaveLength(0)
   })
 })

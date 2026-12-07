@@ -3,7 +3,7 @@
  * the bounce handler. Pure — the handler takes the bounce callback, so no
  * Payload boots here; `recordEmailBounce` is the callback the route passes.
  *
- * ⚠ **The clock is faked, not injected.** `standardwebhooks` reads `Date.now()`
+ * ⚠ **The clock is faked, not injected.** `resend.webhooks.verify` reads `Date.now()`
  * inside `verify`, so the freshness window can only be moved from outside.
  */
 import { createHmac } from 'node:crypto'
@@ -19,6 +19,8 @@ const { handleResendWebhook } = await import('@/plugins/email/resendWebhook')
 const KEY = Buffer.from('resend-webhook-spec-key-32-bytes')
 const SECRET = `whsec_${KEY.toString('base64')}`
 const NOW = 1_780_000_000
+// Verifying calls no API; the SDK's client only refuses to exist without a key.
+const API_KEY = 're_spec'
 
 /** Sign a body as Resend does: base64 HMAC-SHA256 over `id.timestamp.body`. */
 const sign = (body: string, { id = 'msg_1', at = NOW, key = KEY } = {}) => ({
@@ -53,6 +55,7 @@ const handle = (rawBody: string, { headers = sign(rawBody) } = {}) => {
   return {
     onBounce,
     result: handleResendWebhook({
+      apiKey: API_KEY,
       headers: svix(headers),
       logger,
       onBounce,
@@ -145,6 +148,7 @@ describe('handleResendWebhook', () => {
     const onBounce = vi.fn(async () => {})
 
     const result = await handleResendWebhook({
+      apiKey: API_KEY,
       headers: svix(sign(body)),
       logger,
       onBounce,
@@ -164,6 +168,7 @@ describe('handleResendWebhook', () => {
     })
 
     const result = await handleResendWebhook({
+      apiKey: API_KEY,
       headers: svix(sign(body)),
       logger,
       onBounce,
@@ -178,6 +183,20 @@ describe('handleResendWebhook', () => {
   })
 
   it('refuses a signed body that is not JSON', async () => {
-    await expect(handle('not json').result).resolves.toMatchObject({ status: 400 })
+    await expect(handle('not json').result).resolves.toMatchObject({ status: 401 })
+  })
+
+  it('answers 503 when no Resend API key is configured', async () => {
+    const body = bounced()
+    const result = await handleResendWebhook({
+      apiKey: undefined,
+      headers: svix(sign(body)),
+      logger,
+      onBounce: vi.fn(async () => {}),
+      rawBody: body,
+      secret: SECRET,
+    })
+
+    expect(result.status).toBe(503)
   })
 })

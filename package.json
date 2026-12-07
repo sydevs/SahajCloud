@@ -38,6 +38,7 @@
     "@mapbox/search-js-react": "^1.6.0",
     "@payloadcms/db-postgres": "3.94.2",
     "@payloadcms/email-nodemailer": "3.94.2",
+    "@payloadcms/email-resend": "3.94.2",
     "@payloadcms/next": "3.94.2",
     "@payloadcms/plugin-cloud-storage": "3.94.2",
     "@payloadcms/plugin-form-builder": "3.94.2",
@@ -78,7 +79,6 @@
     "rrule-temporal": "2.3.1",
     "sharp": "^0.35.6",
     "slugify": "^1.6.9",
-    "standardwebhooks": "1.1.1",
     "swr": "^2.5.1",
     "tmp": "^0.2.7",
     "zod": "^4.6.7"

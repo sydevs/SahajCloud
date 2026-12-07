@@ -14,7 +14,7 @@ import { notificationFrequency } from '@/lib/notifications/preferences'
 import { adminDocPath, adminUrl } from '@/lib/utilities/adminUrl'
 import { stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { NotificationPreferences } from '@/payload-types'
-import { type EmailTag, renderEmail, responsibilityTags } from '@/plugins/email'
+import { renderEmail } from '@/plugins/email'
 
 import {
   type GrantSummary,
@@ -60,8 +60,6 @@ export interface ResponsibilityMail {
   html: string
   replyTo?: string
   subject: string
-  /** Read back by the bounce webhook, to tell someone the address is wrong. */
-  tags: EmailTag[]
   text: string
 }
 
@@ -135,7 +133,6 @@ export async function composeResponsibilityEmails({
       from: emailFrom(project, assignerName),
       ...(replyTo ? { replyTo } : {}),
       subject: stripNewlines(subject),
-      tags: responsibilityTags({ assigner: assigner?.id, manager: doc.id, project }),
       ...(await renderEmail(createElement(ResponsibilityEmail, props))),
     })
   }
