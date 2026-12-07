@@ -1,6 +1,7 @@
 import type { PayloadRequest } from 'payload'
 
 import { formatShortDate, humanDurationSince } from '@/lib/notifications/eventDetails'
+import { type EmailBounceState, hasBouncedEmail } from '@/lib/notifications/emailBounced'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { mayReadManagerContacts } from '@/plugins/access'
 import { relationId } from '@/plugins/access/documentManagers'
@@ -82,13 +83,9 @@ function lastSignIn(iso: null | string | undefined, now: Date): ManagerContactRo
   }
 }
 
-function bounced(
-  bouncedAt: null | string | undefined,
-  lastLoginAt: null | string | undefined,
-): ManagerContactRow['bounced'] {
-  if (!bouncedAt) return null
-  if (lastLoginAt && new Date(lastLoginAt) >= new Date(bouncedAt)) return null
-  return `Email bounced ${formatShortDate(bouncedAt)}`
+function bounced(state: EmailBounceState): ManagerContactRow['bounced'] {
+  if (!hasBouncedEmail(state)) return null
+  return `Email bounced ${formatShortDate(state.emailBouncedAt)}`
 }
 
 /**
@@ -135,7 +132,7 @@ export async function loadManagerContacts(
         id: manager.id,
         name: manager.name,
         email: manager.email,
-        bounced: bounced(manager.emailBouncedAt, manager.lastLoginAt),
+        bounced: bounced(manager),
         lastSignIn: lastSignIn(manager.lastLoginAt, now),
       },
     ]

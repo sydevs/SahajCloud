@@ -11,6 +11,7 @@ import {
   bounceNoticeSubject,
 } from '@/emails/BounceNoticeEmail'
 import { CONTACT_EMAIL } from '@/lib/contact'
+import { hasBouncedEmail } from '@/lib/notifications/emailBounced'
 import { findManagerForRegion, managerDisplayName } from '@/lib/notifications/recipients'
 import { adminDocPath, adminDocUrl } from '@/lib/utilities/adminUrl'
 import { stripNewlines } from '@/lib/utilities/emailSafeText'
@@ -33,12 +34,13 @@ import { renderEmail } from './render'
  * 2026-12-07: no Resend tags, so no assigner to tell).
  *
  * ⚠ **Announced once per flagging, and Resend may deliver one bounce twice.** So
- * the flag is claimed by one conditional UPDATE on an unflagged address, and
+ * the flag is claimed by one conditional UPDATE on the stamp this run read, and
  * only the delivery whose write lands announces it. The claim is given back
  * only when no notice at all was sent, so Resend's retry of a partial failure
  * does not announce again to whoever the first attempt reached. Changing the
  * address clears the flag (`clearEmailBounce`), so a new address bouncing is
- * news.
+ * news — and so does a sign-in since the stamp, which `hasBouncedEmail` is the
+ * one reading of.
  */
 export async function recordEmailBounce({
   bounce,
@@ -56,15 +58,22 @@ export async function recordEmailBounce({
       depth: 0,
       limit: 1,
       overrideAccess: true,
-      select: { email: true, name: true },
+      select: { email: true, emailBouncedAt: true, lastLoginAt: true, name: true },
       joins: false,
     })
     const manager = docs[0]
     if (!manager) continue
+    if (hasBouncedEmail(manager)) continue
 
+    const held = manager.emailBouncedAt ?? null
     const claimed = await payload.db.updateOne({
       collection: 'managers',
-      where: { and: [{ id: { equals: manager.id } }, { emailBouncedAt: { exists: false } }] },
+      where: {
+        and: [
+          { id: { equals: manager.id } },
+          held ? { emailBouncedAt: { equals: held } } : { emailBouncedAt: { exists: false } },
+        ],
+      },
       data: { emailBouncedAt: at },
       options: { atomic: true },
     })
@@ -76,7 +85,7 @@ export async function recordEmailBounce({
       await payload.db.updateOne({
         collection: 'managers',
         id: manager.id,
-        data: { emailBouncedAt: null },
+        data: { emailBouncedAt: held },
         returning: false,
       })
       throw error
@@ -131,7 +140,7 @@ async function sendBounceNotices({ manager, payload }: { manager: Recipient; pay
         })
         // A region manager whose own address has bounced cannot read the notice,
         // so the documents under them go to support instead.
-        return [region, found?.manager.emailBouncedAt ? null : found] as const
+        return [region, found && !hasBouncedEmail(found.manager) ? found : null] as const
       }),
     ),
   )
