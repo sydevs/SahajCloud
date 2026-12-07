@@ -49,11 +49,8 @@ export async function GET() {
       commit: process.env.RAILWAY_GIT_COMMIT_SHA || 'unknown',
       // CI waits for `loaded` on the head commit, and fails on `failed`.
       fixture,
-      // ⚠ **Absent unless the load refused a row**, so a preview that loaded
-      // answers byte-for-byte as it did before this key existed. Railway's
-      // deploy log was the only record of which row, and a cloud session
-      // cannot read it (#1368). The route is unauthenticated and never
-      // production, so a message is invented content — the stack stays out.
+      // ⚠ **Absent unless the load refused a row** (#1368), so a preview that
+      // loaded answers byte-for-byte as it did before this key existed.
       ...(refused.length > 0 ? { fixtureRefused: refused } : {}),
     }
 
