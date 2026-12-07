@@ -34,5 +34,11 @@ export { emailIconUrl } from './icons'
 export type { EmailIcon } from './icons'
 export { readResponsibilityTags, responsibilityTags } from './tags'
 export type { EmailTag, ResponsibilityTags, TaggedCollection } from './tags'
-export { CARD_BACKGROUND, DEFAULT_EMAIL_PROJECT, getClientEmailBrand, getEmailBrand } from './brand'
+export {
+  CARD_BACKGROUND,
+  DEFAULT_EMAIL_PROJECT,
+  getClientEmailBrand,
+  getEmailBrand,
+  PROJECT_PURPOSE,
+} from './brand'
 export type { EmailBrand } from './brand'

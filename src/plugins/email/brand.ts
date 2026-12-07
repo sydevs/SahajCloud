@@ -53,6 +53,16 @@ export function getEmailBrand(project: ProjectSlug = DEFAULT_EMAIL_PROJECT): Ema
   }
 }
 
+/**
+ * What a manager of each project does in SahajCloud, in the second person, so
+ * one table serves every email that has to say why the reader is in it.
+ */
+export const PROJECT_PURPOSE: Record<ProjectSlug, string> = {
+  'sahaj-atlas': 'update your Sahaja Yoga classes',
+  'wemeditate-web': 'update the We Meditate website',
+  'wemeditate-app': 'update the We Meditate app',
+}
+
 /** The card every email's content sits on; a white frame inside it is lighter still. */
 export const CARD_BACKGROUND = '#eff1f4'
 

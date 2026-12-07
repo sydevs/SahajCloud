@@ -5,7 +5,7 @@ import { Link, Text } from 'react-email'
 
 import { mailtoHref } from '@/lib/utilities/mailto'
 import type { ProjectSlug } from '@/payload-types'
-import { getEmailBrand } from '@/plugins/email'
+import { getEmailBrand, PROJECT_PURPOSE } from '@/plugins/email'
 
 import {
   ActionList,
@@ -124,7 +124,7 @@ export function ResponsibilityEmail(props: ResponsibilityEmailProps) {
       previewText={lead?.preview}
       footer={
         <>
-          {`You’re getting this because ${props.assigner ? `${props.assigner} added you` : 'you were added'} in SahajCloud, where ${SYSTEM_PURPOSE[project]}. `}
+          {`You’re getting this because ${props.assigner ? `${props.assigner} added you` : 'you were added'} in SahajCloud, where you ${PROJECT_PURPOSE[project]}. `}
           <Link href={settingsUrl} style={styles.footerLink}>
             Choose which emails you get
           </Link>
@@ -143,13 +143,6 @@ export function ResponsibilityEmail(props: ResponsibilityEmailProps) {
       ))}
     </EmailLayout>
   )
-}
-
-/** What SahajCloud is, in the footer's one clause, per project. */
-const SYSTEM_PURPOSE: Record<ProjectSlug, string> = {
-  'sahaj-atlas': 'the Sahaja Yoga class map is kept up to date',
-  'wemeditate-web': 'the We Meditate website is kept up to date',
-  'wemeditate-app': 'the We Meditate app is kept up to date',
 }
 
 interface Section {

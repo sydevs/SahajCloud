@@ -1,7 +1,7 @@
 import { Link, Text } from 'react-email'
 
 import type { ProjectSlug } from '@/payload-types'
-import { getEmailBrand } from '@/plugins/email'
+import { getEmailBrand, PROJECT_PURPOSE } from '@/plugins/email'
 
 import { BrandButton, EmailLayout, styles } from './EmailLayout'
 
@@ -14,13 +14,6 @@ interface SignInLinkEmailProps {
   validFor: string
   /** Project to brand the email for. Defaults to `wemeditate-web`. */
   project?: ProjectSlug
-}
-
-/** What a manager of each project does in SahajCloud, in the opening line's words. */
-const PURPOSE: Record<ProjectSlug, string> = {
-  'sahaj-atlas': 'update your Sahaja Yoga classes',
-  'wemeditate-web': 'update the We Meditate website',
-  'wemeditate-app': 'update the We Meditate app',
 }
 
 /** The emailed sign-in link that trades an address for an admin session. */
@@ -48,8 +41,8 @@ export function SignInLinkEmail({
         Hello <strong>{name}</strong>,
       </Text>
       <Text style={styles.paragraph}>
-        Here&apos;s your link to sign in to SahajCloud, where you {PURPOSE[project]}. It works for{' '}
-        {validFor}.
+        Here&apos;s your link to sign in to SahajCloud, where you {PROJECT_PURPOSE[project]}. It
+        works for {validFor}.
       </Text>
       <BrandButton href={signInUrl} brand={brand}>
         Sign in
