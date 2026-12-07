@@ -29,12 +29,18 @@ export type EmailIcon = (typeof EMAIL_ICONS)[number]
 /** The route the icons are served from. */
 export const EMAIL_ICON_PATH = '/emails/icons'
 
-/** A callout's colours, beside each project's link colour; each passes 4.5:1 on its callout. */
+/**
+ * A callout's colours, beside each project's link colour; each passes 4.5:1 on
+ * its callout.
+ *
+ * ⚠ Every key here is drawn and served as `<icon>-<key>.png`, for every icon.
+ * A colour no callout asks for belongs at its reader as a hex, not in this
+ * table.
+ */
 export const EMAIL_ICON_TONES = {
   info: '#2b6db5',
   warning: '#b45309',
   danger: '#b91c1c',
-  success: '#15803d',
 } as const
 
 /** A project, drawn in its link colour, or one of {@link EMAIL_ICON_TONES}. */

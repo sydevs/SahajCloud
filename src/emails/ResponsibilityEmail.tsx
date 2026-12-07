@@ -576,5 +576,6 @@ const warning: CSSProperties = {
   color: EMAIL_ICON_TONES.warning,
   margin: '0 0 12px',
 }
-const found: CSSProperties = { color: EMAIL_ICON_TONES.success }
+/** The green a ticked install check takes; no icon is drawn in it. */
+const found: CSSProperties = { color: '#15803d' }
 const notFound: CSSProperties = { color: EMAIL_ICON_TONES.warning }
