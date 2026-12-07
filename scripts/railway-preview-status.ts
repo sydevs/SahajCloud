@@ -353,7 +353,7 @@ export function fixtureError(
   const rows = refused
     .map(({ slug, id, message }) => `${slug} ${id} — ${stripNewlines(message).slice(0, 200)}`)
     .join('; ')
-  return `${FIXTURE_ERRORS[outcome]} Payload refused: ${rows}`
+  return stripNewlines(`${FIXTURE_ERRORS[outcome]} Payload refused: ${rows}`)
 }
 
 const refusalsIn = (body: unknown): FixtureRefusal[] =>

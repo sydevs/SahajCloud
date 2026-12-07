@@ -415,6 +415,7 @@ describe('pollFixture', () => {
       { slug: 'regions', id: 1_002_001, message: 'The following field is invalid: isoCode' },
       { slug: 'images', id: 1_004_002, message: 'Refused\n  on two lines' },
       { slug: 'meditations', id: 1_015_001, message: longMessage },
+      { slug: 'a\nslug', id: 1_026_001, message: 'refused' },
     ]
     const { outcome, refused } = await run([
       { commit: HEAD_SHA, fixture: 'failed', fixtureRefused: rows },
@@ -427,6 +428,8 @@ describe('pollFixture', () => {
     expect(annotation).toContain('images 1004002 — Refused on two lines')
     expect(annotation).toContain(`meditations 1015001 — ${longMessage.slice(0, 200)}`)
     expect(annotation).not.toContain(longMessage.slice(0, 201))
+    // Every part of the line, a slug included — the cut messages are not the
+    // only thing that can carry a newline into the annotation.
     expect(annotation).not.toContain('\n')
   })
 
