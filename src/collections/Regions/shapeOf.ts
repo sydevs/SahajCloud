@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { z } from 'zod'
 
-import type { RegionShape } from '@/payload-types'
+import type { Region, RegionShape } from '@/payload-types'
 
 const position = z
   .array(z.number())
@@ -44,16 +44,14 @@ export interface CountryShapes {
 /** Read once per country per process: a file is up to a few hundred KB, and never changes. */
 const loaded = new Map<string, Promise<CountryShapes | null>>()
 
-export interface ShapeInputs {
-  isoCode?: string | null
-  level?: string | null
-}
-
 /**
  * A country's or state's outline, by its `isoCode`. Anything else, and a place with no code (the
  * UK's groupings of counties), has none.
  */
-export async function shapeOf({ level, isoCode }: ShapeInputs): Promise<RegionShape> {
+export async function shapeOf({
+  level,
+  isoCode,
+}: Partial<Pick<Region, 'level' | 'isoCode'>>): Promise<RegionShape> {
   if (!isoCode || (level !== 'country' && level !== 'region')) return null
   const code = isoCode.slice(0, 2).toLowerCase()
   // The code reaches a file path, so only two letters may.
