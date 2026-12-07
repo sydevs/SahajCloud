@@ -1907,6 +1907,38 @@
           },
           "additionalProperties": false
         },
+        "duplicate": {
+          "type": "object",
+          "description": "The notice on Check when a class like this one may already be on the map.",
+          "properties": {
+            "title": {
+              "type": "string",
+              "default": "Is this class already listed?",
+              "description": "Heading of the notice."
+            },
+            "body": {
+              "type": "string",
+              "default": "A class at about the same place already meets at the same time. Please open it and check it is not the same one.",
+              "description": "Line under the heading, above the classes found."
+            },
+            "distinct": {
+              "type": "string",
+              "default": "It’s a different class",
+              "description": "Button the sender presses to say their class is not one of those shown."
+            },
+            "note": {
+              "type": "string",
+              "default": "The sender checked %{classes} and says this is a different class.",
+              "description": "Line in the note our team receives after that button. %{classes} = the classes shown, as a list."
+            },
+            "note_class": {
+              "type": "string",
+              "default": "“%{title}” (#%{id})",
+              "description": "One class inside that line. %{title} = its name, %{id} = its number."
+            }
+          },
+          "additionalProperties": false
+        },
         "done": {
           "type": "object",
           "description": "The receipt once a new class is sent.",
