@@ -12,9 +12,6 @@ export interface BouncedItem {
   url: string
 }
 
-/** Why this reader is the one told. */
-export type BounceNoticeReason = { kind: 'region'; regionName: string } | { kind: 'support' }
-
 export interface BounceNoticeEmailProps {
   /** Recipient display name. */
   name: string
@@ -27,16 +24,10 @@ export interface BounceNoticeEmailProps {
   }
   /** What they look after; empty when they hold access alone. */
   items: BouncedItem[]
-  reason: BounceNoticeReason
+  /** The region that makes this reader the nearest one, or `null` for support. */
+  region: null | string
   /** Where a reply reaches someone who can correct the address. */
   supportEmail: string
-}
-
-const ITEM_NOTES: Record<BouncedItem['kind'], string> = {
-  class: 'class',
-  page: 'page on We Meditate',
-  region: 'region',
-  website: 'website',
 }
 
 /** "An email to Maria Rossi bounced". */
@@ -53,7 +44,7 @@ export function BounceNoticeEmail({
   items,
   name,
   project,
-  reason,
+  region,
   supportEmail,
 }: BounceNoticeEmailProps) {
   const brand = getEmailBrand(project)
@@ -62,7 +53,7 @@ export function BounceNoticeEmail({
     href: item.url,
     icon: item.kind === 'class' ? 'square-pen' : 'log-in',
     label: `Open ${item.title}`,
-    note: `(${ITEM_NOTES[item.kind]})`,
+    note: `(${item.kind === 'page' ? 'page on We Meditate' : item.kind})`,
   }))
   if (bounced.url) {
     actions.push({ href: bounced.url, icon: 'users', label: `Open ${bounced.name}’s account` })
@@ -73,7 +64,11 @@ export function BounceNoticeEmail({
       brand={brand}
       heading={bounceNoticeSubject({ bounced })}
       previewText={`We couldn’t reach ${bounced.name} at ${bounced.email}.`}
-      footer={footerFor(reason)}
+      footer={
+        region
+          ? `You’re getting this because you’re the region manager for ${region}, the nearest one to this work.`
+          : 'Sent to support, because nobody nearer could be told.'
+      }
     >
       <Text style={styles.paragraph}>Hi {name},</Text>
       <Text style={styles.paragraph}>
@@ -99,13 +94,4 @@ export function BounceNoticeEmail({
       </Text>
     </EmailLayout>
   )
-}
-
-function footerFor(reason: BounceNoticeReason): string {
-  switch (reason.kind) {
-    case 'region':
-      return `You’re getting this because you’re the region manager for ${reason.regionName}, the nearest one to this work.`
-    case 'support':
-      return 'Sent to support, because nobody nearer could be told.'
-  }
 }

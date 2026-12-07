@@ -89,7 +89,7 @@ type Recipient = Pick<Manager, 'email' | 'id' | 'name'>
 /** A notice's reader (`null` for the support inbox), why them, and what to tell them. */
 interface Notice {
   recipient: null | Recipient
-  reason: BounceNoticeEmailProps['reason']
+  region: BounceNoticeEmailProps['region']
   items: HeldDocument[]
 }
 
@@ -137,24 +137,22 @@ async function sendBounceNotices({ manager, payload }: { manager: Recipient; pay
   )
 
   const notices = new Map<number | 'support', Notice>()
-  const tell = (recipient: Notice['recipient'], reason: Notice['reason']) => {
+  const tell = (recipient: Notice['recipient'], region: Notice['region']) => {
     const key = recipient?.id ?? 'support'
-    if (!notices.has(key)) notices.set(key, { recipient, reason, items: [] })
+    if (!notices.has(key)) notices.set(key, { recipient, region, items: [] })
     return notices.get(key)!
   }
   for (const document of documents) {
     const found = document.region === null ? null : nearest.get(document.region)
-    const notice = found
-      ? tell(found.manager, { kind: 'region', regionName: found.regionName })
-      : tell(null, { kind: 'support' })
+    const notice = found ? tell(found.manager, found.regionName) : tell(null, null)
     notice.items.push(document)
   }
   // Someone holding nothing still holds access, which only support can see to.
-  if (notices.size === 0) tell(null, { kind: 'support' })
+  if (notices.size === 0) tell(null, null)
 
   let sent = 0
   let failure: unknown = null
-  for (const { items, reason, recipient } of notices.values()) {
+  for (const { items, recipient, region } of notices.values()) {
     // A notice naming only pages speaks for We Meditate; anything else is Atlas work.
     const project: ProjectSlug =
       items.length > 0 && items.every(({ collection }) => collection === 'pages')
@@ -183,7 +181,7 @@ async function sendBounceNotices({ manager, payload }: { manager: Recipient; pay
             : adminDocUrl(collection, id),
         })),
       ),
-      reason,
+      region,
       supportEmail: CONTACT_EMAIL,
     }
     try {

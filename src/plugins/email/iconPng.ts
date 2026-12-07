@@ -58,8 +58,6 @@ const SHAPES: Record<EmailIcon, IconNode> = {
 /** Twice the 20px the action list shows, for retina screens. */
 const SIZE = 40
 
-const drawn = new Map<string, Promise<Buffer>>()
-
 /** Every colour an icon is drawn in. */
 export const emailIconColours = (): EmailIconColour[] => [
   ...getProjectSlugs(),
@@ -67,20 +65,14 @@ export const emailIconColours = (): EmailIconColour[] => [
 ]
 
 /**
- * The PNG an email's `<icon>-<colour>.png` addresses, drawn once per process,
- * or `null` for a file name no email uses.
+ * The PNG an email's `<icon>-<colour>.png` addresses, or `null` for a file name
+ * no email uses. The route serves it with a week's `max-age`, so a draw is one
+ * 24px path per uncached fetch.
  */
 export function emailIconPng(file: string): null | Promise<Buffer> {
-  const known = drawn.get(file)
-  if (known) return known
   for (const icon of EMAIL_ICONS) {
     for (const colour of emailIconColours()) {
-      if (emailIconFile(icon, colour) !== file) continue
-      const png = draw(icon, colour)
-      drawn.set(file, png)
-      // A failed draw is retried by the next request, not cached.
-      png.catch(() => drawn.delete(file))
-      return png
+      if (emailIconFile(icon, colour) === file) return draw(icon, colour)
     }
   }
   return null
