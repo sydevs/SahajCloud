@@ -9,7 +9,7 @@
  *
  * Shared by the `Clients` field definitions, the observed-mount metadata
  * (`./embedMetadata`), the verification state (`./verification`), and the
- * OpenAPI shim (which sources the `routing` enum from here so it can't drift
+ * OpenAPI schemas (which source the `routing` enum from here so it can't drift
  * from the handler).
  */
 
