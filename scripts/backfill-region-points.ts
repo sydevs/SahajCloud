@@ -15,9 +15,12 @@
  * resave. A failed lookup, or a write the collection refuses, is listed and
  * skipped, never fatal; re-run to retry.
  *
+ * `--skip <id,id>` leaves regions out: a grouping whose Mapbox id is a bigger place (a
+ * "North of England" pointing at England) would otherwise take that place's code.
+ *
  * Usage:
  *   pnpm tsx scripts/backfill-region-points.ts            # dry run
- *   pnpm tsx scripts/backfill-region-points.ts --apply
+ *   pnpm tsx scripts/backfill-region-points.ts --apply --skip 12,34
  *
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
  */
@@ -32,6 +35,10 @@ async function main(): Promise<void> {
   // `--force` beside `--apply`, as `scripts/AGENTS.md` asks of any script that
   // changes state.
   const apply = process.argv.includes('--apply') || process.argv.includes('--force')
+  const skipAt = process.argv.indexOf('--skip')
+  const skip = new Set(
+    skipAt >= 0 ? (process.argv[skipAt + 1] ?? '').split(',').filter(Boolean).map(Number) : [],
+  )
   if (!process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) {
     console.error('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN is not set; nothing can be looked up.')
     exitAfterFlush(1)
@@ -62,6 +69,7 @@ async function main(): Promise<void> {
       typeof region.mapboxId === 'string' &&
       region.mapboxId !== '' &&
       !isManualMapboxId(region.mapboxId) &&
+      !skip.has(region.id) &&
       (needsPoint(region) || needsCode(region)),
   )
   console.log(
