@@ -16,12 +16,12 @@ export function circleBbox(
   const dLng = radius / (METRES_PER_DEGREE * Math.cos((latitude * Math.PI) / 180))
   // Near a pole the circle takes in every longitude.
   const whole = dLng >= 180
+  const round = (n: number) => Math.round(n * 1e6) / 1e6
   // shortcut: a circle over the antimeridian is cut at it, until a manual region sits there.
-  const box = [
-    whole ? -180 : Math.max(-180, longitude - dLng),
-    Math.max(-90, latitude - dLat),
-    whole ? 180 : Math.min(180, longitude + dLng),
-    Math.min(90, latitude + dLat),
+  return [
+    round(whole ? -180 : Math.max(-180, longitude - dLng)),
+    round(Math.max(-90, latitude - dLat)),
+    round(whole ? 180 : Math.min(180, longitude + dLng)),
+    round(Math.min(90, latitude + dLat)),
   ]
-  return box.map((n) => Math.round(n * 1e6) / 1e6) as [number, number, number, number]
 }
