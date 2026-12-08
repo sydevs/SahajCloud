@@ -88,8 +88,7 @@ describe('eventsGeoJson endpoint', () => {
       roles: ['sahaj-atlas-client'],
     }
 
-    // Only a country may be parentless (`requireParent`), so the city names
-    // one. Its slug is an ISO alpha-2 code, as every country's is (#556).
+    // Only a country may be parentless (`requireParent`), so the city names one.
     const geoCountry = await payload.create({
       collection: 'regions',
       overrideAccess: true,
@@ -405,8 +404,8 @@ describe('eventsGeoJson endpoint', () => {
       expect(feature?.properties.webUrl).toBe(`${base}/zz/geo-city/${offlineEventId}`)
     })
 
-    // Country slugs are ISO alpha-2 codes (#556) — a feature under a
-    // country-rooted region chain carries the code as its path's first segment.
+    // Most country slugs are their ISO alpha-2 code (#556), so a feature under a
+    // country-rooted chain usually carries two letters as its path's first segment.
     it('reflects the ISO country slug in a country-rooted feature path', async () => {
       const country = await payload.create({
         collection: 'regions',
