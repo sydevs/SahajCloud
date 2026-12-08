@@ -116,7 +116,7 @@ path reaches — a Cloudflare Stream clip (`stream.ts`), a vendor's verdict. Say
 `tests/unit/fixture-coverage.spec.ts` fails, naming each gap, when:
 
 1. a collection has fewer than 3 entries;
-2. a state of the event verification or submission machine has no entry;
+2. a state of any lifecycle a collection mounts has no entry;
 3. a `select` or `radio` option of any field has no entry using it — except an open vocabulary
    (timezones, locales, languages, countries, job task slugs; `coverage.ts` says which);
 4. a custom component in `src/app/(payload)/admin/importMap.js` is missing from `views.ts`, which
