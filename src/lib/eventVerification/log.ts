@@ -2,8 +2,7 @@ import type { VerificationStage } from './stages'
 
 import { toWords } from 'payload/shared'
 
-import type { LogCell } from '@/fields'
-import { asLog } from '@/fields'
+import { asLog, type LogCell } from '@/fields/logField'
 import type { ReminderAudience, ReminderLevel } from '@/lib/notifications'
 
 /**
