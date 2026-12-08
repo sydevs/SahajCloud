@@ -130,6 +130,10 @@ const fixtureAdmin = async (payload: Payload) => ({
   currentProject: null,
 })
 
+/** Whether a collection has a trash, and so a `deletedAt` column. */
+const hasTrash = (payload: Payload, slug: FixtureSlug): boolean =>
+  Boolean(payload.collections[slug as CollectionSlug]?.config.trash)
+
 /** Write one entry, and add its id to `ids` the moment its row exists. */
 async function writeEntry(
   payload: Payload,
@@ -137,10 +141,13 @@ async function writeEntry(
   entry: AnyEntry,
   ids: Set<number>,
   file: File | undefined,
+  exists: boolean,
 ): Promise<void> {
-  const exists = ids.has(entry.id)
   const collection = slug as CollectionSlug
-  const data = entry.data as Record<string, unknown>
+  const declared = entry.data as Record<string, unknown>
+  // An entry that declares no trash flag means a row that is not trashed, and
+  // `trash: true` only lets the update address one — it clears nothing.
+  const data = hasTrash(payload, slug) ? { deletedAt: null, ...declared } : declared
   const common = {
     collection,
     context: FIXTURE_CONTEXT,
@@ -148,7 +155,7 @@ async function writeEntry(
     overrideAccess: true,
     ...(WRITTEN_AS_ADMIN.has(slug) ? { user: await fixtureAdmin(payload) } : {}),
   } as const
-  const draft = data._status === 'draft'
+  const draft = declared._status === 'draft'
 
   if (entry.direct) {
     // Beneath every hook, as `entry.direct` explains.
@@ -190,13 +197,93 @@ async function existingIds(payload: Payload, slug: FixtureSlug): Promise<Set<num
 }
 
 /**
+ * The columns a background writer moves on its own, so a load heals them: each
+ * lifecycle's state, read off the machine that governs it, and the trash flag.
+ *
+ * Deliberately short. Everything else a row carries is what the hash skip
+ * exists to protect, so a reviewer's edit to a fixture row still survives a
+ * boot that changes nothing.
+ */
+const MACHINE_STATES: readonly string[] = [EVENT_MACHINE.field, SUBMISSION_MACHINE.field]
+
+/** Where the row is against its entry: there at all, and holding what it declares. */
+interface RowStanding {
+  present: boolean
+  asDeclared: boolean
+}
+
+/**
+ * Read one row and answer both halves of {@link RowStanding}.
+ *
+ * ⚠ **Per entry, because `existingIds` goes stale.** That snapshot answers
+ * what was there when the load began, and a load is tens of seconds of writes
+ * — so a row deleted in that window reads as present, is skipped as unchanged,
+ * and then fails every relationship naming it, with nothing in the report
+ * naming the row that went missing (#1370).
+ */
+async function rowStanding(
+  payload: Payload,
+  slug: FixtureSlug,
+  entry: AnyEntry,
+): Promise<RowStanding> {
+  const data = entry.data as Record<string, unknown>
+  const fields = MACHINE_STATES.filter((field) => field in data)
+  if (hasTrash(payload, slug)) fields.push('deletedAt')
+
+  const row = await payload.db.findOne<Record<string, unknown> & { id: number }>({
+    collection: slug,
+    where: { id: { equals: entry.id } },
+    select: Object.fromEntries([['id', true], ...fields.map((field) => [field, true])]),
+  })
+  if (!row) return { present: false, asDeclared: false }
+  // A date column arrives as a `Date` and an entry states none, so both sides
+  // compare as text: only that they differ matters.
+  const holds = (field: string) => String(row[field] ?? null) === String(data[field] ?? null)
+  return { present: true, asDeclared: fields.every(holds) }
+}
+
+/** Every fixture id an entry's data names, at any depth. */
+function referencedIds(value: unknown, out: Set<number> = new Set()): Set<number> {
+  if (typeof value === 'number') {
+    if (value >= FIXTURE_ID_FLOOR) out.add(value)
+  } else if (Array.isArray(value)) {
+    for (const item of value) referencedIds(item, out)
+  } else if (value && typeof value === 'object') {
+    for (const nested of Object.values(value)) referencedIds(nested, out)
+  }
+  return out
+}
+
+/**
+ * Whether this entry points at a row this load had to create.
+ *
+ * ⚠ **A relationship column is `ON DELETE SET NULL`** (`@/lib/cascadeDeletion`
+ * says why there is no config-level cascade), so a row deleted under the
+ * loader leaves every row that named it holding null — and those rows are
+ * unchanged as far as their own hash is concerned, so re-creating the target
+ * alone restores nothing (#1370). An id says which collection it is in
+ * (`./AGENTS.md`), so one set serves every collection.
+ */
+function namesCreatedRow(entry: AnyEntry, created: Set<number>): boolean {
+  if (created.size === 0) return false
+  for (const id of referencedIds(entry.data)) if (created.has(id)) return true
+  return false
+}
+
+/**
  * Bring the database's fixture rows level with `src/fixture/`.
  *
- * A row whose stored hash matches is left alone, so a boot with nothing changed
- * writes nothing, and a reviewer's edit to a fixture row survives the next
- * deploy. A missing row is created at its pinned id, a changed one is updated,
- * and a row at or above the floor that the fixture no longer names is deleted.
- * A row below the floor is never read or written.
+ * A row whose stored hash matches, and which still stands where its entry puts
+ * it, is left alone — so a boot with nothing changed writes nothing, and a
+ * reviewer's edit to a fixture row survives the next deploy. A missing row is
+ * created at its pinned id, a changed one is updated, and a row at or above
+ * the floor that the fixture no longer names is deleted. A row below the floor
+ * is never read or written.
+ *
+ * The hash alone was the test, and it left two rows unhealed until the first
+ * boot of a new day moved a dated entry's hash — too late for a required check
+ * (#1370). What the hash cannot see is what a writer other than this loader
+ * did: see {@link rowStanding} and {@link namesCreatedRow}.
  *
  * One Postgres advisory lock serialises loads, so two boots — a dev reload, two
  * replicas — never write at once; the second finds nothing to do.
@@ -229,6 +316,7 @@ export async function loadFixture(
       (bySlug.get(slug)?.entries ?? []).map((entry) => ({ slug, entry: entry as AnyEntry })),
     )
     let failed: ((typeof pending)[number] & { error: unknown })[] = []
+    const created = new Set<number>()
     while (pending.length) {
       failed = []
       for (const { slug, entry } of pending) {
@@ -236,14 +324,21 @@ export async function loadFixture(
         try {
           const loaded = entry.file ? await loadFile(entry.file) : undefined
           const hash = entryHash(entry, loaded?.data ?? null, now)
-          const exists = ids.has(entry.id)
-          if (exists && (await payload.kv.get<string>(kvKey(slug, entry.id))) === hash) {
+          const standing: RowStanding = ids.has(entry.id)
+            ? await rowStanding(payload, slug, entry)
+            : { present: false, asDeclared: false }
+          if (
+            standing.asDeclared &&
+            (await payload.kv.get<string>(kvKey(slug, entry.id))) === hash &&
+            !namesCreatedRow(entry, created)
+          ) {
             report.unchanged++
             continue
           }
-          await writeEntry(payload, slug, entry, ids, loaded?.file)
+          await writeEntry(payload, slug, entry, ids, loaded?.file, standing.present)
           await payload.kv.set(kvKey(slug, entry.id), hash)
-          report[exists ? 'updated' : 'created']++
+          report[standing.present ? 'updated' : 'created']++
+          if (!standing.present) created.add(entry.id)
         } catch (error) {
           failed.push({ slug, entry, error })
         }

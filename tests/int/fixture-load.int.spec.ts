@@ -3,9 +3,11 @@ import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { FIXTURES } from '@/fixture'
+import { EVENT_IDS } from '@/fixture/events'
 import { loadFixture } from '@/fixture/load'
 import { fixture, type CollectionFixture } from '@/fixture/types'
 
+import { setLifecycleState } from '../utils/lifecycleFixtures'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
@@ -14,6 +16,10 @@ import { createTestEnvironment } from '../utils/testHelpers'
  * dropped entry is pruned, and a row below the floor is never touched. Then the
  * committed fixture itself loads with no error and leaves nothing queued.
  */
+/** The unverified listing and one of the votes on it (`src/fixture/`). */
+const ID_UNVERIFIED = EVENT_IDS.unverified
+const ID_VOTE = 1_026_010
+
 describe('preview fixture loader', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
@@ -131,6 +137,94 @@ describe('preview fixture loader', () => {
       const report = await loadFixture(payload, FIXTURES)
       expect(report.errors.map(describe_)).toEqual([])
       expect(report).toMatchObject({ created: 0, updated: 0, deleted: 0 })
+    }, 300_000)
+  })
+  /**
+   * What the stored hash cannot see: a writer other than this loader. A boot
+   * has to undo it, because the next change to the entry — or, for a dated
+   * one, the first boot of a new day — is too late for a required check
+   * (#1370). Each case runs on the committed fixture and leaves it healed, so
+   * the next one starts level.
+   */
+  describe('healing what another writer did', () => {
+    const event = (id: number) =>
+      payload.findByID({
+        collection: 'events',
+        id,
+        depth: 0,
+        disableErrors: true,
+        overrideAccess: true,
+        trash: true,
+      })
+
+    const voteOn = (id: number) =>
+      payload.findByID({
+        collection: 'user-submissions',
+        id,
+        depth: 0,
+        disableErrors: true,
+        overrideAccess: true,
+      })
+
+    it('restores a stage a job moved, on the same clock', async () => {
+      // Below the hooks, as the job's own bookkeeping write is.
+      await setLifecycleState({
+        payload,
+        collection: 'events',
+        id: ID_UNVERIFIED,
+        data: { verificationStage: 'reminded' },
+      })
+
+      const report = await loadFixture(payload, FIXTURES)
+
+      expect(report.errors.map(describe_)).toEqual([])
+      expect((await event(ID_UNVERIFIED))?.verificationStage).toBe('unverified')
+    }, 300_000)
+
+    it('restores a row trashed under it', async () => {
+      await payload.update({
+        collection: 'events',
+        id: ID_UNVERIFIED,
+        data: { deletedAt: new Date().toISOString() },
+        overrideAccess: true,
+      })
+
+      const report = await loadFixture(payload, FIXTURES)
+
+      expect(report.errors.map(describe_)).toEqual([])
+      expect((await event(ID_UNVERIFIED))?.deletedAt).toBeFalsy()
+    }, 300_000)
+
+    it('restores a relationship whose target was deleted under it', async () => {
+      await payload.delete({
+        collection: 'events',
+        id: ID_UNVERIFIED,
+        overrideAccess: true,
+        trash: true,
+      })
+      // The column is `ON DELETE SET NULL`, so the votes survive pointing at
+      // nothing — and their own hashes still match.
+      expect(await voteOn(ID_VOTE)).toMatchObject({ event: null })
+
+      const report = await loadFixture(payload, FIXTURES)
+
+      expect(report.errors.map(describe_)).toEqual([])
+      expect(await event(ID_UNVERIFIED)).not.toBeNull()
+      expect(await voteOn(ID_VOTE)).toMatchObject({ event: ID_UNVERIFIED })
+    }, 300_000)
+
+    it('still leaves an edit of its own alone', async () => {
+      await payload.update({
+        collection: 'events',
+        id: ID_UNVERIFIED,
+        data: { registrationLimit: 21 },
+        overrideAccess: true,
+      })
+
+      const report = await loadFixture(payload, FIXTURES)
+
+      expect(report).toMatchObject({ created: 0, updated: 0, deleted: 0 })
+      expect((await event(ID_UNVERIFIED))?.registrationLimit).toBe(21)
     }, 300_000)
   })
 })

@@ -69,9 +69,25 @@ that entry changes. A Postgres advisory lock serialises loads.
 - ⚠ **`allowIDOnCreate` is adapter-wide**, so it is on everywhere but production
   (`src/payload.config.ts`, pinned by `tests/unit/fixture-ids-production.spec.ts`). On production
   a REST create naming an `id` would plant a row ahead of the serial.
-- ⚠ **The nightly `ExpireEvents` run moves fixture events** along the reminder ladder on a
-  preview, as it would any event; the next change to that entry, or the next day for a dated one,
-  writes it back.
+- ⚠ **A fixture event's stage is not the loader's alone.** Anything with the authority moves it —
+  `ExpireEvents` where the sweep runs, a manager verifying a listing from the admin, the community
+  feedback tally. The next boot writes it back, whatever moved it, because the load compares the
+  column (above). A Railway PR preview runs no scheduled job at all, so the sweep is not the
+  writer there (`src/jobs/AGENTS.md`).
+
+**The hash is not the whole test**, because it says only what the fixture declares and nothing
+about what another writer did to the row (#1370). Three things are also checked, per entry, on
+every boot:
+
+- **The row is read, not assumed.** The presence snapshot is taken before any write, and a load is
+  tens of seconds long, so a row deleted in that window would read as present, be skipped as
+  unchanged, and then fail every relationship naming it — with nothing in the report naming the
+  row that went missing. That is what cost #1369 a CI run.
+- **Each lifecycle's state column, and the trash flag, must still stand where the entry puts
+  them.** Nothing else is compared: everything else is what the hash skip exists to protect.
+- **A row that names an id this load had to create is rewritten.** A relationship column is
+  `ON DELETE SET NULL`, so deleting a row leaves every row that named it holding null, and those
+  rows are unchanged as far as their own hashes go.
 
 ## What a load must never do
 
