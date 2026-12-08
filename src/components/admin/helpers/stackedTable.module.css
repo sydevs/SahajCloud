@@ -4,6 +4,10 @@
   display: none;
 }
 
+.middle :global(td) {
+  vertical-align: middle;
+}
+
 /* One block per row, each line named. Payload's `Table` only scrolls sideways,
    so a column past the edge is a column nobody finds. */
 @media (max-width: 700px) {
