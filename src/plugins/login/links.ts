@@ -2,15 +2,18 @@ import type { LoginCollectionConfig } from './types'
 
 import { getServerUrl } from '@/lib/utilities/serverUrl'
 
-import { signInviteToken, signLinkToken, signSigninToken } from './token'
+import { FOLLOW_PATH } from './endpoints/follow'
+import { signFollowToken, signLinkToken, signSigninToken } from './token'
 
 /**
- * The URLs the three emailed links carry, one per token kind.
+ * The URLs the emailed links carry, one per token kind.
  *
- * ⚠ **Each addresses the sign-in page, never the redeem route.** The page reads
- * the token and writes nothing, so a mail scanner's `GET` spends nothing; the
- * session is minted only behind that page's form. All three use `?token=`: the
- * page tells the kinds apart by the token's own audience (`readAnyLoginToken`).
+ * ⚠ **A sign-in or page link addresses the sign-in page, never the redeem
+ * route.** The page reads the token and records only that the email arrived
+ * (`recordReached`), so a mail scanner's `GET` spends nothing and signs nobody
+ * in; the session is minted only behind that page's form. Both use `?token=`:
+ * the page tells the kinds apart by the token's own audience
+ * (`readAnyLoginToken`). A follow link goes through its own route instead.
  */
 function pageUrl(config: LoginCollectionConfig, token: string) {
   return `${getServerUrl()}${config.requestPagePath}?token=${encodeURIComponent(token)}`
@@ -40,16 +43,6 @@ export async function signInLinkUrl(
   return pageUrl(config, await signSigninToken(claims, secret, now))
 }
 
-/** An invitation. Single-use by `_verified`, not by a stamp — see `endpoints/redeem.ts`. */
-export async function inviteLinkUrl(
-  config: LoginCollectionConfig,
-  userId: number | string,
-  secret: string,
-  now: Date = new Date(),
-): Promise<string> {
-  return pageUrl(config, await signInviteToken(claimsFor(config, userId, now), secret, now))
-}
-
 /**
  * A link that signs its holder in and lands on one admin page.
  *
@@ -72,4 +65,22 @@ export async function pageLinkUrl(
     ttlMs,
   )
   return pageUrl(config, token)
+}
+
+/**
+ * A link to a public page that passes through `GET /api/<slug>/follow` once,
+ * recording that the email reached its reader, then forwards there. It signs
+ * nobody in and never expires. @see endpoints/follow.ts
+ *
+ * @param url - The public page, absolute. Refused at reading unless `http(s)`.
+ */
+export async function followLinkUrl(
+  config: LoginCollectionConfig,
+  userId: number | string,
+  url: string,
+  secret: string,
+  now: Date = new Date(),
+): Promise<string> {
+  const token = await signFollowToken({ ...claimsFor(config, userId, now), url }, secret, now)
+  return `${getServerUrl()}/api/${config.slug}${FOLLOW_PATH}?link=${encodeURIComponent(token)}`
 }

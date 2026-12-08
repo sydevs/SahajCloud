@@ -133,7 +133,7 @@ describe('notification preferences config', () => {
         statistics: { frequency: 'Never', method: '' },
       })
 
-      expect(result).toContain('Invitations')
+      expect(result).toContain('New responsibilities')
       expect(result).toContain('New registrations')
       expect(result).not.toContain('Statistics')
     })

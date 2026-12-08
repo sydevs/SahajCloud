@@ -351,7 +351,10 @@ export function fixtureError(
   if (refused.length === 0) return FIXTURE_ERRORS[outcome]
   // shortcut: 200 characters a message, raise it when a cut hides a cause
   const rows = refused
-    .map(({ slug, id, message }) => `${slug} ${id} — ${stripNewlines(message).slice(0, 200)}`)
+    .map(
+      ({ slug, id, message }) =>
+        `${id == null ? slug : `${slug} ${id}`} — ${stripNewlines(message).slice(0, 200)}`,
+    )
     .join('; ')
   return stripNewlines(`${FIXTURE_ERRORS[outcome]} Payload refused: ${rows}`)
 }
@@ -362,7 +365,10 @@ const refusalsIn = (body: unknown): FixtureRefusal[] =>
         (row): row is FixtureRefusal =>
           isRecord(row) &&
           typeof row.slug === 'string' &&
-          typeof row.id === 'number' &&
+          // A global carries `null`, having no id. An absent key is a
+          // malformed row, which prints as `regions NaN` and sends the reader
+          // nowhere, so the two are not the same answer.
+          (row.id === null || typeof row.id === 'number') &&
           typeof row.message === 'string',
       )
     : []

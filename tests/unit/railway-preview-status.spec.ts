@@ -433,6 +433,18 @@ describe('pollFixture', () => {
     expect(annotation).not.toContain('\n')
   })
 
+  it('carries a refused global under its slug alone, where it has no id', async () => {
+    const rows = [
+      { slug: 'wm-web-config', id: null, message: 'The following field is invalid: Home' },
+    ]
+    const { refused } = await run([{ commit: HEAD_SHA, fixture: 'failed', fixtureRefused: rows }])
+      .result
+    expect(refused).toEqual(rows)
+    expect(fixtureError('failed', refused)).toContain(
+      'wm-web-config — The following field is invalid: Home',
+    )
+  })
+
   it('drops a malformed row, and still names the failure with none left', async () => {
     const { outcome, refused } = await run([
       {

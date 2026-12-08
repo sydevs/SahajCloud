@@ -12,6 +12,8 @@
 src/migrations/
 src/payload-types.ts
 src/app/(payload)/admin/importMap.js
+# Written by scripts/build-region-shapes.ts, one line per file; formatted, they would be ~5x the size.
+src/collections/Regions/shapes/
 
 # Protected paths. Claude Code never auto-approves a write under `.claude/`,
 # `.vscode/` or to `.mcp.json`, so an unattended run cannot clear a formatting

@@ -45,7 +45,7 @@ export function SessionReminderEmail({
         <>
           {strings.reminder_footer_reason}
           <br />
-          <Link href={unsubscribeUrl} style={{ color: brand.colors.primary }}>
+          <Link href={unsubscribeUrl} style={{ color: brand.linkColor }}>
             {strings.unsubscribe_cta}
           </Link>
         </>

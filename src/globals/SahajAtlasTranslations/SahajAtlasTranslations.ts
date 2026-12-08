@@ -5,6 +5,7 @@ import { serverEnv } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { clientEnglishFallback } from '@/lib/translations/clientEnglishFallback'
 
+import { atlasEmailPreview } from './endpoints/emailPreview'
 import translationsSchema from './widget.schema.json' with { type: 'json' }
 
 /**
@@ -65,10 +66,8 @@ export const SahajAtlasTranslations: GlobalConfig = {
       // widget's drawer layout is designed against it.
       breakpoints: [{ label: 'Mobile', name: 'mobile', width: 390, height: 844 }],
     },
-    // The session is scoped, so the consumer mounts no subscriber and answers
-    // no handshake. A watchdog over it would call a working preview blocked.
-    custom: { livePreviewSubscribes: false },
   },
+  endpoints: [atlasEmailPreview],
   versions: {
     max: 10,
     // Object form, not `drafts: true` — that sanitises `localizeStatus` back to

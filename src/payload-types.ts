@@ -13,6 +13,21 @@ export type Subtitles = {
   durationMs?: number;
   [k: string]: unknown;
 }[];
+export type RegionShape =
+  | (
+      | {
+          type: 'Polygon';
+          /**
+           * An outer ring, then any holes. Each ring repeats its first position as its last.
+           */
+          coordinates: number[][][];
+        }
+      | {
+          type: 'MultiPolygon';
+          coordinates: number[][][][];
+        }
+    )
+  | null;
 export type EventImportResults = {
   /**
    * The row's line in the volunteer's spreadsheet, header included.
@@ -1105,7 +1120,7 @@ export interface Page {
    * Featured video displayed on this page
    */
   featuredVideo?: (number | null) | Video;
-  tags?: ('wisdom' | 'lifestyle' | 'creativity' | 'event' | 'technique')[] | null;
+  tags?: ('wisdom' | 'lifestyle' | 'creativity' | 'event' | 'technique' | 'subtle-system')[] | null;
   /**
    * Managers who can edit this page without broader permissions.
    */
@@ -1502,6 +1517,10 @@ export interface Manager {
     | null;
   notificationPreferences?: NotificationPreferences;
   digestWatermarks?: DigestWatermarks;
+  /**
+   * Our last email to this address could not be delivered. Check the address.
+   */
+  emailBouncedAt?: string | null;
   legacyId?: number | null;
   legacyData?:
     | {
@@ -1578,6 +1597,7 @@ export interface Region {
    * Radius in meters.
    */
   radius?: number | null;
+  shape?: RegionShape;
   events?: {
     docs?: (number | Event)[];
     hasNextPage?: boolean;
@@ -4931,6 +4951,7 @@ export interface ManagersSelect<T extends boolean = true> {
       };
   notificationPreferences?: T;
   digestWatermarks?: T;
+  emailBouncedAt?: T;
   legacyId?: T;
   legacyData?: T;
   magicLinkIssuedAt?: T;
@@ -5141,6 +5162,7 @@ export interface RegionsSelect<T extends boolean = true> {
   latitude?: T;
   longitude?: T;
   radius?: T;
+  shape?: T;
   events?: T;
   childrenRegions?: T;
   childrenCities?: T;
@@ -5622,6 +5644,10 @@ export interface WmWebConfig {
      */
     lectures?: (number | null) | Page;
   };
+  /**
+   * Published pages carrying any of these tags belong to the website, as well as every page this configuration names. Each page says where it is available.
+   */
+  pageTags?: ('wisdom' | 'lifestyle' | 'creativity' | 'event' | 'technique' | 'subtle-system')[] | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -6207,6 +6233,14 @@ export interface WmAppConfig {
   subtleSystemPage: number | Page;
   privacyPage: number | Page;
   termsPage: number | Page;
+  /**
+   * An app card pointing at this page offers a reminder for live meditations instead of opening it.
+   */
+  liveMeditationsReminderPage: number | Page;
+  /**
+   * Published pages carrying any of these tags belong to the app, as well as every page this configuration names. Each page says where it is available.
+   */
+  pageTags?: ('wisdom' | 'lifestyle' | 'creativity' | 'event' | 'technique' | 'subtle-system')[] | null;
   /**
    * Self-realization meditation for new users.
    */
@@ -8939,6 +8973,7 @@ export interface SyAtlasTranslation {
     errors?: SyAtlasTranslationsSubmitErrorsStrings;
     summary?: SyAtlasTranslationsSubmitSummaryStrings;
     review?: SyAtlasTranslationsSubmitReviewStrings;
+    duplicate?: SyAtlasTranslationsSubmitDuplicateStrings;
     done?: SyAtlasTranslationsSubmitDoneStrings;
   };
   correction?: {
@@ -9134,6 +9169,10 @@ export interface SyAtlasTranslationsSearchChromeStrings {
    * Hint text inside the empty search box.
    */
   placeholder?: string;
+  /**
+   * Shown under a place or address search box while the places matching what was typed are being looked up.
+   */
+  searching?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSearchResultsStrings {
@@ -10214,6 +10253,10 @@ export interface SyAtlasTranslationsSubmitErrorsStrings {
    */
   address_required?: string;
   /**
+   * Step 1: under the venue's address, when the building chosen from the list has no street address the class can be saved with. %{building} is the building's name, as the list showed it.
+   */
+  no_street_address?: string;
+  /**
    * Step 1: no city chosen for an online class.
    */
   city_required?: string;
@@ -10347,6 +10390,29 @@ export interface SyAtlasTranslationsSubmitReviewStrings {
    * The send button.
    */
   send?: string;
+  [k: string]: unknown;
+}
+export interface SyAtlasTranslationsSubmitDuplicateStrings {
+  /**
+   * Heading of the notice.
+   */
+  title?: string;
+  /**
+   * Line under the heading, above the classes found.
+   */
+  body?: string;
+  /**
+   * Button the sender presses to say their class is not one of those shown.
+   */
+  distinct?: string;
+  /**
+   * Line in the note our team receives after that button. %{classes} = the classes shown, as a list.
+   */
+  note?: string;
+  /**
+   * One class inside that line. %{title} = its name, %{id} = its number.
+   */
+  note_class?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSubmitDoneStrings {
@@ -10868,6 +10934,7 @@ export interface WmWebConfigSelect<T extends boolean = true> {
         meditations?: T;
         lectures?: T;
       };
+  pageTags?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -10959,6 +11026,8 @@ export interface WmAppConfigSelect<T extends boolean = true> {
   subtleSystemPage?: T;
   privacyPage?: T;
   termsPage?: T;
+  liveMeditationsReminderPage?: T;
+  pageTags?: T;
   selfRealizationMeditation?: T;
   postRealizationLecture?: T;
   vibeCheckTracks?:
@@ -11166,6 +11235,7 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
         errors?: T;
         summary?: T;
         review?: T;
+        duplicate?: T;
         done?: T;
       };
   correction?:

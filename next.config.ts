@@ -72,13 +72,14 @@ const nextConfig: NextConfig = {
       'coverage/**/*',
     ],
   },
-  // The preview fixture's uploads, which the app reads off disk at boot
-  // (`src/fixture/load.ts`). Whichever route boots Payload first runs the load.
+  // Files the app reads off disk, which nothing bundles: the preview fixture's
+  // uploads at boot (`src/fixture/load.ts`; whichever route boots Payload first
+  // runs the load), and the region outlines (`src/collections/Regions/shapeOf.ts`).
   // `'/*'` is Next's documented all-routes key, not a one-segment one: a route
   // glob is matched with picomatch's `contains`, so it covers `/api/health` and
   // `/admin/[[...segments]]` too.
   outputFileTracingIncludes: {
-    '/*': ['src/fixture/files/**/*'],
+    '/*': ['src/fixture/files/**/*', 'src/collections/Regions/shapes/**/*'],
   },
   // Configure CSP headers for Fathom Analytics and Live Preview iframes
   async headers() {

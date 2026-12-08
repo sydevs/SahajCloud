@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest'
 
 import { redeemUrl } from '@/app/(frontend)/_components/loginUrls'
 import { managersLogin } from '@/collections/Managers/login'
-import { reminderButtonUrl } from '@/jobs/ExpireEvents/verifyUrl'
+import { reminderLinks } from '@/jobs/ExpireEvents/verifyUrl'
 import { getServerUrl } from '@/lib/utilities/serverUrl'
 import { readLinkToken, REDEEM_PATH } from '@/plugins/login'
 
@@ -31,8 +31,17 @@ const claimsOf = async (url: string) => {
   return result.claims
 }
 
-const buttonFor = (role: 'manager' | 'region') =>
-  reminderButtonUrl({ event: EVENT, managerId: 7, now: NOW, role, secret: SECRET })
+const buttonFor = async (role: 'manager' | 'region') =>
+  (
+    await reminderLinks({
+      event: EVENT,
+      eventUrl: null,
+      managerId: 7,
+      now: NOW,
+      role,
+      secret: SECRET,
+    })
+  ).verifyUrl
 
 describe('a reminder button’s landing page', () => {
   it('lands the event’s own manager on the event, not the dashboard', async () => {
