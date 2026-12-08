@@ -33,7 +33,7 @@ import { parseArgs } from 'node:util'
 
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
-import { circleBbox, levelHasBbox } from '../src/collections/Regions/regionBbox'
+import { circleBbox } from '../src/collections/Regions/regionBbox'
 import { lookupMapboxPoint } from '../src/lib/mapbox/geocoder'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
@@ -80,7 +80,7 @@ async function main(): Promise<void> {
     region.latitude == null || region.longitude == null
   const needsCode = (region: (typeof docs)[number]) =>
     (region.level === 'country' || region.level === 'region') && !region.isoCode
-  const needsBbox = (region: (typeof docs)[number]) => levelHasBbox(region.level) && !region.bbox
+  const needsBbox = (region: (typeof docs)[number]) => region.level !== 'venue' && !region.bbox
   const todo = docs.filter(
     (region) =>
       !skipped.has(region.id) &&

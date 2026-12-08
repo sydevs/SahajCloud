@@ -5,7 +5,7 @@ import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
 
-import { circleBbox, levelHasBbox } from '../regionBbox'
+import { circleBbox } from '../regionBbox'
 import { isoCodeOrNull } from './requireIsoCodeShape'
 
 /**
@@ -57,7 +57,7 @@ export const fillRegionPoint: CollectionBeforeChangeHook<Region> = async ({
   if (typeof mapboxId !== 'string' || !mapboxId) return data
   const own = <K extends keyof Region>(key: K) =>
     data[key] === undefined ? originalDoc?.[key] : data[key]
-  const boxed = levelHasBbox(own('level'))
+  const boxed = own('level') !== 'venue'
   if (isManualMapboxId(mapboxId)) {
     return {
       ...data,

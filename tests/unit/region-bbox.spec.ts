@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { circleBbox, levelHasBbox } from '@/collections/Regions/regionBbox'
+import { circleBbox } from '@/collections/Regions/regionBbox'
 
 describe('circleBbox', () => {
   it('boxes the circle, wider in longitude away from the equator', () => {
@@ -17,12 +17,5 @@ describe('circleBbox', () => {
     expect(circleBbox(null, 0, 10)).toBeNull()
     expect(circleBbox(0, undefined, 10)).toBeNull()
     expect(circleBbox(0, 0, null)).toBeNull()
-  })
-})
-
-describe('levelHasBbox', () => {
-  it('leaves only a venue without its own box', () => {
-    expect(levelHasBbox('venue')).toBe(false)
-    expect(levelHasBbox('city')).toBe(true)
   })
 })

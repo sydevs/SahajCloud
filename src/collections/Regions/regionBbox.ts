@@ -1,8 +1,5 @@
 import type { RegionBbox } from '@/payload-types'
 
-/** Whether a region at this level stores its own box. A venue's search takes its city's. */
-export const levelHasBbox = (level: unknown): boolean => level !== 'venue'
-
 const METRES_PER_DEGREE = 111_320
 
 /**
