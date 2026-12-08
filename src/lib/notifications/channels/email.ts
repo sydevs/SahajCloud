@@ -7,26 +7,31 @@ import { EventVerificationEmail } from '@/emails/EventVerificationEmail'
 import { stripNewlines } from '@/lib/utilities/emailSafeText'
 import { renderEmail } from '@/plugins/email'
 
-function subjectFor(level: ReminderLevel, audience: ReminderAudience, title: string): string {
+/** A reminder's subject; the preview script prints the same one. */
+export function subjectFor(
+  level: ReminderLevel,
+  audience: ReminderAudience,
+  title: string,
+): string {
   if (audience === 'region') {
     switch (level) {
       case 'expired':
-        return `Unpublished — an event in your region: ${title}`
+        return `Taken off the map — a class in your region: ${title}`
       case 'urgent':
-        return `Final notice — an event in your region: ${title}`
+        return `Last notice — a class in your region: ${title}`
       default:
-        return `Needs verification — an event in your region: ${title}`
+        return `A contact person isn't answering: ${title}`
     }
   }
   switch (level) {
     case 'due':
-      return `Please verify your event: ${title}`
+      return `Is your Sahaja Yoga class still running? ${title}`
     case 'escalated':
-      return `Action needed — verify your event: ${title}`
+      return `Reminder: is your Sahaja Yoga class still running? ${title}`
     case 'urgent':
-      return `Final reminder — verify your event: ${title}`
+      return `Last reminder: is your Sahaja Yoga class still running? ${title}`
     case 'expired':
-      return `Your event has been unpublished: ${title}`
+      return `Your class has been taken off the map: ${title}`
   }
 }
 
@@ -40,21 +45,12 @@ export async function sendEmailReminder(
   recipient: ResolvedRecipient,
   reminder: ReminderPayload,
 ): Promise<void> {
+  // The template's props are `ReminderPayload` plus the greeting, so a spread
+  // keeps a new reminder field from needing a line here as well.
   const { html, text } = await renderEmail(
     createElement(EventVerificationEmail, {
+      ...reminder,
       name: recipient.manager.name || recipient.destination,
-      eventTitle: reminder.eventTitle,
-      verifyUrl: reminder.verifyUrl,
-      eventUrl: reminder.eventUrl,
-      level: reminder.level,
-      audience: reminder.audience,
-      details: reminder.details,
-      listingProgress: reminder.listingProgress,
-      deadline: reminder.deadline,
-      sinceLastVerified: reminder.sinceLastVerified,
-      regionName: reminder.regionName,
-      eventManager: reminder.eventManager,
-      regionManager: reminder.regionManager,
     }),
   )
 

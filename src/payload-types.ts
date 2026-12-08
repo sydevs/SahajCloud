@@ -1517,6 +1517,10 @@ export interface Manager {
     | null;
   notificationPreferences?: NotificationPreferences;
   digestWatermarks?: DigestWatermarks;
+  /**
+   * Our last email to this address could not be delivered. Check the address.
+   */
+  emailBouncedAt?: string | null;
   legacyId?: number | null;
   legacyData?:
     | {
@@ -4947,6 +4951,7 @@ export interface ManagersSelect<T extends boolean = true> {
       };
   notificationPreferences?: T;
   digestWatermarks?: T;
+  emailBouncedAt?: T;
   legacyId?: T;
   legacyData?: T;
   magicLinkIssuedAt?: T;

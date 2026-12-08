@@ -3,15 +3,15 @@ import { decodeJwt } from 'jose'
 import { signToken, verifyToken, type SignedTokenResult } from '@/lib/utilities/signedToken'
 
 /**
- * The three link types a manager can be sent, as signed tokens.
+ * The link types a manager can be sent, as signed tokens.
  *
  * The crypto lives in `@/lib/utilities/signedToken` (a `jose` JWT); this module
- * is the three kinds, their TTLs, and the claim shapes.
+ * is the kinds, their TTLs, and the claim shapes.
  *
  * ⚠ **The kinds are separate audiences, and that separation is the security
  * property.** `verifyToken` checks the audience natively, before any claim is
- * read, so a 7-day invitation cannot be replayed as a sign-in and a sign-in
- * link cannot accept an invitation. None may collide with
+ * read, so a 30-day page link cannot be replayed as a sign-in and a follow
+ * link cannot sign anyone in at all. None may collide with
  * `submission-feedback` or `submission-unsubscribe`, or the link types stop
  * being distinguishable — `tests/unit/login-token.spec.ts` pins the whole set.
  *
@@ -29,21 +29,43 @@ import { signToken, verifyToken, type SignedTokenResult } from '@/lib/utilities/
 /** An emailed sign-in link. Short-lived: the holder asked for it seconds ago. */
 const SIGNIN_TOKEN_KIND = 'manager-signin'
 
-/** An emailed invitation to a manager who has never signed in. */
+/**
+ * The retired invitation link. Nothing mints one; an invitation now carries
+ * page links like every other email. It is still read, as a page link to the
+ * dashboard, so an invitation already in an inbox keeps working until it
+ * expires.
+ *
+ * shortcut: read-only for invitations mailed before the responsibility-email
+ * rewrite; delete the kind, its reader and `INVITE_TOKEN_TTL_MS` once 7 days
+ * have passed since that deploy.
+ */
 const INVITE_TOKEN_KIND = 'manager-invite'
 
 /** An emailed link that signs its holder in on the way to one admin page. */
 const LINK_TOKEN_KIND = 'manager-link'
+
+/**
+ * An emailed link to a public page — a class on the map, a website — that
+ * passes through this server once to record that the email reached someone.
+ * It signs nobody in. @see follow endpoint
+ */
+const FOLLOW_TOKEN_KIND = 'manager-follow'
 
 export const SIGNIN_TOKEN_TTL_MS = 15 * 60 * 1000 // 15 minutes
 
 export const INVITE_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 
 /**
- * 10 days: the longest spacing between two event-verification reminders, so a
- * link stays usable until the next one arrives.
+ * 30 days, and reusable. Long enough for someone who reads their email weeks
+ * late — the people these emails are for may open SahajCloud once in years —
+ * and past the 10-day spacing of the verification reminders, so a reminder's
+ * link outlives the next one. An expired link offers a fresh one in one click
+ * (`renewExpiredLink`).
+ *
+ * ⚠ The cost is that a forwarded email signs its reader in for that long. The
+ * owner accepted it (2026-12-04) over making late readers type their address.
  */
-export const LINK_TOKEN_TTL_MS = 10 * 24 * 60 * 60 * 1000
+export const LINK_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
 export interface LoginTokenClaims {
   /** The auth collection `userId` addresses. */
@@ -107,6 +129,21 @@ export function isAdminPath(to: unknown): to is string {
 }
 
 /**
+ * The three claims every kind carries, re-read off a verified token.
+ *
+ * The signature already proves we minted it, so a failure here is a token from
+ * an older shape of these claims — malformed rather than expired. Each reader
+ * adds the checks its own kind owns.
+ */
+function baseClaims(claims: Partial<LoginTokenClaims>): LoginTokenClaims | null {
+  const { collection, issuedAt, userId } = claims
+  if (typeof collection !== 'string' || typeof issuedAt !== 'number' || userId === undefined) {
+    return null
+  }
+  return { collection, issuedAt, userId }
+}
+
+/**
  * The sign/read pair for one of the two kinds that carry only the base claims.
  * `now` is injectable for deterministic tests.
  */
@@ -126,21 +163,10 @@ function baseKind(kind: string, ttlMs: number) {
       const result = await verifyToken<LoginTokenClaims>(token, kind, secret, now)
       if (result.status !== 'valid') return result
 
-      // The signature already proves we minted it; this only catches a token
-      // from an older shape of these claims, which is malformed rather than expired.
-      const { collection, issuedAt, to, userId } = result.claims
-      if (
-        typeof collection !== 'string' ||
-        typeof issuedAt !== 'number' ||
-        userId === undefined ||
-        (to !== undefined && !isAdminPath(to))
-      ) {
-        return { status: 'invalid' }
-      }
-      return {
-        status: 'valid',
-        claims: { collection, issuedAt, userId, ...(to !== undefined && { to }) },
-      }
+      const base = baseClaims(result.claims)
+      const { to } = result.claims
+      if (!base || (to !== undefined && !isAdminPath(to))) return { status: 'invalid' }
+      return { status: 'valid', claims: { ...base, ...(to !== undefined && { to }) } }
     },
   }
 }
@@ -155,7 +181,7 @@ export const { read: readInviteToken, sign: signInviteToken } = baseKind(
 )
 
 /**
- * Sign a link token. Unlike the other two it is **not single-use**: a reminder
+ * Sign a link token. Unlike a sign-in link it is **not single-use**: a reminder
  * is re-read, forwarded to a phone, clicked twice, and each click must still
  * land. It expires, and it stops working for an account that stops qualifying.
  *
@@ -179,13 +205,10 @@ export async function readLinkToken(
   const result = await verifyToken<LinkTokenClaims>(token, LINK_TOKEN_KIND, secret, now)
   if (result.status !== 'valid') return result
 
-  // As in `baseKind`: the signature proves we minted it, so this only refuses an
-  // older claim shape — and a `to` this server would never redirect to.
-  const { collection, issuedAt, label, tab, to, userId, verifies } = result.claims
+  const base = baseClaims(result.claims)
+  const { label, tab, to, verifies } = result.claims
   if (
-    typeof collection !== 'string' ||
-    typeof issuedAt !== 'number' ||
-    userId === undefined ||
+    !base ||
     typeof label !== 'string' ||
     !isAdminPath(to) ||
     (verifies !== undefined && typeof verifies !== 'number') ||
@@ -196,18 +219,59 @@ export async function readLinkToken(
   return {
     status: 'valid',
     claims: {
-      collection,
-      issuedAt,
+      ...base,
       label,
       to,
-      userId,
       ...(verifies !== undefined && { verifies }),
       ...(tab !== undefined && { tab }),
     },
   }
 }
 
-/** The three kinds, as the rest of the plugin names them. */
+export interface FollowTokenClaims extends Omit<LoginTokenClaims, 'to'> {
+  /**
+   * The public page to forward to — absolute, `http(s)` only.
+   *
+   * ⚠ **Signed, so only this server picks it**, and the scheme check is so a
+   * signing bug cannot become a `javascript:` or `data:` redirect.
+   */
+  url: string
+}
+
+/** Whether `url` is an absolute web address a follow link may forward to. */
+export function isWebUrl(url: unknown): url is string {
+  if (typeof url !== 'string') return false
+  const protocol = URL.parse(url)?.protocol
+  return protocol === 'https:' || protocol === 'http:'
+}
+
+/**
+ * Sign a follow link. **It never expires**: it opens a public page anyone can
+ * open, and records only that the email reached its reader — a link clicked
+ * a year late should still land.
+ */
+export function signFollowToken(
+  claims: FollowTokenClaims,
+  secret: string,
+  now: Date = new Date(),
+): Promise<string> {
+  return signToken({ ...claims }, { kind: FOLLOW_TOKEN_KIND, ttlMs: null }, secret, now)
+}
+
+/** Inspect a follow token. Anything but a well-formed, authentic one is `invalid`. */
+export async function readFollowToken(
+  token: null | string | undefined,
+  secret: string,
+): Promise<{ status: 'invalid' } | { status: 'valid'; claims: FollowTokenClaims }> {
+  const result = await verifyToken<FollowTokenClaims>(token, FOLLOW_TOKEN_KIND, secret)
+  if (result.status !== 'valid') return { status: 'invalid' }
+  const base = baseClaims(result.claims)
+  const { url } = result.claims
+  if (!base || !isWebUrl(url)) return { status: 'invalid' }
+  return { status: 'valid', claims: { ...base, url } }
+}
+
+/** The kinds that open the sign-in page, as the rest of the plugin names them. */
 export type LoginTokenKind = 'invite' | 'link' | 'signin'
 
 /** A verified token of any kind, with the claims that kind carries. */
@@ -215,8 +279,14 @@ export type LoginToken =
   | { claims: LinkTokenClaims; kind: 'link' }
   | { claims: LoginTokenClaims; kind: 'invite' | 'signin' }
 
+/**
+ * Who an expired link was for, and where it led — enough to mail its holder a
+ * fresh one, and nothing it could act with. @see renewExpiredLink
+ */
+export type ExpiredLinkClaims = Omit<LoginTokenClaims, 'issuedAt'>
+
 export type AnyLoginTokenResult =
-  | { status: 'expired'; kind: LoginTokenKind }
+  | { status: 'expired'; kind: LoginTokenKind; claims?: ExpiredLinkClaims }
   | { status: 'invalid' }
   | { status: 'valid'; token: LoginToken }
 
@@ -234,8 +304,8 @@ const KIND_BY_AUDIENCE: Record<string, LoginTokenKind> = {
  * that is safe because the kind only chooses the reader: that kind's own reader
  * then checks the signature *and the same audience*. A forged audience fails
  * the signature; one naming no login kind — `submission-feedback`, say — picks
- * no reader. So the audiences stay exactly as separate as before: a 7-day
- * invitation still cannot be spent as a 15-minute sign-in link.
+ * no reader. So the audiences stay exactly as separate as before: a 30-day
+ * page link still cannot be spent as a 15-minute sign-in link.
  */
 export async function readAnyLoginToken(
   token: null | string | undefined,
@@ -258,10 +328,22 @@ export async function readAnyLoginToken(
     const result = await readLinkToken(token, secret, now)
     if (result.status === 'valid')
       return { status: 'valid', token: { kind, claims: result.claims } }
-    return result.status === 'expired' ? { status: 'expired', kind } : result
+    return result.status === 'expired' ? expired(kind, result.claims) : result
   }
 
   const result = await (kind === 'invite' ? readInviteToken : readSigninToken)(token, secret, now)
   if (result.status === 'valid') return { status: 'valid', token: { kind, claims: result.claims } }
-  return result.status === 'expired' ? { status: 'expired', kind } : result
+  return result.status === 'expired' ? expired(kind, result.claims) : result
+}
+
+/** An expired result, carrying who it named only when that reads as one of ours. */
+function expired(kind: LoginTokenKind, claims: unknown): AnyLoginTokenResult {
+  const { collection, to, userId } = (claims ?? {}) as Partial<LoginTokenClaims>
+  const named =
+    typeof collection === 'string' && (typeof userId === 'number' || typeof userId === 'string')
+  return {
+    status: 'expired',
+    kind,
+    ...(named && { claims: { collection, userId, ...(isAdminPath(to) && { to }) } }),
+  }
 }

@@ -8,6 +8,10 @@
 .stale {
   color: var(--theme-error-500);
 }
+.bounced {
+  color: var(--theme-error-500);
+  white-space: nowrap;
+}
 .never {
   color: var(--theme-elevation-500);
 }

@@ -1,20 +1,33 @@
 import type { CSSProperties, ReactNode } from 'react'
 
-import { Link, Section, Text } from 'react-email'
+import { Column, Img, Row, Section, Text } from 'react-email'
 
 import { mailtoHref } from '@/lib/utilities/mailto'
 import type { ProjectSlug } from '@/payload-types'
-import { getEmailBrand } from '@/plugins/email'
+import { EMAIL_ICON_TONES, type EmailIcon, emailIconUrl, getEmailBrand } from '@/plugins/email'
 
 import {
-  BrandButton,
-  BrandButtonRow,
-  DetailRow,
+  ActionList,
+  classDetails,
+  DetailCard,
+  type EmailAction,
   EmailLayout,
   ProgressBar,
+  regionManagerAction,
   SectionHeading,
   styles,
+  viewOnMapAction,
 } from './EmailLayout'
+
+const calloutBox: CSSProperties = {
+  borderRadius: '4px',
+  padding: '12px 14px',
+  margin: '4px 0 16px',
+  fontSize: '14px',
+  color: '#1f2937',
+  lineHeight: 1.5,
+}
+const calloutIconCell: CSSProperties = { width: '30px', verticalAlign: 'top', paddingTop: '1px' }
 
 /** One already-passing check, as a ticked line. */
 const doneItem: CSSProperties = {
@@ -23,18 +36,23 @@ const doneItem: CSSProperties = {
   margin: '0 0 4px',
 }
 
-/** …indented to line up with the `DetailRow` cells it sits under (open state). */
-const doneItemIndented: CSSProperties = { ...doneItem, padding: '0 12px' }
+/** One open recommendation: its label in bold, what was found on the line below. */
+const openItem: CSSProperties = {
+  fontSize: '15px',
+  color: '#1f2937',
+  lineHeight: 1.5,
+  margin: '0 0 12px',
+}
 
 /**
  * The completed-listing note's box. Deliberately grey rather than another
  * `CALLOUT_COLORS` entry: those are keyed on how urgent verification is, and
  * this says the opposite. It's a box at all because the complete state carries
  * neither a section heading nor a progress bar, so without one it runs
- * straight into the event-details table above it.
+ * straight into the class card above it.
  */
 const completeCallout: CSSProperties = {
-  backgroundColor: '#f3f4f6',
+  backgroundColor: '#ffffff',
   borderLeft: '4px solid #9ca3af',
   borderRadius: '4px',
   padding: '12px 14px',
@@ -68,8 +86,8 @@ export interface EventDetails {
   location: string
   /** One-line schedule summary. */
   schedule: string
-  /** Contact name · phone, when set. */
-  contact?: string
+  /** What seekers can reach on the listing (`seekerContactLines`), one line each. */
+  contact?: string[]
   /** Formatted scheduled-break lines, when any. */
   breaks?: string[]
   /** Date the event was last verified (shown in every email). */
@@ -86,11 +104,13 @@ export interface EventManagerContact {
 
 /**
  * The region manager the event manager's replies reach — the nearest one above
- * the event. Just the two fields a `Reply-To` and a `mailto:` need.
+ * the event: what a `Reply-To` and a `mailto:` need, and the region the email
+ * names them by.
  */
 export interface RegionManagerContact {
   name: string
   email: string
+  region: string
 }
 
 /**
@@ -135,11 +155,13 @@ interface EventVerificationEmailProps {
   /** The event's title. */
   eventTitle: string
   /**
-   * Absolute link for the button. The event's manager: the logged-out verify
-   * page. A region manager: a link that signs them in to the event.
+   * "Yes, it's still running" for the class's contact person: the logged-out
+   * verify page. A region manager does not verify, so theirs is not shown.
    */
   verifyUrl: string
-  /** Public link to the event on the Sahaj Atlas map — omitted when unpublished. */
+  /** "Update the details yourself": a link that signs the reader in to the class's admin page. */
+  updateUrl: string
+  /** The class on the map, through the follow route — omitted when unpublished. */
   eventUrl?: string | null
   /** Escalation level — selects the copy. */
   level: ReminderLevel
@@ -149,7 +171,7 @@ interface EventVerificationEmailProps {
   deadline?: string
   /** Human duration the event has gone unverified. */
   sinceLastVerified: string
-  /** Key event facts (rendered as a summary table). */
+  /** Key event facts, rendered as the class card. */
   details?: EventDetails
   /**
    * How complete the listing is (#611). Omitted renders nothing at all — that
@@ -160,10 +182,7 @@ interface EventVerificationEmailProps {
   regionName?: string
   /** Event manager's contacts — shown to region managers so they can reach out. */
   eventManager?: EventManagerContact
-  /**
-   * The region manager this email replies to (manager audience). Absent renders
-   * the email exactly as it did before: one button, and no reply line.
-   */
+  /** The region manager this email replies to (manager audience), offered as a link too. */
   regionManager?: RegionManagerContact
   /** Project to brand for. Defaults to `sahaj-atlas` (events are Atlas). */
   project?: ProjectSlug
@@ -175,8 +194,6 @@ interface CopyVars {
   title: ReactNode
   /** The event manager's name (bold) — for region copy. */
   manager: ReactNode
-  /** The product/brand name, e.g. "Sahaj Atlas". */
-  brandName: string
   /** The unpublish date (bold), or "shortly" when unknown. */
   deadline: ReactNode
   /** The region linking a region manager to the event (bold) — region copy. */
@@ -202,8 +219,6 @@ interface VariantCopy {
   heading: string
   /** Inbox preview snippet. */
   preview: string
-  /** Verify-button label. */
-  cta: string
   /** The main paragraph. */
   body: (vars: CopyVars) => ReactNode
   /** Coloured callout banner — the plain-English "do X by {deadline}" instruction. */
@@ -221,11 +236,10 @@ interface VariantCopy {
  * ─────────────────────────────────────────────────────────────────────────── */
 const COPY: {
   greeting: (name: string) => ReactNode
-  buttonHint: string
-  /** What the manager's verify button opens. */
-  verifyHint: string
-  /** What a region manager's button opens, when it is a link rather than an email. */
-  signInHint: string
+  /** The contact person's own answer, and the region manager's email to them. */
+  stillRunning: string
+  update: string
+  contactPerson: (name: string) => string
   footer: (audience: ReminderAudience, brandName: string) => ReactNode
   /** The listing-quality progress section (#611). */
   listing: {
@@ -247,16 +261,14 @@ const COPY: {
     body: (eventTitle: string, managerName: string) => string
   }
   /**
-   * The event manager's own escape hatch: ask the region manager above them
-   * for help, by button or by replying. The ask is a draft they finish — the
+   * The contact person's own escape hatch: ask the region manager above them
+   * for help, by link or by replying. The ask is a draft they finish — the
    * changes are theirs to name, not the region manager's to go and find.
    */
   askRegionManager: {
-    label: string
+    note: string
     subject: (eventTitle: string) => string
     body: (eventTitle: string, regionManagerName: string) => string
-    /** The line saying who a reply reaches. */
-    replyLine: (regionManagerName: string) => ReactNode
   }
   variants: {
     manager: Record<ReminderLevel, VariantCopy>
@@ -270,16 +282,15 @@ const COPY: {
     </>
   ),
 
-  buttonHint: 'If the button doesn’t work, copy and paste this link into your browser:',
-  verifyHint:
-    'The button opens a page where you can verify the event in one click, or sign in to update its details.',
-  signInHint: 'The button signs you in and opens the event.',
+  stillRunning: 'Yes, it’s still running',
+  update: 'Update the details yourself',
+  contactPerson: (name) => `Email ${name}, the contact person`,
 
   footer: (audience, brandName) => (
     <>
-      You’re receiving this because you manage{' '}
-      {audience === 'region' ? 'this region' : 'this event'} on {brandName}. The links in this email
-      are unique to you and acts on your behalf — please don’t forward this email.
+      You’re getting this because you’re{' '}
+      {audience === 'region' ? 'a region manager' : 'the contact person for this class'} on{' '}
+      {brandName}. The links in this email sign you in, so please don’t forward it.
     </>
   ),
 
@@ -287,156 +298,135 @@ const COPY: {
     caption: (resolved, total) => `${resolved} of ${total} complete`,
     doneHeading: 'Already done',
     open: {
-      heading: 'Improve your listing',
+      heading: 'Make your class easier to find (optional)',
       intro: (
         <>
-          These are optional and don’t affect verification — a fuller listing helps seekers find
+          None of this is needed to keep your class on the map. A fuller listing helps seekers find
           your class and know what to expect.
         </>
       ),
     },
     complete: {
-      heading: 'Your listing is complete',
-      intro: (
-        <>Your event is optimized for seekers to find it. Thank you for keeping it up to date.</>
-      ),
+      heading: 'Your class is easy to find',
+      intro: <>Seekers have everything they need. Thank you for keeping it up to date.</>,
     },
   },
 
   contactManager: {
-    subject: (eventTitle) => `Please verify your Sahaja Yoga class: ${eventTitle}`,
+    subject: (eventTitle) => `Is your Sahaja Yoga class still running? ${eventTitle}`,
     body: (eventTitle, managerName) =>
-      `Hello ${managerName},\n\nYour event “${eventTitle}” is going to be automatically unpublished soon if we don't check it. Could you verify it from your reminder email, or let me know if it is no longer running?\n\nThank you.`,
+      `Hello ${managerName},\n\nYour class “${eventTitle}” will be taken off the map soon unless we hear that it is still running. Could you answer the reminder email from Sahaj Atlas, or let me know if the class has stopped?\n\nThank you.`,
   },
 
   askRegionManager: {
-    label: 'Ask region manager',
+    note: 'if you need help',
     subject: (eventTitle) => `Help with my Sahaja Yoga class: ${eventTitle}`,
     body: (eventTitle, regionManagerName) =>
-      `Hello ${regionManagerName},\n\nI have been asked to verify my class “${eventTitle}”, and I need some help with it first.\n\nWhat needs to change:\n\n[describe the changes here]\n\nThank you.`,
-    replyLine: (regionManagerName) => (
-      <>
-        Questions? Reply to this email to reach <strong>{regionManagerName}</strong>, your region
-        manager.
-      </>
-    ),
+      `Hello ${regionManagerName},\n\nI have been asked whether my class “${eventTitle}” is still running, and I need some help with it first.\n\nWhat needs to change:\n\n[describe the changes here]\n\nThank you.`,
   },
 
   variants: {
     manager: {
       due: {
-        heading: 'Verify your Sahaja Yoga class',
+        heading: 'Is your Sahaja Yoga class still running?',
         preview: 'A quick check that your class is still running.',
-        cta: 'Verify this event',
-        body: ({ brandName }) => (
+        body: ({ title }) => (
           <>
-            To keep public listings accurate, {brandName} events need to be checked periodically.
-            Events which are not verified are automatically unpublished. Please verify the details
-            of your class below.
+            We regularly check that each class on the map is still running, so seekers who come
+            along find it. Please look over the details of {title} below.
           </>
         ),
-        callout: ({ deadline }) => <>✅ Verify by {deadline} to keep this event published.</>,
+        callout: ({ deadline }) => <>Let us know by {deadline} to keep it on the map.</>,
       },
       escalated: {
-        heading: 'Sahaja Yoga class still needs verification',
-        preview: 'Your event is overdue for verification.',
-        cta: 'Verify now',
-        body: () => (
-          <>
-            This is a reminder that your event still needs verification. Please check the details
-            below and verify now.
-          </>
+        heading: 'Is your Sahaja Yoga class still running?',
+        preview: 'We haven’t heard back about your class yet.',
+        body: ({ title }) => (
+          <>We haven’t heard back about {title} yet. Please look over its details below.</>
         ),
-        callout: ({ deadline }) => <>⏰ Verify by {deadline} or this event will be unpublished.</>,
+        callout: ({ deadline }) => (
+          <>Let us know by {deadline}, or the class will be taken off the map.</>
+        ),
       },
       urgent: {
-        heading: 'Final reminder: verify your Sahaja Yoga class',
-        preview: 'Last reminder before your class is unpublished.',
-        cta: 'Verify now',
-        body: () => (
+        heading: 'Last reminder: is your class still running?',
+        preview: 'Last reminder before your class is taken off the map.',
+        body: ({ title }) => (
           <>
-            This is the final reminder to verify your event. Please check the details below and
-            verify it immediately.
+            This is the last reminder about {title}. Please look over its details below and let us
+            know.
           </>
         ),
         callout: ({ deadline }) => (
-          <>⚠️ Final reminder — verify by {deadline} or this event will be unpublished.</>
+          <>Last reminder — let us know by {deadline}, or the class will be taken off the map.</>
         ),
       },
       expired: {
-        heading: 'Your Sahaja Yoga class has been unpublished',
-        preview: 'Your unverified event is now hidden from the public.',
-        cta: 'Verify to restore',
-        body: ({ sinceLastVerified }) => (
+        heading: 'Your Sahaja Yoga class has been taken off the map',
+        preview: 'We didn’t hear back, so your class is no longer on the map.',
+        body: ({ sinceLastVerified, title }) => (
           <>
-            Your event wasn’t verified in over {sinceLastVerified}, so it has been hidden from the
-            public. If this event is still running, please verify the details below to immediately
-            republish the event.
+            We hadn’t heard about {title} for {sinceLastVerified}, so it has been taken off the map.
+            If it is still running, let us know and it goes straight back on.
           </>
         ),
-        callout: ({ deadline }) => <>🚫 Unpublished on {deadline}. Verify now to republish.</>,
+        callout: ({ deadline }) => <>Taken off the map on {deadline}.</>,
       },
     },
 
     region: {
       escalated: {
-        heading: 'Event manager not responding',
-        preview: 'Please contact the event manager to verify their event.',
-        cta: 'Contact manager',
-        body: ({ manager, region }) => (
+        heading: 'A contact person isn’t answering',
+        preview: 'Please get in touch with the contact person for a class in your region.',
+        body: ({ manager, region, title }) => (
           <>
-            The following event in {region} needs verification, but the event manager has not yet
-            responded. Please reach out to {manager} and confirm if it’s still running.
+            We asked {manager}, the contact person for {title} in {region}, whether the class is
+            still running, and haven’t heard back. Please get in touch with them.
           </>
         ),
         callout: ({ deadline }) => (
-          <>
-            ⏰ Contact the manager. They must verify by {deadline} or this event will be
-            unpublished.
-          </>
+          <>They need to answer by {deadline}, or the class will be taken off the map.</>
         ),
       },
       urgent: {
-        heading: 'Event will soon be unpublished',
-        preview: 'Last notice before an event in your region is unpublished.',
-        cta: 'Contact manager',
-        body: ({ manager, region }) => (
+        heading: 'A class will soon be taken off the map',
+        preview: 'Last notice before a class in your region is taken off the map.',
+        body: ({ manager, region, title }) => (
           <>
-            An event in {region} still needs verification, and its manager hasn’t responded to
-            earlier reminders. Please get in touch with {manager} to check on it.
+            {manager}, the contact person for {title} in {region}, hasn’t answered our reminders.
+            Please get in touch with them to check on the class.
           </>
         ),
         callout: ({ deadline }) => (
           <>
-            ⚠️ Final notice — contact the manager. They must verify by {deadline} or this event will
-            be unpublished.
+            Last notice — they need to answer by {deadline}, or the class will be taken off the map.
           </>
         ),
       },
       expired: {
-        heading: 'Event has been unpublished',
-        preview: 'An unverified event in your region is now hidden.',
-        cta: 'Contact manager',
-        body: ({ manager, region, sinceLastVerified }) => (
+        heading: 'A class has been taken off the map',
+        preview: 'A class in your region is no longer on the map.',
+        body: ({ manager, region, sinceLastVerified, title }) => (
           <>
-            An event in {region} was unpublished after going unverified for {sinceLastVerified}. If
-            it’s still running, please contact {manager} and ask them to verify the event.
+            {title} in {region} was taken off the map after we heard nothing about it for{' '}
+            {sinceLastVerified}. If it’s still running, please ask {manager} to let us know.
           </>
         ),
-        callout: ({ deadline }) => (
-          <>🚫 Unpublished on {deadline}. Contact the manager to republish.</>
-        ),
+        callout: ({ deadline }) => <>Taken off the map on {deadline}.</>,
       },
     },
   },
 }
 
-// One colour per level — calm at `due`, escalating to red once unpublished.
-const CALLOUT_COLORS: Record<ReminderLevel, { bg: string; border: string }> = {
-  due: { bg: '#eef5fc', border: '#4a8cd4' },
-  escalated: { bg: '#fff8e6', border: '#f0b429' },
-  urgent: { bg: '#fff4e5', border: '#f59e0b' },
-  expired: { bg: '#fdecea', border: '#ef4444' },
+// One look per level — calm at `due`, escalating to red once unpublished.
+const CALLOUTS: Record<
+  ReminderLevel,
+  { bg: string; border: string; icon: EmailIcon; tone: keyof typeof EMAIL_ICON_TONES }
+> = {
+  due: { bg: '#eef5fc', border: '#2b6db5', icon: 'circle-check', tone: 'info' },
+  escalated: { bg: '#fff8e6', border: '#f0b429', icon: 'alarm-clock', tone: 'warning' },
+  urgent: { bg: '#fff4e5', border: '#f59e0b', icon: 'triangle-exclamation-point', tone: 'warning' },
+  expired: { bg: '#fdecea', border: '#ef4444', icon: 'map-pin-off', tone: 'danger' },
 }
 
 /** Look up a variation's copy, throwing for unsupported combinations (region/due). */
@@ -451,21 +441,14 @@ function getVariant(audience: ReminderAudience, level: ReminderLevel): VariantCo
 }
 
 /**
- * The already-passing checks, as ticked lines. Shared by both listing states,
- * which differ only in indentation: the open state aligns them under the
- * `DetailRow` cells above, while the complete state sits inside a padded box
- * that supplies the same inset.
+ * The already-passing checks, as ticked lines. Shared by both listing states.
  *
  * `label` is the check's `passedLabel` — a tick beside an imperative ("Take
  * the address out") reads as an endorsement of leaving it in.
  */
-function renderDoneTicks(
-  done: EventListingProgress['done'],
-  color: string,
-  style: CSSProperties,
-): ReactNode {
+function renderDoneTicks(done: EventListingProgress['done'], color: string): ReactNode {
   return done.map((item) => (
-    <Text key={item.key} style={style}>
+    <Text key={item.key} style={doneItem}>
       <span style={{ color, fontWeight: 700 }}>✓</span> {item.label}
     </Text>
   ))
@@ -475,7 +458,7 @@ function renderDoneTicks(
  * Event verification email — the escalating nudge the ExpireEvents job sends as
  * an event ages `verified → reminded → escalated → urgent → expired`. All
  * wording lives in `COPY` above; this component only wires the chosen variation
- * to the layout, the summary tables, and the tokenized verify button. Region
+ * to the layout, the class card and its actions. Region
  * managers (looped in from `escalated`) get region-framed copy plus the event
  * manager's contacts so they can follow up.
  */
@@ -483,6 +466,7 @@ export function EventVerificationEmail({
   name,
   eventTitle,
   verifyUrl,
+  updateUrl,
   eventUrl,
   level,
   audience,
@@ -497,12 +481,10 @@ export function EventVerificationEmail({
 }: EventVerificationEmailProps) {
   const brand = getEmailBrand(project)
   const variant = getVariant(audience, level)
-  const calloutColor = CALLOUT_COLORS[level]
-  const isUrl = details ? /^https?:\/\//.test(details.location) : false
+  const callout = CALLOUTS[level]
   const vars: CopyVars = {
     title: <strong>{eventTitle}</strong>,
-    manager: <strong>{eventManager?.name ?? 'the event manager'}</strong>,
-    brandName: brand.productName,
+    manager: <strong>{eventManager?.name ?? 'the contact person'}</strong>,
     deadline: deadline ? <strong>{deadline}</strong> : 'shortly',
     region: <strong>{regionName ?? 'your region'}</strong>,
     sinceLastVerified,
@@ -519,32 +501,39 @@ export function EventVerificationEmail({
   const hasOpen = (progress?.open.length ?? 0) > 0
   const listingCopy = hasOpen ? COPY.listing.open : COPY.listing.complete
 
-  // Region managers don't verify (they may lack the details); their CTA emails
-  // the event manager instead. Everyone else gets the tokenized verify link.
+  // Region managers don't verify (they may lack the details); theirs emails the
+  // contact person instead. The contact person answers on the verify page.
   const contactEmail = eventManager?.contacts.find((entry) => entry.label === 'Email')?.value
-  const ctaHref =
-    audience === 'region' && contactEmail
-      ? mailtoHref(
-          contactEmail,
-          COPY.contactManager.subject(eventTitle),
-          COPY.contactManager.body(eventTitle, eventManager?.name ?? 'there'),
-        )
-      : verifyUrl
-
-  // The event manager can ask for help instead of verifying, so the two
-  // actions sit side by side at the same weight. A region manager is the
-  // contact themselves, so theirs stays a single button.
-  const askRegion =
+  const ask: EmailAction | null =
     audience === 'manager' && regionManager
-      ? {
-          name: regionManager.name,
-          href: mailtoHref(
-            regionManager.email,
-            COPY.askRegionManager.subject(eventTitle),
-            COPY.askRegionManager.body(eventTitle, regionManager.name),
-          ),
-        }
-      : null
+      ? regionManagerAction({
+          body: COPY.askRegionManager.body(eventTitle, regionManager.name),
+          manager: regionManager,
+          note: COPY.askRegionManager.note,
+          subject: COPY.askRegionManager.subject(eventTitle),
+        })
+      : audience === 'region' && contactEmail
+        ? {
+            href: mailtoHref(
+              contactEmail,
+              COPY.contactManager.subject(eventTitle),
+              COPY.contactManager.body(eventTitle, eventManager?.name ?? 'there'),
+            ),
+            icon: 'mail',
+            label: COPY.contactPerson(eventManager?.name ?? 'the contact person'),
+          }
+        : null
+  // Asking someone comes before doing it yourself: the reader may not have
+  // touched the Atlas in years (owner decision, 2026-12-04).
+  const actions: EmailAction[] = [
+    ...(audience === 'manager'
+      ? [{ href: verifyUrl, icon: 'circle-check' as const, label: COPY.stillRunning }]
+      : []),
+    ...(ask ? [ask] : []),
+    { href: updateUrl, icon: 'square-pen', label: COPY.update },
+    ...(eventUrl ? [viewOnMapAction(eventUrl)] : []),
+  ]
+  const tick = brand.linkColor
 
   return (
     <EmailLayout
@@ -558,71 +547,67 @@ export function EventVerificationEmail({
 
       <Section
         style={{
-          backgroundColor: calloutColor.bg,
-          borderLeft: `4px solid ${calloutColor.border}`,
-          borderRadius: '4px',
-          padding: '12px 14px',
-          margin: '4px 0 16px',
-          fontSize: '14px',
-          color: '#1f2937',
-          lineHeight: 1.5,
+          ...calloutBox,
+          backgroundColor: callout.bg,
+          borderLeft: `4px solid ${callout.border}`,
         }}
       >
-        {variant.callout(vars)}
+        <Row>
+          <Column style={calloutIconCell}>
+            <Img
+              src={emailIconUrl(callout.icon, callout.tone)}
+              width="20"
+              height="20"
+              alt=""
+              style={{ display: 'block' }}
+            />
+          </Column>
+          <Column style={{ verticalAlign: 'top' }}>{variant.callout(vars)}</Column>
+        </Row>
       </Section>
 
       {audience === 'region' && eventManager ? (
-        <Section>
-          <SectionHeading>Event manager</SectionHeading>
-          <DetailRow label="Name">{eventManager.name}</DetailRow>
-          {eventManager.contacts.map((entry) => (
-            <DetailRow key={entry.label} label={entry.label}>
-              {entry.value}
-            </DetailRow>
-          ))}
-        </Section>
+        <DetailCard
+          brand={brand}
+          title="Contact person"
+          details={[
+            { label: 'Name', value: eventManager.name },
+            ...eventManager.contacts.map((entry) => ({ label: entry.label, value: entry.value })),
+          ]}
+        />
       ) : null}
 
+      {/* The welcome email's card for the same class; only the actions differ. */}
       {details ? (
-        <Section>
-          <SectionHeading>Event details</SectionHeading>
-          <DetailRow label="Event">{details.title}</DetailRow>
-          {details.location ? (
-            <DetailRow label={details.locationLabel}>
-              {isUrl ? (
-                <Link
-                  href={details.location}
-                  style={{ ...styles.link, color: brand.colors.primary }}
-                >
-                  {details.location}
-                </Link>
-              ) : (
-                details.location
-              )}
-            </DetailRow>
-          ) : null}
-          {details.schedule ? <DetailRow label="Schedule">{details.schedule}</DetailRow> : null}
-          {details.breaks && details.breaks.length > 0 ? (
-            <DetailRow label="Scheduled breaks">
-              {details.breaks.map((line, index) => (
-                <span key={index}>
-                  {line}
-                  {index < details.breaks!.length - 1 ? <br /> : null}
-                </span>
-              ))}
-            </DetailRow>
-          ) : null}
-          {details.contact ? <DetailRow label="Contact">{details.contact}</DetailRow> : null}
-          {typeof details.recentRegistrations === 'number' ? (
-            <DetailRow label="Registrations">
-              {`${details.recentRegistrations} registration${
-                details.recentRegistrations === 1 ? '' : 's'
-              } in the last 30 days`}
-            </DetailRow>
-          ) : null}
-          <DetailRow label="Last verified">{details.lastVerified}</DetailRow>
-        </Section>
-      ) : null}
+        <DetailCard
+          brand={brand}
+          title={details.title}
+          actions={actions}
+          details={[
+            ...classDetails({
+              breaks: details.breaks,
+              linkColor: brand.linkColor,
+              location: details.location,
+              online: details.locationLabel === 'Online',
+              schedule: details.schedule,
+              seekers: details.contact,
+            }),
+            ...(typeof details.recentRegistrations === 'number'
+              ? [
+                  {
+                    label: 'Registrations',
+                    value: `${details.recentRegistrations} registration${
+                      details.recentRegistrations === 1 ? '' : 's'
+                    } in the last 30 days`,
+                  },
+                ]
+              : []),
+            { label: 'Last confirmed', value: details.lastVerified },
+          ]}
+        />
+      ) : (
+        <ActionList actions={actions} brand={brand} />
+      )}
 
       {progress ? (
         hasOpen ? (
@@ -639,18 +624,20 @@ export function EventVerificationEmail({
                 and two of its four checks are mutually exclusive, so at most
                 three can be open at once — never enough to read as a scolding. */}
             {progress.open.map((suggestion) => (
-              <DetailRow key={suggestion.key} label={suggestion.label}>
+              <Text key={suggestion.key} style={openItem}>
+                <strong>{suggestion.label}</strong>
+                <br />
                 {suggestion.detail}
-              </DetailRow>
+              </Text>
             ))}
             {/* Only with ticks beneath it — a listing that passes nothing yet
                 would otherwise get an "Already done" heading over thin air. */}
             {progress.done.length > 0 ? (
               <>
-                <Text style={{ ...styles.hint, margin: '18px 0 4px', fontWeight: 600 }}>
+                <Text style={{ ...openItem, margin: '18px 0 4px', fontWeight: 700 }}>
                   {COPY.listing.doneHeading}
                 </Text>
-                {renderDoneTicks(progress.done, brand.colors.primary, doneItemIndented)}
+                {renderDoneTicks(progress.done, tick)}
               </>
             ) : null}
           </Section>
@@ -658,44 +645,14 @@ export function EventVerificationEmail({
           // Complete: no bar, boxed. A full-width bar would only restate the
           // word "complete", and the ticks name every check it would have
           // counted — but without the bar or a `SectionHeading` the note needs
-          // the box to read as its own thing rather than as more event details.
+          // the box to read as its own thing rather than as more class details.
           <Section style={completeCallout}>
             <Text style={completeHeading}>{listingCopy.heading}</Text>
             <Text style={{ ...styles.hint, margin: '0 0 8px' }}>{listingCopy.intro}</Text>
-            {renderDoneTicks(progress.done, brand.colors.primary, doneItem)}
+            {renderDoneTicks(progress.done, tick)}
           </Section>
         )
       ) : null}
-
-      <BrandButtonRow
-        brand={brand}
-        buttons={[
-          { href: ctaHref, label: variant.cta },
-          ...(askRegion ? [{ href: askRegion.href, label: COPY.askRegionManager.label }] : []),
-        ]}
-      />
-      {eventUrl ? (
-        <BrandButton href={eventUrl} brand={brand} variant="secondary" tight>
-          View event
-        </BrandButton>
-      ) : null}
-      {ctaHref === verifyUrl ? (
-        <Text style={styles.hint}>
-          {audience === 'manager' ? COPY.verifyHint : COPY.signInHint}
-        </Text>
-      ) : null}
-      {askRegion ? (
-        <Text style={styles.hint}>{COPY.askRegionManager.replyLine(askRegion.name)}</Text>
-      ) : null}
-      {audience === 'region' ? null : (
-        <Text style={styles.hint}>
-          {COPY.buttonHint}
-          <br />
-          <Link href={verifyUrl} style={{ ...styles.link, color: brand.colors.primary }}>
-            {verifyUrl}
-          </Link>
-        </Text>
-      )}
     </EmailLayout>
   )
 }

@@ -13,11 +13,13 @@ import type { Payload } from 'payload'
 
 import { createElement } from 'react'
 
+import { managersLogin } from '@/collections/Managers/login'
 import { EventRegistrationEmail } from '@/emails/EventRegistrationEmail'
-import { adminDocUrl } from '@/lib/utilities/adminUrl'
+import { adminDocPath } from '@/lib/utilities/adminUrl'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { Event } from '@/payload-types'
 import { getEmailBrand, MANAGER_EMAIL_FROM, renderEmail } from '@/plugins/email'
+import { pageLinkUrl } from '@/plugins/login'
 
 import { formatLongDate } from './eventDetails'
 
@@ -74,7 +76,7 @@ export async function sendRegistrationNotification(args: {
     // The event title is manager-authored free text; strip line breaks so it
     // can't inject a second header off the Subject line.
     subject: stripNewlines(
-      isUpdate ? `Updated registration: ${eventTitle}` : `New registration: ${eventTitle}`,
+      isUpdate ? `Updated signup for ${eventTitle}` : `New signup for ${eventTitle}`,
     ),
     ...(await renderEmail(
       createElement(EventRegistrationEmail, {
@@ -84,7 +86,17 @@ export async function sendRegistrationNotification(args: {
         registrantEmail,
         startDate,
         answers,
-        eventAdminUrl: adminDocUrl('events', event.id),
+        // A 30-day link that signs them in on the way, so a contact person who
+        // has never used SahajCloud is not met by a sign-in form.
+        signupsUrl: await pageLinkUrl(
+          managersLogin,
+          recipient.managerId,
+          {
+            label: `the signups for ${eventTitle}`,
+            to: adminDocPath('events', event.id, 'registrations'),
+          },
+          payload.secret,
+        ),
         isUpdate,
       }),
     )),

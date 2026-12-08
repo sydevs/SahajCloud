@@ -48,7 +48,7 @@ describe('describeRefusal', () => {
     const at = (error: string) => `https://cloud.example.com/admin/login?error=${error}`
     expect(describeRefusal(302, at('expired'))).toMatch(/expired/)
     expect(describeRefusal(302, at('invalid'))).toMatch(/already used/)
-    expect(describeRefusal(302, at('invite-accepted'))).toMatch(/already accepted/)
+    expect(describeRefusal(302, at('link-expired'))).toMatch(/expired/)
     expect(describeRefusal(500, null)).toBe('The server answered 500 and set no session.')
   })
 })

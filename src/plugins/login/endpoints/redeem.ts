@@ -3,8 +3,8 @@ import type { Endpoint } from 'payload'
 
 import { getServerUrl } from '@/lib/utilities/serverUrl'
 
-import { hasAcceptedFlag } from '../magicLinks'
 import { preflight } from '../preflight'
+import { recordReached } from '../reached'
 import { createSession, sessionCookie } from '../session'
 
 export const REDEEM_PATH = '/redeem'
@@ -81,9 +81,6 @@ export function redeem(config: LoginCollectionConfig): Endpoint {
       if (checked.status === 'refused') return refuse(checked.reason)
       const { account, rules } = checked
 
-      // Only where the collection has the column — see `hasAcceptedFlag`.
-      const acceptedFlag = hasAcceptedFlag(payload, slug) ? { _verified: true } : {}
-
       // ⚠ One conditional UPDATE, because `preflight`'s spent check is a read:
       // two concurrent POSTs both pass it, and only the one that clears the
       // stamp may sign in. Payload's own `forgotPassword` reserves the same way.
@@ -102,19 +99,11 @@ export function redeem(config: LoginCollectionConfig): Endpoint {
       // ⚠ Deliberately its own operation, not joined to `req`'s transaction:
       // burning the token must survive a failure to mint below.
       //
-      // `_verified` rides along because the JWT strategy yields no user while it
-      // is false — the session below would authenticate nobody, on a token
-      // already spent. Following a link delivered to the stored address is the
-      // same proof of ownership the verify mail asks for. `magicLinkIssuedAt` is
-      // cleared because a resent invitation stamps it, and leaving it set would
-      // throttle the sign-in link this holder may ask for next.
-      await payload.update({
-        collection: slug,
-        id: account.id,
-        data: { ...acceptedFlag, magicLinkIssuedAt: null } as never,
-        depth: 0,
-        overrideAccess: true,
-      })
+      // `_verified` because the JWT strategy yields no user while it is false —
+      // the session below would authenticate nobody, on a token already spent.
+      // Nothing else is written: a page link spends no stamp, so clearing
+      // `magicLinkIssuedAt` here would kill a sign-in link the holder still has.
+      await recordReached({ account, config, payload })
 
       const cookie = sessionCookie(payload, slug, await createSession(payload, slug, account.id))
 
