@@ -13,6 +13,21 @@ export type Subtitles = {
   durationMs?: number;
   [k: string]: unknown;
 }[];
+export type RegionShape =
+  | (
+      | {
+          type: 'Polygon';
+          /**
+           * An outer ring, then any holes. Each ring repeats its first position as its last.
+           */
+          coordinates: number[][][];
+        }
+      | {
+          type: 'MultiPolygon';
+          coordinates: number[][][][];
+        }
+    )
+  | null;
 export type EventImportResults = {
   /**
    * The row's line in the volunteer's spreadsheet, header included.
@@ -1578,6 +1593,7 @@ export interface Region {
    * Radius in meters.
    */
   radius?: number | null;
+  shape?: RegionShape;
   events?: {
     docs?: (number | Event)[];
     hasNextPage?: boolean;
@@ -5141,6 +5157,7 @@ export interface RegionsSelect<T extends boolean = true> {
   latitude?: T;
   longitude?: T;
   radius?: T;
+  shape?: T;
   events?: T;
   childrenRegions?: T;
   childrenCities?: T;
@@ -8939,6 +8956,7 @@ export interface SyAtlasTranslation {
     errors?: SyAtlasTranslationsSubmitErrorsStrings;
     summary?: SyAtlasTranslationsSubmitSummaryStrings;
     review?: SyAtlasTranslationsSubmitReviewStrings;
+    duplicate?: SyAtlasTranslationsSubmitDuplicateStrings;
     done?: SyAtlasTranslationsSubmitDoneStrings;
   };
   correction?: {
@@ -10349,6 +10367,29 @@ export interface SyAtlasTranslationsSubmitReviewStrings {
   send?: string;
   [k: string]: unknown;
 }
+export interface SyAtlasTranslationsSubmitDuplicateStrings {
+  /**
+   * Heading of the notice.
+   */
+  title?: string;
+  /**
+   * Line under the heading, above the classes found.
+   */
+  body?: string;
+  /**
+   * Button the sender presses to say their class is not one of those shown.
+   */
+  distinct?: string;
+  /**
+   * Line in the note our team receives after that button. %{classes} = the classes shown, as a list.
+   */
+  note?: string;
+  /**
+   * One class inside that line. %{title} = its name, %{id} = its number.
+   */
+  note_class?: string;
+  [k: string]: unknown;
+}
 export interface SyAtlasTranslationsSubmitDoneStrings {
   /**
    * Receipt heading.
@@ -11166,6 +11207,7 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
         errors?: T;
         summary?: T;
         review?: T;
+        duplicate?: T;
         done?: T;
       };
   correction?:
