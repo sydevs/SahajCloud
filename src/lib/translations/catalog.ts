@@ -1,0 +1,245 @@
+/**
+ * Every key one translations schema declares, with where its value is stored
+ * and what the schema says about it — the one reading of a schema that the
+ * resolver, the machine-file tooling, the save hook and the review marks share.
+ *
+ * A leaf is a **declared** key: a `plural` key is one leaf whose value is a
+ * family of CLDR forms, stored as `<key>_<category>`.
+ */
+
+import { PLURAL_CATEGORIES, type PluralCategory } from './pluralCategories'
+import { lexicalToMarkdown } from './richText'
+
+/**
+ * A plural key's declared English: one value per CLDR category. English needs
+ * only `one` and `other`; `pluralize()` resolves `few` and `many` to `other`.
+ */
+export type PluralDefault = Partial<Record<PluralCategory, string>>
+
+export type LeafProp = {
+  type: 'string' | 'richText'
+  plural?: boolean
+  /** The key's English: a string, a {@link PluralDefault}, or Markdown for richText. */
+  default?: string | PluralDefault
+  /**
+   * The key this one used to be called, as a dotted schema path. A migration
+   * calling `renameTranslationKey` carries the stored overrides across.
+   */
+  renamedFrom?: string
+}
+
+export type SchemaNode = {
+  type: 'object'
+  description?: string
+  properties?: Record<string, LeafProp | SchemaNode>
+}
+
+export type CatalogSchema = { properties?: Record<string, SchemaNode> }
+
+export function isObjectNode(node: LeafProp | SchemaNode): node is SchemaNode {
+  return node.type === 'object'
+}
+
+/** Flatten a Lexical richText value (or a plain string) to its text content. */
+export function extractPlainText(node: unknown): string {
+  if (!node) return ''
+  if (typeof node === 'string') return node
+  if (Array.isArray(node)) return node.map(extractPlainText).join('')
+  if (typeof node === 'object') {
+    const obj = node as Record<string, unknown>
+    if (typeof obj.text === 'string') return obj.text
+    if (Array.isArray(obj.children)) return extractPlainText(obj.children)
+    if (obj.root) return extractPlainText(obj.root)
+  }
+  return ''
+}
+
+export interface TranslationLeaf {
+  /** The declared dotted path: `common.chrome.back`, `navigation.home`. */
+  path: string
+  /** The Payload group the leaf sits in, `null` for a flat tab. */
+  groupField: string | null
+  /** The leaf group's JSON field, or for a richText key its own field. */
+  fieldName: string
+  /** The key inside the JSON field; `null` for a richText key. */
+  innerKey: string | null
+  plural: boolean
+  /** The declared English: a string, a plural family, or Markdown for richText. */
+  english?: string | PluralDefault
+  description?: string
+  maxLength?: number
+  strict?: boolean
+  renamedFrom?: string
+}
+
+type Meta = LeafProp & { description?: string; maxLength?: number; strict?: boolean }
+
+function leaf(
+  path: string,
+  groupField: string | null,
+  group: string,
+  key: string,
+  prop: Meta,
+): TranslationLeaf {
+  const richText = prop.type === 'richText'
+  return {
+    path,
+    groupField,
+    fieldName: richText ? `${group}_${key}` : group,
+    innerKey: richText ? null : key,
+    plural: prop.plural === true,
+    ...(prop.default !== undefined ? { english: prop.default } : {}),
+    ...(prop.description ? { description: prop.description } : {}),
+    ...(typeof prop.maxLength === 'number' ? { maxLength: prop.maxLength } : {}),
+    ...(prop.strict === true ? { strict: true } : {}),
+    ...(prop.renamedFrom ? { renamedFrom: prop.renamedFrom } : {}),
+  }
+}
+
+/**
+ * The leaves of one schema, in declaration order. Mirrors the storage rules of
+ * `buildTranslationTabs`: a tab with sub-groups wraps them in a group named
+ * after the tab, a flat tab is one JSON field named after it.
+ */
+export function collectTranslationLeaves(schema: CatalogSchema): TranslationLeaf[] {
+  const out: TranslationLeaf[] = []
+  for (const [tab, node] of Object.entries(schema.properties ?? {})) {
+    if (tab.trim().length === 0 || !isObjectNode(node)) continue
+    const children = node.properties ?? {}
+    const nested = Object.values(children).some(isObjectNode)
+
+    if (!nested) {
+      for (const [key, prop] of Object.entries(children)) {
+        if (isObjectNode(prop)) continue
+        out.push(leaf(`${tab}.${key}`, null, tab, key, prop as Meta))
+      }
+      continue
+    }
+
+    for (const [sub, subNode] of Object.entries(children)) {
+      if (!isObjectNode(subNode)) continue
+      for (const [key, prop] of Object.entries(subNode.properties ?? {})) {
+        if (isObjectNode(prop)) continue
+        out.push(leaf(`${tab}.${sub}.${key}`, tab, sub, key, prop as Meta))
+      }
+    }
+  }
+  return out
+}
+
+/** The top-level document fields a schema's values live in. */
+export function translationFieldNames(leaves: TranslationLeaf[]): string[] {
+  return [...new Set(leaves.map((l) => l.groupField ?? l.fieldName))]
+}
+
+type Doc = Record<string, unknown>
+
+function isRecord(value: unknown): value is Doc {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** The object a leaf's field sits in, or `null` when the document has none. */
+function container(doc: Doc, l: TranslationLeaf): Doc | null {
+  if (l.groupField === null) return doc
+  const group = doc[l.groupField]
+  return isRecord(group) ? group : null
+}
+
+/**
+ * Whether `doc` carries the field a leaf is stored in. A partial write leaves
+ * a field out, and Payload keeps its stored value — which is not a cleared one.
+ */
+export function holdsField(doc: Doc | null | undefined, l: TranslationLeaf): boolean {
+  const parent = doc ? container(doc, l) : null
+  return parent !== null && Object.hasOwn(parent, l.fieldName)
+}
+
+/** The raw stored value of one storage key (`innerKey` or `<innerKey>_<category>`). */
+export function storedAt(doc: Doc | null | undefined, l: TranslationLeaf, key?: string): unknown {
+  if (!doc) return undefined
+  const parent = container(doc, l)
+  if (!parent) return undefined
+  if (l.innerKey === null) return parent[l.fieldName]
+  const blob = parent[l.fieldName]
+  return isRecord(blob) ? blob[key ?? l.innerKey] : undefined
+}
+
+/** A string with visible text, the only value a reader is ever handed. */
+export function isFilled(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+/** The storage keys of a leaf: one, or a plural family. */
+export function storageKeys(l: TranslationLeaf): string[] {
+  if (l.innerKey === null) return []
+  if (!l.plural) return [l.innerKey]
+  return PLURAL_CATEGORIES.map((category) => `${l.innerKey}_${category}`)
+}
+
+/** The category a plural storage key names. */
+export function categoryOf(l: TranslationLeaf, key: string): PluralCategory {
+  return key.slice((l.innerKey ?? '').length + 1) as PluralCategory
+}
+
+/** A stored richText value that renders some text. */
+export function hasRichText(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && extractPlainText(value).trim().length > 0
+}
+
+/**
+ * A leaf's value as stored in one locale's document — a string, a family of
+ * filled plural forms, or a Lexical tree — or `undefined` when nothing is
+ * filled. A blank is never a value.
+ */
+export function storedValue(doc: Doc | null | undefined, l: TranslationLeaf): unknown {
+  if (l.innerKey === null) {
+    const value = storedAt(doc, l)
+    return hasRichText(value) ? value : undefined
+  }
+  if (!l.plural) {
+    const value = storedAt(doc, l)
+    return isFilled(value) ? value : undefined
+  }
+  const forms: Partial<Record<PluralCategory, string>> = {}
+  for (const category of PLURAL_CATEGORIES) {
+    const value = storedAt(doc, l, `${l.innerKey}_${category}`)
+    if (isFilled(value)) forms[category] = value
+  }
+  return Object.keys(forms).length > 0 ? forms : undefined
+}
+
+/**
+ * One string for any value a leaf can hold, from code or from storage — a
+ * plural family as `category=text` lines, richText as its Markdown subset — so
+ * a stored Lexical tree and the Markdown it came from compare equal.
+ */
+export function canonicalText(l: TranslationLeaf, value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined
+  if (l.innerKey === null) {
+    const markdown = typeof value === 'string' ? value : lexicalToMarkdown(value)
+    return markdown.trim().length > 0 ? markdown : undefined
+  }
+  if (typeof value === 'string') return value.trim().length > 0 ? value : undefined
+  if (typeof value !== 'object') return undefined
+  const forms = value as Partial<Record<PluralCategory, unknown>>
+  const lines = PLURAL_CATEGORIES.filter((c) => isFilled(forms[c])).map((c) => `${c}=${forms[c]}`)
+  return lines.length > 0 ? lines.join('\n') : undefined
+}
+
+/**
+ * A short fingerprint of a canonical text (cyrb53). Not cryptographic: it
+ * notices that copy changed, and it is synchronous and dependency-free so the
+ * admin can compute the same value the server stores.
+ */
+export function textHash(text: string): string {
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ ch, 2654435761)
+    h2 = Math.imul(h2 ^ ch, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0')
+}

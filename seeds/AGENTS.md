@@ -82,105 +82,13 @@ Server-Sent Events (SSE) with progress updates.
 ## Available scripts
 
 `pnpm seed --help` lists them (`VALID_SCRIPTS` and `SCRIPT_DESCRIPTIONS` in [run.ts](run.ts)).
-A bare `pnpm seed` runs only what is in `SCRIPT_RUN_ORDER`. ⚠ `file-transcripts` is deliberately
-out of it: every run it queues is a paid vendor call, so it runs only by name.
+Every script runs only by name: a bare `pnpm seed` refuses. ⚠ `file-transcripts` queues a paid
+vendor call per file.
 
-### `translations` — real copy everywhere, and the locales it publishes
-
-One script, three globals, and no generated strings left in any of them.
-`wm-app-translations` and `wm-web-translations` both get real English copy
-from their own `data.en.json`.
-
-`sy-atlas-translations` reads one file per widget locale from
-`seeds/sy-atlas-translations/data.<locale>.json` and **publishes each locale on its own**. That is the point
-of the script, not a side effect: `sy-atlas-config.availableLocales` refuses
-a locale whose translations are not published (#705), so nothing an operator
-does in the admin can offer a language until this has run.
-
-**`wm-web-translations` is published in English too** (#707), so the CMS's
-own answer to "is English published?" matches the copy it holds. Its
-`_status` is a per-locale column (`localizeStatus`, #705), so publishing
-English leaves every other locale a draft.
-
-Four properties to preserve when you touch it:
-
-- **Publishing needs `_status: 'published'` in the data.**
-  `publishSpecificLocale` selects Payload's single-locale branch but does not
-  decide the status. Without it the write lands and the locale stays `draft`.
-- **`publishAllLocales` is not an option here.** It scopes itself through
-  `filterAvailableLocales`, which answers `['en']` for a request with no
-  user — every seed request.
-- **`emails` and `event.auto_title` hold live production data.** No seed file
-  carries them, and English alone fills a key that is blank today. See
-  `src/globals/AGENTS.md`.
-- **Do not copy the publish onto `wm-app-translations`.** One `_status`
-  covers every locale there, so publishing it would claim 19 translated
-  languages from an English-only file.
-
-⚠ **Two things the wm-web publish does not do**, both easy to assume:
-
-- It is not what lets `wm-web-config.availableLocales` offer `en`. English is
-  **exempt** from that field's publish gate by design — gating the one locale
-  nobody can deselect would deadlock the save (`src/fields/availableLocalesField.ts`).
-  The gate gates every _other_ locale.
-- It does not change what a read returns. A global read comes back identical
-  whether `draft` is true, false, or unset. The publish sets state.
-
-A `plural: true` key is stored as its CLDR family (`<key>_one`/`_few`/
-`_many`/`_other`), and since #705 the column's JSON Schema declares exactly
-those names — so seed data must write the expanded keys, never the declared
-one. English populates `_one` and `_other`; it has no `few` or `many` form,
-and i18next falls back to `other`.
-
-⚠ **A key the schema declares a `default` for is not in `data.en.json` at all**,
-including a plural key, which declares one value per form since #1317. The
-schema is that key's one English home, and the boot reconciliation is what puts
-it into a database — so a second copy here would be free to disagree with it.
-`sy-atlas-translations` and `wm-web-translations` are in that position now:
-their schemas are the sites' own (`src/globals/AGENTS.md`), and what stays in a
-corpus file is the other locales' translations, plus English for the keys
-declaring no default.
-
-⚠ **`sy-atlas-translations/data.en.json` therefore holds no key at all** since
-#1324, when the last 64 moved upstream and gained a declared default. It keeps
-its `_meta` rather than being deleted: the per-locale loop reads one file per
-locale and checks `_meta.locale` against the slot it came from, and English is
-published from that write like every other locale. The write is not empty —
-`withEnglishDefaults` fills it from the schema. The nine translation files beside
-it are untouched, because a schema default is English only.
-
-⚠ **A key no schema declares reaches no translator**, so leaving one in a corpus
-file seeds copy the admin never renders a row for. It is not deleted — the
-validated shape is open (`src/fields/translationsField.ts`) — which makes it
-quieter than it sounds and no more useful.
-`tests/unit/atlas-translations-schema.spec.ts` and
-`tests/unit/wm-web-translations-seed.spec.ts` hold both rules for their own
-global.
-
-A key a locale has no translation for is **omitted, never blank**: the
-client-read English merge serves English for it, and a blank would defeat
-that merge.
-
-⚠ **Every seed file's `_meta` header is stripped on import**, so nothing but a
-person reads it. It carried a `schema_version` quoting the schema's tab, group
-and key counts until #1317: a site owns its keys now, so the shape moves on
-every sync commit, and the line was a claim about twelve files that one spec
-existed to keep honest. Do not reintroduce a `_meta` field that restates the
-schema.
-
-⚠ **`seeds/wm-app-translations/` holds data, not a script.** Its
-`data.en.json` and its `lexicalConverter.ts` — the seed's own Markdown →
-Lexical conversion — are what `translations` reads. A `wm-app-translations`
-script of its own existed until #1169 and was retired as a strict subset of
-this one.
-
-⚠ **`wm-web-translations` is seeded in English only.** Its other locales were loaded into production once, from
-machine-assisted drafts, by a one-off `wm-web-locales` script (#1213), and are
-editor-owned from then on. That script and its data files are gone, so nothing
-can overwrite an editor's wording — and a fresh database or a preview holds
-English alone for this global. **Which locales production holds is now only in the
-database**: read them off the global in the admin, never off `LOCALES`, which is
-every locale the CMS supports.
+⚠ **No script seeds a translations global.** A key's English is its schema's `default`, every
+other locale's is a committed machine translation, and both are read from code by the resolver
+(`src/lib/translations/AGENTS.md`), so a fresh database or a preview serves every language with
+nothing stored. The `translations` script and its corpus files went with that.
 
 ### `file-transcripts` — the bulk re-request
 
@@ -310,7 +218,6 @@ details.
    excludes — the script works locally and fails on every deployed target.
    Import the exported constant; never spell the path twice.
 
-Copy the shape of an existing importer — `seeds/translations/import.ts` reads committed data
-files, `seeds/file-transcripts/import.ts` reads what the target holds. Two things every importer
-keeps: pass an explicit `identifier` to `upsert()`, and `addError` and continue rather than throw,
-so one bad row never stops the run.
+Copy the shape of `seeds/file-transcripts/import.ts`, which reads what the target holds. Two
+things every importer keeps: pass an explicit `identifier` to `upsert()`, and `addError` and
+continue rather than throw, so one bad row never stops the run.

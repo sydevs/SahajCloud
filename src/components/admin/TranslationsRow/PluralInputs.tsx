@@ -6,6 +6,8 @@ import { AutoGrowTextarea } from './AutoGrowTextarea'
 import { EnglishReference } from './EnglishReference'
 import { pluralExampleForCategory } from './plural'
 
+type Forms = Partial<Record<string, string>>
+
 export interface PluralInputsProps {
   /** Base key; each category is stored at `<baseKey>_<category>`. */
   baseKey: string
@@ -15,7 +17,10 @@ export interface PluralInputsProps {
   categories: string[]
   isEnglish: boolean
   values: Record<string, string>
-  englishMap: Record<string, string> | null
+  /** English's forms, shown under each input of another locale. */
+  english: Forms | null
+  /** What code supplies for each form: the placeholder. */
+  code: Forms | null
   isLoadingEnglish?: boolean
   isErrorEnglish?: boolean
   readOnly?: boolean
@@ -34,7 +39,8 @@ export const PluralInputs: React.FC<PluralInputsProps> = ({
   categories,
   isEnglish,
   values,
-  englishMap,
+  english,
+  code,
   isLoadingEnglish,
   isErrorEnglish,
   readOnly,
@@ -57,11 +63,11 @@ export const PluralInputs: React.FC<PluralInputsProps> = ({
               value={values[storageKey] ?? ''}
               onChange={(next) => onChange(storageKey, next)}
               readOnly={readOnly}
-              placeholder="Enter translation..."
+              placeholder={code?.[category] ?? code?.other ?? ''}
               ariaLabel={`Translation for ${storageKey} (${category})`}
             />
             <EnglishReference
-              value={isEnglish ? '' : (englishMap?.[storageKey] ?? '')}
+              value={english?.[category] ?? english?.other ?? ''}
               isEnglish={isEnglish}
               isLoading={isLoadingEnglish}
               isError={isErrorEnglish}

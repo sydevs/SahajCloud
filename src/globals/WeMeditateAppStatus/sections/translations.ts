@@ -1,116 +1,105 @@
 import translationsSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
-import { getLocaleLabel, isValidLocale } from '@/lib/locales'
+import { DEFAULT_LOCALE, getLocaleLabel, isValidLocale } from '@/lib/locales'
 import { type GroupSpec, type SectionSpec } from '@/lib/status'
-import type { LeafLookup, SchemaNode } from '@/lib/translations/schemaWalker'
-import { collectLeafLookups, extractPlainText } from '@/lib/translations/schemaWalker'
+import {
+  collectTranslationLeaves,
+  storedValue,
+  type CatalogSchema,
+} from '@/lib/translations/catalog'
+import { isEnglish } from '@/lib/translations/machineFiles'
+import { machineFileFor } from '@/lib/translations/machineText'
+import { englishText } from '@/lib/translations/resolve'
+import {
+  isReviewMarks,
+  readerText,
+  REVIEW_FIELD,
+  reviewState,
+  type ReviewMarks,
+} from '@/lib/translations/review'
+import { codeValueFor } from '@/lib/translations/save'
 
 import { isolatedReq, type WeMeditateAppStatusConfig } from './shared'
 
-const tabProperties =
-  (translationsSchema as { properties?: Record<string, SchemaNode> }).properties ?? {}
-const tabEntries = Object.entries(tabProperties)
+const SLUG = 'wm-app-translations'
+const leaves = collectTranslationLeaves(translationsSchema as CatalogSchema)
+const tabs = Object.keys((translationsSchema as CatalogSchema).properties ?? {})
 
-function isPopulated(translations: Record<string, unknown>, lookup: LeafLookup): boolean {
-  const container: Record<string, unknown> = lookup.groupField
-    ? ((translations[lookup.groupField] as Record<string, unknown> | undefined) ?? {})
-    : translations
-
-  if (lookup.innerKey === null) {
-    const raw = container[lookup.fieldName]
-    if (raw == null) return false
-    return extractPlainText(raw).trim().length > 0
-  }
-  const blob = container[lookup.fieldName] as Record<string, unknown> | null | undefined
-  if (!blob || typeof blob !== 'object') return false
-  const value = blob[lookup.innerKey]
-  return typeof value === 'string' && value.trim().length > 0
-}
-
-/**
- * Returns a human-readable label for a translation key suitable for display
- * in the missing-keys table.
- *
- * For string fields: returns dot-notation within the tab, e.g. "settings.logout"
- * or just "loading" for simple (non-nested) tabs.
- *
- * For richText fields: extracts the key name by stripping the enclosing slug
- * prefix from fieldName (e.g. "daily_welcome" → "welcome",
- * "settings_title" under groupField "profile" → "settings.title").
- */
-function getLookupLabel(lookup: LeafLookup): string {
-  if (lookup.innerKey !== null) {
-    return lookup.groupField ? `${lookup.fieldName}.${lookup.innerKey}` : lookup.innerKey
-  }
-  // RichText: fieldName is "<slug>_<key>" — strip the leading slug prefix.
-  if (lookup.groupField !== null) {
-    // Nested tab: fieldName is "<subSlug>_<key>", groupField is the tab slug.
-    const idx = lookup.fieldName.indexOf('_')
-    if (idx > 0) {
-      const subSlug = lookup.fieldName.slice(0, idx)
-      const key = lookup.fieldName.slice(idx + 1)
-      return `${subSlug}.${key}`
-    }
-  } else {
-    // Simple tab: fieldName is "<tabSlug>_<key>".
-    const idx = lookup.fieldName.indexOf('_')
-    if (idx > 0) return lookup.fieldName.slice(idx + 1)
-  }
-  return lookup.fieldName
-}
+type Doc = Record<string, unknown>
 
 interface Ctx {
-  translations: Record<string, unknown>
+  translations: Doc
+  english: Doc | null
 }
 
-const tabAggregateGroups: GroupSpec<Ctx, WeMeditateAppStatusConfig>[] = tabEntries.map(
-  ([tabSlug, tabSchema]) => {
-    const lookups = collectLeafLookups(tabSlug, tabSchema)
-    return {
-      key: `translations-${tabSlug}`,
-      label: `${tabSlug.charAt(0).toUpperCase()}${tabSlug.slice(1)} strings`,
-      description: `Every key under the ${tabSlug.charAt(0).toUpperCase()}${tabSlug.slice(1)} translations tab has a non-empty value for this locale.`,
-      type: 'aggregate',
-      threshold: lookups.length,
-      rowDisplay: 'collapse-passing',
-      evaluate: async ({ translations }) => {
-        const items = lookups.map((lookup) => {
-          const label = getLookupLabel(lookup)
-          return {
-            id: label,
-            label,
-            checks: [{ key: 'is-populated', passed: isPopulated(translations, lookup) }],
-          }
-        })
-        return { items }
-      },
-    }
-  },
-)
+const capitalized = (slug: string) => `${slug.charAt(0).toUpperCase()}${slug.slice(1)}`
+
+/**
+ * One group per tab: a key passes once a manager has reviewed the text a
+ * reader of the locale sees, against its English as it stands. Every key has
+ * text, its machine translation at least, so "is there a value" no longer
+ * says anything. English is the source, so it passes.
+ */
+const tabAggregateGroups: GroupSpec<Ctx, WeMeditateAppStatusConfig>[] = tabs.map((tabSlug) => {
+  const tabLeaves = leaves.filter((l) => l.path.startsWith(`${tabSlug}.`))
+  return {
+    key: `translations-${tabSlug}`,
+    label: `${capitalized(tabSlug)} strings`,
+    description: `Every key under the ${capitalized(tabSlug)} translations tab has been reviewed in this locale.`,
+    type: 'aggregate',
+    threshold: tabLeaves.length,
+    rowDisplay: 'collapse-passing',
+    evaluate: async ({ translations, english }, { locale }) => {
+      const machine = isEnglish(locale) ? undefined : machineFileFor(SLUG, locale)
+      const marks: ReviewMarks = isReviewMarks(translations[REVIEW_FIELD])
+        ? (translations[REVIEW_FIELD] as ReviewMarks)
+        : {}
+      const items = tabLeaves.map((l) => {
+        const label = l.path.slice(tabSlug.length + 1)
+        const passed =
+          isEnglish(locale) ||
+          reviewState(
+            marks[l.path],
+            englishText(l, english),
+            readerText(l, storedValue(translations, l), codeValueFor(l, locale, machine)),
+          ) === 'reviewed'
+        return { id: label, label, checks: [{ key: 'is-reviewed', passed }] }
+      })
+      return { items }
+    },
+  }
+})
 
 export const translationsSection: SectionSpec<WeMeditateAppStatusConfig, Ctx> = {
   key: 'translations',
   label: 'Translations',
-  description: 'Every translations tab has values for this locale and an admin has signed off.',
+  description:
+    'Every translations tab has been reviewed in this locale and an admin has signed off.',
   tutorialLink: 'https://example.com/tutorials/translations',
   checks: {
     'is-published': {
       label: 'Translations published',
       description: 'The translations global is published for this locale.',
     },
-    'is-populated': {
-      label: 'Populated',
-      description: 'This translation key has a non-empty value for the selected locale.',
+    'is-reviewed': {
+      label: 'Reviewed',
+      description:
+        'A manager marked the text this locale shows for the key reviewed, against its current English.',
     },
   },
   prepare: async ({ payload, locale, req }) => {
-    const translations = (await payload.findGlobal({
-      slug: 'wm-app-translations',
-      locale,
-      fallbackLocale: false,
-      depth: 0,
-      req: isolatedReq(req),
-    })) as unknown as Record<string, unknown>
-    return { translations }
+    const read = async (code: string) =>
+      (await payload.findGlobal({
+        slug: SLUG,
+        locale: code as never,
+        fallbackLocale: false,
+        depth: 0,
+        req: isolatedReq(req),
+      })) as unknown as Doc
+    const [translations, english] = await Promise.all([
+      read(locale),
+      locale === DEFAULT_LOCALE ? Promise.resolve(null) : read(DEFAULT_LOCALE),
+    ])
+    return { translations, english: english ?? translations }
   },
   groups: [
     {

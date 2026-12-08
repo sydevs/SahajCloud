@@ -11,11 +11,13 @@ import { describe, expect, it } from 'vitest'
 import { SessionReminderEmail } from '@/emails/SessionReminderEmail'
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import { buildReminderEmailDetails, occurrenceLine } from '@/lib/notifications/registrationDetails'
-import { type EmailStrings, EMAIL_STRING_DEFAULTS } from '@/lib/translations/emailStrings'
+import type { EmailStrings } from '@/lib/translations/emailStrings'
 import type { Event } from '@/payload-types'
 import { getEmailBrand, renderEmail } from '@/plugins/email'
 
-const strings: EmailStrings = { ...EMAIL_STRING_DEFAULTS }
+import { ENGLISH_EMAIL_STRINGS } from '../utils/emailStrings'
+
+const strings: EmailStrings = { ...ENGLISH_EMAIL_STRINGS }
 const brand = getEmailBrand('sahaj-atlas')
 const UNSUBSCRIBE_URL = 'https://cloud.test/registrations/unsubscribe?token=TKN-1'
 
@@ -116,7 +118,7 @@ describe('occurrenceLine / buildReminderEmailDetails', () => {
       schedule,
     } as unknown as Event
 
-    const details = buildReminderEmailDetails(event, '2026-07-21T09:00:00.000Z')
+    const details = buildReminderEmailDetails(event, '2026-07-21T09:00:00.000Z', { strings })
     expect(details.sessions).toBeNull()
     expect(details.scheduleLine).toContain('21 July 2026')
     expect(details.location).toEqual({ type: 'online', joinUrl: 'https://meet.example.com/abc' })

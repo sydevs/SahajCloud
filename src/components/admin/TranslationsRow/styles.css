@@ -318,3 +318,31 @@
 .translations-row__absent {
   color: var(--theme-elevation-500);
 }
+
+/* Review state, beside a row's title. */
+.translations-row__review {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--base) * 0.4);
+  margin-top: calc(var(--base) * 0.25);
+}
+
+.translations-row__use-code {
+  margin-top: calc(var(--base) * 0.25);
+}
+
+/* The head of a translations tab: counts, the filter, mark-all. */
+.translations-review-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--base) * 0.5);
+  padding: calc(var(--base) * 0.5) 0;
+  margin-bottom: calc(var(--base) * 0.5);
+  border-bottom: 1px solid var(--theme-elevation-100);
+}
+
+.translations-review-bar__counts {
+  color: var(--theme-elevation-600);
+  margin-right: auto;
+}

@@ -7,11 +7,11 @@
  */
 
 import {
-  collectLeafLookups,
+  collectTranslationLeaves,
   isObjectNode,
   type LeafProp,
   type SchemaNode,
-} from '@/lib/translations/schemaWalker'
+} from '@/lib/translations/catalog'
 
 export type SchemaRoot = { properties?: Record<string, LeafProp | SchemaNode> }
 
@@ -32,12 +32,14 @@ function leafGroups(node: SchemaNode): number {
 }
 
 /**
- * Counted through `collectLeafLookups`, the walker the English merge uses, so
+ * Counted through `collectTranslationLeaves`, the walker every reader uses, so
  * this answer cannot disagree with the one production reaches. `innerKey` is
  * null for a richText leaf, which no key count includes.
  */
 function declaredKeys(tabSlug: string, tabNode: SchemaNode): number {
-  return collectLeafLookups(tabSlug, tabNode).filter((lookup) => lookup.innerKey !== null).length
+  return collectTranslationLeaves({ properties: { [tabSlug]: tabNode } }).filter(
+    (leaf) => leaf.innerKey !== null,
+  ).length
 }
 
 /**

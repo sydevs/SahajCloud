@@ -7,10 +7,9 @@
  * Can be used to seed both local development and production environments.
  *
  * Usage:
- *   pnpm seed [script...] [options]
+ *   pnpm seed <script...> [options]
  *
  * Scripts:
- *   translations      - Seed English copy into the three translation globals
  *   file-transcripts  - Transcribe every audio and video file that has no transcript
  *
  * Options:
@@ -26,11 +25,10 @@
  * needed against a local server. They are only required for a remote target.
  *
  * Examples:
- *   pnpm seed                           # Run every script in SCRIPT_RUN_ORDER
- *   pnpm seed translations --dry-run    # Run a single script
+ *   pnpm seed file-transcripts --dry-run    # Count what a run would queue
  *
- *   # Seed production
- *   SAHAJCLOUD_URL=https://cloud.sydevelopers.com pnpm seed translations
+ *   # Against production
+ *   SAHAJCLOUD_URL=https://cloud.sydevelopers.com pnpm seed file-transcripts
  */
 
 import type { ScriptName, VerificationResult } from './lib/expectedCounts'
@@ -40,16 +38,10 @@ import { seedEnv } from './env'
 import { SCRIPT_DATA_FILES } from './lib/dataFiles'
 import { accessTokenHeaders, PREVIEW_ADMIN_ADDRESS } from '../src/lib/preview/proxy'
 
-const VALID_SCRIPTS: ScriptName[] = [
-  'translations',
-  // Never in SCRIPT_RUN_ORDER: every run it queues is a paid vendor call.
-  'file-transcripts',
-]
-
-const SCRIPT_RUN_ORDER: ScriptName[] = ['translations']
+// Each runs only by name: `file-transcripts` queues a paid vendor call per file.
+const VALID_SCRIPTS: ScriptName[] = ['file-transcripts']
 
 const SCRIPT_DESCRIPTIONS: Record<ScriptName, string> = {
-  translations: 'Seed English copy for all three translation globals',
   'file-transcripts': 'Transcribe every audio and video file that has no transcript (paid runs)',
 }
 
@@ -127,9 +119,7 @@ function printUsage(): void {
 📦 Seed Script Runner
 
 Usage:
-  pnpm seed [script...] [options]
-
-If no script is specified, runs: ${SCRIPT_RUN_ORDER.join(' → ')}
+  pnpm seed <script...> [options]
 
 Available Scripts:
 ${scriptLines()}
@@ -146,12 +136,10 @@ Environment Variables:
 Local dev enables auto-login, so seeding localhost needs no credentials.
 
 Examples:
-  pnpm seed                           # Run every script in the order above
-  pnpm seed --dry-run                 # Dry run those scripts
-  pnpm seed translations --update     # Update existing records
+  pnpm seed file-transcripts --dry-run    # Count what a run would queue
 
-  # Seed production
-  SAHAJCLOUD_URL=https://cloud.sydevelopers.com pnpm seed translations
+  # Against production
+  SAHAJCLOUD_URL=https://cloud.sydevelopers.com pnpm seed file-transcripts
 `)
 }
 
@@ -876,8 +864,12 @@ async function main(): Promise<void> {
   const clearCache = optionArgs.includes('--clear-cache')
   const updateMode = optionArgs.includes('--update')
 
-  // If no scripts specified, run all in dependency order
-  const scripts = scriptsToRun.length > 0 ? scriptsToRun : SCRIPT_RUN_ORDER
+  if (scriptsToRun.length === 0) {
+    console.error('❌ Name a script to run.')
+    printScripts()
+    process.exit(1)
+  }
+  const scripts = scriptsToRun
 
   // Determine target URL
   const baseUrl = seedEnv.SAHAJCLOUD_URL || `http://localhost:${seedEnv.PORT}`

@@ -2,16 +2,13 @@
  * CLDR plural categories a translation key expands into when `plural: true`.
  *
  * The union across the app's locales (English needs only one/other; Russian,
- * Ukrainian, and Czech add few/many). `EMAIL_STRING_DEFAULTS` must define the
- * whole family for every plural key in the `emails` group, else `withDefaults`
- * drops a translated form — a guard test in `unit/translations-field.spec.ts`
- * enforces that sync against this exported constant.
+ * Ukrainian, and Czech add few/many). Storage cannot hold `zero` or `two`, so
+ * no locale may need them (`pluralCategoriesFor` in `./machineFiles`).
  *
- * It lives here, rather than in `@/fields/translationsField`, because two
- * unrelated owners read it: the field builder (storage keys) and the schema
- * walker (which keys a locale must populate). `createTranslator` leaves the
- * runtime choice of a category to i18next, which reads it from
- * `Intl.PluralRules`.
+ * Its own module because client code reads it too (the admin rows), and the
+ * field builder must not pull the server's resolver to get it.
+ * `createTranslator` leaves the runtime choice of a category to i18next, which
+ * reads it from `Intl.PluralRules`.
  */
 export const PLURAL_CATEGORIES = ['one', 'few', 'many', 'other'] as const
 

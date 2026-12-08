@@ -940,6 +940,8 @@ export interface Config {
         | 'en-AU'
         | 'hu'
         | 'nl'
+        | 'kn'
+        | 'fi'
       )
     | (
         | 'en'
@@ -961,6 +963,8 @@ export interface Config {
         | 'en-AU'
         | 'hu'
         | 'nl'
+        | 'kn'
+        | 'fi'
       )[];
   globals: {
     'wm-web-config': WmWebConfig;
@@ -1001,7 +1005,9 @@ export interface Config {
     | 'tr'
     | 'en-AU'
     | 'hu'
-    | 'nl';
+    | 'nl'
+    | 'kn'
+    | 'fi';
   widgets: {
     collections: CollectionsWidget;
   };
@@ -1012,6 +1018,7 @@ export interface Config {
       cleanupOrphanedMedia: TaskCleanupOrphanedMedia;
       deliverSubmission: TaskDeliverSubmission;
       expireEvents: TaskExpireEvents;
+      pruneTranslations: TaskPruneTranslations;
       recoverLostJobs: TaskRecoverLostJobs;
       screenSubmission: TaskScreenSubmission;
       sendPostEventFollowUps: TaskSendPostEventFollowUps;
@@ -3057,7 +3064,9 @@ export interface Meditation {
     | 'tr'
     | 'en-AU'
     | 'hu'
-    | 'nl';
+    | 'nl'
+    | 'kn'
+    | 'fi';
   /**
    * This should be the name of the yogi who did the recording. We need this for dynamic followup audio clips. Cannot be changed after creation.
    */
@@ -3279,6 +3288,8 @@ export interface File {
         | 'en-AU'
         | 'hu'
         | 'nl'
+        | 'kn'
+        | 'fi'
       )
     | null;
   createdAt?: string | null;
@@ -3354,6 +3365,7 @@ export interface PayloadJob {
           | 'cleanupOrphanedMedia'
           | 'deliverSubmission'
           | 'expireEvents'
+          | 'pruneTranslations'
           | 'recoverLostJobs'
           | 'screenSubmission'
           | 'sendPostEventFollowUps'
@@ -3406,6 +3418,7 @@ export interface PayloadJob {
         | 'cleanupOrphanedMedia'
         | 'deliverSubmission'
         | 'expireEvents'
+        | 'pruneTranslations'
         | 'recoverLostJobs'
         | 'screenSubmission'
         | 'sendPostEventFollowUps'
@@ -3562,7 +3575,9 @@ export interface Lecture {
           | 'tr'
           | 'en-AU'
           | 'hu'
-          | 'nl';
+          | 'nl'
+          | 'kn'
+          | 'fi';
         url: string;
         id?: string | null;
       }[]
@@ -5609,6 +5624,8 @@ export interface WmWebConfig {
     | 'en-AU'
     | 'hu'
     | 'nl'
+    | 'kn'
+    | 'fi'
   )[];
   /**
    * Audience(s) the public We Meditate Web site targets for audience-gated content (e.g. related lectures). The site has no per-user login, so this fixed set is what it passes as the `audiences` param.
@@ -5692,6 +5709,15 @@ export interface WmWebTranslation {
   blocks?: {
     general?: WmWebTranslationsBlocksGeneralStrings;
   };
+  review?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -6188,6 +6214,8 @@ export interface WmAppConfig {
     | 'en-AU'
     | 'hu'
     | 'nl'
+    | 'kn'
+    | 'fi'
   )[];
   classesPage: number | Page;
   liveMeditationsPage: number | Page;
@@ -6532,6 +6560,15 @@ export interface WmAppTranslation {
   };
   navigation?: WmAppTranslationsNavigationStrings;
   general?: WmAppTranslationsGeneralStrings;
+  review?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -8902,6 +8939,8 @@ export interface SyAtlasConfig {
     | 'en-AU'
     | 'hu'
     | 'nl'
+    | 'kn'
+    | 'fi'
   )[];
   /**
    * The client that owns every atlas page no other client claims — normally We Meditate. It must be published, have canonical ownership switched on, and have a verified embed; until all three hold, those pages keep the built-in We Meditate URLs and appear in no sitemap. Once all three hold, this also moves those pages’ canonical URLs onto the address that client’s embed was last verified at, in place of the built-in one — most of the atlas at once, and with no preview. Leave this empty to keep the built-in behaviour.
@@ -8989,6 +9028,15 @@ export interface SyAtlasTranslation {
   };
   seo?: SyAtlasTranslationsSeoStrings;
   emails?: SyAtlasTranslationsEmailsStrings;
+  review?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -11001,6 +11049,7 @@ export interface WmWebTranslationsSelect<T extends boolean = true> {
     | {
         general?: T;
       };
+  review?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -11128,6 +11177,7 @@ export interface WmAppTranslationsSelect<T extends boolean = true> {
       };
   navigation?: T;
   general?: T;
+  review?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -11255,6 +11305,7 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
       };
   seo?: T;
   emails?: T;
+  review?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -11342,6 +11393,17 @@ export interface TaskExpireEvents {
     trashed: number;
     remindersSent: number;
     failed: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskPruneTranslations".
+ */
+export interface TaskPruneTranslations {
+  input?: unknown;
+  output: {
+    pruned: number;
+    skipped: number;
   };
 }
 /**

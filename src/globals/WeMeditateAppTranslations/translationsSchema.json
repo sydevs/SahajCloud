@@ -11,38 +11,47 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "Welcome, friend",
               "description": "Hero title on the welcome screen. Short greeting (e.g. 'Welcome, friend')."
             },
             "subtitle": {
               "type": "string",
+              "default": "Let's get you meditating",
               "description": "Hero subtitle below the welcome title."
             },
             "get_started": {
               "type": "string",
+              "default": "Get started",
               "description": "Primary CTA that begins onboarding for a new user."
             },
             "use_existing_account": {
               "type": "string",
+              "default": "Use existing account",
               "description": "Secondary CTA for returning users who already have an account."
             },
             "privacy_policy_title": {
               "type": "string",
+              "default": "Privacy Policy",
               "description": "Title of the in-app webview screen that displays the Privacy Policy. The Privacy Policy body itself is the CMS page referenced by wm-app-config.privacyPolicyPage, not a translation string."
             },
             "terms_and_conditions_title": {
               "type": "string",
+              "default": "Terms & Conditions",
               "description": "Title of the in-app webview screen that displays the Terms & Conditions. The body itself is the CMS page referenced by wm-app-config.termsAndConditionsPage."
             },
             "email_app_unavailable": {
               "type": "string",
+              "default": "Couldn't open email app. Please install or set up a mail app.",
               "description": "Error toast shown when the OS cannot find an installed email client to handle a mailto: link from the welcome screen."
             },
             "link_open_failed": {
               "type": "string",
+              "default": "Couldn't open the link. Please try again.",
               "description": "Generic error toast shown when an inline link on the welcome screen fails to open."
             },
             "legal_disclaimer": {
               "type": "richText",
+              "default": "By continuing, you agree to our [Terms](wm-app-config://termsAndConditionsPage) & [Privacy Policy](wm-app-config://privacyPolicyPage)",
               "description": "Inline legal disclaimer below the primary CTAs. Renders two inline links to the in-app Terms and Privacy Policy webviews (URLs use the wemeditate://legal/* scheme — see ticket for full reference). Translators control word order, link placement, and the connector between the two link labels."
             }
           },
@@ -55,14 +64,17 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "What's your name?",
               "description": "Screen prompt asking the user for their name (e.g. “What’s your name?”)."
             },
             "placeholder": {
               "type": "string",
+              "default": "Your first name",
               "description": "Input field placeholder hint for the name field."
             },
             "continue": {
               "type": "string",
+              "default": "Continue",
               "description": "Primary CTA to confirm the entered name and continue onboarding."
             }
           },
@@ -75,6 +87,7 @@
           "properties": {
             "message_prefix": {
               "type": "string",
+              "default": "We are happy\nyou are here,\n",
               "description": "Multi-line greeting prefix shown above the user’s name. Preserve the embedded line breaks (\\n) — they control where the text wraps in the hero layout."
             }
           },
@@ -87,26 +100,32 @@
           "properties": {
             "get_started": {
               "type": "string",
+              "default": "Get started",
               "description": "Primary CTA used after the user picks their classification."
             },
             "option_complete_beginner": {
               "type": "string",
+              "default": "Never tried it, I'm completely new!",
               "description": "Selectable option for users completely new to meditation. Maps to userType = user-complete-beginner."
             },
             "option_tried_before": {
               "type": "string",
+              "default": "Tried it before, but didn't go deep into it",
               "description": "Selectable option for users who have tried meditation before but not deeply. Maps to userType = user-tried-before."
             },
             "option_attending_classes": {
               "type": "string",
+              "default": "Currently attending a newcomer class (in-person or online)",
               "description": "Selectable option for users currently in an in-person or online newcomer class. Maps to userType = user-attending-classes."
             },
             "option_yogi": {
               "type": "string",
+              "default": "Have been practicing for years",
               "description": "Selectable option for long-time Sahaja Yoga practitioners. Maps to userType = yogi (excluded from the ad-measurement path)."
             },
             "title": {
               "type": "richText",
+              "default": "Have you tried\n**Sahaja Yoga** before?",
               "description": "Screen title prompt (e.g. 'Have you tried Sahaja Yoga before?'). The brand fragment 'Sahaja Yoga' is rendered as a bold inline span; translators may choose a different word to bold or apply no bold per locale convention."
             }
           },
@@ -119,26 +138,32 @@
           "properties": {
             "page_moment_title": {
               "type": "string",
+              "default": "A moment of peace",
               "description": "Slide 1 title (e.g. 'A moment of peace')."
             },
             "page_moment_subtitle": {
               "type": "string",
+              "default": "Let's switch off those worries and thoughts.",
               "description": "Slide 1 supporting copy."
             },
             "page_true_self_subtitle": {
               "type": "string",
+              "default": "An ocean of pure joy and satisfaction lies within you.",
               "description": "Slide 2 supporting copy."
             },
             "page_unlock_potential_title": {
               "type": "string",
+              "default": "Unlock your potential",
               "description": "Slide 3 title (e.g. 'Unlock your potential')."
             },
             "page_unlock_potential_subtitle": {
               "type": "string",
+              "default": "There's a lot more to you than you realise!",
               "description": "Slide 3 supporting copy."
             },
             "page_true_self_title": {
               "type": "richText",
+              "default": "Get to know your **true self**",
               "description": "Slide 2 title (e.g. 'Get to know your true self'). The 'true self' fragment is rendered as a bold inline span; the Flutter renderer may also apply an accent colour to bolded segments on this slide."
             }
           },
@@ -151,34 +176,42 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "Help spread the word",
               "description": "Modal title (e.g. 'Help spread the word')."
             },
             "body_benefits": {
               "type": "string",
+              "default": "We are a non-profit with a modest budget, and this helps us spend it wisely: we see which outreach is useful, avoid bothering people who already use WeMeditate, and help ad platforms build lookalike audiences to find people with similar interests who may benefit from meditation.",
               "description": "Second paragraph explaining the benefits of granting consent (improving campaigns, using donations responsibly, suppressing ads to existing users, reaching similar people)."
             },
             "body_never_share": {
               "type": "richText",
+              "default": "**We'll never share** your mood, goals, hand sensations, reflections, location, or details about your practice.",
               "description": "Third paragraph listing categories that are never sent for advertising (mood, goals, hand sensations, reflections, class location, spiritual-practice details). Lead phrase 'We'll never share' is rendered as a bold inline span. Must remain consistent with the privacy filter in analytics-simplified/03-marketing-event-taxonomy.md §2."
             },
             "body_never_sell": {
               "type": "richText",
+              "default": "And **we never sell** your data to anyone, ever.",
               "description": "Fourth paragraph: short statement that the app never sells user data. Phrase 'we never sell' is rendered as a bold inline span."
             },
             "body_settings_hint": {
               "type": "string",
+              "default": "Help our outreach! You can change this anytime in Profile → Privacy & advertising.",
               "description": "Fifth paragraph telling the user they can change this anytime via Settings → Privacy & advertising. Preserve the arrow character (→) or substitute the locale equivalent."
             },
             "allow": {
               "type": "string",
+              "default": "Allow",
               "description": "Primary CTA granting consent (sets adsMarketingConsent = true)."
             },
             "reject": {
               "type": "string",
+              "default": "Reject",
               "description": "Decline CTA. Decline is a single tap and must not block account creation (see analytics-simplified/05-flutter-implementation.md §9)."
             },
             "body_intro": {
               "type": "richText",
+              "default": "With your permission, we'll share a few basic app usage and device details with Meta, Apple Search Ads and Google Ads, like app installs or completed sessions. ([what we share](wm-app-config://privacyPolicyPage#what-we-share)).",
               "description": "First paragraph of the consent modal. Contains an inline link (e.g. 'what we share') opening the privacy-detail sheet that lists the exact fields sent to Meta, Apple Search Ads and Google Ads. Link URL uses the wemeditate://legal/what-we-share scheme."
             }
           },
@@ -198,234 +231,292 @@
           "properties": {
             "start_meditation": {
               "type": "string",
+              "default": "Start meditation",
               "description": "Primary CTA on the hero card that begins the suggested meditation."
             },
             "start_now": {
               "type": "string",
+              "default": "Start now",
               "description": "Compact CTA used on secondary cards to start a meditation immediately."
             },
             "start_course": {
               "type": "string",
+              "default": "Start course",
               "description": "CTA on the Path promo card when the user has not started the course."
             },
             "continue_course": {
               "type": "string",
+              "default": "Continue course",
               "description": "CTA on the Path promo card when the user has progress to resume."
             },
             "start_the_course": {
               "type": "string",
+              "default": "Start the course",
               "description": "Long-form variant of start_course used in alternate layouts."
             },
             "continue_the_course": {
               "type": "string",
+              "default": "Continue the course",
               "description": "Long-form variant of continue_course used in alternate layouts."
             },
             "scroll_to_the_path": {
               "type": "string",
+              "default": "scroll to The Path",
               "description": "Accessibility / link label inviting the user to scroll down to the Path section."
             },
             "the_path_going_deeper": {
               "type": "string",
+              "default": "THE PATH: GOING DEEPER",
               "description": "Eyebrow label above the Path promo block (typically uppercase, e.g. 'THE PATH: GOING DEEPER')."
             },
             "your_morning_meditation": {
               "type": "string",
+              "default": "Your morning meditation",
               "description": "Hero title used in the morning time-of-day variant."
             },
             "your_afternoon_meditation": {
               "type": "string",
+              "default": "Your afternoon meditation",
               "description": "Hero title used in the afternoon time-of-day variant."
             },
             "your_evening_meditation": {
               "type": "string",
+              "default": "Your evening meditation",
               "description": "Hero title used in the evening time-of-day variant."
             },
             "morning_meditation_subtitle": {
               "type": "string",
+              "default": "Quick dose of joy, or a longer,\nmore personalised session",
               "description": "Hero subtitle for the morning variant. Preserve the embedded line break (\\n) — it controls hero layout."
             },
             "afternoon_meditation_subtitle": {
               "type": "string",
+              "default": "Personalise, or\ndive right in",
               "description": "Hero subtitle for the afternoon variant. Preserve the embedded line break (\\n)."
             },
             "evening_meditation_subtitle": {
               "type": "string",
+              "default": "Settle down, and unwind for the night ahead",
               "description": "Hero subtitle for the evening variant."
             },
             "path_going_deeper_title": {
               "type": "string",
+              "default": "The Path:\ngoing deeper",
               "description": "Title of the Path promo card on Home. Preserve the embedded line break (\\n)."
             },
             "path_going_deeper_subtitle": {
               "type": "string",
+              "default": "Self-paced meditation course to learn deeper aspects:",
               "description": "Subtitle of the Path promo card on Home."
             },
             "learn_from_source": {
               "type": "string",
+              "default": "LEARN FROM THE SOURCE",
               "description": "Eyebrow label above the Shri Mataji talks section on Home (typically uppercase)."
             },
             "hero_label_get_started": {
               "type": "string",
+              "default": "Get started",
               "description": "Eyebrow chip label on the hero card for pre-activation users (‘Get started’)."
             },
             "hero_label_try_something_new": {
               "type": "string",
+              "default": "Try something new",
               "description": "Eyebrow chip label on the hero card encouraging variation."
             },
             "hero_label_learn_from_source": {
               "type": "string",
+              "default": "Learn from the source",
               "description": "Eyebrow chip label on the hero card promoting Shri Mataji content."
             },
             "hero_label_meditate_with_others": {
               "type": "string",
+              "default": "Meditate with others",
               "description": "Eyebrow chip label on the hero card promoting community sessions."
             },
             "hero_label_discover": {
               "type": "string",
+              "default": "Discover",
               "description": "Eyebrow chip label on the hero card promoting discovery / Explore."
             },
             "shri_mataji_talks_title": {
               "type": "string",
+              "default": "Shri Mataji's Talks",
               "description": "Section title of the Shri Mataji talks block on Home."
             },
             "shri_mataji_talks_subtitle": {
               "type": "string",
+              "default": "Learn from the source - watch talks by the founder of Sahaja Yoga",
               "description": "Section subtitle of the Shri Mataji talks block on Home."
             },
             "see_more": {
               "type": "string",
+              "default": "See more",
               "description": "Inline link/CTA to expand a section or view more items."
             },
             "whats_your_priority_today": {
               "type": "string",
+              "default": "WHAT'S YOUR PRIORITY TODAY?",
               "description": "Eyebrow above the priority chooser on Home, daytime variant (typically uppercase)."
             },
             "whats_your_priority_tonight": {
               "type": "string",
+              "default": "WHAT'S YOUR PRIORITY TONIGHT?",
               "description": "Eyebrow above the priority chooser on Home, evening variant (typically uppercase)."
             },
             "whats_your_priority_tag": {
               "type": "string",
+              "default": "Priority",
               "description": "Chip tag label categorising priority-chooser cards."
             },
             "meditate_with_others_tag": {
               "type": "string",
+              "default": "Community",
               "description": "Chip tag label categorising community-session cards."
             },
             "improve_meditation_tag": {
               "type": "string",
+              "default": "Improve",
               "description": "Chip tag label categorising improvement / techniques cards."
             },
             "quick_morning": {
               "type": "string",
+              "default": "Quick dose of joy\nand clarity",
               "description": "Quick-meditation card title (morning). Preserve the embedded line break (\\n)."
             },
             "quick_afternoon": {
               "type": "string",
+              "default": "Quick\n\"pick-me-up\"",
               "description": "Quick-meditation card title (afternoon). Preserve the embedded line break (\\n) and quoted punctuation."
             },
             "quick_evening": {
               "type": "string",
+              "default": "Quick detox to\nsleep better",
               "description": "Quick-meditation card title (evening). Preserve the embedded line break (\\n)."
             },
             "longer_session": {
               "type": "string",
+              "default": "Longer, more\ntailored session",
               "description": "Card title for the longer/personalised session. Preserve the embedded line break (\\n)."
             },
             "help_me_deal": {
               "type": "string",
+              "default": "Help me deal\nwith something",
               "description": "Card title inviting users to find a meditation matched to a current feeling. Preserve the embedded line break (\\n)."
             },
             "help_me_deal_custom_title": {
               "type": "string",
+              "default": "Okay, let's start here.\nWhat are you feeling?",
               "description": "Title of the follow-up screen after the user taps the 'Help me deal' card. Preserve the embedded line break (\\n)."
             },
             "explore_deeper": {
               "type": "string",
+              "default": "Explore the\npractice deeper",
               "description": "Card title promoting deeper exploration of the practice. Preserve the embedded line break (\\n)."
             },
             "unlock_guided_meditations": {
               "type": "string",
+              "default": "Unlock guided meditations",
               "description": "Locked-state label shown on cards gated behind the first meditation."
             },
             "meditate_with_others": {
               "type": "string",
+              "default": "MEDITATE WITH OTHERS",
               "description": "Eyebrow above the community block on Home (typically uppercase)."
             },
             "find_class_near_you": {
               "type": "string",
+              "default": "Find a class\nnear you",
               "description": "Community card inviting the user to find a local in-person class. Preserve the embedded line break (\\n)."
             },
             "join_live_online_class": {
               "type": "string",
+              "default": "Join a live\nonline class",
               "description": "Community card inviting the user to join a live online class. Preserve the embedded line break (\\n)."
             },
             "improve_your_meditation": {
               "type": "string",
+              "default": "IMPROVE YOUR MEDITATION",
               "description": "Eyebrow above the improvement / techniques block on Home (typically uppercase)."
             },
             "improve_card_techniques_title": {
               "type": "string",
+              "default": "Techniques",
               "description": "Title of the Techniques card in the Improve block."
             },
             "improve_card_techniques_subtitle": {
               "type": "string",
+              "default": "Enhance your meditation with cleansing techniques",
               "description": "Subtitle of the Techniques card in the Improve block."
             },
             "improve_card_subtle_system_title": {
               "type": "string",
+              "default": "Subtle system",
               "description": "Title of the Subtle System card in the Improve block."
             },
             "improve_card_subtle_system_subtitle": {
               "type": "string",
+              "default": "Learn about chakras, channels, and Kundalini",
               "description": "Subtitle of the Subtle System card in the Improve block."
             },
             "highlights_title": {
               "type": "string",
+              "default": "HIGHLIGHTS",
               "description": "Eyebrow above the Highlights carousel on Home (typically uppercase)."
             },
             "get_back_in_the_flow": {
               "type": "string",
+              "default": "Get back in\nthe flow",
               "description": "Title used on the resume-card prompting the user back into the flow. Preserve the embedded line break (\\n)."
             },
             "live_now": {
               "type": "string",
+              "default": "Live now",
               "description": "Badge shown on the live-meditation card when a live session is currently in progress."
             },
             "minutes_short": {
               "type": "string",
+              "default": "min",
               "description": "Short abbreviation for minutes used in card chips (e.g. 'min')."
             },
             "live_countdown_days": {
               "type": "string",
+              "default": "days",
               "description": "Unit label for the days portion of the live-meditation countdown."
             },
             "live_countdown_hours": {
               "type": "string",
+              "default": "hours",
               "description": "Unit label for the hours portion of the live-meditation countdown."
             },
             "live_countdown_minutes": {
               "type": "string",
+              "default": "minutes",
               "description": "Unit label for the minutes portion of the live-meditation countdown."
             },
             "live_reminder_button_active": {
               "type": "string",
+              "default": "30m before",
               "description": "Label shown on the live-meditation reminder button when a 30-minute reminder is already scheduled."
             },
             "live_reminder_notification_title": {
               "type": "string",
+              "default": "Live meditation starts soon",
               "description": "Title of the scheduled local notification that reminds the user about an upcoming live meditation."
             },
             "live_reminder_notification_body": {
               "type": "string",
+              "default": "Your live meditation begins in 30 minutes.",
               "description": "Body of the scheduled local notification that reminds the user about an upcoming live meditation."
             },
             "live_reminder_permission_denied": {
               "type": "string",
+              "default": "Allow notifications to get a reminder before live meditation.",
               "description": "Inline message shown after the user denies the notification permission required for live-meditation reminders."
             },
             "live_reminder_permission_settings": {
               "type": "string",
+              "default": "Enable notifications in Settings to get live meditation reminders.",
               "description": "Inline message asking the user to enable notifications in OS Settings to receive live-meditation reminders."
             }
           },
@@ -438,34 +529,42 @@
           "properties": {
             "unlock_after_first_meditation": {
               "type": "string",
+              "default": "Complete your first meditation to unlock more",
               "description": "Locked-state message shown on Home cards that are gated behind completing the first meditation."
             },
             "path_coming_soon": {
               "type": "string",
+              "default": "Path content is coming soon",
               "description": "Placeholder shown when the Path tile on Home is not yet available for the current user/locale."
             },
             "something_went_wrong": {
               "type": "string",
+              "default": "Something went wrong",
               "description": "Generic error message shown on Home when a section fails to load."
             },
             "retry": {
               "type": "string",
+              "default": "Retry",
               "description": "Retry CTA used on Home error states."
             },
             "external_link_coming_soon": {
               "type": "string",
+              "default": "External links are coming soon",
               "description": "Toast shown when an external link card on Home is not yet wired up."
             },
             "card_action_not_available": {
               "type": "string",
+              "default": "This card action is not available yet",
               "description": "Toast shown when tapping a Home card whose action is not yet implemented."
             },
             "map_coming_soon": {
               "type": "string",
+              "default": "In-person classes are coming soon",
               "description": "Placeholder shown for the in-person class finder on Home before the feature ships."
             },
             "music_coming_soon": {
               "type": "string",
+              "default": "Music section is coming soon",
               "description": "Placeholder shown for the music section on Home before the feature ships."
             }
           },
@@ -477,26 +576,32 @@
           "properties": {
             "top_daily_unavailable": {
               "type": "string",
+              "default": "Daily meditation is unavailable right now.",
               "description": "Banner shown when the hero Daily meditation could not be resolved at all."
             },
             "top_daily_failed": {
               "type": "string",
+              "default": "Daily meditation failed to load.",
               "description": "Banner shown when the hero Daily meditation failed to load due to a network or content error."
             },
             "top_daily_random": {
               "type": "string",
+              "default": "Daily meditation did not load. Showing a random meditation.",
               "description": "Banner shown when the hero Daily meditation has been replaced by a random meditation fallback."
             },
             "quick_daily_unavailable": {
               "type": "string",
+              "default": "Quick meditations are unavailable right now.",
               "description": "Banner shown when the Quick meditations row could not be resolved."
             },
             "quick_daily_failed": {
               "type": "string",
+              "default": "Quick meditations failed to load.",
               "description": "Banner shown when the Quick meditations row failed to load."
             },
             "quick_daily_random": {
               "type": "string",
+              "default": "Daily quick meditations did not load. Showing random meditations.",
               "description": "Banner shown when the Quick meditations row has been replaced by random fallbacks."
             }
           },
@@ -515,18 +620,22 @@
           "properties": {
             "error_message": {
               "type": "string",
+              "default": "Failed to load the path. Please try again.",
               "description": "Error message shown when the Path tab fails to load."
             },
             "unit": {
               "type": "string",
+              "default": "UNIT",
               "description": "Eyebrow label above each unit on the Path overview (typically uppercase, e.g. 'UNIT')."
             },
             "retry": {
               "type": "string",
+              "default": "Retry",
               "description": "Retry CTA on the Path error state."
             },
             "more_steps_coming_soon": {
               "type": "string",
+              "default": "MORE STEPS COMING SOON",
               "description": "Placeholder shown at the bottom of the Path when no further steps are released yet (typically uppercase)."
             }
           },
@@ -539,26 +648,32 @@
           "properties": {
             "first_title": {
               "type": "string",
+              "default": "Welcome to the Path!",
               "description": "Carousel slide 1 title."
             },
             "first_text": {
               "type": "string",
+              "default": "In this course you will learn some of the main aspects of Sahaja Yoga meditation.\\n\\nEach step of the path features a guided meditation, but also some nuggets of knowledge and new techniques to improve your meditation!",
               "description": "Carousel slide 1 body. Two paragraphs separated by \\\\n\\\\n in the source."
             },
             "second_title": {
               "type": "string",
+              "default": "Your course to learn Sahaja Yoga Meditation",
               "description": "Carousel slide 2 title."
             },
             "second_text": {
               "type": "string",
+              "default": "You will gradually learn how to use Sahaja Yoga meditation to help with life's challenges and grow as a person through it.\\n\\nThe meditations will get more advanced as you progress through the path and learn more about this amazing system within you.",
               "description": "Carousel slide 2 body. Two paragraphs separated by \\\\n\\\\n in the source."
             },
             "third_title": {
               "type": "string",
+              "default": "Ready to begin?",
               "description": "Carousel slide 3 title."
             },
             "third_text": {
               "type": "string",
+              "default": "A journey of a 1000 miles starts with one step.\\n\\nSimply select the first step and let your journey of self-discovery begin!",
               "description": "Carousel slide 3 body. Two paragraphs separated by \\\\n\\\\n in the source."
             }
           },
@@ -570,26 +685,32 @@
           "properties": {
             "default_intro_quote": {
               "type": "string",
+              "default": "This Kundalini, when She passes through these six centers, She enlightens those centers, nourishes those centers and integrates them - so in totality you are all right.",
               "description": "Default intro quote used when no CMS-driven quote is available."
             },
             "author": {
               "type": "string",
+              "default": "Shri Mataji Nirmala Devi",
               "description": "Attribution under the intro quote."
             },
             "begin": {
               "type": "string",
+              "default": "Begin",
               "description": "Primary CTA that begins step 1."
             },
             "skip_title": {
               "type": "string",
+              "default": "Are you sure you want to exit?",
               "description": "Title of the exit-confirmation prompt shown when the user tries to leave step 1 early."
             },
             "skip_continue": {
               "type": "string",
+              "default": "Continue",
               "description": "CTA on the exit-confirmation prompt that keeps the user inside step 1."
             },
             "back_to_path": {
               "type": "string",
+              "default": "Back to path",
               "description": "CTA on the exit-confirmation prompt that returns the user to the Path overview."
             }
           },
@@ -601,6 +722,7 @@
           "properties": {
             "continue_button": {
               "type": "string",
+              "default": "Continue",
               "description": "Continue CTA used in step 2 screens."
             }
           },
@@ -612,38 +734,47 @@
           "properties": {
             "meditation_intro": {
               "type": "string",
+              "default": "MEDITATION INTRO",
               "description": "Eyebrow above the step 3 meditation intro (typically uppercase)."
             },
             "pre_meditation_lines": {
               "type": "string",
+              "default": "find a quiet place\ntake a breath",
               "description": "Default calm copy shown before a Path step's meditation or video starts (e.g. 'find a quiet place\\ntake a breath'). Used when a step does not override it via the lesson's preMeditationLines field. Preserve the embedded line breaks (\\n) — they are intentional and control where each line wraps."
             },
             "skip_intro": {
               "type": "string",
+              "default": "Skip introduction",
               "description": "Inline action that opens the skip-intro confirmation."
             },
             "start_meditation": {
               "type": "string",
+              "default": "Start Meditation",
               "description": "Primary CTA that starts the step 3 meditation."
             },
             "skip_title": {
               "type": "string",
+              "default": "Skip introduction?",
               "description": "Title of the skip-intro confirmation prompt."
             },
             "skip_continue": {
               "type": "string",
+              "default": "Skip to meditation",
               "description": "Confirm CTA on the skip-intro prompt that jumps to the meditation."
             },
             "back_to_intro": {
               "type": "string",
+              "default": "Back to introduction",
               "description": "Decline CTA on the skip-intro prompt that returns to the intro."
             },
             "exit": {
               "type": "string",
+              "default": "Exit",
               "description": "Exit CTA used on the step 3 screen."
             },
             "back_to_step": {
               "type": "string",
+              "default": "Back to step",
               "description": "Back CTA returning the user to the step overview."
             }
           },
@@ -656,30 +787,37 @@
           "properties": {
             "delving_deeper": {
               "type": "string",
+              "default": "DELVING DEEPER",
               "description": "Eyebrow on the step 4 screen (typically uppercase)."
             },
             "lecture_prompt": {
               "type": "string",
+              "default": "Continue to meditate as you listen to Shri Mataji speak about this subject",
               "description": "Prompt above the lecture media inviting the user to keep meditating while listening."
             },
             "media_card_fallback_title": {
               "type": "string",
+              "default": "“Within us lie all these powers, which can be easily awakened”",
               "description": "Fallback title used on the lecture media card when no CMS-driven title is available. Source uses curly quotes “” intentionally."
             },
             "media_card_author": {
               "type": "string",
+              "default": "Talk by Shri Mataji",
               "description": "Author label on the lecture media card (e.g. 'Talk by Shri Mataji')."
             },
             "media_card_author_subtitle": {
               "type": "string",
+              "default": "The founder of Sahaja Yoga",
               "description": "Author subtitle on the lecture media card (e.g. 'The founder of Sahaja Yoga')."
             },
             "media_card_watch_later": {
               "type": "string",
+              "default": "Watch Later",
               "description": "Secondary CTA on the lecture media card."
             },
             "complete_step": {
               "type": "string",
+              "default": "Complete step",
               "description": "Primary CTA that completes step 4."
             }
           },
@@ -691,14 +829,17 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "Step Completed!",
               "description": "Title of the step-complete confirmation."
             },
             "subtitle": {
               "type": "string",
+              "default": "Ready for the next one?",
               "description": "Subtitle of the step-complete confirmation."
             },
             "back_to_path": {
               "type": "string",
+              "default": "Back to Path",
               "description": "CTA returning the user to the Path overview after completing a step."
             }
           },
@@ -718,86 +859,107 @@
           "properties": {
             "section_label": {
               "type": "string",
+              "default": "Explore",
               "description": "Eyebrow label for the embedded Explore block."
             },
             "section_meditate_title": {
               "type": "string",
+              "default": "Meditate",
               "description": "Section header for the Meditate column."
             },
             "section_learn_title": {
               "type": "string",
+              "default": "Learn",
               "description": "Section header for the Learn column."
             },
             "section_join_title": {
               "type": "string",
+              "default": "Join free classes",
               "description": "Section header for the Join Free Classes column."
             },
             "card_daily_title": {
               "type": "string",
+              "default": "Daily",
               "description": "Card title for the Daily entry in the Explore block."
             },
             "card_daily_subtitle": {
               "type": "string",
+              "default": "Meditations tailored to your state and the time of day",
               "description": "Card subtitle for the Daily entry in the Explore block."
             },
             "card_path_title": {
               "type": "string",
+              "default": "Path",
               "description": "Card title for the Path entry in the Explore block."
             },
             "card_path_subtitle": {
               "type": "string",
+              "default": "Guided course to go deeper in Sahaja Yoga",
               "description": "Card subtitle for the Path entry in the Explore block."
             },
             "card_techniques_title": {
               "type": "string",
+              "default": "Techniques",
               "description": "Card title for the Techniques entry in the Explore block."
             },
             "card_techniques_subtitle": {
               "type": "string",
+              "default": "Enhance your meditation",
               "description": "Card subtitle for the Techniques entry in the Explore block."
             },
             "card_vibes_check_title": {
               "type": "string",
+              "default": "Vibes check",
               "description": "Card title for the Vibes Check entry in the Explore block."
             },
             "card_vibes_check_subtitle": {
               "type": "string",
+              "default": "Tailor your meditation to your state",
               "description": "Card subtitle for the Vibes Check entry in the Explore block."
             },
             "card_music_title": {
               "type": "string",
+              "default": "Music for meditation",
               "description": "Card title for the Music for Meditation entry in the Explore block."
             },
             "card_challenges_title": {
               "type": "string",
+              "default": "Challenges",
               "description": "Card title for the Challenges entry in the Explore block."
             },
             "card_talks_title": {
               "type": "string",
+              "default": "Talks of\nShri Mataji",
               "description": "Card title for the Shri Mataji Talks entry in the Explore block. Preserve the embedded line break (\\n)."
             },
             "card_subtle_system_title": {
               "type": "string",
+              "default": "Subtle System",
               "description": "Card title for the Subtle System entry in the Explore block."
             },
             "card_who_is_title": {
               "type": "string",
+              "default": "Who is\nShri Mataji",
               "description": "Card title for the 'Who is Shri Mataji' entry in the Explore block. Preserve the embedded line break (\\n)."
             },
             "card_what_is_title": {
               "type": "string",
+              "default": "What is Sahaja Yoga?",
               "description": "Card title for the 'What is Sahaja Yoga?' entry in the Explore block."
             },
             "card_live_online_title": {
               "type": "string",
+              "default": "Live Online\nClasses",
               "description": "Card title for the Live Online Classes entry in the Explore block. Preserve the embedded line break (\\n)."
             },
             "card_find_classes_title": {
               "type": "string",
+              "default": "Find classes\nnear you",
               "description": "Card title for the in-person class finder entry in the Explore block. Preserve the embedded line break (\\n)."
             },
             "card_coming_soon": {
               "type": "string",
+              "default": "Coming soon",
               "description": "Generic 'Coming soon' badge used on locked Explore-block cards."
             }
           },
@@ -810,50 +972,62 @@
           "properties": {
             "screen_label": {
               "type": "string",
+              "default": "Subtle system",
               "description": "Eyebrow / route label for the subtle-system screen."
             },
             "diagram_title": {
               "type": "string",
+              "default": "Tap the diagram to learn about chakras & channels",
               "description": "Diagram title."
             },
             "diagram_subtitle": {
               "type": "string",
+              "default": "Tap the hotspots to learn more",
               "description": "Diagram subtitle prompting the user to tap to learn more."
             },
             "mode_chakras": {
               "type": "string",
+              "default": "Chakras",
               "description": "Tab label switching the diagram to chakra view."
             },
             "mode_channels": {
               "type": "string",
+              "default": "Channels",
               "description": "Tab label switching the diagram to channel view."
             },
             "front_view_mirrored": {
               "type": "string",
+              "default": "Front view - left and right are mirrored",
               "description": "Caption clarifying that the diagram shows a front view (left/right are mirrored relative to the viewer)."
             },
             "chip_right": {
               "type": "string",
+              "default": "Right",
               "description": "Filter chip label for the Right channel."
             },
             "chip_center": {
               "type": "string",
+              "default": "Center",
               "description": "Filter chip label for the Center channel."
             },
             "chip_left": {
               "type": "string",
+              "default": "Left",
               "description": "Filter chip label for the Left channel."
             },
             "aspect_right": {
               "type": "string",
+              "default": "Right Aspect",
               "description": "Detail label for the Right Aspect of a chakra."
             },
             "aspect_center": {
               "type": "string",
+              "default": "Center Aspect",
               "description": "Detail label for the Center Aspect of a chakra."
             },
             "aspect_left": {
               "type": "string",
+              "default": "Left Aspect",
               "description": "Detail label for the Left Aspect of a chakra."
             }
           },
@@ -866,42 +1040,52 @@
           "properties": {
             "unavailable": {
               "type": "string",
+              "default": "This talk is temporarily unavailable",
               "description": "Inline message when a talk is temporarily unavailable to play."
             },
             "title": {
               "type": "string",
+              "default": "Shri Mataji's Talks",
               "description": "Title of the talks intro screen."
             },
             "generic_description": {
               "type": "string",
+              "default": "Shri Mataji Nirmala Devi discovered a unique method of meditation called \"Sahaja Yoga\" which allows the achievement of inner enlightenment and reveals the true potential of humanity. Shri Mataji devoted her entire life to the development and dissemination of this method, and today hundreds of thousands of people around the world practice Sahaja Yoga.",
               "description": "Long-form description of Shri Mataji and Sahaja Yoga used as fallback intro copy when a specific talk-clip description is unavailable."
             },
             "clip_description": {
               "type": "string",
+              "default": "You are about to watch a video with the founder of Sahaja Yoga Shri Mataji.",
               "description": "Short clip-level description shown before a specific talk clip starts."
             },
             "post_first_meditation_name": {
               "type": "string",
+              "default": "Shri Mataji,",
               "description": "Speaker name shown on the talk card placed after the first meditation (e.g. 'Shri Mataji,'). The trailing comma is intentional — it precedes the role line."
             },
             "post_first_meditation_subtitle": {
               "type": "string",
+              "default": "The founder of Sahaja Yoga",
               "description": "Speaker role/subtitle on the post-first-meditation talk card (e.g. 'The founder of Sahaja Yoga')."
             },
             "post_first_meditation_description": {
               "type": "string",
+              "default": "Let's now learn about this technique directly from the founder of Sahaja Yoga Meditation",
               "description": "Body copy on the post-first-meditation talk card."
             },
             "start": {
               "type": "string",
+              "default": "Start",
               "description": "Primary CTA that begins the talk."
             },
             "maybe_later": {
               "type": "string",
+              "default": "Maybe later",
               "description": "Decline CTA on the post-first-meditation talk card."
             },
             "watch_now": {
               "type": "string",
+              "default": "Watch now",
               "description": "Alternative CTA used on inline talk placements."
             }
           },
@@ -913,30 +1097,37 @@
           "properties": {
             "screen_title": {
               "type": "string",
+              "default": "SHRI MATAJI'S TALKS",
               "description": "Eyebrow / route title for the talks list screen (typically uppercase)."
             },
             "section_title": {
               "type": "string",
+              "default": "Learn from the source",
               "description": "Section title above the list."
             },
             "description": {
               "type": "string",
+              "default": "Enrich your practice with subtle knowledge straight from the founder of Sahaja Yoga, Shri Mataji Nirmala Devi.",
               "description": "Section description above the list."
             },
             "all_tags": {
               "type": "string",
+              "default": "All tags",
               "description": "Default filter chip label ('All tags')."
             },
             "learn_more": {
               "type": "string",
+              "default": "Learn more",
               "description": "Inline link/CTA opening more information about a talk."
             },
             "start": {
               "type": "string",
+              "default": "Start",
               "description": "Card CTA that begins a talk."
             },
             "watched": {
               "type": "string",
+              "default": "Watched",
               "description": "Status label shown on talks that the user has already watched."
             }
           },
@@ -949,50 +1140,62 @@
           "properties": {
             "unavailable": {
               "type": "string",
+              "default": "We couldn't load this talk right now",
               "description": "Error message shown when the player cannot load the requested talk."
             },
             "play": {
               "type": "string",
+              "default": "Play",
               "description": "Player play-control label."
             },
             "pause": {
               "type": "string",
+              "default": "Pause",
               "description": "Player pause-control label."
             },
             "replay": {
               "type": "string",
+              "default": "Replay",
               "description": "Player replay-control label."
             },
             "subtitles_title": {
               "type": "string",
+              "default": "Subtitles",
               "description": "Title of the subtitles bottom sheet."
             },
             "subtitles_off": {
               "type": "string",
+              "default": "Off",
               "description": "Subtitles option label disabling captions."
             },
             "subtitles_english": {
               "type": "string",
+              "default": "English",
               "description": "Subtitles language label — English."
             },
             "subtitles_turkish": {
               "type": "string",
+              "default": "Turkish",
               "description": "Subtitles language label — Turkish."
             },
             "subtitles_bulgarian": {
               "type": "string",
+              "default": "Bulgarian",
               "description": "Subtitles language label — Bulgarian."
             },
             "subtitles_portuguese_brazil": {
               "type": "string",
+              "default": "Portuguese (Brazil)",
               "description": "Subtitles language label — Brazilian Portuguese."
             },
             "subtitles_french": {
               "type": "string",
+              "default": "French",
               "description": "Subtitles language label — French."
             },
             "subtitles_spanish": {
               "type": "string",
+              "default": "Spanish",
               "description": "Subtitles language label — Spanish."
             }
           },
@@ -1011,98 +1214,122 @@
           "properties": {
             "favourites_header": {
               "type": "string",
+              "default": "MY FAVOURITES",
               "description": "Eyebrow above the favourites preview block on Profile (typically uppercase)."
             },
             "see_all": {
               "type": "string",
+              "default": "See All",
               "description": "Inline link expanding a preview block to its full screen."
             },
             "no_favourites_title": {
               "type": "string",
+              "default": "No favourites yet",
               "description": "Empty-state title in the favourites preview block."
             },
             "no_favourites_subtitle": {
               "type": "string",
+              "default": "Like the meditations you enjoyed the most to save them here",
               "description": "Empty-state subtitle in the favourites preview block."
             },
             "history_title": {
               "type": "string",
+              "default": "History",
               "description": "Title of the History entry in the Profile menu."
             },
             "history_subtitle": {
               "type": "string",
+              "default": "Your meditation activities",
               "description": "Subtitle of the History entry in the Profile menu."
             },
             "account_title": {
               "type": "string",
+              "default": "Account settings",
               "description": "Title of the Account entry in the Profile menu."
             },
             "account_subtitle": {
               "type": "string",
+              "default": "Your details and preferences",
               "description": "Subtitle of the Account entry in the Profile menu."
             },
             "privacy_and_advertising_title": {
               "type": "string",
+              "default": "Privacy & Advertising",
               "description": "Title of the Privacy & advertising entry in the Profile menu — opens the consent settings screen (see consent.settings)."
             },
             "privacy_and_advertising_subtitle": {
               "type": "string",
+              "default": "Privacy choices and ad preferences",
               "description": "Subtitle of the Privacy & Advertising entry in the Profile menu (e.g. 'Privacy choices and ad preferences')."
             },
             "feedback_header": {
               "type": "string",
+              "default": "ANY FEEDBACK?",
               "description": "Eyebrow above the feedback block on Profile (typically uppercase)."
             },
             "contact_title": {
               "type": "string",
+              "default": "Contact us",
               "description": "Title of the Contact us entry in the Profile menu."
             },
             "contact_subtitle": {
               "type": "string",
+              "default": "Your feedback or ideas",
               "description": "Subtitle of the Contact us entry in the Profile menu."
             },
             "joined_fallback": {
               "type": "string",
+              "default": "Joined recently",
               "description": "Fallback joined-date string when no usable creation timestamp is available."
             },
             "joined_one_month": {
               "type": "string",
+              "default": "Joined 1 month ago",
               "description": "Joined-date string for exactly one month ago (singular)."
             },
             "joined_months": {
               "type": "string",
+              "default": "Joined {months} months ago",
               "description": "Joined-date string for the multi-month range. MUST preserve the {months} placeholder — it is replaced at runtime with the month count."
             },
             "joined_less_than_year": {
               "type": "string",
+              "default": "Joined less than a year ago",
               "description": "Joined-date string for less than a year ago (fallback before the months-since helper)."
             },
             "joined_one_year": {
               "type": "string",
+              "default": "Joined 1 year ago",
               "description": "Joined-date string for exactly one year ago (singular)."
             },
             "joined_years": {
               "type": "string",
+              "default": "Joined {years} years ago",
               "description": "Joined-date string for multiple years ago. MUST preserve the {years} placeholder — it is replaced at runtime with the year count."
             },
             "legal_header": {
               "type": "string",
+              "default": "LEGAL",
               "description": "Section header above the legal-page navigation rows in the Profile menu (typically capitalised, e.g. 'LEGAL'). Sits between the Contact-us feedback row and the Privacy Policy / Terms & Conditions / Privacy & Advertising rows."
             },
             "privacy_policy_title": {
               "type": "string",
+              "default": "Privacy Policy",
               "description": "Title of the Privacy Policy entry in the Profile menu's Legal section. Tapping opens the Privacy Policy page (CMS page id 73)."
             },
             "privacy_policy_subtitle": {
               "type": "string",
+              "default": "How we collect and use data",
               "description": "Subtitle of the Privacy Policy entry in the Profile menu's Legal section (e.g. 'How we collect and use data')."
             },
             "terms_and_conditions_title": {
               "type": "string",
+              "default": "Terms & Conditions",
               "description": "Title of the Terms & Conditions entry in the Profile menu's Legal section. Tapping opens the Terms & Conditions page (CMS page id 76)."
             },
             "terms_and_conditions_subtitle": {
               "type": "string",
+              "default": "Legal terms for using WeMeditate",
               "description": "Subtitle of the Terms & Conditions entry in the Profile menu's Legal section (e.g. 'Legal terms for using WeMeditate')."
             }
           },
@@ -1115,10 +1342,12 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "FAVOURITES",
               "description": "Screen title (typically uppercase)."
             },
             "removed_from_favourites": {
               "type": "string",
+              "default": "Removed from favourites",
               "description": "Snackbar shown after a favourite is removed (paired with the global Undo action from the general group)."
             }
           },
@@ -1131,14 +1360,17 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "HISTORY",
               "description": "Screen title (typically uppercase)."
             },
             "empty_title": {
               "type": "string",
+              "default": "No activity",
               "description": "Empty-state title when the user has no history entries."
             },
             "empty_subtitle": {
               "type": "string",
+              "default": "Your meditations and other activities you do will be displayed here",
               "description": "Empty-state subtitle when the user has no history entries."
             }
           },
@@ -1151,158 +1383,197 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "My Account",
               "description": "Screen title."
             },
             "details_header": {
               "type": "string",
+              "default": "YOUR DETAILS",
               "description": "Eyebrow above the details block (typically uppercase)."
             },
             "name_label": {
               "type": "string",
+              "default": "Name",
               "description": "Label for the name input."
             },
             "name_hint": {
               "type": "string",
+              "default": "Your name",
               "description": "Placeholder hint for the name input."
             },
             "save": {
               "type": "string",
+              "default": "Save",
               "description": "Save CTA used on inline forms."
             },
             "saving": {
               "type": "string",
+              "default": "Saving...",
               "description": "Loading-state label shown on the Save CTA while saving."
             },
             "saved": {
               "type": "string",
+              "default": "Account settings saved",
               "description": "Confirmation toast shown after settings are saved."
             },
             "first_name_label": {
               "type": "string",
+              "default": "First Name",
               "description": "Label used by the dedicated first-name edit row."
             },
             "email_label": {
               "type": "string",
+              "default": "Email",
               "description": "Label used by the email row."
             },
             "password_label": {
               "type": "string",
+              "default": "Password",
               "description": "Label used by the password row."
             },
             "edit_action": {
               "type": "string",
+              "default": "Edit",
               "description": "Edit CTA used on read-only rows that open an edit modal."
             },
             "edit_first_name_title": {
               "type": "string",
+              "default": "Edit First Name",
               "description": "Title of the edit-first-name modal."
             },
             "edit_email_title": {
               "type": "string",
+              "default": "Edit Email",
               "description": "Title of the edit-email modal."
             },
             "cancel": {
               "type": "string",
+              "default": "Cancel",
               "description": "Cancel CTA used in edit modals."
             },
             "save_changes": {
               "type": "string",
+              "default": "Save Changes",
               "description": "Primary CTA in edit modals."
             },
             "save_failed": {
               "type": "string",
+              "default": "Failed to save account settings",
               "description": "Error shown when saving account settings fails."
             },
             "reset_password_title": {
               "type": "string",
+              "default": "Reset Password",
               "description": "Title of the reset-password modal."
             },
             "reset_password_description": {
               "type": "string",
+              "default": "We will send the password reset link to your registered email:",
               "description": "Body copy of the reset-password modal."
             },
             "reset_password_action": {
               "type": "string",
+              "default": "Reset Password",
               "description": "Primary CTA in the reset-password modal."
             },
             "reset_password_sent": {
               "type": "string",
+              "default": "Password reset email sent",
               "description": "Confirmation toast shown after the reset link has been emailed."
             },
             "reset_password_error": {
               "type": "string",
+              "default": "Failed to send password reset email",
               "description": "Error shown when sending the reset link fails."
             },
             "email_edit_unavailable": {
               "type": "string",
+              "default": "Email editing is not available yet",
               "description": "Toast shown when email editing is not yet available."
             },
             "email_unavailable": {
               "type": "string",
+              "default": "Email not available",
               "description": "Inline placeholder shown when no email is available for the account."
             },
             "create_account": {
               "type": "string",
+              "default": "Create account",
               "description": "CTA shown for guest users prompting them to create an account."
             },
             "delete_account_title": {
               "type": "string",
+              "default": "Delete Account",
               "description": "Title of the delete-account confirmation."
             },
             "delete_account_description": {
               "type": "string",
+              "default": "This will permanently delete your account and remove your profile data from the app.",
               "description": "Body copy of the delete-account confirmation."
             },
             "delete_account_error": {
               "type": "string",
+              "default": "Failed to delete account",
               "description": "Error shown when delete-account fails."
             },
             "delete_account_requires_recent_login": {
               "type": "string",
+              "default": "Please log in again before deleting your account",
               "description": "Error shown when delete-account requires the user to log in again first."
             },
             "reauthenticate_title": {
               "type": "string",
+              "default": "Confirm Password",
               "description": "Title of the password re-entry modal used before destructive actions."
             },
             "reauthenticate_description": {
               "type": "string",
+              "default": "Please confirm your password to continue deleting your account.",
               "description": "Body copy of the password re-entry modal."
             },
             "reauthenticate_required": {
               "type": "string",
+              "default": "Please enter your password to continue",
               "description": "Validation error shown when the password field is empty in the re-entry modal."
             },
             "reauthenticate_invalid": {
               "type": "string",
+              "default": "Incorrect password",
               "description": "Error shown when the re-entered password is incorrect."
             },
             "continue_action": {
               "type": "string",
+              "default": "Continue",
               "description": "Primary CTA on the password re-entry modal."
             },
             "guest_email_prompt": {
               "type": "string",
+              "default": "Log in to add email",
               "description": "Inline prompt shown on the email row for guest users."
             },
             "guest_password_prompt": {
               "type": "string",
+              "default": "Log in to manage password",
               "description": "Inline prompt shown on the password row for guest users."
             },
             "login": {
               "type": "string",
+              "default": "Log in",
               "description": "Login CTA used in the guest prompts."
             },
             "logout": {
               "type": "string",
+              "default": "Log out",
               "description": "Logout CTA in the account screen."
             },
             "privacy_policy": {
               "type": "string",
+              "default": "Privacy policy",
               "description": "Inline link opening the Privacy Policy webview from the account screen."
             },
             "delete_account": {
               "type": "string",
+              "default": "Delete account",
               "description": "Destructive CTA opening the delete-account flow."
             }
           },
@@ -1315,78 +1586,97 @@
           "properties": {
             "screen_title": {
               "type": "string",
+              "default": "Help spread the word and make the app better",
               "description": "Screen title (e.g. 'Help spread the word and make the app better')."
             },
             "status_allowed": {
               "type": "string",
+              "default": "Status: Allowed on {date}",
               "description": "Status label shown next to a toggle that is currently allowed. MUST preserve the {date} placeholder — it is replaced at runtime with the localized date of the most recent consent decision (e.g. '16 May 2026')."
             },
             "status_not_allowed": {
               "type": "string",
+              "default": "Status: Not allowed",
               "description": "Status label shown next to a toggle that is currently disallowed."
             },
             "product_analytics_title": {
               "type": "string",
+              "default": "Anonymous product analytics",
               "description": "Section title for the anonymous product analytics toggle (e.g. 'Anonymous product analytics'). Drives productAnalyticsOptOut."
             },
             "product_analytics_description": {
               "type": "string",
+              "default": "We log anonymous, aggregated information about how the app is used so we can fix bugs and improve We Meditate. No individual data, no advertisers, no profile of you. You can opt out by turning this off above.",
               "description": "Section body explaining anonymous product analytics: we log aggregated usage data to fix bugs and improve We Meditate, no individual data, no advertisers, no user profile. Must remain consistent with the TelemetryDeck posture in analytics-simplified/01-strategy.md §4."
             },
             "advertising_title": {
               "type": "string",
+              "default": "Advertising measurement and improvement",
               "description": "Section title for the advertising-measurement toggle (e.g. 'Advertising measurement and improvement'). Drives adsMarketingConsent."
             },
             "advertising_body_benefits": {
               "type": "string",
+              "default": "We are a non-profit with a modest budget, and this helps us spend it wisely: we see which outreach is useful, avoid bothering people who already use WeMeditate, and help ad platforms find people with similar interests who may benefit from meditation.",
               "description": "Second paragraph of the advertising section: how granting consent helps WeMeditate use donations responsibly, improve campaigns, suppress ads to existing users, and reach similar people."
             },
             "advertising_body_never_share": {
               "type": "richText",
+              "default": "**We'll never share** your mood, goals, hand sensations, reflections, location, or details about your practice. And **we never sell** your data, ever.",
               "description": "Third paragraph of the advertising section. Covers both the never-shared categories AND the never-sell statement in a single paragraph with two bold spans ('We'll never share' / 'we never sell'). Must remain consistent with analytics-simplified/03-marketing-event-taxonomy.md §2."
             },
             "advertising_body_change_hint": {
               "type": "string",
+              "default": "You can change this anytime using the toggle above.",
               "description": "Fourth paragraph of the advertising section explaining that the user can change their choice anytime using the toggle at the top of this screen."
             },
             "advertising_platforms_header": {
               "type": "string",
+              "default": "Current advertising platforms",
               "description": "Sub-section header listing current advertising platforms (e.g. 'Current advertising platforms')."
             },
             "advertising_platform_meta": {
               "type": "string",
+              "default": "Meta",
               "description": "Bullet item for Meta (Facebook + Instagram + Audience Network). Brand name — usually kept as 'Meta'."
             },
             "advertising_platform_google_ads": {
               "type": "string",
+              "default": "Google Ads",
               "description": "Bullet item for Google Ads. Brand name — usually kept as 'Google Ads'."
             },
             "advertising_platform_apple_search_ads": {
               "type": "string",
+              "default": "Apple Search Ads",
               "description": "Bullet item for Apple Search Ads. Brand name — usually kept as 'Apple Search Ads'."
             },
             "advertising_body_intro": {
               "type": "richText",
+              "default": "With your permission, we'll share a few basic app and device details with Meta, Apple Search Ads and Google Ads, like app installs or completed sessions. ([what we share](wm-app-config://privacyPolicyPage#what-we-share)).",
               "description": "First paragraph of the advertising section. Contains an inline link (e.g. 'what we share') that opens the Privacy Policy page (CMS page id 73, scrolled to the 'what we share' heading) — same link target as onboarding_consent_modal.body_intro."
             },
             "learn_more_header": {
               "type": "string",
+              "default": "Learn more",
               "description": "Section header above the legal-page navigation rows at the bottom of the Privacy & Advertising screen (e.g. 'Learn more'). Below this header sit the Privacy Policy and Terms & Conditions rows, which reuse the same labels as the Profile-tab Legal section."
             },
             "privacy_policy_title": {
               "type": "string",
+              "default": "Privacy Policy",
               "description": "Title of the Privacy Policy row in the Learn-more section at the bottom of the Privacy & Advertising screen. Tapping opens the Privacy Policy page (CMS page id 73). Reuses the same English label as profile_main.privacy_policy_title."
             },
             "privacy_policy_subtitle": {
               "type": "string",
+              "default": "How we collect and use data",
               "description": "Subtitle of the Privacy Policy row in the Learn-more section (e.g. 'How we collect and use data')."
             },
             "terms_and_conditions_title": {
               "type": "string",
+              "default": "Terms & Conditions",
               "description": "Title of the Terms & Conditions row in the Learn-more section at the bottom of the Privacy & Advertising screen. Tapping opens the Terms & Conditions page (CMS page id 76)."
             },
             "terms_and_conditions_subtitle": {
               "type": "string",
+              "default": "Legal terms for using WeMeditate",
               "description": "Subtitle of the Terms & Conditions row in the Learn-more section (e.g. 'Legal terms for using WeMeditate')."
             }
           },
@@ -1399,42 +1689,52 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "CONTACT US",
               "description": "Screen title (typically uppercase)."
             },
             "header": {
               "type": "string",
+              "default": "We are always looking for ways to improve this app, so your feedback is more than welcome!",
               "description": "Hero copy above the form."
             },
             "subtitle": {
               "type": "string",
+              "default": "We are always looking for ways to improve this app, so your feedback is more than welcome!",
               "description": "Subtitle below the hero copy."
             },
             "placeholder": {
               "type": "string",
+              "default": "Type here..",
               "description": "Input field placeholder hint for the feedback text area."
             },
             "send": {
               "type": "string",
+              "default": "Send",
               "description": "Submit CTA on the form."
             },
             "sending": {
               "type": "string",
+              "default": "Sending...",
               "description": "Loading-state label shown on the Submit CTA while sending."
             },
             "sent": {
               "type": "string",
+              "default": "Thank you for your feedback",
               "description": "Confirmation toast shown after the feedback is sent."
             },
             "empty_error": {
               "type": "string",
+              "default": "Please enter your message",
               "description": "Validation error shown when the feedback field is empty."
             },
             "min_length_error": {
               "type": "string",
+              "default": "Please write at least 50 characters",
               "description": "Validation error shown when the feedback is shorter than the minimum length (50 characters)."
             },
             "send_error": {
               "type": "string",
+              "default": "Failed to send feedback",
               "description": "Error shown when sending the feedback fails."
             }
           },
@@ -1454,150 +1754,187 @@
           "properties": {
             "carousel_continue": {
               "type": "string",
+              "default": "Continue",
               "description": "Continue CTA on the intent carousel."
             },
             "skip_video_and_continue": {
               "type": "string",
+              "default": "Skip video and continue",
               "description": "Skip-link shown over the intent video that lets the user proceed without watching."
             },
             "repeat_video": {
               "type": "string",
+              "default": "Repeat explanation",
               "description": "Replay-link shown after the intent video ends."
             },
             "start_meditation": {
               "type": "string",
+              "default": "Start meditation",
               "description": "Primary CTA that starts the actual meditation after the intent flow."
             },
             "skip_and_explore_the_app": {
               "type": "string",
+              "default": "Skip and explore the app",
               "description": "Tertiary CTA letting a new user skip the first meditation and just browse the app. Tied to the onboarding_ready_action / skip_and_explore_app_press analytics event."
             },
             "step_label": {
               "type": "string",
+              "default": "Step 1 of 3",
               "description": "Step indicator (e.g. 'Step 1 of 3') at the top of the intent flow."
             },
             "title_today": {
               "type": "string",
+              "default": "How can we best\nsupport you today?",
               "description": "Intent screen title shown during the day. Preserve the embedded line break (\\n)."
             },
             "title_tonight": {
               "type": "string",
+              "default": "How can we best\nsupport you tonight?",
               "description": "Intent screen title shown in the evening. Preserve the embedded line break (\\n)."
             },
             "first_meditation_title": {
               "type": "string",
+              "default": "Your first meditation",
               "description": "Title of the locked first-meditation card before activation."
             },
             "first_meditation_subtitle": {
               "type": "string",
+              "default": "Start with this Kundalini awakening meditation",
               "description": "Subtitle of the locked first-meditation card."
             },
             "repeat_first_meditation_title": {
               "type": "string",
+              "default": "Your First Meditation",
               "description": "Title shown when a returning user is invited to repeat the first meditation."
             },
             "repeat_first_meditation_subtitle": {
               "type": "string",
+              "default": "Express once more the pure desire for your Kundalini energy to rise",
               "description": "Subtitle shown when a returning user is invited to repeat the first meditation."
             },
             "ready_to_try_title": {
               "type": "string",
+              "default": "Ready to try?",
               "description": "Title shown on the 'ready to try?' confirmation step before starting the first meditation."
             },
             "ready_to_try_subtitle_beginner": {
               "type": "string",
+              "default": "Awaken your inner energy with this next meditation.",
               "description": "Subtitle for the 'ready to try?' step, beginner variant."
             },
             "ready_to_try_subtitle_repeat": {
               "type": "string",
+              "default": "Awaken your inner energy once more with this next meditation.",
               "description": "Subtitle for the 'ready to try?' step, repeat variant."
             },
             "quick_morning_title": {
               "type": "string",
+              "default": "Quick morning meditation",
               "description": "Title of the morning quick-meditation card in the intent flow."
             },
             "quick_afternoon_title": {
               "type": "string",
+              "default": "Quick afternoon meditation",
               "description": "Title of the afternoon quick-meditation card in the intent flow."
             },
             "quick_evening_title": {
               "type": "string",
+              "default": "Quick evening meditation",
               "description": "Title of the evening quick-meditation card in the intent flow."
             },
             "quick_morning_subtitle": {
               "type": "string",
+              "default": "Get your dose of joy, focus and clarity for the day",
               "description": "Subtitle of the morning quick-meditation card."
             },
             "quick_afternoon_subtitle": {
               "type": "string",
+              "default": "Get a quick energy boost,\ncalm down and reconnect",
               "description": "Subtitle of the afternoon quick-meditation card. Preserve the embedded line break (\\n)."
             },
             "quick_evening_subtitle": {
               "type": "string",
+              "default": "Simple session to unwind, detox, reconnect and sleep better",
               "description": "Subtitle of the evening quick-meditation card."
             },
             "personalized_title": {
               "type": "string",
+              "default": "Personalised meditation, tailored to your state",
               "description": "Title of the personalised long-session card in the intent flow."
             },
             "personalized_subtitle": {
               "type": "string",
+              "default": "An extended session with more personalisation",
               "description": "Subtitle of the personalised long-session card."
             },
             "locked_subtitle": {
               "type": "string",
+              "default": "Unlocks after first meditation",
               "description": "Subtitle shown on cards that are locked until the user completes their first meditation."
             },
             "learn_more": {
               "type": "string",
+              "default": "Learn more",
               "description": "Inline link/CTA used on intent-flow cards to view more detail."
             },
             "go_to_first_meditation": {
               "type": "string",
+              "default": "Go to first meditation",
               "description": "CTA on a locked card that takes the user back to the first meditation flow."
             },
             "set_reminder_for_later": {
               "type": "string",
+              "default": "Set a reminder for later",
               "description": "CTA opening the 'schedule for later' bottom sheet."
             },
             "locked_quick_start_title": {
               "type": "string",
+              "default": "Start right away",
               "description": "Title shown in the locked-preview card for Quick meditations (‘Start right away’)."
             },
             "locked_quick_start_description_morning": {
               "type": "string",
+              "default": "Get your dose of joy, focus and clarity for the day.",
               "description": "Locked-preview description for morning Quick meditations."
             },
             "locked_quick_start_description_afternoon": {
               "type": "string",
+              "default": "Get a quick energy boost, calm down and reconnect.",
               "description": "Locked-preview description for afternoon Quick meditations."
             },
             "locked_quick_start_description_evening": {
               "type": "string",
+              "default": "Simple session to unwind, detox, reconnect and sleep better.",
               "description": "Locked-preview description for evening Quick meditations."
             },
             "locked_quick_custom_time_title": {
               "type": "string",
+              "default": "Custom time",
               "description": "Title of the custom-time row in the Quick locked preview."
             },
             "locked_quick_custom_time_description": {
               "type": "string",
+              "default": "Choose between 5, 10 and 15 minutes.",
               "description": "Description of the custom-time row in the Quick locked preview."
             },
             "locked_personalized_feeling_title": {
               "type": "string",
+              "default": "How are you feeling?",
               "description": "Title of the feeling-picker row in the Personalised locked preview."
             },
             "locked_personalized_feeling_description": {
               "type": "string",
+              "default": "Choose your current state to personalise your meditation.",
               "description": "Description of the feeling-picker row in the Personalised locked preview."
             },
             "locked_personalized_custom_time_title": {
               "type": "string",
+              "default": "Custom time",
               "description": "Title of the custom-time row in the Personalised locked preview."
             },
             "locked_personalized_custom_time_description": {
               "type": "string",
+              "default": "After the first 15 minutes, choose how long you'd like to continue for.",
               "description": "Description of the custom-time row in the Personalised locked preview."
             }
           },
@@ -1609,138 +1946,172 @@
           "properties": {
             "prompt_title": {
               "type": "string",
+              "default": "Schedule this meditation\nfor later?",
               "description": "Title of the prompt that suggests scheduling the first meditation for later. Preserve the embedded line break (\\n)."
             },
             "prompt_subtitle": {
               "type": "string",
+              "default": "Pick a time and we'll send a reminder\nto try your first meditation!",
               "description": "Subtitle of the same scheduling prompt. Preserve the embedded line break (\\n)."
             },
             "prompt_set_reminder": {
               "type": "string",
+              "default": "Set a reminder",
               "description": "Primary CTA on the scheduling prompt."
             },
             "prompt_no_thanks": {
               "type": "string",
+              "default": "No thanks",
               "description": "Decline CTA on the scheduling prompt."
             },
             "prompt_allow_notifications_title": {
               "type": "string",
+              "default": "Allow notifications, so we can send your reminder",
               "description": "Title of the rationale screen explaining why notification permission is needed before showing the OS prompt."
             },
             "prompt_allow_notifications_subtitle": {
               "type": "string",
+              "default": "Tap \"Allow\" on the next screen",
               "description": "Subtitle of the same rationale screen. References the wording on the next (OS) screen — keep 'Allow' consistent with the OS prompt translation if locale-specific."
             },
             "prompt_allow_notifications_primary": {
               "type": "string",
+              "default": "Allow notifications",
               "description": "Primary CTA on the notification-rationale screen that triggers the OS permission prompt."
             },
             "prompt_not_now": {
               "type": "string",
+              "default": "Not now",
               "description": "Decline CTA on the notification-rationale screen."
             },
             "prompt_turn_on_notifications_title": {
               "type": "string",
+              "default": "Turn on notifications",
               "description": "Title shown when notifications were previously denied and need to be re-enabled from OS Settings."
             },
             "prompt_turn_on_notifications_subtitle": {
               "type": "string",
+              "default": "Enable notifications in your device settings to receive meditation reminders.",
               "description": "Subtitle of the same 'open Settings' prompt."
             },
             "prompt_open_settings": {
               "type": "string",
+              "default": "Open settings",
               "description": "CTA that deep-links to the app’s OS notification settings."
             },
             "sheet_title": {
               "type": "string",
+              "default": "Set a reminder to get back\nto this meditation later",
               "description": "Title of the bottom sheet where the user picks a reminder time. Preserve the embedded line break (\\n)."
             },
             "sheet_dont_set": {
               "type": "string",
+              "default": "Don't set a reminder",
               "description": "Dismiss action on the reminder bottom sheet."
             },
             "sheet_done": {
               "type": "string",
+              "default": "Done",
               "description": "Confirm CTA on the reminder bottom sheet."
             },
             "sheet_return_to_meditation": {
               "type": "string",
+              "default": "Return to meditation",
               "description": "CTA letting the user return to the meditation flow from the reminder sheet."
             },
             "sheet_leave_meditation": {
               "type": "string",
+              "default": "Leave meditation",
               "description": "CTA letting the user exit the meditation flow from the reminder sheet."
             },
             "sheet_success_title": {
               "type": "string",
+              "default": "Reminder set",
               "description": "Title of the success confirmation after a reminder is scheduled."
             },
             "sheet_success_subtitle": {
               "type": "string",
+              "default": "We will send a notification to remind you later!",
               "description": "Subtitle of the success confirmation after a reminder is scheduled."
             },
             "sheet_explore_app": {
               "type": "string",
+              "default": "Explore the app",
               "description": "CTA on the success confirmation suggesting the user explores the app while waiting."
             },
             "sheet_start_first_meditation": {
               "type": "string",
+              "default": "Start first meditation",
               "description": "CTA on the success confirmation suggesting the user starts the first meditation immediately instead."
             },
             "sheet_error": {
               "type": "string",
+              "default": "Couldn't set reminder. Please try again.",
               "description": "Error toast shown when scheduling the reminder fails."
             },
             "preset_unwind_later_today": {
               "type": "string",
+              "default": "Unwind later today",
               "description": "Preset chip label suggesting a reminder later the same day."
             },
             "preset_start_your_week_calm": {
               "type": "string",
+              "default": "Start your week calm",
               "description": "Preset chip label suggesting a reminder at the start of the week."
             },
             "preset_find_your_midweek_balance": {
               "type": "string",
+              "default": "Find your midweek balance",
               "description": "Preset chip label suggesting a reminder midweek."
             },
             "preset_pause_and_recharge": {
               "type": "string",
+              "default": "Pause and recharge",
               "description": "Preset chip label suggesting a recharge break."
             },
             "preset_mindful_break_before_weekend": {
               "type": "string",
+              "default": "Mindful break before the weekend",
               "description": "Preset chip label suggesting a reminder before the weekend."
             },
             "preset_end_your_week_with_peace": {
               "type": "string",
+              "default": "End your week with peace",
               "description": "Preset chip label suggesting a reminder at the end of the work week."
             },
             "preset_slow_down_weekend": {
               "type": "string",
+              "default": "Slow down and enjoy your weekend",
               "description": "Preset chip label suggesting a weekend slow-down reminder."
             },
             "preset_reset_for_week_ahead": {
               "type": "string",
+              "default": "Reset for the week ahead",
               "description": "Preset chip label suggesting a Sunday reset reminder."
             },
             "notification_title": {
               "type": "string",
+              "default": "Time to meditate",
               "description": "Title of the scheduled local notification used by the generic meditation reminder."
             },
             "notification_body_locked": {
               "type": "string",
+              "default": "Your meditation reminder is ready when you are.",
               "description": "Notification body used when the meditation is still locked at the time the reminder fires."
             },
             "notification_body_exit": {
               "type": "string",
+              "default": "Come back to your meditation when you're ready.",
               "description": "Notification body used when the reminder is for a previously exited meditation."
             },
             "allow_notifications_screen_title": {
               "type": "string",
+              "default": "Allow notifications to set a reminder",
               "description": "Title of the dedicated full-screen rationale used when reminder scheduling requires notification permission."
             },
             "allow_notifications_screen_subtitle": {
               "type": "string",
+              "default": "This way we will be able to send you a\nreminder about your meditation ✨",
               "description": "Subtitle of the same full-screen rationale. Preserve the embedded line break (\\n) and the trailing sparkle emoji (✨) if used in copy."
             }
           },
@@ -1752,26 +2123,32 @@
           "properties": {
             "step_label": {
               "type": "string",
+              "default": "Step 3 of 3",
               "description": "Step indicator (e.g. 'Step 3 of 3') at the top of the foot-soak screen."
             },
             "title": {
               "type": "string",
+              "default": "Footsoak with this meditation?",
               "description": "Screen title asking whether the user wants to foot-soak with this meditation."
             },
             "tutorial_cta": {
               "type": "string",
+              "default": "See how to do it",
               "description": "Inline link/CTA opening the foot-soak tutorial."
             },
             "start_with_footsoak": {
               "type": "string",
+              "default": "Start with a footsoak",
               "description": "Primary CTA that starts the meditation with a foot-soak."
             },
             "start_meditation": {
               "type": "string",
+              "default": "Start Meditation",
               "description": "Secondary CTA that starts the meditation without a foot-soak."
             },
             "description": {
               "type": "richText",
+              "default": "This would *really* help you have a much better meditation!",
               "description": "Body copy of the foot-soak screen. Contains a short emphasised span (typically italic, e.g. 'really') that translators position freely within the sentence."
             }
           },
@@ -1783,6 +2160,7 @@
           "properties": {
             "load_error_title": {
               "type": "string",
+              "default": "Failed to load meditation",
               "description": "Error title shown when the meditation track fails to load in the player."
             }
           },
@@ -1795,94 +2173,117 @@
           "properties": {
             "intro_question": {
               "type": "string",
+              "default": "What do you feel\non your hands?",
               "description": "Initial Vibes Check question shown before the per-hand prompt. Preserve the embedded line break (\\n)."
             },
             "question_prefix": {
               "type": "string",
+              "default": "What do you feel on your\n",
               "description": "Per-hand question prefix; combined with left_hand or right_hand and question_suffix to form the full prompt (e.g. 'What do you feel on your left hand?'). Preserve the trailing line break (\\n)."
             },
             "question_suffix": {
               "type": "string",
+              "default": " hand?",
               "description": "Per-hand question suffix (typically ' hand?'). Include the leading space."
             },
             "left_hand": {
               "type": "string",
+              "default": "left",
               "description": "Inline noun for the left hand, plugged into the per-hand question template."
             },
             "right_hand": {
               "type": "string",
+              "default": "right",
               "description": "Inline noun for the right hand, plugged into the per-hand question template."
             },
             "cool": {
               "type": "string",
+              "default": "Cool",
               "description": "Selectable sensation: cool. Maps to raw selection 'cool' (first-party storage only)."
             },
             "warm": {
               "type": "string",
+              "default": "Warm",
               "description": "Selectable sensation: warm."
             },
             "fingers_tingling": {
               "type": "string",
+              "default": "Fingers tingling",
               "description": "Selectable sensation: fingers tingling."
             },
             "nothing": {
               "type": "string",
+              "default": "Nothing",
               "description": "Selectable sensation: nothing felt."
             },
             "continue_action": {
               "type": "string",
+              "default": "Continue",
               "description": "Primary CTA to confirm the current Vibes Check answer and continue."
             },
             "not_sure": {
               "type": "string",
+              "default": "Not sure",
               "description": "Skip-like CTA used when the user is unsure what they felt. Maps to derived firstMedExperience = not_sure."
             },
             "got_it": {
               "type": "string",
+              "default": "Got it",
               "description": "Acknowledge CTA at the end of the Vibes Check explanation."
             },
             "interpretation_nothing": {
               "type": "string",
+              "default": "No worries! You will start feeling these sensations as you continue to meditate.",
               "description": "Reassurance shown when the user selects 'nothing' for both hands."
             },
             "interpretation_intro": {
               "type": "string",
+              "default": "Feeling cool means it is clear, and the Kundalini energy is flowing nicely :)",
               "description": "Intro line of the Vibes Check interpretation screen."
             },
             "interpretation_detail": {
               "type": "string",
+              "default": "Your left hand is a representation of your left energy channel",
               "description": "Per-hand detail copy in the Vibes Check interpretation screen."
             },
             "skip_vibes_check": {
               "type": "string",
+              "default": "Skip vibes check",
               "description": "Inline action that opens the skip-confirmation prompt."
             },
             "skip_prompt_title": {
               "type": "string",
+              "default": "Skip vibes check?",
               "description": "Title of the skip-confirmation prompt."
             },
             "skip_prompt_description": {
               "type": "string",
+              "default": "It will provide explanation to what you have experienced.",
               "description": "Body copy of the skip-confirmation prompt."
             },
             "back_to_explanation": {
               "type": "string",
+              "default": "Continue vibes check",
               "description": "CTA returning the user from the skip prompt to the Vibes Check explanation."
             },
             "return_to_meditation_prompt_title": {
               "type": "string",
+              "default": "Return to meditation?",
               "description": "Title of the prompt offering to restart the first meditation from the beginning."
             },
             "return_to_meditation_prompt_description": {
               "type": "string",
+              "default": "This will start the first meditation from the beginning - you can always skip to the end if you missed something.",
               "description": "Body copy of the same restart prompt."
             },
             "return_to_meditation_action": {
               "type": "string",
+              "default": "Return to meditation",
               "description": "Primary CTA on the restart prompt."
             },
             "skip_it": {
               "type": "string",
+              "default": "Skip it",
               "description": "Decline CTA on the restart prompt."
             }
           },
@@ -1895,34 +2296,42 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "How was your experience?",
               "description": "Form title."
             },
             "description": {
               "type": "string",
+              "default": "Did you enjoy the meditation? What was good and what could be improved?",
               "description": "Form description / prompt for free-text feedback."
             },
             "error_length": {
               "type": "string",
+              "default": "Please write at least 50 characters",
               "description": "Validation error shown when the feedback is shorter than the minimum length (50 characters)."
             },
             "hint": {
               "type": "string",
+              "default": "Type here..",
               "description": "Input field placeholder hint for the feedback text area."
             },
             "send": {
               "type": "string",
+              "default": "Send",
               "description": "Submit CTA on the feedback form."
             },
             "thank_you": {
               "type": "string",
+              "default": "Thank you!",
               "description": "Title of the thank-you confirmation after the feedback is submitted."
             },
             "thank_you_description": {
               "type": "string",
+              "default": "Your feedback\nhelps us improve\nthis app",
               "description": "Body of the thank-you confirmation. Preserve the embedded line breaks (\\n) — they control the hero layout."
             },
             "close": {
               "type": "string",
+              "default": "Close",
               "description": "Close CTA on the thank-you confirmation."
             }
           },
@@ -1941,42 +2350,52 @@
           "properties": {
             "or": {
               "type": "string",
+              "default": "or",
               "description": "Divider label between email and social-provider auth options."
             },
             "continue_with_apple": {
               "type": "string",
+              "default": "Continue with Apple",
               "description": "Social-auth button label for Apple Sign-In."
             },
             "continue_with_google": {
               "type": "string",
+              "default": "Continue with Google",
               "description": "Social-auth button label for Google Sign-In."
             },
             "continue_with_facebook": {
               "type": "string",
+              "default": "Continue with Facebook",
               "description": "Social-auth button label for Facebook Sign-In."
             },
             "continue_with_email": {
               "type": "string",
+              "default": "Continue with Email",
               "description": "Auth-method button label that opens the email/password flow."
             },
             "cancel": {
               "type": "string",
+              "default": "Cancel",
               "description": "Generic cancel CTA used on auth modals and prompts."
             },
             "error_enter_email": {
               "type": "string",
+              "default": "Please enter your email",
               "description": "Validation error shown when the email field is empty."
             },
             "error_invalid_email": {
               "type": "string",
+              "default": "Please enter a valid email",
               "description": "Validation error shown when the email field is not a valid email."
             },
             "error_enter_password": {
               "type": "string",
+              "default": "Please enter your password",
               "description": "Validation error shown when the password field is empty."
             },
             "error_password_min_length": {
               "type": "string",
+              "default": "Password must be at least 6 characters",
               "description": "Validation error shown when the password is shorter than the minimum length (6 characters)."
             }
           },
@@ -1988,90 +2407,112 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "Log In",
               "description": "Login screen title."
             },
             "email_label": {
               "type": "string",
+              "default": "Email",
               "description": "Label for the email input."
             },
             "email_placeholder": {
               "type": "string",
+              "default": "Your email",
               "description": "Placeholder hint for the email input."
             },
             "password_label": {
               "type": "string",
+              "default": "Password",
               "description": "Label for the password input."
             },
             "password_placeholder": {
               "type": "string",
+              "default": "Your password",
               "description": "Placeholder hint for the password input."
             },
             "next": {
               "type": "string",
+              "default": "Next",
               "description": "Primary CTA on the login form."
             },
             "signing_in": {
               "type": "string",
+              "default": "Signing in...",
               "description": "Loading-state label shown on the primary CTA while sign-in is in flight."
             },
             "forgot_password": {
               "type": "string",
+              "default": "Forgot password",
               "description": "Link opening the password recovery flow."
             },
             "continue_as_new_user": {
               "type": "string",
+              "default": "Continue as new user",
               "description": "Tertiary link that routes the user to account creation instead of login."
             },
             "account_not_found_title": {
               "type": "string",
+              "default": "We couldn't find your account",
               "description": "Title of the branch shown when the entered email has no matching account."
             },
             "account_not_found_subtitle": {
               "type": "string",
+              "default": "Please try a different account, create a new one or continue as a new user",
               "description": "Subtitle of the same branch."
             },
             "account_exists_title": {
               "type": "string",
+              "default": "Sign in with your existing account",
               "description": "Title of the branch shown when the entered email matches an account that uses a different sign-in method."
             },
             "account_exists_subtitle": {
               "type": "string",
+              "default": "We found another sign-in method for this email. Use {providers} to continue, then we'll connect everything to the same account.",
               "description": "Subtitle of the same branch. MUST preserve the {providers} placeholder — it is replaced at runtime with the localized provider list (e.g. 'Google or Apple')."
             },
             "create_new_account": {
               "type": "string",
+              "default": "Create new account",
               "description": "CTA on the account-not-found branch routing the user to account creation."
             },
             "try_different_account": {
               "type": "string",
+              "default": "Try different account",
               "description": "CTA on the account-not-found branch letting the user re-enter a different email."
             },
             "account_exists_existing_provider_fallback": {
               "type": "string",
+              "default": "your existing provider",
               "description": "Fallback value injected into the {providers} placeholder when the existing provider list is empty or unresolved."
             },
             "open_login": {
               "type": "string",
+              "default": "Open login",
               "description": "CTA on the account-exists branch that reopens the login flow."
             },
             "error_cannot_continue_with_email": {
               "type": "string",
+              "default": "We couldn't continue with that email. Please check it or continue as a new user.",
               "description": "Error shown when the email-continuation branch cannot proceed."
             },
             "error_invalid_credentials": {
               "type": "string",
+              "default": "Incorrect email or password",
               "description": "Error shown for invalid email/password combinations."
             },
             "error_too_many_requests": {
               "type": "string",
+              "default": "Too many attempts. Please try again later",
               "description": "Error shown when sign-in is rate-limited."
             },
             "error_session_persistence": {
               "type": "string",
+              "default": "Signed in, but failed to restore your session",
               "description": "Error shown when sign-in succeeds at Firebase but the local session cannot be persisted."
             },
             "error_generic": {
               "type": "string",
+              "default": "Failed to sign in",
               "description": "Generic sign-in failure error."
             }
           },
@@ -2084,26 +2525,32 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "Restore Password",
               "description": "Password recovery screen title."
             },
             "description": {
               "type": "string",
+              "default": "Please enter your email address. We'll send you a link to reset your password.",
               "description": "Body copy explaining the recovery-link flow."
             },
             "email_label": {
               "type": "string",
+              "default": "Email",
               "description": "Label for the email input on the recovery form."
             },
             "email_placeholder": {
               "type": "string",
+              "default": "Your email",
               "description": "Placeholder hint for the email input on the recovery form."
             },
             "submit": {
               "type": "string",
+              "default": "Restore password",
               "description": "Primary CTA submitting the recovery request."
             },
             "error_invalid_email": {
               "type": "string",
+              "default": "Please enter a valid email",
               "description": "Validation error on the recovery form for an invalid email."
             }
           },
@@ -2116,10 +2563,12 @@
           "properties": {
             "message": {
               "type": "string",
+              "default": "An email has been sent.\nPlease check your inbox.",
               "description": "Confirmation message. Preserve the embedded line break (\\n)."
             },
             "ok": {
               "type": "string",
+              "default": "OK",
               "description": "Acknowledge CTA on the confirmation."
             }
           },
@@ -2132,94 +2581,117 @@
           "properties": {
             "title": {
               "type": "string",
+              "default": "Create Account",
               "description": "Sheet / modal title shown in the navigation chrome."
             },
             "screen_title": {
               "type": "string",
+              "default": "Let's create your account!",
               "description": "Hero title on the account creation screen."
             },
             "screen_subtitle": {
               "type": "string",
+              "default": "This will save your progress and unlock all the features of the app",
               "description": "Hero subtitle on the account creation screen."
             },
             "skip_and_explore": {
               "type": "string",
+              "default": "Skip for now",
               "description": "Tertiary action allowing a guest user to skip account creation."
             },
             "error_check_consent": {
               "type": "string",
+              "default": "Check the box to continue",
               "description": "Validation error shown when the user tries to submit without checking the consent box."
             },
             "email_label": {
               "type": "string",
+              "default": "Email",
               "description": "Label for the email input."
             },
             "email_placeholder": {
               "type": "string",
+              "default": "Your email",
               "description": "Placeholder hint for the email input."
             },
             "password_label": {
               "type": "string",
+              "default": "Password",
               "description": "Label for the password input."
             },
             "password_placeholder": {
               "type": "string",
+              "default": "Create a password",
               "description": "Placeholder hint for the password input."
             },
             "submit": {
               "type": "string",
+              "default": "Create Account",
               "description": "Primary CTA submitting account creation."
             },
             "creating": {
               "type": "string",
+              "default": "Creating...",
               "description": "Loading-state label shown on the primary CTA while account creation is in flight."
             },
             "error_email_in_use": {
               "type": "string",
+              "default": "An account with this email already exists. Please login or use a different email.",
               "description": "Error shown when the email is already associated with an account."
             },
             "login_with_existing_account": {
               "type": "string",
+              "default": "Login with existing account",
               "description": "CTA on the email-in-use branch redirecting to login."
             },
             "error_invalid_email": {
               "type": "string",
+              "default": "Please enter a valid email",
               "description": "Validation error for an invalid email."
             },
             "error_weak_password": {
               "type": "string",
+              "default": "Password must be at least 6 characters",
               "description": "Validation error for a password shorter than the minimum length."
             },
             "error_too_many_requests": {
               "type": "string",
+              "default": "Too many attempts. Please try again later",
               "description": "Error shown when account creation is rate-limited."
             },
             "error_session_persistence": {
               "type": "string",
+              "default": "Account created, but failed to restore your session",
               "description": "Error shown when the account is created but the local session cannot be persisted."
             },
             "error_generic": {
               "type": "string",
+              "default": "Failed to create account",
               "description": "Generic account-creation failure error."
             },
             "error_google_failed": {
               "type": "string",
+              "default": "Failed to continue with Google",
               "description": "Error shown when Google sign-in fails during account creation."
             },
             "error_apple_failed": {
               "type": "string",
+              "default": "Failed to continue with Apple",
               "description": "Error shown when Apple sign-in fails during account creation."
             },
             "error_facebook_failed": {
               "type": "string",
+              "default": "Failed to continue with Facebook",
               "description": "Error shown when Facebook sign-in fails during account creation."
             },
             "error_provider_cancelled": {
               "type": "string",
+              "default": "Authentication was cancelled",
               "description": "Message shown when the user cancels the social-auth flow."
             },
             "consent_label": {
               "type": "richText",
+              "default": "I agree to WeMeditate's [Terms & Conditions](wm-app-config://termsAndConditionsPage) and confirm that I acknowledge the [Privacy Policy](wm-app-config://privacyPolicyPage)",
               "description": "Consent checkbox label on the account creation screen. Contains two inline links (Terms & Conditions, Privacy Policy) opening the corresponding in-app webviews (wemeditate://legal/terms, wemeditate://legal/privacy). Independent of the ad-measurement consent."
             }
           },
@@ -2235,18 +2707,22 @@
       "properties": {
         "daily": {
           "type": "string",
+          "default": "Daily",
           "description": "Bottom-nav label for the Daily tab (home / today’s meditations)."
         },
         "path": {
           "type": "string",
+          "default": "Path",
           "description": "Bottom-nav label for the Path tab (guided learning course)."
         },
         "explore": {
           "type": "string",
+          "default": "Explore",
           "description": "Bottom-nav label for the Explore tab (library of meditations, talks, techniques)."
         },
         "profile": {
           "type": "string",
+          "default": "Profile",
           "description": "Bottom-nav label for the Profile tab (account, history, favourites, settings)."
         }
       },
@@ -2258,14 +2734,17 @@
       "properties": {
         "back": {
           "type": "string",
+          "default": "Back",
           "description": "Generic back action label (used as accessibility text and as a back button label)."
         },
         "retry": {
           "type": "string",
+          "default": "Retry",
           "description": "Generic retry action label used on error states across the app."
         },
         "undo": {
           "type": "string",
+          "default": "Undo",
           "description": "Generic undo action label used on snackbars and other transient confirmations."
         }
       },

@@ -12,8 +12,12 @@ import type {
 import { json as validateJson, toWords } from 'payload/shared'
 
 import { basicRichTextEditor } from '@/lib/richEditor'
+import {
+  collectTranslationLeaves,
+  type PluralDefault,
+  type SchemaNode,
+} from '@/lib/translations/catalog'
 import { pluralStorageKeys } from '@/lib/translations/pluralCategories'
-import type { PluralDefault } from '@/lib/translations/schemaWalker'
 
 import { jsonField } from './jsonField'
 import { previewTargetField, type PreviewTarget } from './previewTargetField'
@@ -49,10 +53,9 @@ interface StringPropertySchema {
    */
   plural?: boolean
   /**
-   * The key's English copy, and the only place a new key's English goes. The
-   * seed importer merges it under `data.en.json` for a fresh database, and
-   * `reconcileEnglishDefaults` (`src/lib/translations/englishDefaults.ts`)
-   * fills it into one that already exists.
+   * The key's English copy, read from code by every reader beneath any English
+   * an editor stored (`src/lib/translations/AGENTS.md`). Nothing writes it into
+   * the database.
    *
    * A `plural` key declares an object of CLDR forms instead of a string —
    * `{ "one": …, "other": … }`. English needs only those two; a category the
@@ -65,6 +68,8 @@ interface StringPropertySchema {
 interface RichTextPropertySchema {
   type: 'richText'
   description?: string
+  /** The key's English, as Markdown: bold, italics, links and paragraphs. */
+  default?: string
 }
 
 type LeafPropertySchema = StringPropertySchema | RichTextPropertySchema
@@ -188,8 +193,7 @@ function pascalCase(...segments: (string | undefined)[]): string {
  *   A plural key contributes its expanded CLDR family instead of itself.
  * - **`default` stays out too, though it is a standard keyword.** Under
  *   `useDefaults` Ajv writes a declared default into the data it validates, so
- *   emitting it would store copy nobody typed. `reconcileEnglishDefaults` is
- *   what delivers one instead.
+ *   emitting it would store copy nobody typed. Readers take it from code.
  * - ⚠ **The shape stays open, whatever the group declares.** A site owns the
  *   keys it reads, so its sync commit can retire one while every locale still
  *   holds it — and a closed shape makes Payload refuse *every* later save of
@@ -301,6 +305,7 @@ function createStringsJsonField(
 function createRichTextField(
   fieldName: string,
   translationKey: string,
+  path: string,
   prop: RichTextPropertySchema,
   globalSlug: string,
   parentGroup?: string,
@@ -316,6 +321,8 @@ function createRichTextField(
       components: { Field: '@/components/admin/TranslationsRow#TranslationsRichTextField' },
       custom: {
         translationKey,
+        /** The declared dotted path, which review marks and the reference are keyed by. */
+        path,
         globalSlug,
         fieldType: 'richText',
         parentGroup,
@@ -350,7 +357,8 @@ function createLeafFields(
   // boot. String keys are exempt (packed into one JSON blob, no per-key column).
   // Shorten an over-long group/key slug rather than relying on truncation.
   for (const [key, prop] of richTextEntries) {
-    fields.push(createRichTextField(`${leafSlug}_${key}`, key, prop, globalSlug, parentGroup))
+    const path = parentGroup ? `${parentGroup}.${leafSlug}.${key}` : `${leafSlug}.${key}`
+    fields.push(createRichTextField(`${leafSlug}_${key}`, key, path, prop, globalSlug, parentGroup))
   }
 
   return [...(screenshot ? [screenshot] : []), ...fields]
@@ -368,6 +376,29 @@ function createLeafFields(
  * One JSON field per leaf group rather than a column per key: that keeps the
  * per-row UX while staying under SQLite's `json_array()` argument limit.
  */
+/**
+ * The tab's review bar (`TranslationsReviewBar`): every key it holds, with the
+ * form path of the field its value is in.
+ */
+function reviewBarField(groupSlug: string, groupSchema: GroupSchema, globalSlug: string): UIField {
+  const keys = collectTranslationLeaves({
+    properties: { [groupSlug]: groupSchema as unknown as SchemaNode },
+  }).map((leaf) => ({
+    path: leaf.path,
+    field: leaf.groupField ? `${leaf.groupField}.${leaf.fieldName}` : leaf.fieldName,
+    innerKey: leaf.innerKey,
+    plural: leaf.plural,
+  }))
+  return {
+    name: `${groupSlug}__review_bar`,
+    type: 'ui',
+    admin: {
+      components: { Field: '@/components/admin/TranslationsRow#TranslationsReviewBar' },
+      custom: { globalSlug, keys },
+    },
+  }
+}
+
 export function buildTranslationTabs(
   schema: TranslationsSchema,
   globalSlug: string,
@@ -383,9 +414,12 @@ export function buildTranslationTabs(
       )
       // First in the tab, so the panel repoints as the tab opens rather than
       // after the translator has scrolled.
-      const previewFields = groupSchema.preview
-        ? [previewTargetField(groupSchema.preview, `${groupSlug}__preview_target`)]
-        : []
+      const previewFields = [
+        ...(groupSchema.preview
+          ? [previewTargetField(groupSchema.preview, `${groupSlug}__preview_target`)]
+          : []),
+        reviewBarField(groupSlug, groupSchema, globalSlug),
+      ]
 
       if (subgroups.length > 0) {
         // A collapsible, not an inner tab row: tabs inside tabs hide every

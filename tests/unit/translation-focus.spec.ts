@@ -12,11 +12,12 @@ import { isAdminPreviewPage } from '@/lib/livePreview/adminPages'
 import { readMarks } from '@/lib/livePreview/translationPreview'
 import {
   emailStringSchemaKey,
-  EMAIL_STRING_DEFAULTS,
   markEmailStrings,
   mergeEmailStrings,
 } from '@/lib/translations/emailStrings'
 import { getEmailBrand, renderEmail } from '@/plugins/email'
+
+import { ENGLISH_EMAIL_STRINGS } from '../utils/emailStrings'
 
 describe('the key a translations row names', () => {
   it('is the dotted path the site reads the string at', () => {
@@ -42,18 +43,18 @@ describe('the email strings a preview marks', () => {
   })
 
   it('take the form’s words over the base, and the base where a field is blank', () => {
-    const merged = mergeEmailStrings(EMAIL_STRING_DEFAULTS, {
+    const merged = mergeEmailStrings(ENGLISH_EMAIL_STRINGS, {
       emails: { when_label: 'Quand', where_label: ' ' },
       event: { recurrence: { weekly_1: 'Chaque %{weekday}' } },
     })
 
     expect(merged.when_label).toBe('Quand')
-    expect(merged.where_label).toBe(EMAIL_STRING_DEFAULTS.where_label)
+    expect(merged.where_label).toBe(ENGLISH_EMAIL_STRINGS.where_label)
     expect(merged.recurrence_weekly_1).toBe('Chaque %{weekday}')
   })
 
   it('keep their keys through a real template render', async () => {
-    const strings = markEmailStrings(EMAIL_STRING_DEFAULTS, {})
+    const strings = markEmailStrings(ENGLISH_EMAIL_STRINGS, {})
 
     const { html } = await renderEmail(
       createElement(RegistrationConfirmationEmail, {

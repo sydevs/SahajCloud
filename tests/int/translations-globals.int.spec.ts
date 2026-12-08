@@ -443,18 +443,21 @@ describe('Translations Globals Configuration', () => {
       })
 
     it('accepts a key the schema does not declare', async () => {
-      await expect(write({ countries: { mystery: 'nope' } })).resolves.toBeTruthy()
+      await expect(write({ common: { chrome: { mystery: 'nope' } } })).resolves.toBeTruthy()
     })
 
-    it('rejects a non-string value for a declared key', async () => {
-      await expect(write({ countries: { title: 42 } })).rejects.toThrow()
+    // The save hook keeps only filled strings for declared keys, and it runs
+    // before field validation, so a wrong shape is dropped rather than refused.
+    it('drops a non-string value for a declared key instead of storing it', async () => {
+      const saved = await write({ common: { chrome: { widget_label: 42 } } })
+      expect(saved.common?.chrome).not.toHaveProperty('widget_label')
     })
 
     it('accepts a partial object, and null', async () => {
       await expect(
-        write({ countries: { title: 'Free meditation classes' } }),
+        write({ common: { chrome: { widget_label: 'Free meditation classes' } } }),
       ).resolves.toBeDefined()
-      await expect(write({ countries: null })).resolves.toBeDefined()
+      await expect(write({ common: { chrome: null } })).resolves.toBeDefined()
     })
 
     // #706 turned the advisory budgets strict, so the limit is emitted into
@@ -466,12 +469,9 @@ describe('Translations Globals Configuration', () => {
       await expect(write({ event: { display: { chip_today: 'Today' } } })).resolves.toBeDefined()
     })
 
-    // Payload's built-in validator short-circuits on an "empty" value and
-    // counts `[]` as empty, so the schema never sees it. The composed check
-    // ahead of the delegation is what refuses it.
-    it('rejects an array, which the built-in validator alone lets through', async () => {
-      await expect(write({ countries: [] })).rejects.toThrow()
-      await expect(write({ countries: ['a'] })).rejects.toThrow()
+    it('drops an array where a key group is expected', async () => {
+      const saved = await write({ common: { chrome: ['a'] } })
+      expect(saved.common?.chrome).toEqual({})
     })
   })
   /**

@@ -8,17 +8,35 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import type { SchemaEntry } from '@/fields/translationsField'
+import { PLURAL_CATEGORIES } from '@/lib/translations/pluralCategories'
 
 import { AutoGrowTextarea } from './AutoGrowTextarea'
 import { translationKey } from './focusTarget'
 import { lengthStatus } from './lengthStatus'
 import { pluralCategoriesForLocale } from './plural'
 import { PluralInputs } from './PluralInputs'
+import { useReviewFilter } from './reviewFilter'
+import { ReviewStatus } from './ReviewStatus'
 import { TranslationsRow } from './TranslationsRow'
-import { useEnglishTranslation } from './useEnglishTranslation'
+import { UseCodeText } from './UseCodeText'
+import { useReview, type ReviewedKey } from './useReview'
 import { useTranslationFocus } from './useTranslationFocus'
+import { useTranslationReference } from './useTranslationReference'
 
 import './styles.css'
+
+/** A plural key's forms out of the leaf group's flat `<key>_<category>` pairs. */
+function pluralForms(
+  value: Record<string, string> | null | undefined,
+  key: string,
+): Record<string, string> {
+  const forms: Record<string, string> = {}
+  for (const category of PLURAL_CATEGORIES) {
+    const form = value?.[`${key}_${category}`]
+    if (typeof form === 'string') forms[category] = form
+  }
+  return forms
+}
 
 const rowKey = (target: EventTarget | null) =>
   (target instanceof Element
@@ -41,15 +59,9 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
   const localeCode = locale?.code ?? 'en'
 
   const { absent, focus } = useTranslationFocus()
-  const { data, isLoading, isError } = useEnglishTranslation(isEnglish ? null : globalSlug)
-  const englishMap = useMemo(() => {
-    if (!data || typeof data !== 'object') return null
-    const root = data as Record<string, unknown>
-    const container = parentGroup
-      ? (root[parentGroup] as Record<string, unknown> | undefined)
-      : root
-    return (container?.[name] ?? null) as Record<string, string> | null
-  }, [data, name, parentGroup])
+  const { data: reference, isLoading, isError } = useTranslationReference(globalSlug, localeCode)
+  const { stateOf, markReviewed } = useReview(reference)
+  const filter = useReviewFilter(globalSlug)
 
   const handleChange = useCallback(
     (key: string, next: string) => {
@@ -86,6 +98,24 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
     const title = toWords(entry.key.replace(/_/g, '-'))
     const path = `${name}.${entry.key}`
     const dotted = translationKey(name, parentGroup, entry.key)
+    const reviewed: ReviewedKey = {
+      path: dotted,
+      innerKey: entry.key,
+      plural: entry.plural === true,
+    }
+    const code = reference?.code[dotted]
+    const english = reference?.englishValue[dotted]
+    // English is the source: nothing to review, and its placeholder is its own default.
+    const own = entry.plural ? pluralForms(value, entry.key) : value?.[entry.key]
+    const state = isEnglish ? null : stateOf(reviewed, own)
+    if (filter === 'unreviewed' && state === 'reviewed') return null
+    const review = (
+      <ReviewStatus
+        state={state}
+        readOnly={readOnly}
+        onMark={() => markReviewed([{ key: reviewed, own }])}
+      />
+    )
 
     // A plural key is one grouped row of per-category inputs (only the
     // categories this locale uses) sharing a single length counter.
@@ -104,6 +134,7 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
           length={lengthStatus(pluralValues, entry.maxLength, entry.strict === true)}
           translationKey={dotted}
           absentFromPreview={absent === dotted}
+          review={review}
         >
           <PluralInputs
             baseKey={entry.key}
@@ -111,7 +142,8 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
             categories={categories}
             isEnglish={isEnglish}
             values={value ?? {}}
-            englishMap={englishMap}
+            english={typeof english === 'object' ? english : null}
+            code={typeof code === 'object' ? code : null}
             isLoadingEnglish={isLoading}
             isErrorEnglish={isError}
             readOnly={readOnly}
@@ -128,19 +160,29 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
         title={title}
         description={entry.description || undefined}
         path={path}
-        englishValue={isEnglish ? '' : (englishMap?.[entry.key] ?? '')}
+        englishValue={isEnglish || typeof english !== 'string' ? '' : english}
         isEnglish={isEnglish}
         isLoadingEnglish={isLoading}
         isErrorEnglish={isError}
         length={lengthStatus(currentValue, entry.maxLength, entry.strict === true)}
         translationKey={dotted}
         absentFromPreview={absent === dotted}
+        review={review}
+        actions={
+          currentValue ? null : (
+            <UseCodeText
+              text={typeof code === 'string' ? code : undefined}
+              readOnly={readOnly}
+              onUse={() => typeof code === 'string' && handleChange(entry.key, code)}
+            />
+          )
+        }
       >
         <AutoGrowTextarea
           value={currentValue}
           onChange={(next) => handleChange(entry.key, next)}
           readOnly={readOnly}
-          placeholder="Enter translation..."
+          placeholder={typeof code === 'string' ? code : 'Enter translation...'}
           ariaLabel={`Translation for ${entry.key}`}
         />
       </TranslationsRow>

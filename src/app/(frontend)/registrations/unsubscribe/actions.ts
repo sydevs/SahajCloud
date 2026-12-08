@@ -8,7 +8,7 @@ import { readSubmissionValue } from '@/collections/UserSubmissions/submissionDat
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
 import type { LocaleCode } from '@/lib/locales'
 import { readUnsubscribeToken } from '@/lib/registrations/unsubscribeToken'
-import { EMAIL_STRING_DEFAULTS, resolveEmailStrings } from '@/lib/translations/emailStrings'
+import { codeEmailStrings, resolveEmailStrings } from '@/lib/translations/emailStrings'
 
 import config from '@payload-config'
 
@@ -33,10 +33,11 @@ export async function unsubscribeAction(
   const result = await readUnsubscribeToken(token, payload.secret)
   if (result.status !== 'valid') {
     // A tampered/forged submission — no registration to localize against.
+    const english = codeEmailStrings(payload)
     return {
       tone: 'error',
-      title: EMAIL_STRING_DEFAULTS.unsubscribe_error_title,
-      message: EMAIL_STRING_DEFAULTS.unsubscribe_error_message,
+      title: english.unsubscribe_error_title,
+      message: english.unsubscribe_error_message,
     }
   }
 
@@ -91,10 +92,11 @@ export async function unsubscribeAction(
       submissionId: result.claims.submissionId,
       error: error instanceof Error ? error.message : String(error),
     })
+    const english = codeEmailStrings(payload)
     return {
       tone: 'error',
-      title: EMAIL_STRING_DEFAULTS.unsubscribe_error_title,
-      message: EMAIL_STRING_DEFAULTS.unsubscribe_error_message,
+      title: english.unsubscribe_error_title,
+      message: english.unsubscribe_error_message,
     }
   }
 }

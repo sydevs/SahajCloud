@@ -27,7 +27,7 @@
     },
     "translations": {
       "label": "Translations",
-      "description": "Every translations tab has values for this locale and an admin has signed off.",
+      "description": "Every translations tab has been reviewed in this locale and an admin has signed off.",
       "tutorialLink": "https://example.com/tutorials/translations"
     },
     "userChoices": {
@@ -99,39 +99,39 @@
     },
     "translations-auth": {
       "label": "Auth strings",
-      "description": "Every key under the Auth translations tab has a non-empty value for this locale."
+      "description": "Every key under the Auth translations tab has been reviewed in this locale."
     },
     "translations-daily": {
       "label": "Daily strings",
-      "description": "Every key under the Daily translations tab has a non-empty value for this locale."
+      "description": "Every key under the Daily translations tab has been reviewed in this locale."
     },
     "translations-explore": {
       "label": "Explore strings",
-      "description": "Every key under the Explore translations tab has a non-empty value for this locale."
+      "description": "Every key under the Explore translations tab has been reviewed in this locale."
     },
     "translations-general": {
       "label": "General strings",
-      "description": "Every key under the General translations tab has a non-empty value for this locale."
+      "description": "Every key under the General translations tab has been reviewed in this locale."
     },
     "translations-meditation": {
       "label": "Meditation strings",
-      "description": "Every key under the Meditation translations tab has a non-empty value for this locale."
+      "description": "Every key under the Meditation translations tab has been reviewed in this locale."
     },
     "translations-navigation": {
       "label": "Navigation strings",
-      "description": "Every key under the Navigation translations tab has a non-empty value for this locale."
+      "description": "Every key under the Navigation translations tab has been reviewed in this locale."
     },
     "translations-onboarding": {
       "label": "Onboarding strings",
-      "description": "Every key under the Onboarding translations tab has a non-empty value for this locale."
+      "description": "Every key under the Onboarding translations tab has been reviewed in this locale."
     },
     "translations-path": {
       "label": "Path strings",
-      "description": "Every key under the Path translations tab has a non-empty value for this locale."
+      "description": "Every key under the Path translations tab has been reviewed in this locale."
     },
     "translations-profile": {
       "label": "Profile strings",
-      "description": "Every key under the Profile translations tab has a non-empty value for this locale."
+      "description": "Every key under the Profile translations tab has been reviewed in this locale."
     },
     "unit-1": {
       "label": "Unit 1",
@@ -207,13 +207,13 @@
       "label": "Intro subtitles set",
       "description": "The intro audio for this locale has a finished transcript in this language, which is its subtitles. A recording transcribed in another language does not count — that is the mismatch the editor is warned about. Most locales have no intro audio of their own yet — the recordings were English-only until they became per-language."
     },
-    "is-populated": {
-      "label": "Populated",
-      "description": "This translation key has a non-empty value for the selected locale."
-    },
     "is-published": {
       "label": "Translations published",
       "description": "The translations global is published for this locale."
+    },
+    "is-reviewed": {
+      "label": "Reviewed",
+      "description": "A manager marked the text this locale shows for the key reviewed, against its current English."
     },
     "lesson-title-set": {
       "label": "Title set",

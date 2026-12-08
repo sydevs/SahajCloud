@@ -9,6 +9,8 @@ export interface EnglishReferenceProps {
   isEnglish: boolean
   isLoading?: boolean
   isError?: boolean
+  /** What the quoted copy is. */
+  label?: string
 }
 
 /**
@@ -20,6 +22,7 @@ export const EnglishReference: React.FC<EnglishReferenceProps> = ({
   isEnglish,
   isLoading,
   isError,
+  label = 'English',
 }) => {
   if (isEnglish) return null
   if (isLoading) {
@@ -37,5 +40,5 @@ export const EnglishReference: React.FC<EnglishReferenceProps> = ({
     )
   }
   if (!value) return null
-  return <div className="translations-row__english">{`English: "${value}"`}</div>
+  return <div className="translations-row__english">{`${label}: "${value}"`}</div>
 }

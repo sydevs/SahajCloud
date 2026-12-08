@@ -22,6 +22,10 @@ export interface TranslationsRowProps {
   length?: LengthStatus | null
   /** The dotted key the Live Preview marks this string with, where it marks one. */
   translationKey?: string
+  /** The key's review state and its button, beside the title. */
+  review?: React.ReactNode
+  /** Under the input: the button that puts the machine text in the field. */
+  actions?: React.ReactNode
   /** The preview looked for this key while it was focused, and it is not on screen. */
   absentFromPreview?: boolean
   children: React.ReactNode
@@ -39,6 +43,8 @@ export const TranslationsRow: React.FC<TranslationsRowProps> = ({
   length,
   translationKey,
   absentFromPreview,
+  review,
+  actions,
   children,
 }) => {
   return (
@@ -46,6 +52,7 @@ export const TranslationsRow: React.FC<TranslationsRowProps> = ({
       <div className="translations-row__layout">
         <div className="translations-row__header">
           <div className="translations-row__title">{title}</div>
+          {review}
           {/* Payload's own field-description component, for a consistent look. */}
           <FieldDescription
             className="translations-row__description"
@@ -55,6 +62,7 @@ export const TranslationsRow: React.FC<TranslationsRowProps> = ({
         </div>
         <div className="translations-row__input-cell">
           {children}
+          {actions}
           {/* Advisory unless the key is `strict`, in which case going over is
             refused on save and the row says so. Reuses the field-description
             style, and stays one line high in every state (the icon is sized to

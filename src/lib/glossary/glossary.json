@@ -1,0 +1,313 @@
+{
+  "$comment": "One word list for every machine reader of Sahaja Yoga vocabulary. `spellings` corrects transcripts and nudges the transcription vendor (src/collections/Transcripts/glossary.ts), and the machine translator keeps those spellings. `terms` and `style` are read by the machine translator only (src/lib/translations/AGENTS.md). Each entry names base languages, never locales: `pt` covers `pt-BR`.",
+  "spellings": [
+    {
+      "heard": "mooladhara",
+      "written": "Mooladhara",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "muladhara",
+      "written": "Mooladhara",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "swadhistan",
+      "written": "Swadhistan",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "swadhisthana",
+      "written": "Swadhisthana",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "svadhisthana",
+      "written": "Swadhisthana",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "nabhi",
+      "written": "Nabhi",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "manipura",
+      "written": "Manipur",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "anahat",
+      "written": "Anahat",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "anahata",
+      "written": "Anahata",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "vishuddhi",
+      "written": "Vishuddhi",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "vishuddha",
+      "written": "Vishuddhi",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "agnya",
+      "written": "Agnya",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "ajna",
+      "written": "Agnya",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "sahasrara",
+      "written": "Sahasrara",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "kundalini",
+      "written": "Kundalini",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "condalini",
+      "written": "Kundalini",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "kundalinee",
+      "written": "Kundalini",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "ida",
+      "written": "Ida",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "pingala",
+      "written": "Pingala",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "sushumna",
+      "written": "Sushumna",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "sahaja yoga",
+      "written": "Sahaja Yoga",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "shri mataji",
+      "written": "Shri Mataji",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "fontanel",
+      "written": "fontanelle",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "fentanyl",
+      "written": "fontanelle",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "bandhanas",
+      "written": "bandhans",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "chakra",
+      "written": "chakra",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "nadi",
+      "written": "nadi",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "bandhan",
+      "written": "bandhan",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "puja",
+      "written": "puja",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    },
+    {
+      "heard": "vibrations",
+      "written": "vibrations",
+      "language": ["en", "es", "de", "it", "fr", "ro", "cs", "pl", "pt", "tr", "hu", "nl"]
+    }
+  ],
+  "terms": [
+    {
+      "en": "Sahaja Yoga",
+      "note": "The name of the meditation. A proper noun: never translate its meaning.",
+      "rendering": {
+        "en": "Sahaja Yoga",
+        "es": "Sahaja Yoga",
+        "de": "Sahaja Yoga",
+        "it": "Sahaja Yoga",
+        "fr": "Sahaja Yoga",
+        "ro": "Sahaja Yoga",
+        "cs": "Sahaja Yoga",
+        "pl": "Sahaja Yoga",
+        "pt": "Sahaja Yoga",
+        "tr": "Sahaja Yoga",
+        "hu": "Sahaja Yoga",
+        "nl": "Sahaja Yoga",
+        "fi": "Sahaja Yoga",
+        "ru": "Сахаджа-йога",
+        "uk": "Сахаджа-йога"
+      }
+    },
+    {
+      "en": "Shri Mataji",
+      "note": "Shri Mataji Nirmala Devi, the founder. A proper noun: transliterate, never translate.",
+      "rendering": {
+        "en": "Shri Mataji",
+        "es": "Shri Mataji",
+        "de": "Shri Mataji",
+        "it": "Shri Mataji",
+        "fr": "Shri Mataji",
+        "ro": "Shri Mataji",
+        "cs": "Shri Mataji",
+        "pl": "Shri Mataji",
+        "pt": "Shri Mataji",
+        "tr": "Shri Mataji",
+        "hu": "Shri Mataji",
+        "nl": "Shri Mataji",
+        "fi": "Shri Mataji"
+      }
+    },
+    {
+      "en": "class",
+      "note": "A free, recurring meditation session run by volunteers, in person or online. Not a paid course, and not a school lesson.",
+      "rendering": {
+        "fr": "cours",
+        "de": "Kurs",
+        "es": "clase",
+        "pt": "aula",
+        "nl": "les",
+        "hu": "foglalkozás",
+        "ru": "занятие",
+        "uk": "заняття",
+        "cs": "lekce"
+      }
+    },
+    {
+      "en": "free",
+      "note": "Costs nothing. Never 'free' in the sense of 'available' or 'unoccupied'.",
+      "rendering": {
+        "fr": "gratuit",
+        "de": "kostenlos",
+        "es": "gratuito",
+        "pt": "gratuito",
+        "nl": "gratis",
+        "hu": "ingyenes",
+        "ru": "бесплатный",
+        "uk": "безкоштовний",
+        "cs": "bezplatný"
+      }
+    },
+    {
+      "en": "meditation",
+      "note": "The practice itself.",
+      "rendering": {
+        "fr": "méditation",
+        "de": "Meditation",
+        "es": "meditación",
+        "pt": "meditação",
+        "nl": "meditatie",
+        "hu": "meditáció",
+        "ru": "медитация",
+        "uk": "медитація",
+        "cs": "meditace"
+      }
+    },
+    {
+      "en": "Self-Realization",
+      "note": "The awakening of the Kundalini a seeker receives in their first meditation. A term of art: keep it capitalised where the language allows, and use one rendering everywhere.",
+      "rendering": {}
+    },
+    {
+      "en": "Kundalini",
+      "note": "A proper noun in Sahaja Yoga. Transliterate in non-Latin scripts; keep 'Kundalini' in Latin scripts.",
+      "rendering": {
+        "en": "Kundalini",
+        "es": "Kundalini",
+        "de": "Kundalini",
+        "it": "Kundalini",
+        "fr": "Kundalini",
+        "ro": "Kundalini",
+        "cs": "Kundalini",
+        "pl": "Kundalini",
+        "pt": "Kundalini",
+        "tr": "Kundalini",
+        "hu": "Kundalini",
+        "nl": "Kundalini",
+        "fi": "Kundalini"
+      }
+    },
+    {
+      "en": "chakra",
+      "note": "An energy centre of the subtle system. Lower case in running text.",
+      "rendering": {}
+    },
+    {
+      "en": "subtle system",
+      "note": "The chakras and channels together, as Sahaja Yoga describes them.",
+      "rendering": {}
+    },
+    {
+      "en": "vibrations",
+      "note": "The cool breeze felt on the hands or head in meditation. Not a mechanical vibration.",
+      "rendering": {}
+    },
+    {
+      "en": "online",
+      "note": "A class joined over a video call.",
+      "rendering": {}
+    },
+    {
+      "en": "in person",
+      "note": "A class held at a physical venue.",
+      "rendering": {}
+    }
+  ],
+  "style": {
+    "all": "Warm, plain and welcoming, as a volunteer would write to a newcomer. Short UI labels stay short. Keep every %{placeholder} exactly as written. Never translate a URL, an email address or a brand name.",
+    "de": "Address the reader as „Sie“.",
+    "fr": "Address the reader as « vous ».",
+    "es": "Address the reader as «tú». Neutral Spanish, not regional.",
+    "it": "Address the reader as «tu».",
+    "pt": "Brazilian Portuguese. Address the reader as «você».",
+    "nl": "Address the reader as „je“ / „jij“.",
+    "cs": "Address the reader with the formal „vy“.",
+    "ru": "Address the reader as «вы» (lower case).",
+    "uk": "Address the reader as «ви» (lower case).",
+    "hu": "Address the reader informally, with „te“.",
+    "pl": "Address the reader informally, with „ty“, as most Polish consumer UI does.",
+    "bg": "Address the reader as „вие“ (lower case).",
+    "el": "Address the reader in the plural «εσείς».",
+    "fi": "Address the reader informally, with “sinä”, as Finnish UI does.",
+    "ro": "Address the reader with „tu“.",
+    "tr": "Address the reader with the polite plural “siz”.",
+    "hy": "Address the reader with the polite “դուք”.",
+    "fa": "Address the reader with the polite «شما».",
+    "kn": "Address the reader with the respectful plural “ನೀವು”. Plain modern Kannada; keep a common English loanword where readers use it."
+  }
+}

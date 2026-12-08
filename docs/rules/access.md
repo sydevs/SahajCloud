@@ -72,7 +72,7 @@ This only works because the authenticated user loads **four times**, not once. `
 | `TranscriptPanel/transcriptModel.ts` → `/api/files`                           | **Yes**           | The collection read gate does                                                                      |
 | `ProjectSelector.tsx`, `ProjectContext.tsx` → `/api/managers/set-project`     | No                | Gated on `requireActiveManager`, then reads with `overrideAccess: true` — no per-locale check runs |
 | `ManagerPicker/ManagerPickerField.tsx` → `POST /api/managers/invite-by-email` | No                | Gated on `requireActiveManager`, then `mayAssignManagers` — no per-locale check runs               |
-| `TranslationsRow/useEnglishTranslation.ts` → `?locale=en`                     | Pinned to `en`    | It wants the English **text** for translators, not the caller's roles. Admin-only today            |
+| `TranslationsRow/useTranslationReference.ts` → `translation-reference`        | Manager only      | It wants the English and the code text for translators, not the caller's roles. Admin-only today   |
 
 Submission review was a **Yes** row of its own until #909 put it on Payload's own document form. `DocumentInfo` builds the form `action` with `qs.stringify({ depth: 0, 'fallback-locale': 'null', locale, … })`, so a review that submits the form carries the locale without anything here arranging it — which is the cheapest way to satisfy this rule: don't hand-roll the call.
 
@@ -89,6 +89,8 @@ A custom **endpoint** does not call it directly either: `requireManagerPermissio
 The `-client` suffix disambiguates a client role from a project slug. Client roles are **not localized** — one set of roles applies across every locale. Clients are read-only by default. `wemeditate-web` and `sahaj-atlas` may additionally **create** `user-submissions` — create only, with no update of any kind. The registrant confirm/deny vote that once needed an `update` grant, a uuid-scoped access branch and a field-whitelist hook is written by the CMS-hosted `/registrations/feedback` page with `overrideAccess`, and always was, so all three were removed (#723). API clients see only published documents on draft-enabled collections **and globals**.
 
 ⚠ **"and globals" is load-bearing, and was false until it was fixed.** The published-only clause asks `entityHasDrafts` whether the entity carries drafts. That used to resolve the slug through `req.payload.collections[...]` alone — a map a global is not in — so it answered `false` for every global, the clause never fired on one, and an ordinary client API key plus `?draft=true` read unpublished copy out of all three translations globals with no live-preview credential at all. It now checks `req.payload.config.globals` too. `globals-client-reads.int.spec.ts` reproduces the leak and fails if that branch is removed.
+
+⚠ **The three translations globals skip that clause on purpose** (`custom.resolvesPublishState`). It answers `{}` for a locale nobody published, before any hook runs, and such a locale still has machine text to serve. Their read hook rebuilds every client answer from published layers instead (`src/lib/translations/AGENTS.md`), and the same spec holds that `?draft=true` still serves no draft.
 
 ## Permission flow
 
