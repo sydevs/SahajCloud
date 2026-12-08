@@ -21,10 +21,9 @@ Payload otherwise boots on first use. CI's `Wait for the preview's fixture` step
 host until `loaded` and fails on anything else, naming which (`scripts/wait-preview-fixture.ts`).
 
 A failed row is logged in full as `[fixture] <collection> <id> failed to load`, a failed global as
-`[fixture] <global> failed to load`. Each is named in the answer's `fixtureRefused` — its slug,
-its id and Payload's message, absent unless something was refused, and the id null for a global.
-The CI annotation prints those rows, because a cloud session can read neither Railway's deploy log
-nor a gated preview, and so diagnosed nothing (#1368).
+`[fixture] <global> failed to load`. Each is named in the answer's `fixtureRefused`
+(`FixtureRefusal`, `gate.ts`). The CI annotation prints those rows, because a cloud session can
+read neither Railway's deploy log nor a gated preview, and so diagnosed nothing (#1368).
 
 ## Adding or changing an entry
 
