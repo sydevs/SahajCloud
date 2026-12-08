@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
+import { jsonField } from '@/fields/jsonField'
 import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'
@@ -11,12 +12,15 @@ import { livePreviewUrl } from '@/lib/livePreview/url'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
+import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
+import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
+import { regionShapeSchema, shapeOf } from './shapeOf'
 import { buildRegionWebPath } from './webPath'
 
 /**
@@ -122,6 +126,8 @@ export const Regions: CollectionConfig = {
     childrenRegions: false,
     childrenCities: false,
     childrenVenues: false,
+    // An outline runs to tens of kilobytes. Only a read that names it gets it.
+    shape: false,
   },
   hooks: {
     beforeChange: [fillRegionPoint],
@@ -228,10 +234,16 @@ export const Regions: CollectionConfig = {
               hasMany: true,
               access: { update: regionManagersFieldAccess },
               admin: {
-                description: 'Managers responsible for this region.',
+                description:
+                  'Managers responsible for this region. Type an email address to invite someone who has no account yet.',
                 // The description, then the contacts table (#908). ⚠ The empty
                 // `afterInput` makes Payload re-render it after a save.
-                components: { Description: '@/components/admin/ManagerContacts', afterInput: [] },
+                components: {
+                  // The picker, plus an Invite option for an email address.
+                  Field: '@/components/admin/ManagerPicker',
+                  Description: '@/components/admin/ManagerContacts',
+                  afterInput: [],
+                },
               },
             },
             {
@@ -263,6 +275,7 @@ export const Regions: CollectionConfig = {
                   searchTypes: 'country,region,place,address', // fallback if level unset
                   populateName: true,
                   populateCountrySlug: true,
+                  populateIsoCode: true,
                   allowManual: true,
                   // A country must be geocoded (no hand-entered coordinates).
                   allowManualByValue: { country: false },
@@ -270,6 +283,18 @@ export const Regions: CollectionConfig = {
                 },
                 description:
                   'Search for this place (country, region, city, or venue) to set its geographic identity, or "Enter manually" to provide your own coordinates.',
+              },
+            },
+            {
+              name: 'isoCode',
+              type: 'text',
+              label: 'ISO code',
+              unique: true,
+              hooks: { beforeValidate: [requireIsoCodeShape] },
+              admin: {
+                condition: (data) => data?.level === 'country' || data?.level === 'region',
+                description:
+                  "A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. Leave it empty where no code names the region, such as a grouping of counties.",
               },
             },
             {
@@ -321,6 +346,17 @@ export const Regions: CollectionConfig = {
                 },
               ],
             },
+            jsonField({
+              name: 'shape',
+              schemaTitle: 'RegionShape',
+              schema: regionShapeSchema,
+              // Computed from Natural Earth files kept in the repo (`./shapeOf.ts`), so nobody
+              // edits it and no row stores it.
+              virtual: true,
+              custom: virtualFieldInputs('level', 'isoCode'),
+              hooks: { afterRead: [({ siblingData }) => shapeOf(siblingData)] },
+              admin: { disabled: true },
+            }),
           ],
         },
         {

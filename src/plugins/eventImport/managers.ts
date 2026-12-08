@@ -20,8 +20,8 @@
 
 import type { PayloadRequest } from 'payload'
 
-import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
-import type { Manager } from '@/payload-types'
+import { createManagerAccount } from '@/lib/managers/createManagerAccount'
+import { findManagersByEmail } from '@/lib/managers/findManagersByEmail'
 
 /** One manager the import has to match or create. */
 export interface ManagerRequest {
@@ -93,7 +93,7 @@ export async function ensureManagers(
   const failures = new Map<string, string>()
   if (!roster.length) return { ids, failures }
 
-  const existing = await managersByEmail(
+  const existing = await findManagersByEmail(
     req,
     roster.map((request) => request.email),
   )
@@ -101,47 +101,18 @@ export async function ensureManagers(
   for (const request of roster) {
     const match = existing.get(request.email)
     if (match !== undefined) {
-      ids.set(request.email, match)
+      ids.set(request.email, match.id)
       continue
     }
-    try {
-      const manager = await req.payload.create({
-        collection: 'managers',
-        data: { name: request.name, email: request.email, type: 'manager', roles: null } as never,
-        overrideAccess: true,
-        depth: 0,
-        select: { email: true },
-        req,
-      })
-      ids.set(request.email, manager.id)
-    } catch (error) {
-      const fields = validationFieldErrors(error)
-      if (!fields) throw error
+    const opened = await createManagerAccount(req, request)
+    if ('id' in opened) {
+      ids.set(request.email, opened.id)
+    } else {
       failures.set(
         request.email,
-        `no account could be opened for ${request.email} (${describeValidationErrors(fields).join('; ')})`,
+        `no account could be opened for ${request.email} (${opened.refusals.join('; ')})`,
       )
     }
   }
   return { ids, failures }
-}
-
-async function managersByEmail(
-  req: PayloadRequest,
-  emails: readonly string[],
-): Promise<Map<string, number>> {
-  const { docs } = await req.payload.find({
-    collection: 'managers',
-    where: { email: { in: [...emails] } },
-    depth: 0,
-    pagination: false,
-    overrideAccess: true,
-    select: { email: true },
-    req,
-  })
-  return new Map(
-    (docs as Manager[]).flatMap((manager) =>
-      manager.email ? [[manager.email.toLowerCase(), manager.id] as const] : [],
-    ),
-  )
 }

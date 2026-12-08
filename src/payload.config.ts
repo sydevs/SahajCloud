@@ -12,6 +12,7 @@ import { openapi } from 'payload-oapi'
 import { startFixtureLoad } from '@/fixture/gate'
 import { REGION_NESTED_DOCS_CONFIG } from '@/lib/atlas/regionTree'
 import { CONTACT_EMAIL } from '@/lib/contact'
+import { readinessMarkerSchema } from '@/lib/embedVerification/readinessMarker'
 import { serverEnv, weMeditatePreviewUrl } from '@/lib/env'
 import { buildPayloadLocales, DEFAULT_LOCALE } from '@/lib/locales'
 import { createWorkerSafeLogger } from '@/lib/logger/workerSafeLogger'
@@ -32,7 +33,7 @@ import { buildSmtpTransportOptions, resendAdapter, warnEmailDisabled } from '@/p
 import { eventImportPlugin } from '@/plugins/eventImport'
 import { formsPlugin } from '@/plugins/formBuilder'
 import { loginPlugin } from '@/plugins/login'
-import { openapiEndpointAuth, scalarPlugin } from '@/plugins/openapi'
+import { openapiEndpointAuth, openapiOptions, scalarPlugin } from '@/plugins/openapi'
 import { retryWhilePostgresWakes } from '@/plugins/postgresWake'
 import { managersLoginHere, seedPreviewAdmin } from '@/plugins/previewAdmin'
 import { previewNoticePlugin } from '@/plugins/previewNotice'
@@ -84,7 +85,7 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     // for — a guard against runaway edit-view / API over-fetching. The app's
     // own queries never request beyond depth 2, so 3 leaves one level of
     // client headroom. Documented to REST clients as the `depth` param's
-    // `maximum` in `@/plugins/openapi/clientReadParametersDocs`. See issue #529.
+    // `maximum` in `@/lib/openapi/clientReadParametersDocs`. See issue #529.
     defaultDepth: 2,
     maxDepth: 3,
     localization: {
@@ -193,13 +194,13 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     // Root-level custom endpoints — for resources that belong to no collection.
     // Everything else is colocated on its owning collection; see
     // `docs/rules/endpoints.md`. The OpenAPI spec derives its root-path
-    // exemption from this array (`rootEndpointPathsFrom`), so registering here
-    // is all it takes to keep `/api/docs` honest.
+    // exemption from `rootEndpoints` (`rootEndpointPathsFrom`), so registering
+    // there is all it takes to keep `/api/docs` honest.
     // ⚠ The copy is load-bearing. `sanitizeConfig` pushes Payload's own auth
     // root endpoints onto this array in place, so passing `rootEndpoints`
     // itself would grow the exported constant at boot — and that constant is
-    // what `openapi-endpoint-coverage.spec.ts` reads as the list this repo
-    // declares.
+    // the list this repo declares, to `openapi-endpoint-coverage.spec.ts` and
+    // to the exemption, which would then publish `/api/access` everywhere.
     endpoints: [...rootEndpoints],
     editor: lexicalEditor(),
     // GraphQL is disabled — this project exposes a REST-only API (see
@@ -211,6 +212,15 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     secret: serverEnv.PAYLOAD_SECRET,
     typescript: {
       outputFile: path.resolve(dirname, 'payload-types.ts'),
+      // The widget's readiness marker is a cross-repo wire shape no column holds, and this file
+      // is the one SahajAtlasWeb syncs — so generating its interface here is what keeps the two
+      // repos reading one declaration of it (#1264).
+      schema: [
+        ({ jsonSchema }) => ({
+          ...jsonSchema,
+          definitions: { ...jsonSchema.definitions, ReadinessMarker: readinessMarkerSchema },
+        }),
+      ],
     },
     // Database configuration — Railway Postgres for every environment.
     // Dev/test/E2E use Drizzle `push` to auto-sync the schema; production runs
@@ -316,13 +326,8 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     plugins: [
       // OpenAPI spec generation (disabled in E2E tests)
       openapi({
-        openapiVersion: '3.1',
+        ...openapiOptions,
         specEndpoint: '/openapi-raw.json', // Raw spec, filtered version at /openapi.json
-        metadata: {
-          title: 'Sahaj Cloud API',
-          version: '1.0.0',
-          description: `REST API for Sahaj Cloud CMS - We Meditate content management.`,
-        },
         enabled: !isE2ETest, // Skip in E2E tests
       }),
       openapiEndpointAuth({
@@ -389,9 +394,9 @@ const payloadConfig = (overrides?: Partial<Config>) => {
       nestedDocsPlugin(REGION_NESTED_DOCS_CONFIG),
       // Edge cache (#555): the unified cachePlugin. This registration attaches
       // the best-effort Cloudflare purge-on-write hooks for the collections that
-      // back cached reads (no-op unless CLOUDFLARE_ZONE_ID +
-      // CLOUDFLARE_CACHE_PURGE_TOKEN are set — safe to ship ahead of the Cache
-      // Rule). Read-header emission lives in `src/middleware.ts` (built-in REST
+      // back cached reads (no-op off production, or unless CLOUDFLARE_ZONE_ID +
+      // CLOUDFLARE_API_KEY are set — safe to ship ahead of the Cache Rule).
+      // Read-header emission lives in `src/middleware.ts` (built-in REST
       // reads) + the `publicReadCacheHeaders` decorator (custom endpoints).
       cachePlugin,
       // Put a computed field's stored inputs back into an include-mode

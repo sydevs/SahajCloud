@@ -36,6 +36,13 @@ import * as migration_20261201_233540_merge_snapshot_heal from './20261201_23354
 import * as migration_20261202_090000_atlas_event_auto_title from './20261202_090000_atlas_event_auto_title';
 import * as migration_20261202_165243_merge_snapshot_heal from './20261202_165243_merge_snapshot_heal';
 import * as migration_20261202_194718_atlas_drop_common_report_errors from './20261202_194718_atlas_drop_common_report_errors';
+import * as migration_20261204_011111_atlas_sync_592 from './20261204_011111_atlas_sync_592';
+import * as migration_20261204_015320_atlas_drop_retired_592_groups from './20261204_015320_atlas_drop_retired_592_groups';
+import * as migration_20261204_174751_import_trust_coordinates from './20261204_174751_import_trust_coordinates';
+import * as migration_20261204_210516_payload_3_94 from './20261204_210516_payload_3_94';
+import * as migration_20261205_155245_region_iso_code from './20261205_155245_region_iso_code';
+import * as migration_20261205_170005_atlas_sync_629 from './20261205_170005_atlas_sync_629';
+import * as migration_20261207_210531_region_iso_code_snapshot from './20261207_210531_region_iso_code_snapshot';
 
 export const migrations = [
   {
@@ -227,5 +234,40 @@ export const migrations = [
     up: migration_20261202_194718_atlas_drop_common_report_errors.up,
     down: migration_20261202_194718_atlas_drop_common_report_errors.down,
     name: '20261202_194718_atlas_drop_common_report_errors',
+  },
+  {
+    up: migration_20261204_011111_atlas_sync_592.up,
+    down: migration_20261204_011111_atlas_sync_592.down,
+    name: '20261204_011111_atlas_sync_592',
+  },
+  {
+    up: migration_20261204_015320_atlas_drop_retired_592_groups.up,
+    down: migration_20261204_015320_atlas_drop_retired_592_groups.down,
+    name: '20261204_015320_atlas_drop_retired_592_groups',
+  },
+  {
+    up: migration_20261204_174751_import_trust_coordinates.up,
+    down: migration_20261204_174751_import_trust_coordinates.down,
+    name: '20261204_174751_import_trust_coordinates',
+  },
+  {
+    up: migration_20261204_210516_payload_3_94.up,
+    down: migration_20261204_210516_payload_3_94.down,
+    name: '20261204_210516_payload_3_94',
+  },
+  {
+    up: migration_20261205_155245_region_iso_code.up,
+    down: migration_20261205_155245_region_iso_code.down,
+    name: '20261205_155245_region_iso_code',
+  },
+  {
+    up: migration_20261205_170005_atlas_sync_629.up,
+    down: migration_20261205_170005_atlas_sync_629.down,
+    name: '20261205_170005_atlas_sync_629',
+  },
+  {
+    up: migration_20261207_210531_region_iso_code_snapshot.up,
+    down: migration_20261207_210531_region_iso_code_snapshot.down,
+    name: '20261207_210531_region_iso_code_snapshot',
   },
 ];

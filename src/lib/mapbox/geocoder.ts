@@ -11,11 +11,17 @@
  * with Mapbox — so a column written from one may not be kept (#893).
  */
 
-import type { MapboxContextLayer, MapboxFeature, MapboxMatchCode } from './feature'
-
 import pRetry from 'p-retry'
 
+import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { isRecord } from '@/lib/utilities/isRecord'
+
+import {
+  type MapboxContextLayer,
+  type MapboxFeature,
+  type MapboxMatchCode,
+  ownIsoCode,
+} from './feature'
 
 /**
  * Geocoding v6, which every lookup in this file runs against.
@@ -157,7 +163,10 @@ function baseParams(
  * it sits in. The town is what picks the city region a class is filed under.
  */
 export interface GeocodedLocation {
-  /** The matched feature's own id, for a later `retrieve` or an address's `mapboxId`. */
+  /**
+   * The matched feature's own id, for a later `retrieve` or an address's `mapboxId` —
+   * or a `manual-` id for a point the caller supplied rather than Mapbox matched.
+   */
   mapboxId: string | null
   /** Mapbox's `feature_type`: `address`, `street`, `postcode`, `place`, `locality`… */
   featureType: string | null
@@ -301,7 +310,7 @@ export function isDoubtfulAddress(matchCode: MapboxMatchCode): boolean {
 /**
  * The id Mapbox matched, but only where it matched an `address` feature — a
  * single street number — that v6 does not doubt, and null for every coarser
- * `feature_type`.
+ * `feature_type`. A hand-entered point's `manual-` id passes through.
  *
  * ⚠ **A feature id names what Mapbox matched, not what was asked for.** A
  * lookup that reaches only the street or the town answers with that street's
@@ -309,12 +318,17 @@ export function isDoubtfulAddress(matchCode: MapboxMatchCode): boolean {
  * Every caller that writes an address's id reads it through here.
  */
 export function addressFeatureMapboxId(location: GeocodedLocation): string | null {
+  if (isManualMapboxId(location.mapboxId)) return location.mapboxId
   if (location.featureType !== 'address') return null
   return location.matchCode && isDoubtfulAddress(location.matchCode) ? null : location.mapboxId
 }
 
-/** One stored Mapbox id's own point, or why it has none. */
-export type PointOutcome = { status: 'found'; latitude: number; longitude: number } | LookupFailure
+/**
+ * One stored Mapbox id's own point, or why it has none. `isoCode` is a country's or state's own
+ * ISO code (`ownIsoCode`), and null for any other kind of place or one Mapbox gives none.
+ */
+export type PointOutcome =
+  { status: 'found'; latitude: number; longitude: number; isoCode: string | null } | LookupFailure
 
 /**
  * The point of the place a stored Geocoding v6 `mapbox_id` names — a region's
@@ -342,5 +356,5 @@ export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome>
   if (!coordinates || feature?.properties?.mapbox_id !== mapboxId) return { status: 'missed' }
   const [longitude, latitude] = coordinates
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { status: 'missed' }
-  return { status: 'found', latitude, longitude }
+  return { status: 'found', latitude, longitude, isoCode: ownIsoCode(feature) ?? null }
 }

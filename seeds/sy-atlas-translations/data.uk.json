@@ -11,52 +11,18 @@
       "back": "Назад",
       "back_to": "Назад до %{title}",
       "close": "Закрити",
-      "cancel": "Скасувати",
-      "all_classes_free": "Усі заняття безкоштовні",
       "copied": "Скопійовано",
       "widget_label": "Безкоштовні заняття медитацією"
-    },
-    "errors": {
-      "generic": "Щось пішло не так.",
-      "retry": "Спробувати ще раз",
-      "offline": "Схоже, ви не в мережі.",
-      "server": "На наших серверах зараз негаразди.",
-      "not_found": "Ми не знайшли те, що ви шукали.",
-      "not_found_event": "Ми не знайшли цю подію.",
-      "not_found_region": "Ми не знайшли це місце.",
-      "config": "Atlas налаштовано на цій сторінці неправильно.",
-      "unavailable": "До цієї програми зараз не можна долучитися.",
-      "browse_countries": "Показати всі країни",
-      "search_label": "Або знайдіть місце"
-    },
-    "report": {
-      "title": "Повідомити про проблему",
-      "description": "Розкажіть, що не так, і ми передамо це команді.",
-      "message_label": "Що пішло не так?",
-      "message_placeholder": "Опишіть, що ви робили і що виглядало неправильно.",
-      "email_help": "Необов'язково — ми зможемо відповісти, лише якщо ви її вкажете.",
-      "email_placeholder": "vy@example.com",
-      "submit": "Надіслати повідомлення",
-      "sent": "Дякуємо — ваше повідомлення вже в дорозі до команди."
-    },
-    "map": {
-      "find_my_location": "Знайти моє місцезнаходження",
-      "location_not_available": "Місцезнаходження недоступне"
-    },
-    "feedback": {
-      "confirmed_title": "Дякуємо за підтвердження",
-      "confirmed_body": "Ми повідомимо іншим, що це заняття триває.",
-      "denied_title": "Дякуємо, що повідомили",
-      "denied_body": "Ми перевіримо та оновимо цей запис. Вибачте за помилку.",
-      "below": "Інші заняття поблизу наведено нижче."
     }
   },
   "countries": {
     "title": "Безкоштовні заняття з медитації",
-    "browse_heading": "Або оберіть країну",
     "near_city": "Заняття поруч: %{city}",
-    "near_me": "Заняття поруч зі мною",
-    "locating": "Визначаємо місцезнаходження…"
+    "locating": "Визначаємо місцезнаходження…",
+    "find_my_location": "Знайти моє місцезнаходження",
+    "online_title": "Онлайн-заняття",
+    "online_subtitle": "Приєднуйтесь звідусіль",
+    "browse_heading": "Або оберіть країну"
   },
   "search": {
     "chrome": {
@@ -64,13 +30,10 @@
       "placeholder": "Введіть місто або поштовий індекс"
     },
     "results": {
+      "distance_from_search": "%{distance} від шуканого місця",
+      "distance_from_place": "%{distance} від %{place}",
+      "distance_away": "за %{distance}",
       "farther": "Показати віддалені події"
-    },
-    "sort": {
-      "label": "Сортування",
-      "recommended": "Рекомендовані",
-      "closest": "Найближчі",
-      "soonest": "Найближчі за часом"
     },
     "country_site": {
       "title": "Заняття в %{country} ще не додано.",
@@ -86,20 +49,15 @@
       "show_classes_few": "Показати %{count} заняття",
       "show_classes_many": "Показати %{count} занять",
       "show_classes_other": "Показати %{count} заняття",
+      "no_match": "Немає відповідних занять",
       "widen_one": "Прибрати %{label} (%{count} заняття)",
       "widen_few": "Прибрати %{label} (%{count} заняття)",
       "widen_many": "Прибрати %{label} (%{count} занять)",
       "widen_other": "Прибрати %{label} (%{count} заняття)",
-      "no_match": "Немає відповідних занять",
       "more_area_one": "Ще %{count} заняття в цьому районі.",
       "more_area_few": "Ще %{count} заняття в цьому районі.",
       "more_area_many": "Ще %{count} занять в цьому районі.",
       "more_area_other": "Ще %{count} заняття в цьому районі."
-    },
-    "where": {
-      "label": "Де",
-      "near_me": "Поруч зі мною",
-      "scope": "%{near} у радіусі %{distance} і %{online} онлайн"
     },
     "when": {
       "label": "Коли",
@@ -110,13 +68,6 @@
     },
     "format": {
       "label": "Формат"
-    },
-    "cadence": {
-      "label": "Періодичність",
-      "daily": "Щодня",
-      "weekly": "Щотижня",
-      "monthly": "Щомісяця",
-      "once": "Одноразово"
     },
     "time": {
       "label": "Час доби",
@@ -133,6 +84,16 @@
       "count_many": "%{count} мов",
       "count_other": "%{count} мови"
     },
+    "more": {
+      "label": "Інші фільтри"
+    },
+    "cadence": {
+      "label": "Періодичність",
+      "daily": "Щодня",
+      "weekly": "Щотижня",
+      "monthly": "Щомісяця",
+      "once": "Одноразово"
+    },
     "dates": {
       "label": "Дата",
       "from": "Від",
@@ -140,34 +101,29 @@
       "pill_from": "Від %{date}",
       "pill_until": "До %{date}",
       "pill_range": "%{start} – %{end}"
-    },
-    "more": {
-      "label": "Інші фільтри"
     }
   },
-  "online": {
-    "title": "Онлайн-заняття",
-    "subtitle": "Приєднуйтесь звідусіль"
+  "calendar": {
+    "title": "Календар",
+    "view_month": "Місяць",
+    "view_week": "Тиждень",
+    "view_list": "Список",
+    "times_note": "Час онлайн-занять — у вашому часовому поясі (%{zone}).",
+    "day_count_one": "%{count} заняття",
+    "day_count_few": "%{count} заняття",
+    "day_count_many": "%{count} занять",
+    "day_count_other": "%{count} заняття",
+    "more_one": "+ %{count} заняття",
+    "more_few": "+ %{count} заняття",
+    "more_many": "+ %{count} занять",
+    "more_other": "+ %{count} заняття",
+    "none": "Немає занять",
+    "next_7_days": "Найближчі 7 днів",
+    "next_class": "Наступне заняття: %{date}"
   },
   "event": {
     "display": {
-      "about": "Про це заняття",
       "free_meditation_class": "Безкоштовний курс медитації",
-      "chip_today": "Сьогодні",
-      "started_on": "Триває з %{date}",
-      "first_session": "Перше заняття: %{date}",
-      "next_session": "Наступне заняття: %{date}",
-      "registration_closed": "Реєстрацію закрито",
-      "registration_required": "Потрібна реєстрація",
-      "registration_external": "Реєстрація на цей захід відбувається на іншому сайті",
-      "online_joining_note": "Посилання на зустріч надішлемо вам електронною поштою",
-      "contact_to_join_full": "Усе ж зв'яжіться з організатором",
-      "contact_to_join_late": "Зв'яжіться з організатором, щоб приєднатися пізніше",
-      "contact_for_timing": "Зв'яжіться з господарем для уточнення часу",
-      "hosted_from": "Організовано з %{city}",
-      "distance_away": "за %{distance}",
-      "distance_from_place": "%{distance} від %{place}",
-      "distance_from_search": "%{distance} від шуканого місця",
       "type_class": "Заняття",
       "type_class_daily": "Щоденні заняття",
       "type_class_weekly": "Щотижневі заняття",
@@ -178,7 +134,20 @@
       "sessions_count_few": "%{count} заняття",
       "sessions_count_many": "%{count} занять",
       "sessions_count_other": "%{count} заняття",
-      "register_now": "Зареєструватися зараз"
+      "chip_today": "Сьогодні",
+      "started_on": "Триває з %{date}",
+      "first_session": "Перше заняття: %{date}",
+      "next_session": "Наступне заняття: %{date}",
+      "contact_for_timing": "Зв'яжіться з господарем для уточнення часу",
+      "hosted_from": "Організовано з %{city}",
+      "online_joining_note": "Посилання на зустріч надішлемо вам електронною поштою",
+      "registration_required": "Потрібна реєстрація",
+      "register_now": "Зареєструватися зараз",
+      "registration_closed": "Реєстрацію закрито",
+      "registration_external": "Реєстрація на цей захід відбувається на іншому сайті",
+      "contact_to_join_full": "Усе ж зв'яжіться з організатором",
+      "contact_to_join_late": "Зв'яжіться з організатором, щоб приєднатися пізніше",
+      "about": "Про це заняття"
     },
     "actions": {
       "contact": "Зв'язатися",
@@ -201,34 +170,26 @@
       "monthly_4th": "4-й %{weekday} кожного місяця",
       "monthly_last": "Останній %{weekday} кожного місяця",
       "monthly_date": "Щомісяця, %{day}-го числа"
+    },
+    "feedback": {
+      "confirmed_title": "Дякуємо за підтвердження",
+      "confirmed_body": "Ми повідомимо іншим, що це заняття триває.",
+      "denied_title": "Дякуємо, що повідомили",
+      "denied_body": "Ми перевіримо та оновимо цей запис. Вибачте за помилку.",
+      "below": "Інші заняття поблизу наведено нижче."
     }
   },
-  "calendar": {
-    "title": "Календар",
-    "view_month": "Місяць",
-    "view_week": "Тиждень",
-    "view_list": "Список",
-    "day_count_one": "%{count} заняття",
-    "day_count_few": "%{count} заняття",
-    "day_count_many": "%{count} занять",
-    "day_count_other": "%{count} заняття",
-    "more_one": "+ %{count} заняття",
-    "more_few": "+ %{count} заняття",
-    "more_many": "+ %{count} занять",
-    "more_other": "+ %{count} заняття",
-    "none": "Немає занять",
-    "next_7_days": "Найближчі 7 днів",
-    "next_class": "Наступне заняття: %{date}",
-    "times_note": "Час онлайн-занять — у вашому часовому поясі (%{zone})."
+  "share": {
+    "native": "Поділитися…"
   },
   "registration": {
     "form": {
       "name": "Ваше ім'я",
+      "online_notice_title": "Онлайн-сесія",
+      "privacy_policy": "Надсилаючи, ви підтверджуєте, що погоджуєтесь отримувати подальші повідомлення про цю та подібні події відповідно до нашої політики конфіденційності.",
       "submit": "Зареєструватися",
       "followup": "Незабаром ви отримаєте підтвердження електронною поштою",
-      "invite_friend": "Запросіть друга разом",
-      "online_notice_title": "Онлайн-сесія",
-      "privacy_policy": "Надсилаючи, ви підтверджуєте, що погоджуєтесь отримувати подальші повідомлення про цю та подібні події відповідно до нашої політики конфіденційності."
+      "invite_friend": "Запросіть друга разом"
     },
     "errors": {
       "name": "Введіть своє повне ім'я"
@@ -240,8 +201,30 @@
       "questions": "Чи є у вас запитання до нас?"
     }
   },
-  "share": {
-    "native": "Поділитися…"
+  "errors": {
+    "page": {
+      "not_found_region": "Ми не знайшли це місце.",
+      "not_found_event": "Ми не знайшли цю подію.",
+      "not_found": "Ми не знайшли те, що ви шукали.",
+      "generic": "Щось пішло не так.",
+      "offline": "Схоже, ви не в мережі.",
+      "server": "На наших серверах зараз негаразди.",
+      "config": "Atlas налаштовано на цій сторінці неправильно.",
+      "unavailable": "До цієї програми зараз не можна долучитися.",
+      "retry": "Спробувати ще раз",
+      "browse_countries": "Показати всі країни",
+      "search_label": "Або знайдіть місце"
+    },
+    "report": {
+      "title": "Повідомити про проблему",
+      "description": "Розкажіть, що не так, і ми передамо це команді.",
+      "message_label": "Що пішло не так?",
+      "message_placeholder": "Опишіть, що ви робили і що виглядало неправильно.",
+      "email_placeholder": "vy@example.com",
+      "submit": "Надіслати повідомлення",
+      "cancel": "Скасувати",
+      "sent": "Дякуємо — ваше повідомлення вже в дорозі до команди."
+    }
   },
   "seo": {
     "root_title": "Безкоштовні заняття з медитації поблизу",

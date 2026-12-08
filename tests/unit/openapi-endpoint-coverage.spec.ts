@@ -6,25 +6,24 @@ import { describe, expect, it } from 'vitest'
 import { collections } from '../../src/collections'
 import { rootEndpoints } from '../../src/endpoints'
 import { globals } from '../../src/globals'
-import { CUSTOM_ENDPOINT_PATHS } from '../../src/plugins/openapi/customEndpoints'
+import { documentedPaths } from '../utils/openapiDocs'
 
 /**
- * Every custom endpoint an API client can call is in the hand-written OpenAPI document. The
- * opposite direction — the document names only what the config registers — lives in
- * `sanitized-config-rules.spec.ts`, which needs the sanitized config. This one must not share a
- * module graph with it: `buildConfig` mutates the raw collection configs in place, appending
- * Payload's own 440-odd REST routes to the same `endpoints` array, and `payload-oapi` generates
- * the document for those. Imported alone, the barrel yields only what this repo declares.
+ * Every custom endpoint an API client can call documents itself (`custom.openapi`). Only this
+ * direction needs a check: payload-oapi documents an endpoint where it is declared, so a document
+ * naming an endpoint the config does not register cannot be written. This spec must not share a
+ * module graph with the sanitized config: `buildConfig` mutates the raw collection configs in
+ * place, appending Payload's own 440-odd REST routes to the same `endpoints` array. Imported
+ * alone, the barrel yields only what this repo declares.
  *
- * `payload-oapi` generates nothing for a custom endpoint, so an endpoint missing from the shim is
+ * `payload-oapi` skips an endpoint carrying no `custom.openapi`, so one left without it is
  * invisible in `/api/docs` with nothing going red.
  */
 
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const
 
-/** Payload spells a route parameter `:id`, OpenAPI `{id}`; a `.ics`-style suffix has no Payload
- *  spelling. Mirrors `normalisePath` in `sanitized-config-rules.spec.ts`. */
-const normalisePath = (path: string): string => path.replace(/\{[^}]+\}(\.\w+)?|:\w+/g, '{}')
+/** Payload spells a route parameter `:id`, OpenAPI `{id}`. */
+const normalisePath = (path: string): string => path.replace(/\{[^}]+\}|:\w+/g, '{}')
 
 /**
  * The custom endpoints left out of `/api/docs` on purpose. Each one authenticates a **manager**
@@ -41,6 +40,7 @@ const MANAGER_ONLY = [
   'post /api/clients/{}/secrets/{}', // the set-secret modal, which stages a key for the next Save
   'post /api/managers/set-project', // the admin project selector
   'post /api/managers/help-request', // the admin "Need help?" form
+  'post /api/managers/invite-by-email', // the manager pickers' Invite option
   'post /api/files/{}/transcribe', // Transcribe again, on a file or a Path Step showing it
   'post /api/meditations/{}/transcribe', // the admin transcribe action
   'post /api/users/{}/block', // the admin block action
@@ -88,7 +88,7 @@ const declaredRootAndGlobalEndpoints = (): string[] =>
 
 const documentedEndpoints = (): Set<string> =>
   new Set(
-    Object.entries(CUSTOM_ENDPOINT_PATHS).flatMap(([path, item]) =>
+    Object.entries(documentedPaths()).flatMap(([path, item]) =>
       HTTP_METHODS.filter((method) => (item as Record<string, unknown>)[method]).map(
         (method) => `${method} ${normalisePath(path)}`,
       ),
@@ -165,7 +165,8 @@ describe('custom endpoint coverage (OpenAPI)', () => {
   })
 
   // `[...slug]` is skipped by the walk: it is Payload's catch-all, and the two cases above hold
-  // the endpoints it dispatches to. It has no path of its own to document.
+  // the endpoints it dispatches to. It has no path of its own to document. A route handler can
+  // carry no `custom.openapi`, so one a client should call belongs on a Payload endpoint instead.
   it('documents every route handler an API client can call', () => {
     const documented = documentedEndpoints()
     const handlers = routeHandlers()

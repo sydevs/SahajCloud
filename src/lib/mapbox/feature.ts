@@ -69,3 +69,15 @@ export interface MapboxFeature {
     }
   }
 }
+
+/**
+ * A country's or state's own ISO code — alpha-2 (`IN`) or ISO 3166-2 (`IN-MH`) — or undefined
+ * for any other feature. v6 lists a feature in its own context, so the code sits on that layer;
+ * a city carries its state's and country's codes there too, which are not its own.
+ */
+export function ownIsoCode(feature: MapboxFeature): string | undefined {
+  const properties = feature.properties
+  if (properties?.feature_type === 'country') return properties.context?.country?.country_code
+  if (properties?.feature_type === 'region') return properties.context?.region?.region_code_full
+  return undefined
+}

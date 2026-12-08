@@ -32,7 +32,7 @@ async function frameSrc(env: Record<string, string | undefined>): Promise<string
 }
 
 describe('the admin CSP frame-src', () => {
-  it('falls back to the atlas REPLACEMENT, never the legacy host', async () => {
+  it('admits the live atlas with SAHAJATLAS_URL unset, never the legacy host', async () => {
     const policy = await frameSrc({ SAHAJATLAS_URL: undefined })
 
     expect(policy).toContain('https://sahajatlas.com')
@@ -57,7 +57,15 @@ describe('the admin CSP frame-src', () => {
 
     expect(policy).toContain('http://localhost:5174')
     expect(policy).toContain('http://localhost:5173')
-    expect(policy).not.toContain('https://sahajatlas.com')
+    expect(policy).not.toContain('https://wemeditate.com')
+  })
+
+  it('always admits the live atlas, which the admin Public Map frames', async () => {
+    const policy = await frameSrc({ SAHAJATLAS_URL: 'http://localhost:5174' })
+    expect(policy).toContain('https://sahajatlas.com')
+    // Named once when SAHAJATLAS_URL is the live atlas too.
+    const live = await frameSrc({ SAHAJATLAS_URL: 'https://sahajatlas.com' })
+    expect(live.match(/https:\/\/sahajatlas\.com/g)).toHaveLength(1)
   })
 
   // Live preview frames the preview origin, so that is the one We Meditate origin admitted.

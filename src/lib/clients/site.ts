@@ -42,14 +42,26 @@ export function hasSearchListings(track: SiteTrack | null | undefined): boolean 
 }
 
 /**
+ * The smallest element the atlas can be browsed in, quoted from the widget.
+ *
+ * ⚠ **Quoted, never decided here.** `src/views/InlineEmbedView/fit.ts` in SahajAtlasWeb measures
+ * the element and decides, and reports the box it refused on the readiness marker's `tooSmall`
+ * (#1264). These two numbers only let a reader say how much room to give it, so a copy that
+ * drifts describes a box the atlas is happy with. The height counts only where the page cannot
+ * let the element grow — a box it clips, or an iframe.
+ */
+export const MIN_EMBED_WIDTH_PX = 280
+export const MIN_EMBED_HEIGHT_PX = 360
+
+/**
  * How tall a pasted `<sahaj-atlas>` is, as `site.embedHeight` stores it: a
  * definite height, or none at all.
  *
  * Those are the embed contract's only two shapes (sydevs/SahajAtlasWeb
  * `docs/embedding.md`, "Sizing the element"): with a height the map lives in the
  * page between header and footer, and with none it fills the browser window. A
- * free number is not offered because below 420px the widget gives up on the map
- * and shows its compact card.
+ * free number is not offered because an element under the floors above shows
+ * its heading and an Expand map button in place of the atlas.
  */
 export const EMBED_HEIGHTS = ['fixed', 'screen', 'window'] as const
 

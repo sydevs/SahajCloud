@@ -11,52 +11,18 @@
       "back": "Vissza",
       "back_to": "Vissza ide: %{title}",
       "close": "Bezárás",
-      "cancel": "Mégse",
-      "all_classes_free": "Minden óra ingyenes",
       "copied": "Másolva",
       "widget_label": "Ingyenes meditációs órák"
-    },
-    "errors": {
-      "generic": "Valami hiba történt.",
-      "retry": "Újrapróbálkozás",
-      "offline": "Úgy tűnik, nincs internetkapcsolat.",
-      "server": "A szervereinknek jelenleg gondjaik vannak.",
-      "not_found": "Nem találjuk, amit keresel.",
-      "not_found_event": "Nem találjuk ezt az eseményt.",
-      "not_found_region": "Nem találjuk ezt a helyet.",
-      "config": "Az Atlas nincs megfelelően beállítva ezen az oldalon.",
-      "unavailable": "Ehhez a programhoz jelenleg nem lehet csatlakozni.",
-      "browse_countries": "Összes ország megtekintése",
-      "search_label": "Vagy keress egy helyet"
-    },
-    "report": {
-      "title": "Hiba jelentése",
-      "description": "Írja meg, mi a probléma, és továbbítjuk a csapatnak.",
-      "message_label": "Mi a probléma?",
-      "message_placeholder": "Írja le, mit csinált, és mi tűnt hibásnak.",
-      "email_help": "Nem kötelező — csak akkor tudunk válaszolni, ha megadja.",
-      "email_placeholder": "on@pelda.hu",
-      "submit": "Jelentés küldése",
-      "sent": "Köszönjük — a jelentése úton van a csapathoz."
-    },
-    "map": {
-      "find_my_location": "Helyzetem megkeresése",
-      "location_not_available": "A helymeghatározás nem érhető el"
-    },
-    "feedback": {
-      "confirmed_title": "Köszönjük a megerősítést",
-      "confirmed_body": "Jelezzük másoknak, hogy ez az alkalom továbbra is megtartásra kerül.",
-      "denied_title": "Köszönjük a jelzést",
-      "denied_body": "Átnézzük és frissítjük ezt a hirdetést. Elnézést a hibáért.",
-      "below": "További közeli alkalmakat lentebb talál."
     }
   },
   "countries": {
     "title": "Ingyenes meditációs órák",
-    "browse_heading": "Vagy böngéssz ország szerint",
     "near_city": "Órák %{city} közelében",
-    "near_me": "Órák a közelemben",
-    "locating": "Tartózkodási hely keresése…"
+    "locating": "Tartózkodási hely keresése…",
+    "find_my_location": "Helyzetem megkeresése",
+    "online_title": "Online órák",
+    "online_subtitle": "Csatlakozz bárhonnan",
+    "browse_heading": "Vagy böngéssz ország szerint"
   },
   "search": {
     "chrome": {
@@ -64,13 +30,10 @@
       "placeholder": "Add meg a városod vagy irányítószámod"
     },
     "results": {
+      "distance_from_search": "%{distance} a keresett helytől",
+      "distance_from_place": "%{distance} innen: %{place}",
+      "distance_away": "%{distance} távolságra",
       "farther": "Távoli események megjelenítése"
-    },
-    "sort": {
-      "label": "Rendezés",
-      "recommended": "Ajánlott",
-      "closest": "Legközelebbi",
-      "soonest": "Leghamarabb"
     },
     "country_site": {
       "title": "%{country} területén még nincsenek meghirdetett tanfolyamok.",
@@ -84,16 +47,11 @@
       "any_time": "Bármikor",
       "show_classes_one": "%{count} foglalkozás megtekintése",
       "show_classes_other": "%{count} foglalkozás megtekintése",
+      "no_match": "Nincs megfelelő foglalkozás",
       "widen_one": "%{label} eltávolítása (%{count} foglalkozás)",
       "widen_other": "%{label} eltávolítása (%{count} foglalkozás)",
-      "no_match": "Nincs megfelelő foglalkozás",
       "more_area_one": "Még %{count} foglalkozás ezen a környéken.",
       "more_area_other": "Még %{count} foglalkozás ezen a környéken."
-    },
-    "where": {
-      "label": "Hol",
-      "near_me": "A közelemben",
-      "scope": "%{near} %{distance} körzetben, és %{online} online"
     },
     "when": {
       "label": "Mikor",
@@ -102,13 +60,6 @@
     },
     "format": {
       "label": "Forma"
-    },
-    "cadence": {
-      "label": "Gyakoriság",
-      "daily": "Naponta",
-      "weekly": "Hetente",
-      "monthly": "Havonta",
-      "once": "Egyszeri"
     },
     "time": {
       "label": "Napszak",
@@ -123,6 +74,16 @@
       "count_one": "%{count} nyelv",
       "count_other": "%{count} nyelv"
     },
+    "more": {
+      "label": "További szűrők"
+    },
+    "cadence": {
+      "label": "Gyakoriság",
+      "daily": "Naponta",
+      "weekly": "Hetente",
+      "monthly": "Havonta",
+      "once": "Egyszeri"
+    },
     "dates": {
       "label": "Dátum",
       "from": "Ettől",
@@ -130,34 +91,25 @@
       "pill_from": "Ettől: %{date}",
       "pill_until": "Eddig: %{date}",
       "pill_range": "%{start} – %{end}"
-    },
-    "more": {
-      "label": "További szűrők"
     }
   },
-  "online": {
-    "title": "Online órák",
-    "subtitle": "Csatlakozz bárhonnan"
+  "calendar": {
+    "title": "Naptár",
+    "view_month": "Hónap",
+    "view_week": "Hét",
+    "view_list": "Lista",
+    "times_note": "Az online foglalkozások a te időzónádban vannak (%{zone}).",
+    "day_count_one": "%{count} foglalkozás",
+    "day_count_other": "%{count} foglalkozás",
+    "more_one": "+ %{count} foglalkozás",
+    "more_other": "+ %{count} foglalkozás",
+    "none": "Nincs foglalkozás",
+    "next_7_days": "Következő 7 nap",
+    "next_class": "Következő foglalkozás: %{date}"
   },
   "event": {
     "display": {
-      "about": "Erről a foglalkozásról",
       "free_meditation_class": "Ingyenes meditációs óra",
-      "chip_today": "Ma",
-      "started_on": "Elkezdődött: %{date}",
-      "first_session": "Első alkalom: %{date}",
-      "next_session": "Következő alkalom: %{date}",
-      "registration_closed": "A regisztráció lezárult",
-      "registration_required": "Regisztráció szükséges",
-      "registration_external": "Erre az eseményre egy másik webhelyen lehet regisztrálni",
-      "online_joining_note": "A találkozó linkjét e-mailben küldjük el",
-      "contact_to_join_full": "A részvételhez keresse a szervezőt",
-      "contact_to_join_late": "Későbbi csatlakozáshoz keresse a szervezőt",
-      "contact_for_timing": "Az időpontokért keresse a szervezőt",
-      "hosted_from": "Közvetítve innen: %{city}",
-      "distance_away": "%{distance} távolságra",
-      "distance_from_place": "%{distance} innen: %{place}",
-      "distance_from_search": "%{distance} a keresett helytől",
       "type_class": "Foglalkozás",
       "type_class_daily": "Napi foglalkozás",
       "type_class_weekly": "Heti foglalkozás",
@@ -166,7 +118,20 @@
       "type_course": "Tanfolyam",
       "sessions_count_one": "%{count} alkalom",
       "sessions_count_other": "%{count} alkalom",
-      "register_now": "Regisztráljon most"
+      "chip_today": "Ma",
+      "started_on": "Elkezdődött: %{date}",
+      "first_session": "Első alkalom: %{date}",
+      "next_session": "Következő alkalom: %{date}",
+      "contact_for_timing": "Az időpontokért keresse a szervezőt",
+      "hosted_from": "Közvetítve innen: %{city}",
+      "online_joining_note": "A találkozó linkjét e-mailben küldjük el",
+      "registration_required": "Regisztráció szükséges",
+      "register_now": "Regisztráljon most",
+      "registration_closed": "A regisztráció lezárult",
+      "registration_external": "Erre az eseményre egy másik webhelyen lehet regisztrálni",
+      "contact_to_join_full": "A részvételhez keresse a szervezőt",
+      "contact_to_join_late": "Későbbi csatlakozáshoz keresse a szervezőt",
+      "about": "Erről a foglalkozásról"
     },
     "actions": {
       "contact": "Kapcsolat",
@@ -189,30 +154,26 @@
       "monthly_4th": "Havonta, a negyedik %{weekday}",
       "monthly_last": "Havonta, az utolsó %{weekday}",
       "monthly_date": "Havonta, a hónap %{day}. napján"
+    },
+    "feedback": {
+      "confirmed_title": "Köszönjük a megerősítést",
+      "confirmed_body": "Jelezzük másoknak, hogy ez az alkalom továbbra is megtartásra kerül.",
+      "denied_title": "Köszönjük a jelzést",
+      "denied_body": "Átnézzük és frissítjük ezt a hirdetést. Elnézést a hibáért.",
+      "below": "További közeli alkalmakat lentebb talál."
     }
   },
-  "calendar": {
-    "title": "Naptár",
-    "view_month": "Hónap",
-    "view_week": "Hét",
-    "view_list": "Lista",
-    "day_count_one": "%{count} foglalkozás",
-    "day_count_other": "%{count} foglalkozás",
-    "more_one": "+ %{count} foglalkozás",
-    "more_other": "+ %{count} foglalkozás",
-    "none": "Nincs foglalkozás",
-    "next_7_days": "Következő 7 nap",
-    "next_class": "Következő foglalkozás: %{date}",
-    "times_note": "Az online foglalkozások a te időzónádban vannak (%{zone})."
+  "share": {
+    "native": "Megosztás…"
   },
   "registration": {
     "form": {
       "name": "Az Ön neve",
+      "online_notice_title": "Online alkalom",
+      "privacy_policy": "A beküldéssel hozzájárul ahhoz, hogy erről és a hasonló eseményekről további üzeneteket küldjünk Önnek, az adatvédelmi szabályzatunknak megfelelően.",
       "submit": "Regisztráció",
       "followup": "Hamarosan visszaigazoló e-mailt küldünk",
-      "invite_friend": "Hívjon el egy barátot is",
-      "online_notice_title": "Online alkalom",
-      "privacy_policy": "A beküldéssel hozzájárul ahhoz, hogy erről és a hasonló eseményekről további üzeneteket küldjünk Önnek, az adatvédelmi szabályzatunknak megfelelően."
+      "invite_friend": "Hívjon el egy barátot is"
     },
     "errors": {
       "name": "Adja meg a teljes nevét"
@@ -224,8 +185,30 @@
       "questions": "Van kérdése hozzánk?"
     }
   },
-  "share": {
-    "native": "Megosztás…"
+  "errors": {
+    "page": {
+      "not_found_region": "Nem találjuk ezt a helyet.",
+      "not_found_event": "Nem találjuk ezt az eseményt.",
+      "not_found": "Nem találjuk, amit keresel.",
+      "generic": "Valami hiba történt.",
+      "offline": "Úgy tűnik, nincs internetkapcsolat.",
+      "server": "A szervereinknek jelenleg gondjaik vannak.",
+      "config": "Az Atlas nincs megfelelően beállítva ezen az oldalon.",
+      "unavailable": "Ehhez a programhoz jelenleg nem lehet csatlakozni.",
+      "retry": "Újrapróbálkozás",
+      "browse_countries": "Összes ország megtekintése",
+      "search_label": "Vagy keress egy helyet"
+    },
+    "report": {
+      "title": "Hiba jelentése",
+      "description": "Írja meg, mi a probléma, és továbbítjuk a csapatnak.",
+      "message_label": "Mi a probléma?",
+      "message_placeholder": "Írja le, mit csinált, és mi tűnt hibásnak.",
+      "email_placeholder": "on@pelda.hu",
+      "submit": "Jelentés küldése",
+      "cancel": "Mégse",
+      "sent": "Köszönjük — a jelentése úton van a csapathoz."
+    }
   },
   "seo": {
     "root_title": "Ingyenes meditációs órák a közelében",

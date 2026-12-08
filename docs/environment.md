@@ -22,10 +22,13 @@ R2 is used in both dev and prod. Local file storage applies automatically when c
 - `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` — bucket and credentials, under R2 → Buckets.
 - `CLOUDFLARE_ACCOUNT_ID` (Account Home) — derives the S3 endpoint: `https://{CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com`, region `auto`.
 - `CLOUDFLARE_R2_DELIVERY_URL`, `CLOUDFLARE_IMAGES_DELIVERY_URL`, `CLOUDFLARE_STREAM_DELIVERY_URL` — public delivery base URLs (copy the base from any existing delivery or player URL, drop the id).
-- `CLOUDFLARE_API_KEY` — token with Images + Stream edit scope, plus Workers KV Storage:Edit,
-  Workers Scripts:Edit, Zone:Read and the zone's Workers Routes:Edit for the per-PR preview address. ⚠ Too narrow, and
-  Cloudflare answers the KV write `401 10000: Authentication error` — a shape that reads as a
-  wrong token rather than a narrow one.
+- `CLOUDFLARE_API_KEY` — an account-owned token (Manage Account → Account API Tokens), so it
+  outlives any one person's access. The app needs exactly: Account Cloudflare Images:Edit,
+  Stream:Edit and Browser Rendering:Edit (`VerifyEmbeds`), and the `sydevelopers.com` zone's
+  Cache Purge (purge-on-write, with `CLOUDFLARE_ZONE_ID`). CI's org secret `CLOUDFLARE_API_TOKEN`
+  is a different token with its own, wider scope (`DEPLOYMENT.md` → Previews,
+  `docs/rules/storage.md` → Cleanup). ⚠ Too narrow, and Cloudflare answers
+  `10000: Authentication error`, a shape that reads as a wrong token rather than a narrow one.
 - `CLOUDFLARE_STREAM_WEBHOOK_SECRET` — HMAC secret for the Stream webhook (production only).
 
 ### Claude-usable credentials (`.env.claude.local`)
@@ -59,7 +62,7 @@ The "Admin Access" section in `AGENTS.md` covers each environment's way in; none
 
   ⚠ **This is `https://sahajatlas.com`, the replacement.** `atlas.sydevelopers.com` is the legacy service: it serves none of the document paths the Live Preview panel points at, so preview aimed there 404s. Production carried the legacy value (visible in the admin's own CSP `frame-src`), which is why atlas live preview did not work. Changing it moves the preview target, the CSP `frame-src` and the `csrf` allowlist together.
 
-  ⚠ `next.config.ts` falls back to a literal when this is unset at **build** time, which is any local or CI build. That fallback must stay equal to the production value above — it was left pointing at the legacy host, so such a build emitted a `frame-src` admitting the old atlas and blocking the real one.
+  `frame-src` admits `https://sahajatlas.com` whatever this says, because the admin's Public Map (`/admin/map`) always frames the live atlas — never this variable, which locally names a dev build.
 
 - `WEMEDITATE_ATLAS_BASE_PATH` — optional, default `/map`. Feeds the fallback `webUrl` for a region no client owns: `WEMEDITATE_WEB_URL + WEMEDITATE_ATLAS_BASE_PATH + webPath`.
 
@@ -78,6 +81,24 @@ This replaces putting `SAHAJCLOUD_PREVIEW_SECRET` on the URL. A long-lived symme
 **Unset, live preview is simply not offered**: `mintLivePreviewToken` returns `null` and the panel lands on the "unavailable" page. A fresh checkout or a preview deploy without the variable runs normally. That is deliberate — a missing key should not stop the CMS booting.
 
 ⚠ **Rotating invalidates every outstanding token at once.** They live 45 minutes, so the blast radius is one editing session, but roll the consumers' public key in the same window or every panel shows the unavailable page until they catch up.
+
+## Secret scanning
+
+Two guards stand between a credential and this public repository, and neither covers the other.
+
+**GitHub push protection** refuses a push carrying a known provider token, before the token is ever published. Rotate the value at the provider first, then strip it from the commits and push again. Take GitHub's bypass only for a value you have confirmed is not a credential — and allowlist it below in the same change, or the second guard turns the pull request's checks red.
+
+**The `Secret Scan` job** (`.github/workflows/ci.yml`) runs gitleaks over the commits a pull request adds, so a secret committed and then deleted inside one branch still fails. It covers what push protection cannot: this repository's own secrets — `PAYLOAD_SECRET`, `LIVE_PREVIEW_SIGNING_KEY`, `PREVIEW_PROXY_SECRET`, `ADMIN_TOKEN` — any high-entropy string, and every provider GitHub has no pattern for. ⚠ **It reports; it does not yet block.** Only a check named in the "Protect Main Branch" ruleset stops a merge, as `Dependency Review / review` is, so until a repository admin adds `Secret Scan / scan` there a red scan is advisory and a human has to read it.
+
+**The scanner is shared; the allowlist is not.** The job calls `sydevs/claude-workflow`'s `secret-scan.yml`, which owns the pinned gitleaks version and the range every sydevs repo scans. `.gitleaks.toml` is read from the branch under test, so this repository's entries stay in this repository.
+
+**To add a committed default the job flags**, put the value itself in `.gitleaks.toml`, as an anchored `regexes` entry under whichever allowlist it belongs to, with a one-line comment saying why publishing it costs nothing — never a `paths` entry, for the reason that file's own header gives. Confirm the entry before you push, with the range the job itself scans:
+
+```bash
+gitleaks git --no-banner --redact --log-opts="origin/main..HEAD"
+```
+
+`gitleaks dir . --no-banner --redact` sweeps the working tree instead, which is the check for a fresh clone. ⚠ It reads **gitignored** files too, `.env.local` and `.env.claude.local` among them, so on a configured checkout it reports the real credentials there. Rotate or move one of those; never allowlist it.
 
 ## Environment Variable Validation
 

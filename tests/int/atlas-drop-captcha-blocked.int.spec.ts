@@ -8,19 +8,25 @@
  * tidying. What is still worth holding is that the frozen statements run
  * against today's schema, inside `withSchema` so their unqualified table names
  * reach this suite's own schema.
+ *
+ * ⚠ **`common.errors` is retired itself now**, so the group is seeded and read
+ * raw rather than through the API: the column outlives the declaration by a
+ * deploy, and `seedRetiredGroups` supplies the one this lane no longer builds.
  */
 import type { MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
-import { sql } from '@payloadcms/db-postgres'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { up } from '@/migrations/20261125_230000_atlas_drop_captcha_blocked'
 
+import { retiredGroupValue, seedRetiredGroups } from '../utils/retiredTranslationGroups'
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
 const SLUG = 'sy-atlas-translations'
+const TABLE = 'sy_atlas_translations'
+const GROUP = 'common_errors'
 const UNAVAILABLE = 'This program can’t be joined right now.'
 const RETIRED = 'The map can’t load here right now.'
 
@@ -34,20 +40,12 @@ describe('atlas translations: the retired common.errors.captcha_blocked key', ()
     cleanup = testEnv.cleanup
 
     // Through the API first, so the row and its version row exist at all.
-    await payload.updateGlobal({
-      slug: SLUG,
-      data: { common: { errors: { unavailable: UNAVAILABLE } } },
-    })
-    // Then the retired key, raw, underneath the validator.
-    const patch = JSON.stringify({ captcha_blocked: RETIRED })
-    await withSchema(payload, async (tx) => {
-      await tx.execute(sql`
-        UPDATE "sy_atlas_translations_locales"
-          SET "common_errors" = coalesce("common_errors", '{}'::jsonb) || ${patch}::jsonb`)
-      await tx.execute(sql`
-        UPDATE "_sy_atlas_translations_v_locales"
-          SET "version_common_errors" =
-            coalesce("version_common_errors", '{}'::jsonb) || ${patch}::jsonb`)
+    await payload.updateGlobal({ slug: SLUG, data: { countries: { title: 'Countries' } } })
+  })
+
+  beforeEach(async () => {
+    await seedRetiredGroups(payload, TABLE, {
+      [GROUP]: { captcha_blocked: RETIRED, unavailable: UNAVAILABLE },
     })
   })
 
@@ -66,7 +64,8 @@ describe('atlas translations: the retired common.errors.captcha_blocked key', ()
   it('is swept by the migration, leaving the other keys in place', async () => {
     await withSchema(payload, (tx) => up({ db: tx, payload } as unknown as MigrateUpArgs))
 
-    const stored = await payload.findGlobal({ slug: SLUG })
-    expect(stored.common?.errors).toEqual({ unavailable: UNAVAILABLE })
+    await expect(retiredGroupValue(payload, TABLE, GROUP)).resolves.toEqual({
+      unavailable: UNAVAILABLE,
+    })
   })
 })

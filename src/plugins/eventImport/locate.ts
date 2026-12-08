@@ -1,6 +1,7 @@
 /**
  * Where a row's class is: Mapbox's answer to its address, kept only when it
- * agrees with the row's own postcode or town.
+ * agrees with the row's own postcode or town — or, when the import trusts the
+ * file, the row's own point.
  *
  * ⚠ **Mapbox's first answer is not evidence of anything.** Asked for an Indian
  * address it holds no street for, v6 answered with a `street` of the same name
@@ -21,7 +22,10 @@ import { APIError } from 'payload'
 
 import type { GeocodedLocation, GeocodeLocationArgs, GeocodeOutcome } from '@/lib/mapbox/geocoder'
 import { geocodeLocation, isDoubtfulAddress } from '@/lib/mapbox/geocoder'
+import { makeManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
+
+import { MAX_FILE_POINT_KM } from './constants'
 
 export type Geocode = (args: GeocodeLocationArgs) => Promise<GeocodeOutcome>
 
@@ -42,13 +46,37 @@ export function memoiseGeocode(req: PayloadRequest, geocode: Geocode = geocodeLo
 export async function locateRow(
   values: RawImportRow,
   geocode: Geocode = geocodeLocation,
+  /** The import's "trust coordinates" choice: a row's own point wins over the address lookup. */
+  trustCoordinates = false,
 ): Promise<LocateResult> {
   const scope = { region: values.state, countryCode: values.country ?? '' }
   const city = values.city ?? ''
   const townOf = () => geocode({ kind: 'place', city, ...scope })
+  const noTown = `the city "${city}" could not be found — check the city and country`
 
-  // An online class is placed by its town alone, which is the answer itself.
-  if (values.eventType === 'online') return settle(await townOf())
+  // An online class is placed by its town alone, which is the answer itself. It
+  // carries no address, so a missed town is a missed city.
+  if (values.eventType === 'online') return settle(await townOf(), noTown)
+
+  // `checkRowFields` has refused a half pair or a malformed number.
+  const { latitude, longitude } = values
+  if (trustCoordinates && latitude && longitude) {
+    // ⚠ The town is still looked up: it is what files the class under a city
+    // region. Only the point is the file's, stored as a hand-entered location.
+    const town = await townOf()
+    if (town.status !== 'found') return settle(town, noTown)
+    const point = { latitude: Number(latitude), longitude: Number(longitude) }
+    // Range and format pass a swapped pair or a dropped minus sign, which would
+    // publish the class in another country under the right city.
+    const km = distanceKm(point, town.location)
+    if (km > MAX_FILE_POINT_KM) {
+      return {
+        ok: false,
+        error: `latitude and longitude are ${Math.round(km).toLocaleString('en')} km from ${town.location.placeName ?? city} — check they are not swapped or missing a minus sign`,
+      }
+    }
+    return { ok: true, location: { ...town.location, ...point, mapboxId: makeManualMapboxId() } }
+  }
 
   const primary = await geocode({
     kind: 'address',
@@ -67,7 +95,7 @@ export async function locateRow(
     postcode ? geocode({ kind: 'postcode', postcode, ...scope }) : null,
   ])
   if (town.status !== 'found') {
-    return settle(town, `the city "${city}" could not be found — check the city and country`)
+    return settle(town, noTown)
   }
   const townId = town.location.placeId
   const inTown = (candidate: GeocodedLocation) => Boolean(townId) && candidate.placeId === townId
@@ -93,6 +121,22 @@ export async function locateRow(
     ok: false,
     error: `postcode ${postcode} is in ${fallback.location.placeName ?? 'another town'}, not ${city} (${supplied(['address', answer], ['postcode', fallback.location])}) — check the city and postcode`,
   }
+}
+
+type Point = { latitude: number; longitude: number }
+
+/**
+ * Great-circle distance by the haversine formula. shortcut: hand-rolled for its
+ * one caller; reach for `@turf/distance` if a second geodesic need appears.
+ */
+function distanceKm(a: Point, b: Point): number {
+  const rad = (deg: number) => (deg * Math.PI) / 180
+  const h =
+    Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +
+    Math.cos(rad(a.latitude)) *
+      Math.cos(rad(b.latitude)) *
+      Math.sin(rad(b.longitude - a.longitude) / 2) ** 2
+  return 2 * 6371 * Math.asin(Math.sqrt(h))
 }
 
 /**
