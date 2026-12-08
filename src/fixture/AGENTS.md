@@ -82,13 +82,10 @@ that entry changes. A Postgres advisory lock serialises loads.
   (not on a Railway PR preview, which has no `autoRun` at all: `src/jobs/AGENTS.md`). The next
   boot writes it back, whatever moved it, because the hash is not the whole test (below).
 
-**The hash is not the whole test.** It says what the fixture declares and nothing about what
-another writer did to the row, so until #1370 a moved row waited for its entry to change — or,
-for a dated one, for the first boot of a new day, which cost #1369 a CI run. A load also reads
-each row rather than trusting the snapshot, compares the lifecycle state and the trash flag, and
-rewrites any row naming an id that was missing when the load began. Each rule's _why_ is on the
-function that holds it (`load.ts`), and what is **not** compared is the point: everything else is
-a reviewer's to keep.
+**The hash is not the whole test.** It says what the fixture declares, nothing about what another
+writer did to the row, so a load reads each row too. Each rule's _why_ is on the function that
+holds it (`load.ts`, #1370, #1369). What is **not** compared is the point: everything else is a
+reviewer's to keep.
 
 ## What a load must never do
 
