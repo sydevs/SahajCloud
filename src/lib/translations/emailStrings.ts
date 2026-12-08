@@ -18,6 +18,7 @@
 
 import type { Payload, PayloadRequest } from 'payload'
 
+import { markText } from '@/lib/livePreview/translationPreview'
 import { DEFAULT_LOCALE, type LocaleCode } from '@/lib/locales'
 
 /**
@@ -116,12 +117,20 @@ const CACHE_KEY = 'registrationEmailStrings'
 
 /** Merge the global's `emails` and `event.recurrence` blobs over the English defaults. */
 function withDefaults(translations: unknown): EmailStrings {
+  return mergeEmailStrings(EMAIL_STRING_DEFAULTS, translations)
+}
+
+/**
+ * Merge the global's `emails` and `event.recurrence` blobs over `base`, key by
+ * key: a blank or missing key keeps the base's string.
+ */
+export function mergeEmailStrings(base: EmailStrings, translations: unknown): EmailStrings {
   const asRecord = (value: unknown) =>
     (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
   const root = asRecord(translations)
   const emails = asRecord(root.emails)
   const recurrence = asRecord(asRecord(root.event).recurrence)
-  const resolved = { ...EMAIL_STRING_DEFAULTS } as EmailStrings
+  const resolved = { ...base }
 
   for (const key of Object.keys(EMAIL_STRING_DEFAULTS) as EmailStringKey[]) {
     const value = key.startsWith(RECURRENCE_PREFIX)
@@ -131,6 +140,38 @@ function withDefaults(translations: unknown): EmailStrings {
   }
 
   return resolved
+}
+
+const PLURAL_FORM = /_(zero|one|two|few|many|other)$/
+
+/**
+ * The key a translator edits one of these strings under: `recurrence_*` lives
+ * in the `event.recurrence` group, and a plural form belongs to its base key.
+ */
+export function emailStringSchemaKey(key: EmailStringKey): string {
+  if (key.startsWith(RECURRENCE_PREFIX))
+    return `event.recurrence.${key.slice(RECURRENCE_PREFIX.length)}`
+
+  return `emails.${key.replace(PLURAL_FORM, '')}`
+}
+
+/**
+ * {@link mergeEmailStrings}, with every resolved value carrying its key's
+ * invisible mark so a translation preview can outline the one being edited.
+ *
+ * ⚠ **Only a preview session may call this** — a mark makes an empty string
+ * non-empty and adds characters a `.length` or a comparison will see
+ * (`@/lib/livePreview/translationPreview`). Nothing that delivers mail marks.
+ */
+export function markEmailStrings(base: EmailStrings, translations: unknown): EmailStrings {
+  const merged = mergeEmailStrings(base, translations)
+
+  return Object.fromEntries(
+    Object.entries(merged).map(([key, value]) => [
+      key,
+      markText(value, emailStringSchemaKey(key as EmailStringKey)),
+    ]),
+  ) as EmailStrings
 }
 
 /**

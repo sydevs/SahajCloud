@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest'
 import type { PreviewTarget } from '@/fields/previewTargetField'
 import atlasSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import webSchema from '@/globals/WeMeditateWebTranslations/translationsSchema.json' with { type: 'json' }
+import { isAdminPreviewPage } from '@/lib/livePreview/adminPages'
 
 type Group = { preview?: PreviewTarget; type: string }
 type Schema = { properties?: Record<string, Group> }
@@ -52,12 +53,20 @@ describe('declared preview targets', () => {
     expect(withPath(webSchema as unknown as Schema, '').length).toBeGreaterThan(0)
   })
 
-  it.each(declared)('%s declares an origin-free path', (_label, target) => {
-    expect(target.path).toBeTruthy()
-    // Not an absolute URL, and not one of the forms a browser resolves to
-    // another origin: `//host`, a leading backslash, or a stripped control
-    // character before the second slash.
-    expect(() => new URL(target.path!)).toThrow()
-    expect(target.path).not.toMatch(/^[/\\\t\n\r]{2}|^\/[\\\t\n\r]/)
-  })
+  it.each(declared)(
+    '%s declares an origin-free path, or a page this admin hosts',
+    (_label, target) => {
+      if (target.adminPage !== undefined) {
+        expect(isAdminPreviewPage(target.adminPage)).toBe(true)
+        return
+      }
+
+      expect(target.path).toBeTruthy()
+      // Not an absolute URL, and not one of the forms a browser resolves to
+      // another origin: `//host`, a leading backslash, or a stripped control
+      // character before the second slash.
+      expect(() => new URL(target.path!)).toThrow()
+      expect(target.path).not.toMatch(/^[/\\\t\n\r]{2}|^\/[\\\t\n\r]/)
+    },
+  )
 })

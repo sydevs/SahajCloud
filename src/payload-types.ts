@@ -9157,6 +9157,10 @@ export interface SyAtlasTranslationsSearchChromeStrings {
    * Hint text inside the empty search box.
    */
   placeholder?: string;
+  /**
+   * Shown under a place or address search box while the places matching what was typed are being looked up.
+   */
+  searching?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSearchResultsStrings {
@@ -10236,6 +10240,10 @@ export interface SyAtlasTranslationsSubmitErrorsStrings {
    * Step 1: no address chosen from the list.
    */
   address_required?: string;
+  /**
+   * Step 1: under the venue's address, when the building chosen from the list has no street address the class can be saved with. %{building} is the building's name, as the list showed it.
+   */
+  no_street_address?: string;
   /**
    * Step 1: no city chosen for an online class.
    */
