@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 
+import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
 import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
 
 /**
@@ -62,15 +63,12 @@ export interface FixtureRefusal {
  * One line for a refused row, its cause first. A refused insert puts the
  * constraint it broke in `cause.message` and spends `message` on the whole
  * statement, so the part a reader needs is not at the front of `message`. A
- * Payload `ValidationError` names each field in `data.errors`.
+ * Payload `ValidationError` already names its fields in `message`, so what the
+ * appended list adds is each field's own reason.
  */
 export function refusalLine(error: unknown): string {
-  const e = error as {
-    message?: string
-    cause?: { message?: string }
-    data?: { errors?: { path: string; message: string }[] }
-  }
-  const fields = e.data?.errors?.map((f) => `${f.path}: ${f.message}`) ?? []
+  const e = error as { message?: string; cause?: { message?: string } }
+  const fields = describeValidationErrors(validationFieldErrors(error) ?? [])
   return [e.cause?.message, e.message ?? String(error), ...fields]
     .filter((part): part is string => Boolean(part))
     .join(' — ')

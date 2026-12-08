@@ -1,3 +1,4 @@
+import { ValidationError } from 'payload'
 import { describe, expect, it } from 'vitest'
 
 import { at } from '@/fixture/at'
@@ -49,18 +50,30 @@ describe('refusalLine', () => {
     expect(refusalLine(refused)).toContain('Failed query: insert into "app_cards"')
   })
 
-  it('names every field a Payload validation error refused', () => {
-    const refused = Object.assign(new Error('The following field is invalid: Name'), {
-      data: {
-        errors: [
-          { path: 'name', message: 'This field is required.' },
-          { path: 'gender', message: 'This field is required.' },
-        ],
-      },
+  // A real `ValidationError`, because the narrowing asks `instanceof`: a
+  // look-alike carrying the same `data` reaches the plain-message path instead.
+  it('adds each field’s own reason to the names Payload already listed', () => {
+    const refused = new ValidationError({
+      collection: 'narrators',
+      errors: [
+        { label: 'Name', message: 'This field is required.', path: 'name' },
+        { label: 'Gender', message: 'This field is required.', path: 'gender' },
+      ],
     })
     expect(refusalLine(refused)).toBe(
-      'The following field is invalid: Name — name: This field is required. — ' +
-        'gender: This field is required.',
+      'The following fields are invalid: Name, Gender — Name: This field is required. — ' +
+        'Gender: This field is required.',
+    )
+  })
+
+  // Most of this repo's own refusals name no label (`requireRegion`,
+  // `stateMachine/guard`), and Payload's message then carries the path.
+  it('falls back to the validator’s message where the field has no label', () => {
+    const refused = new ValidationError({
+      errors: [{ message: 'A class needs a region.', path: 'region' }],
+    })
+    expect(refusalLine(refused)).toBe(
+      'The following field is invalid: region — A class needs a region.',
     )
   })
 
