@@ -349,9 +349,7 @@ export async function loadFixture(
         try {
           const loaded = entry.file ? await loadFile(entry.file) : undefined
           const hash = entryHash(entry, loaded?.data ?? null, now)
-          const standing = ids.has(entry.id)
-            ? await rowStanding(payload, slug, entry)
-            : { present: false, asDeclared: false }
+          const standing = await rowStanding(payload, slug, entry)
           if (!standing.present) missing.add(entry.id)
           if (
             standing.asDeclared &&
