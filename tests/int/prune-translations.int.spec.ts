@@ -20,7 +20,7 @@ import { machineFileFor } from '@/lib/translations/machineText'
 import { reviewMark } from '@/lib/translations/review'
 
 import { createTestEnvironment } from '../utils/testHelpers'
-import { dataFor, siblingStringKeys, valueIn } from '../utils/translationLeaves'
+import { dataFor, siblingStringKeys, valueIn, type StringLeaf } from '../utils/translationLeaves'
 
 const SLUG = 'sy-atlas-translations'
 const LOCALE = 'de'
@@ -54,12 +54,14 @@ describe('pruneGlobal', () => {
     })
   }
 
-  async function publishOverride(l: TranslationLeaf, value: string) {
+  /** Publish `value` as the admin does: with every mark, its own one marked reviewed. */
+  async function publishOverride(l: StringLeaf, value: string) {
+    const review = { ...(await read()).review, [l.path]: reviewMark(l.english, value) }
     await payload.updateGlobal({
       slug: SLUG,
       locale: LOCALE,
       publishSpecificLocale: LOCALE,
-      data: { _status: 'published', ...dataFor(l, value) } as never,
+      data: { _status: 'published', ...dataFor(l, value), review } as never,
       overrideAccess: true,
     })
   }

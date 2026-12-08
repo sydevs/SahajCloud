@@ -58,17 +58,20 @@ them (`review.ts`). The state is derived and never stored:
 | both hashes match today's text         | Reviewed        |
 | the English or the reader's text moved | Needs re-review |
 
-- **Typing is reviewing.** A save that changes the text a reader sees marks the key against the
-  English it was written beside. "Mark reviewed" (per row, or per tab from the review bar) marks a
-  machine text a manager accepts as it is.
-- **Clearing an override drops its mark**, unless the reader still sees the same text. That is
-  the prune case: an override equal to the machine text was reviewed text either way.
+- **Only the admin writes a mark, and a save keeps the marks it carries.** Typing in a row ticks
+  its Reviewed box, clearing the row unticks it, and the box toggles either way, so an untick
+  survives the save. "Mark all reviewed" on a tab's review bar ticks every key still owed.
+- **A write from anywhere else moves no mark** (`keptReviewMarks`): a script or a job carries the
+  stored marks through, so text it changes reads as Needs re-review, never as someone's review.
+  Pruning moves none either, rightly: the reader's text, which the mark hashes, stays the same.
 - **English carries no marks**, regional English included. It is the source.
 - ⚠ **A stale override still wins.** The mark flags it for a look; it never hides it.
 
 The admin rows read their English and code text from
 `GET /api/globals/<slug>/translation-reference?locale=` (managers only). That is the only way a
-machine file reaches the browser.
+machine file reaches the browser. A row with nothing saved shows the code text in its input, framed
+dashed and labelled where it comes from, but kept out of the form, so opening a locale changes
+nothing and a save stores only what was edited.
 
 ## Machine files
 

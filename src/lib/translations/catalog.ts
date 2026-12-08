@@ -139,15 +139,6 @@ function container(doc: Doc, l: TranslationLeaf): Doc | null {
   return isRecord(group) ? group : null
 }
 
-/**
- * Whether `doc` carries the field a leaf is stored in. A partial write leaves
- * a field out, and Payload keeps its stored value — which is not a cleared one.
- */
-export function holdsField(doc: Doc | null | undefined, l: TranslationLeaf): boolean {
-  const parent = doc ? container(doc, l) : null
-  return parent !== null && Object.hasOwn(parent, l.fieldName)
-}
-
 /** The raw stored value of a string or richText leaf. */
 function storedAt(doc: Doc | null | undefined, l: TranslationLeaf): unknown {
   const parent = doc ? container(doc, l) : null

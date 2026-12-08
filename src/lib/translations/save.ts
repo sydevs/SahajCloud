@@ -1,7 +1,7 @@
 /**
  * What a save of a translations global stores: what an editor typed that
- * differs from what code already supplies, and a review mark for every key
- * whose text they changed. The database holds deltas, so a value equal to its
+ * differs from what code already supplies, and the review marks of the keys
+ * the schema declares. The database holds deltas, so a value equal to its
  * machine translation (or, in English, to the schema's `default`) is dropped,
  * as is a blank and a key the schema no longer declares.
  */
@@ -13,26 +13,16 @@ import { DEFAULT_LOCALE, isValidLocale } from '@/lib/locales'
 import {
   canonicalText,
   hasRichText,
-  holdsField,
   isFilled,
   isRecord,
   storageKeys,
-  storedValue,
   type Doc,
   type TranslationLeaf,
 } from './catalog'
 import { isEnglish, type MachineFile } from './machineFiles'
 import { machineFileFor } from './machineText'
-import { englishOverrides, leavesOfConfig } from './read'
-import { englishText } from './resolve'
-import {
-  isReviewMarks,
-  marksOf,
-  readerText,
-  REVIEW_FIELD,
-  reviewMark,
-  type ReviewMarks,
-} from './review'
+import { leavesOfConfig } from './read'
+import { isReviewMarks, marksOf, REVIEW_FIELD, type ReviewMarks } from './review'
 
 /**
  * What code supplies for a key in a locale, which a stored value equal to it
@@ -113,44 +103,15 @@ export function onlyDeltas(
 }
 
 /**
- * The marks after a save. A key whose text a reader sees changed is marked
- * reviewed against the English it was written beside, or loses its mark when
- * its override is cleared. Every other key keeps its mark: the one the admin
- * wrote ("Mark reviewed"), and one whose override was pruned for equalling
- * the machine text, which a reader still sees. A field `next` leaves out keeps
- * its stored value, so a partial write moves no mark outside it. Marks for
- * undeclared keys go.
+ * The marks a save keeps: those it carries, or else those stored, for every
+ * declared key. A mark is a person's claim, so only the admin writes one: it
+ * marks what its editor types, unmarks what they clear or untick, and sends
+ * the lot. A write from anywhere else moves none, so text it changes reads as
+ * due another look, or as never reviewed.
  */
-export function nextReviewMarks(
-  leaves: TranslationLeaf[],
-  {
-    previous,
-    next,
-    marks,
-    code,
-    english,
-  }: {
-    previous: Doc | null
-    next: Doc
-    marks: ReviewMarks
-    code: (l: TranslationLeaf) => unknown
-    english: (l: TranslationLeaf) => string | undefined
-  },
-): ReviewMarks {
+export function keptReviewMarks(leaves: TranslationLeaf[], marks: ReviewMarks): ReviewMarks {
   const out: ReviewMarks = {}
-  for (const l of leaves) {
-    const mark = marks[l.path]
-    const was = storedValue(previous, l)
-    const stored = holdsField(next, l) ? storedValue(next, l) : was
-    const text = readerText(l, stored, code(l))
-    if (text === readerText(l, was, code(l))) {
-      if (mark) out[l.path] = mark
-      continue
-    }
-    if (canonicalText(l, stored) === undefined) continue
-    const source = english(l)
-    if (source !== undefined && text !== undefined) out[l.path] = reviewMark(source, text)
-  }
+  for (const l of leaves) if (marks[l.path]) out[l.path] = marks[l.path]
   return out
 }
 
@@ -169,14 +130,7 @@ export const storeTranslationDeltas: GlobalBeforeChangeHook = async ({
   const next = onlyDeltas(leaves, data, code)
   if (isEnglish(locale)) return next
 
-  const englishOverride = await englishOverrides({ payload: req.payload, req }, global.slug)
-  const marks = isReviewMarks(data[REVIEW_FIELD]) ? data[REVIEW_FIELD] : marksOf(originalDoc)
-  next[REVIEW_FIELD] = nextReviewMarks(leaves, {
-    previous: isRecord(originalDoc) ? originalDoc : null,
-    next,
-    marks,
-    code,
-    english: (l) => englishText(l, englishOverride),
-  })
+  const sent = data[REVIEW_FIELD]
+  next[REVIEW_FIELD] = keptReviewMarks(leaves, isReviewMarks(sent) ? sent : marksOf(originalDoc))
   return next
 }

@@ -32,7 +32,7 @@ export function translationsGlobalParts(schema: CatalogSchema): {
       name: REVIEW_FIELD,
       type: 'json',
       localized: true,
-      // Hidden, not absent: the rows' "Mark reviewed" writes it through form state.
+      // Hidden, not absent: the rows' Reviewed boxes write it through form state.
       admin: { hidden: true },
       access: { read: managersOnlyFieldAccess, update: managersOnlyFieldAccess },
     },

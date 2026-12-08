@@ -31,6 +31,8 @@ const [A, B] = siblingStringKeys(widgetSchema as CatalogSchema, (l) => {
   return typeof machine === 'string' && machine !== l.english
 })
 const machineText = (l: TranslationLeaf) => machineFileFor(SLUG, LOCALE)!.strings[l.path] as string
+/** The marks the admin sends with OVERRIDE: its editor typed it, so they reviewed it. */
+const MARKED = { [A.path]: reviewMark(A.english, OVERRIDE) }
 
 /** `select[group][field]=true`, the shape a client declares the field it reads. */
 const SELECT = A.groupField
@@ -157,7 +159,7 @@ describe('a translations global as its readers see it', () => {
         slug: SLUG,
         locale: 'fr',
         publishSpecificLocale: 'fr',
-        data: { _status: 'published', ...dataFor(A, OVERRIDE) } as never,
+        data: { _status: 'published', ...dataFor(A, OVERRIDE), review: MARKED } as never,
         overrideAccess: true,
       })
       expect(valueIn(await clientRead(`locale=fr&${SELECT}`), A)).toBe(OVERRIDE)
@@ -187,9 +189,30 @@ describe('a translations global as its readers see it', () => {
   })
 
   describe('a save', () => {
-    it('marks a typed override reviewed against its English', async () => {
-      const doc = (await stored()) as { review?: Record<string, unknown> }
-      expect(doc.review?.[A.path]).toEqual(reviewMark(A.english, OVERRIDE))
+    it('keeps the review marks it carries, for declared keys only', async () => {
+      await payload.updateGlobal({
+        slug: SLUG,
+        locale: LOCALE,
+        data: { review: { ...MARKED, 'gone.key': reviewMark('a', 'b') } } as never,
+        overrideAccess: true,
+      })
+      expect((await stored()).review).toEqual(MARKED)
+    })
+
+    it('moves no mark when it carries none', async () => {
+      await payload.updateGlobal({
+        slug: SLUG,
+        locale: LOCALE,
+        data: dataFor(A, 'Reworded by a script') as never,
+        overrideAccess: true,
+      })
+      expect((await stored()).review).toEqual(MARKED)
+      await payload.updateGlobal({
+        slug: SLUG,
+        locale: LOCALE,
+        data: dataFor(A, OVERRIDE) as never,
+        overrideAccess: true,
+      })
     })
 
     it('stores nothing for a value equal to the machine text', async () => {

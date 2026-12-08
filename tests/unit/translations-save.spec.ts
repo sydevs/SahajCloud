@@ -1,14 +1,13 @@
 /**
  * What a save of a translations global stores (`onlyDeltas`) and the review
- * marks it writes (`nextReviewMarks`). The one home of both matrices; the hook
+ * marks it keeps (`keptReviewMarks`). The one home of both matrices; the hook
  * wiring is proved in `tests/int/translations-resolve.int.spec.ts`.
  */
 import { describe, expect, it } from 'vitest'
 
-import { canonicalText } from '@/lib/translations/catalog'
 import { reviewMark } from '@/lib/translations/review'
 import { markdownToLexical } from '@/lib/translations/richText'
-import { codeValueFor, nextReviewMarks, onlyDeltas } from '@/lib/translations/save'
+import { codeValueFor, keptReviewMarks, onlyDeltas } from '@/lib/translations/save'
 
 import { LEAVES, leafAt, machineFile } from '../utils/translationLeaves'
 
@@ -87,120 +86,11 @@ describe('codeValueFor', () => {
   })
 })
 
-describe('nextReviewMarks', () => {
-  const title = leafAt('flat.title')
-  const english = (l: { path: string }) => (l.path === title.path ? 'Title' : 'Other English')
-  const base = { code: none, english }
-
-  it('marks a typed override reviewed, against the English it was written beside', () => {
-    const marks = nextReviewMarks(LEAVES, {
-      ...base,
-      previous: null,
-      next: { flat: { title: 'Titel' } },
-      marks: {},
-    })
-    expect(marks).toEqual({ 'flat.title': reviewMark('Title', 'Titel') })
-  })
-
-  it('marks a changed override anew', () => {
-    const marks = nextReviewMarks(LEAVES, {
-      ...base,
-      previous: { flat: { title: 'Titel' } },
-      next: { flat: { title: 'Überschrift' } },
-      marks: { 'flat.title': reviewMark('Title', 'Titel') },
-    })
-    expect(marks['flat.title']).toEqual(reviewMark('Title', 'Überschrift'))
-  })
-
-  it('drops the mark when the override is cleared and the machine text shows again', () => {
-    const marks = nextReviewMarks(LEAVES, {
-      ...base,
-      previous: { flat: { title: 'Titel' } },
-      next: { flat: {} },
-      marks: { 'flat.title': reviewMark('Title', 'Titel') },
-    })
-    expect(marks).toEqual({})
-  })
-
-  it('keeps every mark outside the fields a partial write carries', () => {
-    const marks = nextReviewMarks(LEAVES, {
-      ...base,
-      previous: { flat: { title: 'Titel' } },
-      next: { _status: 'draft' },
-      marks: { 'flat.title': reviewMark('Title', 'Titel') },
-    })
-    expect(marks).toEqual({ 'flat.title': reviewMark('Title', 'Titel') })
-  })
-
-  it('drops the mark of a cleared override when the machine text differs from it', () => {
-    const marks = nextReviewMarks(LEAVES, {
-      ...base,
-      code: (l) => (l.path === title.path ? 'Maschine' : undefined),
-      previous: { flat: { title: 'Titel' } },
-      next: { flat: {} },
-      marks: { 'flat.title': reviewMark('Title', 'Titel') },
-    })
-    expect(marks).toEqual({})
-  })
-
-  it('keeps the mark when an override equal to the machine text is pruned, since the reader sees the same text', () => {
+describe('keptReviewMarks', () => {
+  it('keeps the marks of declared keys and forgets the rest', () => {
     const kept = reviewMark('Title', 'Titel')
-    const marks = nextReviewMarks(LEAVES, {
-      ...base,
-      code: (l) => (l.path === title.path ? 'Titel' : undefined),
-      previous: { flat: { title: 'Titel' } },
-      next: { flat: {} },
-      marks: { 'flat.title': kept },
-    })
-    expect(marks).toEqual({ 'flat.title': kept })
-  })
-
-  it('keeps the mark the admin wrote on a key whose text did not change', () => {
-    const admin = reviewMark('Title', 'Titel')
-    const marks = nextReviewMarks(LEAVES, {
-      ...base,
-      previous: { flat: { title: 'Titel' } },
-      next: { flat: { title: 'Titel' } },
-      marks: { 'flat.title': admin },
-    })
-    expect(marks).toEqual({ 'flat.title': admin })
-  })
-
-  it('gives an unchanged, unmarked key no mark', () => {
-    const marks = nextReviewMarks(LEAVES, {
-      ...base,
-      previous: { flat: { title: 'Titel' } },
-      next: { flat: { title: 'Titel' } },
-      marks: {},
-    })
-    expect(marks).toEqual({})
-  })
-
-  it('forgets a mark for a key the schema does not declare', () => {
-    const marks = nextReviewMarks(LEAVES, {
-      ...base,
-      previous: null,
-      next: {},
-      marks: { 'gone.key': reviewMark('a', 'b') },
-    })
-    expect(marks).toEqual({})
-  })
-
-  it('marks a plural key by the text a reader sees, forms the machine supplies included', () => {
-    const items = leafAt('common.chrome.items')
-    const machine = { one: 'm-one', other: 'm-other' }
-    const marks = nextReviewMarks(LEAVES, {
-      previous: null,
-      next: { common: { chrome: { items_one: 'Eins' } } },
-      marks: {},
-      code: (l) => (l.path === items.path ? machine : undefined),
-      english: (l) => canonicalText(l, l.english),
-    })
-    expect(marks[items.path]).toEqual(
-      reviewMark(
-        canonicalText(items, items.english)!,
-        canonicalText(items, { one: 'Eins', other: 'm-other' })!,
-      ),
-    )
+    expect(
+      keptReviewMarks(LEAVES, { 'flat.title': kept, 'gone.key': reviewMark('a', 'b') }),
+    ).toEqual({ 'flat.title': kept })
   })
 })
