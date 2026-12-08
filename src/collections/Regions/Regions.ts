@@ -16,7 +16,7 @@ import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
-import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
+import { requireCountryIsoCode } from './hooks/requireCountryIsoCode'
 import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
@@ -130,7 +130,7 @@ export const Regions: CollectionConfig = {
     shape: false,
   },
   hooks: {
-    beforeChange: [fillRegionPoint],
+    beforeChange: [fillRegionPoint, requireCountryIsoCode],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [
@@ -294,7 +294,7 @@ export const Regions: CollectionConfig = {
               admin: {
                 condition: (data) => data?.level === 'country' || data?.level === 'region',
                 description:
-                  "A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. Leave it empty where no code names the region, such as a grouping of counties.",
+                  "A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. A country must have one. Leave a state's empty where no code names it, such as a grouping of counties.",
               },
             },
             {
@@ -466,7 +466,7 @@ export const Regions: CollectionConfig = {
       useAsSlug: 'name',
       collectionSlug: 'regions',
       description:
-        'Stable identifier for Atlas routing (auto-generated from {sourceField}). A country must use its two-letter ISO code.',
+        "Stable identifier for Atlas routing (auto-generated from {sourceField}). Picking a country fills it with that country's code.",
       overrides: (field) => {
         // generateSlug defaults OFF for regions. The slugField default keeps
         // native letters (Москва → "москва"), so this is not about empty
@@ -482,11 +482,6 @@ export const Regions: CollectionConfig = {
         // stays cascade-safe.
         if (field.fields[0].type === 'checkbox') {
           field.fields[0].defaultValue = false
-          // Last on the chain, so it judges the slug `generateSlug` leaves.
-          field.fields[0].hooks = {
-            ...field.fields[0].hooks,
-            beforeChange: [...(field.fields[0].hooks?.beforeChange ?? []), requireCountryCodeSlug],
-          }
         }
         return field
       },
