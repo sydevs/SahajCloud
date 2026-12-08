@@ -14,7 +14,8 @@ export function circleBbox(
   if (latitude == null || longitude == null || radius == null || radius < 0) return null
   const dLat = radius / METRES_PER_DEGREE
   const dLng = radius / (METRES_PER_DEGREE * Math.cos((latitude * Math.PI) / 180))
-  // Near a pole the circle takes in every longitude.
+  // Every longitude. The clamps alone answer a narrow box away from the prime
+  // meridian: longitude 179.99 with dLng 180 gives west -0.01, not -180.
   const whole = dLng >= 180
   const round = (n: number) => Math.round(n * 1e6) / 1e6
   // shortcut: a circle over the antimeridian is cut at it, until a manual region sits there.
