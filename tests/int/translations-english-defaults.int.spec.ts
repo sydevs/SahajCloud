@@ -410,6 +410,33 @@ describe('reconcileEnglishDefaults', () => {
 
       expect((await blocksGeneral('en')).dropped).toBe('Dropped')
     })
+
+    // ⚠ **The report is an event, not a state.** Nothing can be carried once
+    // the column is gone, so a site left unrecorded makes the error above
+    // permanent: a database built after the drop prints one line per
+    // declaration, on every boot, over words it never held (#1372).
+    it('records the gone column, so it reports once and not on every boot', async () => {
+      await resetArchive()
+      await writeBlocksGeneral('en', { hours: 'Hours' })
+      const declared = [
+        target({
+          hours: { type: 'string' },
+          dropped: { type: 'string', default: 'Dropped', renamedFrom: 'gone_group.email' },
+        }),
+      ]
+
+      await reconcileEnglishDefaults(payload, declared)
+
+      const archive = await payload.kv.get<{ renames?: Record<string, string> }>(
+        `translations:archive:${SLUG}`,
+      )
+      expect(archive?.renames?.['blocks_general.dropped']).toBe('gone_group.email')
+
+      // One read of the declared columns, one of the column list. A second
+      // report would have cost neither, so the count alone does not hold this —
+      // the record above is what does.
+      expect(await reconcileEnglishDefaults(payload, declared)).toBe(2)
+    })
   })
 
   describe('the whole pass', () => {
