@@ -201,34 +201,15 @@ async function existingIds(payload: Payload, slug: FixtureSlug): Promise<Set<num
 }
 
 /**
- * What a load compares beside the hash: the state of the lifecycle the
- * collection mounts, and its trash flag.
+ * Read one row: whether it is there at all, and whether it still holds the two
+ * columns a writer other than this loader shares — the state of the lifecycle
+ * the collection mounts, and its trash flag.
  *
- * Deliberately short, and both columns are a background writer's. Everything
- * else a row carries is what the hash skip exists to protect, so a reviewer's
- * edit to a fixture row still survives a boot that changes nothing — and the
- * state column is not theirs to keep, because `fixture-coverage.spec.ts`
- * promises an entry at every state of both machines.
- */
-function healedColumns(
-  payload: Payload,
-  slug: FixtureSlug,
-  entry: AnyEntry,
-): { field: string; expected: unknown }[] {
-  const config = payload.collections[slug as CollectionSlug]?.config
-  const data = entry.data as Record<string, unknown>
-  const lifecycle = config && mountedLifecycle(config)
-  return [
-    ...(lifecycle
-      ? [{ field: lifecycle.field, expected: data[lifecycle.field] ?? lifecycle.opensAt }]
-      : []),
-    ...(config?.trash ? [{ field: 'deletedAt', expected: null }] : []),
-  ]
-}
-
-/**
- * Read one row: whether it is there at all, and whether it holds what
- * {@link healedColumns} says it should.
+ * That pair is deliberately short. Everything else a row carries is what the
+ * hash skip exists to protect, so a reviewer's edit to a fixture row still
+ * survives a boot that changes nothing — and the state column is not theirs to
+ * keep, because `fixture-coverage.spec.ts` promises an entry at every state of
+ * both machines.
  *
  * ⚠ **Per entry, because `existingIds` goes stale.** That snapshot answers
  * what was there when the load began, and a load is tens of seconds of writes
@@ -246,8 +227,18 @@ async function rowStanding(
   slug: FixtureSlug,
   entry: AnyEntry,
 ): Promise<{ present: boolean; asDeclared: boolean }> {
-  const draft = (entry.data as Record<string, unknown>)._status === 'draft'
-  const columns = draft ? [] : healedColumns(payload, slug, entry)
+  const config = payload.collections[slug as CollectionSlug]?.config
+  const declared = entry.data as Record<string, unknown>
+  const lifecycle = config && mountedLifecycle(config)
+  const columns =
+    declared._status === 'draft'
+      ? []
+      : [
+          ...(lifecycle
+            ? [{ field: lifecycle.field, expected: declared[lifecycle.field] ?? lifecycle.opensAt }]
+            : []),
+          ...(config?.trash ? [{ field: 'deletedAt', expected: null }] : []),
+        ]
 
   const row = await payload.db.findOne<Record<string, unknown> & { id: number }>({
     collection: slug,
