@@ -16,6 +16,7 @@ import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
+import { requireCountryIsoCode } from './hooks/requireCountryIsoCode'
 import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
@@ -129,7 +130,7 @@ export const Regions: CollectionConfig = {
     shape: false,
   },
   hooks: {
-    beforeChange: [fillRegionPoint],
+    beforeChange: [fillRegionPoint, requireCountryIsoCode],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [
@@ -293,7 +294,7 @@ export const Regions: CollectionConfig = {
               admin: {
                 condition: (data) => data?.level === 'country' || data?.level === 'region',
                 description:
-                  "A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. Leave it empty where no code names the region, such as a grouping of counties.",
+                  "A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. A country must have one. Leave a state's empty where no code names it, such as a grouping of counties.",
               },
             },
             {
