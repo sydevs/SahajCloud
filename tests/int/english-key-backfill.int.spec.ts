@@ -43,6 +43,12 @@ const VERSIONS = '_wm_web_translations_v'
 const CHOSEN = 'loading'
 const ADDED = 'show_more'
 
+/**
+ * What Czech stores for `CHOSEN`. A save stores deltas, so this differs from
+ * that locale's machine text, which would be dropped instead of stored.
+ */
+const CS_LOADING = 'Nahrávání…'
+
 describe('English key backfill', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
@@ -101,7 +107,7 @@ describe('English key backfill', () => {
     await payload.updateGlobal({
       slug: 'wm-web-translations',
       locale: 'cs',
-      data: { common: { general: { [CHOSEN]: 'Načítání…' } } },
+      data: { common: { general: { [CHOSEN]: CS_LOADING } } },
     })
   })
 
@@ -115,7 +121,7 @@ describe('English key backfill', () => {
     )
 
     expect(await mainValues('en')).toEqual([{ [CHOSEN]: 'Loading…', [ADDED]: 'Show more' }])
-    expect(await mainValues('cs')).toEqual([{ [CHOSEN]: 'Načítání…' }])
+    expect(await mainValues('cs')).toEqual([{ [CHOSEN]: CS_LOADING }])
 
     const versions = await versionValues('en')
     expect(versions.filter((row) => row.latest).map((row) => row.value)).toEqual([
