@@ -99,6 +99,8 @@ A client may `select` `latitude` and `longitude` on `regions` and read the regio
 
 ⚠ **Null still means "no point yet", never "no such place".** A failed lookup does not block the save — the region is stored without a point and the failure is reported at `warning` — so a reader falls back instead of treating null as an error. `scripts/backfill-region-points.ts` fills the rows that predate the hook, and retries any that failed.
 
+**`bbox` is the place's own extent**, `[west, south, east, north]`, for every level but a venue: Mapbox's box for its `mapboxId`, from the same lookup, or the box round a manual region's circle. The atlas narrows its place search to it on the place's page. ⚠ It is the box of the place the `mapboxId` names, so a grouping that carries a wider place's id ("North of England" carries England's) has that place's box. ⚠ A missing box alone asks Mapbox nothing on a save — an address has none, and a cascade would look up a whole country's subtree — so null means "none yet or none at all", and a reader falls back to a wider scope.
+
 ## A global read is a client read (#710)
 
 `GET /api/globals/<slug>` now carries everything a collection read does: the four `beforeOperation` gates, edge-cache headers, and purge-on-write. Before #710 the usage plugin mapped `config.collections` only, so a global read was unmetered, outside origin enforcement, and exempt from the `select` gate — while every atlas widget boot on every host page and every WeMeditateWeb request reads its config and its translations from one.

@@ -424,7 +424,25 @@ describe('lookupMapboxPoint', () => {
       latitude: 46.812187,
       longitude: -71.20278,
       isoCode: null,
+      bbox: null,
     })
+  })
+
+  it('returns the place’s own box, and none for a malformed one', async () => {
+    const boxed = (bbox: unknown) => ({
+      features: [
+        {
+          properties: { mapbox_id: QUEBEC, bbox },
+          geometry: { coordinates: [-71.20278, 46.812187] },
+        },
+      ],
+    })
+    stubFetch(() => ({ body: boxed([-71.55, 46.73, -71.13, 46.98]) }))
+    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ bbox: [-71.55, 46.73, -71.13, 46.98] })
+    stubFetch(() => ({ body: boxed([-71.55, 46.73]) }))
+    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ bbox: null })
+    stubFetch(() => ({ body: boxed([-71.55, 46.98, -71.13, 46.73]) }))
+    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ bbox: null })
   })
 
   it('reads a country’s or state’s ISO code off its own layer', async () => {

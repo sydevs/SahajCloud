@@ -16,9 +16,11 @@ const lookup = vi.hoisted(() => ({
     latitude: 46.812187,
     longitude: -71.20278,
     isoCode: null,
+    bbox: null,
   } as PointOutcome,
   calls: [] as string[],
 }))
+const QUEBEC_BOX: NonNullable<Region['bbox']> = [-71.55, 46.73, -71.13, 46.98]
 const reported = vi.hoisted(() => ({ calls: [] as Array<{ level?: string }> }))
 
 vi.mock('@/lib/mapbox/geocoder', async (importOriginal) => ({
@@ -61,6 +63,12 @@ describe('Regions fillRegionPoint', () => {
       ...extra,
     } as never)
 
+  const storedBbox = (id: number) =>
+    withSchema(payload, async (tx) => {
+      const result = await tx.execute(sql`SELECT bbox FROM "regions" WHERE id = ${id}`)
+      return (result.rows[0] as { bbox: Region['bbox'] }).bbox
+    })
+
   const stored = (id: number) =>
     withSchema(payload, async (tx) => {
       const result = await tx.execute(
@@ -80,7 +88,13 @@ describe('Regions fillRegionPoint', () => {
   })
 
   beforeEach(() => {
-    lookup.outcome = { status: 'found', latitude: 46.812187, longitude: -71.20278, isoCode: null }
+    lookup.outcome = {
+      status: 'found',
+      latitude: 46.812187,
+      longitude: -71.20278,
+      isoCode: null,
+      bbox: QUEBEC_BOX,
+    }
     lookup.calls = []
     reported.calls = []
   })
@@ -115,7 +129,7 @@ describe('Regions fillRegionPoint', () => {
     await payload.update({ collection: 'regions', id: region.id, data: { name: 'Renamed' } })
     expect(lookup.calls).toEqual([])
 
-    lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: null }
+    lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: null, bbox: null }
     const next = `${id}-next`
     await payload.update({ collection: 'regions', id: region.id, data: { mapboxId: next } })
     expect(lookup.calls).toEqual([next])
@@ -124,18 +138,18 @@ describe('Regions fillRegionPoint', () => {
 
   describe('a country or state ISO code', () => {
     const state = async (mapboxId: string, extra: Record<string, unknown> = {}) => {
-      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: null }
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: null, bbox: null }
       const country = await create(`mbx-iso-country-${++seq}`)
-      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'ca-qc' }
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'ca-qc', bbox: null }
       return create(mapboxId, { level: 'region', parent: country.id, ...extra })
     }
 
     it('comes from the same lookup, each level taking only its own shape of code', async () => {
-      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'CA-QC' }
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'CA-QC', bbox: null }
       const misfiled = await create(`mbx-iso-c-${++seq}`)
       expect(misfiled.isoCode ?? null).toBeNull()
 
-      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'ca' }
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'ca', bbox: null }
       const country = await create(`mbx-iso-ca-${++seq}`)
       expect(country.isoCode).toBe('CA')
 
@@ -148,7 +162,7 @@ describe('Regions fillRegionPoint', () => {
       expect(region.isoCode).toBe('CA-ON')
 
       // The admin form sends every field, so the old code rides along unchanged.
-      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'CA-BC' }
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'CA-BC', bbox: null }
       const moved = await payload.update({
         collection: 'regions',
         id: region.id,
@@ -158,17 +172,49 @@ describe('Regions fillRegionPoint', () => {
     })
 
     it('drops a code that fails the field’s own check', async () => {
-      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'QUEBEC' }
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: 'QUEBEC', bbox: null }
       const country = await create(`mbx-iso-bad-c-${++seq}`)
       const region = await create(`mbx-iso-bad-${++seq}`, { level: 'region', parent: country.id })
       expect(region.isoCode ?? null).toBeNull()
     })
   })
 
+  describe('a place’s box', () => {
+    it('comes from the same lookup, for every level but a venue', async () => {
+      const country = await create(`mbx-box-country-${++seq}`)
+      expect(await storedBbox(country.id)).toEqual(QUEBEC_BOX)
+      const city = await create(`mbx-box-city-${++seq}`, { level: 'city', parent: country.id })
+      expect(await storedBbox(city.id)).toEqual(QUEBEC_BOX)
+      const venue = await create(`mbx-box-venue-${++seq}`, { level: 'venue', parent: city.id })
+      expect(await storedBbox(venue.id)).toBeNull()
+    })
+
+    it('is the box round a manual region’s circle, with no lookup', async () => {
+      const region = await create(`manual-box-${++seq}`, {
+        latitude: 0,
+        longitude: 0,
+        radius: 1113.2,
+      })
+      expect(lookup.calls).toEqual([])
+      const [west, south, east, north] = (await storedBbox(region.id)) ?? []
+      expect([west, south, east, north].map((n) => Math.round((n ?? NaN) * 100) / 100)).toEqual([
+        -0.01, -0.01, 0.01, 0.01,
+      ])
+    })
+
+    it('asks Mapbox nothing when only the box is missing', async () => {
+      lookup.outcome = { status: 'found', latitude: 1, longitude: 2, isoCode: null, bbox: null }
+      const region = await create(`mbx-box-none-${++seq}`)
+      lookup.calls = []
+      await payload.update({ collection: 'regions', id: region.id, data: { name: 'Again' } })
+      expect(lookup.calls).toEqual([])
+    })
+  })
+
   it('fills a missing point on a later save', async () => {
     lookup.outcome = { status: 'unavailable' }
     const region = await create(`mbx-late-${++seq}`)
-    lookup.outcome = { status: 'found', latitude: 3, longitude: 4, isoCode: null }
+    lookup.outcome = { status: 'found', latitude: 3, longitude: 4, isoCode: null, bbox: null }
     await payload.update({ collection: 'regions', id: region.id, data: { name: 'Again' } })
     expect(await stored(region.id)).toEqual({ latitude: 3, longitude: 4 })
   })

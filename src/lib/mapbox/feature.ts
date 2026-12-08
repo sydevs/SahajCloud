@@ -57,6 +57,11 @@ export interface MapboxFeature {
     full_address?: string
     /** `address`, `street`, `postcode`, `place`, `locality`… */
     feature_type?: string
+    /**
+     * `[west, south, east, north]`. A place, state or country carries one; an address does not.
+     * `unknown` because search-js's own feature types it as a bounds object, which v6 never sends.
+     */
+    bbox?: unknown
     match_code?: MapboxMatchCode
     context?: {
       address?: MapboxContextLayer
@@ -80,4 +85,15 @@ export function ownIsoCode(feature: MapboxFeature): string | undefined {
   if (properties?.feature_type === 'country') return properties.context?.country?.country_code
   if (properties?.feature_type === 'region') return properties.context?.region?.region_code_full
   return undefined
+}
+
+/** `[west, south, east, north]`, WGS84. */
+export type Bbox = [number, number, number, number]
+
+/** A feature's own extent, or null where Mapbox gives none or a malformed one. */
+export function bboxOf(feature: MapboxFeature): Bbox | null {
+  const box = feature.properties?.bbox
+  if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite)) return null
+  const [west, south, east, north] = box
+  return south <= north ? [west, south, east, north] : null
 }

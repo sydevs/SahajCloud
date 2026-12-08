@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
+import { z } from 'zod'
 
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
@@ -355,6 +356,19 @@ export const Regions: CollectionConfig = {
               virtual: true,
               custom: virtualFieldInputs('level', 'isoCode'),
               hooks: { afterRead: [({ siblingData }) => shapeOf(siblingData)] },
+              admin: { disabled: true },
+            }),
+            // The place's own extent, which the atlas narrows its place search to on the place's
+            // page. Filled by `fillRegionPoint`, so nobody edits it.
+            jsonField({
+              name: 'bbox',
+              schemaTitle: 'RegionBbox',
+              schema: z
+                .tuple([z.number(), z.number(), z.number(), z.number()])
+                .nullable()
+                .describe(
+                  '`[west, south, east, north]`, WGS84: Mapbox’s own box for the place, or the box round a manual location’s circle. ⚠ West exceeds east where the box crosses the antimeridian. Null for a venue, and where Mapbox gives none.',
+                ),
               admin: { disabled: true },
             }),
           ],

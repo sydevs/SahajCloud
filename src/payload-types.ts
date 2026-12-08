@@ -28,6 +28,10 @@ export type RegionShape =
         }
     )
   | null;
+/**
+ * `[west, south, east, north]`, WGS84: Mapbox’s own box for the place, or the box round a manual location’s circle. ⚠ West exceeds east where the box crosses the antimeridian. Null for a venue, and where Mapbox gives none.
+ */
+export type RegionBbox = [number, number, number, number] | null;
 export type EventImportResults = {
   /**
    * The row's line in the volunteer's spreadsheet, header included.
@@ -1598,6 +1602,7 @@ export interface Region {
    */
   radius?: number | null;
   shape?: RegionShape;
+  bbox?: RegionBbox;
   events?: {
     docs?: (number | Event)[];
     hasNextPage?: boolean;
@@ -5163,6 +5168,7 @@ export interface RegionsSelect<T extends boolean = true> {
   longitude?: T;
   radius?: T;
   shape?: T;
+  bbox?: T;
   events?: T;
   childrenRegions?: T;
   childrenCities?: T;

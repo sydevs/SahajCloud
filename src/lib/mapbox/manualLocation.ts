@@ -1,3 +1,5 @@
+import type { Bbox } from './feature'
+
 /**
  * Hand-entered locations store a sentinel in `mapboxId` instead of a real Mapbox
  * feature id. Historically that was the bare string `'manual'`, shared by every
@@ -20,3 +22,28 @@ export const isManualMapboxId = (value: unknown): boolean =>
  */
 export const makeManualMapboxId = (seed?: string): string =>
   `${MANUAL_PREFIX}-${seed ?? crypto.randomUUID()}`
+
+const METRES_PER_DEGREE = 111_320
+
+/**
+ * The box round a hand-entered location's circle — the extent a manual region has, where a
+ * Mapbox-identified one takes Mapbox's own. Null until the point and radius are all set.
+ */
+export function circleBbox(
+  latitude: number | null | undefined,
+  longitude: number | null | undefined,
+  radius: number | null | undefined,
+): Bbox | null {
+  if (latitude == null || longitude == null || radius == null || radius < 0) return null
+  const dLat = radius / METRES_PER_DEGREE
+  // At a pole every longitude is inside the circle, and the cosine below reaches zero.
+  const dLng = radius / (METRES_PER_DEGREE * Math.cos((latitude * Math.PI) / 180))
+  const whole = !Number.isFinite(dLng) || dLng >= 180
+  // shortcut: a circle over the antimeridian is cut at it, until a manual region sits there.
+  return [
+    whole ? -180 : Math.max(-180, longitude - dLng),
+    Math.max(-90, latitude - dLat),
+    whole ? 180 : Math.min(180, longitude + dLng),
+    Math.min(90, latitude + dLat),
+  ]
+}

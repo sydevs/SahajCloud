@@ -36,10 +36,11 @@ feature branch would migrate production (#1138). Only a local-only script, such 
   `create-first-user` is `Forbidden` under `disableLocalStrategy` (#840), and `admin.autoLogin`
   needs a row that already exists. Every manager after the first belongs in the admin panel.
 - **`backfill-region-points.ts`** — fills `latitude` / `longitude` for Mapbox-identified regions
-  that have none, and `isoCode` for countries and states that have none (what the Regions `fillRegionPoint` hook
-  does on a save). ⚠ **A dry run until
+  that have none, `isoCode` for countries and states that have none, and `bbox` for every place but
+  a venue (what the Regions `fillRegionPoint` hook does on a save). ⚠ **A dry run until
   `--apply`.** Run against production only on the owner's go-ahead: `--apply` goes through the
-  Local API, so each write runs the collection's hooks. `--skip <id>` leaves out a region whose
+  Local API, so each write runs the collection's hooks — except a row needing only its box, which
+  is written below them and purges no edge cache. `--skip <id>` leaves out a region whose
   `mapboxId` names another place, which would otherwise take that place's code.
 - **`build-region-shapes.ts`** — writes `src/collections/Regions/shapes/`, the outlines the Regions
   `shape` field reads, from Natural Earth admin-0/admin-1 files. Touches no database: commit its
