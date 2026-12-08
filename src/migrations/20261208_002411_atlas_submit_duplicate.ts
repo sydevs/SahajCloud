@@ -8,7 +8,7 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
  * submit_changes, submit_fix, submit_note) are kept on purpose: on 2026-12-08, 339 of the 369
  * words they hold had not yet been carried to their `renamedFrom` keys in production, because the
  * failing read stopped the boot pass. This was generated with them declared again, so their drop
- * is still the next `db:migrations:create`'s, once a boot has carried them.
+ * is still the next `db:migrations:create`'s, once a boot has carried them; #1372 holds it.
  */
 
 export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
