@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  circleBbox,
-  isManualMapboxId,
-  makeManualMapboxId,
-  MANUAL_PREFIX,
-} from '@/lib/mapbox/manualLocation'
+import { isManualMapboxId, makeManualMapboxId, MANUAL_PREFIX } from '@/lib/mapbox/manualLocation'
 
 /**
  * Hand-entered locations are now stored as a unique `manual-<suffix>` id (so they
@@ -44,25 +39,6 @@ describe('manualLocation helpers', () => {
       const b = makeManualMapboxId()
       expect(a).not.toBe(b)
       expect(isManualMapboxId(a)).toBe(true)
-    })
-  })
-
-  describe('circleBbox', () => {
-    const rounded = (box: number[] | null) => box?.map((n) => Math.round(n * 1000) / 1000)
-
-    it('boxes the circle, wider in longitude away from the equator', () => {
-      expect(rounded(circleBbox(0, 0, 11_132))).toEqual([-0.1, -0.1, 0.1, 0.1])
-      expect(rounded(circleBbox(60, 10, 11_132))).toEqual([9.8, 59.9, 10.2, 60.1])
-    })
-
-    it('stays inside the world at a pole and the antimeridian', () => {
-      expect(circleBbox(90, 179.99, 50_000)).toEqual([-180, expect.any(Number), 180, 90])
-    })
-
-    it('is null until the point and radius are all set', () => {
-      expect(circleBbox(null, 0, 10)).toBeNull()
-      expect(circleBbox(0, undefined, 10)).toBeNull()
-      expect(circleBbox(0, 0, null)).toBeNull()
     })
   })
 })

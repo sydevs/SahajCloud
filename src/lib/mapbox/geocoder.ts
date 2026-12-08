@@ -15,9 +15,9 @@ import pRetry from 'p-retry'
 
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { isRecord } from '@/lib/utilities/isRecord'
+import type { RegionBbox } from '@/payload-types'
 
 import {
-  type Bbox,
   bboxOf,
   type MapboxContextLayer,
   type MapboxFeature,
@@ -335,7 +335,7 @@ export type PointOutcome =
       latitude: number
       longitude: number
       isoCode: string | null
-      bbox: Bbox | null
+      bbox: RegionBbox
     }
   | LookupFailure
 

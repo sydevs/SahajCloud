@@ -401,9 +401,12 @@ describe('geocodeLocation', () => {
 
 describe('lookupMapboxPoint', () => {
   const QUEBEC = 'dXJuOm1ieHBsYzpBNnBJSnc'
-  const answer = (mapboxId: string) => ({
+  const answer = (mapboxId: string, extra: Record<string, unknown> = {}) => ({
     features: [
-      { properties: { mapbox_id: mapboxId }, geometry: { coordinates: [-71.20278, 46.812187] } },
+      {
+        properties: { mapbox_id: mapboxId, ...extra },
+        geometry: { coordinates: [-71.20278, 46.812187] },
+      },
     ],
   })
 
@@ -429,14 +432,7 @@ describe('lookupMapboxPoint', () => {
   })
 
   it('returns the place’s own box, and none for a malformed one', async () => {
-    const boxed = (bbox: unknown) => ({
-      features: [
-        {
-          properties: { mapbox_id: QUEBEC, bbox },
-          geometry: { coordinates: [-71.20278, 46.812187] },
-        },
-      ],
-    })
+    const boxed = (bbox: unknown) => answer(QUEBEC, { bbox })
     stubFetch(() => ({ body: boxed([-71.55, 46.73, -71.13, 46.98]) }))
     expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ bbox: [-71.55, 46.73, -71.13, 46.98] })
     stubFetch(() => ({ body: boxed([-71.55, 46.73]) }))

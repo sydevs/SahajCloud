@@ -129,6 +129,7 @@ export const Regions: CollectionConfig = {
     childrenVenues: false,
     // An outline runs to tens of kilobytes. Only a read that names it gets it.
     shape: false,
+    bbox: false,
   },
   hooks: {
     beforeChange: [fillRegionPoint],
@@ -358,8 +359,7 @@ export const Regions: CollectionConfig = {
               hooks: { afterRead: [({ siblingData }) => shapeOf(siblingData)] },
               admin: { disabled: true },
             }),
-            // The place's own extent, which the atlas narrows its place search to on the place's
-            // page. Filled by `fillRegionPoint`, so nobody edits it.
+            // Filled by `fillRegionPoint`, so nobody edits it (docs/rules/api-clients.md).
             jsonField({
               name: 'bbox',
               schemaTitle: 'RegionBbox',

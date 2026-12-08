@@ -40,7 +40,8 @@ feature branch would migrate production (#1138). Only a local-only script, such 
   a venue (what the Regions `fillRegionPoint` hook does on a save). ⚠ **A dry run until
   `--apply`.** Run against production only on the owner's go-ahead: `--apply` goes through the
   Local API, so each write runs the collection's hooks — except a row needing only its box, which
-  is written below them and purges no edge cache. `--skip <id>` leaves out a region whose
+  is written below them and purges no edge cache. ⚠ The dry run asks Mapbox too, a request per
+  Mapbox-identified row, so a first run over every row costs two passes. `--skip <id>` leaves out a region whose
   `mapboxId` names another place, which would otherwise take that place's code.
 - **`build-region-shapes.ts`** — writes `src/collections/Regions/shapes/`, the outlines the Regions
   `shape` field reads, from Natural Earth admin-0/admin-1 files. Touches no database: commit its

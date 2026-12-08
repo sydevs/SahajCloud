@@ -17,6 +17,8 @@
  * stops accepting fails to compile there.
  */
 
+import type { RegionBbox } from '@/payload-types'
+
 /** One layer of a feature's parent hierarchy. */
 export interface MapboxContextLayer {
   /**
@@ -87,11 +89,8 @@ export function ownIsoCode(feature: MapboxFeature): string | undefined {
   return undefined
 }
 
-/** `[west, south, east, north]`, WGS84. */
-export type Bbox = [number, number, number, number]
-
 /** A feature's own extent, or null where Mapbox gives none or a malformed one. */
-export function bboxOf(feature: MapboxFeature): Bbox | null {
+export function bboxOf(feature: MapboxFeature): RegionBbox {
   const box = feature.properties?.bbox
   if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite)) return null
   const [west, south, east, north] = box
