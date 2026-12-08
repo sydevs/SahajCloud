@@ -23,17 +23,20 @@ function ownValue(key: ReviewBarKey, fieldValue: unknown): unknown {
   return isRecord(fieldValue) ? fieldValue[key.innerKey] : undefined
 }
 
-const COUNT_LABELS: [ReviewState, string][] = [
-  ['machine', 'machine'],
-  ['stale', 'need re-review'],
-  ['reviewed', 'reviewed'],
-]
+/** "12 of 40 reviewed · 3 need re-review" */
+function countsText(states: (ReviewState | null)[]): string {
+  const reviewed = states.filter((s) => s === 'reviewed').length
+  const stale = states.filter((s) => s === 'stale').length
+  const parts = [`${reviewed} of ${states.length} reviewed`]
+  if (stale > 0) parts.push(`${stale} need${stale === 1 ? 's' : ''} re-review`)
+  return parts.join(' · ')
+}
 
 /**
  * The head of each translations tab in a locale other than English: how many
- * of its keys are still the machine's, how many moved since a review and how
- * many are reviewed; a filter to the ones owed a look; and one button marking
- * the whole tab reviewed. Marks save with the form.
+ * of its keys are reviewed and how many moved since a review; a filter to the
+ * ones owed a look; and one button marking the whole tab reviewed. Marks save
+ * with the form.
  */
 export const TranslationsReviewBar: UIFieldClientComponent = ({ field }) => {
   const custom = field.admin?.custom as { globalSlug?: string; keys?: ReviewBarKey[] } | undefined
@@ -41,7 +44,7 @@ export const TranslationsReviewBar: UIFieldClientComponent = ({ field }) => {
   const keys = useMemo(() => custom?.keys ?? [], [custom?.keys])
   const localeCode = useLocale()?.code ?? 'en'
   const { data: reference } = useTranslationReference(globalSlug, localeCode)
-  const { reviewable, stateOf, markReviewed } = useReview(reference, localeCode)
+  const { reviewable, stateOf, setReviewed } = useReview(reference, localeCode)
   const filter = useReviewFilter(globalSlug)
   const values = useFormFields(([fields]) => keys.map((key) => fields[key.field]?.value))
 
@@ -50,16 +53,10 @@ export const TranslationsReviewBar: UIFieldClientComponent = ({ field }) => {
   const entries = keys.map((key, index) => ({ key, own: ownValue(key, values[index]) }))
   const states = entries.map(({ key, own }) => stateOf(key, own))
   const owed = entries.filter((_, index) => states[index] !== 'reviewed')
-  const counts = COUNT_LABELS.map(([state, label]) => ({
-    count: states.filter((s) => s === state).length,
-    label,
-  })).filter(({ count }) => count > 0)
 
   return (
     <div className="translations-review-bar">
-      <span className="translations-review-bar__counts">
-        {counts.map(({ count, label }) => `${count} ${label}`).join(' · ')}
-      </span>
+      <span className="translations-review-bar__counts">{countsText(states)}</span>
       <Button
         buttonStyle="secondary"
         margin={false}
@@ -73,7 +70,7 @@ export const TranslationsReviewBar: UIFieldClientComponent = ({ field }) => {
           buttonStyle="secondary"
           margin={false}
           size="small"
-          onClick={() => markReviewed(owed)}
+          onClick={() => setReviewed(owed, true)}
         >
           {`Mark all ${owed.length} reviewed`}
         </Button>

@@ -3,39 +3,37 @@
 import React from 'react'
 
 export interface EnglishReferenceProps {
-  /** The English value to show as a reference; empty renders nothing. */
+  /** The English a reader of English sees; empty renders nothing. */
   value: string
-  /** Editing English itself — no reference is shown. */
-  isEnglish: boolean
   isLoading?: boolean
   isError?: boolean
 }
 
 /**
- * The muted "English: …" reference shown under a non-English input. Shared by
- * the single-input row and each plural sub-input so they read identically.
+ * The English beside a translation, tagged rather than quoted so a reader
+ * tells source from target at a glance. Shared by the single-input row and
+ * each plural form, so they read identically.
  */
 export const EnglishReference: React.FC<EnglishReferenceProps> = ({
   value,
-  isEnglish,
   isLoading,
   isError,
 }) => {
-  if (isEnglish) return null
-  if (isLoading) {
-    return (
-      <div className="translations-row__english translations-row__english--placeholder">
-        Loading...
-      </div>
-    )
-  }
-  if (isError) {
-    return (
-      <div className="translations-row__english translations-row__english--placeholder">
-        Reference unavailable
-      </div>
-    )
-  }
-  if (!value) return null
-  return <div className="translations-row__english">{`English: "${value}"`}</div>
+  const text = isLoading ? 'Loading…' : isError ? 'English unavailable' : value
+  if (!text) return null
+  return (
+    <div
+      className={[
+        'translations-row__english',
+        (isLoading || isError) && 'translations-row__english--placeholder',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <abbr className="translations-row__lang" title="English">
+        EN
+      </abbr>
+      <span className="translations-row__english-text">{text}</span>
+    </div>
+  )
 }

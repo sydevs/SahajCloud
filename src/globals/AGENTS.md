@@ -339,9 +339,10 @@ A sub-group's label, like a tab's, is its slug in title case (`page_tags` →
 
 A `string` leaf may carry an optional `maxLength` — a limit for its
 on-screen UI slot (a status chip, an action label). It threads schema →
-`admin.custom` → `TranslationsRow`, which shows the limit and, once
-exceeded, a live count plus a warning icon. **Advisory by default** — an
-over-limit string still saves. The comparison lives in `lengthStatus`
+`admin.custom` → `TranslationsRow`, which counts the text a reader gets —
+the machine text where nothing is saved — against the limit, and adds a
+warning icon once over. **Advisory by default** — an over-limit string
+still saves. The comparison lives in `lengthStatus`
 (`src/components/admin/TranslationsRow/lengthStatus.ts`, unit-tested),
 which counts Unicode code points. Budget generously for keys with `%{...}`
 placeholders — the raw stored string is measured, and the placeholder
@@ -349,8 +350,8 @@ expands at render.
 
 Add **`"strict": true`** beside it to make the limit block the save. The
 limit is then emitted into the field's JSON Schema, so Payload refuses the
-write, and the row renders an error ("over the limit, this will not save")
-instead of a warning. Reach for it where an over-length string breaks a
+write, and the row says it will not save, in error colours, instead of
+warning. Reach for it where an over-length string breaks a
 layout rather than merely looking untidy. Turning an existing advisory
 limit strict can make keys already over it unsaveable — check first.
 

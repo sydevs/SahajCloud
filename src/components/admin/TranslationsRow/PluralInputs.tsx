@@ -2,11 +2,15 @@
 
 import React from 'react'
 
-import { AutoGrowTextarea } from './AutoGrowTextarea'
 import { EnglishReference } from './EnglishReference'
+import { FilledTextarea } from './FilledTextarea'
 import { pluralExampleForCategory } from './plural'
 
 type Forms = Partial<Record<string, string>>
+
+/** A plural form shown in a locale: its own, else what code supplies for it, `other` standing in. */
+export const formIn = (forms: Forms | null, category: string): string | undefined =>
+  forms?.[category] ?? forms?.other
 
 export interface PluralInputsProps {
   /** Base key; each category is stored at `<baseKey>_<category>`. */
@@ -15,11 +19,10 @@ export interface PluralInputsProps {
   localeCode: string
   /** The categories this locale uses (already ordered), from `plural.ts`. */
   categories: string[]
-  isEnglish: boolean
   values: Record<string, string>
-  /** English's forms, shown under each input of another locale. */
+  /** English's forms, shown under each input of another locale; `null` in English. */
   english: Forms | null
-  /** What code supplies for each form: the placeholder. */
+  /** What code supplies for each form, shown in a form the editor saved nothing for. */
   code: Forms | null
   isLoadingEnglish?: boolean
   isErrorEnglish?: boolean
@@ -28,16 +31,14 @@ export interface PluralInputsProps {
 }
 
 /**
- * The specialized plural interface: one labeled input per CLDR category the
- * current locale uses. Each label names the category and, where a whole number
- * selects it, an example count ("the count it is for"). The row's single length
- * counter (in `TranslationsRow`) spans all of these.
+ * One labelled input per CLDR category the edited locale uses. The label names
+ * the category and, where a whole number selects it, an example count. Each
+ * form carries the English form a reader of English sees for the same count.
  */
 export const PluralInputs: React.FC<PluralInputsProps> = ({
   baseKey,
   localeCode,
   categories,
-  isEnglish,
   values,
   english,
   code,
@@ -59,19 +60,22 @@ export const PluralInputs: React.FC<PluralInputsProps> = ({
                 <span className="translations-row__plural-eg">e.g. {example}</span>
               )}
             </div>
-            <AutoGrowTextarea
-              value={values[storageKey] ?? ''}
-              onChange={(next) => onChange(storageKey, next)}
-              readOnly={readOnly}
-              placeholder={code?.[category] ?? code?.other ?? ''}
-              ariaLabel={`Translation for ${storageKey} (${category})`}
-            />
-            <EnglishReference
-              value={english?.[category] ?? english?.other ?? ''}
-              isEnglish={isEnglish}
-              isLoading={isLoadingEnglish}
-              isError={isErrorEnglish}
-            />
+            <div className="translations-row__plural-input">
+              <FilledTextarea
+                value={values[storageKey] ?? ''}
+                fill={formIn(code, category)}
+                onChange={(next) => onChange(storageKey, next)}
+                readOnly={readOnly}
+                ariaLabel={`Translation for ${baseKey} (${category})`}
+              />
+              {english && (
+                <EnglishReference
+                  value={formIn(english, category) ?? ''}
+                  isLoading={isLoadingEnglish}
+                  isError={isErrorEnglish}
+                />
+              )}
+            </div>
           </div>
         )
       })}

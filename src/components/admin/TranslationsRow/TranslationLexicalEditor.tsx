@@ -46,6 +46,9 @@ export interface TranslationLexicalEditorProps {
   onChange: (next: SerializedEditorState) => void
   readOnly?: boolean
   ariaLabel?: string
+  /** Shows code's text rather than the editor's own, drawn apart (styles.css). */
+  machine?: boolean
+  onBlur?: React.FocusEventHandler<HTMLDivElement>
 }
 
 const emptyEditorState =
@@ -61,6 +64,8 @@ export const TranslationLexicalEditor: React.FC<TranslationLexicalEditorProps> =
   onChange,
   readOnly,
   ariaLabel,
+  machine,
+  onBlur,
 }) => {
   const initialEditorState = value ? JSON.stringify(value) : emptyEditorState
 
@@ -75,10 +80,14 @@ export const TranslationLexicalEditor: React.FC<TranslationLexicalEditorProps> =
       }}
     >
       <Toolbar readOnly={readOnly} />
-      <div className="translations-row__lexical-shell">
+      <div className="translations-row__lexical-shell" data-machine={machine || undefined}>
         <RichTextPlugin
           contentEditable={
-            <ContentEditable className="translations-row__lexical-content" aria-label={ariaLabel} />
+            <ContentEditable
+              className="translations-row__lexical-content"
+              aria-label={ariaLabel}
+              onBlur={onBlur}
+            />
           }
           placeholder={
             <div className="translations-row__lexical-placeholder">Enter translation...</div>

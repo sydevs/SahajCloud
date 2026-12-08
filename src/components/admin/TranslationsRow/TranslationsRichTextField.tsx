@@ -1,20 +1,23 @@
 'use client'
 
+import type { SerializedEditorState } from 'lexical'
 import type { RichTextFieldClientComponent } from 'payload'
 
 import { useField, useLocale } from '@payloadcms/ui'
 import { toWords } from 'payload/shared'
-import React, { useCallback } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { hasRichText } from '@/lib/translations/catalog'
-import { markdownToLexical } from '@/lib/translations/richText'
+import { isEnglish as isEnglishLocale } from '@/lib/translations/machineFiles'
+import { lexicalToMarkdown, markdownToLexical } from '@/lib/translations/richText'
 
+import { EnglishReference } from './EnglishReference'
 import { useReviewFilter } from './reviewFilter'
-import { ReviewStatus } from './ReviewStatus'
+import { ReviewToggle } from './ReviewToggle'
+import { sourceLabel } from './sourceLabel'
 import { TranslationLexicalEditor, type TranslationLexicalValue } from './TranslationLexicalEditor'
 import { TranslationsRow } from './TranslationsRow'
-import { UseCodeText } from './UseCodeText'
 import { useReview, type ReviewedKey } from './useReview'
 import { useTranslationReference } from './useTranslationReference'
 
@@ -24,8 +27,9 @@ import './styles.css'
  * Field replacement for richText translation keys. Renders the same
  * `TranslationsRow` layout as string keys — only the input differs.
  * The input here is a minimal Lexical editor matching `basicRichTextEditor`
- * (Bold, Italic, Link). Code holds richText as Markdown, so the machine text
- * shows as Markdown beneath an empty editor, and goes in as a tree.
+ * (Bold, Italic, Link). Code holds richText as Markdown; with nothing saved,
+ * the editor shows that text as a tree to edit in place, which stays out of
+ * the form until the editor changes it, as a string row's fill does.
  */
 export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field, readOnly }) => {
   const { name, admin: { description, custom } = {} } = field
@@ -39,23 +43,33 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
   const isEnglish = localeCode === 'en'
 
   const { data: reference, isLoading, isError } = useTranslationReference(globalSlug, localeCode)
-  const { stateOf, markReviewed } = useReview(reference, localeCode)
+  const { stateOf, setReviewed, edited } = useReview(reference, localeCode)
   const filter = useReviewFilter(globalSlug)
   const reviewed: ReviewedKey = { path: dotted, innerKey: null, plural: false }
-  const code = reference?.code[dotted]
-  const codeText = typeof code === 'string' ? code : undefined
   const english = reference?.englishValue[dotted]
-  const state = stateOf(reviewed, value)
-  const empty = !hasRichText(value)
-
-  const handleChange = useCallback(
-    (next: NonNullable<TranslationLexicalValue>) => {
-      setValue(next)
-    },
-    [setValue],
+  const englishText = typeof english === 'string' ? english : ''
+  const code = reference?.code[dotted]
+  const fillText =
+    typeof code === 'string' ? code : isEnglishLocale(localeCode) && !isEnglish ? englishText : ''
+  const fill = useMemo(
+    () => (fillText ? (markdownToLexical(fillText) as SerializedEditorState) : null),
+    [fillText],
   )
+  const state = stateOf(reviewed, value)
+  const [cleared, setCleared] = useState(false)
+  const filled = useRef<HTMLDivElement>(null)
+  const showsFill = fill !== null && !hasRichText(value) && !cleared
 
   if (filter === 'unreviewed' && state === 'reviewed') return null
+
+  const handleChange = (next: SerializedEditorState) => {
+    const text = hasRichText(next)
+    // The fill reaching the editor answers with itself; that is no edit.
+    if (!hasRichText(value) && fill && lexicalToMarkdown(next) === lexicalToMarkdown(fill)) return
+    setCleared(!text)
+    setValue(next)
+    edited(reviewed, next, text)
+  }
 
   return (
     <div
@@ -68,40 +82,34 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
         title={toWords(translationKey.replace(/_/g, '-'))}
         description={typeof description === 'string' ? description : undefined}
         path={name}
-        englishValue={isEnglish || typeof english !== 'string' ? '' : english}
-        isEnglish={isEnglish}
-        isLoadingEnglish={isLoading}
-        isErrorEnglish={isError}
+        english={
+          !isEnglish && (
+            <EnglishReference value={englishText} isLoading={isLoading} isError={isError} />
+          )
+        }
+        source={showsFill ? sourceLabel(localeCode) : null}
+        translationKey={dotted}
         review={
-          <ReviewStatus
+          <ReviewToggle
             state={state}
             readOnly={readOnly}
-            onMark={() => markReviewed([{ key: reviewed, own: value }])}
+            onToggle={(on) => setReviewed([{ key: reviewed, own: value }], on)}
           />
         }
-        actions={
-          empty && codeText ? (
-            <>
-              <div className="translations-row__english">
-                {`${isEnglish ? 'Default' : 'Machine'}: "${codeText}"`}
-              </div>
-              <UseCodeText
-                text={codeText}
-                readOnly={readOnly}
-                onUse={() =>
-                  setValue(markdownToLexical(codeText) as NonNullable<TranslationLexicalValue>)
-                }
-              />
-            </>
-          ) : null
-        }
       >
-        <TranslationLexicalEditor
-          value={value}
-          onChange={handleChange}
-          readOnly={readOnly}
-          ariaLabel={`Translation for ${translationKey}`}
-        />
+        <div ref={filled}>
+          <TranslationLexicalEditor
+            value={showsFill ? fill : value}
+            onChange={handleChange}
+            readOnly={readOnly}
+            ariaLabel={`Translation for ${translationKey}`}
+            machine={showsFill}
+            // Leaving for the toolbar is still editing: an emptied editor stays empty.
+            onBlur={(event) => {
+              if (!filled.current?.contains(event.relatedTarget as Node | null)) setCleared(false)
+            }}
+          />
+        </div>
       </TranslationsRow>
     </div>
   )

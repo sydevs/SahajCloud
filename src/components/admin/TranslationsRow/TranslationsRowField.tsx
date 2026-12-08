@@ -4,21 +4,23 @@ import type { JSONFieldClientComponent } from 'payload'
 
 import { FieldError, FieldLabel, useField, useLocale } from '@payloadcms/ui'
 import { toWords } from 'payload/shared'
-import React, { useCallback, useEffect, useMemo, useRef } from 'react'
+import React, { useEffect, useMemo, useRef } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import type { SchemaEntry } from '@/fields/translationsField'
-import { formsIn } from '@/lib/translations/catalog'
+import { formsIn, isFilled } from '@/lib/translations/catalog'
+import { isEnglish as isEnglishLocale } from '@/lib/translations/machineFiles'
 import { pluralCategoriesFor } from '@/lib/translations/pluralCategories'
 
-import { AutoGrowTextarea } from './AutoGrowTextarea'
+import { EnglishReference } from './EnglishReference'
+import { FilledTextarea } from './FilledTextarea'
 import { translationKey } from './focusTarget'
 import { lengthStatus } from './lengthStatus'
-import { PluralInputs } from './PluralInputs'
+import { formIn, PluralInputs } from './PluralInputs'
 import { useReviewFilter } from './reviewFilter'
-import { ReviewStatus } from './ReviewStatus'
+import { ReviewToggle } from './ReviewToggle'
+import { sourceLabel } from './sourceLabel'
 import { TranslationsRow } from './TranslationsRow'
-import { UseCodeText } from './UseCodeText'
 import { useReview, type ReviewedKey } from './useReview'
 import { useTranslationFocus } from './useTranslationFocus'
 import { useTranslationReference } from './useTranslationReference'
@@ -47,15 +49,10 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
 
   const { absent, focus } = useTranslationFocus()
   const { data: reference, isLoading, isError } = useTranslationReference(globalSlug, localeCode)
-  const { stateOf, markReviewed } = useReview(reference, localeCode)
+  const { stateOf, setReviewed, edited } = useReview(reference, localeCode)
   const filter = useReviewFilter(globalSlug)
-
-  const handleChange = useCallback(
-    (key: string, next: string) => {
-      setValue({ ...(value ?? {}), [key]: next })
-    },
-    [setValue, value],
-  )
+  const source = sourceLabel(localeCode)
+  const regional = !isEnglish && isEnglishLocale(localeCode)
 
   // A delegated listener on the field, not on each row: moving between rows,
   // in this field or the next, sends the next key with no clear between them,
@@ -90,34 +87,48 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
       innerKey: entry.key,
       plural: entry.plural === true,
     }
-    const code = reference?.code[dotted]
-    const english = reference?.englishValue[dotted]
+    const english = isEnglish ? undefined : (reference?.englishValue[dotted] ?? '')
+    // A regional English has no text of its own in code: its reader gets English.
+    const code = reference?.code[dotted] ?? (regional ? english : undefined)
     const own = entry.plural ? formsIn(value, entry.key) : value?.[entry.key]
     const state = stateOf(reviewed, own)
     if (filter === 'unreviewed' && state === 'reviewed') return null
+
+    // Typing is reviewing: an edit marks the key against its new text, and
+    // clearing it back to the machine text takes the mark away.
+    const change = (storageKey: string, next: string) => {
+      const nextValue = { ...(value ?? {}), [storageKey]: next }
+      setValue(nextValue)
+      const nextOwn = entry.plural ? formsIn(nextValue, entry.key) : next
+      edited(reviewed, nextOwn, entry.plural ? Object.keys(nextOwn).length > 0 : isFilled(next))
+    }
     const review = (
-      <ReviewStatus
+      <ReviewToggle
         state={state}
         readOnly={readOnly}
-        onMark={() => markReviewed([{ key: reviewed, own }])}
+        onToggle={(on) => setReviewed([{ key: reviewed, own }], on)}
       />
     )
 
-    // A plural key is one grouped row of per-category inputs (only the
-    // categories this locale uses) sharing a single length counter.
+    // A plural key is one row of per-category inputs (only the categories
+    // this locale uses), sharing a single length counter.
     if (entry.plural) {
       const categories = pluralCategoriesFor(localeCode)
-      const pluralValues = categories.map((cat) => value?.[`${entry.key}_${cat}`] ?? '')
+      const codeForms = typeof code === 'object' ? code : null
+      const shown = categories.map((cat) => {
+        const stored = value?.[`${entry.key}_${cat}`]
+        return isFilled(stored) ? stored : (formIn(codeForms, cat) ?? '')
+      })
+      const showsCode =
+        codeForms !== null && categories.some((cat) => !isFilled(value?.[`${entry.key}_${cat}`]))
       return (
         <TranslationsRow
           key={entry.key}
           title={title}
           description={entry.description || undefined}
           path={path}
-          englishValue=""
-          isEnglish={isEnglish}
-          hideEnglish
-          length={lengthStatus(pluralValues, entry.maxLength, entry.strict === true)}
+          source={showsCode ? source : null}
+          length={lengthStatus(shown, entry.maxLength, entry.strict === true)}
           translationKey={dotted}
           absentFromPreview={absent === dotted}
           review={review}
@@ -126,49 +137,47 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
             baseKey={entry.key}
             localeCode={localeCode}
             categories={categories}
-            isEnglish={isEnglish}
             values={value ?? {}}
-            english={typeof english === 'object' ? english : null}
-            code={typeof code === 'object' ? code : null}
+            english={english === undefined ? null : typeof english === 'object' ? english : {}}
+            code={codeForms}
             isLoadingEnglish={isLoading}
             isErrorEnglish={isError}
             readOnly={readOnly}
-            onChange={handleChange}
+            onChange={change}
           />
         </TranslationsRow>
       )
     }
 
-    const currentValue = value?.[entry.key] ?? ''
+    const stored = value?.[entry.key] ?? ''
+    const fill = typeof code === 'string' ? code : undefined
+    const shown = isFilled(stored) ? stored : (fill ?? '')
     return (
       <TranslationsRow
         key={entry.key}
         title={title}
         description={entry.description || undefined}
         path={path}
-        englishValue={isEnglish || typeof english !== 'string' ? '' : english}
-        isEnglish={isEnglish}
-        isLoadingEnglish={isLoading}
-        isErrorEnglish={isError}
-        length={lengthStatus(currentValue, entry.maxLength, entry.strict === true)}
-        translationKey={dotted}
-        absentFromPreview={absent === dotted}
-        review={review}
-        actions={
-          currentValue ? null : (
-            <UseCodeText
-              text={typeof code === 'string' ? code : undefined}
-              readOnly={readOnly}
-              onUse={() => typeof code === 'string' && handleChange(entry.key, code)}
+        english={
+          english !== undefined && (
+            <EnglishReference
+              value={typeof english === 'string' ? english : ''}
+              isLoading={isLoading}
+              isError={isError}
             />
           )
         }
+        source={fill !== undefined && shown === fill ? source : null}
+        length={lengthStatus(shown, entry.maxLength, entry.strict === true)}
+        translationKey={dotted}
+        absentFromPreview={absent === dotted}
+        review={review}
       >
-        <AutoGrowTextarea
-          value={currentValue}
-          onChange={(next) => handleChange(entry.key, next)}
+        <FilledTextarea
+          value={stored}
+          fill={fill}
+          onChange={(next) => change(entry.key, next)}
           readOnly={readOnly}
-          placeholder={typeof code === 'string' ? code : 'Enter translation...'}
           ariaLabel={`Translation for ${entry.key}`}
         />
       </TranslationsRow>

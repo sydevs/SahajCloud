@@ -22,12 +22,16 @@ export interface ReviewedKey {
   plural: boolean
 }
 
+export interface ReviewEntry {
+  key: ReviewedKey
+  own: unknown
+}
+
 /**
- * The review marks in the form, and how to read and write one. A mark set here
- * saves with the form; the save hook keeps it while the text a reader sees is
- * unchanged, and replaces it when the same save changes that text. Every
- * English locale is a source, reviewed by nobody: `stateOf` answers `null`
- * there, as the save hook writes no marks for one.
+ * The review marks in the form, and how to read and write one. The marks save
+ * with the form as they stand, so what a row shows checked is what is stored.
+ * Every English locale is a source, reviewed by nobody: `stateOf` answers
+ * `null` there, and nothing is marked.
  */
 export function useReview(reference: TranslationReference | null, locale: string) {
   const reviewable = !isEnglish(locale)
@@ -47,19 +51,34 @@ export function useReview(reference: TranslationReference | null, locale: string
     [marks, reference, reviewable, textOf],
   )
 
-  const markReviewed = useCallback(
-    (entries: { key: ReviewedKey; own: unknown }[]) => {
+  /** Marks each entry reviewed against the text a reader sees now, or takes its mark away. */
+  const setReviewed = useCallback(
+    (entries: ReviewEntry[], reviewed: boolean) => {
       if (!reviewable || !reference) return
       const next = { ...marks }
       for (const { key, own } of entries) {
         const english = reference.english[key.path]
         const text = textOf(key, own)
-        if (english !== undefined && text !== undefined) next[key.path] = reviewMark(english, text)
+        if (reviewed && english !== undefined && text !== undefined) {
+          next[key.path] = reviewMark(english, text)
+        } else {
+          delete next[key.path]
+        }
       }
       setValue(next)
     },
     [marks, reference, reviewable, setValue, textOf],
   )
 
-  return { reviewable, stateOf, markReviewed }
+  /**
+   * After an edit: typing is reviewing, so a key holding text of its own is
+   * marked against it, and a key cleared back to the machine text is not.
+   */
+  const edited = useCallback(
+    (key: ReviewedKey, own: unknown, hasOwnText: boolean) =>
+      setReviewed([{ key, own }], hasOwnText),
+    [setReviewed],
+  )
+
+  return { reviewable, stateOf, setReviewed, edited }
 }

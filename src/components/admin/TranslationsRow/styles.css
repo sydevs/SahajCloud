@@ -1,8 +1,8 @@
 /*
  * TranslationsRow — shared layout for string + richText translation rows.
  *
- * 2-column grid (title | input). In non-EN locales the English reference
- * appears below the input field. Stacks when the row itself is narrow.
+ * 2-column grid (title | input), stacked when the row itself is narrow. Under
+ * the input, one line: the English on the left, the key's state on the right.
  */
 
 /* ----------------------------------------------------------------------- */
@@ -15,22 +15,22 @@
    itself, so the grid sits on the inner `__layout`. */
 .translations-row {
   container-type: inline-size;
-  padding: calc(var(--base) * 0.5) 0;
+  padding: calc(var(--base) * 0.6) 0;
   border-bottom: 1px solid var(--theme-elevation-100);
 }
 
 .translations-row__layout {
   display: grid;
-  grid-template-columns: 340px 1fr;
+  grid-template-columns: minmax(180px, 260px) 1fr;
   gap: calc(var(--base) * 0.75);
   align-items: start;
 }
 
-/* 340px of header leaves the input under 260px below this width. */
-@container (max-width: 620px) {
+/* Below this the input would fall under 340px beside its header. */
+@container (max-width: 600px) {
   .translations-row__layout {
     grid-template-columns: 1fr;
-    gap: calc(var(--base) * 0.4);
+    gap: calc(var(--base) * 0.3);
   }
 }
 
@@ -66,13 +66,34 @@
 }
 
 /* ----------------------------------------------------------------------- */
-/* English reference cell                                                  */
+/* The line under the input: English left, state right                     */
 /* ----------------------------------------------------------------------- */
 
-.translations-row__english {
+.translations-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--base) * 0.25) calc(var(--base) * 0.6);
   margin-top: calc(var(--base) * 0.3);
   font-size: calc(var(--admin-body-size) * 0.85);
-  color: var(--theme-elevation-500);
+  line-height: 1.4;
+}
+
+.translations-row__english {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--base) * 0.3);
+  min-width: 0;
+  color: var(--theme-elevation-600);
+}
+
+/* Beside the state it takes the room left, and wraps above it once that is
+   under 200px. Scoped to the line: in a plural form's column a basis is a height. */
+.translations-row__meta > .translations-row__english {
+  flex: 1 1 200px;
+}
+
+.translations-row__english-text {
   white-space: pre-wrap;
   word-break: break-word;
   min-width: 0;
@@ -83,18 +104,42 @@
   font-style: italic;
 }
 
+/* The language tag: small caps in a hairline box, so the English reads as
+   a source beside the translation, not as a second value of it. */
+.translations-row__lang {
+  flex-shrink: 0;
+  padding: 0 calc(var(--base) * 0.2);
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: var(--style-radius-s);
+  color: var(--theme-elevation-500);
+  font-size: calc(var(--admin-body-size) * 0.65);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-decoration: none;
+  font-style: normal;
+}
+
+.translations-row__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(var(--base) * 0.5);
+  margin-left: auto;
+}
+
 /* ----------------------------------------------------------------------- */
-/* Character-length indicator (below the input)                            */
+/* Character count                                                         */
 /* ----------------------------------------------------------------------- */
 
-/* The indicator carries the `field-description` class (display:flex, muted
-   colour) for a look consistent with the row description. These rules add the
-   icon layout and pin a one-line min-height so the under → over transition
-   (which adds the warning icon) never grows the row and shifts the layout. */
 .translations-row__length {
+  display: inline-flex;
   align-items: center;
-  gap: calc(var(--base) * 0.25);
-  min-height: calc(var(--admin-body-size) * 1.5);
+  gap: calc(var(--base) * 0.15);
+  color: var(--theme-elevation-500);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .translations-row__length--over,
@@ -118,26 +163,54 @@
 }
 
 /* ----------------------------------------------------------------------- */
-/* Plural key (grouped per-category inputs, one shared length counter)     */
+/* Review checkbox                                                         */
+/* ----------------------------------------------------------------------- */
+
+.translations-row__review {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--base) * 0.4);
+}
+
+.translations-row__review .checkbox-input {
+  align-items: center;
+}
+
+.translations-row__review .checkbox-input__input {
+  width: calc(var(--base) * 0.8);
+  height: calc(var(--base) * 0.8);
+}
+
+.translations-row__review .checkbox-input label.field-label {
+  padding-left: calc(var(--base) * 0.3);
+  font-size: calc(var(--admin-body-size) * 0.85);
+  line-height: 1;
+}
+
+/* ----------------------------------------------------------------------- */
+/* Plural key (one input per form, one shared length counter)              */
 /* ----------------------------------------------------------------------- */
 
 .translations-row__plural {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--base) * 0.5);
+  gap: calc(var(--base) * 0.4);
 }
 
+/* The form's name beside its input, so each form costs one line, not two. */
 .translations-row__plural-item {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--base) * 0.15);
+  display: grid;
+  grid-template-columns: calc(var(--base) * 3) 1fr;
+  gap: calc(var(--base) * 0.4);
+  align-items: start;
 }
 
 .translations-row__plural-label {
   display: flex;
-  align-items: baseline;
-  gap: calc(var(--base) * 0.3);
+  flex-direction: column;
+  padding-top: calc(var(--base) * 0.4);
   font-size: calc(var(--admin-body-size) * 0.85);
+  line-height: 1.3;
 }
 
 .translations-row__plural-cat {
@@ -148,6 +221,14 @@
 
 .translations-row__plural-eg {
   color: var(--theme-elevation-400);
+}
+
+.translations-row__plural-input {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--base) * 0.2);
+  min-width: 0;
+  font-size: calc(var(--admin-body-size) * 0.85);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -162,7 +243,6 @@
 }
 
 .translations-row__input-cell textarea {
-  flex: 1;
   width: 100%;
   resize: none;
   overflow: hidden;
@@ -179,6 +259,13 @@
 .translations-row__input-cell textarea:disabled {
   background: var(--theme-elevation-50);
   cursor: not-allowed;
+}
+
+/* Text code supplies, not the editor's own: a dashed frame, solid once edited. */
+.translations-row__input-cell textarea[data-machine],
+.translations-row__lexical-shell[data-machine] {
+  border-style: dashed;
+  border-color: var(--theme-elevation-250);
 }
 
 /* ----------------------------------------------------------------------- */
@@ -319,18 +406,6 @@
   color: var(--theme-elevation-500);
 }
 
-/* Review state, beside a row's title. */
-.translations-row__review {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--base) * 0.4);
-  margin-top: calc(var(--base) * 0.25);
-}
-
-.translations-row__use-code {
-  margin-top: calc(var(--base) * 0.25);
-}
-
 /* The head of a translations tab: counts, the filter, mark-all. */
 .translations-review-bar {
   display: flex;
@@ -345,4 +420,11 @@
 .translations-review-bar__counts {
   color: var(--theme-elevation-600);
   margin-right: auto;
+}
+
+/* A note on the line, not a control: sized to the text beside it. */
+.translations-row__source {
+  padding: 0 calc(var(--base) * 0.3);
+  font-size: inherit;
+  line-height: 1.6;
 }
