@@ -246,10 +246,13 @@ async function rowStanding(
     select: { id: true, ...Object.fromEntries(columns.map(({ field }) => [field, true])) },
   })
   if (!row) return { present: false, asDeclared: false }
+  // A date column reads back as a `Date`, and `stableStringify` answers `{}`
+  // for one — it has no own enumerable keys — so every instant would match
+  // every other. The ISO string is what a fixture declares.
+  const comparable = (value: unknown): string =>
+    stableStringify(value instanceof Date ? value.toISOString() : (value ?? null))
   const holds = ({ field, expected }: { field: string; expected: unknown }) =>
-    // `stableStringify` and not `String`, so a `Date` column compares against a
-    // declared ISO string rather than never matching one.
-    stableStringify(row[field] ?? null) === stableStringify(expected ?? null)
+    comparable(row[field]) === comparable(expected)
   return { present: true, asDeclared: columns.every(holds) }
 }
 
