@@ -1013,6 +1013,7 @@ export interface Config {
   jobs: {
     tasks: {
       recordAtlasSnapshot: TaskRecordAtlasSnapshot;
+      checkCachePurge: TaskCheckCachePurge;
       cleanupOrphanedMedia: TaskCleanupOrphanedMedia;
       deliverSubmission: TaskDeliverSubmission;
       expireEvents: TaskExpireEvents;
@@ -3356,6 +3357,7 @@ export interface PayloadJob {
         taskSlug:
           | 'inline'
           | 'recordAtlasSnapshot'
+          | 'checkCachePurge'
           | 'cleanupOrphanedMedia'
           | 'deliverSubmission'
           | 'expireEvents'
@@ -3408,6 +3410,7 @@ export interface PayloadJob {
     | (
         | 'inline'
         | 'recordAtlasSnapshot'
+        | 'checkCachePurge'
         | 'cleanupOrphanedMedia'
         | 'deliverSubmission'
         | 'expireEvents'
@@ -11296,6 +11299,16 @@ export interface TaskRecordAtlasSnapshot {
     date: string;
     regions: number;
     events: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskCheckCachePurge".
+ */
+export interface TaskCheckCachePurge {
+  input?: unknown;
+  output: {
+    skipped: boolean;
   };
 }
 /**

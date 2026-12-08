@@ -1,4 +1,5 @@
 import { RecordAtlasSnapshot } from './AtlasSnapshot/RecordAtlasSnapshot'
+import { CheckCachePurge } from './CheckCachePurge/CheckCachePurge'
 import { CleanupCollections } from './CleanupCollections/CleanupCollections'
 import { CleanupOrphanedMedia } from './CleanupOrphanedMedia/CleanupOrphanedMedia'
 import { DeliverSubmissions } from './DeliverSubmissions/DeliverSubmissions'
@@ -16,6 +17,7 @@ import { VerifyEmbeds } from './VerifyEmbeds/VerifyEmbeds'
 // Note: TrackUsage and ResetUsage tasks are auto-registered by the usagePlugin
 export const tasks = [
   RecordAtlasSnapshot,
+  CheckCachePurge,
   CleanupOrphanedMedia,
   DeliverSubmissions,
   ExpireEvents,
