@@ -237,9 +237,7 @@ async function rowStanding(
           ...(lifecycle
             ? [{ field: lifecycle.field, expected: declared[lifecycle.field] ?? lifecycle.opensAt }]
             : []),
-          ...(config?.trash
-            ? [{ field: 'deletedAt', expected: declared.deletedAt ?? null }]
-            : []),
+          ...(config?.trash ? [{ field: 'deletedAt', expected: declared.deletedAt ?? null }] : []),
         ]
 
   const row = await payload.db.findOne<Record<string, unknown> & { id: number }>({
