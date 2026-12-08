@@ -1,7 +1,8 @@
-import type { FieldHook, SanitizedCollectionConfig, SelectField } from 'payload'
+import type { SanitizedCollectionConfig, SelectField } from 'payload'
 
 import { guardTransition } from '@/lib/stateMachine/guard'
 import type { StateMachine } from '@/lib/stateMachine/machine'
+import { isRecord } from '@/lib/utilities/isRecord'
 
 export interface StateMachineFieldOptions<State extends string> extends Pick<
   SelectField,
@@ -49,11 +50,12 @@ export function stateMachineField<State extends string, Actor extends string, Do
     enumName,
     options: machine.states.map((value) => ({ label: labels[value], value })),
     admin: { ...admin, readOnly: true },
-    hooks: { beforeChange: [Object.assign(guardTransition(machine), { lifecycle })] },
+    custom: { lifecycle },
+    hooks: { beforeChange: [guardTransition(machine)] },
   }
 }
 
-/** What a reader needs of the machine on a column, published on its own guard. */
+/** What a reader needs of the machine on a column, published on the field's `custom`. */
 export interface MountedLifecycle {
   /** The column the state lives in. */
   field: string
@@ -62,24 +64,22 @@ export interface MountedLifecycle {
 }
 
 /**
- * The lifecycle a collection mounts, or null — read off the guard this factory
+ * The lifecycle a collection mounts, or null — read off the field this factory
  * built, never from a list beside the caller.
  *
  * ⚠ **Derived, never declared**, as `cascadeChildPairs` is
  * (`@/lib/cascadeDeletion`). A caller free to name the column is free to name
  * one the collection does not mount: `imports` and `clients` both carry a
  * `status` of their own, which no machine governs, so matching on the name
- * alone answers for them too. Matching on the guard cannot.
+ * alone answers for them too. Matching on the mount cannot.
  *
  * Reads the top level after flattening, which is where both mounts sit. A
  * machine mounted inside a named group or tab would read as none.
  */
 export function mountedLifecycle(config: SanitizedCollectionConfig): MountedLifecycle | null {
   for (const field of config.flattenedFields) {
-    for (const hook of ('hooks' in field && field.hooks?.beforeChange) || []) {
-      const { lifecycle } = hook as FieldHook & { lifecycle?: MountedLifecycle }
-      if (lifecycle) return lifecycle
-    }
+    const lifecycle = isRecord(field.custom) ? field.custom.lifecycle : undefined
+    if (isRecord(lifecycle)) return lifecycle as unknown as MountedLifecycle
   }
   return null
 }

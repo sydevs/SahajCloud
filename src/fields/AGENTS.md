@@ -60,7 +60,7 @@ class of bugs entirely.
 ## State machine field
 
 `stateMachineField(machine, …)` mounts a lifecycle's state column with the guard that holds it.
-The guard **publishes the machine's column and its opening state on itself**, and
+The field **publishes the machine's column and its opening state on its own `custom`**, and
 `mountedLifecycle(config)` reads them back — so a consumer asking "which column is a lifecycle's
 here?" derives the answer from the collection that mounts one, as `cascadeChildPairs` does for a
 cascade (`@/lib/cascadeDeletion`). ⚠ **Never answer it from a list of your own.** `imports` and
