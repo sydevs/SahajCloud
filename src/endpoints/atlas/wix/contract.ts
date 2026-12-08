@@ -7,10 +7,10 @@ import { MAX_ATLAS_ROUTE_LENGTH } from '../seo/atlasRoute'
 /**
  * The two Wix endpoints' contract, declared once (#1055): the handlers parse
  * their queries with these, the response types are inferred from them, and the
- * OpenAPI shim publishes them (`customEndpoints.ts`), so the documented shape
- * cannot drift from the one served.
+ * OpenAPI document publishes them (each endpoint's `custom.openapi`, and
+ * `endpointSchemas.ts`), so the documented shape cannot drift from the one served.
  *
- * ⚠ **A leaf module**: zod and two constants, so the shim and the unit lane can
+ * ⚠ **A leaf module**: zod and two constants, so the schemas and the unit lane can
  * import it without the resolvers the handlers reach.
  */
 
@@ -20,20 +20,14 @@ export const wixRouteQuery = z.object({
     .string()
     .min(1)
     .max(MAX_ATLAS_ROUTE_LENGTH)
-    .describe(
-      'The atlas route, as the router reads it off `request.path` — `/ca/ontario`. A ' +
-        '`sahaj-atlas-probe-*` path is answered as the atlas root with `robots: noindex`, ' +
-        'which the CMS’s routing probe depends on.',
-    ),
+    .describe('The atlas route from `request.path`, e.g. `/ca/ontario`.'),
   lang: z
     .string()
     .max(20)
     .optional()
     .describe(
-      'The page’s language subtag (`fr`), from `request.baseUrl` on a Multilingual site. ' +
-        'Empty means the service’s own language. Every language is indexable at its own ' +
-        'path prefix, so no language is answered `noindex`; one with no SEO locale is ' +
-        'answered in English rather than refused.',
+      'Language subtag from `request.baseUrl`, e.g. `fr`. Empty for the site’s own language; ' +
+        'every language is indexable at its own prefix, so none is answered `noindex`.',
     ),
 })
 
@@ -47,10 +41,7 @@ export const wixSitemapQuery = z.object({
     .regex(WIX_PREFIX_PATTERN, {
       message: 'A router prefix is one lowercase path segment, e.g. free-classes.',
     })
-    .describe(
-      'The router’s dynamic-page prefix, one lowercase path segment — `free-classes`. ' +
-        'Spliced into every entry’s `url`.',
-    ),
+    .describe('The router’s page prefix, e.g. `free-classes`.'),
 })
 
 /**

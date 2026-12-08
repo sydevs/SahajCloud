@@ -24,6 +24,8 @@ export default fixture('regions', [
       mapboxId: manual('vasanta'),
       name: 'Fixture Vasanta',
       slug: 'fixture-vasanta',
+      // ISO 3166-1 leaves the X* codes to its users, so no real place holds one.
+      isoCode: 'XV',
       generateSlug: false,
       latitude: 51.5,
       longitude: -0.12,
@@ -39,6 +41,9 @@ export default fixture('regions', [
       mapboxId: manual('northmarch'),
       name: 'Fixture Northmarch',
       slug: 'fixture-northmarch',
+      // Hertfordshire's, so a preview outlines it: it lies where this invented state does, and no
+      // production state carries it (the UK's are groupings with no code).
+      isoCode: 'GB-HRT',
       generateSlug: false,
       latitude: 51.8,
       longitude: -0.2,
@@ -147,6 +152,7 @@ export default fixture('regions', [
       mapboxId: manual('tamarind'),
       name: 'Fixture Tamarind',
       slug: 'fixture-tamarind',
+      isoCode: 'XT',
       generateSlug: false,
       latitude: 48.5,
       longitude: 2.3,
@@ -161,6 +167,8 @@ export default fixture('regions', [
       mapboxId: manual('tamarind-coast'),
       name: 'Fixture Tamarind Coast',
       slug: 'fixture-tamarind-coast',
+      // Invented, so no outline.
+      isoCode: 'XT-TC',
       generateSlug: false,
       latitude: 48.7,
       longitude: 2.1,

@@ -26,7 +26,7 @@
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, and SAHAJCLOUD_URL for the
  * host the link addresses.
  */
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { managersLogin } from '../src/collections/Managers/login'
 import { loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
@@ -38,7 +38,7 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
-  dotenv.config({ path: ['.env.local', '.env'] })
+  loadEnvFiles()
   // Never a plain `getPayload`: under `NODE_ENV=production` it applies every pending migration,
   // so break-glass run from a feature branch would migrate production on the way to a link.
   const payload = await loadPayloadWithoutSchemaChanges()

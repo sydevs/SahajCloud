@@ -34,10 +34,7 @@ Admin panel: `http://localhost:{PORT}/admin/login`, once the dev server runs.
 
 ⚠ **That auto-login also shadows a local API-client read.** The dev server authenticates every request as the auto-login manager, whatever credential it carries, so a `clients` key sent at `localhost` is read as a manager and a client-contract check there proves nothing — the client `select` gate never fires. Send `DisableAutologin: true` beside the API key to be read as the client (`docs/rules/api-clients.md`).
 
-| Environment        | How you get in                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Railway PR preview | Open `https://pr-<n>.cloud-preview.sydevelopers.com/admin/login` and sign in with GitHub — only a `sydevs` member is let through (Cloudflare Access). The page then lists every account in that preview, with its kind and what it manages, and one click signs you in as any of them. Railway's own address for the preview is shut: a browser read there is sent on to the fixed one, and anything else refused. What decides that is Railway's environment name plus the Worker's shared secret, never the request's own `Host`. The address is no longer a credential, so there is nothing to keep secret; a preview signs any manager in because the gate in front of it decided who may ask (`src/plugins/previewAdmin`, `src/middleware.ts`). |
-| Production         | A sign-in link, delivered by email. `ADMIN_PASSWORD` no longer opens anything — `POST /api/managers/login` is closed here too. **When mail delivery is down, `pnpm tsx scripts/signin-link.ts <email>` prints the same link.** That is the whole break-glass path, and it is deliberately a script rather than a route: it grants nothing to anyone not already holding `DATABASE_URL` and `PAYLOAD_SECRET`. **For a remote seed run, `pnpm tsx scripts/redeem-signin-link.ts '<link>' --seed <script>` turns the link into that run's `ADMIN_TOKEN` instead** (`seeds/AGENTS.md`).                                                                                                                                                                  |
+**Signing in on a Railway PR preview or in production** (including break-glass when mail is down): the `admin-access` skill.
 
 **Support can sign in as a manager in production** to debug their access: the admin whose email is `CONTACT_EMAIL` gets a "Sign in as this manager" button on any active manager's page, and a banner with Exit while it lasts (`src/plugins/login/impersonation/AGENTS.md`).
 
@@ -116,3 +113,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

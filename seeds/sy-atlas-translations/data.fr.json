@@ -11,52 +11,18 @@
       "back": "Retour",
       "back_to": "Retour à %{title}",
       "close": "Fermer",
-      "cancel": "Annuler",
-      "all_classes_free": "Tous les cours sont gratuits",
       "copied": "Copié",
       "widget_label": "Cours de méditation gratuits"
-    },
-    "errors": {
-      "generic": "Une erreur s'est produite.",
-      "retry": "Réessayer",
-      "offline": "Vous semblez hors ligne.",
-      "server": "Nos serveurs rencontrent actuellement un problème.",
-      "not_found": "Nous n'avons pas trouvé ce que vous cherchiez.",
-      "not_found_event": "Nous n'avons pas trouvé cet événement.",
-      "not_found_region": "Nous n'avons pas trouvé ce lieu.",
-      "config": "L'Atlas n'est pas correctement configuré sur cette page.",
-      "unavailable": "Il n’est pas possible de rejoindre ce programme pour le moment.",
-      "browse_countries": "Voir tous les pays",
-      "search_label": "Ou recherchez un lieu"
-    },
-    "report": {
-      "title": "Signaler un problème",
-      "description": "Dites-nous ce qui ne va pas et nous le transmettrons à l'équipe.",
-      "message_label": "Qu'est-ce qui ne va pas ?",
-      "message_placeholder": "Décrivez ce que vous faisiez et ce qui semblait incorrect.",
-      "email_help": "Facultatif — nous ne pouvons répondre que si vous le renseignez.",
-      "email_placeholder": "vous@exemple.com",
-      "submit": "Envoyer le signalement",
-      "sent": "Merci — votre signalement est en route vers l’équipe."
-    },
-    "map": {
-      "find_my_location": "Trouver ma position",
-      "location_not_available": "Position non disponible"
-    },
-    "feedback": {
-      "confirmed_title": "Merci de votre confirmation",
-      "confirmed_body": "Nous informerons les autres que ce cours a toujours lieu.",
-      "denied_title": "Merci de nous avoir prévenus",
-      "denied_body": "Nous allons vérifier cette annonce et la mettre à jour. Désolés pour l'erreur.",
-      "below": "D'autres cours à proximité sont listés ci-dessous."
     }
   },
   "countries": {
     "title": "Cours de méditation gratuits",
-    "browse_heading": "Ou parcourez par pays",
     "near_city": "Cours près de %{city}",
-    "near_me": "Cours près de moi",
-    "locating": "Recherche de votre position…"
+    "locating": "Recherche de votre position…",
+    "find_my_location": "Trouver ma position",
+    "online_title": "Cours en ligne",
+    "online_subtitle": "Rejoignez de n’importe où",
+    "browse_heading": "Ou parcourez par pays"
   },
   "search": {
     "chrome": {
@@ -64,13 +30,10 @@
       "placeholder": "Saisissez votre ville ou code postal"
     },
     "results": {
+      "distance_from_search": "%{distance} du lieu recherché",
+      "distance_from_place": "%{distance} de %{place}",
+      "distance_away": "à %{distance}",
       "farther": "Afficher les événements éloignés"
-    },
-    "sort": {
-      "label": "Trier",
-      "recommended": "Recommandés",
-      "closest": "Plus proches",
-      "soonest": "Au plus tôt"
     },
     "country_site": {
       "title": "Aucun cours n’est encore répertorié en %{country}.",
@@ -84,16 +47,11 @@
       "any_time": "À toute heure",
       "show_classes_one": "Voir %{count} cours",
       "show_classes_other": "Voir %{count} cours",
+      "no_match": "Aucun cours ne correspond",
       "widen_one": "Retirer %{label} (%{count} cours)",
       "widen_other": "Retirer %{label} (%{count} cours)",
-      "no_match": "Aucun cours ne correspond",
       "more_area_one": "%{count} autre cours dans cette zone.",
       "more_area_other": "%{count} autres cours dans cette zone."
-    },
-    "where": {
-      "label": "Où",
-      "near_me": "Près de moi",
-      "scope": "%{near} à moins de %{distance}, plus %{online} en ligne"
     },
     "when": {
       "label": "Quand",
@@ -102,13 +60,6 @@
     },
     "format": {
       "label": "Format"
-    },
-    "cadence": {
-      "label": "Fréquence",
-      "daily": "Quotidien",
-      "weekly": "Hebdomadaire",
-      "monthly": "Mensuel",
-      "once": "Ponctuel"
     },
     "time": {
       "label": "Heure de la journée",
@@ -123,6 +74,16 @@
       "count_one": "%{count} langue",
       "count_other": "%{count} langues"
     },
+    "more": {
+      "label": "Plus de filtres"
+    },
+    "cadence": {
+      "label": "Fréquence",
+      "daily": "Quotidien",
+      "weekly": "Hebdomadaire",
+      "monthly": "Mensuel",
+      "once": "Ponctuel"
+    },
     "dates": {
       "label": "Date",
       "from": "Du",
@@ -130,34 +91,25 @@
       "pill_from": "À partir du %{date}",
       "pill_until": "Jusqu'au %{date}",
       "pill_range": "%{start} – %{end}"
-    },
-    "more": {
-      "label": "Plus de filtres"
     }
   },
-  "online": {
-    "title": "Cours en ligne",
-    "subtitle": "Rejoignez de n’importe où"
+  "calendar": {
+    "title": "Calendrier",
+    "view_month": "Mois",
+    "view_week": "Semaine",
+    "view_list": "Liste",
+    "times_note": "Les cours en ligne sont à l’heure de votre fuseau (%{zone}).",
+    "day_count_one": "%{count} cours",
+    "day_count_other": "%{count} cours",
+    "more_one": "+ %{count} cours",
+    "more_other": "+ %{count} cours",
+    "none": "Aucun cours",
+    "next_7_days": "7 prochains jours",
+    "next_class": "Prochain cours : %{date}"
   },
   "event": {
     "display": {
-      "about": "À propos de ce cours",
       "free_meditation_class": "Cours de méditation gratuit",
-      "chip_today": "Aujourd'hui",
-      "started_on": "Commencé le %{date}",
-      "first_session": "Première séance : %{date}",
-      "next_session": "Prochaine séance : %{date}",
-      "registration_closed": "Inscriptions closes",
-      "registration_required": "Inscription requise",
-      "registration_external": "L'inscription à cet événement se fait sur un autre site web",
-      "online_joining_note": "Le lien de connexion vous sera envoyé par e-mail",
-      "contact_to_join_full": "Contactez quand même l'hôte",
-      "contact_to_join_late": "Contactez l'hôte pour rejoindre en cours",
-      "contact_for_timing": "Contactez l’hôte pour les horaires",
-      "hosted_from": "Organisé depuis %{city}",
-      "distance_away": "à %{distance}",
-      "distance_from_place": "%{distance} de %{place}",
-      "distance_from_search": "%{distance} du lieu recherché",
       "type_class": "Cours",
       "type_class_daily": "Cours quotidien",
       "type_class_weekly": "Cours hebdomadaire",
@@ -166,7 +118,20 @@
       "type_course": "Stage",
       "sessions_count_one": "%{count} séance",
       "sessions_count_other": "%{count} séances",
-      "register_now": "Inscrivez-vous maintenant"
+      "chip_today": "Aujourd'hui",
+      "started_on": "Commencé le %{date}",
+      "first_session": "Première séance : %{date}",
+      "next_session": "Prochaine séance : %{date}",
+      "contact_for_timing": "Contactez l’hôte pour les horaires",
+      "hosted_from": "Organisé depuis %{city}",
+      "online_joining_note": "Le lien de connexion vous sera envoyé par e-mail",
+      "registration_required": "Inscription requise",
+      "register_now": "Inscrivez-vous maintenant",
+      "registration_closed": "Inscriptions closes",
+      "registration_external": "L'inscription à cet événement se fait sur un autre site web",
+      "contact_to_join_full": "Contactez quand même l'hôte",
+      "contact_to_join_late": "Contactez l'hôte pour rejoindre en cours",
+      "about": "À propos de ce cours"
     },
     "actions": {
       "contact": "Contacter",
@@ -189,30 +154,26 @@
       "monthly_4th": "4e %{weekday} de chaque mois",
       "monthly_last": "Dernier %{weekday} de chaque mois",
       "monthly_date": "Le %{day} de chaque mois"
+    },
+    "feedback": {
+      "confirmed_title": "Merci de votre confirmation",
+      "confirmed_body": "Nous informerons les autres que ce cours a toujours lieu.",
+      "denied_title": "Merci de nous avoir prévenus",
+      "denied_body": "Nous allons vérifier cette annonce et la mettre à jour. Désolés pour l'erreur.",
+      "below": "D'autres cours à proximité sont listés ci-dessous."
     }
   },
-  "calendar": {
-    "title": "Calendrier",
-    "view_month": "Mois",
-    "view_week": "Semaine",
-    "view_list": "Liste",
-    "day_count_one": "%{count} cours",
-    "day_count_other": "%{count} cours",
-    "more_one": "+ %{count} cours",
-    "more_other": "+ %{count} cours",
-    "none": "Aucun cours",
-    "next_7_days": "7 prochains jours",
-    "next_class": "Prochain cours : %{date}",
-    "times_note": "Les cours en ligne sont à l’heure de votre fuseau (%{zone})."
+  "share": {
+    "native": "Partager…"
   },
   "registration": {
     "form": {
       "name": "Votre nom",
+      "online_notice_title": "Séance en ligne",
+      "privacy_policy": "En soumettant, vous confirmez que vous acceptez de recevoir des messages de suivi à propos de cet événement et d’événements similaires, conformément à notre politique de confidentialité.",
       "submit": "Continuer",
       "followup": "Vous recevrez sous peu un e-mail de confirmation",
-      "invite_friend": "Invitez un ami avec vous",
-      "online_notice_title": "Séance en ligne",
-      "privacy_policy": "En soumettant, vous confirmez que vous acceptez de recevoir des messages de suivi à propos de cet événement et d’événements similaires, conformément à notre politique de confidentialité."
+      "invite_friend": "Invitez un ami avec vous"
     },
     "errors": {
       "name": "Entrez votre nom complet"
@@ -224,8 +185,30 @@
       "questions": "Avez-vous des questions à nous poser ?"
     }
   },
-  "share": {
-    "native": "Partager…"
+  "errors": {
+    "page": {
+      "not_found_region": "Nous n'avons pas trouvé ce lieu.",
+      "not_found_event": "Nous n'avons pas trouvé cet événement.",
+      "not_found": "Nous n'avons pas trouvé ce que vous cherchiez.",
+      "generic": "Une erreur s'est produite.",
+      "offline": "Vous semblez hors ligne.",
+      "server": "Nos serveurs rencontrent actuellement un problème.",
+      "config": "L'Atlas n'est pas correctement configuré sur cette page.",
+      "unavailable": "Il n’est pas possible de rejoindre ce programme pour le moment.",
+      "retry": "Réessayer",
+      "browse_countries": "Voir tous les pays",
+      "search_label": "Ou recherchez un lieu"
+    },
+    "report": {
+      "title": "Signaler un problème",
+      "description": "Dites-nous ce qui ne va pas et nous le transmettrons à l'équipe.",
+      "message_label": "Qu'est-ce qui ne va pas ?",
+      "message_placeholder": "Décrivez ce que vous faisiez et ce qui semblait incorrect.",
+      "email_placeholder": "vous@exemple.com",
+      "submit": "Envoyer le signalement",
+      "cancel": "Annuler",
+      "sent": "Merci — votre signalement est en route vers l’équipe."
+    }
   },
   "seo": {
     "root_title": "Cours de méditation gratuits près de chez vous",

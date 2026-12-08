@@ -7,7 +7,7 @@
  * Exported and committed so client repos (SahajAtlasWeb, WeMeditateWeb, the
  * WordPress plugin) can sync them by raw GitHub URL, and kept in step with the
  * OpenAPI schemas in
- * `src/plugins/openapi/customEndpoints.ts`. Deliberately self-contained — no
+ * `src/plugins/openapi/endpointSchemas.ts`. Deliberately self-contained — no
  * `@/` imports — so a cross-repo fetch of this single file resolves cleanly.
  */
 

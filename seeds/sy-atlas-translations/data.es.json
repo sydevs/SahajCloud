@@ -11,52 +11,18 @@
       "back": "Atrás",
       "back_to": "Volver a %{title}",
       "close": "Cerrar",
-      "cancel": "Cancelar",
-      "all_classes_free": "Todas las clases son gratuitas",
       "copied": "Copiado",
       "widget_label": "Clases de meditación gratuitas"
-    },
-    "errors": {
-      "generic": "Algo ha salido mal.",
-      "retry": "Reintentar",
-      "offline": "Parece que no tienes conexión.",
-      "server": "Nuestros servidores tienen problemas en este momento.",
-      "not_found": "No hemos encontrado lo que buscabas.",
-      "not_found_event": "No hemos encontrado ese evento.",
-      "not_found_region": "No hemos encontrado ese lugar.",
-      "config": "El Atlas no está configurado correctamente en esta página.",
-      "unavailable": "Ahora mismo no es posible unirse a este programa.",
-      "browse_countries": "Ver todos los países",
-      "search_label": "O busca un lugar"
-    },
-    "report": {
-      "title": "Informar de un problema",
-      "description": "Cuéntanos qué falla y lo trasladaremos al equipo.",
-      "message_label": "¿Qué ha fallado?",
-      "message_placeholder": "Describe qué estabas haciendo y qué se veía mal.",
-      "email_help": "Opcional: solo podemos responderte si lo indicas.",
-      "email_placeholder": "tu@ejemplo.com",
-      "submit": "Enviar informe",
-      "sent": "Gracias: tu informe va camino del equipo."
-    },
-    "map": {
-      "find_my_location": "Encontrar mi ubicación",
-      "location_not_available": "Ubicación no disponible"
-    },
-    "feedback": {
-      "confirmed_title": "Gracias por confirmar",
-      "confirmed_body": "Avisaremos a otros usuarios de que esta clase sigue en marcha.",
-      "denied_title": "Gracias por avisarnos",
-      "denied_body": "Revisaremos esta información y la actualizaremos. Sentimos el error.",
-      "below": "Más abajo se muestran otras clases cercanas."
     }
   },
   "countries": {
     "title": "Clases gratuitas de meditación",
-    "browse_heading": "O explora por país",
     "near_city": "Clases cerca de %{city}",
-    "near_me": "Clases cerca de mí",
-    "locating": "Buscando tu ubicación…"
+    "locating": "Buscando tu ubicación…",
+    "find_my_location": "Encontrar mi ubicación",
+    "online_title": "Clases en línea",
+    "online_subtitle": "Únete desde cualquier lugar",
+    "browse_heading": "O explora por país"
   },
   "search": {
     "chrome": {
@@ -64,13 +30,10 @@
       "placeholder": "Introduce tu ciudad o código postal"
     },
     "results": {
+      "distance_from_search": "%{distance} desde el lugar buscado",
+      "distance_from_place": "a %{distance} de %{place}",
+      "distance_away": "a %{distance}",
       "farther": "Mostrar eventos distantes"
-    },
-    "sort": {
-      "label": "Ordenar",
-      "recommended": "Recomendados",
-      "closest": "Más cercanos",
-      "soonest": "Más próximos"
     },
     "country_site": {
       "title": "Todavía no hay clases registradas en %{country}.",
@@ -84,16 +47,11 @@
       "any_time": "Cualquier hora",
       "show_classes_one": "Ver %{count} clase",
       "show_classes_other": "Ver %{count} clases",
+      "no_match": "Ninguna clase coincide",
       "widen_one": "Quitar %{label} (%{count} clase)",
       "widen_other": "Quitar %{label} (%{count} clases)",
-      "no_match": "Ninguna clase coincide",
       "more_area_one": "%{count} clase más en esta zona.",
       "more_area_other": "%{count} clases más en esta zona."
-    },
-    "where": {
-      "label": "Dónde",
-      "near_me": "Cerca de mí",
-      "scope": "%{near} a menos de %{distance}, más %{online} en línea"
     },
     "when": {
       "label": "Cuándo",
@@ -102,13 +60,6 @@
     },
     "format": {
       "label": "Formato"
-    },
-    "cadence": {
-      "label": "Frecuencia",
-      "daily": "Diario",
-      "weekly": "Semanal",
-      "monthly": "Mensual",
-      "once": "Única vez"
     },
     "time": {
       "label": "Hora del día",
@@ -123,6 +74,16 @@
       "count_one": "%{count} idioma",
       "count_other": "%{count} idiomas"
     },
+    "more": {
+      "label": "Más filtros"
+    },
+    "cadence": {
+      "label": "Frecuencia",
+      "daily": "Diario",
+      "weekly": "Semanal",
+      "monthly": "Mensual",
+      "once": "Única vez"
+    },
     "dates": {
       "label": "Fecha",
       "from": "Desde",
@@ -130,34 +91,25 @@
       "pill_from": "Desde %{date}",
       "pill_until": "Hasta %{date}",
       "pill_range": "%{start} – %{end}"
-    },
-    "more": {
-      "label": "Más filtros"
     }
   },
-  "online": {
-    "title": "Clases en línea",
-    "subtitle": "Únete desde cualquier lugar"
+  "calendar": {
+    "title": "Calendario",
+    "view_month": "Mes",
+    "view_week": "Semana",
+    "view_list": "Lista",
+    "times_note": "Las clases online están en tu zona horaria (%{zone}).",
+    "day_count_one": "%{count} clase",
+    "day_count_other": "%{count} clases",
+    "more_one": "+ %{count} clase",
+    "more_other": "+ %{count} clases",
+    "none": "No hay clases",
+    "next_7_days": "Próximos 7 días",
+    "next_class": "Próxima clase: %{date}"
   },
   "event": {
     "display": {
-      "about": "Acerca de esta clase",
       "free_meditation_class": "Clase de meditación gratuita",
-      "chip_today": "Hoy",
-      "started_on": "Empezó el %{date}",
-      "first_session": "Primera sesión: %{date}",
-      "next_session": "Próxima sesión: %{date}",
-      "registration_closed": "Inscripción cerrada",
-      "registration_required": "Inscripción obligatoria",
-      "registration_external": "La inscripción a este evento se realiza en otro sitio web",
-      "online_joining_note": "El enlace de la reunión se te enviará por correo electrónico",
-      "contact_to_join_full": "Contacta al anfitrión de todos modos",
-      "contact_to_join_late": "Contacta al anfitrión para unirte más tarde",
-      "contact_for_timing": "Contacta al anfitrión para conocer los horarios.",
-      "hosted_from": "Alojado desde %{city}",
-      "distance_away": "a %{distance}",
-      "distance_from_place": "a %{distance} de %{place}",
-      "distance_from_search": "%{distance} desde el lugar buscado",
       "type_class": "Clase",
       "type_class_daily": "Clase diaria",
       "type_class_weekly": "Clase semanal",
@@ -166,7 +118,20 @@
       "type_course": "Curso",
       "sessions_count_one": "%{count} sesión",
       "sessions_count_other": "%{count} sesiones",
-      "register_now": "Regístrese ahora"
+      "chip_today": "Hoy",
+      "started_on": "Empezó el %{date}",
+      "first_session": "Primera sesión: %{date}",
+      "next_session": "Próxima sesión: %{date}",
+      "contact_for_timing": "Contacta al anfitrión para conocer los horarios.",
+      "hosted_from": "Alojado desde %{city}",
+      "online_joining_note": "El enlace de la reunión se te enviará por correo electrónico",
+      "registration_required": "Inscripción obligatoria",
+      "register_now": "Regístrese ahora",
+      "registration_closed": "Inscripción cerrada",
+      "registration_external": "La inscripción a este evento se realiza en otro sitio web",
+      "contact_to_join_full": "Contacta al anfitrión de todos modos",
+      "contact_to_join_late": "Contacta al anfitrión para unirte más tarde",
+      "about": "Acerca de esta clase"
     },
     "actions": {
       "contact": "Contactar",
@@ -189,30 +154,26 @@
       "monthly_4th": "4.° %{weekday} de cada mes",
       "monthly_last": "Último %{weekday} de cada mes",
       "monthly_date": "El día %{day} de cada mes"
+    },
+    "feedback": {
+      "confirmed_title": "Gracias por confirmar",
+      "confirmed_body": "Avisaremos a otros usuarios de que esta clase sigue en marcha.",
+      "denied_title": "Gracias por avisarnos",
+      "denied_body": "Revisaremos esta información y la actualizaremos. Sentimos el error.",
+      "below": "Más abajo se muestran otras clases cercanas."
     }
   },
-  "calendar": {
-    "title": "Calendario",
-    "view_month": "Mes",
-    "view_week": "Semana",
-    "view_list": "Lista",
-    "day_count_one": "%{count} clase",
-    "day_count_other": "%{count} clases",
-    "more_one": "+ %{count} clase",
-    "more_other": "+ %{count} clases",
-    "none": "No hay clases",
-    "next_7_days": "Próximos 7 días",
-    "next_class": "Próxima clase: %{date}",
-    "times_note": "Las clases online están en tu zona horaria (%{zone})."
+  "share": {
+    "native": "Compartir…"
   },
   "registration": {
     "form": {
       "name": "Su nombre",
+      "online_notice_title": "Sesión en línea",
+      "privacy_policy": "Al enviar, confirma que acepta recibir mensajes de seguimiento sobre este y eventos similares, de acuerdo con nuestra política de privacidad.",
       "submit": "Registro",
       "followup": "Recibirás una confirmación por correo electrónico en breve",
-      "invite_friend": "Invita a un amigo",
-      "online_notice_title": "Sesión en línea",
-      "privacy_policy": "Al enviar, confirma que acepta recibir mensajes de seguimiento sobre este y eventos similares, de acuerdo con nuestra política de privacidad."
+      "invite_friend": "Invita a un amigo"
     },
     "errors": {
       "name": "Introduce tu nombre completo"
@@ -224,8 +185,30 @@
       "questions": "¿Tienes alguna pregunta para nosotros?"
     }
   },
-  "share": {
-    "native": "Compartir…"
+  "errors": {
+    "page": {
+      "not_found_region": "No hemos encontrado ese lugar.",
+      "not_found_event": "No hemos encontrado ese evento.",
+      "not_found": "No hemos encontrado lo que buscabas.",
+      "generic": "Algo ha salido mal.",
+      "offline": "Parece que no tienes conexión.",
+      "server": "Nuestros servidores tienen problemas en este momento.",
+      "config": "El Atlas no está configurado correctamente en esta página.",
+      "unavailable": "Ahora mismo no es posible unirse a este programa.",
+      "retry": "Reintentar",
+      "browse_countries": "Ver todos los países",
+      "search_label": "O busca un lugar"
+    },
+    "report": {
+      "title": "Informar de un problema",
+      "description": "Cuéntanos qué falla y lo trasladaremos al equipo.",
+      "message_label": "¿Qué ha fallado?",
+      "message_placeholder": "Describe qué estabas haciendo y qué se veía mal.",
+      "email_placeholder": "tu@ejemplo.com",
+      "submit": "Enviar informe",
+      "cancel": "Cancelar",
+      "sent": "Gracias: tu informe va camino del equipo."
+    }
   },
   "seo": {
     "root_title": "Clases gratuitas de meditación cerca de ti",

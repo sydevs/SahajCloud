@@ -1,7 +1,9 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { isPublished } from '@/fields/publicUrlFields'
 import { addressOneLine } from '@/lib/notifications/eventDetails'
+import { errorResponseDoc } from '@/lib/openapi/operations'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import type { EventCalendarInput } from '@/lib/schedule/icsBuilder'
 import { buildEventCalendar, ICalEventStatus } from '@/lib/schedule/icsBuilder'
@@ -155,6 +157,39 @@ export function calendarFeedAnswer(
   return 'live'
 }
 
+const openapi = {
+  tags: ['Events'],
+  summary: 'Subscribe to an event calendar',
+  description:
+    'Use this to let someone add a class to their calendar and keep it up to date: ' +
+    "link to the event's `calendarFeedUrl` and their calendar app subscribes to it. " +
+    'Takes no API key: the signed token in the path is the access control. A ' +
+    `withdrawn event answers \`STATUS:CANCELLED\` for ${CANCELLED_WINDOW_DAYS} days, then 404.`,
+  operationId: 'eventCalendarFeed',
+  // ⚠ Clears the spec-wide `API-Key` requirement `specFilter` applies to every
+  // operation. Left inherited, the published contract would demand a credential
+  // this endpoint accepts none of, contradicting its own description.
+  security: [],
+  parameters: [
+    {
+      name: 'file',
+      in: 'path',
+      required: true,
+      description: 'The signed feed token plus `.ics`, from `calendarFeedUrl`.',
+      schema: { type: 'string', pattern: '\\.ics$' },
+    },
+  ],
+  responses: {
+    '200': {
+      description: 'The iCalendar document.',
+      content: { 'text/calendar': { schema: { type: 'string' } } },
+    },
+    '404': errorResponseDoc(
+      `Unknown token, or the event has finished or was withdrawn over ${CANCELLED_WINDOW_DAYS} days ago.`,
+    ),
+  },
+} satisfies CustomEndpointDocumentation
+
 /**
  * GET /api/events/calendar/:file — one class as a subscribable iCalendar feed.
  *
@@ -178,6 +213,7 @@ export const eventCalendarFeed: Endpoint = {
   // than depending on how Payload's matcher treats a dotted parameter suffix.
   path: '/calendar/:file',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const file = req.routeParams?.file
     if (typeof file !== 'string' || !file.endsWith('.ics')) return notFound()

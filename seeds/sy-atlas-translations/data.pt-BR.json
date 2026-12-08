@@ -11,52 +11,18 @@
       "back": "Voltar",
       "back_to": "Voltar para %{title}",
       "close": "Fechar",
-      "cancel": "Cancelar",
-      "all_classes_free": "Todas as aulas são gratuitas",
       "copied": "Copiado",
       "widget_label": "Aulas de meditação gratuitas"
-    },
-    "errors": {
-      "generic": "Algo deu errado.",
-      "retry": "Tentar novamente",
-      "offline": "Você parece estar offline.",
-      "server": "Nossos servidores estão com problemas no momento.",
-      "not_found": "Não encontramos o que você procurava.",
-      "not_found_event": "Não encontramos esse evento.",
-      "not_found_region": "Não encontramos esse lugar.",
-      "config": "O Atlas não está configurado corretamente nesta página.",
-      "unavailable": "Não é possível participar deste programa no momento.",
-      "browse_countries": "Ver todos os países",
-      "search_label": "Ou busque um lugar"
-    },
-    "report": {
-      "title": "Relatar um problema",
-      "description": "Conte-nos o que está errado e repassaremos à equipe.",
-      "message_label": "O que deu errado?",
-      "message_placeholder": "Descreva o que você estava fazendo e o que pareceu errado.",
-      "email_help": "Opcional — só podemos responder se você preencher.",
-      "email_placeholder": "voce@exemplo.com",
-      "submit": "Enviar relato",
-      "sent": "Obrigado — seu relato está a caminho da equipe."
-    },
-    "map": {
-      "find_my_location": "Encontrar minha localização",
-      "location_not_available": "Localização não disponível"
-    },
-    "feedback": {
-      "confirmed_title": "Obrigado por confirmar",
-      "confirmed_body": "Vamos avisar outras pessoas de que esta aula continua acontecendo.",
-      "denied_title": "Obrigado por nos avisar",
-      "denied_body": "Vamos revisar este anúncio e atualizá-lo. Desculpe pelo erro.",
-      "below": "Outras aulas por perto estão listadas abaixo."
     }
   },
   "countries": {
     "title": "Aulas gratuitas de meditação",
-    "browse_heading": "Ou navegue por país",
     "near_city": "Aulas perto de %{city}",
-    "near_me": "Aulas perto de mim",
-    "locating": "Buscando sua localização…"
+    "locating": "Buscando sua localização…",
+    "find_my_location": "Encontrar minha localização",
+    "online_title": "Aulas on-line",
+    "online_subtitle": "Participe de qualquer lugar",
+    "browse_heading": "Ou navegue por país"
   },
   "search": {
     "chrome": {
@@ -64,13 +30,10 @@
       "placeholder": "Digite sua cidade ou CEP"
     },
     "results": {
+      "distance_from_search": "%{distance} do local pesquisado",
+      "distance_from_place": "a %{distance} de %{place}",
+      "distance_away": "a %{distance}",
       "farther": "Mostrar eventos distantes"
-    },
-    "sort": {
-      "label": "Ordenar",
-      "recommended": "Recomendados",
-      "closest": "Mais próximos",
-      "soonest": "Mais próximos no tempo"
     },
     "country_site": {
       "title": "Ainda não há aulas cadastradas em %{country}.",
@@ -84,16 +47,11 @@
       "any_time": "Qualquer horário",
       "show_classes_one": "Ver %{count} aula",
       "show_classes_other": "Ver %{count} aulas",
+      "no_match": "Nenhuma aula encontrada",
       "widen_one": "Remover %{label} (%{count} aula)",
       "widen_other": "Remover %{label} (%{count} aulas)",
-      "no_match": "Nenhuma aula encontrada",
       "more_area_one": "Mais %{count} aula nesta região.",
       "more_area_other": "Mais %{count} aulas nesta região."
-    },
-    "where": {
-      "label": "Onde",
-      "near_me": "Perto de mim",
-      "scope": "%{near} a até %{distance}, mais %{online} online"
     },
     "when": {
       "label": "Quando",
@@ -102,13 +60,6 @@
     },
     "format": {
       "label": "Formato"
-    },
-    "cadence": {
-      "label": "Frequência",
-      "daily": "Diário",
-      "weekly": "Semanal",
-      "monthly": "Mensal",
-      "once": "Única vez"
     },
     "time": {
       "label": "Horário",
@@ -123,6 +74,16 @@
       "count_one": "%{count} idioma",
       "count_other": "%{count} idiomas"
     },
+    "more": {
+      "label": "Mais filtros"
+    },
+    "cadence": {
+      "label": "Frequência",
+      "daily": "Diário",
+      "weekly": "Semanal",
+      "monthly": "Mensal",
+      "once": "Única vez"
+    },
     "dates": {
       "label": "Data",
       "from": "De",
@@ -130,34 +91,25 @@
       "pill_from": "A partir de %{date}",
       "pill_until": "Até %{date}",
       "pill_range": "%{start} – %{end}"
-    },
-    "more": {
-      "label": "Mais filtros"
     }
   },
-  "online": {
-    "title": "Aulas on-line",
-    "subtitle": "Participe de qualquer lugar"
+  "calendar": {
+    "title": "Calendário",
+    "view_month": "Mês",
+    "view_week": "Semana",
+    "view_list": "Lista",
+    "times_note": "As aulas online estão no seu fuso horário (%{zone}).",
+    "day_count_one": "%{count} aula",
+    "day_count_other": "%{count} aulas",
+    "more_one": "+ %{count} aula",
+    "more_other": "+ %{count} aulas",
+    "none": "Nenhuma aula",
+    "next_7_days": "Próximos 7 dias",
+    "next_class": "Próxima aula: %{date}"
   },
   "event": {
     "display": {
-      "about": "Sobre esta aula",
       "free_meditation_class": "Aula de meditação gratuita",
-      "chip_today": "Hoje",
-      "started_on": "Começou em %{date}",
-      "first_session": "Primeira sessão: %{date}",
-      "next_session": "Próxima sessão: %{date}",
-      "registration_closed": "Inscrições encerradas",
-      "registration_required": "Inscrição obrigatória",
-      "registration_external": "A inscrição neste evento é feita em outro site",
-      "online_joining_note": "O link da reunião será enviado para você por e-mail",
-      "contact_to_join_full": "Fale com o anfitrião mesmo assim",
-      "contact_to_join_late": "Fale com o anfitrião para entrar depois",
-      "contact_for_timing": "Entre em contato com o anfitrião para saber os horários",
-      "hosted_from": "Hospedado em %{city}",
-      "distance_away": "a %{distance}",
-      "distance_from_place": "a %{distance} de %{place}",
-      "distance_from_search": "%{distance} do local pesquisado",
       "type_class": "Aula",
       "type_class_daily": "Aula diária",
       "type_class_weekly": "Aula semanal",
@@ -166,7 +118,20 @@
       "type_course": "Curso",
       "sessions_count_one": "%{count} sessão",
       "sessions_count_other": "%{count} sessões",
-      "register_now": "Cadastre-se agora"
+      "chip_today": "Hoje",
+      "started_on": "Começou em %{date}",
+      "first_session": "Primeira sessão: %{date}",
+      "next_session": "Próxima sessão: %{date}",
+      "contact_for_timing": "Entre em contato com o anfitrião para saber os horários",
+      "hosted_from": "Hospedado em %{city}",
+      "online_joining_note": "O link da reunião será enviado para você por e-mail",
+      "registration_required": "Inscrição obrigatória",
+      "register_now": "Cadastre-se agora",
+      "registration_closed": "Inscrições encerradas",
+      "registration_external": "A inscrição neste evento é feita em outro site",
+      "contact_to_join_full": "Fale com o anfitrião mesmo assim",
+      "contact_to_join_late": "Fale com o anfitrião para entrar depois",
+      "about": "Sobre esta aula"
     },
     "actions": {
       "contact": "Contato",
@@ -189,30 +154,26 @@
       "monthly_4th": "4º %{weekday} de cada mês",
       "monthly_last": "Último(a) %{weekday} de cada mês",
       "monthly_date": "Todo dia %{day} do mês"
+    },
+    "feedback": {
+      "confirmed_title": "Obrigado por confirmar",
+      "confirmed_body": "Vamos avisar outras pessoas de que esta aula continua acontecendo.",
+      "denied_title": "Obrigado por nos avisar",
+      "denied_body": "Vamos revisar este anúncio e atualizá-lo. Desculpe pelo erro.",
+      "below": "Outras aulas por perto estão listadas abaixo."
     }
   },
-  "calendar": {
-    "title": "Calendário",
-    "view_month": "Mês",
-    "view_week": "Semana",
-    "view_list": "Lista",
-    "day_count_one": "%{count} aula",
-    "day_count_other": "%{count} aulas",
-    "more_one": "+ %{count} aula",
-    "more_other": "+ %{count} aulas",
-    "none": "Nenhuma aula",
-    "next_7_days": "Próximos 7 dias",
-    "next_class": "Próxima aula: %{date}",
-    "times_note": "As aulas online estão no seu fuso horário (%{zone})."
+  "share": {
+    "native": "Compartilhar…"
   },
   "registration": {
     "form": {
       "name": "Seu nome",
+      "online_notice_title": "Sessão On-line",
+      "privacy_policy": "Ao enviar você confirma que concorda em receber mensagens de acompanhamento sobre este e eventos semelhantes, de acordo com nossa política de privacidade.",
       "submit": "Cadastre-se",
       "followup": "Você receberá um e-mail de confirmação em breve",
-      "invite_friend": "Convide um amigo junto",
-      "online_notice_title": "Sessão On-line",
-      "privacy_policy": "Ao enviar você confirma que concorda em receber mensagens de acompanhamento sobre este e eventos semelhantes, de acordo com nossa política de privacidade."
+      "invite_friend": "Convide um amigo junto"
     },
     "errors": {
       "name": "Digite seu nome completo"
@@ -224,8 +185,30 @@
       "questions": "Você tem alguma pergunta para nós?"
     }
   },
-  "share": {
-    "native": "Compartilhar…"
+  "errors": {
+    "page": {
+      "not_found_region": "Não encontramos esse lugar.",
+      "not_found_event": "Não encontramos esse evento.",
+      "not_found": "Não encontramos o que você procurava.",
+      "generic": "Algo deu errado.",
+      "offline": "Você parece estar offline.",
+      "server": "Nossos servidores estão com problemas no momento.",
+      "config": "O Atlas não está configurado corretamente nesta página.",
+      "unavailable": "Não é possível participar deste programa no momento.",
+      "retry": "Tentar novamente",
+      "browse_countries": "Ver todos os países",
+      "search_label": "Ou busque um lugar"
+    },
+    "report": {
+      "title": "Relatar um problema",
+      "description": "Conte-nos o que está errado e repassaremos à equipe.",
+      "message_label": "O que deu errado?",
+      "message_placeholder": "Descreva o que você estava fazendo e o que pareceu errado.",
+      "email_placeholder": "voce@exemplo.com",
+      "submit": "Enviar relato",
+      "cancel": "Cancelar",
+      "sent": "Obrigado — seu relato está a caminho da equipe."
+    }
   },
   "seo": {
     "root_title": "Aulas gratuitas de meditação perto de você",

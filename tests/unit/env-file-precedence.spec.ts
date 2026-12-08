@@ -18,9 +18,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
  * `ADMIN_TOKEN=` that local dev keeps in `.env.local` overwrote the value
  * passed on the command line, and `seeds/env.ts` then rejected it as missing.
  *
- * Two assertions below, because either one alone can pass vacuously: the first
- * pins dotenv's own precedence semantics (an upgrade could change them), the
- * second pins that every call site actually asks for those semantics.
+ * Three assertions below, because no one of them holds alone: the first pins
+ * dotenv's own precedence semantics (an upgrade could change them), the second
+ * pins that `loadEnvFiles` — the one `dotenv.config` call in the tree — asks
+ * for those semantics *explicitly*, since dotenv 18 fills an omitted option
+ * from the environment, and the third pins that nothing else loads env files,
+ * which is what keeps the second a statement about every entry point.
  */
 
 const REPO_ROOT = path.resolve(__dirname, '../..')
@@ -48,10 +51,10 @@ describe('env-file precedence', () => {
     rmSync(fixtureDir, { recursive: true, force: true })
   })
 
-  /** Load the fixtures the way the source does, into a throwaway env object. */
+  /** Load the fixtures with the options `loadEnvFiles` passes, into a throwaway env object. */
   function load(shellEnv: Record<string, string>): Record<string, string> {
     const processEnv = { ...shellEnv }
-    dotenv.config({ path: [envLocalPath, envPath], processEnv })
+    dotenv.config({ path: [envLocalPath, envPath], processEnv, quiet: true, override: false })
     return processEnv
   }
 
@@ -61,6 +64,20 @@ describe('env-file precedence', () => {
     expect(env.SHARED).toBe('from_shell')
     // The regression: a blank assignment in .env.local must not erase this.
     expect(env.BLANK_IN_LOCAL).toBe('prod-password')
+  })
+
+  it('keeps the shell winning even with DOTENV_OVERRIDE set', () => {
+    // dotenv 18 fills an omitted option from the environment, which dotenv 16
+    // did only for the `dotenv/config` preloader. Stating `override: false` is
+    // what stops one shell variable inverting every rule above.
+    const previous = process.env.DOTENV_OVERRIDE
+    process.env.DOTENV_OVERRIDE = 'true'
+    try {
+      expect(load({ SHARED: 'from_shell' }).SHARED).toBe('from_shell')
+    } finally {
+      if (previous === undefined) delete process.env.DOTENV_OVERRIDE
+      else process.env.DOTENV_OVERRIDE = previous
+    }
   })
 
   it('lets .env.local win over .env when the shell is silent', () => {
@@ -77,29 +94,41 @@ describe('env-file precedence', () => {
     expect(env.ONLY_IN_LOCAL).toBe('local_value')
   })
 
-  it('has no call site that overrides an already-set variable', () => {
-    const callSites = findDotenvCallSites()
+  it('asks for those semantics in the one place that loads env files', () => {
+    const HELPER = 'src/lib/utilities/loadEnvFiles.ts'
 
-    // Sanity: the scan itself must not silently find nothing.
-    expect(callSites.length).toBeGreaterThanOrEqual(7)
+    expect(findMatchingLines('dotenv.config(').map(({ file }) => file)).toEqual([HELPER])
 
-    for (const { file, line } of callSites) {
-      expect(line, `${file} must not pass override: true`).not.toContain('override')
-      expect(line, `${file} must load .env.local ahead of .env`).toContain(
-        "path: ['.env.local', '.env']",
-      )
-    }
+    // From the call onward, so the docblock naming `override: true` as the thing
+    // never to reintroduce does not read as the call passing it.
+    const helper = readFileSync(path.join(REPO_ROOT, HELPER), 'utf-8')
+    const call = helper.slice(helper.indexOf('dotenv.config('))
+
+    expect(call, 'must state override: false').toContain('override: false')
+    expect(call, 'must load .env.local ahead of .env').toContain("['.env.local', '.env']")
+    // dotenv 18 reports every `config()` call on stderr unless told not to, so each script
+    // run, and each seed, would open with a line about its own env files.
+    expect(call, 'must pass quiet: true').toContain('quiet: true')
+  })
+
+  it('has no entry point loading env files for itself', () => {
+    // The helper is the only door, so a new script cannot quietly adopt its own
+    // precedence rules — reaching dotenv at all is what this refuses.
+    expect(findMatchingLines("from 'dotenv'", ['seeds', 'scripts'])).toEqual([])
   })
 })
 
-/** Every `dotenv.config(...)` line under the CLI-side directories. */
-function findDotenvCallSites(): { file: string; line: string }[] {
+/** Lines containing `needle` under the given directories. */
+function findMatchingLines(
+  needle: string,
+  dirs: string[] = ['seeds', 'scripts', 'src'],
+): { file: string; line: string }[] {
   const results: { file: string; line: string }[] = []
 
-  for (const dir of ['seeds', 'scripts', 'src']) {
+  for (const dir of dirs) {
     for (const file of walkTypeScript(path.join(REPO_ROOT, dir))) {
       for (const line of readFileSync(file, 'utf-8').split('\n')) {
-        if (line.includes('dotenv.config(')) {
+        if (line.includes(needle)) {
           results.push({ file: path.relative(REPO_ROOT, file), line })
         }
       }

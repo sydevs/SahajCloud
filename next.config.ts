@@ -1,8 +1,9 @@
 import type { NextConfig } from 'next'
 
 import { withPayload } from '@payloadcms/next/withPayload'
-import { withSentryConfig } from '@sentry/nextjs'
+import { withSentryConfig } from '@sentry/nextjs/config'
 
+import { PUBLIC_ATLAS_ORIGIN } from './src/lib/atlas/publicUrl'
 import { deploymentEnvironment, railwayEnvironmentName } from './src/lib/env/deploymentEnvironment'
 import { previewHostname, previewNumberFromEnvironmentName } from './src/lib/preview/proxy'
 
@@ -71,13 +72,14 @@ const nextConfig: NextConfig = {
       'coverage/**/*',
     ],
   },
-  // The preview fixture's uploads, which the app reads off disk at boot
-  // (`src/fixture/load.ts`). Whichever route boots Payload first runs the load.
+  // Files the app reads off disk, which nothing bundles: the preview fixture's
+  // uploads at boot (`src/fixture/load.ts`; whichever route boots Payload first
+  // runs the load), and the region outlines (`src/collections/Regions/shapeOf.ts`).
   // `'/*'` is Next's documented all-routes key, not a one-segment one: a route
   // glob is matched with picomatch's `contains`, so it covers `/api/health` and
   // `/admin/[[...segments]]` too.
   outputFileTracingIncludes: {
-    '/*': ['src/fixture/files/**/*'],
+    '/*': ['src/fixture/files/**/*', 'src/collections/Regions/shapes/**/*'],
   },
   // Configure CSP headers for Fathom Analytics and Live Preview iframes
   async headers() {
@@ -97,7 +99,7 @@ const nextConfig: NextConfig = {
     // and that page frames Cloudflare's Turnstile. A route cannot override it either: Next drops
     // a route's own `Content-Security-Policy` once config has set one
     // (`next/dist/server/send-response.js`), so Cloudflare's origin has to be listed here.
-    const frameSources = [
+    const frameSources = new Set([
       "'self'",
       'https://app.usefathom.com',
       'https://challenges.cloudflare.com',
@@ -105,8 +107,12 @@ const nextConfig: NextConfig = {
       process.env.WEMEDITATE_PREVIEW_URL ||
         process.env.WEMEDITATE_WEB_URL ||
         'https://wemeditate.com',
-      process.env.SAHAJATLAS_URL || 'https://sahajatlas.com',
-    ].join(' ')
+      // The atlas live preview renders, when it is not the live one.
+      ...(process.env.SAHAJATLAS_URL ? [process.env.SAHAJATLAS_URL] : []),
+      // The live atlas, which the admin's Public Map frames in every environment
+      // (`src/lib/atlas/publicUrl.ts`).
+      PUBLIC_ATLAS_ORIGIN,
+    ])
 
     return [
       {
@@ -114,7 +120,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: 'Content-Security-Policy',
-            value: `frame-src ${frameSources};`,
+            value: `frame-src ${[...frameSources].join(' ')};`,
           },
         ],
       },

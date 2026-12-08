@@ -1,8 +1,15 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { siteHosts } from '@/lib/clients/site'
 import { parseQuery, readFailureResponse, requireClientAccess } from '@/lib/endpoints'
 import { baseLanguage, DEFAULT_LOCALE, localeForLanguage } from '@/lib/locales'
+import {
+  errorResponseDoc,
+  queryParameters,
+  refResponse,
+  ROOT_ENDPOINT_FORBIDDEN,
+} from '@/lib/openapi/operations'
 import type { Client } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
@@ -17,6 +24,27 @@ import {
   wixNotFound,
   wixRouteAnswer,
 } from '../shape'
+
+const openapi = {
+  tags: ['Atlas'],
+  summary: 'Resolve an atlas route for Wix',
+  description:
+    "Use this from a Wix site's router to render an atlas page; other hosts use `GET " +
+    '/api/atlas/seo`. Call it through the `backend/routers.js` generated on the ' +
+    "service's Install tab. Always HTTP 200, with the outcome in `status`. Cache the " +
+    'answer for `cacheSeconds`.',
+  operationId: 'atlasWixRoute',
+  parameters: queryParameters(wixRouteQuery),
+  responses: {
+    '200': refResponse(
+      'AtlasWixRouteResponse',
+      'The page to render, a route to redirect to, or `status: 404`.',
+    ),
+    '400': errorResponseDoc('Invalid `path`.'),
+    '403': errorResponseDoc(ROOT_ENDPOINT_FORBIDDEN),
+    '500': errorResponseDoc('The page metadata could not be built.'),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/atlas/wix/route?path=/ca/ontario&lang=en
@@ -58,6 +86,7 @@ import {
 export const atlasWixRoute: Endpoint = {
   path: '/atlas/wix/route',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireClientAccess(req)
     if (denied) return denied

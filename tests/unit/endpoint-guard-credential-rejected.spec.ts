@@ -91,7 +91,7 @@ describe('a denial whose credential was rejected', () => {
       key_fingerprint: expect.stringMatching(/^[0-9a-f]{12}$/),
     })
     expect(captured().extra).toMatchObject({ userAgent: USER_AGENT, url: URL, status: 403 })
-    // The IP goes on Sentry's own user field, where `sendDefaultPii: false` and
+    // The IP goes on Sentry's own user field, where `dataCollection.userInfo: false` and
     // the project's "Prevent Storing of IP Addresses" setting both reach it.
     expect(captured().user).toEqual({ ip_address: IP })
     expect(captured().extra).not.toHaveProperty('ip')
