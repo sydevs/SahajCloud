@@ -9,54 +9,27 @@
  */
 import type { Payload } from 'payload'
 
-import { handleEndpoints } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
-import {
-  collectTranslationLeaves,
-  type CatalogSchema,
-  type TranslationLeaf,
-} from '@/lib/translations/catalog'
+import { type CatalogSchema, type Doc, type TranslationLeaf } from '@/lib/translations/catalog'
 import { machineFileFor } from '@/lib/translations/machineText'
 import { reviewMark } from '@/lib/translations/review'
 
-import { createRestClientAs, type RestClient } from '../utils/restRequest'
+import { createRestClientAs, createRestClientWithAuth, type RestClient } from '../utils/restRequest'
 import { testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
+import { dataFor, siblingStringKeys, valueIn } from '../utils/translationLeaves'
 
 const SLUG = 'sy-atlas-translations'
 const LOCALE = 'de'
 const API_KEY = 'translations-resolve-spec-key'
 const OVERRIDE = 'Override from an editor'
 
-type Doc = Record<string, unknown>
-
-/** Two plain string keys of one JSON field with English and a German machine text, no limits. */
-function pickKeys(): [
-  TranslationLeaf & { english: string },
-  TranslationLeaf & { english: string },
-] {
-  const machine = machineFileFor(SLUG, LOCALE)
-  const usable = collectTranslationLeaves(widgetSchema as CatalogSchema).filter(
-    (l): l is TranslationLeaf & { english: string } =>
-      l.innerKey !== null &&
-      !l.plural &&
-      typeof l.english === 'string' &&
-      l.maxLength === undefined &&
-      typeof machine?.strings[l.path] === 'string' &&
-      machine.strings[l.path] !== l.english,
-  )
-  for (const first of usable) {
-    const second = usable.find(
-      (l) => l !== first && l.groupField === first.groupField && l.fieldName === first.fieldName,
-    )
-    if (second) return [first, second]
-  }
-  throw new Error('no two sibling keys with machine text in the atlas schema')
-}
-
-const [A, B] = pickKeys()
+const [A, B] = siblingStringKeys(widgetSchema as CatalogSchema, (l) => {
+  const machine = machineFileFor(SLUG, LOCALE)?.strings[l.path]
+  return typeof machine === 'string' && machine !== l.english
+})
 const machineText = (l: TranslationLeaf) => machineFileFor(SLUG, LOCALE)!.strings[l.path] as string
 
 /** `select[group][field]=true`, the shape a client declares the field it reads. */
@@ -64,34 +37,17 @@ const SELECT = A.groupField
   ? `select[${A.groupField}][${A.fieldName}]=true`
   : `select[${A.fieldName}]=true`
 
-function valueIn(doc: Doc, l: TranslationLeaf): unknown {
-  const parent = (l.groupField ? doc[l.groupField] : doc) as Doc | undefined
-  return (parent?.[l.fieldName] as Doc | undefined)?.[l.innerKey as string]
-}
-
-function dataFor(l: TranslationLeaf, value: string): Doc {
-  const blob = { [l.fieldName]: { [l.innerKey as string]: value } }
-  return l.groupField ? { [l.groupField]: blob } : blob
-}
-
 describe('a translations global as its readers see it', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
-  let config: Awaited<ReturnType<typeof createTestEnvironment>>['config']
   let managerRest: RestClient
+  let clientRest: RestClient
 
   /** A real REST read, authenticated by the test client's API key. */
   async function clientRead(query: string): Promise<Doc> {
-    const response = await handleEndpoints({
-      config,
-      request: new Request(`http://localhost:3000/api/globals/${SLUG}?depth=0&${query}`, {
-        // Autologin would read the request as a manager, whatever key it carries.
-        headers: { Authorization: `clients API-Key ${API_KEY}`, DisableAutologin: 'true' },
-      }),
-    })
-    const text = await response.text()
-    expect(response.status, text).toBe(200)
-    return JSON.parse(text) as Doc
+    const { status, body, raw } = await clientRest(`/api/globals/${SLUG}?depth=0&${query}`)
+    expect(status, raw).toBe(200)
+    return body
   }
 
   const stored = (locale = LOCALE) =>
@@ -107,13 +63,17 @@ describe('a translations global as its readers see it', () => {
     const env = await createTestEnvironment()
     payload = env.payload
     cleanup = env.cleanup
-    config = env.config
     await testData.createClient(payload, env.adminUser.id, {
       label: 'Translations Resolve Client',
       roles: ['sahaj-atlas-client'],
       apiKey: API_KEY,
     })
     managerRest = await createRestClientAs(env, env.adminUser)
+    // Autologin would read the request as a manager, whatever key it carries.
+    clientRest = createRestClientWithAuth(env, {
+      Authorization: `clients API-Key ${API_KEY}`,
+      DisableAutologin: 'true',
+    })
   })
 
   afterAll(async () => {
@@ -177,6 +137,11 @@ describe('a translations global as its readers see it', () => {
       for (const query of [`draft=true&${SELECT}`, `draft=true&merge=false&${SELECT}`]) {
         const doc = await clientRead(`locale=${LOCALE}&${query}`)
         expect(valueIn(doc, B), query).not.toBe('Unpublished draft')
+      }
+      // A read naming no single locale has no reader's layers to resolve, so it gets no copy.
+      for (const locale of ['all', '*']) {
+        const doc = await clientRead(`locale=${locale}&draft=true&${SELECT}`)
+        expect(doc[A.groupField ?? A.fieldName], locale).toBeUndefined()
       }
       await payload.updateGlobal({
         slug: SLUG,

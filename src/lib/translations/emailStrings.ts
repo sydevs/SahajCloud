@@ -16,10 +16,12 @@ import { markText } from '@/lib/livePreview/translationPreview'
 import { DEFAULT_LOCALE, type LocaleCode } from '@/lib/locales'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
+import { isFilled, isRecord, type Doc } from './catalog'
+import { machineFileFor } from './machineText'
 import {
   codeTranslations,
+  englishOverrides,
   readTranslations,
-  translationLayers,
   translationLeavesOf,
   type ReadContext,
 } from './read'
@@ -90,13 +92,7 @@ export type EmailStrings = Record<EmailStringKey, string>
 const RECURRENCE_PREFIX = 'recurrence_'
 const PLURAL_FORM = /_(zero|one|two|few|many|other)$/
 
-function asRecord(value: unknown): Record<string, unknown> {
-  return (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
-}
-
-function filled(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
-}
+const asRecord = (value: unknown): Doc => (isRecord(value) ? value : {})
 
 /**
  * Merge a document's `emails` and `event.recurrence` blobs over `base`, key by
@@ -111,7 +107,7 @@ export function mergeEmailStrings(base: EmailStrings, translations: unknown): Em
     const value = key.startsWith(RECURRENCE_PREFIX)
       ? recurrence[key.slice(RECURRENCE_PREFIX.length)]
       : emails[key]
-    if (filled(value)) resolved[key] = value
+    if (isFilled(value)) resolved[key] = value
   }
   return resolved
 }
@@ -173,11 +169,12 @@ export async function emailStringsBeneath(
   context: ReadContext,
   locale: LocaleCode,
 ): Promise<EmailStrings> {
-  const layers = await translationLayers(context, SLUG, locale)
+  if (locale === DEFAULT_LOCALE) return codeEmailStrings(context.payload)
   const beneath = {
-    ...layers,
     override: null,
-    englishOverride: locale === DEFAULT_LOCALE ? null : layers.englishOverride,
+    machine: machineFileFor(SLUG, locale),
+    englishOverride: await englishOverrides(context, SLUG),
+    english: true,
   }
   return emailStringsFrom(resolveDocument(translationLeavesOf(context.payload, SLUG), beneath))
 }

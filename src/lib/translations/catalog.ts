@@ -7,7 +7,9 @@
  * family of CLDR forms, stored as `<key>_<category>`.
  */
 
-import { PLURAL_CATEGORIES, type PluralCategory } from './pluralCategories'
+import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
+
+import { PLURAL_CATEGORIES, pluralStorageKeys, type PluralCategory } from './pluralCategories'
 import { lexicalToMarkdown } from './richText'
 
 /**
@@ -38,20 +40,6 @@ export type CatalogSchema = { properties?: Record<string, SchemaNode> }
 
 export function isObjectNode(node: LeafProp | SchemaNode): node is SchemaNode {
   return node.type === 'object'
-}
-
-/** Flatten a Lexical richText value (or a plain string) to its text content. */
-export function extractPlainText(node: unknown): string {
-  if (!node) return ''
-  if (typeof node === 'string') return node
-  if (Array.isArray(node)) return node.map(extractPlainText).join('')
-  if (typeof node === 'object') {
-    const obj = node as Record<string, unknown>
-    if (typeof obj.text === 'string') return obj.text
-    if (Array.isArray(obj.children)) return extractPlainText(obj.children)
-    if (obj.root) return extractPlainText(obj.root)
-  }
-  return ''
 }
 
 export interface TranslationLeaf {
@@ -132,11 +120,17 @@ export function translationFieldNames(leaves: TranslationLeaf[]): string[] {
   return [...new Set(leaves.map((l) => l.groupField ?? l.fieldName))]
 }
 
-type Doc = Record<string, unknown>
+export type Doc = Record<string, unknown>
 
-function isRecord(value: unknown): value is Doc {
+/**
+ * A stored group or JSON blob. Unlike `@/lib/utilities/isRecord`, an array is
+ * not one: a group holding an array is malformed and reads as empty.
+ */
+export function isRecord(value: unknown): value is Doc {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
+
+type Forms = Partial<Record<PluralCategory, string>>
 
 /** The object a leaf's field sits in, or `null` when the document has none. */
 function container(doc: Doc, l: TranslationLeaf): Doc | null {
@@ -154,14 +148,13 @@ export function holdsField(doc: Doc | null | undefined, l: TranslationLeaf): boo
   return parent !== null && Object.hasOwn(parent, l.fieldName)
 }
 
-/** The raw stored value of one storage key (`innerKey` or `<innerKey>_<category>`). */
-export function storedAt(doc: Doc | null | undefined, l: TranslationLeaf, key?: string): unknown {
-  if (!doc) return undefined
-  const parent = container(doc, l)
+/** The raw stored value of a string or richText leaf. */
+function storedAt(doc: Doc | null | undefined, l: TranslationLeaf): unknown {
+  const parent = doc ? container(doc, l) : null
   if (!parent) return undefined
   if (l.innerKey === null) return parent[l.fieldName]
   const blob = parent[l.fieldName]
-  return isRecord(blob) ? blob[key ?? l.innerKey] : undefined
+  return isRecord(blob) ? blob[l.innerKey] : undefined
 }
 
 /** A string with visible text, the only value a reader is ever handed. */
@@ -172,18 +165,38 @@ export function isFilled(value: unknown): value is string {
 /** The storage keys of a leaf: one, or a plural family. */
 export function storageKeys(l: TranslationLeaf): string[] {
   if (l.innerKey === null) return []
-  if (!l.plural) return [l.innerKey]
-  return PLURAL_CATEGORIES.map((category) => `${l.innerKey}_${category}`)
-}
-
-/** The category a plural storage key names. */
-export function categoryOf(l: TranslationLeaf, key: string): PluralCategory {
-  return key.slice((l.innerKey ?? '').length + 1) as PluralCategory
+  return l.plural ? pluralStorageKeys(l.innerKey) : [l.innerKey]
 }
 
 /** A stored richText value that renders some text. */
 export function hasRichText(value: unknown): boolean {
-  return typeof value === 'object' && value !== null && extractPlainText(value).trim().length > 0
+  return lexicalToPlainText(value).length > 0
+}
+
+/** A plural key's filled forms out of the blob holding its `<key>_<category>` pairs. */
+export function formsIn(blob: unknown, innerKey: string): Forms {
+  const forms: Forms = {}
+  if (!isRecord(blob)) return forms
+  for (const category of PLURAL_CATEGORIES) {
+    const form = blob[`${innerKey}_${category}`]
+    if (isFilled(form)) forms[category] = form
+  }
+  return forms
+}
+
+/**
+ * Each plural form from the first layer holding it, so an editor who wrote
+ * `one` alone keeps the machine's `few` and `many`.
+ */
+export function firstForms(layers: readonly unknown[]): Forms {
+  const forms: Forms = {}
+  for (const category of PLURAL_CATEGORIES) {
+    const form = layers
+      .map((layer) => (isRecord(layer) ? layer[category] : undefined))
+      .find(isFilled)
+    if (form !== undefined) forms[category] = form
+  }
+  return forms
 }
 
 /**
@@ -200,11 +213,8 @@ export function storedValue(doc: Doc | null | undefined, l: TranslationLeaf): un
     const value = storedAt(doc, l)
     return isFilled(value) ? value : undefined
   }
-  const forms: Partial<Record<PluralCategory, string>> = {}
-  for (const category of PLURAL_CATEGORIES) {
-    const value = storedAt(doc, l, `${l.innerKey}_${category}`)
-    if (isFilled(value)) forms[category] = value
-  }
+  const parent = doc ? container(doc, l) : null
+  const forms = formsIn(parent?.[l.fieldName], l.innerKey)
   return Object.keys(forms).length > 0 ? forms : undefined
 }
 
@@ -213,7 +223,10 @@ export function storedValue(doc: Doc | null | undefined, l: TranslationLeaf): un
  * plural family as `category=text` lines, richText as its Markdown subset — so
  * a stored Lexical tree and the Markdown it came from compare equal.
  */
-export function canonicalText(l: TranslationLeaf, value: unknown): string | undefined {
+export function canonicalText(
+  l: Pick<TranslationLeaf, 'innerKey'>,
+  value: unknown,
+): string | undefined {
   if (value === undefined || value === null) return undefined
   if (l.innerKey === null) {
     const markdown = typeof value === 'string' ? value : lexicalToMarkdown(value)

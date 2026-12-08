@@ -3,20 +3,10 @@
  *
  * A `plural: true` key is stored as its CLDR family (`<key>_one`/`_few`/…). When
  * editing a locale, the row only needs the categories *that locale* actually
- * uses — English has one/other; Russian/Ukrainian/Czech add few/many — so we ask
- * `Intl.PluralRules` (the platform's CLDR data) rather than hardcoding per-
- * language rules. Mirrors the selection `createTranslator` makes at read time
- * (`src/lib/translations/translator.ts`).
+ * uses — English has one/other; Russian/Ukrainian/Czech add few/many. That set
+ * comes from `Intl.PluralRules` through `pluralCategoriesFor`
+ * (`@/lib/translations/pluralCategories`), which the machine check reads too.
  */
-
-/** Canonical display order (a superset; `Intl` returns them unordered). */
-const CATEGORY_ORDER = ['zero', 'one', 'two', 'few', 'many', 'other'] as const
-
-/** The plural categories the given locale uses, in a stable display order. */
-export function pluralCategoriesForLocale(localeCode: string): string[] {
-  const used = new Intl.PluralRules(localeCode).resolvedOptions().pluralCategories
-  return CATEGORY_ORDER.filter((category) => used.includes(category))
-}
 
 /**
  * A representative count for a category in a locale (e.g. Russian `few` → 2),

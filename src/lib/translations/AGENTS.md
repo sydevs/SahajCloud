@@ -18,15 +18,16 @@ plural form. Every reader goes through them: an API client's REST read (the `aft
 registrant emails, event auto-titles and the atlas `<head>`. So a page and an email never
 disagree.
 
-- **A manager reads storage as it is.** The admin must show what an editor typed. A client asking
-  with `?merge=false` gets the locale's published overrides alone, which is what the weekly
-  English sync wants.
+- **A manager reads storage as it is**, and so does this server's own read (`overrideAccess`).
+  The admin must show what an editor typed. A client asking with `?merge=false` gets the
+  locale's published overrides alone, which is what the weekly English sync wants.
 - ⚠ **The read hook is a client's publish gate, not the access layer.** A translations global
   declares `custom.resolvesPublishState`, which takes it out of the published-only clause in
   `src/plugins/access/accessConfigs.ts`: that clause answers `{}` before any hook runs for a
-  locale nobody published, which would hide its machine text. So every client answer is rebuilt
+  locale nobody published, which would hide its machine text. So every other answer is rebuilt
   from the schema and published layers, never passed through from `doc` — which can hold an
-  unpublished locale's values or a `?draft=true` version.
+  unpublished locale's values or a `?draft=true` version. A read naming no single locale
+  (`?locale=all`) has no reader's layers to rebuild, and gets the document's id and dates alone.
 - ⚠ **`GET /api/atlas/seo` reads with `english: false`.** An untranslated English sentence in a
   `<head>` is worse than none (`src/endpoints/atlas/seo/rootStrings.ts`).
 - **A fresh database, a preview and a new locale serve every key with nothing stored.** That is
@@ -57,12 +58,12 @@ them (`review.ts`). The state is derived and never stored:
 | both hashes match today's text         | Reviewed        |
 | the English or the reader's text moved | Needs re-review |
 
-- **Typing is reviewing.** A save that changes a key's stored text marks it against the English
-  it was written beside. "Mark reviewed" (per row, or per tab from the review bar) marks a
+- **Typing is reviewing.** A save that changes the text a reader sees marks the key against the
+  English it was written beside. "Mark reviewed" (per row, or per tab from the review bar) marks a
   machine text a manager accepts as it is.
 - **Clearing an override drops its mark**, unless the reader still sees the same text. That is
   the prune case: an override equal to the machine text was reviewed text either way.
-- **English carries no marks.** It is the source.
+- **English carries no marks**, regional English included. It is the source.
 - ⚠ **A stale override still wins.** The mark flags it for a look; it never hides it.
 
 The admin rows read their English and code text from

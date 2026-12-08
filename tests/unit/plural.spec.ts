@@ -4,18 +4,16 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import {
-  pluralCategoriesForLocale,
-  pluralExampleForCategory,
-} from '@/components/admin/TranslationsRow/plural'
+import { pluralExampleForCategory } from '@/components/admin/TranslationsRow/plural'
+import { pluralCategoriesFor } from '@/lib/translations/pluralCategories'
 
-describe('pluralCategoriesForLocale', () => {
+describe('pluralCategoriesFor', () => {
   it('returns only the categories a locale uses, in display order', () => {
-    expect(pluralCategoriesForLocale('en')).toEqual(['one', 'other'])
-    expect(pluralCategoriesForLocale('ru')).toEqual(['one', 'few', 'many', 'other'])
-    expect(pluralCategoriesForLocale('uk')).toEqual(['one', 'few', 'many', 'other'])
-    expect(pluralCategoriesForLocale('cs')).toEqual(['one', 'few', 'many', 'other'])
-    expect(pluralCategoriesForLocale('fr')).toEqual(['one', 'many', 'other'])
+    expect(pluralCategoriesFor('en')).toEqual(['one', 'other'])
+    expect(pluralCategoriesFor('ru')).toEqual(['one', 'few', 'many', 'other'])
+    expect(pluralCategoriesFor('uk')).toEqual(['one', 'few', 'many', 'other'])
+    expect(pluralCategoriesFor('cs')).toEqual(['one', 'few', 'many', 'other'])
+    expect(pluralCategoriesFor('fr')).toEqual(['one', 'many', 'other'])
   })
 })
 

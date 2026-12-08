@@ -3,6 +3,7 @@
 import { useField } from '@payloadcms/ui'
 import { useCallback, useMemo } from 'react'
 
+import { isEnglish } from '@/lib/translations/machineFiles'
 import {
   isReviewMarks,
   readerText,
@@ -23,10 +24,13 @@ export interface ReviewedKey {
 
 /**
  * The review marks in the form, and how to read and write one. A mark set here
- * saves with the form; the save hook keeps it while the stored text is
- * unchanged, and replaces it when the same save types new text.
+ * saves with the form; the save hook keeps it while the text a reader sees is
+ * unchanged, and replaces it when the same save changes that text. Every
+ * English locale is a source, reviewed by nobody: `stateOf` answers `null`
+ * there, as the save hook writes no marks for one.
  */
-export function useReview(reference: TranslationReference | null) {
+export function useReview(reference: TranslationReference | null, locale: string) {
+  const reviewable = !isEnglish(locale)
   const { value, setValue } = useField<ReviewMarks>({ path: REVIEW_FIELD })
   const marks = useMemo<ReviewMarks>(() => (isReviewMarks(value) ? value : {}), [value])
 
@@ -37,15 +41,15 @@ export function useReview(reference: TranslationReference | null) {
 
   const stateOf = useCallback(
     (key: ReviewedKey, own: unknown): ReviewState | null =>
-      reference
+      reviewable && reference
         ? reviewState(marks[key.path], reference.english[key.path], textOf(key, own))
         : null,
-    [marks, reference, textOf],
+    [marks, reference, reviewable, textOf],
   )
 
   const markReviewed = useCallback(
     (entries: { key: ReviewedKey; own: unknown }[]) => {
-      if (!reference) return
+      if (!reviewable || !reference) return
       const next = { ...marks }
       for (const { key, own } of entries) {
         const english = reference.english[key.path]
@@ -54,8 +58,8 @@ export function useReview(reference: TranslationReference | null) {
       }
       setValue(next)
     },
-    [marks, reference, setValue, textOf],
+    [marks, reference, reviewable, setValue, textOf],
   )
 
-  return { stateOf, markReviewed }
+  return { reviewable, stateOf, markReviewed }
 }

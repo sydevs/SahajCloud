@@ -10,11 +10,10 @@
 
 import type { MachineFile } from './machineFiles'
 
-import { canonicalText, storedValue, type TranslationLeaf } from './catalog'
-import { PLURAL_CATEGORIES, type PluralCategory } from './pluralCategories'
+import { canonicalText, firstForms, storedValue, type Doc, type TranslationLeaf } from './catalog'
+import { type PluralCategory } from './pluralCategories'
 import { markdownToLexical } from './richText'
 
-type Doc = Record<string, unknown>
 type Forms = Partial<Record<PluralCategory, string>>
 
 export interface TranslationLayers {
@@ -47,19 +46,8 @@ export function resolveLeaf(l: TranslationLeaf, layers: TranslationLayers): unkn
     return l.innerKey === null && typeof value === 'string' ? markdownToLexical(value) : value
   }
 
-  // Form by form, so an editor who wrote `one` alone keeps the machine's
-  // `few` and `many`, and a locale missing a form still reads one.
-  const layered = [override, machine, ...english] as (Forms | string | undefined)[]
-  const forms: Forms = {}
-  for (const category of PLURAL_CATEGORIES) {
-    for (const layer of layered) {
-      const form = typeof layer === 'object' ? layer?.[category] : undefined
-      if (form !== undefined) {
-        forms[category] = form
-        break
-      }
-    }
-  }
+  // A locale missing a form still reads one, from the layers beneath.
+  const forms = firstForms([override, machine, ...english])
   return Object.keys(forms).length > 0 ? forms : undefined
 }
 
@@ -115,7 +103,12 @@ export function selectIncludes(select: unknown, path: string[]): boolean {
   return selectIncludes(entry, rest)
 }
 
-/** One leaf's English as a reader sees it: the stored override, else the schema's. */
+/** One leaf's English as stored: the English override, else the schema's `default`. */
+export function englishValue(l: TranslationLeaf, englishOverride: Doc | null): unknown {
+  return storedValue(englishOverride, l) ?? l.english
+}
+
+/** One leaf's English as a reader sees it, canonical (`canonicalText`). */
 export function englishText(l: TranslationLeaf, englishOverride: Doc | null): string | undefined {
-  return canonicalText(l, storedValue(englishOverride, l) ?? l.english)
+  return canonicalText(l, englishValue(l, englishOverride))
 }

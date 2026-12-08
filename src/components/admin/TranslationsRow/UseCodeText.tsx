@@ -3,12 +3,7 @@
 import { Button, CopyIcon } from '@payloadcms/ui'
 import React from 'react'
 
-/**
- * The copy a reader sees while the field is empty — the machine translation,
- * or in English the schema's — and a button that puts it in the field to edit.
- * An input shows the same copy as its placeholder; this one covers a field
- * that has text, where a placeholder is hidden.
- */
+/** A button that copies the code text — machine, or in English the default — into an empty field to edit. */
 export const UseCodeText: React.FC<{
   text: string | undefined
   onUse: () => void

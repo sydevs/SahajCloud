@@ -12,7 +12,7 @@
 
 import { baseLanguage, LOCALES, type LocaleCode } from '@/lib/locales'
 
-import { PLURAL_CATEGORIES, type PluralCategory } from './pluralCategories'
+import { type PluralCategory } from './pluralCategories'
 
 export type MachineValue = string | Partial<Record<PluralCategory, string>>
 
@@ -36,15 +36,6 @@ export function isEnglish(locale: string): boolean {
 /** Every locale a machine file is written for: each one that is not English. */
 export function machineLocales(): LocaleCode[] {
   return LOCALES.map(({ code }) => code).filter((code) => baseLanguage(code) !== 'en')
-}
-
-/**
- * The plural forms a locale's grammar uses, among those a global can store.
- * None of our languages needs `zero` or `two`, which storage does not hold.
- */
-export function pluralCategoriesFor(locale: string): PluralCategory[] {
-  const used = new Set(new Intl.PluralRules(locale).resolvedOptions().pluralCategories)
-  return PLURAL_CATEGORIES.filter((category) => used.has(category))
 }
 
 /**

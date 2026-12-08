@@ -7,9 +7,9 @@ import { toWords } from 'payload/shared'
 import React, { useCallback } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
+import { hasRichText } from '@/lib/translations/catalog'
 import { markdownToLexical } from '@/lib/translations/richText'
 
-import { EnglishReference } from './EnglishReference'
 import { useReviewFilter } from './reviewFilter'
 import { ReviewStatus } from './ReviewStatus'
 import { TranslationLexicalEditor, type TranslationLexicalValue } from './TranslationLexicalEditor'
@@ -19,15 +19,6 @@ import { useReview, type ReviewedKey } from './useReview'
 import { useTranslationReference } from './useTranslationReference'
 
 import './styles.css'
-
-/** Whether an editor state holds any text. */
-function hasText(node: unknown): boolean {
-  if (!node || typeof node !== 'object') return false
-  const obj = node as Record<string, unknown>
-  if (typeof obj.text === 'string' && obj.text.trim()) return true
-  const children = Array.isArray(obj.children) ? obj.children : obj.root ? [obj.root] : []
-  return children.some(hasText)
-}
 
 /**
  * Field replacement for richText translation keys. Renders the same
@@ -48,14 +39,14 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
   const isEnglish = localeCode === 'en'
 
   const { data: reference, isLoading, isError } = useTranslationReference(globalSlug, localeCode)
-  const { stateOf, markReviewed } = useReview(reference)
+  const { stateOf, markReviewed } = useReview(reference, localeCode)
   const filter = useReviewFilter(globalSlug)
   const reviewed: ReviewedKey = { path: dotted, innerKey: null, plural: false }
   const code = reference?.code[dotted]
   const codeText = typeof code === 'string' ? code : undefined
   const english = reference?.englishValue[dotted]
-  const state = isEnglish ? null : stateOf(reviewed, value)
-  const empty = !hasText(value)
+  const state = stateOf(reviewed, value)
+  const empty = !hasRichText(value)
 
   const handleChange = useCallback(
     (next: NonNullable<TranslationLexicalValue>) => {
@@ -91,11 +82,9 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
         actions={
           empty && codeText ? (
             <>
-              <EnglishReference
-                value={codeText}
-                isEnglish={false}
-                label={isEnglish ? 'Default' : 'Machine'}
-              />
+              <div className="translations-row__english">
+                {`${isEnglish ? 'Default' : 'Machine'}: "${codeText}"`}
+              </div>
               <UseCodeText
                 text={codeText}
                 readOnly={readOnly}

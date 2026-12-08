@@ -5,7 +5,7 @@ import type { UIFieldClientComponent } from 'payload'
 import { Button, useFormFields, useLocale } from '@payloadcms/ui'
 import React, { useMemo } from 'react'
 
-import { PLURAL_CATEGORIES } from '@/lib/translations/pluralCategories'
+import { formsIn, isRecord } from '@/lib/translations/catalog'
 import type { ReviewState } from '@/lib/translations/review'
 
 import { setReviewFilter, useReviewFilter } from './reviewFilter'
@@ -19,16 +19,8 @@ export interface ReviewBarKey extends ReviewedKey {
 
 function ownValue(key: ReviewBarKey, fieldValue: unknown): unknown {
   if (key.innerKey === null) return fieldValue
-  const blob = (fieldValue && typeof fieldValue === 'object' ? fieldValue : {}) as Record<
-    string,
-    unknown
-  >
-  if (!key.plural) return blob[key.innerKey]
-  return Object.fromEntries(
-    PLURAL_CATEGORIES.map((c) => [c, blob[`${key.innerKey}_${c}`]]).filter(
-      ([, form]) => typeof form === 'string',
-    ),
-  )
+  if (key.plural) return formsIn(fieldValue, key.innerKey)
+  return isRecord(fieldValue) ? fieldValue[key.innerKey] : undefined
 }
 
 const COUNT_LABELS: [ReviewState, string][] = [
@@ -49,11 +41,11 @@ export const TranslationsReviewBar: UIFieldClientComponent = ({ field }) => {
   const keys = useMemo(() => custom?.keys ?? [], [custom?.keys])
   const localeCode = useLocale()?.code ?? 'en'
   const { data: reference } = useTranslationReference(globalSlug, localeCode)
-  const { stateOf, markReviewed } = useReview(reference)
+  const { reviewable, stateOf, markReviewed } = useReview(reference, localeCode)
   const filter = useReviewFilter(globalSlug)
   const values = useFormFields(([fields]) => keys.map((key) => fields[key.field]?.value))
 
-  if (localeCode === 'en' || !globalSlug || !reference) return null
+  if (!reviewable || !globalSlug || !reference) return null
 
   const entries = keys.map((key, index) => ({ key, own: ownValue(key, values[index]) }))
   const states = entries.map(({ key, own }) => stateOf(key, own))

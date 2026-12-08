@@ -3,18 +3,22 @@ import type { Payload, PayloadRequest, TaskConfig } from 'payload'
 import { isDeepStrictEqual } from 'node:util'
 
 import { DEFAULT_LOCALE } from '@/lib/locales'
-import { canonicalText, storedValue, translationFieldNames } from '@/lib/translations/catalog'
+import {
+  canonicalText,
+  storedValue,
+  translationFieldNames,
+  type Doc,
+} from '@/lib/translations/catalog'
 import {
   machineLocales,
   TRANSLATIONS_SLUGS,
   type TranslationsSlug,
 } from '@/lib/translations/machineFiles'
 import { machineFileFor } from '@/lib/translations/machineText'
-import { rawTranslationsReq, translationLeavesOf } from '@/lib/translations/read'
+import { translationLeavesOf } from '@/lib/translations/read'
 import { REVIEW_FIELD } from '@/lib/translations/review'
 import { codeValueFor, onlyDeltas } from '@/lib/translations/save'
-
-type Doc = Record<string, unknown>
+import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 
 async function readRaw(
   req: PayloadRequest,
@@ -29,7 +33,7 @@ async function readRaw(
     depth: 0,
     draft,
     overrideAccess: true,
-    req: rawTranslationsReq(req),
+    req: localeIsolatedReq(req),
   })) as unknown as Doc
 }
 
@@ -97,7 +101,7 @@ export async function pruneGlobal(
   for (const locale of [DEFAULT_LOCALE, ...machineLocales()]) {
     const doc = await readRaw(req, slug, locale, false)
     if (doc._status !== 'published') continue
-    const machine = locale === DEFAULT_LOCALE ? undefined : machineFileFor(slug, locale)
+    const machine = machineFileFor(slug, locale)
     const lean = onlyDeltas(leaves, doc, (l) => codeValueFor(l, locale, machine))
     const redundant = leaves.some(
       (l) => canonicalText(l, storedValue(doc, l)) !== canonicalText(l, storedValue(lean, l)),
@@ -110,7 +114,7 @@ export async function pruneGlobal(
       data: { ...pick(doc, fields), _status: 'published' } as never,
       depth: 0,
       overrideAccess: true,
-      req: rawTranslationsReq(req),
+      req: localeIsolatedReq(req),
     })
     pruned += 1
   }

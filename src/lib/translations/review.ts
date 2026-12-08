@@ -12,8 +12,15 @@
  * same text the same way.
  */
 
-import { canonicalText, isFilled, textHash, type TranslationLeaf } from './catalog'
-import { PLURAL_CATEGORIES, type PluralCategory } from './pluralCategories'
+import {
+  canonicalText,
+  firstForms,
+  isFilled,
+  isRecord,
+  textHash,
+  type TranslationLeaf,
+} from './catalog'
+import { type PluralCategory } from './pluralCategories'
 import { lexicalToMarkdown } from './richText'
 
 export interface ReviewMark {
@@ -53,10 +60,14 @@ export function reviewState(
 }
 
 export function isReviewMarks(value: unknown): value is ReviewMarks {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return isRecord(value)
 }
 
-type Forms = Partial<Record<PluralCategory, string>>
+/** The marks a document carries, or none. */
+export function marksOf(doc: unknown): ReviewMarks {
+  const marks = isRecord(doc) ? doc[REVIEW_FIELD] : undefined
+  return isReviewMarks(marks) ? marks : {}
+}
 
 /**
  * The canonical text a reader of a locale sees for a key: the locale's own
@@ -68,20 +79,12 @@ export function readerText(
   own: unknown,
   code: unknown,
 ): string | undefined {
-  const leaf = l as TranslationLeaf
   if (l.innerKey === null) {
     const markdown = typeof own === 'object' && own !== null ? lexicalToMarkdown(own) : ''
-    return markdown.trim().length > 0 ? markdown : canonicalText(leaf, code)
+    return markdown.trim().length > 0 ? markdown : canonicalText(l, code)
   }
-  if (!l.plural) return isFilled(own) ? own : canonicalText(leaf, code)
-  const mine = (typeof own === 'object' && own !== null ? own : {}) as Forms
-  const theirs = (typeof code === 'object' && code !== null ? code : {}) as Forms
-  const forms: Forms = {}
-  for (const category of PLURAL_CATEGORIES) {
-    const form = isFilled(mine[category]) ? mine[category] : theirs[category]
-    if (form !== undefined) forms[category] = form
-  }
-  return canonicalText(leaf, forms)
+  if (!l.plural) return isFilled(own) ? own : canonicalText(l, code)
+  return canonicalText(l, firstForms([own, code]))
 }
 
 /** `GET /api/globals/<slug>/translation-reference?locale=…`, what the admin rows show beside each key. */

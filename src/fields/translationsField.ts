@@ -367,16 +367,6 @@ function createLeafFields(
 // --- Main: buildTranslationTabs ---
 
 /**
- * One tab per top-level group.
- *
- * A group holding sub-groups wraps them in a Payload group named after the tab
- * slug, so the API response is namespaced (`{ onboarding: { welcome: {…} } }`)
- * rather than flat. The column name is `<tab>_<sub>` either way.
- *
- * One JSON field per leaf group rather than a column per key: that keeps the
- * per-row UX while staying under SQLite's `json_array()` argument limit.
- */
-/**
  * The tab's review bar (`TranslationsReviewBar`): every key it holds, with the
  * form path of the field its value is in.
  */
@@ -399,6 +389,16 @@ function reviewBarField(groupSlug: string, groupSchema: GroupSchema, globalSlug:
   }
 }
 
+/**
+ * One tab per top-level group.
+ *
+ * A group holding sub-groups wraps them in a Payload group named after the tab
+ * slug, so the API response is namespaced (`{ onboarding: { welcome: {…} } }`)
+ * rather than flat. The column name is `<tab>_<sub>` either way.
+ *
+ * One JSON field per leaf group rather than a column per key: that keeps the
+ * per-row UX while staying under SQLite's `json_array()` argument limit.
+ */
 export function buildTranslationTabs(
   schema: TranslationsSchema,
   globalSlug: string,

@@ -5,17 +5,12 @@ import {
   collectTranslationLeaves,
   storedValue,
   type CatalogSchema,
+  type Doc,
 } from '@/lib/translations/catalog'
 import { isEnglish } from '@/lib/translations/machineFiles'
 import { machineFileFor } from '@/lib/translations/machineText'
 import { englishText } from '@/lib/translations/resolve'
-import {
-  isReviewMarks,
-  readerText,
-  REVIEW_FIELD,
-  reviewState,
-  type ReviewMarks,
-} from '@/lib/translations/review'
+import { marksOf, readerText, reviewState } from '@/lib/translations/review'
 import { codeValueFor } from '@/lib/translations/save'
 
 import { isolatedReq, type WeMeditateAppStatusConfig } from './shared'
@@ -23,8 +18,6 @@ import { isolatedReq, type WeMeditateAppStatusConfig } from './shared'
 const SLUG = 'wm-app-translations'
 const leaves = collectTranslationLeaves(translationsSchema as CatalogSchema)
 const tabs = Object.keys((translationsSchema as CatalogSchema).properties ?? {})
-
-type Doc = Record<string, unknown>
 
 interface Ctx {
   translations: Doc
@@ -49,10 +42,8 @@ const tabAggregateGroups: GroupSpec<Ctx, WeMeditateAppStatusConfig>[] = tabs.map
     threshold: tabLeaves.length,
     rowDisplay: 'collapse-passing',
     evaluate: async ({ translations, english }, { locale }) => {
-      const machine = isEnglish(locale) ? undefined : machineFileFor(SLUG, locale)
-      const marks: ReviewMarks = isReviewMarks(translations[REVIEW_FIELD])
-        ? (translations[REVIEW_FIELD] as ReviewMarks)
-        : {}
+      const machine = machineFileFor(SLUG, locale)
+      const marks = marksOf(translations)
       const items = tabLeaves.map((l) => {
         const label = l.path.slice(tabSlug.length + 1)
         const passed =

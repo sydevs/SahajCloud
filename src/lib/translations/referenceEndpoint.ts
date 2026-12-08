@@ -10,13 +10,13 @@ import type { Endpoint } from 'payload'
 
 import { z } from 'zod'
 
-import { parseQuery, requireActiveManager } from '@/lib/endpoints'
+import { errorResponse, parseQuery, requireActiveManager } from '@/lib/endpoints'
 import { isValidLocale } from '@/lib/locales'
 
-import { canonicalText, storedValue } from './catalog'
-import { isEnglish } from './machineFiles'
+import { canonicalText } from './catalog'
 import { machineFileFor } from './machineText'
-import { translationLayers, translationLeavesOf } from './read'
+import { englishOverrides, translationLeavesOf } from './read'
+import { englishValue } from './resolve'
 import { codeValueFor } from './save'
 
 const querySchema = z.object({
@@ -33,15 +33,15 @@ export const translationReferenceEndpoint: Endpoint = {
     if (!parsed.ok) return parsed.response
 
     const slug = req.routeParams?.global as string | undefined
-    if (!slug) return Response.json({ errors: [{ message: 'No global.' }] }, { status: 400 })
+    if (!slug) return errorResponse('No global.', 400)
     const { locale } = parsed.data
     const leaves = translationLeavesOf(req.payload, slug)
-    const { englishOverride } = await translationLayers({ payload: req.payload, req }, slug, 'en')
-    const machine = isEnglish(locale) ? undefined : machineFileFor(slug, locale)
+    const englishOverride = await englishOverrides({ payload: req.payload, req }, slug)
+    const machine = machineFileFor(slug, locale)
 
     const body: TranslationReference = { english: {}, englishValue: {}, code: {} }
     for (const l of leaves) {
-      const stored = storedValue(englishOverride, l) ?? l.english
+      const stored = englishValue(l, englishOverride)
       const value = l.innerKey === null ? canonicalText(l, stored) : stored
       const english = canonicalText(l, stored)
       if (english !== undefined) body.english[l.path] = english

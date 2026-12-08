@@ -15,53 +15,17 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { pruneGlobal } from '@/jobs/PruneTranslations/PruneTranslations'
-import {
-  collectTranslationLeaves,
-  type CatalogSchema,
-  type TranslationLeaf,
-} from '@/lib/translations/catalog'
+import { type CatalogSchema, type Doc, type TranslationLeaf } from '@/lib/translations/catalog'
 import { machineFileFor } from '@/lib/translations/machineText'
 import { reviewMark } from '@/lib/translations/review'
 
 import { createTestEnvironment } from '../utils/testHelpers'
+import { dataFor, siblingStringKeys, valueIn } from '../utils/translationLeaves'
 
 const SLUG = 'sy-atlas-translations'
 const LOCALE = 'de'
 
-type Doc = Record<string, unknown>
-
-/** Two plain string keys of one JSON field, with English and no limits. */
-function pickKeys(): [
-  TranslationLeaf & { english: string },
-  TranslationLeaf & { english: string },
-] {
-  const usable = collectTranslationLeaves(widgetSchema as CatalogSchema).filter(
-    (l): l is TranslationLeaf & { english: string } =>
-      l.innerKey !== null &&
-      !l.plural &&
-      typeof l.english === 'string' &&
-      l.maxLength === undefined,
-  )
-  for (const first of usable) {
-    const second = usable.find(
-      (l) => l !== first && l.groupField === first.groupField && l.fieldName === first.fieldName,
-    )
-    if (second) return [first, second]
-  }
-  throw new Error('no two sibling keys in the atlas schema')
-}
-
-const [A, B] = pickKeys()
-
-function dataFor(l: TranslationLeaf, value: string): Doc {
-  const blob = { [l.fieldName]: { [l.innerKey as string]: value } }
-  return l.groupField ? { [l.groupField]: blob } : blob
-}
-
-function valueIn(doc: Doc, l: TranslationLeaf): unknown {
-  const parent = (l.groupField ? doc[l.groupField] : doc) as Doc | undefined
-  return (parent?.[l.fieldName] as Doc | undefined)?.[l.innerKey as string]
-}
+const [A, B] = siblingStringKeys(widgetSchema as CatalogSchema)
 
 describe('pruneGlobal', () => {
   let payload: Payload

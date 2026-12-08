@@ -18,28 +18,15 @@ import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { isLivePreviewRequest } from '@/lib/utilities/previewSecret'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
-import { collectTranslationLeaves, type CatalogSchema, type TranslationLeaf } from './catalog'
-import { isEnglish } from './machineFiles'
+import {
+  collectTranslationLeaves,
+  isRecord,
+  type CatalogSchema,
+  type Doc,
+  type TranslationLeaf,
+} from './catalog'
 import { machineFileFor } from './machineText'
 import { resolveDocument, selectIncludes, type TranslationLayers } from './resolve'
-
-type Doc = Record<string, unknown>
-
-function isRecord(value: unknown): value is Doc {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/** `req.context` key marking a read that wants storage as it is. */
-const RAW = 'translations:raw'
-
-/**
- * The same request, reading storage as it is. Built on `localeIsolatedReq`,
- * which owns why a nested read at another locale needs a copy of the request.
- */
-export function rawTranslationsReq(req: PayloadRequest): PayloadRequest {
-  const isolated = localeIsolatedReq(req)
-  return { ...isolated, context: { ...isolated.context, [RAW]: true } }
-}
 
 const LEAVES = new WeakMap<object, TranslationLeaf[]>()
 
@@ -99,8 +86,9 @@ async function storedValues(
       fallbackLocale: false,
       depth: 0,
       draft,
+      // What tells `resolveTranslationsHook` this read is ours and wants storage as it is.
       overrideAccess: true,
-      ...(req ? { req: rawTranslationsReq(req) } : { context: { [RAW]: true } }),
+      ...(req ? { req: localeIsolatedReq(req) } : {}),
     })
     if (!isRecord(doc)) return null
     return draft || doc._status === 'published' ? doc : null
@@ -115,6 +103,15 @@ export interface ReadOptions {
   english?: boolean
 }
 
+/** English's stored overrides, the layer every other locale falls back to. */
+export function englishOverrides(
+  context: ReadContext,
+  slug: string,
+  { draft = false }: Pick<ReadOptions, 'draft'> = {},
+): Promise<Doc | null> {
+  return storedValues(context, slug, DEFAULT_LOCALE, draft)
+}
+
 /** The layers a reader of `locale` sees, loaded. */
 export async function translationLayers(
   context: ReadContext,
@@ -125,12 +122,12 @@ export async function translationLayers(
   const [override, englishOverride] = await Promise.all([
     storedValues(context, slug, locale, draft),
     english && locale !== DEFAULT_LOCALE
-      ? storedValues(context, slug, DEFAULT_LOCALE, draft)
+      ? englishOverrides(context, slug, { draft })
       : Promise.resolve(null),
   ])
   return {
     override,
-    machine: isEnglish(locale) ? undefined : machineFileFor(slug, locale),
+    machine: machineFileFor(slug, locale),
     englishOverride: locale === DEFAULT_LOCALE ? override : englishOverride,
     english,
   }
@@ -155,45 +152,53 @@ export async function readTranslations(
 export function codeTranslations(payload: Payload, slug: string, locale: string): Doc {
   return resolveDocument(translationLeavesOf(payload, slug), {
     override: null,
-    machine: isEnglish(locale) ? undefined : machineFileFor(slug, locale),
+    machine: machineFileFor(slug, locale),
     englishOverride: null,
     english: true,
   })
-}
-
-function isClientRead(req: PayloadRequest | undefined): req is PayloadRequest {
-  if (!req || req.context?.[RAW] === true) return false
-  if (req.user?.collection !== 'clients') return false
-  return typeof req.locale === 'string' && isValidLocale(req.locale)
 }
 
 /** What a client sees when storage cannot be read: code's layers, or with `?merge=false` nothing. */
 function codeLayers(slug: string, locale: string, merge: boolean): TranslationLayers {
   return {
     override: null,
-    machine: merge && !isEnglish(locale) ? machineFileFor(slug, locale) : undefined,
+    machine: merge ? machineFileFor(slug, locale) : undefined,
     englishOverride: null,
     english: merge,
   }
 }
 
+/** All a client answer keeps of the document Payload read: its identity, never its content. */
+const META_KEYS = ['id', 'globalType', 'createdAt', 'updatedAt']
+
+const metaOf = (doc: Doc): Doc =>
+  Object.fromEntries(META_KEYS.filter((key) => key in doc).map((key) => [key, doc[key]]))
+
 /**
  * Every translations global's `afterRead`: an API client gets each key it
  * selected filled from its layers, and with `?merge=false` the locale's
- * published overrides alone. A manager reads storage as it is — the admin must
- * show what an editor actually typed.
+ * published overrides alone. A manager, and this server's own reads
+ * (`overrideAccess`), get storage as it is — the admin must show what an
+ * editor actually typed.
  *
  * ⚠ **This hook is the client's publish gate**, not the access layer: these
  * globals declare `resolvesPublishState`, so a client's read reaches here
  * however its locale is published (a locale nobody published still has
- * machine text to serve). Every client answer is therefore rebuilt from the
- * schema and published layers, never passed through from `doc`, which may
- * hold an unpublished locale's values or a `?draft=true` version. Never
- * throws: a failed read logs and serves code alone.
+ * machine text to serve). So anyone else's answer is rebuilt from the schema
+ * and published layers, never passed through from `doc`, which may hold an
+ * unpublished locale's values or a `?draft=true` version — and a read naming
+ * no single locale (`?locale=all`) gets no copy at all. Never throws: a failed
+ * read logs and serves code alone.
  */
-export const resolveTranslationsHook: GlobalAfterReadHook = async ({ doc, global, req }) => {
-  if (!isRecord(doc) || !isClientRead(req)) return doc
-  const locale = req.locale!
+export const resolveTranslationsHook: GlobalAfterReadHook = async ({
+  doc,
+  global,
+  overrideAccess,
+  req,
+}) => {
+  if (!isRecord(doc) || overrideAccess || req.user?.collection === 'managers') return doc
+  const locale = req.locale
+  if (typeof locale !== 'string' || !isValidLocale(locale)) return metaOf(doc)
   const merge = req.query?.merge !== 'false'
   const select = sanitizeSelectParam(req.query?.select as never)
   const selects = (path: string[]) => selectIncludes(select, path)
@@ -207,12 +212,15 @@ export const resolveTranslationsHook: GlobalAfterReadHook = async ({ doc, global
     const shown = merge
       ? layers
       : { ...codeLayers(global.slug, locale, false), override: layers.override }
-    return { ...doc, ...resolveDocument(leaves, shown, selects) }
+    return { ...metaOf(doc), ...resolveDocument(leaves, shown, selects) }
   } catch (error) {
     req.payload.logger.warn(
       { err: error, global: global.slug, locale },
       'Translations could not be read; serving code alone',
     )
-    return { ...doc, ...resolveDocument(leaves, codeLayers(global.slug, locale, merge), selects) }
+    return {
+      ...metaOf(doc),
+      ...resolveDocument(leaves, codeLayers(global.slug, locale, merge), selects),
+    }
   }
 }

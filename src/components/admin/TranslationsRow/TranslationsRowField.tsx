@@ -8,12 +8,12 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import type { SchemaEntry } from '@/fields/translationsField'
-import { PLURAL_CATEGORIES } from '@/lib/translations/pluralCategories'
+import { formsIn } from '@/lib/translations/catalog'
+import { pluralCategoriesFor } from '@/lib/translations/pluralCategories'
 
 import { AutoGrowTextarea } from './AutoGrowTextarea'
 import { translationKey } from './focusTarget'
 import { lengthStatus } from './lengthStatus'
-import { pluralCategoriesForLocale } from './plural'
 import { PluralInputs } from './PluralInputs'
 import { useReviewFilter } from './reviewFilter'
 import { ReviewStatus } from './ReviewStatus'
@@ -24,19 +24,6 @@ import { useTranslationFocus } from './useTranslationFocus'
 import { useTranslationReference } from './useTranslationReference'
 
 import './styles.css'
-
-/** A plural key's forms out of the leaf group's flat `<key>_<category>` pairs. */
-function pluralForms(
-  value: Record<string, string> | null | undefined,
-  key: string,
-): Record<string, string> {
-  const forms: Record<string, string> = {}
-  for (const category of PLURAL_CATEGORIES) {
-    const form = value?.[`${key}_${category}`]
-    if (typeof form === 'string') forms[category] = form
-  }
-  return forms
-}
 
 const rowKey = (target: EventTarget | null) =>
   (target instanceof Element
@@ -60,7 +47,7 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
 
   const { absent, focus } = useTranslationFocus()
   const { data: reference, isLoading, isError } = useTranslationReference(globalSlug, localeCode)
-  const { stateOf, markReviewed } = useReview(reference)
+  const { stateOf, markReviewed } = useReview(reference, localeCode)
   const filter = useReviewFilter(globalSlug)
 
   const handleChange = useCallback(
@@ -105,9 +92,8 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
     }
     const code = reference?.code[dotted]
     const english = reference?.englishValue[dotted]
-    // English is the source: nothing to review, and its placeholder is its own default.
-    const own = entry.plural ? pluralForms(value, entry.key) : value?.[entry.key]
-    const state = isEnglish ? null : stateOf(reviewed, own)
+    const own = entry.plural ? formsIn(value, entry.key) : value?.[entry.key]
+    const state = stateOf(reviewed, own)
     if (filter === 'unreviewed' && state === 'reviewed') return null
     const review = (
       <ReviewStatus
@@ -120,7 +106,7 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
     // A plural key is one grouped row of per-category inputs (only the
     // categories this locale uses) sharing a single length counter.
     if (entry.plural) {
-      const categories = pluralCategoriesForLocale(localeCode)
+      const categories = pluralCategoriesFor(localeCode)
       const pluralValues = categories.map((cat) => value?.[`${entry.key}_${cat}`] ?? '')
       return (
         <TranslationsRow

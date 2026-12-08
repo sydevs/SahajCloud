@@ -12,10 +12,11 @@
 
 import glossary from '@/lib/glossary/glossary.json' with { type: 'json' }
 import { baseLanguage, type LocaleCode } from '@/lib/locales'
+import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
 
 import { canonicalText, textHash, type TranslationLeaf } from './catalog'
-import { pluralCategoriesFor, type MachineFile, type MachineValue } from './machineFiles'
-import { PLURAL_CATEGORIES, type PluralCategory } from './pluralCategories'
+import { type MachineFile, type MachineValue } from './machineFiles'
+import { PLURAL_CATEGORIES, pluralCategoriesFor, type PluralCategory } from './pluralCategories'
 import { markdownLinks } from './richText'
 
 interface Spelling {
@@ -33,12 +34,8 @@ const SPELLINGS = glossary.spellings as Spelling[]
 const TERMS = glossary.terms as Term[]
 const STYLE = glossary.style as Record<string, string>
 
-/** The text a leaf's machine values are translated from, one string per leaf. */
-export function englishSourceText(leaf: TranslationLeaf): string | undefined {
-  return canonicalText(leaf, leaf.english)
-}
-
-export const sourceHash = textHash
+/** The text a leaf's machine values are translated from: its schema English, canonical. */
+const sourceText = (leaf: TranslationLeaf) => canonicalText(leaf, leaf.english)
 
 /** `%{name}` for i18next, and the app's own `{name}`. */
 const PLACEHOLDER = /%?\{[^{}]+\}/g
@@ -65,10 +62,6 @@ function spellingsFor(locale: LocaleCode): Spelling[] {
   return SPELLINGS.filter(
     (entry) => entry.language.includes(language) && /^\p{Lu}/u.test(entry.written),
   )
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 function checkText(
@@ -169,13 +162,13 @@ export function fileProblems(
   const declared = new Set<string>()
 
   for (const leaf of leaves) {
-    const source = englishSourceText(leaf)
+    const source = sourceText(leaf)
     if (source === undefined) continue
     declared.add(leaf.path)
     for (const problem of valueProblems(leaf, locale, file.strings[leaf.path])) {
       problems.push({ path: leaf.path, problem })
     }
-    if (leaf.path in file.strings && file.sources[leaf.path] !== sourceHash(source)) {
+    if (leaf.path in file.strings && file.sources[leaf.path] !== textHash(source)) {
       problems.push({ path: leaf.path, problem: 'was translated from English that has changed' })
     }
   }
@@ -213,11 +206,11 @@ export function todoEntries(
   const entries: TodoEntry[] = []
 
   for (const leaf of leaves) {
-    const source = englishSourceText(leaf)
+    const source = sourceText(leaf)
     if (source === undefined || leaf.english === undefined) continue
     const current = file?.strings[leaf.path]
     const problems = valueProblems(leaf, locale, current)
-    const stale = current !== undefined && file?.sources[leaf.path] !== sourceHash(source)
+    const stale = current !== undefined && file?.sources[leaf.path] !== textHash(source)
     if (current !== undefined && problems.length === 0 && !stale) continue
 
     const reason = current === undefined ? 'missing' : stale ? 'stale' : 'invalid'
@@ -267,7 +260,7 @@ export function applyAnswers(
   const rejected: MachineProblem[] = []
 
   for (const leaf of leaves) {
-    const source = englishSourceText(leaf)
+    const source = sourceText(leaf)
     if (source === undefined) continue
     const answer = done[leaf.path]
     if (answer !== undefined) {
@@ -280,7 +273,7 @@ export function applyAnswers(
       const problems = valueProblems(leaf, locale, value)
       if (problems.length === 0) {
         strings[leaf.path] = value
-        sources[leaf.path] = sourceHash(source)
+        sources[leaf.path] = textHash(source)
         continue
       }
       for (const problem of problems) rejected.push({ path: leaf.path, problem })
