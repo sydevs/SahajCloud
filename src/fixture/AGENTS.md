@@ -69,25 +69,18 @@ that entry changes. A Postgres advisory lock serialises loads.
 - ⚠ **`allowIDOnCreate` is adapter-wide**, so it is on everywhere but production
   (`src/payload.config.ts`, pinned by `tests/unit/fixture-ids-production.spec.ts`). On production
   a REST create naming an `id` would plant a row ahead of the serial.
-- ⚠ **A fixture event's stage is not the loader's alone.** Anything with the authority moves it —
-  `ExpireEvents` where the sweep runs, a manager verifying a listing from the admin, the community
-  feedback tally. The next boot writes it back, whatever moved it, because the load compares the
-  column (above). A Railway PR preview runs no scheduled job at all, so the sweep is not the
-  writer there (`src/jobs/AGENTS.md`).
+- ⚠ **A fixture row's lifecycle state is not the loader's alone.** Anything with the authority
+  moves it — a manager verifying a listing from the admin, `ExpireEvents` where the sweep runs
+  (not on a Railway PR preview, which has no `autoRun` at all: `src/jobs/AGENTS.md`). The next
+  boot writes it back, whatever moved it, because the hash is not the whole test (below).
 
-**The hash is not the whole test**, because it says only what the fixture declares and nothing
-about what another writer did to the row (#1370). Three things are also checked, per entry, on
-every boot:
-
-- **The row is read, not assumed.** The presence snapshot is taken before any write, and a load is
-  tens of seconds long, so a row deleted in that window would read as present, be skipped as
-  unchanged, and then fail every relationship naming it — with nothing in the report naming the
-  row that went missing. That is what cost #1369 a CI run.
-- **Each lifecycle's state column, and the trash flag, must still stand where the entry puts
-  them.** Nothing else is compared: everything else is what the hash skip exists to protect.
-- **A row that names an id this load had to create is rewritten.** A relationship column is
-  `ON DELETE SET NULL`, so deleting a row leaves every row that named it holding null, and those
-  rows are unchanged as far as their own hashes go.
+**The hash is not the whole test.** It says what the fixture declares and nothing about what
+another writer did to the row, so until #1370 a moved row waited for its entry to change — or,
+for a dated one, for the first boot of a new day, which cost #1369 a CI run. A load also reads
+each row rather than trusting the snapshot, compares the lifecycle state and the trash flag, and
+rewrites any row naming an id that was missing when the load began. Each rule's _why_ is on the
+function that holds it (`load.ts`), and what is **not** compared is the point: everything else is
+a reviewer's to keep.
 
 ## What a load must never do
 

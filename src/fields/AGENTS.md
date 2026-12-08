@@ -57,6 +57,17 @@ offset again, producing environment-dependent results. `rrule-temporal`
 handles timezones natively via `Temporal.ZonedDateTime`, eliminating this
 class of bugs entirely.
 
+## State machine field
+
+`stateMachineField(machine, …)` mounts a lifecycle's state column with the guard that holds it.
+The guard **publishes the machine's column and its opening state on itself**, and
+`mountedLifecycle(config)` reads them back — so a consumer asking "which column is a lifecycle's
+here?" derives the answer from the collection that mounts one, as `cascadeChildPairs` does for a
+cascade (`@/lib/cascadeDeletion`). ⚠ **Never answer it from a list of your own.** `imports` and
+`clients` each carry a `status` no machine governs, so a reader matching the column's name alone
+answers for them too — which is how the preview fixture's loader nearly held their rows to a
+state test nobody declared (#1370). `tests/unit/sanitized-config-rules.spec.ts` holds it.
+
 ## Secret field
 
 `secretField()` (`src/fields/secretField/`) is a stored credential and the control that sets it.

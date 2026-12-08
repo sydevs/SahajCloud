@@ -16,10 +16,6 @@ import { createTestEnvironment } from '../utils/testHelpers'
  * dropped entry is pruned, and a row below the floor is never touched. Then the
  * committed fixture itself loads with no error and leaves nothing queued.
  */
-/** The unverified listing and one of the votes on it (`src/fixture/`). */
-const ID_UNVERIFIED = EVENT_IDS.unverified
-const ID_VOTE = 1_026_010
-
 describe('preview fixture loader', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
@@ -147,6 +143,12 @@ describe('preview fixture loader', () => {
    * the next one starts level.
    */
   describe('healing what another writer did', () => {
+    const UNVERIFIED = EVENT_IDS.unverified
+    /** A vote on it, `registration(1_026_010, …)` in `src/fixture/user-submissions.ts`. */
+    const VOTE = 1_026_010
+    /** Voted down, and the fixture's one draft event carrying a state. */
+    const DENIED = EVENT_IDS.denied
+
     const event = (id: number) =>
       payload.findByID({
         collection: 'events',
@@ -171,20 +173,20 @@ describe('preview fixture loader', () => {
       await setLifecycleState({
         payload,
         collection: 'events',
-        id: ID_UNVERIFIED,
+        id: UNVERIFIED,
         data: { verificationStage: 'reminded' },
       })
 
       const report = await loadFixture(payload, FIXTURES)
 
       expect(report.errors.map(describe_)).toEqual([])
-      expect((await event(ID_UNVERIFIED))?.verificationStage).toBe('unverified')
+      expect((await event(UNVERIFIED))?.verificationStage).toBe('unverified')
     }, 300_000)
 
     it('restores a row trashed under it', async () => {
       await payload.update({
         collection: 'events',
-        id: ID_UNVERIFIED,
+        id: UNVERIFIED,
         data: { deletedAt: new Date().toISOString() },
         overrideAccess: true,
       })
@@ -192,31 +194,31 @@ describe('preview fixture loader', () => {
       const report = await loadFixture(payload, FIXTURES)
 
       expect(report.errors.map(describe_)).toEqual([])
-      expect((await event(ID_UNVERIFIED))?.deletedAt).toBeFalsy()
+      expect((await event(UNVERIFIED))?.deletedAt).toBeFalsy()
     }, 300_000)
 
     it('restores a relationship whose target was deleted under it', async () => {
       await payload.delete({
         collection: 'events',
-        id: ID_UNVERIFIED,
+        id: UNVERIFIED,
         overrideAccess: true,
         trash: true,
       })
       // The column is `ON DELETE SET NULL`, so the votes survive pointing at
       // nothing — and their own hashes still match.
-      expect(await voteOn(ID_VOTE)).toMatchObject({ event: null })
+      expect(await voteOn(VOTE)).toMatchObject({ event: null })
 
       const report = await loadFixture(payload, FIXTURES)
 
       expect(report.errors.map(describe_)).toEqual([])
-      expect(await event(ID_UNVERIFIED)).not.toBeNull()
-      expect(await voteOn(ID_VOTE)).toMatchObject({ event: ID_UNVERIFIED })
+      expect(await event(UNVERIFIED)).not.toBeNull()
+      expect(await voteOn(VOTE)).toMatchObject({ event: UNVERIFIED })
     }, 300_000)
 
     it('still leaves an edit of its own alone', async () => {
       await payload.update({
         collection: 'events',
-        id: ID_UNVERIFIED,
+        id: UNVERIFIED,
         data: { registrationLimit: 21 },
         overrideAccess: true,
       })
@@ -224,7 +226,22 @@ describe('preview fixture loader', () => {
       const report = await loadFixture(payload, FIXTURES)
 
       expect(report).toMatchObject({ created: 0, updated: 0, deleted: 0 })
-      expect((await event(ID_UNVERIFIED))?.registrationLimit).toBe(21)
+      expect((await event(UNVERIFIED))?.registrationLimit).toBe(21)
+    }, 300_000)
+
+    it('leaves a drafted row alone rather than rewriting it every boot', async () => {
+      await setLifecycleState({
+        payload,
+        collection: 'events',
+        id: DENIED,
+        data: { verificationStage: 'unverified' },
+      })
+
+      const report = await loadFixture(payload, FIXTURES)
+
+      // The `shortcut:` on `rowStanding`: a draft write cannot reach the main
+      // row's columns, so comparing them would rewrite this row for ever.
+      expect(report).toMatchObject({ created: 0, updated: 0, deleted: 0 })
     }, 300_000)
   })
 })

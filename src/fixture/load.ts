@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
+import { mountedLifecycle } from '@/fields/stateMachineField'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { withActor } from '@/lib/stateMachine/actor'
 
@@ -130,10 +131,6 @@ const fixtureAdmin = async (payload: Payload) => ({
   currentProject: null,
 })
 
-/** Whether a collection has a trash, and so a `deletedAt` column. */
-const hasTrash = (payload: Payload, slug: FixtureSlug): boolean =>
-  Boolean(payload.collections[slug as CollectionSlug]?.config.trash)
-
 /** Write one entry, and add its id to `ids` the moment its row exists. */
 async function writeEntry(
   payload: Payload,
@@ -147,7 +144,9 @@ async function writeEntry(
   const declared = entry.data as Record<string, unknown>
   // An entry that declares no trash flag means a row that is not trashed, and
   // `trash: true` only lets the update address one — it clears nothing.
-  const data = hasTrash(payload, slug) ? { deletedAt: null, ...declared } : declared
+  const data = payload.collections[collection]?.config.trash
+    ? { deletedAt: null, ...declared }
+    : declared
   const common = {
     collection,
     context: FIXTURE_CONTEXT,
@@ -197,76 +196,91 @@ async function existingIds(payload: Payload, slug: FixtureSlug): Promise<Set<num
 }
 
 /**
- * The columns a background writer moves on its own, so a load heals them: each
- * lifecycle's state, read off the machine that governs it, and the trash flag.
+ * What a load compares beside the hash: the state of the lifecycle the
+ * collection mounts, and its trash flag.
  *
- * Deliberately short. Everything else a row carries is what the hash skip
- * exists to protect, so a reviewer's edit to a fixture row still survives a
- * boot that changes nothing.
+ * Deliberately short, and both columns are a background writer's. Everything
+ * else a row carries is what the hash skip exists to protect, so a reviewer's
+ * edit to a fixture row still survives a boot that changes nothing — and the
+ * state column is not theirs to keep, because `fixture-coverage.spec.ts`
+ * promises an entry at every state of both machines.
  */
-const MACHINE_STATES: readonly string[] = [EVENT_MACHINE.field, SUBMISSION_MACHINE.field]
-
-/** Where the row is against its entry: there at all, and holding what it declares. */
-interface RowStanding {
-  present: boolean
-  asDeclared: boolean
+function healedColumns(
+  payload: Payload,
+  slug: FixtureSlug,
+  entry: AnyEntry,
+): { field: string; expected: unknown }[] {
+  const config = payload.collections[slug as CollectionSlug]?.config
+  const data = entry.data as Record<string, unknown>
+  const lifecycle = config && mountedLifecycle(config)
+  return [
+    ...(lifecycle
+      ? [{ field: lifecycle.field, expected: data[lifecycle.field] ?? lifecycle.opensAt }]
+      : []),
+    ...(config?.trash ? [{ field: 'deletedAt', expected: null }] : []),
+  ]
 }
 
 /**
- * Read one row and answer both halves of {@link RowStanding}.
+ * Read one row: whether it is there at all, and whether it holds what
+ * {@link healedColumns} says it should.
  *
  * ⚠ **Per entry, because `existingIds` goes stale.** That snapshot answers
  * what was there when the load began, and a load is tens of seconds of writes
  * — so a row deleted in that window reads as present, is skipped as unchanged,
  * and then fails every relationship naming it, with nothing in the report
  * naming the row that went missing (#1370).
+ *
+ * shortcut: a draft entry is checked for presence only, since `payload.update`
+ * under `draft: true` writes a version row and leaves the main row's columns
+ * as they were — so comparing them would rewrite the row on every boot and
+ * heal nothing. Upgrade when a drafted fixture row's state is seen to drift.
  */
 async function rowStanding(
   payload: Payload,
   slug: FixtureSlug,
   entry: AnyEntry,
-): Promise<RowStanding> {
-  const data = entry.data as Record<string, unknown>
-  const fields = MACHINE_STATES.filter((field) => field in data)
-  if (hasTrash(payload, slug)) fields.push('deletedAt')
+): Promise<{ present: boolean; asDeclared: boolean }> {
+  const draft = (entry.data as Record<string, unknown>)._status === 'draft'
+  const columns = draft ? [] : healedColumns(payload, slug, entry)
 
   const row = await payload.db.findOne<Record<string, unknown> & { id: number }>({
     collection: slug,
     where: { id: { equals: entry.id } },
-    select: Object.fromEntries([['id', true], ...fields.map((field) => [field, true])]),
+    select: { id: true, ...Object.fromEntries(columns.map(({ field }) => [field, true])) },
   })
   if (!row) return { present: false, asDeclared: false }
-  // A date column arrives as a `Date` and an entry states none, so both sides
-  // compare as text: only that they differ matters.
-  const holds = (field: string) => String(row[field] ?? null) === String(data[field] ?? null)
-  return { present: true, asDeclared: fields.every(holds) }
-}
-
-/** Every fixture id an entry's data names, at any depth. */
-function referencedIds(value: unknown, out: Set<number> = new Set()): Set<number> {
-  if (typeof value === 'number') {
-    if (value >= FIXTURE_ID_FLOOR) out.add(value)
-  } else if (Array.isArray(value)) {
-    for (const item of value) referencedIds(item, out)
-  } else if (value && typeof value === 'object') {
-    for (const nested of Object.values(value)) referencedIds(nested, out)
-  }
-  return out
+  const holds = ({ field, expected }: { field: string; expected: unknown }) =>
+    // `stableStringify` and not `String`, so a `Date` column compares against a
+    // declared ISO string rather than never matching one.
+    stableStringify(row[field] ?? null) === stableStringify(expected ?? null)
+  return { present: true, asDeclared: columns.every(holds) }
 }
 
 /**
- * Whether this entry points at a row this load had to create.
+ * Whether this entry names a row that was missing when the load began, at any
+ * depth of its data or its locale patches.
  *
  * ⚠ **A relationship column is `ON DELETE SET NULL`** (`@/lib/cascadeDeletion`
- * says why there is no config-level cascade), so a row deleted under the
- * loader leaves every row that named it holding null — and those rows are
- * unchanged as far as their own hash is concerned, so re-creating the target
- * alone restores nothing (#1370). An id says which collection it is in
+ * says why there is no config-level cascade), so a row deleted since the last
+ * boot leaves every row that named it holding null — and those rows are
+ * unchanged as far as their own hashes go, so re-creating the target alone
+ * restores nothing (#1370). An id says which collection it is in
  * (`./AGENTS.md`), so one set serves every collection.
+ *
+ * ⚠ **A value walk, not `walkFields`.** A relationship inside rich text or a
+ * block is no column, so the schema walk `./order.ts` holds cannot see one.
+ *
+ * shortcut: any number at or above the floor reads as an id, so a declared
+ * byte count or tally that large costs one needless rewrite of its own entry.
+ * Upgrade if a fixture entry ever needs such a value.
  */
-function namesCreatedRow(entry: AnyEntry, created: Set<number>): boolean {
-  if (created.size === 0) return false
-  for (const id of referencedIds(entry.data)) if (created.has(id)) return true
+function namesMissingRow(value: unknown, missing: Set<number>): boolean {
+  if (typeof value === 'number') return missing.has(value)
+  if (Array.isArray(value)) return value.some((item) => namesMissingRow(item, missing))
+  if (value && typeof value === 'object') {
+    return Object.values(value).some((nested) => namesMissingRow(nested, missing))
+  }
   return false
 }
 
@@ -283,7 +297,7 @@ function namesCreatedRow(entry: AnyEntry, created: Set<number>): boolean {
  * The hash alone was the test, and it left two rows unhealed until the first
  * boot of a new day moved a dated entry's hash — too late for a required check
  * (#1370). What the hash cannot see is what a writer other than this loader
- * did: see {@link rowStanding} and {@link namesCreatedRow}.
+ * did: see {@link rowStanding} and {@link namesMissingRow}.
  *
  * One Postgres advisory lock serialises loads, so two boots — a dev reload, two
  * replicas — never write at once; the second finds nothing to do.
@@ -315,8 +329,13 @@ export async function loadFixture(
     let pending = order.flatMap((slug) =>
       (bySlug.get(slug)?.entries ?? []).map((entry) => ({ slug, entry: entry as AnyEntry })),
     )
+    // Built before the write pass, so an entry judged unchanged early cannot
+    // miss a target re-created later in the order.
+    const missing = new Set<number>(
+      pending.filter(({ slug, entry }) => !present.get(slug)!.has(entry.id)).map((p) => p.entry.id),
+    )
+
     let failed: ((typeof pending)[number] & { error: unknown })[] = []
-    const created = new Set<number>()
     while (pending.length) {
       failed = []
       for (const { slug, entry } of pending) {
@@ -324,21 +343,23 @@ export async function loadFixture(
         try {
           const loaded = entry.file ? await loadFile(entry.file) : undefined
           const hash = entryHash(entry, loaded?.data ?? null, now)
-          const standing: RowStanding = ids.has(entry.id)
+          const standing = ids.has(entry.id)
             ? await rowStanding(payload, slug, entry)
             : { present: false, asDeclared: false }
+          if (!standing.present) missing.add(entry.id)
           if (
             standing.asDeclared &&
-            (await payload.kv.get<string>(kvKey(slug, entry.id))) === hash &&
-            !namesCreatedRow(entry, created)
+            !namesMissingRow(entry.data, missing) &&
+            !namesMissingRow(entry.locales, missing) &&
+            (await payload.kv.get<string>(kvKey(slug, entry.id))) === hash
           ) {
             report.unchanged++
             continue
           }
           await writeEntry(payload, slug, entry, ids, loaded?.file, standing.present)
           await payload.kv.set(kvKey(slug, entry.id), hash)
-          report[standing.present ? 'updated' : 'created']++
-          if (!standing.present) created.add(entry.id)
+          if (standing.present) report.updated++
+          else report.created++
         } catch (error) {
           failed.push({ slug, entry, error })
         }
