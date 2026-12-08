@@ -401,9 +401,12 @@ describe('geocodeLocation', () => {
 
 describe('lookupMapboxPoint', () => {
   const QUEBEC = 'dXJuOm1ieHBsYzpBNnBJSnc'
-  const answer = (mapboxId: string) => ({
+  const answer = (mapboxId: string, extra: Record<string, unknown> = {}) => ({
     features: [
-      { properties: { mapbox_id: mapboxId }, geometry: { coordinates: [-71.20278, 46.812187] } },
+      {
+        properties: { mapbox_id: mapboxId, ...extra },
+        geometry: { coordinates: [-71.20278, 46.812187] },
+      },
     ],
   })
 
@@ -424,7 +427,18 @@ describe('lookupMapboxPoint', () => {
       latitude: 46.812187,
       longitude: -71.20278,
       isoCode: null,
+      bbox: null,
     })
+  })
+
+  it('returns the place’s own box, and none for a malformed one', async () => {
+    const boxed = (bbox: unknown) => answer(QUEBEC, { bbox })
+    stubFetch(() => ({ body: boxed([-71.55, 46.73, -71.13, 46.98]) }))
+    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ bbox: [-71.55, 46.73, -71.13, 46.98] })
+    stubFetch(() => ({ body: boxed([-71.55, 46.73]) }))
+    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ bbox: null })
+    stubFetch(() => ({ body: boxed([-71.55, 46.98, -71.13, 46.73]) }))
+    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ bbox: null })
   })
 
   it('reads a country’s or state’s ISO code off its own layer', async () => {
