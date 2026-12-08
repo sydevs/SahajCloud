@@ -27,7 +27,8 @@ const SCHEMAS: Record<string, CatalogSchema> = {
 /**
  * Marks the boot reconcile carried before it was deleted, and which the
  * migration wiping every stored translation left nothing to carry. They leave
- * with SahajAtlasWeb's next schema sync; this list only shrinks.
+ * with SahajAtlasWeb's next schema sync, which this spec must not fail, so an
+ * entry outliving its mark stays until someone tidies it.
  */
 const SPENT = new Set([
   'sy-atlas-translations common.chrome.back_to_results_near → search.results.back_to',
@@ -167,10 +168,5 @@ describe('translation key renames', () => {
     const done = migrated()
     const missing = declared().filter((rename) => !done.has(rename) && !SPENT.has(rename))
     expect(missing).toEqual([])
-  })
-
-  it('lists as spent only marks a schema still declares', () => {
-    const live = new Set(declared())
-    expect([...SPENT].filter((rename) => !live.has(rename))).toEqual([])
   })
 })
