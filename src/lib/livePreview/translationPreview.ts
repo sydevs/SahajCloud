@@ -7,14 +7,13 @@
  * - **The highlighter.** It outlines every place one marked key is on screen.
  * - **The focus answer.** The admin's translation row posts `{ type: TRANSLATION_FOCUS_MESSAGE, key }`
  *   to the preview frame. The preview outlines the key and answers with how many places show it.
- * - **The unsaved strings.** Payload posts the whole form, and a preview keeps only the strings it
- *   reads.
  *
  * ⚠ **One file in three repos, and SahajCloud's `src/lib/livePreview/translationPreview.ts` is the
  * source.** `contractSync` in claude-workflow's `loop-config.json` copies it byte for byte into
  * SahajAtlasWeb and WeMeditateWeb, and names each copy's path. Edit it only in SahajCloud. That is
  * why it imports nothing: an import would have to resolve the same way in all three repos. Each
- * consumer keeps its own glue, such as the i18next post-processor and Payload's handshake.
+ * consumer keeps its own glue, such as the i18next post-processor, Payload's handshake and the
+ * merge of the posted form, which only it knows the shape of.
  * Whether this becomes a package is sydevs/SahajCloud#1364.
  *
  * ⚠ **Marked copy is only for a preview.** A mark makes an empty string non-empty, and adds
@@ -90,33 +89,6 @@ export function stripMarks(text: string): string {
   return text.replace(MARK, '')
 }
 
-// --- The unsaved strings ---
-
-/**
- * The strings in Payload's posted form that `select` names. A blank one is dropped, so the
- * fallback the fetched bundle already holds shows through.
- */
-export function liveStrings(data: unknown, select: object): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-
-  if (!data || typeof data !== 'object') return out
-
-  for (const [name, value] of Object.entries(data)) {
-    const wanted = (select as Record<string, unknown>)[name]
-
-    if (!wanted) continue
-    if (typeof value === 'string') {
-      if (value.trim()) out[name] = value
-    } else if (value && typeof value === 'object') {
-      out[name] = liveStrings(value, wanted === true ? allOf(value) : (wanted as object))
-    }
-  }
-
-  return out
-}
-
-const allOf = (value: object) => Object.fromEntries(Object.keys(value).map((key) => [key, true]))
-
 // --- The highlighter ---
 
 /** The attributes a translated string can also sit in. */
@@ -143,17 +115,17 @@ export type TranslationHighlighter = {
 
 const sized = (rect: DOMRect) => rect.width >= MIN_SIZE && rect.height >= MIN_SIZE
 
-// Text keeps full-size rects inside a clipped 1px box, so a text target is judged by its element.
-const rectsOf = (target: Target): DOMRect[] => {
-  const box = target instanceof Range ? target.startContainer.parentElement : null
-
-  if (box && !sized(box.getBoundingClientRect())) return []
-
-  return [...target.getClientRects()].filter(sized)
-}
-
 const elementOf = (target: Target): Element | null =>
   target instanceof Range ? target.startContainer.parentElement : target
+
+// Text keeps full-size rects inside a clipped 1px box, so a text target is judged by its element.
+const rectsOf = (target: Target): DOMRect[] => {
+  const box = target instanceof Range ? elementOf(target) : null
+
+  return box && !sized(box.getBoundingClientRect())
+    ? []
+    : [...target.getClientRects()].filter(sized)
+}
 
 function findTargets(root: Document | ShadowRoot, mark: string, into: Target[]) {
   const doc = root instanceof Document ? root : root.ownerDocument
@@ -247,8 +219,6 @@ export function createTranslationHighlighter(doc: Document = document): Translat
     frame = win.requestAnimationFrame(draw)
   }
 
-  const onMove = () => follow()
-
   // The overlay's own redraws are mutations too, so they are ignored rather than rescanning the
   // page for every frame they paint.
   const observer = new MutationObserver((records) => {
@@ -262,8 +232,8 @@ export function createTranslationHighlighter(doc: Document = document): Translat
   const listen = (add: boolean) => {
     const method = add ? 'addEventListener' : 'removeEventListener'
 
-    doc[method]('scroll', onMove, { capture: true })
-    win[method]('resize', onMove)
+    doc[method]('scroll', follow, { capture: true })
+    win[method]('resize', follow)
   }
 
   return {
@@ -292,11 +262,13 @@ export function createTranslationHighlighter(doc: Document = document): Translat
       listen(true)
       scan()
 
-      const visible = targets.filter((target) => rectsOf(target).length > 0)
+      const visible = targets
+        .map((target) => ({ rects: rectsOf(target), target }))
+        .filter((v) => v.rects.length)
       const first = visible[0]
 
-      if (first && !rectsOf(first).some((rect) => onScreen(rect, win)))
-        elementOf(first)?.scrollIntoView({ block: 'center', inline: 'nearest' })
+      if (first && !first.rects.some((rect) => onScreen(rect, win)))
+        elementOf(first.target)?.scrollIntoView({ block: 'center', inline: 'nearest' })
 
       follow()
 

@@ -1,4 +1,5 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
@@ -6,14 +7,38 @@ import { audiencesQueryParamSchema } from '@/lib/audiences/audiencesQueryParam'
 import { parseQuery, requireActiveClient } from '@/lib/endpoints'
 import { selectAudienceFeed } from '@/lib/lectures/audienceFeed'
 import { LECTURE_FEED_POPULATE, LECTURE_FEED_SELECT } from '@/lib/lectures/lectureShape'
+import {
+  audiencesIdsParam,
+  CLIENT_FORBIDDEN,
+  docsResponse,
+  errorResponseDoc,
+  QUERY_INVALID,
+  queryParameters,
+} from '@/lib/openapi/operations'
 import type { Lecture } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
 const querySchema = z.object({
   audiences: audiencesQueryParamSchema,
-  limit: z.coerce.number().int().min(1).max(100),
+  limit: z.coerce.number().int().min(1).max(100).describe('Maximum number of docs to return.'),
 })
+
+const openapi = {
+  tags: ['Lectures'],
+  summary: 'Retrieve lectures for audiences',
+  description:
+    "Use this to fill the app's lecture feed for a user. Returns lectures for any of " +
+    'their audiences as player-ready records, higher `priority` first and the rest in ' +
+    'random order.',
+  operationId: 'lecturesForAudience',
+  parameters: [audiencesIdsParam, ...queryParameters(querySchema.pick({ limit: true }))],
+  responses: {
+    '200': docsResponse('#/components/schemas/LecturePlayerData', 'Lectures for the audiences.'),
+    '400': errorResponseDoc(QUERY_INVALID),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/lectures/for-audience
@@ -39,6 +64,7 @@ const querySchema = z.object({
 export const lecturesForAudience: Endpoint = {
   path: '/for-audience',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireActiveClient(req)
     if (denied) return denied

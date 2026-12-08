@@ -5,11 +5,11 @@
  * publish, so "accepted by the tab, refused by the endpoint" must be
  * unreachable.** It was reachable while the pattern was declared three times:
  * in the Install tab's templates, in the `GET /api/atlas/wix/sitemap` query
- * schema, and again as a string in the OpenAPI shim, each asserting in prose
+ * schema, and again as a string in the OpenAPI document, each asserting in prose
  * that the others applied "the identical rule".
  *
  * Lives here, in `src/lib/atlas/` beside `canonicalUrl.ts`, because its
- * consumers span an endpoint, an admin component and the OpenAPI shim — and
+ * consumers span an endpoint, an admin component and its OpenAPI operation — and
  * because it has to stay importable from a `'use client'` module. **It imports
  * nothing**, deliberately, so it pulls nothing into the admin bundle
  * (`tests/unit/client-bundle-safety.spec.ts`, #633).
@@ -19,7 +19,7 @@
  * One lowercase path segment: the set Wix accepts for a dynamic page slug.
  *
  * Hyphens are allowed between runs and nowhere else, so neither `-classes` nor
- * `classes-` passes. Exported as the source the OpenAPI shim publishes, so the
+ * `classes-` passes. Exported as the source the OpenAPI document publishes, so the
  * documented pattern cannot differ from the enforced one.
  */
 export const WIX_PREFIX_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/

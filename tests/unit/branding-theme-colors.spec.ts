@@ -52,9 +52,9 @@ describe('Brand Colors', () => {
 
     it('sahaj-atlas has royal blue colors', () => {
       const colors = PROJECT_BRAND_COLORS['sahaj-atlas']
-      expect(colors.primary).toBe('#4a8cd4')
-      expect(colors.dark).toBe('#2d6db8')
-      expect(colors.light).toBe('#6fa3dd')
+      expect(colors.primary).toBe('#2b6db5')
+      expect(colors.dark).toBe('#2763a5')
+      expect(colors.light).toBe('#2e74c2')
     })
   })
 
@@ -152,7 +152,7 @@ describe('Color Utility Functions', () => {
     })
 
     it('throws error for invalid hex format', () => {
-      expect(() => tint('abc', 0.5)).toThrow('Invalid hex color format')
+      expect(() => tint('abcd', 0.5)).toThrow('Invalid hex color format')
     })
   })
 
@@ -294,7 +294,7 @@ describe('Scalar Theme Derivation', () => {
     it('returns Scalar theme for sahaj-atlas', () => {
       const theme = getScalarThemeColors('sahaj-atlas')
       expect(theme).not.toBeNull()
-      expect(theme?.accent).toBe('#4a8cd4')
+      expect(theme?.accent).toBe('#2b6db5')
     })
 
     it('returns consistent results for same project', () => {

@@ -31,7 +31,12 @@ export interface ReminderPayload {
   audience: ReminderAudience
   /** Per-recipient tokenized verify link. */
   verifyUrl: string
-  /** Public link to the event on the map — null when the event is unpublished. */
+  /** Per-recipient link that signs in to the event's admin page. */
+  updateUrl: string
+  /**
+   * The event on the map, through the login plugin's follow route so the click
+   * confirms the address — null when the event is unpublished.
+   */
   eventUrl?: string | null
   /** Key event facts for the summary table (same for every recipient). */
   details?: EventDetails
@@ -72,6 +77,8 @@ export interface ResolvedRecipient {
  * their own `event_registration` preference names.
  */
 export interface RegistrationRecipient {
+  /** The manager it goes to, whom its "See all signups" link signs in. */
+  managerId: number
   /** Email address or messaging handle. */
   destination: string
   /** Display name for the greeting and the logs. */

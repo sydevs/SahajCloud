@@ -19,6 +19,8 @@ export const EVENT_IDS = {
   finished: 1_025_007,
   unverified: 1_025_008,
   denied: 1_025_009,
+  draft: 1_025_010,
+  garden: 1_025_012,
 } as const
 
 const TZ = 'Europe/London' as const
@@ -354,7 +356,7 @@ export default fixture('events', [
   },
   // Drafts the review import created, ahead of its published class.
   {
-    id: 1_025_010,
+    id: EVENT_IDS.draft,
     data: {
       _status: 'draft',
       importBatch: IMPORT_IDS.review,
@@ -398,7 +400,7 @@ export default fixture('events', [
     },
   },
   {
-    id: 1_025_012,
+    id: EVENT_IDS.garden,
     data: {
       _status: 'published',
       importBatch: IMPORT_IDS.review,

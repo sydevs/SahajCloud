@@ -1,9 +1,16 @@
 import type { Endpoint } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
 import { resolveAudienceIds } from '@/lib/audiences/resolve'
 import { parseQuery, requireActiveClient } from '@/lib/endpoints'
+import {
+  CLIENT_FORBIDDEN,
+  errorResponseDoc,
+  QUERY_INVALID,
+  refResponse,
+} from '@/lib/openapi/operations'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
@@ -16,6 +23,64 @@ const querySchema = z.object({
   // Context params (always required)
   country: z.string().length(2),
 })
+
+/**
+ * Query parameters for `GET /api/audiences/for-user`.
+ * All five params are required — four progress params + country.
+ */
+const audienceQueryParameters: NonNullable<CustomEndpointDocumentation['parameters']> = [
+  {
+    name: 'pathProgress',
+    in: 'query',
+    required: true,
+    description: 'Index of the current Path step the user has reached (0 = not started).',
+    schema: { type: 'integer', minimum: 0 },
+  },
+  {
+    name: 'meditationsPerWeek',
+    in: 'query',
+    required: true,
+    description: 'Meditation sessions the user has completed in the past seven days.',
+    schema: { type: 'integer', minimum: 0 },
+  },
+  {
+    name: 'totalMeditationsViewed',
+    in: 'query',
+    required: true,
+    description: 'Lifetime count of distinct meditations the user has opened.',
+    schema: { type: 'integer', minimum: 0 },
+  },
+  {
+    name: 'totalLecturesViewed',
+    in: 'query',
+    required: true,
+    description: 'Lifetime count of distinct lectures the user has played.',
+    schema: { type: 'integer', minimum: 0 },
+  },
+  {
+    name: 'country',
+    in: 'query',
+    required: true,
+    description: 'ISO 3166-1 alpha-2 country code of the user (e.g. `US`, `GB`).',
+    schema: { type: 'string', minLength: 2, maxLength: 2 },
+  },
+]
+
+const openapi = {
+  tags: ['Audiences'],
+  summary: 'Resolve audiences for a user',
+  description:
+    "Use this first, whenever the user's progress or location changes, to learn which " +
+    'audiences they belong to. Pass the IDs as `audiences` to the `for-audience` and ' +
+    '`related-lectures` endpoints.',
+  operationId: 'audiencesForUser',
+  parameters: [...audienceQueryParameters],
+  responses: {
+    '200': refResponse('AudienceIdList', 'List of eligible audience IDs.'),
+    '400': errorResponseDoc(QUERY_INVALID),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/audiences/for-user
@@ -33,6 +98,7 @@ const querySchema = z.object({
 export const audiencesForUser: Endpoint = {
   path: '/for-user',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireActiveClient(req)
     if (denied) return denied

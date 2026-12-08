@@ -18,7 +18,7 @@
  * preview and under `pnpm dev`.
  */
 
-import type { Transport } from 'nodemailer'
+import type { SendMailOptions, Transport } from 'nodemailer'
 
 import nodemailer from 'nodemailer'
 
@@ -109,9 +109,16 @@ export function toMailpitMessage(mail: NormalizedMail) {
   }
 }
 
+/** One captured message, as the closing report lists it. */
+export interface CapturedPreview {
+  label: string
+  note: string
+  url: string
+}
+
 /**
- * Build the capture transport, and a way to turn a send result into a
- * link.
+ * Build the capture transport, the recorder every preview sends through, and
+ * the report they all close with.
  *
  * @throws If `MAILPIT_URL` or `MAILPIT_UI_AUTH` is unset. These scripts
  *   exist to produce reviewable links. A run that silently sends nowhere
@@ -180,5 +187,43 @@ export function createCaptureTransport() {
   /** A viewable link for one captured message. */
   const messageUrl = (info: CaptureInfo): string => `${viewerBase}/view/${info.id}`
 
-  return { transport, messageUrl }
+  const previews: CapturedPreview[] = []
+
+  /**
+   * Send one preview and record where to read it.
+   *
+   * The label leads the subject as well as the report, so a scenario is
+   * recognisable in the inbox list without opening anything.
+   */
+  const capture = async (
+    { label, note = '' }: { label: string; note?: string },
+    mail: SendMailOptions,
+  ): Promise<CaptureInfo> => {
+    const info = await transport.sendMail({
+      ...mail,
+      subject: `[${label}] ${String(mail.subject)}`,
+    })
+    previews.push({ label, note, url: messageUrl(info) })
+    return info
+  }
+
+  /**
+   * Print what was captured: the inbox these messages landed in, whatever the
+   * script wants said about this run, then a link per scenario.
+   */
+  const report = (title: string, lines: string[] = []): void => {
+    console.log(`\n━━━ ${title} ━━━\n`)
+    console.log(`Mailpit inbox (all messages): ${process.env.MAILPIT_URL ?? '(set MAILPIT_URL)'}`)
+    console.log('  credentials: MAILPIT_UI_AUTH in .env.claude.local — messages kept 7 days')
+    for (const line of lines) console.log(line)
+    console.log('\nDirect preview links:\n')
+    for (const { label, note, url } of previews) {
+      console.log(`  ${label}`)
+      console.log(`    ${url}`)
+      if (note) console.log(`    ${note}`)
+      console.log('')
+    }
+  }
+
+  return { capture, messageUrl, report, transport }
 }

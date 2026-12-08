@@ -12,6 +12,7 @@ Copy `.env.example` and configure it.
 - `DATABASE_URL` — PostgreSQL connection string: `postgres://user:password@host:5432/dbname`.
 - `NEXT_PUBLIC_LOG_LEVEL` — `silent` | `error` | `warn` | `info` | `debug`, for the server Pino logger and the client logger.
 - `RESEND_API_KEY` — Resend API key. Falls back to a mock in dev.
+- `RESEND_WEBHOOK_SECRET` — the `whsec_…` signing secret of the Resend webhook subscribed to `email.bounced` at `/api/webhooks/resend` (production only; `docs/rules/email.md`). Unset, the route answers 503 and reports it.
 - `TURNSTILE_SECRET_KEY`, `TURNSTILE_SITE_KEY` — the Cloudflare Turnstile pair, both held here: the secret verifies every public write, and the site key renders the Atlas widget's challenge page (`GET /api/atlas/challenge`). `.env` carries Cloudflare's always-passes test pair. Production sets both — see `DEPLOYMENT.md` → Captcha.
 - `LEMONFOX_API_KEY` — Lemonfox speech-to-text key, for meditation transcripts. Optional, and an empty value counts as unset. Without it transcription is unavailable: a request writes a failed transcript row saying so, queues no job, and nothing stands in for the real text.
 
@@ -22,10 +23,13 @@ R2 is used in both dev and prod. Local file storage applies automatically when c
 - `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` — bucket and credentials, under R2 → Buckets.
 - `CLOUDFLARE_ACCOUNT_ID` (Account Home) — derives the S3 endpoint: `https://{CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com`, region `auto`.
 - `CLOUDFLARE_R2_DELIVERY_URL`, `CLOUDFLARE_IMAGES_DELIVERY_URL`, `CLOUDFLARE_STREAM_DELIVERY_URL` — public delivery base URLs (copy the base from any existing delivery or player URL, drop the id).
-- `CLOUDFLARE_API_KEY` — token with Images + Stream edit scope, plus Workers KV Storage:Edit,
-  Workers Scripts:Edit, Zone:Read and the zone's Workers Routes:Edit for the per-PR preview address. ⚠ Too narrow, and
-  Cloudflare answers the KV write `401 10000: Authentication error` — a shape that reads as a
-  wrong token rather than a narrow one.
+- `CLOUDFLARE_API_KEY` — an account-owned token (Manage Account → Account API Tokens), so it
+  outlives any one person's access. The app needs exactly: Account Cloudflare Images:Edit,
+  Stream:Edit and Browser Rendering:Edit (`VerifyEmbeds`), and the `sydevelopers.com` zone's
+  Cache Purge (purge-on-write, with `CLOUDFLARE_ZONE_ID`). CI's org secret `CLOUDFLARE_API_TOKEN`
+  is a different token with its own, wider scope (`DEPLOYMENT.md` → Previews,
+  `docs/rules/storage.md` → Cleanup). ⚠ Too narrow, and Cloudflare answers
+  `10000: Authentication error`, a shape that reads as a wrong token rather than a narrow one.
 - `CLOUDFLARE_STREAM_WEBHOOK_SECRET` — HMAC secret for the Stream webhook (production only).
 
 ### Claude-usable credentials (`.env.claude.local`)

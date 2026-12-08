@@ -49,14 +49,13 @@ export interface EmailPreviewResponse {
  * `POST /api/globals/sy-atlas-translations/email-preview`
  *
  * Every registrant email, rendered through the real templates from the words a
- * translator has typed but not saved, each string carrying its key's invisible
- * mark (`@/lib/livePreview/translationPreview`) so the emails tab's preview can
- * outline the one being edited. A key left empty shows its English, as the
- * widget's own preview does.
+ * translator has typed but not saved. Each string carries its key's invisible mark
+ * (`@/lib/livePreview/translationPreview`) so the preview can outline the one being
+ * edited. An empty key shows its English, as the widget's own preview does.
  *
  * Admin-panel only, so it skips the API-client guard: {@link requireActiveManager}
- * admits `managers` callers alone, and the answer holds nothing but the posted
- * strings, the published English and a fixed sample class.
+ * admits `managers` alone, and the answer holds only the posted strings, the
+ * published English and a fixed sample class.
  */
 export const atlasEmailPreview: Endpoint = {
   handler: async (req) => {
@@ -79,7 +78,7 @@ export const atlasEmailPreview: Endpoint = {
 
     const inPerson = sampleEvent('offline')
     const online = sampleEvent('online')
-    const confirmation = (sample: typeof inPerson) =>
+    const confirmationEmail = (sample: typeof inPerson) =>
       createElement(RegistrationConfirmationEmail, {
         brand,
         details: buildRegistrationEmailDetails(sample.event, { locale, strings }),
@@ -90,9 +89,9 @@ export const atlasEmailPreview: Endpoint = {
       })
 
     const subject = t('confirmation_subject', { event: SAMPLE_EVENT_TITLE })
-    const [first, second, reminder, followup] = await Promise.all([
-      render(subject, confirmation(inPerson)),
-      render(subject, confirmation(online)),
+    const [confirmation, confirmationOnline, reminder, followup] = await Promise.all([
+      render(subject, confirmationEmail(inPerson)),
+      render(subject, confirmationEmail(online)),
       render(
         t('reminder_subject', { event: SAMPLE_EVENT_TITLE }),
         createElement(SessionReminderEmail, {
@@ -120,8 +119,8 @@ export const atlasEmailPreview: Endpoint = {
 
     const body: EmailPreviewResponse = {
       emails: {
-        confirmation: first,
-        'confirmation-online': second,
+        confirmation,
+        'confirmation-online': confirmationOnline,
         followup,
         reminder,
       },

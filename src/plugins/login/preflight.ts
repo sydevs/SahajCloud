@@ -2,7 +2,7 @@ import type { LoginToken, LoginTokenKind } from './token'
 import type { LoginCollectionConfig, LoginDocument } from './types'
 import type { Payload, SelectType } from 'payload'
 
-import { hasAcceptedFlag } from './magicLinks'
+import { hasAcceptedFlag } from './reached'
 import { seedTabPreference } from './tabPreference'
 import { readAnyLoginToken } from './token'
 
@@ -24,8 +24,6 @@ export interface KindRules {
   isUnspent: (account: LoginDocument) => boolean
   /** The stored `magicLinkIssuedAt` a single-use token spends, as ISO. */
   spends?: string
-  /** The `?error=` a spent token is sent back with, where saying so helps. Otherwise `invalid`. */
-  spentReason?: string
   /** Where the session lands. Read from the signed claims, never the request. */
   redirectTo?: string
   /**
@@ -53,14 +51,9 @@ function rulesFor(config: LoginCollectionConfig, token: LoginToken): KindRules {
         redirectTo: token.claims.to,
       }
     case 'invite':
-      // `_verified` is what makes an invitation single-use: it stamps nothing,
-      // so the flag the acceptance sets is the only thing that can refuse the
-      // second click. A manager assigned to two projects gets two invitations,
-      // and whichever they accept second is spent — they are in already, so say so.
-      return {
-        isUnspent: (account) => account._verified !== true,
-        spentReason: 'invite-accepted',
-      }
+      // shortcut: a legacy invitation opens the dashboard like a page link,
+      // reusable until its 7 days run out; delete with `INVITE_TOKEN_KIND`.
+      return { isUnspent: () => true }
     case 'link': {
       // ⚠ **Not single-use.** A reminder is re-read and clicked twice, and it
       // names a page rather than granting anything a sign-in link would not.
@@ -71,8 +64,8 @@ function rulesFor(config: LoginCollectionConfig, token: LoginToken): KindRules {
         // Checked at signing and at reading (`isAdminPath`), so this is always
         // an admin path this server chose.
         redirectTo: to,
-        // An invitation's "Configure notifications" lands on the account page's
-        // Contact tab, which Payload offers no URL for.
+        // A responsibility email's "Choose which emails you get" lands on the account
+        // page's Contact tab, which Payload offers no URL for.
         afterRedeem: tab
           ? ({ account, payload }) =>
               seedTabPreference({ collection: config.slug, payload, tab, userId: account.id })
@@ -153,11 +146,7 @@ export async function preflight({
     return { reason: 'invalid', status: 'refused' }
   }
 
-  // Reached only with an authentic, unexpired token for an existing, eligible
-  // account — so naming it spent tells nothing to anyone probing.
-  if (!rules.isUnspent(account)) {
-    return { reason: rules.spentReason ?? 'invalid', status: 'refused' }
-  }
+  if (!rules.isUnspent(account)) return { reason: 'invalid', status: 'refused' }
 
   return { account, rules, status: 'ready', token: read.token }
 }

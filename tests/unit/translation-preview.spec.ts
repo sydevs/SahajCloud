@@ -16,7 +16,6 @@ import {
   answerTranslationFocus,
   createTranslationHighlighter,
   encodeKey,
-  liveStrings,
   markText,
   readMarks,
   stripMarks,
@@ -49,31 +48,6 @@ describe('translation-key marks', () => {
 
   it('tell two keys apart that differ in one character', () => {
     expect(encodeKey('search.results.back_to')).not.toBe(encodeKey('search.results.back_ta'))
-  })
-})
-
-describe('the strings a preview takes from the form', () => {
-  const select = { countries: true, event: { display: true } }
-
-  it('keeps only what the select names', () => {
-    const data = {
-      _status: 'draft',
-      countries: { title: 'Cours gratuits' },
-      emails: { confirmation_subject: 'Inscrit' },
-      event: { auto_title: { morning: 'Matin' }, display: { register_now: "S'inscrire" } },
-      id: 1,
-    }
-
-    expect(liveStrings(data, select)).toEqual({
-      countries: { title: 'Cours gratuits' },
-      event: { display: { register_now: "S'inscrire" } },
-    })
-  })
-
-  it('leaves a blank field to the fallback the fetched bundle already holds', () => {
-    const data = { countries: { locating: ' ', near_city: 'Près', title: '' } }
-
-    expect(liveStrings(data, select)).toEqual({ countries: { near_city: 'Près' } })
   })
 })
 

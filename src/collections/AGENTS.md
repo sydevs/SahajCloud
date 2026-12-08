@@ -496,9 +496,10 @@ Two consequences worth knowing:
   one object, both arms' keys become optional and the narrowing is gone.
   `anyOf` and `oneOf` accept identically here, because the branches are
   closed and discriminated, so at most one can ever match.
-- **The generated type still omits `null`.** A hook returning `null` — no
-  future occurrence, no locale — is not expressible alongside `properties`
-  (see the bullet above), so a consumer still null-checks.
+- **A hook that answers `null` says so with `.nullable()`.** `Regions.shape` is
+  null for a place with no ISO code, so `RegionShape` generates as
+  `Polygon | MultiPolygon | null`. Leave it off and the generated type
+  contradicts what the API returns, for every consumer narrowing against it.
 
 Then **delete the hand-written type the schema replaces, and import the
 generated one at each call site** — do not leave an alias behind. An alias
@@ -538,11 +539,13 @@ The routes, the sign-in page and `createSession`: `src/plugins/login/AGENTS.md`.
 
 Four things worth knowing before you touch `Managers`:
 
-- ⚠ **Consuming a link sets `_verified`.** `Managers.auth.verify` is configured,
-  and the JWT strategy yields no user while that flag is false, so a session
-  minted for an unverified manager authenticates nobody. Following a link
-  delivered to the stored address is the same proof the verify mail asks for,
-  and an invited manager (#664) is unverified by definition.
+- ⚠ **Any click on a delivered link sets `_verified`** (`recordReached`).
+  `Managers.auth.verify` is configured, and the JWT strategy yields no user
+  while that flag is false, so a session minted for an unverified manager
+  authenticates nobody. Opening any emailed link — live or expired, on a page
+  or through the follow route — proves the stored address takes mail, and
+  nothing asks for that proof separately (owner decision, 2026-12-04).
+  `lastLoginAt` is what records a real sign-in.
 - ⚠ **`magicLinkIssuedAt` is written by `issueMagicLink` and the redeem route,
   and nothing else.** It is simultaneously the 60-second send throttle, the nonce
   the redeem route matches exactly, and — cleared — what makes a link single-use.
