@@ -423,7 +423,9 @@ write.
   deploy costs one unread column. Past that deploy the declaration outlives the
   column, and the pass reads `information_schema` first for exactly that reason:
   selecting a column that is gone would throw and stop the whole pass, on every
-  boot.
+  boot. Such a declaration is reported once and then recorded, so a site in the
+  record means **settled**, not carried — a database built after the drop would
+  otherwise report every one of them on every boot.
 
 - **Only standard JSON Schema keywords may appear.** Payload runs Ajv 8 in
   strict mode, where an unknown keyword throws at _validate_ time, not at

@@ -263,14 +263,24 @@ export async function reconcileEnglishDefaults(
         if (oldSite !== null) {
           const from = storageSite(oldSite.column, oldSite.key)
           const readable = declared.has(oldSite.column) || present.has(oldSite.column)
-          if (applied[site] !== from && !readable) {
+          const pending = applied[site] !== from
+          if (pending && !readable) {
             // The retiring deploy's successor dropped the column. Silence here
             // would read as a key nobody had translated.
             payload.logger.error(
               `${target.slug}: "${key}" declares renamedFrom "${declaration.renamedFrom}", whose column "${oldSite.column}" is gone. Its translations were not carried across.`,
             )
+
+            // ⚠ **Settled all the same, or the report is permanent.** A dropped
+            // column never returns, so there is nothing left to carry and
+            // nothing an operator can act on twice. Unrecorded, the line above
+            // returns on every boot — and a database built after the drop,
+            // every Railway preview among them, prints one per declaration over
+            // words it never held.
+            applied[site] = from
+            archiveChanged = true
           }
-          if (applied[site] !== from && readable) {
+          if (pending && readable) {
             const old = stored.get(oldSite.column)
             for (const locale of locales) {
               if (rows.get(locale)?.[key] !== undefined) continue

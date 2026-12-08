@@ -39,6 +39,10 @@ export type ReconciledDefaults = Record<string, string>
  * that replaces a value gets to run again and again, each time another chance
  * to overwrite an editor who has since typed the declared English by hand.
  * Recorded here, a rename runs on the one boot that follows its declaration.
+ *
+ * ⚠ **A rename whose column is gone is recorded too**, so a record means
+ * "settled", not "carried". It is what stops the report of a dropped column
+ * repeating on every boot for good.
  */
 export type AppliedRenames = Record<string, string>
 
