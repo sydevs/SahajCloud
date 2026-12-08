@@ -86,7 +86,7 @@ export const fixtureStatus = (): FixtureStatus | undefined => state.__sahajFixtu
 
 export const fixtureRefusals = (): FixtureRefusal[] => state.__sahajFixture?.refused ?? []
 
-export const setFixtureStatus = (status: FixtureStatus, refused: FixtureRefusal[] = []): void => {
+const setFixtureStatus = (status: FixtureStatus, refused: FixtureRefusal[] = []): void => {
   state.__sahajFixture = { status, refused }
 }
 
