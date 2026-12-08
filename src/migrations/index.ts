@@ -43,7 +43,9 @@ import * as migration_20261204_210516_payload_3_94 from './20261204_210516_paylo
 import * as migration_20261205_060324_email_bounced_at from './20261205_060324_email_bounced_at';
 import * as migration_20261205_154729_verification_three_months from './20261205_154729_verification_three_months';
 import * as migration_20261205_154730_verification_three_months_data from './20261205_154730_verification_three_months_data';
+import * as migration_20261205_155245_region_iso_code from './20261205_155245_region_iso_code';
 import * as migration_20261205_170005_atlas_sync_629 from './20261205_170005_atlas_sync_629';
+import * as migration_20261207_210531_region_iso_code_snapshot from './20261207_210531_region_iso_code_snapshot';
 
 export const migrations = [
   {
@@ -272,8 +274,18 @@ export const migrations = [
     name: '20261205_154730_verification_three_months_data',
   },
   {
+    up: migration_20261205_155245_region_iso_code.up,
+    down: migration_20261205_155245_region_iso_code.down,
+    name: '20261205_155245_region_iso_code',
+  },
+  {
     up: migration_20261205_170005_atlas_sync_629.up,
     down: migration_20261205_170005_atlas_sync_629.down,
-    name: '20261205_170005_atlas_sync_629'
+    name: '20261205_170005_atlas_sync_629',
+  },
+  {
+    up: migration_20261207_210531_region_iso_code_snapshot.up,
+    down: migration_20261207_210531_region_iso_code_snapshot.down,
+    name: '20261207_210531_region_iso_code_snapshot',
   },
 ];

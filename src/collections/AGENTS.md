@@ -496,9 +496,10 @@ Two consequences worth knowing:
   one object, both arms' keys become optional and the narrowing is gone.
   `anyOf` and `oneOf` accept identically here, because the branches are
   closed and discriminated, so at most one can ever match.
-- **The generated type still omits `null`.** A hook returning `null` — no
-  future occurrence, no locale — is not expressible alongside `properties`
-  (see the bullet above), so a consumer still null-checks.
+- **A hook that answers `null` says so with `.nullable()`.** `Regions.shape` is
+  null for a place with no ISO code, so `RegionShape` generates as
+  `Polygon | MultiPolygon | null`. Leave it off and the generated type
+  contradicts what the API returns, for every consumer narrowing against it.
 
 Then **delete the hand-written type the schema replaces, and import the
 generated one at each call site** — do not leave an alias behind. An alias

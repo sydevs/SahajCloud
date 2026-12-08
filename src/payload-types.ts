@@ -13,6 +13,21 @@ export type Subtitles = {
   durationMs?: number;
   [k: string]: unknown;
 }[];
+export type RegionShape =
+  | (
+      | {
+          type: 'Polygon';
+          /**
+           * An outer ring, then any holes. Each ring repeats its first position as its last.
+           */
+          coordinates: number[][][];
+        }
+      | {
+          type: 'MultiPolygon';
+          coordinates: number[][][][];
+        }
+    )
+  | null;
 export type EventImportResults = {
   /**
    * The row's line in the volunteer's spreadsheet, header included.
@@ -1567,6 +1582,10 @@ export interface Region {
    * Search for this place (country, region, city, or venue) to set its geographic identity, or "Enter manually" to provide your own coordinates.
    */
   mapboxId: string;
+  /**
+   * A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. Leave it empty where no code names the region, such as a grouping of counties.
+   */
+  isoCode?: string | null;
   name?: string | null;
   /**
    * Text that appears below the region name in listings
@@ -1578,6 +1597,7 @@ export interface Region {
    * Radius in meters.
    */
   radius?: number | null;
+  shape?: RegionShape;
   events?: {
     docs?: (number | Event)[];
     hasNextPage?: boolean;
@@ -5136,11 +5156,13 @@ export interface RegionsSelect<T extends boolean = true> {
   parent?: T;
   managers?: T;
   mapboxId?: T;
+  isoCode?: T;
   name?: T;
   subtitle?: T;
   latitude?: T;
   longitude?: T;
   radius?: T;
+  shape?: T;
   events?: T;
   childrenRegions?: T;
   childrenCities?: T;
