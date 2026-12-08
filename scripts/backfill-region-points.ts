@@ -33,7 +33,7 @@ import { parseArgs } from 'node:util'
 
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
-import { circleBbox } from '../src/collections/Regions/regionBbox'
+import { circleBbox, withMinimumSide } from '../src/collections/Regions/regionBbox'
 import { lookupMapboxPoint } from '../src/lib/mapbox/geocoder'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
@@ -113,7 +113,9 @@ async function main(): Promise<void> {
         }
       : {}
     const throughHooks = Object.keys(hooked).length > 0
-    const bbox = found ? found.bbox : circleBbox(region.latitude, region.longitude, region.radius)
+    const bbox = found
+      ? withMinimumSide(found.bbox)
+      : circleBbox(region.latitude, region.longitude, region.radius)
     const data = { ...hooked, ...(needsBbox(region) && bbox && { bbox }) }
     if (Object.keys(data).length === 0) {
       console.log(`${label}: nothing to store`)

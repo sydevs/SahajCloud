@@ -101,7 +101,7 @@ A client may `select` `latitude` and `longitude` on `regions` and read the regio
 
 ## A region's own extent is `bbox`, for every level but a venue
 
-`[west, south, east, north]`: Mapbox's box for its `mapboxId`, from the same lookup as the point, or the box round a manual region's circle. The atlas narrows its place search to it on the place's page; a venue's page takes its city's. ⚠ It is the box of the place the `mapboxId` names, so a grouping that carries a wider place's id ("North of England" carries England's) has that place's box. ⚠ A missing box alone asks Mapbox nothing on a save — an address has none, and a cascade would look up a whole country's subtree — so null means "none yet or none at all", and a reader falls back to a wider scope.
+`[west, south, east, north]`: Mapbox's box for its `mapboxId`, from the same lookup as the point, or the box round a manual region's circle, grown to at least 1 km a side so a search is never scoped to a dot. The atlas narrows its place search to it on the place's page; a venue's page takes its city's. ⚠ It is the box of the place the `mapboxId` names, so a grouping that carries a wider place's id ("North of England" carries England's) has that place's box. ⚠ A missing box alone asks Mapbox nothing on a save — an address has none, and a cascade would look up a whole country's subtree — so null means "none yet or none at all", and a reader falls back to a wider scope.
 
 ## A global read is a client read (#710)
 
