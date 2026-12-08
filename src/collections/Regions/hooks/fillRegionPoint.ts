@@ -5,6 +5,8 @@ import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
 
+import { isoCodeOrNull } from './requireIsoCodeShape'
+
 /**
  * Gives a Mapbox-identified region its own point in `latitude` / `longitude`,
  * so the atlas can place an online class at its city. A manual region keeps
@@ -13,6 +15,13 @@ import { capture } from '@/plugins/sentry/capture'
  * Looks up when the `mapboxId` is a real id and the write sets or changes it,
  * or finds either coordinate empty. Anything else is a write that needs no
  * point, and costs no request.
+ *
+ * The same answer gives a country or state its `isoCode`: on a new place, or
+ * where it has none yet. A code the same write
+ * changes is the editor's, and stays.
+ *
+ * ⚠ **This runs after validation**, so `isoCodeOrNull` is what holds a code Mapbox
+ * sends to the field's own shape, and drops one that fails it.
  *
  * ⚠ **A save cascades, so one country costs a lookup per point-less
  * descendant.** `nestedDocsPlugin` resaves the whole subtree below a changed
@@ -47,7 +56,17 @@ export const fillRegionPoint: CollectionBeforeChangeHook<Region> = async ({
 
   const outcome = await lookupMapboxPoint(mapboxId)
   if (outcome.status === 'found') {
-    return { ...data, latitude: outcome.latitude, longitude: outcome.longitude }
+    const level = data.level ?? originalDoc?.level
+    const current = data.isoCode === undefined ? originalDoc?.isoCode : data.isoCode
+    const typed = data.isoCode !== undefined && data.isoCode !== (originalDoc?.isoCode ?? null)
+    const isoCode = isoCodeOrNull(outcome.isoCode, level)
+    const takesCode = !!isoCode && !typed && (idChanged || !current)
+    return {
+      ...data,
+      latitude: outcome.latitude,
+      longitude: outcome.longitude,
+      ...(takesCode && { isoCode }),
+    }
   }
 
   capture({

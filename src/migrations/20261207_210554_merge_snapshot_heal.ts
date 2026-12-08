@@ -11,6 +11,10 @@ import { MigrateUpArgs, MigrateDownArgs } from '@payloadcms/db-postgres'
  * described a schema without them and the next migrate:create would have re-emitted
  * them — DDL that aborts the boot migration on a database that already ran it (#566).
  *
+ * Main's own heal, 20261207_210531, carries regions.iso_code and its unique index. This
+ * file is newer, so it is the only snapshot the next migrate:create reads, and that
+ * column is folded in here rather than left to be re-emitted.
+ *
  * ⚠ Generated with main's own pending atlas state held as main left it: the eight
  * retired atlas groups declared again and submit.duplicate (#1361) left out, so this
  * snapshot still lacks the column and keeps the retired ones. The next migrate:create

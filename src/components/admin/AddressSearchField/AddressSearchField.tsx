@@ -110,9 +110,11 @@ function usePayloadSearchTheme(): GeocoderProps['theme'] {
  *    (used by Regions to name a node after the place picked).
  *  - `populateCountrySlug` — when set, writes a picked country's ISO code to the
  *    sibling `slug`, over any value there (Regions; see `requireCountryCodeSlug`).
+ *  - `populateIsoCode` — when set, writes a picked country's or state's ISO code
+ *    to the sibling `isoCode`, over any value there (Regions).
  *
- * Every sibling write but `populateCountrySlug` is skip-if-already-populated, so
- * a selection never clobbers values already entered.
+ * Every sibling write but those last two is skip-if-already-populated, so a
+ * selection never clobbers values already entered.
  *
  * Dependent fields reveal off this field's value (the address siblings in
  * `addressFields`; the manual-coordinates row in Regions), so writing it via
@@ -128,6 +130,7 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
     populateAddress?: boolean
     populateName?: boolean
     populateCountrySlug?: boolean
+    populateIsoCode?: boolean
     searchTypesField?: string
     searchTypesByValue?: Record<string, string>
     placeholder?: string
@@ -191,12 +194,31 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
       setSibling('name', picked.name)
     }
     // Overwritten, not skip-if-populated: a re-picked country must not keep the
-    // previous country's code.
-    if (config.populateCountrySlug && picked.countryCode) {
+    // previous country's code. A state's code carries a hyphen, so only a bare
+    // alpha-2 is a country's own.
+    if (config.populateCountrySlug && picked.isoCode && !picked.isoCode.includes('-')) {
       dispatchFields({
         type: 'UPDATE',
         path: toSiblingPath(path, 'slug'),
-        value: picked.countryCode.toLowerCase(),
+        value: picked.isoCode.toLowerCase(),
+      })
+    }
+    // Overwritten for the same reason. The field's own hook upper-cases and
+    // judges the shape, so the code goes over as Mapbox spelled it.
+    if (config.populateIsoCode && picked.isoCode) {
+      dispatchFields({
+        type: 'UPDATE',
+        path: toSiblingPath(path, 'isoCode'),
+        value: picked.isoCode,
+      })
+    }
+    // Overwritten for the same reason. The field's own hook upper-cases and
+    // judges the shape, so the code goes over as Mapbox spelled it.
+    if (config.populateIsoCode && picked.isoCode) {
+      dispatchFields({
+        type: 'UPDATE',
+        path: toSiblingPath(path, 'isoCode'),
+        value: picked.isoCode,
       })
     }
     // Set our own value last: this triggers the form's condition recompute, which
