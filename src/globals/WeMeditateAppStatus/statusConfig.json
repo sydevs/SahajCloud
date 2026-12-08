@@ -97,41 +97,9 @@
       "label": "Subtle system pages",
       "description": "All twelve subtle-system-node pages are published with localized content."
     },
-    "translations-auth": {
-      "label": "Auth strings",
-      "description": "Every key under the Auth translations tab has been reviewed in this locale."
-    },
-    "translations-daily": {
-      "label": "Daily strings",
-      "description": "Every key under the Daily translations tab has been reviewed in this locale."
-    },
-    "translations-explore": {
-      "label": "Explore strings",
-      "description": "Every key under the Explore translations tab has been reviewed in this locale."
-    },
-    "translations-general": {
-      "label": "General strings",
-      "description": "Every key under the General translations tab has been reviewed in this locale."
-    },
-    "translations-meditation": {
-      "label": "Meditation strings",
-      "description": "Every key under the Meditation translations tab has been reviewed in this locale."
-    },
-    "translations-navigation": {
-      "label": "Navigation strings",
-      "description": "Every key under the Navigation translations tab has been reviewed in this locale."
-    },
-    "translations-onboarding": {
-      "label": "Onboarding strings",
-      "description": "Every key under the Onboarding translations tab has been reviewed in this locale."
-    },
-    "translations-path": {
-      "label": "Path strings",
-      "description": "Every key under the Path translations tab has been reviewed in this locale."
-    },
-    "translations-profile": {
-      "label": "Profile strings",
-      "description": "Every key under the Profile translations tab has been reviewed in this locale."
+    "translations-review": {
+      "label": "Reviewed strings",
+      "description": "Every key in each translations tab has been reviewed in this locale."
     },
     "unit-1": {
       "label": "Unit 1",
@@ -213,7 +181,7 @@
     },
     "is-reviewed": {
       "label": "Reviewed",
-      "description": "A manager marked the text this locale shows for the key reviewed, against its current English."
+      "description": "A manager marked the text this locale shows for every key in the tab reviewed, against its current English."
     },
     "lesson-title-set": {
       "label": "Title set",

@@ -6,6 +6,7 @@ import {
   storedValue,
   type CatalogSchema,
   type Doc,
+  type TranslationLeaf,
 } from '@/lib/translations/catalog'
 import { isEnglish } from '@/lib/translations/machineFiles'
 import { machineFileFor } from '@/lib/translations/machineText'
@@ -27,38 +28,40 @@ interface Ctx {
 const capitalized = (slug: string) => `${slug.charAt(0).toUpperCase()}${slug.slice(1)}`
 
 /**
- * One group per tab: a key passes once a manager has reviewed the text a
- * reader of the locale sees, against its English as it stands. Every key has
- * text, its machine translation at least, so "is there a value" no longer
- * says anything. English is the source, so it passes.
+ * One row per tab, passing once a manager has reviewed every key in it: the
+ * text a reader of the locale sees, against its English as it stands. Every
+ * key has text, its machine translation at least, so "is there a value" says
+ * nothing. A tab part-way through names its count; one untouched or done
+ * needs none. English is the source, so it passes.
  */
-const tabAggregateGroups: GroupSpec<Ctx, WeMeditateAppStatusConfig>[] = tabs.map((tabSlug) => {
-  const tabLeaves = leaves.filter((l) => l.path.startsWith(`${tabSlug}.`))
-  return {
-    key: `translations-${tabSlug}`,
-    label: `${capitalized(tabSlug)} strings`,
-    description: `Every key under the ${capitalized(tabSlug)} translations tab has been reviewed in this locale.`,
-    type: 'aggregate',
-    threshold: tabLeaves.length,
-    rowDisplay: 'collapse-passing',
-    evaluate: async ({ translations, english }, { locale }) => {
-      const machine = machineFileFor(SLUG, locale)
-      const marks = marksOf(translations)
-      const items = tabLeaves.map((l) => {
-        const label = l.path.slice(tabSlug.length + 1)
-        const passed =
-          isEnglish(locale) ||
-          reviewState(
-            marks[l.path],
-            englishText(l, english),
-            readerText(l, storedValue(translations, l), codeValueFor(l, locale, machine)),
-          ) === 'reviewed'
-        return { id: label, label, checks: [{ key: 'is-reviewed', passed }] }
-      })
-      return { items }
-    },
-  }
-})
+const reviewGroup: GroupSpec<Ctx, WeMeditateAppStatusConfig> = {
+  key: 'translations-review',
+  label: 'Reviewed strings',
+  description: 'Every key in each translations tab has been reviewed in this locale.',
+  type: 'documents',
+  evaluate: async ({ translations, english }, { locale }) => {
+    const machine = machineFileFor(SLUG, locale)
+    const marks = marksOf(translations)
+    const reviewed = (l: TranslationLeaf) =>
+      reviewState(
+        marks[l.path],
+        englishText(l, english),
+        readerText(l, storedValue(translations, l), codeValueFor(l, locale, machine)),
+      ) === 'reviewed'
+    return tabs.map((tab) => {
+      const tabLeaves = leaves.filter((l) => l.path.startsWith(`${tab}.`))
+      const done = isEnglish(locale) ? tabLeaves.length : tabLeaves.filter(reviewed).length
+      const partial = done > 0 && done < tabLeaves.length
+      return {
+        id: tab,
+        label: partial
+          ? `${capitalized(tab)} · ${done} of ${tabLeaves.length} reviewed`
+          : capitalized(tab),
+        checks: [{ key: 'is-reviewed', passed: done === tabLeaves.length }],
+      }
+    })
+  },
+}
 
 export const translationsSection: SectionSpec<WeMeditateAppStatusConfig, Ctx> = {
   key: 'translations',
@@ -74,7 +77,7 @@ export const translationsSection: SectionSpec<WeMeditateAppStatusConfig, Ctx> = 
     'is-reviewed': {
       label: 'Reviewed',
       description:
-        'A manager marked the text this locale shows for the key reviewed, against its current English.',
+        'A manager marked the text this locale shows for every key in the tab reviewed, against its current English.',
     },
   },
   prepare: async ({ payload, locale, req }) => {
@@ -110,6 +113,6 @@ export const translationsSection: SectionSpec<WeMeditateAppStatusConfig, Ctx> = 
         ]
       },
     },
-    ...tabAggregateGroups,
+    reviewGroup,
   ],
 }
