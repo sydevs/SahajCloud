@@ -43,6 +43,7 @@ import * as migration_20261204_210516_payload_3_94 from './20261204_210516_paylo
 import * as migration_20261205_155245_region_iso_code from './20261205_155245_region_iso_code';
 import * as migration_20261205_170005_atlas_sync_629 from './20261205_170005_atlas_sync_629';
 import * as migration_20261207_210531_region_iso_code_snapshot from './20261207_210531_region_iso_code_snapshot';
+import * as migration_20261208_002411_atlas_submit_duplicate from './20261208_002411_atlas_submit_duplicate';
 
 export const migrations = [
   {
@@ -269,5 +270,10 @@ export const migrations = [
     up: migration_20261207_210531_region_iso_code_snapshot.up,
     down: migration_20261207_210531_region_iso_code_snapshot.down,
     name: '20261207_210531_region_iso_code_snapshot',
+  },
+  {
+    up: migration_20261208_002411_atlas_submit_duplicate.up,
+    down: migration_20261208_002411_atlas_submit_duplicate.down,
+    name: '20261208_002411_atlas_submit_duplicate'
   },
 ];
