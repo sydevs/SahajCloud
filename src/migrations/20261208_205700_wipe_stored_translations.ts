@@ -17,7 +17,8 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
  * in — a gate `availableLocales` now opens on machine coverage alone — and
  * drops the boot reconcile's records from `payload_kv`.
  *
- * Irreversible: `down` restores none of it.
+ * Irreversible: `down` restores none of it. It only takes back the `kn` and
+ * `fi` it offered, which the previous migration's `down` drops from the enum.
  */
 
 const TABLES = [
@@ -78,6 +79,7 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
             WITH ORDINALITY AS locale(value, ordinality)`)
 }
 
-export async function down(_args: MigrateDownArgs): Promise<void> {
-  // The wiped copy is gone; code supplies every key either way.
+export async function down({ db }: MigrateDownArgs): Promise<void> {
+  await db.execute(sql`
+    DELETE FROM "sy_atlas_config_available_locales" WHERE "value" IN ('kn', 'fi')`)
 }
