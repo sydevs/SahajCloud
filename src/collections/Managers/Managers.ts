@@ -12,6 +12,7 @@ import {
   validateNotificationPreferences,
 } from '@/lib/notifications/preferences'
 import { adminOnlyFieldAccess, getRoleOptions, getProjectOptions } from '@/plugins/access'
+import { clearEmailBounce } from '@/plugins/email/emailBounce'
 
 import { lockManagerFieldReads } from './access'
 import { helpRequest } from './endpoints/helpRequest'
@@ -25,6 +26,7 @@ export const Managers: CollectionConfig = {
   // `setProject` is the lightweight self-only Current Project write path (#532).
   // `inviteByEmail` is the manager pickers' find-or-create by address.
   endpoints: [setProject, helpRequest, inviteByEmail],
+  hooks: { afterChange: [clearEmailBounce] },
   auth: {
     // 7 days, in seconds (Payload's default is 2 hours). It bounds the JWT,
     // the session row and the cookie alike, and `createSession` reads it, so a
@@ -199,7 +201,7 @@ export const Managers: CollectionConfig = {
         },
         {
           // All Contact-tab fields are self-editable — no adminOnlyFieldAccess.
-          // Its label is what an invitation's "Configure notifications" opens.
+          // Its label is what a responsibility email's "Choose which emails you get" opens.
           label: MANAGER_NOTIFICATIONS_TAB,
           fields: [
             {
@@ -303,6 +305,24 @@ export const Managers: CollectionConfig = {
           ],
         },
       ],
+    },
+    {
+      // Written by the Resend bounce webhook alone, when an email to this
+      // address came back undeliverable, and cleared by a change of address
+      // (`clearEmailBounce`). The contacts table shows it beside the address.
+      // ⚠ Declared after the tabs: Payload remembers the open tab by the tabs
+      // field's position, so a field above it would forget every stored tab.
+      name: 'emailBouncedAt',
+      type: 'date',
+      label: 'Email bounced',
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        condition: (data) => Boolean(data?.emailBouncedAt),
+        description: 'Our last email to this address could not be delivered. Check the address.',
+        date: { pickerAppearance: 'dayAndTime' },
+      },
+      access: { update: () => false },
     },
     ...legacyMigrationFields(),
   ]),

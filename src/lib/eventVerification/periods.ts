@@ -6,8 +6,8 @@
  *
  * The verification period is the event manager's `event_verification`
  * notification frequency — that cadence IS the re-verification window. There
- * is no per-event override and no opt-out; an unset/unknown cadence falls back
- * to `3 Months` (Atlas's historical default).
+ * is no per-event override and no opt-out; an unknown cadence falls back to
+ * `3 Months`, the same default `NOTIFICATION_TYPES` gives an unset one.
  */
 
 /** Manager `event_verification` frequency → period length in days. */
@@ -15,6 +15,7 @@ export const VERIFICATION_PERIOD_DAYS: Record<string, number> = {
   Monthly: 30,
   '3 Months': 90,
   '6 Months': 180,
+  '9 Months': 270,
 }
 
 /** Fallback when a manager has no (or an unrecognised) cadence configured. */

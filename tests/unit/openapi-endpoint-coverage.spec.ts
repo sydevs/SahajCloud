@@ -132,6 +132,7 @@ const NOT_CLIENT_API = [
   'get /api/seed/{}', // an admin session seeds content; no client key reaches it
   'post /api/seed/{}', // the same route, its streaming POST
   'post /api/webhooks/cloudflare-stream', // Cloudflare's signed webhook, never a client
+  'post /api/webhooks/resend', // Resend's signed webhook, never a client
 ] as const
 
 describe('custom endpoint coverage (OpenAPI)', () => {

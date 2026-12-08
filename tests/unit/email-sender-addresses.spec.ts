@@ -43,6 +43,7 @@ const recipient = {
   name: 'Ravi',
   channel: 'email' as const,
   frequency: 'immediate',
+  managerId: 7,
 }
 
 const CASES: {
@@ -107,12 +108,14 @@ const CASES: {
           dashboardUrl: 'https://cloud.example.org/admin/',
           date: '5 November 2026',
           heading: 'Your events',
+          reason: 'you’re the contact person for classes on Sahaj Atlas',
           notificationsUrl: 'https://cloud.example.org/admin/account',
           recipientName: 'Mgr',
           registrations: [
             {
+              allTime: 12,
               allUrl: 'https://cloud.example.org/admin/collections/events/7/registrations',
-              heading: 'Sunday meditation · 1 new',
+              title: 'Sunday meditation',
               rows: [{ email: REGISTRANT, name: 'Asha' }],
             },
           ],

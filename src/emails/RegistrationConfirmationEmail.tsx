@@ -53,7 +53,7 @@ export function RegistrationConfirmationEmail({
           {websiteUrl ? (
             <>
               <br />
-              <Link href={websiteUrl} style={{ color: brand.colors.primary }}>
+              <Link href={websiteUrl} style={{ color: brand.linkColor }}>
                 {t('footer_website', { name: brand.productName })}
               </Link>
             </>

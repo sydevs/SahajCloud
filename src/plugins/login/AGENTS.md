@@ -1,9 +1,10 @@
 # Login (`src/plugins/login`)
 
 Passwordless sign-in for `Managers` (#837). It appends one hidden
-`magicLinkIssuedAt` column and two endpoints — `POST /api/managers/request-magic-link`
-and `POST /api/managers/redeem` (which spends any link) — to whatever
-`Managers.ts` already declares. Since #840 it is the only way in: managers hold no password.
+`magicLinkIssuedAt` column and three endpoints — `POST /api/managers/request-magic-link`,
+`POST /api/managers/redeem` (which spends any link) and `GET /api/managers/follow`
+(which records a click on a link to a public page and forwards there) — to
+whatever `Managers.ts` already declares. Since #840 it is the only way in: managers hold no password.
 
 `/admin/login` is the human surface (#838, #840): the plugin replaces Payload's
 login view with `src/components/admin/SignIn`, which asks for a link, confirms a
@@ -16,16 +17,19 @@ page's `?redirect=` rides the form into the token's signed `to` claim, and the
 redeem route lands there. That value is anonymous input, so `returnPath` keeps
 only an admin path and drops the sign-in and logout routes. A visitor already
 signed in is sent there directly, by the same rule — Payload's own
-`getSafeRedirect` would keep `/admin/logout`. An expired link cannot be read for
-a destination, so the fresh one it prompts lands on the dashboard.
+`getSafeRedirect` would keep `/admin/logout`. An expired link's claims are still
+authentic, so its "Send me a fresh link" (`renewExpiredLink`) mails a sign-in
+link to the account's stored address, returning to the same page.
 
 Four things worth knowing before you touch `Managers`:
 
-- ⚠ **Consuming a link sets `_verified`.** `Managers.auth.verify` is configured,
-  and the JWT strategy yields no user while that flag is false, so a session
-  minted for an unverified manager authenticates nobody. Following a link
-  delivered to the stored address is the same proof the verify mail asks for,
-  and an invited manager (#664) is unverified by definition.
+- ⚠ **Any click on a delivered link sets `_verified`** (`recordReached`).
+  `Managers.auth.verify` is configured, and the JWT strategy yields no user
+  while that flag is false, so a session minted for an unverified manager
+  authenticates nobody. Opening any emailed link — live or expired, on a page
+  or through the follow route — proves the stored address takes mail, and
+  nothing asks for that proof separately (owner decision, 2026-12-04).
+  `lastLoginAt` is what records a real sign-in.
 - ⚠ **`magicLinkIssuedAt` is written by `issueMagicLink` and the redeem route,
   and nothing else.** It is simultaneously the 60-second send throttle, the nonce
   the redeem route matches exactly, and — cleared — what makes a link single-use.

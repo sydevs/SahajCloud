@@ -45,10 +45,14 @@ import * as migration_20261204_011111_atlas_sync_592 from './20261204_011111_atl
 import * as migration_20261204_015320_atlas_drop_retired_592_groups from './20261204_015320_atlas_drop_retired_592_groups';
 import * as migration_20261204_174751_import_trust_coordinates from './20261204_174751_import_trust_coordinates';
 import * as migration_20261204_210516_payload_3_94 from './20261204_210516_payload_3_94';
+import * as migration_20261205_060324_email_bounced_at from './20261205_060324_email_bounced_at';
+import * as migration_20261205_154729_verification_three_months from './20261205_154729_verification_three_months';
+import * as migration_20261205_154730_verification_three_months_data from './20261205_154730_verification_three_months_data';
 import * as migration_20261205_155245_region_iso_code from './20261205_155245_region_iso_code';
 import * as migration_20261205_170005_atlas_sync_629 from './20261205_170005_atlas_sync_629';
 import * as migration_20261207_210531_region_iso_code_snapshot from './20261207_210531_region_iso_code_snapshot';
-import * as migration_20261207_210554_merge_snapshot_heal from './20261207_210554_merge_snapshot_heal';
+import * as migration_20261208_002411_atlas_submit_duplicate from './20261208_002411_atlas_submit_duplicate';
+import * as migration_20261208_040500_merge_snapshot_heal from './20261208_040500_merge_snapshot_heal';
 
 export const migrations = [
   {
@@ -287,6 +291,21 @@ export const migrations = [
     name: '20261204_210516_payload_3_94',
   },
   {
+    up: migration_20261205_060324_email_bounced_at.up,
+    down: migration_20261205_060324_email_bounced_at.down,
+    name: '20261205_060324_email_bounced_at',
+  },
+  {
+    up: migration_20261205_154729_verification_three_months.up,
+    down: migration_20261205_154729_verification_three_months.down,
+    name: '20261205_154729_verification_three_months',
+  },
+  {
+    up: migration_20261205_154730_verification_three_months_data.up,
+    down: migration_20261205_154730_verification_three_months_data.down,
+    name: '20261205_154730_verification_three_months_data',
+  },
+  {
     up: migration_20261205_155245_region_iso_code.up,
     down: migration_20261205_155245_region_iso_code.down,
     name: '20261205_155245_region_iso_code',
@@ -302,8 +321,13 @@ export const migrations = [
     name: '20261207_210531_region_iso_code_snapshot',
   },
   {
-    up: migration_20261207_210554_merge_snapshot_heal.up,
-    down: migration_20261207_210554_merge_snapshot_heal.down,
-    name: '20261207_210554_merge_snapshot_heal',
+    up: migration_20261208_002411_atlas_submit_duplicate.up,
+    down: migration_20261208_002411_atlas_submit_duplicate.down,
+    name: '20261208_002411_atlas_submit_duplicate',
+  },
+  {
+    up: migration_20261208_040500_merge_snapshot_heal.up,
+    down: migration_20261208_040500_merge_snapshot_heal.down,
+    name: '20261208_040500_merge_snapshot_heal'
   },
 ];

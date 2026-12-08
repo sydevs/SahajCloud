@@ -30,5 +30,13 @@ export { buildSmtpTransportOptions, warnEmailDisabled } from './smtp'
 export type { SmtpTransportOptions } from './smtp'
 export { renderEmail } from './render'
 export { MANAGER_EMAIL_FROM, USER_EMAIL_FROM } from './senders'
-export { DEFAULT_EMAIL_PROJECT, getClientEmailBrand, getEmailBrand } from './brand'
+export { EMAIL_ICON_TONES, emailIconUrl } from './icons'
+export type { EmailIcon } from './icons'
+export {
+  CARD_BACKGROUND,
+  DEFAULT_EMAIL_PROJECT,
+  getClientEmailBrand,
+  getEmailBrand,
+  PROJECT_PURPOSE,
+} from './brand'
 export type { EmailBrand } from './brand'
