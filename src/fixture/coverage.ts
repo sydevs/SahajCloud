@@ -3,6 +3,7 @@ import type { FlattenedField, SanitizedCollectionConfig } from 'payload'
 
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
+import { walkFieldValues } from '@/lib/utilities/walkFieldValues'
 
 import { ID } from './ids'
 import { FIXTURE_ID_FLOOR, type CollectionFixture } from './types'
@@ -48,31 +49,17 @@ type Values = Map<string, Set<string>>
 
 /** Record every select and radio value `data` holds, keyed by the field's dotted path. */
 function collectValues(fields: FlattenedField[], data: unknown, prefix: string, out: Values): void {
-  if (!data || typeof data !== 'object') return
-  const row = data as Record<string, unknown>
-  for (const field of fields) {
-    if (!('name' in field)) continue
-    const path = prefix ? `${prefix}.${field.name}` : field.name
-    const value = row[field.name]
-    if (field.type === 'select' || field.type === 'radio') {
+  walkFieldValues(
+    fields,
+    data,
+    (field, value, path) => {
+      if (field.type !== 'select' && field.type !== 'radio') return
       const set = out.get(path) ?? new Set<string>()
       for (const v of [value].flat()) if (v != null) set.add(String(v))
       out.set(path, set)
-    } else if (field.type === 'array') {
-      for (const item of Array.isArray(value) ? value : []) {
-        collectValues(field.flattenedFields, item, path, out)
-      }
-    } else if (field.type === 'blocks') {
-      for (const item of Array.isArray(value) ? value : []) {
-        const block = field.blocks?.find(
-          (b) => b.slug === (item as { blockType?: string })?.blockType,
-        )
-        if (block) collectValues(block.flattenedFields, item, `${path}[${block.slug}]`, out)
-      }
-    } else if ('flattenedFields' in field) {
-      collectValues(field.flattenedFields, value, path, out)
-    }
-  }
+    },
+    prefix,
+  )
 }
 
 /** Every select and radio a collection declares, with its options. */

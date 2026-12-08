@@ -194,12 +194,22 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
       setSibling('name', picked.name)
     }
     // Overwritten, not skip-if-populated: a re-picked country must not keep the
-    // previous country's code.
-    if (config.populateCountrySlug && picked.countryCode) {
+    // previous country's code. A state's code carries a hyphen, so only a bare
+    // alpha-2 is a country's own.
+    if (config.populateCountrySlug && picked.isoCode && !picked.isoCode.includes('-')) {
       dispatchFields({
         type: 'UPDATE',
         path: toSiblingPath(path, 'slug'),
-        value: picked.countryCode.toLowerCase(),
+        value: picked.isoCode.toLowerCase(),
+      })
+    }
+    // Overwritten for the same reason. The field's own hook upper-cases and
+    // judges the shape, so the code goes over as Mapbox spelled it.
+    if (config.populateIsoCode && picked.isoCode) {
+      dispatchFields({
+        type: 'UPDATE',
+        path: toSiblingPath(path, 'isoCode'),
+        value: picked.isoCode,
       })
     }
     // Overwritten for the same reason. The field's own hook upper-cases and

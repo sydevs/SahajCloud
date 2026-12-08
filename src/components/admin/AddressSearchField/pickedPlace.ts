@@ -26,8 +26,6 @@ export interface PickedPlace {
   name?: string
   /** The feature's own id; absent where Mapbox returned none. */
   mapboxId?: string
-  /** A picked country's own ISO 3166-1 alpha-2 code; absent for any finer feature. */
-  countryCode?: string
   /** A picked country's or state's own ISO code (`IN`, `IN-MH`); absent for any other feature. */
   isoCode?: string
 }
@@ -82,8 +80,6 @@ export function readPickedPlace(feature: MapboxFeature): PickedPlace {
     },
     name: properties?.name,
     mapboxId: properties?.mapbox_id,
-    // v6 gives a country result a `country` context describing itself.
-    countryCode: properties?.feature_type === 'country' ? countryCode : undefined,
     isoCode: ownIsoCode(feature),
   }
 }

@@ -15,15 +15,19 @@
  * resave. A failed lookup, or a write the collection refuses, is listed and
  * skipped, never fatal; re-run to retry.
  *
- * `--skip <id,id>` leaves regions out: a grouping whose Mapbox id is a bigger place (a
- * "North of England" pointing at England) would otherwise take that place's code.
+ * `--skip` leaves a region alone. Mapbox's answer is the wrong place's whenever a
+ * region's `mapboxId` names another place: "North of England" carries England's
+ * id, so it would take England's code and then England's outline.
  *
  * Usage:
  *   pnpm tsx scripts/backfill-region-points.ts            # dry run
- *   pnpm tsx scripts/backfill-region-points.ts --apply --skip 12,34
+ *   pnpm tsx scripts/backfill-region-points.ts --apply
+ *   pnpm tsx scripts/backfill-region-points.ts --skip 1342
  *
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
  */
+import { parseArgs } from 'node:util'
+
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { lookupMapboxPoint } from '../src/lib/mapbox/geocoder'
@@ -32,12 +36,18 @@ import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBo
 
 async function main(): Promise<void> {
   loadEnvFiles()
-  // `--force` beside `--apply`, as `scripts/AGENTS.md` asks of any script that
-  // changes state.
-  const apply = process.argv.includes('--apply') || process.argv.includes('--force')
-  const skipAt = process.argv.indexOf('--skip')
-  const skip = new Set(
-    skipAt >= 0 ? (process.argv[skipAt + 1] ?? '').split(',').filter(Boolean).map(Number) : [],
+  const flags = parseArgs({
+    options: {
+      apply: { type: 'boolean' },
+      // `--force` beside `--apply`, as `scripts/AGENTS.md` asks of any script
+      // that changes state.
+      force: { type: 'boolean' },
+      skip: { type: 'string', multiple: true },
+    },
+  }).values
+  const apply = Boolean(flags.apply || flags.force)
+  const skipped = new Set(
+    (flags.skip ?? []).flatMap((value) => value.split(',')).map((id) => Number(id.trim())),
   )
   if (!process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) {
     console.error('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN is not set; nothing can be looked up.')
@@ -66,10 +76,10 @@ async function main(): Promise<void> {
     (region.level === 'country' || region.level === 'region') && !region.isoCode
   const todo = docs.filter(
     (region) =>
+      !skipped.has(region.id) &&
       typeof region.mapboxId === 'string' &&
       region.mapboxId !== '' &&
       !isManualMapboxId(region.mapboxId) &&
-      !skip.has(region.id) &&
       (needsPoint(region) || needsCode(region)),
   )
   console.log(

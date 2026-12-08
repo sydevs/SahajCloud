@@ -51,13 +51,18 @@ describe('previewNoticePlugin', () => {
     ).toEqual(['lectures'])
   })
 
-  it('watches no global in the repo — every previewing one is a scoped session', () => {
+  it('watches the translations globals, whose consumers answer the handshake, and not the config', () => {
     const previewing = (apply({ globals: globals as GlobalConfig[] }).globals ?? []).filter(
       (g) => g.admin?.livePreview,
     )
 
-    expect(previewing.length).toBeGreaterThan(0)
-    expect(previewing.filter((g) => onGlobal(g).includes(LIVE_PREVIEW_NOTICE))).toEqual([])
+    expect(
+      previewing
+        .filter((g) => onGlobal(g).includes(LIVE_PREVIEW_NOTICE))
+        .map((g) => g.slug)
+        .sort(),
+    ).toEqual(['sy-atlas-translations', 'wm-web-translations'])
+    expect(previewing.some((g) => g.slug === 'wm-web-config')).toBe(true)
   })
 
   it('adds nothing to an entity that says its consumer answers no handshake', () => {

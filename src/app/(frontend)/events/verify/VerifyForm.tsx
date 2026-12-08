@@ -55,7 +55,9 @@ export function VerifyForm({
   const secondaryActions: PageAction[] = [
     // Signs them in, so it must be a `POST` — see `PageAction.method`.
     { label: 'Update the details', href: editUrl, variant: 'secondary', method: 'post' },
-    ...(eventUrl ? [{ label: 'View event', href: eventUrl, variant: 'secondary' as const }] : []),
+    ...(eventUrl
+      ? [{ label: 'View on the map', href: eventUrl, variant: 'secondary' as const }]
+      : []),
     ...(atlasHome
       ? [{ label: 'Back to Sahaj Atlas', href: atlasHome, variant: 'secondary' as const }]
       : []),
@@ -63,10 +65,10 @@ export function VerifyForm({
 
   return (
     <PublicPage iconSrc={iconSrc} title={brand.productName}>
-      <h2 style={heading}>Is this event still running?</h2>
+      <h2 style={heading}>Is your class still running?</h2>
       <p style={lead}>
-        If the details below for <strong>{eventTitle}</strong> are still right, verify it to keep it
-        listed on Sahaj Atlas. If something has changed, update the details instead.
+        If the details below for <strong>{eventTitle}</strong> are still right, say so to keep it on
+        the map. If something has changed, update the details instead.
       </p>
 
       {details && <EventSummary brand={brand} details={details} />}
@@ -74,7 +76,7 @@ export function VerifyForm({
       <form action={formAction}>
         <input type="hidden" name="link" value={link} />
         <button type="submit" disabled={pending} style={primaryButton(brand)}>
-          {pending ? 'Verifying…' : 'Verify this event'}
+          {pending ? 'Saving…' : 'Yes, it’s still running'}
         </button>
       </form>
 

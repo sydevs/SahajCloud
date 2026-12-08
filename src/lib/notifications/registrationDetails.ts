@@ -237,6 +237,24 @@ export type RegistrationLocation =
   | { type: 'offline'; address: string; mapsUrl: string | null }
   | { type: 'unspecified' }
 
+/**
+ * The event columns a registrant email reads — narrower than `Event` on
+ * purpose, so a fixed sample is type-checked and a column renamed in
+ * `payload-types.ts` fails the build here rather than rendering a blank line.
+ */
+export type RegistrationEmailEvent = Pick<
+  Event,
+  | 'address'
+  | 'contactName'
+  | 'contactPhone'
+  | 'description'
+  | 'eventType'
+  | 'id'
+  | 'onlineUrl'
+  | 'schedule'
+  | 'title'
+>
+
 /** Facts the confirmation email renders. Chrome/labels are resolved separately. */
 export interface RegistrationEmailDetails {
   eventTitle: string
@@ -280,7 +298,7 @@ export function occurrenceLine(
  * this issues no queries and stays unit-testable.
  */
 export function buildRegistrationEmailDetails(
-  event: Event,
+  event: RegistrationEmailEvent,
   text: ScheduleText = {},
 ): RegistrationEmailDetails {
   const address = addressOneLine(event.address ?? {})
@@ -314,7 +332,7 @@ export function buildRegistrationEmailDetails(
  * and the session count dropped — a reminder is about one session, not the run.
  */
 export function buildReminderEmailDetails(
-  event: Event,
+  event: RegistrationEmailEvent,
   occurrenceIso: string,
   text: ScheduleText = {},
 ): RegistrationEmailDetails {

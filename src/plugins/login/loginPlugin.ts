@@ -9,6 +9,7 @@ import type {
 
 import { selfOrAdminFieldAccess } from '@/plugins/access'
 
+import { follow } from './endpoints/follow'
 import { redeem } from './endpoints/redeem'
 import { requestMagicLink } from './endpoints/requestMagicLink'
 import { managerJoins, MANAGERS_COLLECTION } from './grantSummary'
@@ -394,6 +395,7 @@ export function loginPlugin(options: LoginPluginOptions = {}): Plugin {
             ...(collection.endpoints || []),
             requestMagicLink(entry),
             redeem(entry),
+            follow(entry),
             ...(servesManagers ? [startImpersonation, stopImpersonation] : []),
           ],
         }

@@ -136,8 +136,8 @@ describe('deliverRegistration', () => {
   it('words a first signup as a new registration', async () => {
     const { subject, html } = await deliver([])
 
-    expect(subject).toBe('New registration: Tuesday Evening Meditation')
-    expect(html).toContain('New event registration')
+    expect(subject).toBe('New signup for Tuesday Evening Meditation')
+    expect(html).toContain('has signed up for')
   })
 
   /**
@@ -155,8 +155,8 @@ describe('deliverRegistration', () => {
       },
     ])
 
-    expect(subject).toBe('Updated registration: Tuesday Evening Meditation')
-    expect(html).toContain('Updated event registration')
+    expect(subject).toBe('Updated signup for Tuesday Evening Meditation')
+    expect(html).toContain('has updated their signup for')
   })
 
   /**
@@ -176,7 +176,7 @@ describe('deliverRegistration', () => {
       },
     ])
 
-    expect(subject).toBe('New registration: Tuesday Evening Meditation')
+    expect(subject).toBe('New signup for Tuesday Evening Meditation')
   })
 })
 

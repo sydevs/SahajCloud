@@ -80,8 +80,8 @@ export interface LoginCollectionConfig {
   isEligible?: (doc: LoginDocument) => boolean
   /**
    * The tab of the account page that holds the collection's notification
-   * preferences, by label. An accepted account's invitation links there
-   * ("Configure notifications"); without one it lands on the default tab.
+   * preferences, by label. A responsibility email's footer links there
+   * ("Choose which emails you get"); without one it lands on the default tab.
    */
   notificationsTab?: string
   /**

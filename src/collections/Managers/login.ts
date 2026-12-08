@@ -41,7 +41,7 @@ export const managersLogin: LoginCollectionConfig = {
   // Same predicate as `requireActiveManager`, read off the fetched document
   // rather than `req.user` — both endpoints are anonymous.
   isEligible: (doc) => doc.type !== MANAGER_INACTIVE,
-  // An invitation's "Configure notifications" opens the account on this tab.
+  // A responsibility email's "Choose which emails you get" opens the account on this tab.
   notificationsTab: MANAGER_NOTIFICATIONS_TAB,
   // A manager signs in by link only (#840). The plugin turns this into
   // `auth.disableLocalStrategy` plus `maxLoginAttempts: 0`; `clients` is served

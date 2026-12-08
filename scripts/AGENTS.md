@@ -39,7 +39,12 @@ feature branch would migrate production (#1138). Only a local-only script, such 
   that have none, and `isoCode` for countries and states that have none (what the Regions `fillRegionPoint` hook
   does on a save). ⚠ **A dry run until
   `--apply`.** Run against production only on the owner's go-ahead: `--apply` goes through the
-  Local API, so each write runs the collection's hooks.
+  Local API, so each write runs the collection's hooks. `--skip <id>` leaves out a region whose
+  `mapboxId` names another place, which would otherwise take that place's code.
+- **`build-region-shapes.ts`** — writes `src/collections/Regions/shapes/`, the outlines the Regions
+  `shape` field reads, from Natural Earth admin-0/admin-1 files. Touches no database: commit its
+  output. ⚠ A file read off disk at runtime ships only because `next.config.ts` traces that
+  folder; a new runtime file elsewhere needs its own entry there.
 - **`signin-link.ts`** — ⚠ **production's break-glass entry** when email delivery is down (#840).
   A script, not a route, so it grants nothing without `DATABASE_URL` and `PAYLOAD_SECRET`.
 - **`redeem-signin-link.ts`** — the way to authenticate a remote seed run (`seeds/AGENTS.md`). ⚠

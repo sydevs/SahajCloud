@@ -1,5 +1,5 @@
 /**
- * The three login link kinds (#837, #839).
+ * The login link kinds (#837, #839), and the follow link that signs nobody in.
  *
  * The property under test is the **audience separation**: a token minted for
  * one link type must not verify as the other. `verifyToken` checks the audience
@@ -27,6 +27,7 @@ import {
   SIGNIN_TOKEN_TTL_MS,
 } from '@/plugins/login'
 import { IMPERSONATION_TOKEN_KIND } from '@/plugins/login/impersonation/cookie'
+import { readFollowToken, signFollowToken } from '@/plugins/login/token'
 
 const SECRET = 'test-secret-for-login-tokens'
 const NOW = new Date('2026-09-23T12:00:00.000Z')
@@ -35,15 +36,19 @@ const claims = { collection: 'managers', issuedAt: NOW.getTime(), userId: 42 }
 
 const link = { ...claims, label: 'Tuesday Evening Meditation', to: '/admin/collections/events/7' }
 
+const followClaims = { ...claims, url: 'https://atlas.test/lyon/tuesday' }
+
 describe('login token kinds', () => {
   it('mints each link type under its own audience, and none collides', async () => {
     const signin = decodeJwt(await signSigninToken(claims, SECRET, NOW))
     const invite = decodeJwt(await signInviteToken(claims, SECRET, NOW))
     const page = decodeJwt(await signLinkToken(link, SECRET, NOW))
+    const follow = decodeJwt(await signFollowToken(followClaims, SECRET, NOW))
 
     expect(signin.aud).toBe('manager-signin')
     expect(invite.aud).toBe('manager-invite')
     expect(page.aud).toBe('manager-link')
+    expect(follow.aud).toBe('manager-follow')
 
     // The other kinds in use, asserted as strings because signing one needs
     // nothing this spec has.
@@ -51,6 +56,7 @@ describe('login token kinds', () => {
       signin.aud,
       invite.aud,
       page.aud,
+      follow.aud,
       'submission-feedback',
       'submission-unsubscribe',
       IMPERSONATION_TOKEN_KIND,
@@ -280,11 +286,62 @@ describe('readAnyLoginToken', () => {
     }
   })
 
-  it('names the kind of an expired token, so the page can say how long it lasted', async () => {
+  it('names the kind and holder of an expired token, so the page can offer a fresh one', async () => {
     const aged = new Date(NOW.getTime() + INVITE_TOKEN_TTL_MS + 1000)
 
     await expect(
       readAnyLoginToken(await signInviteToken(claims, SECRET, NOW), SECRET, aged),
-    ).resolves.toEqual({ status: 'expired', kind: 'invite' })
+    ).resolves.toEqual({
+      status: 'expired',
+      kind: 'invite',
+      claims: { collection: 'managers', userId: 42 },
+    })
+  })
+
+  it('keeps an expired page link’s landing page, and only inside the admin', async () => {
+    const aged = new Date(NOW.getTime() + LINK_TOKEN_TTL_MS + 1000)
+
+    const result = await readAnyLoginToken(await signLinkToken(link, SECRET, NOW), SECRET, aged)
+
+    expect(result).toEqual({
+      status: 'expired',
+      kind: 'link',
+      claims: { collection: 'managers', userId: 42, to: link.to },
+    })
+  })
+
+  it('names no holder for an expired token signed with another secret', async () => {
+    const aged = new Date(NOW.getTime() + LINK_TOKEN_TTL_MS + 1000)
+    const forged = await signLinkToken(link, 'another-secret', NOW)
+
+    await expect(readAnyLoginToken(forged, SECRET, aged)).resolves.toEqual({ status: 'invalid' })
+  })
+})
+
+describe('follow links', () => {
+  it('round-trips the page it forwards to, and never expires', async () => {
+    const token = await signFollowToken(followClaims, SECRET, NOW)
+
+    await expect(readFollowToken(token, SECRET)).resolves.toEqual({
+      status: 'valid',
+      claims: followClaims,
+    })
+    // No `exp` at all, and the reader takes no clock, so a year-late click lands.
+    expect(decodeJwt(token).exp).toBeUndefined()
+  })
+
+  it('forwards only to a web address, even one it signed', async () => {
+    for (const url of ['javascript:alert(1)', 'data:text/html,x', '/admin', 'not a url']) {
+      const token = await signFollowToken({ ...followClaims, url }, SECRET, NOW)
+      await expect(readFollowToken(token, SECRET), url).resolves.toEqual({ status: 'invalid' })
+    }
+  })
+
+  it('is not a sign-in, and a sign-in is not a follow link', async () => {
+    const follow = await signFollowToken(followClaims, SECRET, NOW)
+    const page = await signLinkToken(link, SECRET, NOW)
+
+    await expect(readAnyLoginToken(follow, SECRET, NOW)).resolves.toEqual({ status: 'invalid' })
+    await expect(readFollowToken(page, SECRET)).resolves.toEqual({ status: 'invalid' })
   })
 })

@@ -34,6 +34,11 @@ unset hides that path in the widget), `defaultMapCenter` group (required
 
 **WeMeditate Web** also carries `availableLocales`, after `homePage`.
 
+**Both We Meditate configs carry `pageTags`**, a `select` each declares inline. A page belongs to a
+service when any page field of that config names it or it carries one of these tags, and a
+client reads no other page (an app key also reads the website's) — `docs/rules/access.md`, "Which
+pages a client reads". A page field added to either config places its pages automatically.
+
 ### `availableLocales` — the language set, gated on published translations
 
 `availableLocalesField({ translationsSlug, description })`
@@ -278,8 +283,8 @@ value }` pairs. `TranslationsRow` renders each key as its own row.
   English reference value.
 
 A top-level group may also declare `preview` — where the Live Preview panel
-points while that tab is open (`{ path?, params?, autoOpen? }`, see
-`previewTargetField`). The builder injects it as the tab's first field, so a
+points while that tab is open (`{ path?, params?, autoOpen? }`, or
+`{ adminPage }` for a page this admin hosts — see `previewTargetField`). The builder injects it as the tab's first field, so a
 translator edits each string against the screen it appears on. It is read on
 a **top-level** group only: a sub-group is a collapsible, and a collapsed one
 still mounts its fields. A group with no `preview` leaves the panel on the

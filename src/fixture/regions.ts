@@ -41,7 +41,9 @@ export default fixture('regions', [
       mapboxId: manual('northmarch'),
       name: 'Fixture Northmarch',
       slug: 'fixture-northmarch',
-      isoCode: 'XV-NM',
+      // Hertfordshire's, so a preview outlines it: it lies where this invented state does, and no
+      // production state carries it (the UK's are groupings with no code).
+      isoCode: 'GB-HRT',
       generateSlug: false,
       latitude: 51.8,
       longitude: -0.2,
@@ -165,6 +167,7 @@ export default fixture('regions', [
       mapboxId: manual('tamarind-coast'),
       name: 'Fixture Tamarind Coast',
       slug: 'fixture-tamarind-coast',
+      // Invented, so no outline.
       isoCode: 'XT-TC',
       generateSlug: false,
       latitude: 48.7,

@@ -1,14 +1,14 @@
 import type { Metadata } from 'next'
 
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 
-import { MANAGER_SIGNIN_PATH } from '@/collections/Managers/login'
+import { MANAGER_SIGNIN_PATH, managersLogin } from '@/collections/Managers/login'
 import { serverEnv } from '@/lib/env'
 import { buildEventEmailDetails } from '@/lib/notifications'
 import { getProjectEmailIcon } from '@/plugins/access'
 import { getEmailBrand } from '@/plugins/email'
-import { readLinkToken } from '@/plugins/login'
+import { readLinkToken, recordReachedByToken } from '@/plugins/login'
 
 import config from '@payload-config'
 
@@ -41,8 +41,12 @@ const BRAND = 'sahaj-atlas' as const
  *
  * The link is a login-plugin page link (`manager-link`) whose `verifies` claim
  * names the event. A tampered one, or one without that claim, 404s — the page
- * is invisible without a genuine link. A pre-#839 `?token=` link arrives as an
- * expired one: it is authentic, and its holder deserves to be told what to do.
+ * is invisible without a genuine link. Opening a genuine one, live or expired,
+ * confirms the address (`recordReachedByToken`), the page's one write.
+ *
+ * An expired link goes to the sign-in page, which offers "Send me a fresh link"
+ * for it — one click to a link that opens the same event. A pre-#839 `?token=`
+ * link has no claims to renew, so it is told what to do instead.
  */
 export default async function VerifyEventPage({
   searchParams,
@@ -56,8 +60,14 @@ export default async function VerifyEventPage({
   const atlasHome = serverEnv.WEMEDITATE_WEB_URL ? `${serverEnv.WEMEDITATE_WEB_URL}/map` : null
 
   const result = await readLinkToken(link, payload.secret)
+  if (result.status !== 'invalid') {
+    await recordReachedByToken({ config: managersLogin, payload, token: link })
+  }
+  if (result.status === 'expired') {
+    redirect(`${MANAGER_SIGNIN_PATH}?token=${encodeURIComponent(link)}`)
+  }
 
-  if (result.status === 'expired' || (!link && token)) {
+  if (!link && token) {
     return (
       <VerificationCard
         brand={brand}
