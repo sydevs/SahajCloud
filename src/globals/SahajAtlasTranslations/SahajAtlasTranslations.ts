@@ -66,10 +66,6 @@ export const SahajAtlasTranslations: GlobalConfig = {
       // widget's drawer layout is designed against it.
       breakpoints: [{ label: 'Mobile', name: 'mobile', width: 390, height: 844 }],
     },
-    // shortcut: no watchdog over this panel, because a widget older than
-    // sydevs/SahajAtlasWeb's translations session answers no handshake and would
-    // read as blocked; drop this once every deployed widget calls `ready()`.
-    custom: { livePreviewSubscribes: false },
   },
   endpoints: [atlasEmailPreview],
   versions: {
