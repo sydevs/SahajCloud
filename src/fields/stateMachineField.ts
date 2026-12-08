@@ -38,7 +38,6 @@ export function stateMachineField<State extends string, Actor extends string, Do
   options: StateMachineFieldOptions<State>,
 ): SelectField {
   const { labels, enumName, admin, ...rest } = options
-  const lifecycle: MountedLifecycle = { field: machine.field, opensAt: machine.opensAt }
   return {
     ...rest,
     name: machine.field,
@@ -50,21 +49,13 @@ export function stateMachineField<State extends string, Actor extends string, Do
     enumName,
     options: machine.states.map((value) => ({ label: labels[value], value })),
     admin: { ...admin, readOnly: true },
-    custom: { lifecycle },
+    custom: { lifecycle: machine },
     hooks: { beforeChange: [guardTransition(machine)] },
   }
 }
 
-/** What a reader needs of the machine on a column, published on the field's `custom`. */
-export interface MountedLifecycle {
-  /** The column the state lives in. */
-  field: string
-  /** The state a document that declares none is at, which is the column's default. */
-  opensAt: string
-}
-
 /**
- * The lifecycle a collection mounts, or null — read off the field this factory
+ * The machine a collection mounts, or null — read off the field this factory
  * built, never from a list beside the caller.
  *
  * ⚠ **Derived, never declared**, as `cascadeChildPairs` is
@@ -73,13 +64,23 @@ export interface MountedLifecycle {
  * `status` of their own, which no machine governs, so matching on the name
  * alone answers for them too. Matching on the mount cannot.
  *
+ * The table itself, not the two or three fields a caller wants: the fixture
+ * loader reads `field` and `opensAt`, its coverage guard `states` and `name`,
+ * and a published copy would be free to disagree with the machine.
+ *
  * Reads the top level after flattening, which is where both mounts sit. A
  * machine mounted inside a named group or tab would read as none.
+ *
+ * ⚠ **A caller built before the config is.** `FIXTURE_CONTEXT`
+ * (`@/fixture/load`) names both machines itself because it is a module
+ * constant, so there is no config for it to ask.
  */
-export function mountedLifecycle(config: SanitizedCollectionConfig): MountedLifecycle | null {
+export function mountedLifecycle(
+  config: SanitizedCollectionConfig,
+): StateMachine<string, string, never> | null {
   for (const field of config.flattenedFields) {
     const lifecycle = isRecord(field.custom) ? field.custom.lifecycle : undefined
-    if (isRecord(lifecycle)) return lifecycle as unknown as MountedLifecycle
+    if (isRecord(lifecycle)) return lifecycle as unknown as StateMachine<string, string, never>
   }
   return null
 }
