@@ -299,10 +299,8 @@ function namesMissingRow(value: unknown, missing: Set<number>): boolean {
  * the floor that the fixture no longer names is deleted. A row below the floor
  * is never read or written.
  *
- * The hash alone was the test, and it left two rows unhealed until the first
- * boot of a new day moved a dated entry's hash — too late for a required check
- * (#1370). What the hash cannot see is what a writer other than this loader
- * did: see {@link rowStanding} and {@link namesMissingRow}.
+ * What the hash cannot see is what a writer other than this loader did: see
+ * {@link rowStanding} and {@link namesMissingRow} (#1370).
  *
  * One Postgres advisory lock serialises loads, so two boots — a dev reload, two
  * replicas — never write at once; the second finds nothing to do.
