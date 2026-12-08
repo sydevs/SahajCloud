@@ -7,7 +7,7 @@
  * to a page's box.
  *
  * Walks every region whose coordinates are empty, that is a country or state with no code,
- * or that has no box, asks
+ * or that has no box or one under 1 km a side, asks
  * Mapbox for each id in turn, and prints what it would write. A manual region takes only its
  * box, computed from its circle with no request. A place Mapbox gives no code or box keeps none.
  *
@@ -80,7 +80,9 @@ async function main(): Promise<void> {
     region.latitude == null || region.longitude == null
   const needsCode = (region: (typeof docs)[number]) =>
     (region.level === 'country' || region.level === 'region') && !region.isoCode
-  const needsBbox = (region: (typeof docs)[number]) => region.level !== 'venue' && !region.bbox
+  // An undersized box is one stored before the 1 km minimum.
+  const needsBbox = (region: (typeof docs)[number]) =>
+    region.level !== 'venue' && (!region.bbox || withMinimumSide(region.bbox) !== region.bbox)
   const todo = docs.filter(
     (region) =>
       !skipped.has(region.id) &&

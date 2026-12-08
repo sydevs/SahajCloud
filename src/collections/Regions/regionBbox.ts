@@ -15,8 +15,10 @@ const box = (west: number, south: number, east: number, north: number): RegionBb
 ]
 
 /**
- * The box grown about its centre until each side is at least 1 km, rounded to about 0.1 m.
- * ⚠ A box over the antimeridian (west exceeds east) is left as it is: none is that small.
+ * The box grown about its centre until each side is at least 1 km, rounded to about 0.1 m; the
+ * same box where it already is. ⚠ A box over the antimeridian (west exceeds east) is left as it
+ * is: none is that small. shortcut: a box clamped at a pole or the antimeridian stays under 1 km
+ * there, until a region sits at one.
  */
 export function withMinimumSide(bbox: RegionBbox): RegionBbox {
   if (!bbox) return null
@@ -25,6 +27,7 @@ export function withMinimumSide(bbox: RegionBbox): RegionBbox {
   const growLat = Math.max(0, MIN_SIDE_METRES / METRES_PER_DEGREE - (north - south)) / 2
   const growLng =
     Math.max(0, MIN_SIDE_METRES / metresPerLngDegree((south + north) / 2) - (east - west)) / 2
+  if (!growLat && !growLng) return bbox
   return box(west - growLng, south - growLat, east + growLng, north + growLat)
 }
 
