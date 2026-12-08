@@ -265,30 +265,12 @@ describe('Regions child-join recursive descendants', () => {
       expect(city.webPath).toBe(`/be/${String(city.slug)}`)
     })
 
-    it('refuses a geocoded country slugged from its name, after the generator runs', async () => {
-      const urn = (key: string) => Buffer.from(`urn:mbxplc:${key}`).toString('base64url')
-      const refused = {
-        data: { errors: [{ path: 'slug', message: expect.stringContaining('ISO code') }] },
-      }
-      await expect(
-        createRegion({ name: 'Tuvalu', level: 'country', mapboxId: urn('isoRefused') }),
-      ).rejects.toMatchObject(refused)
+    // The atlas reads a country's code from `isoCode` (#1360), so a slug need not be it.
+    it('keeps a geocoded country slugged from its name', async () => {
+      const mapboxId = Buffer.from('urn:mbxplc:isoFree').toString('base64url')
+      const country = await createRegion({ name: 'Tuvalu', level: 'country', mapboxId })
 
-      const accepted = await createRegion({
-        name: 'Tuvalu',
-        level: 'country',
-        mapboxId: urn('isoAccepted'),
-        slug: 'TV',
-      })
-      expect((await readRegion(accepted)).slug).toBe('tv')
-      await expect(
-        payload.update({
-          collection: 'regions',
-          id: accepted,
-          overrideAccess: true,
-          data: createData<'regions'>({ generateSlug: true }),
-        }),
-      ).rejects.toMatchObject(refused)
+      expect((await readRegion(country)).slug).toBe('tuvalu')
     })
   })
 

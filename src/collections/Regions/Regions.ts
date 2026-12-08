@@ -16,7 +16,6 @@ import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
-import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
 import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
@@ -482,11 +481,6 @@ export const Regions: CollectionConfig = {
         // stays cascade-safe.
         if (field.fields[0].type === 'checkbox') {
           field.fields[0].defaultValue = false
-          // Last on the chain, so it judges the slug `generateSlug` leaves.
-          field.fields[0].hooks = {
-            ...field.fields[0].hooks,
-            beforeChange: [...(field.fields[0].hooks?.beforeChange ?? []), requireCountryCodeSlug],
-          }
         }
         return field
       },
