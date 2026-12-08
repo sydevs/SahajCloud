@@ -3,7 +3,7 @@ import type { Payload, PayloadRequest } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { FIXTURES } from '@/fixture'
-import { refusalMessage } from '@/fixture/gate'
+import { refusalLine } from '@/fixture/gate'
 import { loadFixture, type LoadReport } from '@/fixture/load'
 import { fixture, type CollectionFixture } from '@/fixture/types'
 import { loadServicePages, PAGE_SERVICE_GLOBALS, type PageService } from '@/lib/pageServices'
@@ -36,7 +36,7 @@ describe('preview fixture loader', () => {
   ]
 
   const describe_ = ({ slug, id, error }: LoadReport['errors'][number]) =>
-    `${slug}${id == null ? '' : ` ${id}`}: ${refusalMessage(error)}`
+    `${slug}${id == null ? '' : ` ${id}`}: ${refusalLine(error)}`
 
   const read = (id: number) =>
     payload.findByID({ collection: 'narrators', id, depth: 0, disableErrors: true })

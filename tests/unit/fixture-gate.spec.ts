@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { at } from '@/fixture/at'
-import { fixtureGate, refusalMessage, type FixtureGateInput } from '@/fixture/gate'
+import { fixtureGate, refusalLine, type FixtureGateInput } from '@/fixture/gate'
 import { entryHash } from '@/fixture/load'
 import type { FixtureEntry } from '@/fixture/types'
 
@@ -31,7 +31,7 @@ describe('fixtureGate', () => {
   })
 })
 
-describe('refusalMessage', () => {
+describe('refusalLine', () => {
   // Both shapes as a local load published them; the annotation shows the first
   // 200 characters, and neither error puts its diagnosis at the front of
   // `message` (#1368).
@@ -45,8 +45,8 @@ describe('refusalMessage', () => {
         ),
       },
     )
-    expect(refusalMessage(refused)).toMatch(/^insert or update on table "app_cards" violates/)
-    expect(refusalMessage(refused)).toContain('Failed query: insert into "app_cards"')
+    expect(refusalLine(refused)).toMatch(/^insert or update on table "app_cards" violates/)
+    expect(refusalLine(refused)).toContain('Failed query: insert into "app_cards"')
   })
 
   it('names every field a Payload validation error refused', () => {
@@ -58,15 +58,15 @@ describe('refusalMessage', () => {
         ],
       },
     })
-    expect(refusalMessage(refused)).toBe(
+    expect(refusalLine(refused)).toBe(
       'The following field is invalid: Name — name: This field is required. — ' +
         'gender: This field is required.',
     )
   })
 
   it('describes something thrown that is not an error', () => {
-    expect(refusalMessage('refused')).toBe('refused')
-    expect(refusalMessage(new Error('plain'))).toBe('plain')
+    expect(refusalLine('refused')).toBe('refused')
+    expect(refusalLine(new Error('plain'))).toBe('plain')
   })
 })
 

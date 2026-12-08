@@ -64,7 +64,7 @@ export interface FixtureRefusal {
  * statement, so the part a reader needs is not at the front of `message`. A
  * Payload `ValidationError` names each field in `data.errors`.
  */
-export function refusalMessage(error: unknown): string {
+export function refusalLine(error: unknown): string {
   const e = error as {
     message?: string
     cause?: { message?: string }
@@ -115,7 +115,7 @@ export function startFixtureLoad(payload: Payload): void {
         report.errors.map(({ slug, id, error }) => ({
           slug,
           id,
-          message: refusalMessage(error),
+          message: refusalLine(error),
         })),
       )
       payload.logger.info(
