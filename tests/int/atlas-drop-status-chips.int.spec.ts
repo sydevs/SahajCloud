@@ -21,7 +21,7 @@ import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
 const SLUG = 'sy-atlas-translations'
-const TODAY = 'Today'
+const TODAY = 'Today only'
 
 describe('atlas translations: the retired event.display status chips', () => {
   let payload: Payload
@@ -32,7 +32,8 @@ describe('atlas translations: the retired event.display status chips', () => {
     payload = testEnv.payload
     cleanup = testEnv.cleanup
 
-    // Through the API first, so the row and its version row exist at all.
+    // Through the API first, so the row and its version row exist at all. A
+    // save stores deltas, so the word differs from the schema's `default`.
     await payload.updateGlobal({ slug: SLUG, data: { event: { display: { chip_today: TODAY } } } })
     // Then the retired keys, raw, underneath the validator.
     const patch = JSON.stringify({ chip_full: 'Full', chip_ended: 'Ended', chip_starts: 'Starts' })

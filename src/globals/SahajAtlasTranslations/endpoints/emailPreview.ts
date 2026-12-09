@@ -17,7 +17,7 @@ import {
   buildRegistrationEmailDetails,
   buildReminderEmailDetails,
 } from '@/lib/notifications/registrationDetails'
-import { markEmailStrings, resolveEmailStrings } from '@/lib/translations/emailStrings'
+import { emailPreviewStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import { getEmailBrand, renderEmail } from '@/plugins/email'
 
@@ -51,11 +51,12 @@ export interface EmailPreviewResponse {
  * Every registrant email, rendered through the real templates from the words a
  * translator has typed but not saved. Each string carries its key's invisible mark
  * (`@/lib/livePreview/translationPreview`) so the preview can outline the one being
- * edited. An empty key shows its English, as the widget's own preview does.
+ * edited. An empty key shows what a reader of the locale would get without it —
+ * its machine translation, then English — as the widget's own preview does.
  *
  * Admin-panel only, so it skips the API-client guard: {@link requireActiveManager}
  * admits `managers` alone, and the answer holds only the posted strings, the
- * published English and a fixed sample class.
+ * copy beneath them and a fixed sample class.
  */
 export const atlasEmailPreview: Endpoint = {
   handler: async (req) => {
@@ -66,8 +67,11 @@ export const atlasEmailPreview: Endpoint = {
     if (!parsed.ok) return parsed.response
 
     const locale = parsed.data.locale as LocaleCode
-    const english = await resolveEmailStrings({ locale: 'en', payload: req.payload, req })
-    const strings = markEmailStrings(english, parsed.data.data)
+    const strings = await emailPreviewStrings(
+      { payload: req.payload, req },
+      locale,
+      parsed.data.data,
+    )
     const t = createTranslator(strings, locale)
     const brand = getEmailBrand('sahaj-atlas')
 

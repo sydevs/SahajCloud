@@ -7,7 +7,7 @@ links a meditation.
 
 ## `title` and `panels` are per locale, and neither is required (#977)
 
-Both were shared across all 19 languages, so a translator typing in French
+Both were shared across every language, so a translator typing in French
 replaced the English every app user sees. Two production steps still hold
 French in their English slots because of it.
 
@@ -37,7 +37,7 @@ and be trashed. See `src/jobs/CleanupOrphanedMedia/AGENTS.md`.
 
 ## `introAudio` is per locale, and its subtitles are its file's (#1016)
 
-One recording was shared across all 19 languages, so a step narrated in English
+One recording was shared across every language, so a step narrated in English
 subtitled every language. `introAudio` is localized, and not `required`, for the
 `title` reason above. Its migration carries a hand-written backfill into the
 `en` row, because the generated delta drops the base column without reading it.
@@ -68,7 +68,7 @@ video's subtitles, which is why `panels[].subtitles` is gone too.
   an editor to choose another recording or ask an admin. A retry here serves
   every step using the file. Spellings are
   corrected for every transcript by the glossary
-  (`src/collections/Transcripts/glossary.json`).
+  (`spellings` in `src/lib/glossary/glossary.json`).
 - **Read by the app through the file**: `introAudio.subtitles` and
   `panels[].media.subtitles`, a virtual field on `files`, because a join on a
   populated upload answers bare ids at any depth.

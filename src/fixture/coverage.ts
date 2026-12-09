@@ -22,7 +22,7 @@ const OPEN_VOCABULARIES: { test: (slug: string, path: string) => boolean; why: s
       ['meditations.locale', 'lectures.subtitles.locale', 'files.spokenLanguage'].includes(
         `${s}.${path}`,
       ),
-    why: 'the 19 site locales',
+    why: 'every site locale',
   },
   {
     test: (s, path) =>

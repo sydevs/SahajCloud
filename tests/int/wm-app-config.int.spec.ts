@@ -47,10 +47,6 @@ describe('WeMeditateAppConfig Global', () => {
   // `availableLocales` (#709), so updateGlobal rejects unless all of them are
   // present. Build the page set from the source list (one shared placeholder
   // page) so it never drifts as pages are added.
-  //
-  // `['en']` needs no `skipAvailableLocalesCheck`: the field returns early once
-  // the gated set — every locale but English — is empty, above the publish
-  // check that needs stored data (`src/fields/availableLocalesField.ts`).
   let requiredConfig: Record<string, unknown>
 
   beforeAll(async () => {

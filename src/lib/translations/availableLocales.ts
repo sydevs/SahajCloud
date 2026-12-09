@@ -1,26 +1,36 @@
 /**
- * The locale set a web project offers, as an operator saved it on that
- * project's config global (`availableLocales`).
- *
- * Pure, and split from the field itself, because the interesting cases are
- * **states the API cannot produce**. The field is `required` and always
- * contains `en`, so an empty or malformed stored value only ever means the
- * column predates the field — which is exactly what production looks like the
- * moment this deploys, and is untestable through `updateGlobal`.
+ * Which locales a translations global serves, and which a web project offers:
+ * the committed machine translations, by global and locale, and the
+ * `availableLocales` an operator saved on the project's config global.
  */
+
+import type { MachineFile } from './machineFiles'
 
 import type { LocaleCode } from '@/lib/locales'
 import { DEFAULT_LOCALE, isValidLocale } from '@/lib/locales'
 
+import { MACHINE_FILES } from './machine'
+import { isEnglish } from './machineFiles'
+
+/** A global's machine translation in a locale: the layer under an editor's override (`./resolve.ts`). */
+export function machineFileFor(slug: string, locale: string): MachineFile | undefined {
+  return MACHINE_FILES[slug]?.[locale]
+}
+
 /**
- * Normalize whatever is stored into a usable locale list: valid codes only,
- * de-duplicated, original order kept. Returns `[]` when nothing is usable.
- *
- * Codes are validated rather than trusted. A locale later removed from
- * `LOCALES` in code would otherwise survive in stored data and be published as
- * an `hreflang` alternate for a language the CMS can no longer render.
- * Duplicates are dropped for the same reason — a repeated `hreflang` is invalid
- * markup.
+ * Whether a global serves a locale without a word typed by an editor: English
+ * always, any other locale once its machine file exists. The unit check holds
+ * every file complete, so presence is coverage.
+ */
+export function hasMachineTranslations(slug: string, locale: string): boolean {
+  return isEnglish(locale) || machineFileFor(slug, locale) !== undefined
+}
+
+/**
+ * A stored `availableLocales` as a usable list: valid codes only, each once,
+ * in order; `[]` when nothing is usable. A code later dropped from `LOCALES`
+ * would otherwise be published as an `hreflang` for a language the CMS can no
+ * longer render, and a repeated `hreflang` is invalid markup.
  */
 export function parseAvailableLocales(stored: unknown): LocaleCode[] {
   if (!Array.isArray(stored)) return []
@@ -37,17 +47,10 @@ export function parseAvailableLocales(stored: unknown): LocaleCode[] {
 }
 
 /**
- * The same list, with the unconfigured case answered.
- *
- * A field `defaultValue` applies when a document is *created*, and both config
- * globals' rows already exist in production. So an unconfigured column must
- * mean something safe rather than nothing: English alone, which every project
- * has and which no consumer can be surprised by.
- *
- * This deliberately does **not** fall back to a launch set. A wider fallback
- * would tell a crawler that nine more languages have pages before an operator
- * has said any of them are translated — the exact promise `availableLocales`
- * exists to stop us making.
+ * The same list, English alone when nothing is configured. A `defaultValue`
+ * applies only to a created row, and both config globals' rows predate the
+ * field. Never a wider launch set: that would tell a crawler languages have
+ * pages before an operator said any were translated.
  */
 export function readAvailableLocales(stored: unknown): LocaleCode[] {
   const locales = parseAvailableLocales(stored)

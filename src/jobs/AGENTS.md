@@ -92,4 +92,8 @@ monthly` only drains a row already past its `waitUntil`.
   settles the documents those runs owned, which cancelling alone does not do. ⚠ **It carries a
   `beforeSchedule` hook of its own**, because the sweep is the only thing that settles a lost row,
   and a sweep lost mid-run would otherwise hold its own schedule for ever.
+- **`PruneTranslations`** — storage holds deltas only (`src/lib/translations/AGENTS.md`), and a
+  save drops a value equal to what code supplies; this republishes a locale whose value came to
+  match code afterwards. ⚠ It leaves a global with any pending draft alone: publishing one locale
+  rebuilds the global from its published copy, which would bury another locale's draft.
 - **Usage tracking** — see `docs/rules/api-clients.md`.

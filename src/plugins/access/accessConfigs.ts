@@ -63,6 +63,21 @@ function entityHasDrafts(req: PayloadRequest, slug: string): boolean {
 }
 
 /**
+ * True when a global serves its client reads through a hook of its own that
+ * releases only published values, and must reach that hook for a locale
+ * nobody published: the translations globals, which fill such a locale from
+ * code (`src/lib/translations/read.ts`). The published-only clause would
+ * answer `{}` before any hook ran.
+ */
+function resolvesPublishState(req: PayloadRequest, slug: string): boolean {
+  const global = req.payload.config.globals?.find((candidate) => candidate.slug === slug)
+  return (
+    (global?.custom as { resolvesPublishState?: unknown } | undefined)?.resolvesPublishState ===
+    true
+  )
+}
+
+/**
  * True when this collection carries a top-level `locale` column, which is the
  * document's own language, so a manager's write is scoped to it. Read off the
  * booted config rather than a list of slugs, so a collection that takes the
@@ -198,7 +213,9 @@ export function createAccessConfig(
           // locale the editor unpublished (measured, #718). It also means a
           // page published in English alone returns nothing at `?locale=de`,
           // which is the point rather than a regression.
-          if (entityHasDrafts(req, collection)) clauses.push({ _status: { equals: 'published' } })
+          if (entityHasDrafts(req, collection) && !resolvesPublishState(req, collection)) {
+            clauses.push({ _status: { equals: 'published' } })
+          }
 
           const servicePages = await servicePagesClause(req, collection)
           if (servicePages) clauses.push(servicePages)

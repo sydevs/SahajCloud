@@ -31,6 +31,12 @@ export const TRANSLATION_FOCUS_MESSAGE = 'translation-focus'
 /** The preview → admin answer: how many visible places show the key. */
 export const TRANSLATION_FOCUS_RESULT_MESSAGE = 'translation-focus-result'
 
+/** The preview frame's origin, the only one the admin posts a key to; `null` while the panel has no URL. */
+export function previewOrigin(url: unknown, base: string): null | string {
+  if (typeof url !== 'string' || !url) return null
+  return URL.parse(url, base)?.origin ?? null
+}
+
 export type TranslationFocusResult = {
   count: number
   key: null | string
