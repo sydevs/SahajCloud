@@ -459,6 +459,18 @@
           },
           "additionalProperties": false
         },
+        "place": {
+          "type": "object",
+          "description": "The place search results are narrowed to, shown so it can be removed.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "default": "Place",
+              "description": "Heading of the place question in the filters. It is also the screen-reader prefix before the place name on the filter button that shows the place — the button itself reads as the place's own name."
+            }
+          },
+          "additionalProperties": false
+        },
         "format": {
           "type": "object",
           "description": "Online or in person. The two option words are under Common › Format.",
@@ -817,15 +829,10 @@
               "default": "Contact host for timings",
               "description": "Shown when a class has no times listed."
             },
-            "room": {
-              "type": "string",
-              "default": "Room: %{room}",
-              "description": "The room inside the building. %{room} = room name."
-            },
             "hosted_from": {
               "type": "string",
               "default": "Hosted from %{city}",
-              "description": "Where an online class is run from. %{city} = the host’s city."
+              "description": "Where an online class is run from. %{city} = the host’s city, often followed by its country (“London, United Kingdom”)."
             },
             "online_joining_note": {
               "type": "string",
