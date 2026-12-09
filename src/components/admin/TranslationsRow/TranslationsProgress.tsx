@@ -2,7 +2,6 @@
 
 import type { UIFieldClientComponent } from 'payload'
 
-import { Pill } from '@payloadcms/ui'
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -18,6 +17,7 @@ import { useKeyStates, type FormKey } from './useReview'
  * shortcut: Payload renders a tab's label as text and takes no component for
  * it, so a tab's count is portalled into its button, where Payload puts its
  * own error pill. Move it into the label once Payload renders a tab label component.
+ * The count wears Payload's own version-count class, as on a document's Versions tab.
  */
 function useTabButtons(from: React.RefObject<HTMLElement | null>, shown: boolean): HTMLElement[] {
   const [buttons, setButtons] = useState<HTMLElement[]>([])
@@ -75,9 +75,7 @@ export const TranslationsProgress: UIFieldClientComponent = ({ field }) => {
         (button, index) =>
           owed[index] > 0 &&
           createPortal(
-            <Pill pillStyle="warning" size="small">
-              {owed[index]}
-            </Pill>,
+            <span className="pill-version-count">{owed[index]}</span>,
             button,
             String(index),
           ),
