@@ -5608,7 +5608,7 @@ export interface WmWebConfig {
    */
   homePage: number | Page;
   /**
-   * Languages We Meditate is offered in. Drives the site’s language picker and the hreflang links on every page. A language can only be selected once the We Meditate Web translations are published in it — publish that global in the language first. Publishing all locales at once includes empty ones, so publish deliberately.
+   * Languages We Meditate is offered in. Drives the site’s language picker and the hreflang links on every page. A language can only be selected once code carries machine translations for it — ask a developer to add them. Publishing the translations global in a language releases editors’ overrides, and does not open this gate.
    */
   availableLocales: (
     | 'en'
@@ -6198,7 +6198,7 @@ export interface WmWebTranslationsBlocksGeneralStrings {
 export interface WmAppConfig {
   id: number;
   /**
-   * Languages the WeMeditate app is offered in. Drives the app’s language picker. A language can only be selected once the WeMeditate App translations are published in it — publish that global in the language first. Publishing all locales at once includes empty ones, so publish deliberately.
+   * Languages the WeMeditate app is offered in. Drives the app’s language picker. A language can only be selected once code carries machine translations for it — ask a developer to add them. Publishing the translations global in a language releases editors’ overrides, and does not open this gate.
    */
   availableLocales: (
     | 'en'
@@ -8923,7 +8923,7 @@ export interface ReadinessReport {
 export interface SyAtlasConfig {
   id: number;
   /**
-   * Languages the atlas is offered in. Drives the widget’s language picker and the hreflang links on every atlas page. A language can only be selected once the Sahaj Atlas translations are published in it. Adding one also needs a matching translation bundle in the widget — check with a developer first.
+   * Languages the atlas is offered in. Drives the widget’s language picker and the hreflang links on every atlas page. A language can only be selected once code carries machine translations for it. Adding one also needs a matching translation bundle in the widget — check with a developer first.
    */
   availableLocales: (
     | 'en'
