@@ -20,8 +20,8 @@ import {
   buildTranslationTabs,
   translationsProgressField,
   type SchemaEntry,
-  type TranslationsSchema,
 } from '@/fields/translationsField'
+import type { TranslationsSchema } from '@/lib/translations/catalog'
 
 /** The emitted JSON Schema, as much of it as these assertions read. */
 interface JsonSchemaObject {

@@ -14,101 +14,18 @@ import { json as validateJson, toWords } from 'payload/shared'
 import { basicRichTextEditor } from '@/lib/richEditor'
 import {
   collectTranslationLeaves,
-  type PluralDefault,
-  type SchemaNode,
+  type GroupSchema,
+  type LeafPropertySchema,
+  type RichTextPropertySchema,
+  type StringPropertySchema,
+  type TranslationsSchema,
 } from '@/lib/translations/catalog'
 import { pluralStorageKeys } from '@/lib/translations/pluralCategories'
 
 import { jsonField } from './jsonField'
-import { previewTargetField, type PreviewTarget } from './previewTargetField'
+import { previewTargetField } from './previewTargetField'
 
 // --- Types ---
-
-interface StringPropertySchema {
-  type: 'string'
-  description?: string
-  /**
-   * Character limit for this key's on-screen UI slot (e.g. a status chip or
-   * action label). Advisory by default: the admin shows a per-row reference and
-   * a non-blocking over-length warning, but an over-length string still saves.
-   * Set `strict: true` beside it to make the limit block the save instead.
-   * Measures the raw stored string, so limit keys with `%{...}` placeholders
-   * generously — the placeholder expands or contracts at render time.
-   */
-  maxLength?: number
-  /**
-   * Turns this key's `maxLength` from advisory into blocking: the limit reaches
-   * the field's JSON Schema, so Payload's own validator refuses the save.
-   *
-   * Use it where an over-length string breaks a layout rather than merely
-   * looking untidy.
-   */
-  strict?: boolean
-  /**
-   * Marks a quantity-dependent string. The one declared key expands into the
-   * CLDR plural family for storage (`<key>_one`/`_few`/`_many`/`_other`), and
-   * the admin renders one grouped row of per-category inputs sharing a single
-   * length counter. i18next reads the same expanded keys by their base key —
-   * see `docs/rules/email.md`.
-   */
-  plural?: boolean
-  /**
-   * The key's English copy, read from code by every reader beneath any English
-   * an editor stored (`src/lib/translations/AGENTS.md`). Nothing writes it into
-   * the database.
-   *
-   * A `plural` key declares an object of CLDR forms instead of a string —
-   * `{ "one": …, "other": … }`. English needs only those two; a category the
-   * declaration omits is left absent, and `pluralize()` resolves `few` and
-   * `many` to `other` at render.
-   */
-  default?: string | PluralDefault
-}
-
-interface RichTextPropertySchema {
-  type: 'richText'
-  description?: string
-  /** The key's English, as Markdown: bold, italics, links and paragraphs. */
-  default?: string
-}
-
-type LeafPropertySchema = StringPropertySchema | RichTextPropertySchema
-
-/**
- * A group is **either** a leaf group whose `properties` are `LeafPropertySchema`
- * entries, **or** a parent group whose `properties` are nested `GroupSchema`
- * values. Mixing the two at one level is not supported.
- *
- * `screenshot`, `preview`, `maxLength`, `plural` and `default` are extensions
- * the Payload admin builder reads, not JSON Schema keywords.
- */
-interface GroupSchema {
-  type: 'object'
-  description?: string
-  properties?: Record<string, LeafPropertySchema | GroupSchema>
-  /** Declared by the producers, and deliberately unread — see `stringsSchema`. */
-  additionalProperties?: boolean
-  /**
-   * Names the server that reads this group and the widget surface that does
-   * not. Declared by SahajAtlasWeb, which uses it to keep those keys out of its
-   * own bundle and `select`; this server renders every declared group alike, so
-   * it is unread here (sydevs/SahajAtlasWeb#583).
-   */
-  reader?: string
-  screenshot?: string
-  /**
-   * Where the Live Preview panel points while this tab is open. Top-level
-   * groups only — a sub-group renders as a collapsible, which mounts whether or
-   * not it is open, so it cannot tell the panel anything.
-   */
-  preview?: PreviewTarget
-}
-
-export interface TranslationsSchema {
-  type: 'object'
-  properties?: Record<string, GroupSchema>
-  additionalProperties?: boolean
-}
 
 /** One entry per string-typed key in a leaf group, read by TranslationsRow. */
 export interface SchemaEntry {
@@ -369,7 +286,7 @@ function createLeafFields(
 /** Every key a tab holds, with the form path of the field its value is in. */
 function tabKeys(groupSlug: string, groupSchema: GroupSchema) {
   return collectTranslationLeaves({
-    properties: { [groupSlug]: groupSchema as unknown as SchemaNode },
+    properties: { [groupSlug]: groupSchema },
   }).map((leaf) => ({
     path: leaf.path,
     field: leaf.groupField ? `${leaf.groupField}.${leaf.fieldName}` : leaf.fieldName,

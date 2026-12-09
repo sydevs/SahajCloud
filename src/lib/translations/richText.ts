@@ -8,62 +8,24 @@
  * `*italic*`, `***both***`, and `[text](url)`.
  * Payload's own `convertMarkdownToLexical` needs the sanitized editor config and
  * an async boot, and accepts far more syntax than this editor can render; the
- * nodes below match what the editor saves field for field, so a stored override
- * and a served default are the same shape to a reader.
+ * values below fill the editor's own serialized node types field for field, so
+ * a stored override and a served default are the same shape to a reader.
  */
+
+import type { SerializedLinkNode } from '@payloadcms/richtext-lexical'
+import type {
+  SerializedEditorState,
+  SerializedLineBreakNode,
+  SerializedParagraphNode,
+  SerializedTextNode,
+} from 'lexical'
 
 const FORMAT_BOLD = 1
 const FORMAT_ITALIC = 2
 
-interface TextNode {
-  type: 'text'
-  version: 1
-  format: number
-  text: string
-  detail: 0
-  mode: 'normal'
-  style: ''
-}
+type InlineNode = SerializedTextNode | SerializedLinkNode | SerializedLineBreakNode
 
-interface LinkNode {
-  type: 'link'
-  version: 3
-  format: ''
-  indent: 0
-  direction: null
-  fields: { linkType: 'custom'; url: string; newTab: false }
-  children: TextNode[]
-}
-
-interface LineBreakNode {
-  type: 'linebreak'
-  version: 1
-}
-
-type InlineNode = TextNode | LinkNode | LineBreakNode
-
-interface ParagraphNode {
-  type: 'paragraph'
-  version: 1
-  format: ''
-  indent: 0
-  direction: null
-  textFormat: 0
-  children: InlineNode[]
-}
-
-export interface LexicalDocument {
-  root: {
-    type: 'root'
-    version: 1
-    format: ''
-    indent: 0
-    direction: null
-    children: ParagraphNode[]
-  }
-}
-
-function text(value: string, format: number): TextNode {
+function text(value: string, format: number): SerializedTextNode {
   return { type: 'text', version: 1, format, text: value, detail: 0, mode: 'normal', style: '' }
 }
 
@@ -77,8 +39,8 @@ function inline(source: string): InlineNode[] {
     )
 }
 
-function formatted(source: string): (TextNode | LinkNode)[] {
-  const nodes: (TextNode | LinkNode)[] = []
+function formatted(source: string): (SerializedTextNode | SerializedLinkNode)[] {
+  const nodes: (SerializedTextNode | SerializedLinkNode)[] = []
   let last = 0
   for (const match of source.matchAll(INLINE)) {
     const index = match.index ?? 0
@@ -104,7 +66,9 @@ function formatted(source: string): (TextNode | LinkNode)[] {
 }
 
 /** The Lexical tree for one Markdown-subset value. */
-export function markdownToLexical(markdown: string): LexicalDocument {
+export function markdownToLexical(
+  markdown: string,
+): SerializedEditorState<SerializedParagraphNode> {
   const paragraphs = markdown
     .split(/\n\s*\n/)
     .map((p) => p.trim())
@@ -123,6 +87,7 @@ export function markdownToLexical(markdown: string): LexicalDocument {
         indent: 0,
         direction: null,
         textFormat: 0,
+        textStyle: '',
         children: inline(p),
       })),
     },

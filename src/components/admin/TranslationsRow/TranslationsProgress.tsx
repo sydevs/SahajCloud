@@ -2,7 +2,7 @@
 
 import type { UIFieldClientComponent } from 'payload'
 
-import { Pill, useFormFields, useLocale } from '@payloadcms/ui'
+import { Pill, useFormFields } from '@payloadcms/ui'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -10,8 +10,7 @@ import { ratioTone } from '@/components/admin/helpers/tones'
 import { Progress } from '@/components/admin/Progress'
 
 import { countsText, ownValue, type ReviewBarKey } from './TranslationsReviewBar'
-import { useReview } from './useReview'
-import { useTranslationReference } from './useTranslationReference'
+import { useTranslationReview } from './useReview'
 
 /**
  * The tab buttons of the form `from` sits in, in tab order, once `from` is shown.
@@ -47,9 +46,7 @@ export const TranslationsProgress: UIFieldClientComponent = ({ field }) => {
   const tabs = useMemo(() => custom?.tabs ?? [], [custom?.tabs])
   const keys = useMemo(() => tabs.flatMap((tab) => tab.keys), [tabs])
   const tabOf = useMemo(() => tabs.flatMap((tab, index) => tab.keys.map(() => index)), [tabs])
-  const localeCode = useLocale()?.code ?? 'en'
-  const { data: reference } = useTranslationReference(globalSlug, localeCode)
-  const { reviewable, stateOf } = useReview(reference, localeCode)
+  const { reference, reviewable, stateOf } = useTranslationReview(globalSlug)
   const values = useFormFields(([fields]) => keys.map((key) => fields[key.field]?.value))
   const root = useRef<HTMLDivElement>(null)
   const shown = reviewable && Boolean(reference)

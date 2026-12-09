@@ -4,7 +4,7 @@ import { type GroupSpec, type SectionSpec } from '@/lib/status'
 import {
   collectTranslationLeaves,
   storedValue,
-  type CatalogSchema,
+  type TranslationsSchema,
   type Doc,
   type TranslationLeaf,
 } from '@/lib/translations/catalog'
@@ -17,8 +17,8 @@ import { codeValueFor } from '@/lib/translations/save'
 import { isolatedReq, type WeMeditateAppStatusConfig } from './shared'
 
 const SLUG = 'wm-app-translations'
-const leaves = collectTranslationLeaves(translationsSchema as CatalogSchema)
-const tabs = Object.keys((translationsSchema as CatalogSchema).properties ?? {})
+const leaves = collectTranslationLeaves(translationsSchema as TranslationsSchema)
+const tabs = Object.keys((translationsSchema as TranslationsSchema).properties ?? {})
 
 interface Ctx {
   translations: Doc

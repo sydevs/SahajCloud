@@ -95,9 +95,13 @@ A new-event **proposal** is placed from its Mapbox feature ids: the address's ow
 
 ## A region's own point is `latitude` / `longitude`, for every region
 
-A client may `select` `latitude` and `longitude` on `regions` and read the region's own point, whatever its level. A manual region holds the coordinates a manager typed. A Mapbox-identified one holds the point Mapbox gives its `mapboxId`, which the `fillRegionPoint` hook (`src/collections/Regions/hooks/`) looks up on create, on an id change, and on any save that finds a coordinate empty.
+A client may `select` `latitude` and `longitude` on `regions` and read the region's own point, whatever its level. A manual region holds the coordinates a manager typed. A Mapbox-identified one holds the point Mapbox gives its `mapboxId`, which the `fillRegionPoint` hook (`src/collections/Regions/hooks/`) looks up on create, on an id or level change, and on any save that finds a coordinate empty.
 
 ⚠ **Null still means "no point yet", never "no such place".** A failed lookup does not block the save — the region is stored without a point and the failure is reported at `warning` — so a reader falls back instead of treating null as an error. `scripts/backfill-region-points.ts` fills the rows that predate the hook, and retries any that failed.
+
+## A region's own extent is `bbox`, for every level but a venue
+
+`[west, south, east, north]`: Mapbox's box for its `mapboxId`, from the same lookup as the point, or the box round a manual region's circle, grown to at least 1 km a side so a search is never scoped to a dot. The atlas narrows its place search to it on the place's page; a venue's page takes its city's. ⚠ It is the box of the place the `mapboxId` names, so a grouping that carries a wider place's id ("North of England" carries England's) has that place's box. ⚠ A missing box alone asks Mapbox nothing on a save — an address has none, and a cascade would look up a whole country's subtree — so null means "none yet or none at all", and a reader falls back to a wider scope.
 
 ## A global read is a client read (#710)
 
@@ -246,7 +250,7 @@ Read the map by this rule: **a locale is published only when it says `published`
 
 Five things to know:
 
-- **`locale=all` is what makes it a map.** A single-locale read resolves `_status` through the English fallback, so an untranslated locale reports itself published and the answer is wrong in the permissive direction. This is the same trap `availableLocalesField` documents for the translations globals.
+- **`locale=all` is what makes it a map.** A single-locale read resolves `_status` through the English fallback, so an untranslated locale reports itself published and the answer is wrong in the permissive direction.
 - **It costs no extra query.** The Postgres adapter joins `_locales` unfiltered on every localized read, so a 25-row list at `locale=all` is still one query. That is why there is no `publishedLocales` field — a collection `afterRead` computing one would have to re-read each row at `locale: 'all'`, 25 reads on a 25-row list. Pinned by `tests/int/pages-localize-status.int.spec.ts`.
 - **`payload-types.ts` still types `_status` as a single string.** Payload generates the resolved shape, not the `locale=all` one, so a consumer reading the map casts. The map is the contract; the generated type has not caught up.
 - **The published-only filter is now per locale.** A client restricted to published documents reads a locale only where that locale's row says `published`. The filter is SQL, so it sees rows, not the fallback the bullet above describes: an unpublished translation is unreachable, and so is a locale that was never translated, because it has no row for the filter to match.

@@ -1,8 +1,7 @@
 import type { ViewRegistry } from './views'
 import type { FlattenedField, SanitizedCollectionConfig } from 'payload'
 
-import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
-import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
+import { mountedLifecycle } from '@/fields/stateMachineField'
 import { walkFieldValues } from '@/lib/utilities/walkFieldValues'
 
 import { ID } from './ids'
@@ -158,13 +157,18 @@ export function fixtureGaps({ collections, fixtures, components, views }: Covera
     }
   }
 
-  for (const machine of [EVENT_MACHINE, SUBMISSION_MACHINE]) {
-    const slug = machine === EVENT_MACHINE ? 'events' : 'user-submissions'
+  // Each machine is found through the column that mounts it, so a collection
+  // taking on a lifecycle joins this guard with no list to edit here.
+  for (const config of collections) {
+    const machine = mountedLifecycle(config)
+    if (!machine) continue
     const used = new Set(
-      bySlug.get(slug)?.entries.map((e) => (e.data as Record<string, unknown>)[machine.field]),
+      bySlug
+        .get(config.slug as never)
+        ?.entries.map((e) => (e.data as Record<string, unknown>)[machine.field]),
     )
     for (const state of machine.states) {
-      if (!used.has(state)) gaps.push(`${machine.name}: no ${slug} entry at '${state}'`)
+      if (!used.has(state)) gaps.push(`${machine.name}: no ${config.slug} entry at '${state}'`)
     }
   }
 

@@ -21,7 +21,7 @@
  * Usage: pnpm translations:machine <command> …
  */
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
@@ -58,16 +58,9 @@ async function readMachineFile(slug: string, locale: string): Promise<MachineFil
   return JSON.parse(await readFile(file, 'utf8')) as MachineFile
 }
 
-/** Written whole or not at all: another run may be importing the registry meanwhile. */
-async function writeAtomically(file: string, content: string): Promise<void> {
-  const temporary = `${file}.${process.pid}.tmp`
-  await writeFile(temporary, content)
-  await rename(temporary, file)
-}
-
 async function writeMachineFile(slug: string, locale: string, file: MachineFile): Promise<void> {
   await mkdir(path.dirname(filePath(slug, locale)), { recursive: true })
-  await writeAtomically(filePath(slug, locale), `${JSON.stringify(file, null, 2)}\n`)
+  await writeFile(filePath(slug, locale), `${JSON.stringify(file, null, 2)}\n`)
 }
 
 /** Every `<slug>/<locale>.json` on disk, in a stable order. */
@@ -84,7 +77,7 @@ async function filesOnDisk(): Promise<{ slug: string; locale: string }[]> {
 }
 
 async function writeRegistry(): Promise<void> {
-  await writeAtomically(path.join(MACHINE_DIR, 'index.ts'), registrySource(await filesOnDisk()))
+  await writeFile(path.join(MACHINE_DIR, 'index.ts'), registrySource(await filesOnDisk()))
 }
 
 function pairs(global?: string, locale?: string): { slug: TranslationsSlug; locale: LocaleCode }[] {

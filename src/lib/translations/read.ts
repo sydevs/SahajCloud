@@ -21,7 +21,7 @@ import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 import {
   collectTranslationLeaves,
   isRecord,
-  type CatalogSchema,
+  type TranslationsSchema,
   type Doc,
   type TranslationLeaf,
 } from './catalog'
@@ -31,21 +31,13 @@ import { resolveDocument, selectIncludes, type TranslationLayers } from './resol
 const LEAVES = new WeakMap<object, TranslationLeaf[]>()
 
 /**
- * The `custom` a translations global carries: its schema, so a reader finds it
- * by slug, and `resolvesPublishState`, which takes it out of the access
- * layer's published-only clause for clients (`resolveTranslationsHook`).
+ * Every key a translations global declares, read off its own `custom`, where
+ * `translationsGlobalParts` puts the schema so a reader finds it by slug.
  */
-export function translationsCustom(schema: CatalogSchema): {
-  translationsSchema: CatalogSchema
-  resolvesPublishState: true
-} {
-  return { translationsSchema: schema, resolvesPublishState: true }
-}
-
 export function leavesOfConfig(
   global: Pick<GlobalConfig, 'custom' | 'slug'> | undefined,
 ): TranslationLeaf[] {
-  const schema = (global?.custom as { translationsSchema?: CatalogSchema } | undefined)
+  const schema = (global?.custom as { translationsSchema?: TranslationsSchema } | undefined)
     ?.translationsSchema
   if (!schema) throw new Error(`"${global?.slug}" declares no translations schema`)
   let leaves = LEAVES.get(schema)
@@ -150,12 +142,7 @@ export async function readTranslations(
  * stored value equal to it adds nothing to.
  */
 export function codeTranslations(payload: Payload, slug: string, locale: string): Doc {
-  return resolveDocument(translationLeavesOf(payload, slug), {
-    override: null,
-    machine: machineFileFor(slug, locale),
-    englishOverride: null,
-    english: true,
-  })
+  return resolveDocument(translationLeavesOf(payload, slug), codeLayers(slug, locale, true))
 }
 
 /** What a client sees when storage cannot be read: code's layers, or with `?merge=false` nothing. */

@@ -12,53 +12,48 @@ import { describe, expect, it } from 'vitest'
 import atlasTranslationsSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { EVENT_TITLE_SLOTS } from '@/lib/eventTitle/compose'
 import { EVENT_REGISTRATION_QUESTIONS } from '@/lib/registrations/questions'
+import {
+  type GroupSchema,
+  isObjectNode,
+  type LeafPropertySchema,
+  type StringPropertySchema,
+} from '@/lib/translations/catalog'
 
 import { schemaShape } from '../utils/translationsSchemaShape'
 
-type Leaf = {
-  renamedFrom?: string
-  type: 'string' | 'richText'
-  maxLength?: number
-  strict?: boolean
-  plural?: boolean
-  description?: string
-  default?: string | Record<string, string>
-}
-type Node = {
-  type: 'object'
-  properties?: Record<string, Leaf | Node>
-  additionalProperties?: boolean
-}
+const schema = atlasTranslationsSchema as unknown as GroupSchema
 
-const schema = atlasTranslationsSchema as unknown as Node
-
-const isNode = (n: Leaf | Node): n is Node => n.type === 'object'
-
-function group(...pathSegments: string[]): Node {
-  let node: Leaf | Node = schema
+function group(...pathSegments: string[]): GroupSchema {
+  let node: LeafPropertySchema | GroupSchema = schema
   for (const segment of pathSegments) {
-    if (!isNode(node)) throw new Error(`${pathSegments.join('.')} is not a group`)
-    const next: Leaf | Node | undefined = node.properties?.[segment]
+    if (!isObjectNode(node)) throw new Error(`${pathSegments.join('.')} is not a group`)
+    const next: LeafPropertySchema | GroupSchema | undefined = node.properties?.[segment]
     if (!next) throw new Error(`${pathSegments.join('.')} does not exist in the schema`)
     node = next
   }
-  if (!isNode(node)) throw new Error(`${pathSegments.join('.')} is not a group`)
+  if (!isObjectNode(node)) throw new Error(`${pathSegments.join('.')} is not a group`)
   return node
 }
 
 /** Every declared key, as its dotted path, with plural keys left unexpanded. */
-function declaredKeys(node: Node = schema, prefix = ''): string[] {
+function declaredKeys(node: GroupSchema = schema, prefix = ''): string[] {
   return Object.entries(node.properties ?? {}).flatMap(([key, child]) =>
-    isNode(child) ? declaredKeys(child, `${prefix}${key}.`) : [`${prefix}${key}`],
+    isObjectNode(child) ? declaredKeys(child, `${prefix}${key}.`) : [`${prefix}${key}`],
   )
 }
 
-function leaf(dotted: string): Leaf {
+function leaf(dotted: string): LeafPropertySchema {
   const segments = dotted.split('.')
   const key = segments.pop() as string
   const found = group(...segments).properties?.[key]
-  if (!found || isNode(found)) throw new Error(`${dotted} is not a leaf key`)
+  if (!found || isObjectNode(found)) throw new Error(`${dotted} is not a leaf key`)
   return found
+}
+
+/** A string key's own extensions. A richText key declares none of them. */
+function stringProps(dotted: string): Partial<StringPropertySchema> {
+  const found = leaf(dotted)
+  return found.type === 'string' ? found : {}
 }
 
 describe('atlas translations schema', () => {
@@ -92,7 +87,7 @@ describe('atlas translations schema', () => {
 
   it('gives every strict key a maxLength to be strict about', () => {
     const strictWithoutLimit = declaredKeys().filter(
-      (key) => leaf(key).strict === true && leaf(key).maxLength === undefined,
+      (key) => stringProps(key).strict === true && stringProps(key).maxLength === undefined,
     )
     expect(strictWithoutLimit).toEqual([])
   })
@@ -110,7 +105,7 @@ describe('atlas translations schema', () => {
             'event.feedback.confirmed_title',
             'event.feedback.denied_title',
           ] as const
-        ).map((key) => [key, [leaf(key).maxLength, leaf(key).strict]]),
+        ).map((key) => [key, [stringProps(key).maxLength, stringProps(key).strict]]),
       ),
     ).toEqual({
       'event.display.chip_today': [14, true],
@@ -122,7 +117,7 @@ describe('atlas translations schema', () => {
   })
 
   it('declares the course session count as a plural key', () => {
-    expect(leaf('event.display.sessions_count').plural).toBe(true)
+    expect(stringProps('event.display.sessions_count').plural).toBe(true)
   })
 
   // Every other assertion here filters a list, so this one proves the list is not empty. A floor,

@@ -89,9 +89,10 @@ export function readerText(
 
 /** `GET /api/globals/<slug>/translation-reference?locale=…`, what the admin rows show beside each key. */
 export interface TranslationReference {
-  /** Each key's English as a reader sees it, canonical (`canonicalText`): what a mark hashes. */
-  english: Record<string, string>
-  /** The same English as stored: a string, a family of plural forms, or Markdown. */
+  /**
+   * Each key's English as stored: a string, a family of plural forms, or
+   * Markdown. `canonicalText` turns one into the text a mark hashes.
+   */
   englishValue: Record<string, string | Partial<Record<PluralCategory, string>>>
   /**
    * What code supplies in the locale, shown as the placeholder: its machine

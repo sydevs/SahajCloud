@@ -13,7 +13,8 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { applyGlossary, GLOSSARY, glossaryPrompt } from '@/collections/Transcripts/glossary'
+import { applyGlossary, glossaryPrompt } from '@/collections/Transcripts/glossary'
+import { GLOSSARY } from '@/lib/glossary/spellings'
 import { baseLanguage, LOCALES } from '@/lib/locales'
 
 describe('applyGlossary', () => {

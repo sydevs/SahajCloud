@@ -2,7 +2,7 @@
 
 import type { JSONFieldClientComponent } from 'payload'
 
-import { FieldError, FieldLabel, useField, useLocale } from '@payloadcms/ui'
+import { FieldError, FieldLabel, useField } from '@payloadcms/ui'
 import { toWords } from 'payload/shared'
 import React, { useEffect, useMemo, useRef } from 'react'
 
@@ -17,13 +17,11 @@ import { FilledTextarea } from './FilledTextarea'
 import { translationKey } from './focusTarget'
 import { lengthStatus } from './lengthStatus'
 import { formIn, PluralInputs } from './PluralInputs'
-import { useReviewFilter } from './reviewFilter'
 import { ReviewToggle } from './ReviewToggle'
 import { sourceLabel } from './sourceLabel'
 import { TranslationsRow } from './TranslationsRow'
-import { useReview, type ReviewedKey } from './useReview'
+import { useTranslationReview, type ReviewedKey } from './useReview'
 import { useTranslationFocus } from './useTranslationFocus'
-import { useTranslationReference } from './useTranslationReference'
 
 import './styles.css'
 
@@ -43,14 +41,18 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
   const parentGroup = (custom?.parentGroup as string | undefined) ?? null
 
   const { value, setValue, showError } = useField<Record<string, string>>()
-  const locale = useLocale()
-  const isEnglish = locale?.code === 'en'
-  const localeCode = locale?.code ?? 'en'
-
   const { absent, focus } = useTranslationFocus()
-  const { data: reference, isLoading, isError } = useTranslationReference(globalSlug, localeCode)
-  const { stateOf, setReviewed, edited } = useReview(reference, localeCode)
-  const filter = useReviewFilter(globalSlug)
+  const {
+    reference,
+    isLoading,
+    isError,
+    localeCode,
+    isEnglish,
+    stateOf,
+    setReviewed,
+    edited,
+    filter,
+  } = useTranslationReview(globalSlug)
   const source = sourceLabel(localeCode)
   const regional = !isEnglish && isEnglishLocale(localeCode)
 

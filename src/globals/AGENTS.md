@@ -199,7 +199,8 @@ them to `sy-atlas-translations` and `wm-web-translations`, #709 to
 A new translations global:
 
 ```typescript
-import { buildTranslationTabs, type TranslationsSchema } from '@/fields/translationsField'
+import { buildTranslationTabs } from '@/fields/translationsField'
+import type { TranslationsSchema } from '@/lib/translations/catalog'
 import translationsSchema from './translationsSchema.json' with { type: 'json' }
 
 export const MyTranslations: GlobalConfig = {

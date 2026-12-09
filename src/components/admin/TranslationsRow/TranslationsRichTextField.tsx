@@ -3,7 +3,7 @@
 import type { SerializedEditorState } from 'lexical'
 import type { RichTextFieldClientComponent } from 'payload'
 
-import { useField, useLocale } from '@payloadcms/ui'
+import { useField } from '@payloadcms/ui'
 import { toWords } from 'payload/shared'
 import React, { useMemo, useRef, useState } from 'react'
 
@@ -13,13 +13,11 @@ import { isEnglish as isEnglishLocale } from '@/lib/translations/machineFiles'
 import { lexicalToMarkdown, markdownToLexical } from '@/lib/translations/richText'
 
 import { EnglishReference } from './EnglishReference'
-import { useReviewFilter } from './reviewFilter'
 import { ReviewToggle } from './ReviewToggle'
 import { sourceLabel } from './sourceLabel'
 import { TranslationLexicalEditor, type TranslationLexicalValue } from './TranslationLexicalEditor'
 import { TranslationsRow } from './TranslationsRow'
-import { useReview, type ReviewedKey } from './useReview'
-import { useTranslationReference } from './useTranslationReference'
+import { useTranslationReview, type ReviewedKey } from './useReview'
 
 import './styles.css'
 
@@ -38,23 +36,24 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
   const dotted = (custom?.path as string | undefined) ?? translationKey
 
   const { value, setValue, showError } = useField<TranslationLexicalValue>()
-  const locale = useLocale()
-  const localeCode = locale?.code ?? 'en'
-  const isEnglish = localeCode === 'en'
-
-  const { data: reference, isLoading, isError } = useTranslationReference(globalSlug, localeCode)
-  const { stateOf, setReviewed, edited } = useReview(reference, localeCode)
-  const filter = useReviewFilter(globalSlug)
+  const {
+    reference,
+    isLoading,
+    isError,
+    localeCode,
+    isEnglish,
+    stateOf,
+    setReviewed,
+    edited,
+    filter,
+  } = useTranslationReview(globalSlug)
   const reviewed: ReviewedKey = { path: dotted, innerKey: null, plural: false }
   const english = reference?.englishValue[dotted]
   const englishText = typeof english === 'string' ? english : ''
   const code = reference?.code[dotted]
   const fillText =
     typeof code === 'string' ? code : isEnglishLocale(localeCode) && !isEnglish ? englishText : ''
-  const fill = useMemo(
-    () => (fillText ? (markdownToLexical(fillText) as SerializedEditorState) : null),
-    [fillText],
-  )
+  const fill = useMemo(() => (fillText ? markdownToLexical(fillText) : null), [fillText])
   const state = stateOf(reviewed, value)
   const [cleared, setCleared] = useState(false)
   const filled = useRef<HTMLDivElement>(null)

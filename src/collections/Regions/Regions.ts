@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
+import { z } from 'zod'
 
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
@@ -128,6 +129,7 @@ export const Regions: CollectionConfig = {
     childrenVenues: false,
     // An outline runs to tens of kilobytes. Only a read that names it gets it.
     shape: false,
+    bbox: false,
   },
   hooks: {
     beforeChange: [fillRegionPoint, requireCountryIsoCode],
@@ -355,6 +357,18 @@ export const Regions: CollectionConfig = {
               virtual: true,
               custom: virtualFieldInputs('level', 'isoCode'),
               hooks: { afterRead: [({ siblingData }) => shapeOf(siblingData)] },
+              admin: { disabled: true },
+            }),
+            // Filled by `fillRegionPoint`, so nobody edits it (docs/rules/api-clients.md).
+            jsonField({
+              name: 'bbox',
+              schemaTitle: 'RegionBbox',
+              schema: z
+                .tuple([z.number(), z.number(), z.number(), z.number()])
+                .nullable()
+                .describe(
+                  '`[west, south, east, north]`, WGS84: Mapbox’s own box for the place, or the box round a manual location’s circle, grown about its centre to at least 1 km a side. ⚠ West exceeds east where the box crosses the antimeridian. Null for a venue, and where Mapbox gives none.',
+                ),
               admin: { disabled: true },
             }),
           ],

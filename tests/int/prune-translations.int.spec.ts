@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { pruneGlobal } from '@/jobs/PruneTranslations/PruneTranslations'
-import { type CatalogSchema, type Doc, type TranslationLeaf } from '@/lib/translations/catalog'
+import { type TranslationsSchema, type Doc, type TranslationLeaf } from '@/lib/translations/catalog'
 import { machineFileFor } from '@/lib/translations/machineText'
 import { reviewMark } from '@/lib/translations/review'
 
@@ -25,7 +25,7 @@ import { dataFor, siblingStringKeys, valueIn, type StringLeaf } from '../utils/t
 const SLUG = 'sy-atlas-translations'
 const LOCALE = 'de'
 
-const [A, B] = siblingStringKeys(widgetSchema as CatalogSchema)
+const [A, B] = siblingStringKeys(widgetSchema as TranslationsSchema)
 
 describe('pruneGlobal', () => {
   let payload: Payload

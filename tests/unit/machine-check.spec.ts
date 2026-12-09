@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
 import atlasSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import appSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
 import webSchema from '@/globals/WeMeditateWebTranslations/translationsSchema.json' with { type: 'json' }
-import { collectTranslationLeaves, type CatalogSchema } from '@/lib/translations/catalog'
+import { collectTranslationLeaves, type TranslationsSchema } from '@/lib/translations/catalog'
 import { fileProblems, valueProblems } from '@/lib/translations/machineCheck'
 import {
   machineLocales,
@@ -139,10 +139,10 @@ describe('valueProblems: a plural key', () => {
 })
 
 describe('the committed machine files', () => {
-  const SCHEMAS: Record<TranslationsSlug, CatalogSchema> = {
-    'sy-atlas-translations': atlasSchema as unknown as CatalogSchema,
-    'wm-web-translations': webSchema as unknown as CatalogSchema,
-    'wm-app-translations': appSchema as unknown as CatalogSchema,
+  const SCHEMAS: Record<TranslationsSlug, TranslationsSchema> = {
+    'sy-atlas-translations': atlasSchema as unknown as TranslationsSchema,
+    'wm-web-translations': webSchema as unknown as TranslationsSchema,
+    'wm-app-translations': appSchema as unknown as TranslationsSchema,
   }
   const MACHINE_DIR = path.join(process.cwd(), 'src/lib/translations/machine')
 
