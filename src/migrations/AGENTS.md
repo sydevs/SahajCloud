@@ -30,9 +30,10 @@ a running Postgres (Docker or Railway) for local dev.
 `pnpm db:migrations:create` aliases `pnpm payload migrate:create` (see
 `package.json`). Pass the name as the first argument.
 
-**Try it non-interactively first. Hand off to the user only if it would
-become interactive.** It has exactly two interactive prompts (verified
-against Payload 3.86.0 / drizzle-kit 0.31.7):
+**Try it non-interactively first.** A prompt it cannot answer goes to the
+pty driver below, and to the user only if that fails too. It has exactly
+two interactive prompts (verified against Payload 3.86.0 / drizzle-kit
+0.31.7):
 
 1. **Blank-migration confirm** — fires only with no schema changes.
    `--skip-empty` suppresses it (a no-op when changes exist).

@@ -106,7 +106,6 @@ fi
 
 CREATE_TABLE_COUNT=$(grep -ciE 'CREATE TABLE' "$MIGRATION" || true)
 DROP_TABLE_COUNT=$(grep -ciE 'DROP TABLE' "$MIGRATION" || true)
-DB_RUN_COUNT=$(grep -cE 'db\.run\(' "$MIGRATION" || true)
 
 if [[ "$CREATE_TABLE_COUNT" -gt 1 && "$DROP_TABLE_COUNT" -gt 1 ]]; then
   warn "multiple CREATE TABLE + DROP TABLE — likely a table-rebuild migration. Verify parent tables rebuild BEFORE child tables; a broken order fails the migration's transaction."
