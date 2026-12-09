@@ -15,11 +15,16 @@ import {
 } from '@payloadcms/richtext-lexical/client'
 import {
   $createTextNode,
+  $getNearestNodeFromDOMNode,
+  $getNodeByKey,
   $getSelection,
   $isRangeSelection,
   COMMAND_PRIORITY_EDITOR,
+  createCommand,
   type EditorState,
   FORMAT_TEXT_COMMAND,
+  type LexicalNode,
+  type NodeKey,
   type SerializedEditorState,
 } from 'lexical'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
@@ -97,6 +102,7 @@ export const TranslationLexicalEditor: React.FC<TranslationLexicalEditorProps> =
       </div>
       <HistoryPlugin />
       <PayloadLinkPlugin />
+      <LinkClickPlugin />
       <OnChangePlugin
         ignoreSelectionChange
         onChange={(editorState: EditorState) => {
@@ -141,6 +147,46 @@ const ReadOnlySync: React.FC<{ readOnly: boolean }> = ({ readOnly }) => {
   return null
 }
 
+/** Opens the toolbar's link panel on the link with this key. */
+const EDIT_LINK_COMMAND = createCommand<NodeKey>('EDIT_LINK_COMMAND')
+
+/** The link a node sits in, or the node itself when it is one. */
+function $linkOf(node: LexicalNode | null | undefined): LinkNode | null {
+  for (let n = node ?? null; n; n = n.getParent()) if ($isLinkNode(n)) return n
+  return null
+}
+
+/** Replaces a link with its text. */
+function $unlink(link: LinkNode): void {
+  link.getChildren().forEach((child) => link.insertBefore(child))
+  link.remove()
+}
+
+/**
+ * A click on a link opens it for editing instead of following it. Payload's
+ * leave-without-saving guard listens on `document` in the capture phase and
+ * treats any `<a>` as leaving the page, so this listens on `window`, which
+ * the event reaches first.
+ */
+const LinkClickPlugin: React.FC = () => {
+  const [editor] = useLexicalComposerContext()
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const root = editor.getRootElement()
+      const anchor = event.target instanceof Element ? event.target.closest('a') : null
+      if (!root || !anchor || !root.contains(anchor)) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (!editor.isEditable()) return
+      const key = editor.read(() => $linkOf($getNearestNodeFromDOMNode(anchor))?.getKey())
+      if (key) editor.dispatchCommand(EDIT_LINK_COMMAND, key)
+    }
+    window.addEventListener('click', onClick, true)
+    return () => window.removeEventListener('click', onClick, true)
+  }, [editor])
+  return null
+}
+
 /**
  * Handles Payload's TOGGLE_LINK_COMMAND so links are stored in Payload's
  * format: `fields: { linkType: 'custom', url, newTab }`.
@@ -158,14 +204,8 @@ const PayloadLinkPlugin: React.FC = () => {
 
         if (payload === null) {
           selection.getNodes().forEach((node) => {
-            const parent = node.getParent()
-            if ($isLinkNode(parent)) {
-              parent.getChildren().forEach((child) => parent.insertBefore(child))
-              parent.remove()
-            } else if ($isLinkNode(node)) {
-              node.getChildren().forEach((child) => node.insertBefore(child))
-              node.remove()
-            }
+            const link = $linkOf(node)
+            if (link?.isAttached()) $unlink(link)
           })
           return true
         }
@@ -197,13 +237,18 @@ const PayloadLinkPlugin: React.FC = () => {
   return null
 }
 
+/** The link panel: editing the link with this key, or making one from the selection. */
+interface LinkPanel {
+  key: NodeKey | null
+  url: string
+}
+
 const Toolbar: React.FC<{ readOnly?: boolean }> = ({ readOnly }) => {
   const [editor] = useLexicalComposerContext()
   const [isBold, setIsBold] = useState(false)
   const [isItalic, setIsItalic] = useState(false)
-  const [isLink, setIsLink] = useState(false)
-  const [linkInputVisible, setLinkInputVisible] = useState(false)
-  const [pendingUrl, setPendingUrl] = useState('')
+  const [linkKey, setLinkKey] = useState<NodeKey | null>(null)
+  const [panel, setPanel] = useState<LinkPanel | null>(null)
   const urlInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -213,34 +258,76 @@ const Toolbar: React.FC<{ readOnly?: boolean }> = ({ readOnly }) => {
         if (!$isRangeSelection(selection)) {
           setIsBold(false)
           setIsItalic(false)
-          setIsLink(false)
+          setLinkKey(null)
           return
         }
         setIsBold(selection.hasFormat('bold'))
         setIsItalic(selection.hasFormat('italic'))
-        const node = selection.getNodes()[0]
-        const parent = node?.getParent()
-        setIsLink($isLinkNode(node) || $isLinkNode(parent))
+        setLinkKey($linkOf(selection.getNodes()[0])?.getKey() ?? null)
       })
     })
   }, [editor])
 
+  const openLink = useCallback(
+    (key: NodeKey | null) => {
+      const url = key
+        ? editor.read(() => {
+            const node = $getNodeByKey(key)
+            return $isLinkNode(node) ? (node.getFields().url ?? '') : ''
+          })
+        : ''
+      setPanel({ key, url })
+      setTimeout(() => urlInputRef.current?.focus(), 0)
+    },
+    [editor],
+  )
+
+  useEffect(
+    () =>
+      editor.registerCommand(
+        EDIT_LINK_COMMAND,
+        (key) => {
+          openLink(key)
+          return true
+        },
+        COMMAND_PRIORITY_EDITOR,
+      ),
+    [editor, openLink],
+  )
+
+  /** Applies the panel's URL; an emptied URL removes the link it edits. */
   const applyLink = useCallback(() => {
-    const url = pendingUrl.trim()
-    if (url) {
+    if (!panel) return
+    const url = panel.url.trim()
+    const { key } = panel
+    if (key) {
+      editor.update(() => {
+        const node = $getNodeByKey(key)
+        if (!$isLinkNode(node)) return
+        if (url) node.setFields({ ...node.getFields(), url })
+        else $unlink(node)
+      })
+    } else if (url) {
       editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
         fields: { linkType: 'custom', url, newTab: false },
         text: null,
       })
     }
-    setLinkInputVisible(false)
-    setPendingUrl('')
-  }, [editor, pendingUrl])
+    setPanel(null)
+  }, [editor, panel])
 
-  const cancelLink = useCallback(() => {
-    setLinkInputVisible(false)
-    setPendingUrl('')
-  }, [])
+  const removeLink = useCallback(() => {
+    const key = panel?.key
+    if (key) {
+      editor.update(() => {
+        const node = $getNodeByKey(key)
+        if ($isLinkNode(node)) $unlink(node)
+      })
+    }
+    setPanel(null)
+  }, [editor, panel])
+
+  const cancelLink = useCallback(() => setPanel(null), [])
 
   return (
     <>
@@ -274,29 +361,24 @@ const Toolbar: React.FC<{ readOnly?: boolean }> = ({ readOnly }) => {
         <button
           type="button"
           disabled={readOnly}
-          className={`translations-row__lexical-btn${isLink ? ' translations-row__lexical-btn--active' : ''}`}
+          className={`translations-row__lexical-btn${linkKey ? ' translations-row__lexical-btn--active' : ''}`}
           onMouseDown={(e) => {
             e.preventDefault()
-            if (isLink) {
-              editor.dispatchCommand(TOGGLE_LINK_COMMAND, null)
-            } else {
-              setLinkInputVisible(true)
-              setTimeout(() => urlInputRef.current?.focus(), 0)
-            }
+            openLink(linkKey)
           }}
-          aria-label="Insert link"
-          aria-pressed={isLink}
+          aria-label={linkKey ? 'Edit link' : 'Insert link'}
+          aria-pressed={linkKey !== null}
         >
           <span style={{ textDecoration: 'underline' }}>Link</span>
         </button>
       </div>
-      {linkInputVisible && !readOnly && (
+      {panel && !readOnly && (
         <div className="translations-row__lexical-link-input">
           <input
             ref={urlInputRef}
             type="url"
-            value={pendingUrl}
-            onChange={(e) => setPendingUrl(e.target.value)}
+            value={panel.url}
+            onChange={(e) => setPanel({ ...panel, url: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
@@ -317,6 +399,17 @@ const Toolbar: React.FC<{ readOnly?: boolean }> = ({ readOnly }) => {
           >
             Apply
           </button>
+          {panel.key && (
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault()
+                removeLink()
+              }}
+            >
+              Remove link
+            </button>
+          )}
           <button
             type="button"
             onMouseDown={(e) => {
