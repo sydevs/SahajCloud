@@ -3,7 +3,11 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 /**
  * Generated DDL, then two backfills for rows written before this column existed:
  *
- * - each node's English name, the label the closed node list carried;
+ * - each node's name in every CMS locale but en-AU: English is the label the
+ *   closed node list carried, the rest are machine-written once, here, because
+ *   the machine layer covers only the translations globals. Latin scripts keep
+ *   the chakra names and translate the three channels. Editors may reword any
+ *   of them; a locale added later falls back to English until someone does.
  * - each meditation's "primary_node_id", main and version rows alike, from the
  *   weights already stored beside it. The ORDER BY is the argmax
  *   meditationDominantNode computes on every save: highest weight, a tie going to
@@ -31,14 +35,34 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
 
   await db.execute(sql`
   INSERT INTO "subtle_system_nodes_locales" ("name", "_locale", "_parent_id")
-  SELECT v.label, 'en', n."id"
-    FROM "subtle_system_nodes" AS n
-    JOIN (VALUES
-      ('mooladhara', 'Mooladhara'), ('swadhistan', 'Swadhistan'), ('nabhi', 'Nabhi'),
-      ('void', 'Void'), ('anahat', 'Anahat'), ('vishuddhi', 'Vishuddhi'),
-      ('agnya', 'Agnya'), ('sahasrara', 'Sahasrara'), ('kundalini', 'Kundalini'),
-      ('pingala', 'Right Channel'), ('ida', 'Left Channel'), ('sushumna', 'Center Channel')
-    ) AS v (slug, label) ON v.slug = n."slug"::text;
+  SELECT t.name, v.locale::"_locales", n."id"
+    FROM (VALUES
+      ('en', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Right Channel', 'Left Channel', 'Center Channel']),
+      ('es', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Canal derecho', 'Canal izquierdo', 'Canal central']),
+      ('de', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Rechter Kanal', 'Linker Kanal', 'Zentralkanal']),
+      ('it', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Canale destro', 'Canale sinistro', 'Canale centrale']),
+      ('fr', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Canal droit', 'Canal gauche', 'Canal central']),
+      ('ro', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Canalul drept', 'Canalul stâng', 'Canalul central']),
+      ('cs', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Pravý kanál', 'Levý kanál', 'Střední kanál']),
+      ('pl', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Prawy kanał', 'Lewy kanał', 'Centralny kanał']),
+      ('pt-BR', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Canal direito', 'Canal esquerdo', 'Canal central']),
+      ('tr', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Sağ Kanal', 'Sol Kanal', 'Merkez Kanal']),
+      ('hu', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Jobb csatorna', 'Bal csatorna', 'Középső csatorna']),
+      ('nl', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Rechterkanaal', 'Linkerkanaal', 'Centraal kanaal']),
+      ('fi', ARRAY['Mooladhara', 'Swadhistan', 'Nabhi', 'Void', 'Anahat', 'Vishuddhi', 'Agnya', 'Sahasrara', 'Kundalini', 'Oikea kanava', 'Vasen kanava', 'Keskikanava']),
+      ('ru', ARRAY['Муладхара', 'Свадистан', 'Набхи', 'Войд', 'Анахат', 'Вишуддхи', 'Агнья', 'Сахасрара', 'Кундалини', 'Правый канал', 'Левый канал', 'Центральный канал']),
+      ('uk', ARRAY['Муладхара', 'Свадістан', 'Набхі', 'Войд', 'Анахат', 'Вішуддхі', 'Агнья', 'Сахасрара', 'Кундаліні', 'Правий канал', 'Лівий канал', 'Центральний канал']),
+      ('bg', ARRAY['Муладхара', 'Свадистан', 'Набхи', 'Войд', 'Анахат', 'Вишуди', 'Агня', 'Сахасрара', 'Кундалини', 'Десен канал', 'Ляв канал', 'Централен канал']),
+      ('el', ARRAY['Μουλαντάρα', 'Σβαντιστάν', 'Νάμπι', 'Βόιντ', 'Ανάχατ', 'Βισούντι', 'Άγκνια', 'Σαχασράρα', 'Κουνταλίνι', 'Δεξί κανάλι', 'Αριστερό κανάλι', 'Κεντρικό κανάλι']),
+      ('hy', ARRAY['Մուլադհարա', 'Սվադիստան', 'Նաբհի', 'Վոյդ', 'Անահատ', 'Վիշուդհի', 'Ագնյա', 'Սահասրարա', 'Կունդալինի', 'Աջ ալիք', 'Ձախ ալիք', 'Կենտրոնական ալիք']),
+      ('fa', ARRAY['مولادارا', 'سوادیستان', 'نابهی', 'وُید', 'آناهات', 'ویشودی', 'آگنیا', 'ساهاسرارا', 'کندالینی', 'کانال راست', 'کانال چپ', 'کانال مرکزی']),
+      ('kn', ARRAY['ಮೂಲಾಧಾರ', 'ಸ್ವಾಧಿಷ್ಠಾನ', 'ನಾಭಿ', 'ಭವಸಾಗರ', 'ಅನಾಹತ', 'ವಿಶುದ್ಧಿ', 'ಆಜ್ಞಾ', 'ಸಹಸ್ರಾರ', 'ಕುಂಡಲಿನಿ', 'ಬಲ ನಾಡಿ', 'ಎಡ ನಾಡಿ', 'ಮಧ್ಯ ನಾಡಿ'])
+    ) AS v (locale, names)
+    CROSS JOIN LATERAL unnest(v.names) WITH ORDINALITY AS t (name, position)
+    JOIN "subtle_system_nodes" AS n ON n."slug"::text = (ARRAY[
+      'mooladhara', 'swadhistan', 'nabhi', 'void', 'anahat', 'vishuddhi',
+      'agnya', 'sahasrara', 'kundalini', 'pingala', 'ida', 'sushumna'
+    ])[t.position];
 
   UPDATE "meditations" AS m
      SET "primary_node_id" = (
