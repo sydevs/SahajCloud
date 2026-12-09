@@ -353,17 +353,3 @@
 .translations-progress__bar {
   display: flex;
 }
-
-/* A tab's count of keys still owed a look (`TranslationsProgress`). Payload
-   shades its version count by tab state only inside a document tab. */
-.tabs-field__tab-button > .pill-version-count {
-  align-self: center;
-}
-
-.tabs-field__tab-button:hover > .pill-version-count {
-  background-color: var(--theme-elevation-150);
-}
-
-.tabs-field__tab-button--active > .pill-version-count {
-  background-color: var(--theme-elevation-250);
-}

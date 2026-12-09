@@ -256,8 +256,25 @@ a:focus-visible {
   cursor: default;
 }
 
+/* Every number on a tab (`CountBadge`), Payload's Versions count among them,
+   a step below its label. Payload shades the counter by tab state only in a
+   document tab, so a Tabs field's tab restates the steps. */
+.pill-version-count {
+  font-size: calc(var(--admin-body-size) * 0.85);
+}
+
+.tabs-field__tab-button > .pill-version-count {
+  align-self: center;
+}
+
+.tabs-field__tab-button:hover > .pill-version-count {
+  background-color: var(--theme-elevation-150);
+}
+
 .doc-tab--active .pill-version-count,
-.doc-tab--active:hover .pill-version-count {
+.doc-tab--active:hover .pill-version-count,
+.tabs-field__tab-button--active > .pill-version-count,
+.tabs-field__tab-button--active:hover > .pill-version-count {
   background-color: var(--theme-border-color);
 }
 
