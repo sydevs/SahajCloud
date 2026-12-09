@@ -31,8 +31,8 @@ const capitalized = (slug: string) => `${slug.charAt(0).toUpperCase()}${slug.sli
  * One row per tab, passing once a manager has reviewed every key in it: the
  * text a reader of the locale sees, against its English as it stands. Every
  * key has text, its machine translation at least, so "is there a value" says
- * nothing. A tab part-way through names its count; one untouched or done
- * needs none. English is the source, so it passes.
+ * nothing. The check carries its count, which the table shows in place of
+ * its mark. English is the source, so it passes.
  */
 const reviewGroup: GroupSpec<Ctx, WeMeditateAppStatusConfig> = {
   key: 'translations-review',
@@ -50,14 +50,12 @@ const reviewGroup: GroupSpec<Ctx, WeMeditateAppStatusConfig> = {
       ) === 'reviewed'
     return tabs.map((tab) => {
       const tabLeaves = leaves.filter((l) => l.path.startsWith(`${tab}.`))
-      const done = isEnglish(locale) ? tabLeaves.length : tabLeaves.filter(reviewed).length
-      const partial = done > 0 && done < tabLeaves.length
+      const total = tabLeaves.length
+      const done = isEnglish(locale) ? total : tabLeaves.filter(reviewed).length
       return {
         id: tab,
-        label: partial
-          ? `${capitalized(tab)} · ${done} of ${tabLeaves.length} reviewed`
-          : capitalized(tab),
-        checks: [{ key: 'is-reviewed', passed: done === tabLeaves.length }],
+        label: capitalized(tab),
+        checks: [{ key: 'is-reviewed', passed: done === total, counter: { current: done, total } }],
       }
     })
   },

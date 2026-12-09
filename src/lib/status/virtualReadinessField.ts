@@ -8,11 +8,15 @@ import { jsonField } from '@/fields/jsonField'
 /** `{ total, passing }`, the shape every summary in the report uses. */
 const summarySchema = z.strictObject({ total: z.number(), passing: z.number() })
 
-/** `CheckResult` — a stable key plus its outcome. */
-const checkResultSchema = z.strictObject({ key: z.string(), passed: z.boolean() })
-
 /** `GroupCounter` — the "X of Y" header counter. */
 const counterSchema = z.strictObject({ current: z.number(), total: z.number() })
+
+/** `CheckResult` — a stable key plus its outcome. */
+const checkResultSchema = z.strictObject({
+  key: z.string(),
+  passed: z.boolean(),
+  counter: counterSchema.optional(),
+})
 
 /** One row of a `documents` group, or one item of an `aggregate` group. */
 const documentReportSchema = z.strictObject({

@@ -529,7 +529,7 @@ describe('WeMeditateAppStatus Global', () => {
       expect(rows.every((r) => r.checks.every((c) => c.passed))).toBe(true)
     })
 
-    it('names the count of a tab part-way reviewed, and only that one', async () => {
+    it("counts a tab's reviewed keys on its check, not in its label", async () => {
       const [tab, tabLeaves] = tabs
         .map(
           (t) =>
@@ -550,11 +550,12 @@ describe('WeMeditateAppStatus Global', () => {
       try {
         const rows = await reviewRows('de')
         const partial = rows.find((r) => r.id === tab)!
-        expect(partial.label).toMatch(`1 of ${tabLeaves.length} reviewed`)
-        expect(partial.checks[0].passed).toBe(false)
-        expect(rows.filter((r) => r.id !== tab).every((r) => !r.label.includes('reviewed'))).toBe(
-          true,
-        )
+        expect(partial.label).not.toMatch('reviewed')
+        expect(partial.checks[0]).toEqual({
+          key: 'is-reviewed',
+          passed: false,
+          counter: { current: 1, total: tabLeaves.length },
+        })
       } finally {
         await payload.updateGlobal({
           slug: 'wm-app-translations',

@@ -2,6 +2,9 @@
 
 import React, { useState } from 'react'
 
+import { ratioTone, TONE_COLORS } from '@/components/admin/helpers/tones'
+import type { CheckResult } from '@/lib/status/types'
+
 import { ExternalLinkIcon } from '../ExternalLinkIcon'
 import { StatusIcon } from './StatusIcon'
 import {
@@ -20,7 +23,7 @@ export interface ReadinessTableRow {
   label: string
   /** Admin deep-link; absent renders the label as plain text. */
   link?: string
-  checks: Array<{ key: string; passed: boolean }>
+  checks: CheckResult[]
   /** Marks the "X items passing" summary row — gets a neutral background. */
   isSummary?: boolean
   /** Forces failing-row background even when checks is empty (placeholder Missing row). */
@@ -152,7 +155,21 @@ export const ReadinessTable: React.FC<ReadinessTableProps> = ({ rows, checkColum
                   }
                   return (
                     <td key={col.key} style={tableCheckCellStyle}>
-                      <StatusIcon passed={check.passed} title={col.description ?? col.label} />
+                      {check.counter ? (
+                        <span
+                          style={{
+                            color:
+                              TONE_COLORS[ratioTone(check.counter.current, check.counter.total)],
+                            fontWeight: 600,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                          title={col.description ?? col.label}
+                        >
+                          {`${check.counter.current}/${check.counter.total}`}
+                        </span>
+                      ) : (
+                        <StatusIcon passed={check.passed} title={col.description ?? col.label} />
+                      )}
                     </td>
                   )
                 })}

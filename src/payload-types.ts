@@ -8854,6 +8854,10 @@ export interface ReadinessReport {
           checks: {
             key: string;
             passed: boolean;
+            counter?: {
+              current: number;
+              total: number;
+            };
           }[];
         }[];
         summary: {
@@ -8879,6 +8883,10 @@ export interface ReadinessReport {
           checks: {
             key: string;
             passed: boolean;
+            counter?: {
+              current: number;
+              total: number;
+            };
           }[];
         }[];
         passing: boolean;
