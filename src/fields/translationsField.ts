@@ -366,12 +366,9 @@ function createLeafFields(
 
 // --- Main: buildTranslationTabs ---
 
-/**
- * The tab's review bar (`TranslationsReviewBar`): every key it holds, with the
- * form path of the field its value is in.
- */
-function reviewBarField(groupSlug: string, groupSchema: GroupSchema, globalSlug: string): UIField {
-  const keys = collectTranslationLeaves({
+/** Every key a tab holds, with the form path of the field its value is in. */
+function tabKeys(groupSlug: string, groupSchema: GroupSchema) {
+  return collectTranslationLeaves({
     properties: { [groupSlug]: groupSchema as unknown as SchemaNode },
   }).map((leaf) => ({
     path: leaf.path,
@@ -379,12 +376,34 @@ function reviewBarField(groupSlug: string, groupSchema: GroupSchema, globalSlug:
     innerKey: leaf.innerKey,
     plural: leaf.plural,
   }))
+}
+
+/** The tab's review bar (`TranslationsReviewBar`). */
+function reviewBarField(groupSlug: string, groupSchema: GroupSchema, globalSlug: string): UIField {
   return {
     name: `${groupSlug}__review_bar`,
     type: 'ui',
     admin: {
       components: { Field: '@/components/admin/TranslationsRow#TranslationsReviewBar' },
-      custom: { globalSlug, keys },
+      custom: { globalSlug, keys: tabKeys(groupSlug, groupSchema) },
+    },
+  }
+}
+
+/**
+ * The global's review progress (`TranslationsProgress`), placed above its
+ * tabs: every tab's keys, in tab order, so it can count each tab's.
+ */
+export function translationsProgressField(schema: TranslationsSchema, globalSlug: string): UIField {
+  const tabs = Object.entries(schema.properties || {})
+    .filter(([groupSlug]) => groupSlug.trim().length > 0)
+    .map(([groupSlug, groupSchema]) => ({ keys: tabKeys(groupSlug, groupSchema) }))
+  return {
+    name: 'review_progress',
+    type: 'ui',
+    admin: {
+      components: { Field: '@/components/admin/TranslationsRow#TranslationsProgress' },
+      custom: { globalSlug, tabs },
     },
   }
 }

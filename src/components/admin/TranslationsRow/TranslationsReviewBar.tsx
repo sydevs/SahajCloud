@@ -17,7 +17,8 @@ export interface ReviewBarKey extends ReviewedKey {
   field: string
 }
 
-function ownValue(key: ReviewBarKey, fieldValue: unknown): unknown {
+/** A key's own value, out of the form value of the field it is stored in. */
+export function ownValue(key: ReviewBarKey, fieldValue: unknown): unknown {
   if (key.innerKey === null) return fieldValue
   if (key.plural) return formsIn(fieldValue, key.innerKey)
   return isRecord(fieldValue) ? fieldValue[key.innerKey] : undefined

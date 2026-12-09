@@ -428,3 +428,40 @@
   font-size: inherit;
   line-height: 1.6;
 }
+
+/* Above the tabs: the review count for every key, and its bar. */
+.translations-progress {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--base) * 0.35);
+  margin-bottom: calc(var(--base) * 0.5);
+}
+
+.translations-progress__counts {
+  color: var(--theme-elevation-600);
+}
+
+.translations-progress__counts strong {
+  color: var(--theme-elevation-800);
+}
+
+/* `Progress` grows along a row; in this column it would grow to nothing. */
+.translations-progress__bar {
+  display: flex;
+}
+
+/* A tab's count of keys still owed a look (`TranslationsProgress`). Payload
+   draws the tab's underline with ::after, so this is ::before, moved after
+   the label by `order` in the button's flex row. */
+.tabs-field__tab-button[data-owed]::before {
+  content: attr(data-owed);
+  order: 1;
+  align-self: center;
+  padding: 0 calc(var(--base) * 0.3);
+  border-radius: var(--style-radius-l);
+  background: var(--theme-warning-100);
+  color: var(--theme-warning-800);
+  font-size: calc(var(--admin-body-size) * 0.75);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}

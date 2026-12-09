@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildTranslationTabs,
+  translationsProgressField,
   type SchemaEntry,
   type TranslationsSchema,
 } from '@/fields/translationsField'
@@ -615,6 +616,28 @@ describe('the review bar', () => {
       { path: 'welcome.items', field: 'welcome', innerKey: 'items', plural: true },
       { path: 'welcome.legal', field: 'welcome_legal', innerKey: null, plural: false },
     ])
+  })
+
+  it('lists the keys of every tab, in tab order, for the progress above the tabs', () => {
+    const twoTabs = {
+      type: 'object',
+      properties: {
+        ...schema.properties,
+        about: { type: 'object', properties: { name: { type: 'string' } } },
+      },
+    } as never
+    const tabs = buildTranslationTabs(twoTabs, 'test-translations')
+    const progress = translationsProgressField(twoTabs, 'test-translations')
+    const custom = progress.admin?.custom as { tabs: { keys: unknown[] }[] }
+    const barKeys = tabs.map(
+      (tab) =>
+        (
+          tab.fields.find((f) => 'name' in f && f.name?.endsWith('__review_bar')) as {
+            admin: { custom: { keys: unknown[] } }
+          }
+        ).admin.custom.keys,
+    )
+    expect(custom.tabs.map((tab) => tab.keys)).toEqual(barKeys)
   })
 
   it('gives each richText field the declared path of its key', () => {

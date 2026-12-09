@@ -1,6 +1,10 @@
 import type { GlobalConfig } from 'payload'
 
-import { buildTranslationTabs, type TranslationsSchema } from '@/fields/translationsField'
+import {
+  buildTranslationTabs,
+  translationsProgressField,
+  type TranslationsSchema,
+} from '@/fields/translationsField'
 import { weMeditatePreviewUrl } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { translationsGlobalParts } from '@/lib/translations/globalParts'
@@ -66,6 +70,7 @@ export const WeMeditateWebTranslations: GlobalConfig = {
   // label, and a shared name fails the whole OpenAPI document (docs/rules/openapi.md).
   label: 'Web Translations',
   fields: [
+    translationsProgressField(translationsSchema as TranslationsSchema, 'wm-web-translations'),
     {
       type: 'tabs',
       tabs: buildTranslationTabs(translationsSchema as TranslationsSchema, 'wm-web-translations'),

@@ -1,6 +1,10 @@
 import type { GlobalConfig } from 'payload'
 
-import { buildTranslationTabs, type TranslationsSchema } from '@/fields/translationsField'
+import {
+  buildTranslationTabs,
+  translationsProgressField,
+  type TranslationsSchema,
+} from '@/fields/translationsField'
 import { serverEnv } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { translationsGlobalParts } from '@/lib/translations/globalParts'
@@ -85,6 +89,7 @@ export const SahajAtlasTranslations: GlobalConfig = {
   // label, and a shared name fails the whole OpenAPI document (docs/rules/openapi.md).
   label: 'Atlas Translations',
   fields: [
+    translationsProgressField(atlasTranslationsSchema, 'sy-atlas-translations'),
     {
       type: 'tabs',
       tabs: buildTranslationTabs(atlasTranslationsSchema, 'sy-atlas-translations'),

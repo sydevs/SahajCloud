@@ -226,8 +226,10 @@ value }` pairs. `TranslationsRow` renders each key as its own row.
   `<leafSlug>_<key>`, rendered by `TranslationsRichTextField` beside its
   English and the text code supplies.
 
-Each tab also ends with a review bar (`reviewBarField`): counts by review
-state, an "unreviewed only" filter, and "Mark all reviewed".
+Each tab also opens with a review bar (`reviewBarField`): counts by review
+state, an "unreviewed only" filter, and "Mark all reviewed". Each global
+places `translationsProgressField` above its tabs: a bar of every key
+reviewed, and on each tab a count of the keys still owed a look.
 
 A top-level group may also declare `preview` — where the Live Preview panel
 points while that tab is open (`{ path?, params?, autoOpen? }`, or
