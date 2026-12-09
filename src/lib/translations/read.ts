@@ -21,7 +21,7 @@ import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 import {
   collectTranslationLeaves,
   isRecord,
-  type CatalogSchema,
+  type TranslationsSchema,
   type Doc,
   type TranslationLeaf,
 } from './catalog'
@@ -35,8 +35,8 @@ const LEAVES = new WeakMap<object, TranslationLeaf[]>()
  * by slug, and `resolvesPublishState`, which takes it out of the access
  * layer's published-only clause for clients (`resolveTranslationsHook`).
  */
-export function translationsCustom(schema: CatalogSchema): {
-  translationsSchema: CatalogSchema
+export function translationsCustom(schema: TranslationsSchema): {
+  translationsSchema: TranslationsSchema
   resolvesPublishState: true
 } {
   return { translationsSchema: schema, resolvesPublishState: true }
@@ -45,7 +45,7 @@ export function translationsCustom(schema: CatalogSchema): {
 export function leavesOfConfig(
   global: Pick<GlobalConfig, 'custom' | 'slug'> | undefined,
 ): TranslationLeaf[] {
-  const schema = (global?.custom as { translationsSchema?: CatalogSchema } | undefined)
+  const schema = (global?.custom as { translationsSchema?: TranslationsSchema } | undefined)
     ?.translationsSchema
   if (!schema) throw new Error(`"${global?.slug}" declares no translations schema`)
   let leaves = LEAVES.get(schema)

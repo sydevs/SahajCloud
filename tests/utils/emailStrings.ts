@@ -5,13 +5,13 @@
  */
 
 import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
-import { collectTranslationLeaves, type CatalogSchema } from '@/lib/translations/catalog'
+import { collectTranslationLeaves, type TranslationsSchema } from '@/lib/translations/catalog'
 import { emailStringsFrom, type EmailStrings } from '@/lib/translations/emailStrings'
 import { resolveDocument } from '@/lib/translations/resolve'
 
 /** What code alone supplies in English: the schema's `default` for every key. */
 export const ENGLISH_EMAIL_STRINGS: EmailStrings = emailStringsFrom(
-  resolveDocument(collectTranslationLeaves(widgetSchema as CatalogSchema), {
+  resolveDocument(collectTranslationLeaves(widgetSchema as TranslationsSchema), {
     override: null,
     machine: undefined,
     englishOverride: null,

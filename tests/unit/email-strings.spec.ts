@@ -11,7 +11,7 @@ import type { Payload } from 'payload'
 import { describe, expect, it, vi } from 'vitest'
 
 import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
-import { collectTranslationLeaves, type CatalogSchema } from '@/lib/translations/catalog'
+import { collectTranslationLeaves, type TranslationsSchema } from '@/lib/translations/catalog'
 import { EMAIL_STRING_KEYS, resolveEmailStrings } from '@/lib/translations/emailStrings'
 import { machineFileFor } from '@/lib/translations/machineText'
 
@@ -131,7 +131,7 @@ describe('resolveEmailStrings', () => {
 })
 
 describe('EMAIL_STRING_KEYS', () => {
-  const leaves = collectTranslationLeaves(widgetSchema as CatalogSchema)
+  const leaves = collectTranslationLeaves(widgetSchema as TranslationsSchema)
   const PLURAL_FORM = /_(zero|one|two|few|many|other)$/
 
   /** The schema leaf a key is read from, plural families collapsed onto their base. */

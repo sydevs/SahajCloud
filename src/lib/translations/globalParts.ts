@@ -5,7 +5,7 @@
  * resolves layers for API clients, and the hidden `review` field.
  */
 
-import type { CatalogSchema } from './catalog'
+import type { TranslationsSchema } from './catalog'
 import type { Endpoint, GlobalConfig, JSONField } from 'payload'
 
 import { managersOnlyFieldAccess } from '@/plugins/access'
@@ -15,7 +15,7 @@ import { translationReferenceEndpoint } from './referenceEndpoint'
 import { REVIEW_FIELD } from './review'
 import { storeTranslationDeltas } from './save'
 
-export function translationsGlobalParts(schema: CatalogSchema): {
+export function translationsGlobalParts(schema: TranslationsSchema): {
   custom: GlobalConfig['custom']
   endpoints: Endpoint[]
   hooks: NonNullable<GlobalConfig['hooks']>

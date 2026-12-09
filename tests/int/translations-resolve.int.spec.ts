@@ -12,7 +12,7 @@ import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
-import { type CatalogSchema, type Doc, type TranslationLeaf } from '@/lib/translations/catalog'
+import { type TranslationsSchema, type Doc, type TranslationLeaf } from '@/lib/translations/catalog'
 import { machineFileFor } from '@/lib/translations/machineText'
 import { reviewMark } from '@/lib/translations/review'
 
@@ -26,7 +26,7 @@ const LOCALE = 'de'
 const API_KEY = 'translations-resolve-spec-key'
 const OVERRIDE = 'Override from an editor'
 
-const [A, B] = siblingStringKeys(widgetSchema as CatalogSchema, (l) => {
+const [A, B] = siblingStringKeys(widgetSchema as TranslationsSchema, (l) => {
   const machine = machineFileFor(SLUG, LOCALE)?.strings[l.path]
   return typeof machine === 'string' && machine !== l.english
 })

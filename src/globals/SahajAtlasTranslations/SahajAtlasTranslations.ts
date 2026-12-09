@@ -1,8 +1,9 @@
 import type { GlobalConfig } from 'payload'
 
-import { buildTranslationTabs, type TranslationsSchema } from '@/fields/translationsField'
+import { buildTranslationTabs } from '@/fields/translationsField'
 import { serverEnv } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
+import type { TranslationsSchema } from '@/lib/translations/catalog'
 import { translationsGlobalParts } from '@/lib/translations/globalParts'
 
 import { atlasEmailPreview } from './endpoints/emailPreview'
@@ -16,7 +17,7 @@ import translationsSchema from './widget.schema.json' with { type: 'json' }
  * included — belongs in SahajAtlasWeb and arrives here on its merge
  * (`contractSync` in sydevs/claude-workflow's `loop-config.json`).
  */
-const atlasTranslationsSchema = translationsSchema as unknown as TranslationsSchema
+export const atlasTranslationsSchema = translationsSchema as unknown as TranslationsSchema
 const parts = translationsGlobalParts(atlasTranslationsSchema)
 
 export const SahajAtlasTranslations: GlobalConfig = {

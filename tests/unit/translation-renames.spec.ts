@@ -16,12 +16,12 @@ import { describe, expect, it } from 'vitest'
 import atlasSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import appSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
 import webSchema from '@/globals/WeMeditateWebTranslations/translationsSchema.json' with { type: 'json' }
-import { collectTranslationLeaves, type CatalogSchema } from '@/lib/translations/catalog'
+import { collectTranslationLeaves, type TranslationsSchema } from '@/lib/translations/catalog'
 
-const SCHEMAS: Record<string, CatalogSchema> = {
-  'sy-atlas-translations': atlasSchema as CatalogSchema,
-  'wm-web-translations': webSchema as CatalogSchema,
-  'wm-app-translations': appSchema as CatalogSchema,
+const SCHEMAS: Record<string, TranslationsSchema> = {
+  'sy-atlas-translations': atlasSchema as TranslationsSchema,
+  'wm-web-translations': webSchema as TranslationsSchema,
+  'wm-app-translations': appSchema as TranslationsSchema,
 }
 
 /**

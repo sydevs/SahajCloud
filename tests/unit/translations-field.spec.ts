@@ -16,11 +16,8 @@ import type { Field } from 'payload'
 import { createClientField } from 'payload'
 import { describe, expect, it } from 'vitest'
 
-import {
-  buildTranslationTabs,
-  type SchemaEntry,
-  type TranslationsSchema,
-} from '@/fields/translationsField'
+import { buildTranslationTabs, type SchemaEntry } from '@/fields/translationsField'
+import type { TranslationsSchema } from '@/lib/translations/catalog'
 
 /** The emitted JSON Schema, as much of it as these assertions read. */
 interface JsonSchemaObject {

@@ -6,12 +6,13 @@
 
 import {
   collectTranslationLeaves,
-  type CatalogSchema,
+  type TranslationsSchema,
   type TranslationLeaf,
 } from '@/lib/translations/catalog'
 import type { MachineFile } from '@/lib/translations/machineFiles'
 
-export const FIXTURE_SCHEMA: CatalogSchema = {
+export const FIXTURE_SCHEMA: TranslationsSchema = {
+  type: 'object',
   properties: {
     common: {
       type: 'object',
@@ -67,7 +68,7 @@ export type StringLeaf = TranslationLeaf & { english: string }
  * beside it.
  */
 export function siblingStringKeys(
-  schema: CatalogSchema,
+  schema: TranslationsSchema,
   accept: (l: StringLeaf) => boolean = () => true,
 ): [StringLeaf, StringLeaf] {
   const usable = collectTranslationLeaves(schema).filter(
