@@ -11370,9 +11370,7 @@ export interface TaskRecordAtlasSnapshot {
  */
 export interface TaskCheckCachePurge {
   input?: unknown;
-  output: {
-    skipped: boolean;
-  };
+  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

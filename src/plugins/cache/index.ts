@@ -93,3 +93,4 @@ export function cachePlugin(config: Config): Config {
 }
 
 export { publicReadCacheHeaders } from './cacheHeaders'
+export { checkCloudflarePurge } from './purge'

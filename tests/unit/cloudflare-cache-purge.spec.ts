@@ -1,4 +1,4 @@
-import type { Config } from 'payload'
+import type { Config, Payload } from 'payload'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,10 +9,14 @@ vi.mock('@/lib/env', () => ({
   },
 }))
 
+import { CheckCachePurge } from '@/jobs/CheckCachePurge/CheckCachePurge'
 import { serverEnv } from '@/lib/env'
+import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'
 import { cachePlugin } from '@/plugins/cache'
 import { CACHEABLE_GLOBALS } from '@/plugins/cache/policy'
-import { purgeCloudflareCache } from '@/plugins/cache/purge'
+import { checkCloudflarePurge, PURGE_CHECK_TAG, purgeCloudflareCache } from '@/plugins/cache/purge'
+
+import { runTaskHandler } from '../utils/taskRunner'
 
 const env = serverEnv as {
   CLOUDFLARE_ZONE_ID?: string
@@ -26,14 +30,17 @@ function configure() {
   vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'production')
 }
 
-describe('purgeCloudflareCache', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    env.CLOUDFLARE_ZONE_ID = undefined
-    env.CLOUDFLARE_API_KEY = undefined
-    vi.unstubAllEnvs()
-  })
+const response = (status: number, body?: unknown): Response =>
+  new Response(body === undefined ? null : JSON.stringify(body), { status })
 
+beforeEach(() => {
+  vi.clearAllMocks()
+  env.CLOUDFLARE_ZONE_ID = undefined
+  env.CLOUDFLARE_API_KEY = undefined
+  vi.unstubAllEnvs()
+})
+
+describe('purgeCloudflareCache', () => {
   it('is a no-op (returns false, no request) when zone/token are unset', async () => {
     vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'production')
     const fetchFn = vi.fn()
@@ -95,6 +102,78 @@ describe('purgeCloudflareCache', () => {
     const fetchFn = vi.fn().mockResolvedValue({ ok: false, status: 403 } as Response)
     expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(false)
     expect(logger.warn).toHaveBeenCalled()
+  })
+})
+
+describe('checkCloudflarePurge', () => {
+  it('does nothing outside production, even with a key', async () => {
+    configure()
+    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'pr-1234')
+    const fetchFn = vi.fn()
+    await expect(checkCloudflarePurge({ fetchFn })).resolves.toBeUndefined()
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['zone', { CLOUDFLARE_API_KEY: 'k' }, 'CLOUDFLARE_ZONE_ID'],
+    ['key', { CLOUDFLARE_ZONE_ID: 'z' }, 'CLOUDFLARE_API_KEY'],
+  ])('throws in production with an unset %s, naming it', async (_, vars, name) => {
+    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'production')
+    Object.assign(env, vars)
+    const fetchFn = vi.fn()
+    await expect(checkCloudflarePurge({ fetchFn })).rejects.toThrow(name)
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
+  it('passes on a 2xx, sending the no-op tag purge', async () => {
+    configure()
+    const fetchFn = vi.fn().mockResolvedValue(response(200, { success: true }))
+    await expect(checkCloudflarePurge({ fetchFn })).resolves.toBeUndefined()
+    const [url, init] = fetchFn.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('https://api.cloudflare.com/client/v4/zones/zone123/purge_cache')
+    expect(JSON.parse(init.body as string)).toEqual({ tags: [PURGE_CHECK_TAG] })
+  })
+
+  it('throws on a 403, naming the status and code but never the key', async () => {
+    configure()
+    const fetchFn = vi.fn().mockResolvedValue(
+      response(403, {
+        success: false,
+        errors: [{ code: 10000, message: 'Authentication error' }],
+      }),
+    )
+    const error = await checkCloudflarePurge({ fetchFn }).catch((e: unknown) => e as Error)
+    expect(error?.message).toMatch(/403.*10000/)
+    expect(error?.message).not.toContain('token-abc')
+  })
+
+  it('throws on a non-2xx with no readable body', async () => {
+    configure()
+    const fetchFn = vi.fn().mockResolvedValue(response(502))
+    await expect(checkCloudflarePurge({ fetchFn })).rejects.toThrow('HTTP 502')
+  })
+
+  it('lets a network error or timeout through', async () => {
+    configure()
+    const fetchFn = vi.fn().mockRejectedValue(new Error('The operation timed out'))
+    await expect(checkCloudflarePurge({ fetchFn })).rejects.toThrow('timed out')
+  })
+})
+
+describe('CheckCachePurge task', () => {
+  const run = () => runTaskHandler(CheckCachePurge, { payload: {} as Payload })
+
+  // An ExpectedJobFailure would reach Sentry at `warning`, which the weekly audit does not file.
+  it('fails with a plain Error in production when the key is unset', async () => {
+    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'production')
+    const error = await run().catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(ExpectedJobFailure)
+  })
+
+  it('succeeds outside production', async () => {
+    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'staging')
+    await expect(run()).resolves.toBeNull()
   })
 })
 
