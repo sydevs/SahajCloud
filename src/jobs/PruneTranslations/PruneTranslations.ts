@@ -3,18 +3,13 @@ import type { Payload, PayloadRequest, TaskConfig } from 'payload'
 import { isDeepStrictEqual } from 'node:util'
 
 import { DEFAULT_LOCALE } from '@/lib/locales'
-import {
-  canonicalText,
-  storedValue,
-  translationFieldNames,
-  type Doc,
-} from '@/lib/translations/catalog'
+import { machineFileFor } from '@/lib/translations/availableLocales'
+import { canonicalText, storedValue, type Doc } from '@/lib/translations/catalog'
 import {
   machineLocales,
   TRANSLATIONS_SLUGS,
   type TranslationsSlug,
 } from '@/lib/translations/machineFiles'
-import { machineFileFor } from '@/lib/translations/machineText'
 import { translationLeavesOf } from '@/lib/translations/read'
 import { REVIEW_FIELD } from '@/lib/translations/review'
 import { codeValueFor, onlyDeltas } from '@/lib/translations/save'
@@ -85,7 +80,7 @@ export async function pruneGlobal(
 ): Promise<{ pruned: number; skipped: boolean }> {
   const payload: Payload = req.payload
   const leaves = translationLeavesOf(payload, slug)
-  const fields = [...translationFieldNames(leaves), REVIEW_FIELD]
+  const fields = [...new Set(leaves.map((l) => l.groupField ?? l.fieldName)), REVIEW_FIELD]
 
   const [latest, published] = await Promise.all([
     readRaw(req, slug, 'all', true),

@@ -11,9 +11,14 @@ import type { Payload } from 'payload'
 import { describe, expect, it, vi } from 'vitest'
 
 import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
+import { stripMarks } from '@/lib/livePreview/translationPreview'
+import { machineFileFor } from '@/lib/translations/availableLocales'
 import { collectTranslationLeaves, type TranslationsSchema } from '@/lib/translations/catalog'
-import { EMAIL_STRING_KEYS, resolveEmailStrings } from '@/lib/translations/emailStrings'
-import { machineFileFor } from '@/lib/translations/machineText'
+import {
+  EMAIL_STRING_KEYS,
+  emailPreviewStrings,
+  resolveEmailStrings,
+} from '@/lib/translations/emailStrings'
 
 import { ENGLISH_EMAIL_STRINGS } from '../utils/emailStrings'
 
@@ -171,5 +176,28 @@ describe('EMAIL_STRING_KEYS', () => {
     for (const key of EMAIL_STRING_KEYS) {
       expect(ENGLISH_EMAIL_STRINGS[key].trim(), key).not.toBe('')
     }
+  })
+})
+
+describe('emailPreviewStrings', () => {
+  it('takes the form’s words, and beneath a blank field what a reader would get', async () => {
+    const payload = stubPayload(undefined)
+    const strings = await emailPreviewStrings({ payload }, 'fr', {
+      emails: { when_label: 'Quand', where_label: ' ' },
+      event: { recurrence: { weekly_1: 'Chaque %{weekday}' } },
+    })
+
+    expect(stripMarks(strings.when_label)).toBe('Quand')
+    expect(stripMarks(strings.where_label)).toBe(machineEmail('fr', 'where_label'))
+    expect(stripMarks(strings.recurrence_weekly_1)).toBe('Chaque %{weekday}')
+  })
+
+  it('in English, puts the form over the schema’s default and reads no stored English', async () => {
+    const payload = stubPayload({ when_label: 'Stored' })
+    const strings = await emailPreviewStrings({ payload }, 'en', { emails: { where_label: '' } })
+
+    expect(stripMarks(strings.when_label)).toBe(ENGLISH_EMAIL_STRINGS.when_label)
+    expect(stripMarks(strings.where_label)).toBe(ENGLISH_EMAIL_STRINGS.where_label)
+    expect(payload.findGlobal).not.toHaveBeenCalled()
   })
 })

@@ -5,7 +5,7 @@ import { select as validateSelect } from 'payload/shared'
 import type { LocaleCode } from '@/lib/locales'
 import { DEFAULT_LOCALE, getLocaleLabel, getLocaleOptions } from '@/lib/locales'
 import { parseAvailableLocales } from '@/lib/translations/availableLocales'
-import { hasMachineTranslations } from '@/lib/translations/machineText'
+import { hasMachineTranslations } from '@/lib/translations/availableLocales'
 
 /** "French", "French and German", "French, German and Dutch". */
 function listLabels(locales: LocaleCode[]): string {

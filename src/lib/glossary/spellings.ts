@@ -3,7 +3,7 @@
  * a Sahaja Yoga word is spelled. The transcription pass applies it
  * (`@/collections/Transcripts/glossary`) and the machine translator's check
  * holds translations to the proper names in it
- * (`@/lib/translations/machineCheck`), so a spelling settled once is kept in
+ * (`scripts/translations-machine-check.ts`), so a spelling settled once is kept in
  * both.
  *
  * What earns an entry, and why an entry names languages rather than one, is

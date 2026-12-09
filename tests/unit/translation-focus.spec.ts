@@ -10,11 +10,7 @@ import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmation
 import { isAdminPreviewPage } from '@/lib/livePreview/adminPages'
 import { previewOrigin, readMarks } from '@/lib/livePreview/translationPreview'
 import { leafPath } from '@/lib/translations/catalog'
-import {
-  emailStringSchemaKey,
-  markEmailStrings,
-  mergeEmailStrings,
-} from '@/lib/translations/emailStrings'
+import { emailStringSchemaKey, markEmailStrings } from '@/lib/translations/emailStrings'
 import { getEmailBrand, renderEmail } from '@/plugins/email'
 
 import { ENGLISH_EMAIL_STRINGS } from '../utils/emailStrings'
@@ -42,19 +38,8 @@ describe('the email strings a preview marks', () => {
     expect(emailStringSchemaKey('recurrence_weekly_1')).toBe('event.recurrence.weekly_1')
   })
 
-  it('take the form’s words over the base, and the base where a field is blank', () => {
-    const merged = mergeEmailStrings(ENGLISH_EMAIL_STRINGS, {
-      emails: { when_label: 'Quand', where_label: ' ' },
-      event: { recurrence: { weekly_1: 'Chaque %{weekday}' } },
-    })
-
-    expect(merged.when_label).toBe('Quand')
-    expect(merged.where_label).toBe(ENGLISH_EMAIL_STRINGS.where_label)
-    expect(merged.recurrence_weekly_1).toBe('Chaque %{weekday}')
-  })
-
   it('keep their keys through a real template render', async () => {
-    const strings = markEmailStrings(ENGLISH_EMAIL_STRINGS, {})
+    const strings = markEmailStrings(ENGLISH_EMAIL_STRINGS)
 
     const { html } = await renderEmail(
       createElement(RegistrationConfirmationEmail, {

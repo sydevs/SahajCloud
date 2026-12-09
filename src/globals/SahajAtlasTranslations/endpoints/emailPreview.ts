@@ -17,7 +17,7 @@ import {
   buildRegistrationEmailDetails,
   buildReminderEmailDetails,
 } from '@/lib/notifications/registrationDetails'
-import { emailStringsBeneath, markEmailStrings } from '@/lib/translations/emailStrings'
+import { emailPreviewStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import { getEmailBrand, renderEmail } from '@/plugins/email'
 
@@ -67,10 +67,11 @@ export const atlasEmailPreview: Endpoint = {
     if (!parsed.ok) return parsed.response
 
     const locale = parsed.data.locale as LocaleCode
-    // The form carries the locale's own overrides; beneath them, what a reader
-    // of the locale would otherwise get.
-    const beneath = await emailStringsBeneath({ payload: req.payload, req }, locale)
-    const strings = markEmailStrings(beneath, parsed.data.data)
+    const strings = await emailPreviewStrings(
+      { payload: req.payload, req },
+      locale,
+      parsed.data.data,
+    )
     const t = createTranslator(strings, locale)
     const brand = getEmailBrand('sahaj-atlas')
 

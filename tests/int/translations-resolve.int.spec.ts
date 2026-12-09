@@ -12,8 +12,8 @@ import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
+import { machineFileFor } from '@/lib/translations/availableLocales'
 import { type TranslationsSchema, type Doc, type TranslationLeaf } from '@/lib/translations/catalog'
-import { machineFileFor } from '@/lib/translations/machineText'
 import { reviewMark } from '@/lib/translations/review'
 
 import { createRestClientAs, createRestClientWithAuth, type RestClient } from '../utils/restRequest'

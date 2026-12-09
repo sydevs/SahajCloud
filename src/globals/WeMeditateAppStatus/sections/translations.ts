@@ -3,6 +3,7 @@ import { toWords } from 'payload/shared'
 import translationsSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
 import { DEFAULT_LOCALE, getLocaleLabel, isValidLocale } from '@/lib/locales'
 import { type GroupSpec, type SectionSpec } from '@/lib/status'
+import { machineFileFor } from '@/lib/translations/availableLocales'
 import {
   collectTranslationLeaves,
   storedValue,
@@ -11,7 +12,6 @@ import {
   type TranslationLeaf,
 } from '@/lib/translations/catalog'
 import { isEnglish } from '@/lib/translations/machineFiles'
-import { machineFileFor } from '@/lib/translations/machineText'
 import { englishText } from '@/lib/translations/resolve'
 import { marksOf, readerText, reviewState } from '@/lib/translations/review'
 import { codeValueFor } from '@/lib/translations/save'

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { atlasSeo } from '@/endpoints/atlas/seo'
 import type { AtlasSeoResponse } from '@/endpoints/responseTypes'
 import { serverEnv } from '@/lib/env'
-import { machineFileFor } from '@/lib/translations/machineText'
+import { machineFileFor } from '@/lib/translations/availableLocales'
 import type { Event } from '@/payload-types'
 
 import { createData, testData, type FixtureOverrides } from '../utils/testData'

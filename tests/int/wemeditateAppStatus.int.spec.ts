@@ -16,8 +16,8 @@ import {
 } from '@/globals/WeMeditateAppStatus/WeMeditateAppStatus'
 import translationsSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
 import { runSection, type SectionSpec } from '@/lib/status'
+import { machineFileFor } from '@/lib/translations/availableLocales'
 import { collectTranslationLeaves, type TranslationsSchema } from '@/lib/translations/catalog'
-import { machineFileFor } from '@/lib/translations/machineText'
 import { englishText } from '@/lib/translations/resolve'
 import { readerText, reviewMark } from '@/lib/translations/review'
 import type { ReadinessReport } from '@/payload-types'

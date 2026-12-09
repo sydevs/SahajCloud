@@ -12,16 +12,19 @@ import { describe, expect, it } from 'vitest'
 import atlasSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import appSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
 import webSchema from '@/globals/WeMeditateWebTranslations/translationsSchema.json' with { type: 'json' }
+import { machineFileFor } from '@/lib/translations/availableLocales'
 import { collectTranslationLeaves, type TranslationsSchema } from '@/lib/translations/catalog'
-import { fileProblems, valueProblems } from '@/lib/translations/machineCheck'
 import {
   machineLocales,
-  registrySource,
   TRANSLATIONS_SLUGS,
   type TranslationsSlug,
 } from '@/lib/translations/machineFiles'
-import { machineFileFor } from '@/lib/translations/machineText'
 
+import {
+  fileProblems,
+  registrySource,
+  valueProblems,
+} from '../../scripts/translations-machine-check'
 import { leafWith } from '../utils/translationLeaves'
 
 describe('valueProblems: a string key', () => {

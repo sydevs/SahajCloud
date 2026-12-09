@@ -15,8 +15,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { pruneGlobal } from '@/jobs/PruneTranslations/PruneTranslations'
+import { machineFileFor } from '@/lib/translations/availableLocales'
 import { type TranslationsSchema, type Doc, type TranslationLeaf } from '@/lib/translations/catalog'
-import { machineFileFor } from '@/lib/translations/machineText'
 import { reviewMark } from '@/lib/translations/review'
 
 import { createTestEnvironment } from '../utils/testHelpers'

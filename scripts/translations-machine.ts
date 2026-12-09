@@ -28,10 +28,8 @@ import { parseArgs } from 'node:util'
 
 import { getLocaleLabel, type LocaleCode } from '@/lib/locales'
 import { collectTranslationLeaves, type TranslationLeaf } from '@/lib/translations/catalog'
-import { applyAnswers, fileProblems, styleFor, todoEntries } from '@/lib/translations/machineCheck'
 import {
   machineLocales,
-  registrySource,
   TRANSLATIONS_SLUGS,
   type MachineFile,
   type MachineValue,
@@ -39,6 +37,13 @@ import {
 } from '@/lib/translations/machineFiles'
 
 import { TRANSLATIONS_SCHEMAS } from '../src/globals'
+import {
+  applyAnswers,
+  fileProblems,
+  registrySource,
+  styleFor,
+  todoEntries,
+} from './translations-machine-check'
 
 const MACHINE_DIR = path.resolve(import.meta.dirname, '../src/lib/translations/machine')
 

@@ -18,6 +18,7 @@ import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { isLivePreviewRequest } from '@/lib/utilities/previewSecret'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
+import { machineFileFor } from './availableLocales'
 import {
   collectTranslationLeaves,
   isRecord,
@@ -25,7 +26,6 @@ import {
   type Doc,
   type TranslationLeaf,
 } from './catalog'
-import { machineFileFor } from './machineText'
 import { resolveDocument, selectIncludes, type TranslationLayers } from './resolve'
 
 const LEAVES = new WeakMap<object, TranslationLeaf[]>()
@@ -138,15 +138,6 @@ export async function readTranslations(
   return resolveDocument(leaves, await translationLayers(context, slug, locale, options), (path) =>
     selectIncludes(options.select, path),
   )
-}
-
-/**
- * What code alone supplies for a locale — its machine translation over the
- * schema's English. The answer when storage cannot be read, and the floor a
- * stored value equal to it adds nothing to.
- */
-export function codeTranslations(payload: Payload, slug: string, locale: string): Doc {
-  return resolveDocument(translationLeavesOf(payload, slug), codeLayers(slug, locale, true))
 }
 
 /** What a client sees when storage cannot be read: code's layers, or with `?merge=false` nothing. */

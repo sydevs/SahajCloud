@@ -11,12 +11,7 @@
 import type { PreviewTarget } from '@/fields/previewTargetField'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 
-import {
-  PLURAL_CATEGORIES,
-  pluralStorageKey,
-  pluralStorageKeys,
-  type PluralCategory,
-} from './pluralCategories'
+import { PLURAL_CATEGORIES, pluralStorageKey, type PluralCategory } from './pluralCategories'
 import { lexicalToMarkdown } from './richText'
 
 /**
@@ -205,11 +200,6 @@ export function collectTranslationLeaves(
   return out
 }
 
-/** The top-level document fields a schema's values live in. */
-export function translationFieldNames(leaves: TranslationLeaf[]): string[] {
-  return [...new Set(leaves.map((l) => l.groupField ?? l.fieldName))]
-}
-
 export type Doc = Record<string, unknown>
 
 /**
@@ -239,12 +229,6 @@ function storedAt(doc: Doc | null | undefined, l: TranslationLeaf): unknown {
 /** A string with visible text, the only value a reader is ever handed. */
 export function isFilled(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0
-}
-
-/** The storage keys of a leaf: one, or a plural family. */
-export function storageKeys(l: TranslationLeaf): string[] {
-  if (l.innerKey === null) return []
-  return l.plural ? pluralStorageKeys(l.innerKey) : [l.innerKey]
 }
 
 /** A stored richText value that renders some text. */

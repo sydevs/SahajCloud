@@ -10,17 +10,17 @@ import type { GlobalBeforeChangeHook, GlobalConfig } from 'payload'
 
 import { DEFAULT_LOCALE, isValidLocale } from '@/lib/locales'
 
+import { machineFileFor } from './availableLocales'
 import {
   canonicalText,
   hasRichText,
   isFilled,
   isRecord,
-  storageKeys,
   type Doc,
   type TranslationLeaf,
 } from './catalog'
 import { isEnglish, type MachineFile } from './machineFiles'
-import { machineFileFor } from './machineText'
+import { pluralStorageKeys } from './pluralCategories'
 import { leavesOfConfig } from './read'
 import { isReviewMarks, marksOf, REVIEW_FIELD, type ReviewMarks } from './review'
 
@@ -86,7 +86,7 @@ export function onlyDeltas(
     if (!blob) fields.set(l.fieldName, (blob = {}))
     if (!isRecord(old)) continue
 
-    for (const key of storageKeys(l)) {
+    for (const key of l.plural ? pluralStorageKeys(l.innerKey) : [l.innerKey]) {
       const value = old[key]
       if (!isFilled(value)) continue
       const codeForm = l.plural
