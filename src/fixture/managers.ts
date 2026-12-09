@@ -50,6 +50,8 @@ export default fixture('managers', [
       type: 'manager',
       name: 'Tamsin Okafor-Reyes',
       email: 'tamsin.okaforreyes@fixture.invalid',
+      // So a class's contacts table and the manager's sidebar show the bounce flag.
+      emailBouncedAt: '2026-12-01T09:00:00.000Z',
       currentProject: 'sahaj-atlas',
       language: 'en',
       contactDetails: [{ platform: 'wechat', identifier: 'fixture-tamsin' }],

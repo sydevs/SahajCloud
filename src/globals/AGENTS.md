@@ -34,58 +34,36 @@ unset hides that path in the widget), `defaultMapCenter` group (required
 
 **WeMeditate Web** also carries `availableLocales`, after `homePage`.
 
-### `availableLocales` — the language set, gated on published translations
+**Both We Meditate configs carry `pageTags`**, a `select` each declares inline. A page belongs to a
+service when any page field of that config names it or it carries one of these tags, and a
+client reads no other page (an app key also reads the website's) — `docs/rules/access.md`, "Which
+pages a client reads". A page field added to either config places its pages automatically.
+
+### `availableLocales` — the language set, gated on machine coverage
 
 `availableLocalesField({ translationsSlug, description })`
 (`src/fields/availableLocalesField.ts`) is the **source of truth for which
-languages a project offers** (#645, rewritten by #705, mounted on all three
-config globals by #709): the SEO endpoint reads it for every atlas page's
-`hreflang` cluster. It replaced `sy-atlas-config.languages`, an unvalidated
-array of `{ code }` rows.
+languages a project offers** (#645, mounted on all three config globals by
+#709): the SEO endpoint reads it for every atlas page's `hreflang` cluster.
 
 Two invariants, both enforced in the field because a stored value that
 breaks either is a wrong `hreflang` on every page:
 
 1. **`en` is always available.** Every other locale falls back to it.
-2. **A locale can only be offered once that project's translations are
-   published in it.** The field reads the translations global once per
-   request at `locale: 'all'` and rejects any selection whose `_status` is
-   not `published`.
+2. **A locale can only be offered once code translates it** — a committed
+   machine file for that project's translations global
+   (`hasMachineTranslations`, `src/lib/translations/AGENTS.md`). Publishing a
+   locale only releases its editors' overrides, so it no longer opens the
+   gate: a locale with no override reads as its machine text, never blank.
 
-⚠ **English is exempt from the publish gate, and that is not an oversight.**
-It is mandatory rather than chosen, so gating it is a deadlock, not a gate:
-Payload validates the merged document on **every** save of the global — not
-only when someone edits this field — and the migration that adds per-locale
-`_status` lands every locale as `draft`. Gating English would leave both
-config globals unsaveable after deploy, with an error telling the operator to
-publish the one locale they cannot deselect. The same holds for
-`wm-app-config` since #709.
-
-⚠ **`locale: 'all'` is load-bearing.** A single-locale read resolves
-`_status` through the English fallback, so an untranslated locale reports
-itself published and the gate opens for everything. Only the raw per-locale
-map answers correctly.
-
-`req.context.skipAvailableLocalesCheck` relaxes the publish check for the
-**local API only** — seeds and specs that create a config row before
-anything is published. `en` stays required with it set. It is unreachable
-over REST: Payload hard-codes `context: {}` on every REST request.
-
-⚠ **Every partial write to any of the three config globals must carry
-`availableLocales`.** Payload merges the stored value into the field's
-sibling data and validates it, so a `required` field with no stored value
-refuses a write that never mentioned it. A seed importer and four
-integration suites each needed a line for this. `['en']` alone needs no
-`skipAvailableLocalesCheck` — the field returns early once the gated set is
-empty, above the check that reads stored data.
+The check reads code, not the database, so it needs no context flag and no
+published row: a seed, a spec or a fresh preview can save any covered locale.
 
 **An unconfigured column answers `['en']`** (`readAvailableLocales`,
-`src/lib/translations/availableLocales.ts`), not the ten launch locales the
-deleted `ATLAS_DEFAULT_LOCALES` used to supply. A `defaultValue` never
-backfills an existing global row, and production's row exists — so the
-fallback is what production sees on deploy. A wider one would tell a
-crawler nine languages have pages before an operator said any of them were
-translated.
+`src/lib/translations/availableLocales.ts`). A `defaultValue` never
+backfills an existing global row, so the fallback is what a row that
+predates the field shows. A wider one would tell a crawler languages have
+pages before an operator offered them.
 
 > ### ⚠ Never name a global's field `locales`
 >
@@ -111,6 +89,12 @@ All translations globals share a tab-based structure, built by
 the global. Versions: max 10. A global's tabs are the top-level keys of its
 own `translationsSchema.json`.
 
+⚠ **Storage holds overrides only.** A key's English is its schema `default`,
+every other locale's text is a committed machine file, and one resolver merges
+override → machine → English for every reader. How keys are read, saved,
+reviewed, pruned and machine-translated is `src/lib/translations/AGENTS.md`;
+what follows is the schema and the admin.
+
 > ### ⚠ Two of these schemas are not ours to edit
 >
 > Since #1317 a site owns the keys it reads, and its declaration is copied here
@@ -124,8 +108,9 @@ own `translationsSchema.json`.
 > | `WeMeditateWebTranslations/translationsSchema.json` | sydevs/WeMeditateWeb, `lib/i18n/schema.json`                |
 >
 > **So a key either site reads is added, reworded, renamed or removed in that
-> site's repo, never here.** Wording in every language, English included, is an
-> editor's in this admin — a `default` is only where a key starts.
+> site's repo, never here.** An editor's override in this admin wins in every
+> language, English included; the weekly English sync proposes an English
+> override back to the site that declares the key.
 >
 > ⚠ **`widget.schema.json` is the whole atlas declaration, and this server
 > declares no atlas key of its own** (#1324). The five groups only it reads —
@@ -195,73 +180,42 @@ them to `sy-atlas-translations` and `wm-web-translations`, #709 to
   "Publish in \<Locale\>", "Publish all locales" and "Unpublish in
   \<Locale\>"; from the local API it is
   `updateGlobal({ locale: 'fr', publishSpecificLocale: 'fr', data: { _status: 'published' } })`.
-  ⚠ "Publish all locales" includes empty ones, which `availableLocales`
-  then accepts.
-  ⚠ The migration that moves `_status` into `<global>_locales` adds the
-  column with `DEFAULT 'draft'`, so **every locale lands unpublished** —
-  English included — and the previous whole-global status is not carried
-  across. English being in that set is what makes a client's published read
-  blank rather than partial: `clientEnglishFallback` reads English with
-  `draft: false` too, so it has nothing to merge from. For the two web
-  globals that was a seed step; for `wm-app-translations` it is live app
-  content, so an operator republishes each locale after that deploy, with
-  "Publish in \<Locale\>" rather than the all-locales button above.
-- **An English merge for API clients.** `clientEnglishFallback`
-  (`src/lib/translations/clientEnglishFallback.ts`) is an `afterRead` hook
-  that fills blank or missing keys from English when
-  `req.user.collection === 'clients'`. A manager read is untouched on
-  purpose — the admin and the status report must keep showing which keys
-  are empty. It never re-adds a field the caller's `select` stripped, and
-  it never throws.
-  ⚠ **A reader that wants the locale's true copy opts out**, with
-  `withoutEnglishFallback(req)` beside the hook (#739). `GET /api/atlas/seo`
-  does, for the atlas landing page's `seo` group: the merge is right for
-  widget chrome — a blank button label is a broken UI — and wrong for a
-  `<head>`, where an untranslated English sentence is worse than no sentence.
-  Pair it with `fallbackLocale: false`, which turns off Payload's own
-  per-field substitution. Say it in the request rather than stripping the
-  caller's user to make the hook's identity check answer `false`: identity is
-  the hook's proxy for intent, not the intent itself, and the read keeps its
-  real user for access control and every other hook. A new server-side reader
-  has to decide which of the two policies it wants.
+  A locale's status gates only its overrides: an unpublished locale still
+  reads as its machine text, which is why these globals skip the access
+  layer's published-only clause and gate in their read hook instead.
+- **One resolver for every reader** (`src/lib/translations/read.ts`). An API
+  client's read is filled by an `afterRead` hook, key by key, override →
+  machine → English; a manager's read, and a client's with `?merge=false`, is
+  storage as it is, so the admin shows what an editor typed. Server readers
+  (registrant emails, auto-titles, the atlas `<head>`) call `readTranslations`
+  directly. ⚠ `GET /api/atlas/seo` passes `english: false`: an untranslated
+  English sentence in a `<head>` is worse than none.
 - **`_locales` is a reserved suffix, and it is matched exactly.** Drizzle
   keys the localized-values table on the literal `<table>_locales`, never
   on a suffix, so `sy_atlas_config_available_locales` and its two
   siblings are safe. The `⚠` box below is still the rule for naming a
   field.
 
-### ⚠ Two Atlas groups hold live production data
-
-`emails` (registrant mail) and `event.auto_title` (the CMS auto-titles) are the
-only translations anywhere that an editor has actually written. Everything
-else is seeded copy. So `seeds/translations/import.ts` never sends either
-group for any locale but English, and for English it fills only a key that
-is **blank** — writing the whole merged group back, because a JSON column is
-replaced wholesale and sending just the blanks would delete the values
-beside them. #706's migration leaves both columns untouched in both
-directions. Keep that property when you change either.
-
-The Atlas `Emails` group is read **server-side** by `resolveEmailStrings()`
-(`src/lib/translations/emailStrings.ts`), which supplies localized chrome
-for registrant mail. Payload's locale fallback is **per field, not per
-key**: a JSON blob that omits a key returns `undefined`, not the English
-value, so the resolver merges over English key defaults. Add a key to
-`translationsSchema.json` **and** to `EMAIL_STRING_DEFAULTS`, or it renders
-blank in every locale that has any translation at all.
+A new translations global adds its slug to `TRANSLATIONS_SLUGS`
+(`src/lib/translations/machineFiles.ts`), which makes `TRANSLATIONS_SCHEMAS` in
+the globals barrel fail typecheck until it names the schema too, and takes
+everything else from `translationsGlobalParts`:
 
 ```typescript
-import { buildTranslationTabs, type TranslationsSchema } from '@/fields/translationsField'
+import type { TranslationsSchema } from '@/lib/translations/catalog'
+import { translationsGlobalParts } from '@/lib/translations/globalParts'
 import translationsSchema from './translationsSchema.json' with { type: 'json' }
+
+export const myTranslationsSchema = translationsSchema as unknown as TranslationsSchema
+const parts = translationsGlobalParts('my-translations', myTranslationsSchema)
 
 export const MyTranslations: GlobalConfig = {
   slug: 'my-translations',
-  versions: { max: 10, drafts: true },
-  fields: [
-    {
-      type: 'tabs',
-      tabs: buildTranslationTabs(translationsSchema as TranslationsSchema, 'my-translations'),
-    },
-  ],
+  versions: { max: 10, drafts: { localizeStatus: true } },
+  custom: parts.custom,
+  endpoints: parts.endpoints,
+  hooks: parts.hooks,
+  fields: parts.fields,
 }
 ```
 
@@ -274,12 +228,17 @@ tab. Each leaf group emits:
   `onboarding_welcome`), holding every `string`-typed key as flat `{ key:
 value }` pairs. `TranslationsRow` renders each key as its own row.
 - One localized `richText` field per `richText` key, named
-  `<leafSlug>_<key>`, with a `RichTextReference` description showing the
-  English reference value.
+  `<leafSlug>_<key>`, rendered by `TranslationsRichTextField` beside its
+  English and the text code supplies.
+
+Each tab also opens with a review bar (`reviewBarField`): counts by review
+state, an "unreviewed only" filter, and "Mark all reviewed". Above the tabs,
+`translationsProgressField` shows a bar of every key reviewed, and on each tab
+a count of the keys still owed a look.
 
 A top-level group may also declare `preview` — where the Live Preview panel
-points while that tab is open (`{ path?, params?, autoOpen? }`, see
-`previewTargetField`). The builder injects it as the tab's first field, so a
+points while that tab is open (`{ path?, params?, autoOpen? }`, or
+`{ adminPage }` for a page this admin hosts — see `previewTargetField`). The builder injects it as the tab's first field, so a
 translator edits each string against the screen it appears on. It is read on
 a **top-level** group only: a sub-group is a collapsible, and a collapsed one
 still mounts its fields. A group with no `preview` leaves the panel on the
@@ -341,11 +300,8 @@ write.
   Payload reported `The following field is invalid: <Tab> > <Group>` against a
   tab the editor never opened, and only a write that replaced that whole group
   escaped it, so the retired key's own tab was the one place that looked fine.
-  #1317 opened the shape rather than sweeping, and the sweep, the restore and
-  the record of every word either took away went with it. The cost is an unread
-  key in a jsonb blob the admin renders from the schema.
-  A key retired and then declared again therefore keeps its translations with
-  nothing to read them back from.
+  #1317 opened the shape rather than sweeping. The next save of a locale drops
+  an undeclared key (`onlyDeltas`), so an unread key lasts only until then.
   ⚠ **A frozen migration that dropped such a key still runs**, and its guards
   are still its guards: `jsonb_typeof(<col>) = 'object'`, because `jsonb - text`
   raises `cannot delete from scalar` and on an array removes the matching
@@ -354,71 +310,16 @@ write.
   excludes neither shape. `20261118_231500_wm_web_a11y_landmark_keys.ts`'s
   `dropKey` guards on `?` alone, so a `migrate:down` through it can abort.
   Import from `@/lib/migrations/englishKeyBackfill`, which carries both guards,
-  rather than re-typing the nearest predecessor. Do not write a new one: a
-  retired key needs no migration, and no sweep.
-- **A key's English is declared beside it, as `default`.** The seed files reach
-  only a fresh database, so a new key would otherwise be blank in production
-  until someone typed it into the admin — which it was, through one hand-written
-  data migration per key, three of them in the 48 hours before #1218 replaced
-  the convention.
-  `src/lib/translations/englishDefaults.ts` owns both readers: the translations
-  seed merges the declared defaults under its corpus file for a fresh database,
-  and `reconcileEnglishDefaults` fills a database that already holds the global,
-  from `onInit` on every boot, after the migrations have run.
-  ⚠ **It fills an absent key and nothing else.** It runs on every boot, so
-  filling a _blank_ English value would overwrite an operator who emptied one,
-  again at every restart. The seed is the one writer that treats blank as
-  absent, because a seed run is a deliberate act.
-  ⚠ **English only.** Every other locale resolves through
-  `clientEnglishFallback`, so a default written into `fr` would be a translation
-  nobody made.
+  rather than re-typing the nearest predecessor. A retired key needs no
+  migration; a renamed one needs `renameTranslationKey` (`src/migrations/AGENTS.md`).
+- **A key's English is declared beside it, as `default`, and read from code.**
+  Nothing writes it into storage, so a new or reworded key reaches every
+  reader on deploy with no migration. An English value stored in the admin is
+  an override and wins over it.
   ⚠ **A plural key declares an object, not a string** (#1317): `{ "one": …,
-"other": … }`, one value per CLDR form, each filling its own storage key.
-  English needs those two — `pluralize()` resolves `few` and `many` to `other`
-  at render — and a form the declaration omits is left absent rather than
-  guessed at. A bare string beside `plural` names no storage key and is
-  ignored, which is what the family used to need `addEnglishKey` in a data-only
-  migration for.
-  ⚠ **The corpus file must not carry a key that declares a `default`**, or the
-  two copies are free to disagree. `tests/unit/wm-web-translations-seed.spec.ts`
-  and `tests/unit/atlas-translations-schema.spec.ts` each hold both halves, for
-  their own global.
-  ⚠ **A spec reading a key's English out of a corpus file reads one home of
-  two**, so it stops seeing a key whose copy moves into the schema — silently,
-  since the lookup merely misses. The atlas placeholder and untranslated-value
-  checks merge both homes for that reason.
-  ⚠ **Since #1317 the boot applies every schema change, not only an addition.**
-  `reconcileEnglishDefaults` runs three steps, and a site's key change therefore
-  arrives as a sync commit with no migration beside it:
-
-  1. **Rename**, where a leaf declares `renamedFrom: "<old.dotted.key>"` — it
-     takes the old key's words in every locale, read from the column that still
-     holds them. Nothing deletes a retired key, which is what makes that read
-     possible.
-  2. **Reword**, replacing English that still holds the default a previous boot
-     wrote. The record in `payload.kv`
-     (`@/lib/translations/schemaArchive`) holds the **declared default last
-     applied**, which is how it tells its own value from one an editor typed —
-     that is the whole safety property, and the reason a rewording used to need
-     a migration.
-  3. **Add** a declared default where nothing is stored, as before.
-
-  Step 3 fills an absent key only, so it cannot overwrite an editor. Steps 1 and
-  2 do replace a value, and both are gated on it being exactly that recorded
-  default. ⚠ **A rename is one-shot**, recorded per key: the old key keeps its
-  words, so an ungated rename would find words to carry on every boot for good —
-  hundreds of statements for work already done, and its one replacing write
-  getting another chance, every restart, to overwrite an editor.
-
-  ⚠ **A retired group's column is dropped a deploy later than the keys, never in
-  the same one.** A `renamedFrom` reads that column, migrations run before
-  `onInit`, and locally `push: !isProduction` drops it before `onInit` too,
-  whatever the migration chain says — so a drop landing with the retirement puts
-  the words out of reach before anything can carry them. Leaving the column one
-  deploy costs one unread column. Past that deploy the declaration outlives the
-  column, and the pass reads `information_schema` first for exactly that reason:
-  selecting a column that is gone would throw and stop the whole pass, on every
-  boot.
+"other": … }`, one value per CLDR form. English needs those two — `few` and
+  `many` resolve to `other` at render. A bare string beside `plural` is ignored.
+  ⚠ **A richText key's `default` is Markdown**, converted to Lexical on read.
 
 - **Only standard JSON Schema keywords may appear.** Payload runs Ajv 8 in
   strict mode, where an unknown keyword throws at _validate_ time, not at
@@ -445,9 +346,10 @@ A sub-group's label, like a tab's, is its slug in title case (`page_tags` →
 
 A `string` leaf may carry an optional `maxLength` — a limit for its
 on-screen UI slot (a status chip, an action label). It threads schema →
-`admin.custom` → `TranslationsRow`, which shows the limit and, once
-exceeded, a live count plus a warning icon. **Advisory by default** — an
-over-limit string still saves. The comparison lives in `lengthStatus`
+`admin.custom` → `TranslationsRow`, which counts the text a reader gets —
+the machine text where nothing is saved — against the limit, and adds a
+warning icon once over. **Advisory by default** — an over-limit string
+still saves. The comparison lives in `lengthStatus`
 (`src/components/admin/TranslationsRow/lengthStatus.ts`, unit-tested),
 which counts Unicode code points. Budget generously for keys with `%{...}`
 placeholders — the raw stored string is measured, and the placeholder
@@ -455,8 +357,8 @@ expands at render.
 
 Add **`"strict": true`** beside it to make the limit block the save. The
 limit is then emitted into the field's JSON Schema, so Payload refuses the
-write, and the row renders an error ("over the limit, this will not save")
-instead of a warning. Reach for it where an over-length string breaks a
+write, and the row says it will not save, in error colours, instead of
+warning. Reach for it where an over-length string breaks a
 layout rather than merely looking untidy. Turning an existing advisory
 limit strict can make keys already over it unsaveable — check first.
 
@@ -489,15 +391,15 @@ sharing one `maxLength` counter.
 A reader selects the form at render time through i18next, by
 `Intl.PluralRules` — `createTranslator` for registrant mail (see
 `docs/rules/email.md`), and each site's own i18next — never in the CMS.
-`EMAIL_STRING_DEFAULTS` must define the same expanded family (English
-suffices. `few`/`many` fall back to `other`).
+A machine file carries exactly the forms its language uses
+(`pluralCategoriesFor`).
 
 ## A client read of a global is edge-cached, metered, and purged (#710)
 
 `GET /api/globals/<slug>` is edge-cacheable for the six client-read globals
 (600s, tagged with the slug), runs the usage plugin's three gates, and purges
 on write — including on `publishSpecificLocale`, since a client read is
-published-only and merged with English. `wm-app-status` is excluded from
+merged from published overrides, machine text and English. `wm-app-status` is excluded from
 caching: it is an operator report over cookie auth.
 
 Two consequences when you add a global:

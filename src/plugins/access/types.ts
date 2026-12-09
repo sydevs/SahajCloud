@@ -98,7 +98,7 @@ export type TypedAuthUser = TypedUser &
  *   unaffected; their roles are a flat array.
  *
  * Before #665 an absent locale silently resolved to the DEFAULT locale's roles,
- * which granted every manager's English roles in all 19 locales. Making the
+ * which granted every manager's English roles in every locale. Making the
  * scope explicit is what stops that returning by accident.
  */
 export type RoleScope = LocaleCode | 'union'

@@ -1,7 +1,8 @@
-import type { SelectField } from 'payload'
+import type { SanitizedCollectionConfig, SelectField } from 'payload'
 
 import { guardTransition } from '@/lib/stateMachine/guard'
 import type { StateMachine } from '@/lib/stateMachine/machine'
+import { isRecord } from '@/lib/utilities/isRecord'
 
 export interface StateMachineFieldOptions<State extends string> extends Pick<
   SelectField,
@@ -48,6 +49,38 @@ export function stateMachineField<State extends string, Actor extends string, Do
     enumName,
     options: machine.states.map((value) => ({ label: labels[value], value })),
     admin: { ...admin, readOnly: true },
+    custom: { lifecycle: machine },
     hooks: { beforeChange: [guardTransition(machine)] },
   }
+}
+
+/**
+ * The machine a collection mounts, or null — read off the field this factory
+ * built, never from a list beside the caller.
+ *
+ * ⚠ **Derived, never declared**, as `cascadeChildPairs` is
+ * (`@/lib/cascadeDeletion`). A caller free to name the column is free to name
+ * one the collection does not mount: `imports` and `clients` both carry a
+ * `status` of their own, which no machine governs, so matching on the name
+ * alone answers for them too. Matching on the mount cannot.
+ *
+ * The table itself, not the two or three fields a caller wants: the fixture
+ * loader reads `field` and `opensAt`, its coverage guard `states` and `name`,
+ * and a published copy would be free to disagree with the machine.
+ *
+ * Reads the top level after flattening, which is where both mounts sit. A
+ * machine mounted inside a named group or tab would read as none.
+ *
+ * ⚠ **A caller built before the config is.** `FIXTURE_CONTEXT`
+ * (`@/fixture/load`) names both machines itself because it is a module
+ * constant, so there is no config for it to ask.
+ */
+export function mountedLifecycle(
+  config: SanitizedCollectionConfig,
+): StateMachine<string, string, never> | null {
+  for (const field of config.flattenedFields) {
+    const lifecycle = isRecord(field.custom) ? field.custom.lifecycle : undefined
+    if (isRecord(lifecycle)) return lifecycle as unknown as StateMachine<string, string, never>
+  }
+  return null
 }

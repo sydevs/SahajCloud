@@ -130,10 +130,6 @@ describe('POST /api/managers/request-magic-link, on a Railway preview', () => {
     // unreachable — and the promise a change like #1073 makes, that an event's
     // own manager sees their registrants and another manager is turned away,
     // could not be checked at all.
-    // ⚠ `_verified: true` is not optional: an unaccepted account gets the
-    // invitation rather than a session, so the fixture has to be an account
-    // that could actually hold one — which is also why the fixture the CI fill
-    // seeds marks every manager accepted.
     const other = await testData.createManager(payload, {
       _verified: true,
       name: 'Region Manager',
@@ -202,7 +198,9 @@ describe('POST /api/managers/request-magic-link, on a Railway preview', () => {
     expect((await request({})).status).toBe(400)
   })
 
-  it('mints nothing for an unaccepted admin, whom the JWT strategy would refuse', async () => {
+  it('confirms an unconfirmed account, so the session it mints authenticates', async () => {
+    // The JWT strategy yields no user while `_verified` is false. Nothing asks
+    // anyone to confirm an address any more, so asking here is the proof.
     await payload.update({
       collection: 'managers',
       id: previewAdminId,
@@ -210,14 +208,10 @@ describe('POST /api/managers/request-magic-link, on a Railway preview', () => {
       overrideAccess: true,
     })
 
-    expect(tokenFrom((await request({ email: PREVIEW_ADMIN_ADDRESS })).body)).toBeUndefined()
-
-    await payload.update({
-      collection: 'managers',
-      id: previewAdminId,
-      data: { _verified: true },
-      overrideAccess: true,
-    })
+    const token = tokenFrom((await request({ email: PREVIEW_ADMIN_ADDRESS })).body)
+    const asAdmin = createRestClientWithAuth(env, { Authorization: `JWT ${token}` })
+    const me = await asAdmin('/api/managers/me')
+    expect((me.body as { user?: { email?: string } }).user?.email).toBe(PREVIEW_ADMIN_ADDRESS)
   })
 
   it('mints nothing once the preview admin is deactivated', async () => {

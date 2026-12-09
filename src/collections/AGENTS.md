@@ -30,8 +30,8 @@ argument, and a check written out at a handler is free to omit it (#701,
 scope is in the gate's own docblock; the rule is in `docs/rules/endpoints.md`.
 
 Worth knowing: **implicit read access** lets managers and clients read
-everything in their role's project, plus collections in no project.
-**Manager roles are per-locale** (uses `req.locale`). **Client roles apply
+everything in their role's project; a collection in no project fails
+closed. **Manager roles are per-locale** (uses `req.locale`). **Client roles apply
 uniformly across all locales.** **Version history and a login
 lockout both follow `update`, not `read`** — `withDerivedGrants` derives
 `readVersions` and `unlock` from the collection's edit authority in one
@@ -539,11 +539,13 @@ The routes, the sign-in page and `createSession`: `src/plugins/login/AGENTS.md`.
 
 Four things worth knowing before you touch `Managers`:
 
-- ⚠ **Consuming a link sets `_verified`.** `Managers.auth.verify` is configured,
-  and the JWT strategy yields no user while that flag is false, so a session
-  minted for an unverified manager authenticates nobody. Following a link
-  delivered to the stored address is the same proof the verify mail asks for,
-  and an invited manager (#664) is unverified by definition.
+- ⚠ **Any click on a delivered link sets `_verified`** (`recordReached`).
+  `Managers.auth.verify` is configured, and the JWT strategy yields no user
+  while that flag is false, so a session minted for an unverified manager
+  authenticates nobody. Opening any emailed link — live or expired, on a page
+  or through the follow route — proves the stored address takes mail, and
+  nothing asks for that proof separately (owner decision, 2026-12-04).
+  `lastLoginAt` is what records a real sign-in.
 - ⚠ **`magicLinkIssuedAt` is written by `issueMagicLink` and the redeem route,
   and nothing else.** It is simultaneously the 60-second send throttle, the nonce
   the redeem route matches exactly, and — cleared — what makes a link single-use.

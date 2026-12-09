@@ -14,7 +14,12 @@ import {
   WeMeditateAppStatusSpec,
   type WeMeditateAppStatusConfig,
 } from '@/globals/WeMeditateAppStatus/WeMeditateAppStatus'
+import translationsSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
 import { runSection, type SectionSpec } from '@/lib/status'
+import { machineFileFor } from '@/lib/translations/availableLocales'
+import { collectTranslationLeaves, type TranslationsSchema } from '@/lib/translations/catalog'
+import { englishText } from '@/lib/translations/resolve'
+import { readerText, reviewMark } from '@/lib/translations/review'
 import type { ReadinessReport } from '@/payload-types'
 import type { AppCard, File, Lesson, Manager, Page, UserChoice, WmAppStatus } from '@/payload-types'
 
@@ -508,19 +513,56 @@ describe('WeMeditateAppStatus Global', () => {
 
   // --- Section 6 — Translations ---
   describe('Section 6 — Translations', () => {
-    it('emits one aggregate per top-level schema tab', async () => {
-      const report = await run(translationsSection, payload)
-      const aggKeys = report.groups.filter((g) => g.type === 'aggregate').map((g) => g.key)
-      expect(aggKeys).toEqual(
-        expect.arrayContaining([
-          'translations-daily',
-          'translations-path',
-          'translations-explore',
-          'translations-profile',
-          'translations-meditation',
-        ]),
+    const SCHEMA = translationsSchema as TranslationsSchema
+    const tabs = Object.keys(SCHEMA.properties ?? {})
+    const reviewRows = async (locale: TypedLocale) => {
+      const group = (await run(translationsSection, payload, locale)).groups.find(
+        (g) => g.key === 'translations-review',
       )
-      expect(report.groups.find((g) => g.key === 'manual-review')).toBeUndefined()
+      if (group?.type !== 'documents') throw new Error('no translations-review list')
+      return group.documents
+    }
+
+    it('lists each tab once, and passes every one in English', async () => {
+      const rows = await reviewRows('en')
+      expect(rows.map((r) => r.id)).toEqual(tabs)
+      expect(rows.every((r) => r.checks.every((c) => c.passed))).toBe(true)
+    })
+
+    it("counts a tab's reviewed keys on its check, not in its label", async () => {
+      const [tab, tabLeaves] = tabs
+        .map(
+          (t) =>
+            [
+              t,
+              collectTranslationLeaves(SCHEMA).filter((l) => l.path.startsWith(`${t}.`)),
+            ] as const,
+        )
+        .find(([, ls]) => ls.length > 1)!
+      const leaf = tabLeaves[0]
+      const machine = machineFileFor('wm-app-translations', 'de')!.strings[leaf.path]
+      const mark = reviewMark(englishText(leaf, null)!, readerText(leaf, undefined, machine)!)
+      await payload.updateGlobal({
+        slug: 'wm-app-translations',
+        locale: 'de',
+        data: { review: { [leaf.path]: mark } } as never,
+      })
+      try {
+        const rows = await reviewRows('de')
+        const partial = rows.find((r) => r.id === tab)!
+        expect(partial.label).not.toMatch('reviewed')
+        expect(partial.checks[0]).toEqual({
+          key: 'is-reviewed',
+          passed: false,
+          counter: { current: 1, total: tabLeaves.length },
+        })
+      } finally {
+        await payload.updateGlobal({
+          slug: 'wm-app-translations',
+          locale: 'de',
+          data: { review: {} } as never,
+        })
+      }
     })
   })
 

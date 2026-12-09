@@ -21,3 +21,7 @@ export const originOf = (value: null | string | undefined): null | string => {
   const origin = URL.parse(value ?? '')?.origin
   return !origin || origin === 'null' ? null : origin
 }
+
+/** A URL's host without its `www.` — how a reader names a site. */
+export const hostOf = (url: string): null | string =>
+  URL.parse(url)?.host.replace(/^www\./, '') ?? null

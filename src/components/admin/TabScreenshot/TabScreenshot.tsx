@@ -23,7 +23,7 @@ export const TabScreenshot: UIFieldClientComponent = ({ field }) => {
   const label = isFigmaUrl ? 'View in Figma' : (custom?.caption ?? 'View screen reference')
 
   return (
-    <Button el="anchor" url={src} newTab buttonStyle="secondary" size="small">
+    <Button el="anchor" url={src} newTab buttonStyle="secondary" size="small" margin={false}>
       {label} ↗
     </Button>
   )

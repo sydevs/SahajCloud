@@ -7,7 +7,7 @@ import type { ActionPrompt } from '@/lib/atlasOverview/status'
 import type { ProjectSlug } from '@/payload-types'
 import { getEmailBrand } from '@/plugins/email'
 
-import { AnswerPairs, BrandButton, EmailLayout, NBSP, SectionHeading, styles } from './EmailLayout'
+import { BrandButton, EmailLayout, NBSP, NextSteps, SectionHeading, styles } from './EmailLayout'
 
 /** One block of tiles, with the heading it sits under. */
 export interface DigestTileBlock {
@@ -48,7 +48,10 @@ export interface ItemTableRow {
 export interface DigestRegistrationGroup {
   /** The event's Registrations tab (#1069). */
   allUrl: string
-  heading: string
+  /** Every active registration the event has ever had, the new ones included. */
+  allTime: number
+  /** The class's title. */
+  title: string
   rows: {
     answers?: { label: string; value: string }[]
     attending?: null | string
@@ -79,6 +82,8 @@ export interface DigestEmailProps {
   recipientName?: null | string
   /** Project to brand for. Defaults to `sahaj-atlas` — these are Atlas roles. */
   project?: ProjectSlug
+  /** Why this reader gets this email, finishing "You’re getting this because…". */
+  reason: string
 }
 
 /**
@@ -171,62 +176,70 @@ function ItemTable({ accent, rows }: { accent: string; rows: ItemTableRow[] }) {
 }
 
 /**
- * One event's new registrants: one table, so every row's columns line up under
- * the header, with each person's answers in a full-width row beneath them.
- * ⚠ `colSpan` is plain HTML 4, which every client draws; a `Row` per line would
- * be a table per line, each sizing its own columns.
+ * One event's new registrants, each in a white card like a class's: name, a
+ * reply link and the date they come on one line, then every answer indented
+ * under a bar in the brand colour (owner decision, 2026-12-05). A rule above
+ * every class but the first keeps one class's people from running into the
+ * next's.
+ *
+ * ⚠ The white is a table cell's background, which Outlook's Word engine draws;
+ * it drops one on a `<div>`.
  */
-function RegistrationTable({
+function RegistrationCards({
   accent,
-  group: { allUrl, heading, rows },
+  first,
+  group: { allTime, allUrl, rows, title },
 }: {
   accent: string
+  first: boolean
   group: DigestRegistrationGroup
 }) {
   return (
-    <Section style={{ margin: '0 0 14px' }}>
-      <Text style={registrationHeading}>{heading}</Text>
-      <table
-        cellPadding={0}
-        cellSpacing={0}
-        role="presentation"
-        style={registrationTable}
-        width="100%"
-      >
-        <colgroup>
-          <col width="34%" />
-          <col width="44%" />
-          <col width="22%" />
-        </colgroup>
-        <thead>
-          <tr>
-            <th style={registrationHeadCell}>Name</th>
-            <th style={registrationHeadCell}>Email</th>
-            <th style={registrationHeadCell}>Attending</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <Fragment key={`${row.email}-${index}`}>
-              <tr>
-                <td style={registrationCell}>{row.name}</td>
-                <td style={{ ...registrationCell, ...styles.link }}>{row.email}</td>
-                <td style={registrationCell}>{row.attending ?? '—'}</td>
-              </tr>
-              {row.answers?.length ? (
-                <tr>
-                  <td colSpan={3} style={registrationAnswers}>
-                    <AnswerPairs answers={row.answers} compact />
-                  </td>
-                </tr>
-              ) : null}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
+    <Section style={first ? registrationGroup : { ...registrationGroup, ...laterGroup }}>
+      <Text style={registrationHeading}>
+        {title} <span style={newCount}>({rows.length} new)</span>
+      </Text>
+      {rows.map((row, index) => (
+        <table
+          cellPadding={0}
+          cellSpacing={0}
+          key={`${row.email}-${index}`}
+          role="presentation"
+          style={cardTable}
+          width="100%"
+        >
+          <tbody>
+            <tr>
+              <td style={cardCell}>
+                <Text style={personLine}>
+                  <strong style={personName}>{row.name}</strong>
+                  {row.email ? (
+                    <>
+                      {' · '}
+                      <Link href={`mailto:${row.email}`} style={{ ...styles.link, color: accent }}>
+                        {row.email}
+                      </Link>
+                    </>
+                  ) : null}
+                  {row.attending ? <span style={personMeta}> · coming {row.attending}</span> : null}
+                </Text>
+                {row.answers?.map((answer, answerIndex) => (
+                  <Section
+                    key={answerIndex}
+                    style={{ ...answerBlock, borderLeft: `3px solid ${accent}` }}
+                  >
+                    <Text style={answerQuestion}>{answer.label}</Text>
+                    <Text style={answerText}>{answer.value}</Text>
+                  </Section>
+                ))}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      ))}
       <Text style={styles.hint}>
         <Link href={allUrl} style={{ color: accent }}>
-          All registrations
+          See the full registration list ({allTime})
         </Link>
       </Text>
     </Section>
@@ -240,7 +253,7 @@ function RegistrationTable({
  * ⚠ **One email per role, and the role is the subject line.** A manager who
  * runs a class, looks after a region and administers the map does three
  * different jobs, and a single email mixing them would make every section
- * somebody else's problem. `ROLE_LABELS` in `buildDigest` names the role; this
+ * somebody else's problem. `ROLES` in `buildDigest` names the role; this
  * template takes the words rather than the role.
  *
  * ⚠ **It is email only, and English only.** Every string is an admin-facing
@@ -257,13 +270,14 @@ export function DigestEmail({
   notificationsUrl,
   openItems,
   project = 'sahaj-atlas',
+  reason,
   recipientName,
   registrations,
   statistics,
   summary,
 }: DigestEmailProps) {
   const brand = getEmailBrand(project)
-  const accent = brand.colors.primary
+  const accent = brand.linkColor
 
   return (
     <EmailLayout
@@ -272,7 +286,7 @@ export function DigestEmail({
       previewText={summary}
       footer={
         <>
-          You’re receiving this because of what you look after on {brand.productName}.{' '}
+          You’re getting this because {reason}.{' '}
           <Link href={notificationsUrl} style={{ color: accent }}>
             Manage notifications
           </Link>
@@ -311,9 +325,15 @@ export function DigestEmail({
       {registrations?.length ? (
         <>
           <SectionHeading>New registrations</SectionHeading>
-          {registrations.map((group) => (
-            <RegistrationTable accent={accent} group={group} key={group.heading} />
+          {registrations.map((group, index) => (
+            <RegistrationCards
+              accent={accent}
+              first={index === 0}
+              group={group}
+              key={`${group.title}-${group.allUrl}`}
+            />
           ))}
+          <NextSteps steps={REGISTRATION_NEXT_STEPS} />
         </>
       ) : null}
 
@@ -324,14 +344,19 @@ export function DigestEmail({
   )
 }
 
+const REGISTRATION_NEXT_STEPS = [
+  'If anyone asked a question, reply to them at the email address shown.',
+  'Everyone who registered gets a reminder email about a day before the class.',
+]
+
 const tileCell: CSSProperties = {
-  backgroundColor: '#f1f2f4',
+  backgroundColor: '#ffffff',
   padding: '12px 14px',
   verticalAlign: 'top',
 }
 const tileGap: CSSProperties = { fontSize: '1px', lineHeight: '1px', width: '6px' }
 const tileLabel: CSSProperties = {
-  color: '#6b7280',
+  color: '#5f6673',
   fontSize: '11px',
   fontWeight: 600,
   letterSpacing: '0.04em',
@@ -339,8 +364,8 @@ const tileLabel: CSSProperties = {
   textTransform: 'uppercase',
 }
 const tileValue: CSSProperties = { color: '#111827', fontSize: '22px', fontWeight: 700, margin: 0 }
-const tileOf: CSSProperties = { color: '#6b7280', fontSize: '13px', fontWeight: 400 }
-const tileChange: CSSProperties = { color: '#6b7280', fontSize: '12px', margin: '4px 0 0' }
+const tileOf: CSSProperties = { color: '#5f6673', fontSize: '13px', fontWeight: 400 }
+const tileChange: CSSProperties = { color: '#5f6673', fontSize: '12px', margin: '4px 0 0' }
 
 const itemRow: CSSProperties = { borderBottom: '1px solid #e5e7eb' }
 const itemMain: CSSProperties = { padding: '10px 12px 10px 0', verticalAlign: 'top' }
@@ -352,7 +377,7 @@ const itemSide: CSSProperties = {
   width: '38%',
 }
 const itemTitle: CSSProperties = { fontSize: '15px', fontWeight: 600, margin: 0 }
-const itemSubtitle: CSSProperties = { color: '#6b7280', fontSize: '13px', margin: '2px 0 0' }
+const itemSubtitle: CSSProperties = { color: '#5f6673', fontSize: '13px', margin: '2px 0 0' }
 const itemPills: CSSProperties = { fontSize: '12px', lineHeight: '22px', margin: 0 }
 const pill: CSSProperties = {
   borderRadius: '3px',
@@ -363,34 +388,40 @@ const pill: CSSProperties = {
   whiteSpace: 'nowrap',
 }
 const itemLine: CSSProperties = {
-  color: '#6b7280',
+  color: '#5f6673',
   fontSize: '12px',
   lineHeight: '18px',
   margin: '2px 0 0',
 }
 const itemAction: CSSProperties = { color: '#1f2937', fontSize: '14px', margin: '6px 0 0' }
+const registrationGroup: CSSProperties = { margin: '0 0 8px' }
+const laterGroup: CSSProperties = { borderTop: '1px solid #c9ced6', paddingTop: '18px' }
 const registrationHeading: CSSProperties = {
-  color: '#1f2937',
-  fontSize: '15px',
+  color: '#111827',
+  fontSize: '17px',
   fontWeight: 700,
-  margin: '0 0 6px',
+  margin: '0 0 10px',
 }
-const registrationTable: CSSProperties = { borderCollapse: 'collapse', tableLayout: 'fixed' }
-const registrationHeadCell: CSSProperties = {
-  borderBottom: '1px solid #e5e7eb',
-  color: '#6b7280',
-  fontSize: '11px',
+const newCount: CSSProperties = { color: '#5f6673', fontSize: '14px', fontWeight: 400 }
+const cardTable: CSSProperties = { borderCollapse: 'separate', margin: '0 0 10px' }
+const cardCell: CSSProperties = {
+  backgroundColor: '#ffffff',
+  borderRadius: '6px',
+  padding: '12px 14px 4px',
+}
+const personLine: CSSProperties = { color: '#1f2937', fontSize: '14px', margin: '0 0 10px' }
+const personName: CSSProperties = { color: '#111827', fontSize: '15px' }
+const personMeta: CSSProperties = { color: '#5f6673' }
+const answerBlock: CSSProperties = { margin: '0 0 10px', paddingLeft: '10px' }
+const answerQuestion: CSSProperties = {
+  color: '#374151',
+  fontSize: '13px',
   fontWeight: 600,
-  letterSpacing: '0.04em',
-  padding: '0 8px 4px 0',
-  textAlign: 'left',
-  textTransform: 'uppercase',
+  margin: '0 0 2px',
 }
-const registrationCell: CSSProperties = {
-  borderTop: '1px solid #f1f2f4',
+const answerText: CSSProperties = {
   color: '#1f2937',
   fontSize: '14px',
-  padding: '8px 8px 4px 0',
-  verticalAlign: 'top',
+  margin: 0,
+  whiteSpace: 'pre-wrap',
 }
-const registrationAnswers: CSSProperties = { padding: '0 0 8px 12px' }

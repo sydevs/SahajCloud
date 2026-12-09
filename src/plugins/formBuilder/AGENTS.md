@@ -31,7 +31,7 @@ Five things this repo does that the plugin options cannot:
   is composed with, not replaced.
 - **Localizes the three plugin defaults that hold per-language text** (#981):
   `forms.title`, `forms.redirect.url`, and the `select` block's `placeholder`.
-  All three ship storing one value for all 19 locales, so an admin editing one
+  All three ship storing one value for every locale, so an admin editing one
   in French replaced the English everyone else reads. `formFields`
   (`src/collections/Forms/fields.ts`) maps `defaultFields` rather than using
   the plugin's `fields: { select: … }` option, which merges arrays by source —

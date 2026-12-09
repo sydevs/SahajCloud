@@ -1,0 +1,98 @@
+/**
+ * Review marks: which translations a person has checked, against which copy.
+ *
+ * A translations global keeps one hidden, localized `review` field holding a
+ * mark per key — a fingerprint of the English and of the text a reviewer saw.
+ * The state is derived, never stored: a key with no mark is still the
+ * machine's; one whose English or text has moved since is due another look.
+ * English is the source and carries no marks. A stale override still wins —
+ * the mark only flags it.
+ *
+ * Pure, and shared by the save hook and the admin, which must fingerprint the
+ * same text the same way.
+ */
+
+import {
+  canonicalText,
+  firstForms,
+  isFilled,
+  isRecord,
+  textHash,
+  type PluralDefault,
+  type TranslationLeaf,
+} from './catalog'
+import { lexicalToMarkdown } from './richText'
+
+export interface ReviewMark {
+  english: string
+  text: string
+}
+
+export type ReviewMarks = Record<string, ReviewMark>
+
+export type ReviewState = 'machine' | 'reviewed' | 'stale'
+
+/** The field each translations global keeps its marks in. */
+export const REVIEW_FIELD = 'review'
+
+export function reviewMark(english: string, text: string): ReviewMark {
+  return { english: textHash(english), text: textHash(text) }
+}
+
+/**
+ * A key's state, from its mark and the canonical English and text a reader of
+ * the locale sees now.
+ */
+export function reviewState(
+  mark: ReviewMark | undefined,
+  english: string | undefined,
+  text: string | undefined,
+): ReviewState {
+  if (!mark) return 'machine'
+  if (english === undefined || text === undefined) return 'stale'
+  return mark.english === textHash(english) && mark.text === textHash(text) ? 'reviewed' : 'stale'
+}
+
+export function isReviewMarks(value: unknown): value is ReviewMarks {
+  return isRecord(value)
+}
+
+/** The marks a document carries, or none. */
+export function marksOf(doc: unknown): ReviewMarks {
+  const marks = isRecord(doc) ? doc[REVIEW_FIELD] : undefined
+  return isReviewMarks(marks) ? marks : {}
+}
+
+/**
+ * The canonical text a reader of a locale sees for a key: the locale's own
+ * value where it holds one, form by form for a plural, else what code
+ * supplies. `own` is a stored value or the admin's form value.
+ */
+export function readerText(
+  l: Pick<TranslationLeaf, 'innerKey' | 'plural'>,
+  own: unknown,
+  code: unknown,
+): string | undefined {
+  if (l.innerKey === null) {
+    const markdown = typeof own === 'object' && own !== null ? lexicalToMarkdown(own) : ''
+    return isFilled(markdown) ? markdown : canonicalText(l, code)
+  }
+  if (!l.plural) return isFilled(own) ? own : canonicalText(l, code)
+  return canonicalText(l, firstForms([own, code]))
+}
+
+/** `GET /api/globals/<slug>/translation-reference?locale=…`, what the admin rows show beside each key. */
+export interface TranslationReference {
+  /**
+   * Each key's English as stored: a string, a family of plural forms, or
+   * Markdown. `canonicalText` turns one into the text a mark hashes.
+   */
+  englishValue: Record<string, string | PluralDefault>
+  /**
+   * What a reader of the locale gets with nothing saved, which a row shows in
+   * its input: the machine translation, in English the schema's `default`, and
+   * in a regional English the English above. A string, a family of plural
+   * forms, or Markdown for a richText key.
+   */
+  code: Record<string, string | PluralDefault>
+}

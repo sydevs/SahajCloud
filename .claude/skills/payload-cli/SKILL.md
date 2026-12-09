@@ -21,8 +21,9 @@ usually `serverEnv` validation, thrown because `.env` was not in the process env
    set -a; . ./.env; . ./.env.local; set +a
    timeout 240 pnpm exec payload generate:types > /tmp/gt.log 2>&1; echo "exit=$?"; cat /tmp/gt.log
    ```
-3. **Skip the CLI.** Use `interactive.py`, below. `migrate:create` stays silent even at rung 2 —
-   it also hits interactive prompts.
+3. **Skip the CLI.** `migrate:create` stays silent even at rung 2 — it also hits interactive
+   prompts — so give it `scripts/migrate-create-pty.py <name>`, below. Anything else goes to
+   `interactive.py`, below.
 
 To find the underlying throw, boot the config bare — it has no `void start()` to swallow the
 error:
@@ -42,8 +43,12 @@ field name in `src/payload-types.ts`.
 
 Dev `push: true` and `migrate:create` both ask questions no flag suppresses: a rename-vs-create
 select per column, and a yes/no data-loss confirmation. Piped stdin never reaches them — they
-need a real
-terminal.
+need a real terminal.
+
+**For `db:migrations:create`, use `scripts/migrate-create-pty.py <name>`**, the allowlisted driver
+(`src/migrations/AGENTS.md`). `interactive.py` is for push-mode prompts and any other script — and
+for a migration only once that driver also exits with nothing, since it calls `createMigration`
+directly, past `payload/bin.js`'s swallowed error:
 
 ```bash
 set -a; . ./.env; . ./.env.local; set +a
@@ -87,20 +92,12 @@ boots the whole Payload config before it reads the schema, at 2m08s twice — th
 value. Confirm whether the column holds rows first. If it does, hand-edit the generated migration
 to `ALTER TABLE … RENAME COLUMN`, for both the table and its `_v` twin.
 
-### Four bugs already fixed in this driver
+### Changing the driver
 
-- **Dedup per column, not per prompt text** — prompts arrive back to back, and a time-based debounce
-  answered the first and swallowed the second.
-- **Reset that memo at `Starting migration`** — push and migration-generation ask the same
-  questions, so text-keyed dedup answered only the first round.
-- **Answer with `\r`** — raw mode ignores `\n`, and `yes ''` spins the CPU.
-- **Match on ANSI-stripped text** — chalk colours the column and table names on a PTY, so `\w+`
-  could not span the escapes sitting inside `Is <col> column in <table> table …`. Every rename
-  prompt went unmatched and the run hung (#751). The log still records the raw, coloured bytes.
-
+The behaviours it must keep, and the hang behind each, are in `interactive.py`'s docstring.
 Run `python3 .claude/skills/payload-cli/test_interactive.py` after touching the driver. It drives
-a fake child over a real PTY, so it needs no database, and it covers the last bug above, the
-exit-3 failure, and `PAYLOAD_PTY_CWD`. Nothing in CI runs it.
+a fake child over a real PTY, so it needs no database, and its docstring says what it covers.
+Nothing in CI runs it.
 
 ## Related
 

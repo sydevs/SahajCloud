@@ -11,6 +11,7 @@ describe('verificationPeriodDays', () => {
     expect(verificationPeriodDays('Monthly')).toBe(30)
     expect(verificationPeriodDays('3 Months')).toBe(90)
     expect(verificationPeriodDays('6 Months')).toBe(180)
+    expect(verificationPeriodDays('9 Months')).toBe(270)
   })
 
   it('defaults to 3 Months (90d) when unset or unknown', () => {

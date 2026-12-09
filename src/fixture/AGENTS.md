@@ -19,7 +19,11 @@ So it loads on every Railway preview and every local `pnpm dev`. `/api/health` r
 `fixture: loading | loaded | failed | off`, and boots Payload itself when nothing has yet, since
 Payload otherwise boots on first use. CI's `Wait for the preview's fixture` step polls the Railway
 host until `loaded` and fails on anything else, naming which (`scripts/wait-preview-fixture.ts`).
-A failed row is logged in full as `[fixture] <collection> <id> failed to load`.
+
+A failed row is logged in full as `[fixture] <collection> <id> failed to load`, a failed global as
+`[fixture] <global> failed to load`. Each is named in the answer's `fixtureRefused`
+(`FixtureRefusal`, `gate.ts`). The CI annotation prints those rows, because a cloud session can
+read neither Railway's deploy log nor a gated preview, and so diagnosed nothing (#1368).
 
 ## Adding or changing an entry
 
@@ -46,6 +50,13 @@ and the same path on `localhost`. Each collection owns a block of a thousand:
 An id another file points at is named in `ids.ts`. Never reuse an id for a different row: a link
 in an old pull request still names it.
 
+**A global's fixture is `<global-slug>.ts`**, exporting `globalFixture('<slug>', {...})`, and
+`GLOBAL_FIXTURES` in `index.ts` lists them. A global has no id and no row to prune, so it is
+written after every collection — `wm-web-config` and `wm-app-config` name pages, and a page the
+configuration names must exist first. Both are seeded because **a configuration is the one thing
+that places a page in a service**: with neither filled, every preview shows the Pages sidebar
+notice refusing every page, and `webUrl` and `appUrl` null for all of them.
+
 - Every email ends in `.invalid`, every name is invented, and a unique value carries `fixture-`.
 - A date that means something relative to now is `at({ days, hour })` (`at.ts`), resolved at boot
   to the minute.
@@ -69,9 +80,15 @@ that entry changes. A Postgres advisory lock serialises loads.
 - ⚠ **`allowIDOnCreate` is adapter-wide**, so it is on everywhere but production
   (`src/payload.config.ts`, pinned by `tests/unit/fixture-ids-production.spec.ts`). On production
   a REST create naming an `id` would plant a row ahead of the serial.
-- ⚠ **The nightly `ExpireEvents` run moves fixture events** along the reminder ladder on a
-  preview, as it would any event; the next change to that entry, or the next day for a dated one,
-  writes it back.
+- ⚠ **A fixture row's lifecycle state is not the loader's alone.** Anything with the authority
+  moves it — a manager verifying a listing from the admin, `ExpireEvents` where the sweep runs
+  (not on a Railway PR preview, which has no `autoRun` at all: `src/jobs/AGENTS.md`). The next
+  boot writes it back, whatever moved it, because the hash is not the whole test (below).
+
+**The hash is not the whole test.** It says what the fixture declares, nothing about what another
+writer did to the row, so a load reads each row too. Each rule's _why_ is on the function that
+holds it (`load.ts`, #1370, #1369). What is **not** compared is the point: everything else is a
+reviewer's to keep.
 
 ## What a load must never do
 
@@ -102,7 +119,7 @@ path reaches — a Cloudflare Stream clip (`stream.ts`), a vendor's verdict. Say
 `tests/unit/fixture-coverage.spec.ts` fails, naming each gap, when:
 
 1. a collection has fewer than 3 entries;
-2. a state of the event verification or submission machine has no entry;
+2. a state of any lifecycle a collection mounts has no entry;
 3. a `select` or `radio` option of any field has no entry using it — except an open vocabulary
    (timezones, locales, languages, countries, job task slugs; `coverage.ts` says which);
 4. a custom component in `src/app/(payload)/admin/importMap.js` is missing from `views.ts`, which

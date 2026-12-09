@@ -302,8 +302,8 @@ hook in `src/payload.config.ts`. There is no separate migration step or `preDepl
 **Creating a migration**:
 
 ```bash
-# Ask the user to run this interactively — it can prompt for a name
-pnpm db:migrations:create
+# A prompt or a hang: the outcome table in src/migrations/AGENTS.md
+timeout 300 pnpm db:migrations:create <name> --skip-empty < /dev/null
 
 # Apply locally to verify
 pnpm payload migrate
@@ -329,27 +329,6 @@ SELECT * FROM payload_migrations ORDER BY id DESC;  -- applied migrations
 See [`src/migrations/AGENTS.md`](./src/migrations/AGENTS.md) for the full workflow: the
 non-interactive attempt sequence, the outcome table, the out-of-order snapshot trap, and how to
 reshape a migration that has already deployed to a PR preview.
-
-### ⚠ Post-deploy step: republish the WeMeditate App translations (#709)
-
-`20260909_161243_wm_app_localize_status_available_locales` moves
-`wm-app-translations._status` into `wm_app_translations_locales`, adding the column with
-`DEFAULT 'draft'`. It does **not** carry the previous whole-global status across, so **every
-locale of the app's live translations lands unpublished on that deploy** — English included.
-
-**English being in that set is what makes the app go fully blank, not partially.** A client's
-published read returns nothing for every locale, and `clientEnglishFallback` cannot mask it:
-its English read passes `draft: false` too, so it has nothing to merge from.
-
-Republish each locale in the admin with **"Publish in \<Locale\>"**, one per locale that was
-published before. Do **not** use "Publish all locales" — it publishes the empty locales as
-well, and `availableLocales` then accepts a language with no strings in it
-(`src/globals/AGENTS.md`). Until that is done, API clients reading published content get
-blanks, and `wm-app-config` cannot be saved with any non-English `availableLocales` — the gate
-this migration ships refuses an unpublished locale by design.
-
-Do this immediately after the deploy that applies it. The two web-project globals took the
-same reset in #705, where a seed republished them; this one is live content and has no seed.
 
 ---
 
@@ -434,7 +413,7 @@ Never paste a secret into git or email.
 2. **Create a migration**, if the schema changed:
 
    ```bash
-   pnpm db:migrations:create   # ask the user to run this interactively
+   timeout 300 pnpm db:migrations:create <name> --skip-empty < /dev/null   # outcomes: src/migrations/AGENTS.md
    ```
 
 3. **Deploy**:
@@ -508,8 +487,8 @@ browser origin, as an app's key does — and its notes say so.
 
 ## Verifying Deployments
 
-Beyond the health and API checks in step 5 above: log in to the admin panel, create a test
-record in a collection, upload a test file (R2), and trigger a password reset (Resend). To test
+Beyond the health and API checks in step 5 above: log in to the admin panel with an emailed sign-in
+link (Resend), create a test record in a collection, and upload a test file (R2). To test
 Sentry capture (production only — `503` in development):
 
 ```bash

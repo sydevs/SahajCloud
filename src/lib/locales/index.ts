@@ -30,6 +30,8 @@ export const LOCALES = [
   { code: 'en-AU', label: 'Australian English' },
   { code: 'hu', label: 'Hungarian' },
   { code: 'nl', label: 'Dutch' },
+  { code: 'kn', label: 'Kannada' },
+  { code: 'fi', label: 'Finnish' },
 ] as const
 
 /** TypeScript type for locale codes */
@@ -91,8 +93,8 @@ export function localeForLanguage(lang: string | null | undefined): LocaleCode {
 /**
  * The language of a code that need not be a locale, for a caller holding one.
  *
- * ⚠ **An admin locale is not a language.** `pt-BR` and `en-AU` are two of the
- * nineteen and neither is an ISO 639-1 code, so anything feeding a value into a
+ * ⚠ **An admin locale is not a language.** `pt-BR` and `en-AU` are two of our
+ * locales and neither is an ISO 639-1 code, so anything feeding a value into a
  * `getLanguageOptions()` field — `Events.languages`, and the batch default an
  * import falls back to — needs the base subtag rather than the locale.
  *

@@ -15,7 +15,7 @@ import type { LocaleCode } from '@/lib/locales'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { getLocalTimeHHMM } from '@/lib/schedule/scheduleHooks'
 import { minutesOfDay } from '@/lib/schedule/time'
-import { EMAIL_STRING_DEFAULTS, type EmailStrings } from '@/lib/translations/emailStrings'
+import type { EmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import type { Event } from '@/payload-types'
 
@@ -23,10 +23,10 @@ import { addressOneLine } from './eventDetails'
 
 type Schedule = NonNullable<Event['schedule']>
 
-/** The registrant's locale and resolved strings; English when a caller has none. */
+/** The registrant's locale and their resolved strings (`resolveEmailStrings`). */
 export interface ScheduleText {
   locale?: LocaleCode | null
-  strings?: EmailStrings
+  strings: EmailStrings
 }
 
 /** `en` keeps the day-month dates and 12-hour clock these emails have always used. */
@@ -54,10 +54,7 @@ const MONTHLY_WEEK_KEYS = {
 } as const
 
 /** The recurrence sentence, from the widget's own keys (`use-event-display.ts` in SahajAtlasWeb). */
-function recurrenceLine(
-  schedule: Schedule,
-  { locale, strings = EMAIL_STRING_DEFAULTS }: ScheduleText,
-): string {
+function recurrenceLine(schedule: Schedule, { locale, strings }: ScheduleText): string {
   const t = createTranslator(strings, locale)
   const interval = schedule.interval && schedule.interval > 1 ? schedule.interval : 1
   switch (schedule.recurrenceType) {
@@ -205,7 +202,7 @@ export function sessionCount(schedule: Schedule | null | undefined): number | nu
  */
 export function registrationScheduleLine(
   schedule: Schedule | null | undefined,
-  text: ScheduleText = {},
+  text: ScheduleText,
 ): string {
   if (!schedule?.firstDate) return ''
   const when = schedule.recurrenceType
@@ -237,6 +234,24 @@ export type RegistrationLocation =
   | { type: 'offline'; address: string; mapsUrl: string | null }
   | { type: 'unspecified' }
 
+/**
+ * The event columns a registrant email reads — narrower than `Event` on
+ * purpose, so a fixed sample is type-checked and a column renamed in
+ * `payload-types.ts` fails the build here rather than rendering a blank line.
+ */
+export type RegistrationEmailEvent = Pick<
+  Event,
+  | 'address'
+  | 'contactName'
+  | 'contactPhone'
+  | 'description'
+  | 'eventType'
+  | 'id'
+  | 'onlineUrl'
+  | 'schedule'
+  | 'title'
+>
+
 /** Facts the confirmation email renders. Chrome/labels are resolved separately. */
 export interface RegistrationEmailDetails {
   eventTitle: string
@@ -261,7 +276,7 @@ export interface RegistrationEmailDetails {
 export function occurrenceLine(
   schedule: Schedule | null | undefined,
   occurrenceIso: string,
-  { locale }: ScheduleText = {},
+  { locale }: Pick<ScheduleText, 'locale'> = {},
 ): string {
   if (!schedule?.firstDate) return ''
   const timezone: string = schedule.firstDate_tz || 'UTC'
@@ -280,8 +295,8 @@ export function occurrenceLine(
  * this issues no queries and stays unit-testable.
  */
 export function buildRegistrationEmailDetails(
-  event: Event,
-  text: ScheduleText = {},
+  event: RegistrationEmailEvent,
+  text: ScheduleText,
 ): RegistrationEmailDetails {
   const address = addressOneLine(event.address ?? {})
 
@@ -314,9 +329,9 @@ export function buildRegistrationEmailDetails(
  * and the session count dropped — a reminder is about one session, not the run.
  */
 export function buildReminderEmailDetails(
-  event: Event,
+  event: RegistrationEmailEvent,
   occurrenceIso: string,
-  text: ScheduleText = {},
+  text: ScheduleText,
 ): RegistrationEmailDetails {
   return {
     ...buildRegistrationEmailDetails(event, text),

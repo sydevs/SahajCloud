@@ -240,11 +240,9 @@ describe('Regions child-join recursive descendants', () => {
       expect(after.webPath).toBe(`/country-z-renamed/${String(after.slug)}`)
     })
 
-    // Country slugs are ISO alpha-2 codes (#556): the atlas seed assigns them on
-    // import and the country_slug_iso_code migration rewrites existing rows. The
-    // Atlas widget derives each country's code (flags, localized names) from the
-    // slug, so the two-letter segment must survive create and flow through every
-    // descendant's webPath.
+    // Most country slugs are their ISO alpha-2 code (#556, and the picker still
+    // fills a new one with it), so this holds that the two-letter segment routes
+    // through every descendant's webPath — not that a country's slug must be one.
     it('routes an ISO-slugged country through the whole descendant chain', async () => {
       const countryIso = await createRegion({
         name: 'Belgium',
@@ -265,30 +263,17 @@ describe('Regions child-join recursive descendants', () => {
       expect(city.webPath).toBe(`/be/${String(city.slug)}`)
     })
 
-    it('refuses a geocoded country slugged from its name, after the generator runs', async () => {
-      const urn = (key: string) => Buffer.from(`urn:mbxplc:${key}`).toString('base64url')
-      const refused = {
-        data: { errors: [{ path: 'slug', message: expect.stringContaining('ISO code') }] },
-      }
-      await expect(
-        createRegion({ name: 'Tuvalu', level: 'country', mapboxId: urn('isoRefused') }),
-      ).rejects.toMatchObject(refused)
-
-      const accepted = await createRegion({
+    // The atlas reads a country's code from `isoCode` (#1360), so a slug need not be it.
+    it('keeps a geocoded country slugged from its name', async () => {
+      const mapboxId = Buffer.from('urn:mbxplc:isoFree').toString('base64url')
+      const country = await createRegion({
         name: 'Tuvalu',
         level: 'country',
-        mapboxId: urn('isoAccepted'),
-        slug: 'TV',
+        mapboxId,
+        isoCode: 'TV',
       })
-      expect((await readRegion(accepted)).slug).toBe('tv')
-      await expect(
-        payload.update({
-          collection: 'regions',
-          id: accepted,
-          overrideAccess: true,
-          data: createData<'regions'>({ generateSlug: true }),
-        }),
-      ).rejects.toMatchObject(refused)
+
+      expect((await readRegion(country)).slug).toBe('tuvalu')
     })
   })
 
@@ -329,6 +314,17 @@ describe('Regions child-join recursive descendants', () => {
         isoCode: ' fr ',
       })
       expect((await readRegion(country)).isoCode).toBe('FR')
+    })
+
+    // The atlas finds a country's classes by its code (sydevs/SahajAtlasWeb#644). Here the Mapbox
+    // lookup fills nothing, as it does while Mapbox is down.
+    it('is required on a geocoded country', async () => {
+      const mapboxId = Buffer.from('urn:mbxplc:codeless').toString('base64url')
+      await expect(
+        createRegion({ name: 'Codeless Country', level: 'country', mapboxId }),
+      ).rejects.toMatchObject({
+        data: { errors: [{ path: 'isoCode', message: expect.stringContaining('ISO code') }] },
+      })
     })
   })
 })

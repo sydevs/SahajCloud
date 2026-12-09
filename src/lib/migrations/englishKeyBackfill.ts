@@ -1,14 +1,12 @@
 /**
  * The jsonb writes a translations global's data-only migrations are made of:
- * shipping a key's English copy, carrying a renamed key's words across, and
- * sweeping a retired key out. `src/globals/AGENTS.md` owns the first carve-out:
- * the seed files reach only a fresh database, so a new key stays blank in
- * production until somebody types it into the admin.
+ * carrying a renamed key's words across, and sweeping a retired key out.
  *
  * ⚠ **The migrations already on `main` keep their own hand copies, and must** —
  * a name with a `payload_migrations` row never runs again
- * (`src/migrations/AGENTS.md`), so rewriting them changes nothing. First
- * caller: the next such migration (#1242).
+ * (`src/migrations/AGENTS.md`), so rewriting them changes nothing.
+ * `addEnglishKey` is theirs: a key's English is its schema `default` now, read
+ * from code, so no new migration writes one.
  */
 
 import type { MigrateUpArgs } from '@payloadcms/db-postgres'
@@ -117,5 +115,67 @@ export async function moveKey(
           AND coalesce(${src} ->> ${from.key}::text, '') <> ''
           AND jsonb_typeof(coalesce(${dst}, '{}'::jsonb)) = 'object'
           AND coalesce(${dst} ->> ${to.key}::text, '') = ''`)
+  }
+}
+
+const PLURAL_FORMS = ['one', 'few', 'many', 'other'] as const
+
+/** The localized field holding each key's review mark, keyed by dotted path. */
+const REVIEW_COLUMN = 'review'
+
+/**
+ * Where a dotted schema path is stored: a three-segment path is a sub-group
+ * (`common.form_errors.email` → `common_form_errors`.`email`), a two-segment
+ * one a flat tab (`calendar.view_week` → `calendar`.`view_week`).
+ */
+function storageOf(dotted: string): { group: string; key: string } {
+  const segments = dotted.split('.')
+  if (segments.length === 2) return { group: segments[0]!, key: segments[1]! }
+  if (segments.length === 3) return { group: `${segments[0]}_${segments[1]}`, key: segments[2]! }
+  throw new Error(`"${dotted}" is not a translation key path`)
+}
+
+/**
+ * Everything a migration shipping a renamed translation key needs: every
+ * locale's override moves from the old key to the new one wherever the new one
+ * is blank, its review mark with it, and the old key goes. A `plural` key moves
+ * its whole CLDR family. String keys only — a richText key is a column of its
+ * own, which the schema migration Payload generates renames.
+ *
+ * `global` is the global's slug, `from` and `to` dotted schema paths. A schema's
+ * `renamedFrom` is held to a migration calling this by
+ * `tests/unit/translation-renames.spec.ts`.
+ */
+export async function renameTranslationKey(
+  db: Executor,
+  {
+    global,
+    from,
+    to,
+    plural = false,
+  }: { global: string; from: string; to: string; plural?: boolean },
+): Promise<void> {
+  const table = global.replace(/-/g, '_')
+  const source = storageOf(from)
+  const target = storageOf(to)
+  const suffixes = plural ? PLURAL_FORMS.map((form) => `_${form}`) : ['']
+  for (const suffix of suffixes) {
+    const fromKey = { group: source.group, key: `${source.key}${suffix}` }
+    await moveKey(db, {
+      table,
+      from: fromKey,
+      to: { group: target.group, key: `${target.key}${suffix}` },
+    })
+    await dropEnglishKey(db, { table, ...fromKey })
+  }
+  for (const { table: rows, column } of targets(table, REVIEW_COLUMN)) {
+    const col = sql.identifier(column)
+    await db.execute(sql`
+      UPDATE ${sql.identifier(rows)}
+        SET ${col} = (${col} - ${from}::text)
+          || CASE WHEN ${col} ? ${to}::text THEN '{}'::jsonb
+             ELSE jsonb_build_object(${to}::text, ${col} -> ${from}::text) END
+        WHERE jsonb_typeof(${col}) = 'object'
+          AND ${col} ? ${from}::text`)
   }
 }

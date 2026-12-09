@@ -6,8 +6,8 @@
  * every later save; #1317 opened the validated shape instead
  * (`src/fields/translationsField.ts`), so the refusal is gone and the sweep is
  * tidying. What is still worth holding is that the frozen statements run against
- * today's schema, and that `filters.days.label` — which SahajAtlasWeb declares
- * again — comes back through the boot reconciliation rather than through here.
+ * today's schema. `filters.days.label`, which SahajAtlasWeb declares again, is
+ * read from the schema's `default` and stored nowhere.
  */
 import type { MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
@@ -15,15 +15,13 @@ import type { Payload } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { TRANSLATIONS_TARGETS } from '@/globals'
-import { reconcileEnglishDefaults } from '@/lib/translations/englishDefaults'
 import { up } from '@/migrations/20261126_224500_atlas_drop_filter_labels'
 
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
 const SLUG = 'sy-atlas-translations'
-const ALL = 'All languages'
+const ALL = 'All the languages'
 
 describe('atlas translations: the retired filters.days.label and filters.language.empty', () => {
   let payload: Payload
@@ -73,15 +71,5 @@ describe('atlas translations: the retired filters.days.label and filters.languag
     expect(stored.filters?.language).not.toHaveProperty('empty')
     expect(stored.filters?.language?.all).toBe(ALL)
     expect(stored.filters?.days).not.toHaveProperty('label')
-  })
-
-  // The sweep took a key the schema declares, so the next boot puts it back
-  // from the declaration. That is the mechanism, not a leak: the migration is
-  // frozen and cannot know the key returned.
-  it('gets the re-declared key back on the next boot', async () => {
-    await reconcileEnglishDefaults(payload, TRANSLATIONS_TARGETS)
-
-    const stored = await payload.findGlobal({ slug: SLUG, locale: 'en', fallbackLocale: false })
-    expect(typeof stored.filters?.days?.label).toBe('string')
   })
 })

@@ -1,147 +1,178 @@
 /**
  * Server-side resolution of the registrant-email copy held in the Sahaj Atlas
- * translations global (`emails` group).
+ * translations global: its `emails` group, and the `event.recurrence`
+ * sentences the widget renders schedules from, so a translator writes each
+ * once.
  *
  * Templates receive already-resolved strings as props — a template never issues
- * a `payload.find`, so it stays pure and unit-testable.
- *
- * Two layers of fallback, which cover different failures:
- *
- * 1. **Payload's locale fallback** handles a locale that has never been
- *    translated: the whole JSON field is unset, so Payload substitutes the
- *    English field wholesale.
- * 2. **`EMAIL_STRING_DEFAULTS`** handles the rest — a *partially* translated
- *    locale (Payload falls back per field, not per key, so a blob that exists
- *    but omits a key would otherwise yield `undefined`), a key an editor never
- *    filled in, and a fresh install where the global is empty.
+ * a `payload.find`, so it stays pure and unit-testable. Every string comes
+ * through the one resolver (`./read.ts`): the locale's override, its machine
+ * translation, then English, whose copy is the schema's `default`.
  */
 
 import type { Payload, PayloadRequest } from 'payload'
 
+import { markText } from '@/lib/livePreview/translationPreview'
 import { DEFAULT_LOCALE, type LocaleCode } from '@/lib/locales'
+import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
+
+import { machineFileFor } from './availableLocales'
+import { isRecord, type Doc } from './catalog'
+import { englishOverrides, readTranslations, translationLeavesOf, type ReadContext } from './read'
+import { resolveDocument, type TranslationLayers } from './resolve'
+
+const SLUG = 'sy-atlas-translations'
 
 /**
- * English source copy, and the last-resort fallback for any key.
- *
- * `%{...}` placeholders match the interpolation convention already used
- * throughout `translationsSchema.json`.
+ * The `emails` group's storage keys — a plural key's whole CLDR family — and
+ * the `event.recurrence` keys, read here as `recurrence_<key>`. Names only:
+ * each one's copy is declared in the schema, which a unit spec holds this
+ * list to.
  */
-export const EMAIL_STRING_DEFAULTS = {
-  confirmation_subject: "You're registered for %{event}",
-  confirmation_heading: "You're registered",
-  confirmation_intro: 'Hi %{name}, your place is confirmed. Here are the details.',
-  when_label: 'When',
-  where_label: 'Where',
-  online_cta: 'Join the class online',
-  online_link_hint: "If the button doesn't work, copy this link into your browser:",
-  directions_cta: 'Get Directions',
-  about_label: 'What to expect',
-  contact_label: 'Your host',
-  // Plural family for a limited-run course's session count, read as
-  // `t('sessions_count', { count })`. English needs only `one`/`other`;
-  // `few`/`many` are defined so a locale that uses them (ru/uk/cs) still falls
-  // back to sensible English when a translator leaves the extra form blank —
-  // `withDefaults` fills blanks from these defaults. `%{count}` = the number.
-  sessions_count_one: '%{count} session',
-  sessions_count_few: '%{count} sessions',
-  sessions_count_many: '%{count} sessions',
-  sessions_count_other: '%{count} sessions',
-  footer_reason: 'You received this email because you registered for this class.',
-  footer_website: 'Visit %{name}',
-  // Session reminder (sent 24h before an occurrence). Reuses the labels above
-  // (when/where/contact/CTAs) and adds only its own chrome.
-  reminder_subject: 'Reminder: %{event} is tomorrow',
-  reminder_heading: 'Your class is tomorrow',
-  reminder_intro: 'Hi %{name}, a quick reminder about your upcoming class.',
-  reminder_footer_reason: 'You received this reminder because you registered for this class.',
-  // Post-event follow-up (sent once, after the registered occurrence passed).
-  followup_subject: 'Did %{event} take place?',
-  followup_heading: 'How was %{event}?',
-  followup_intro: 'Hi %{name}, you recently registered for %{event}.',
-  followup_ask:
-    'This listing hasn’t been verified by a local coordinator yet, so your answer really helps: did this class actually take place?',
-  followup_confirm_cta: 'Yes, it took place',
-  followup_deny_cta: 'No — I couldn’t find it',
-  followup_footer_reason: 'You received this because you registered for this class.',
-  unsubscribe_cta: 'Unsubscribe from these reminders',
-  // Unsubscribe landing page, rendered in the registration's stored locale.
-  unsubscribe_heading: 'Unsubscribe from reminders',
-  unsubscribe_intro:
-    'Stop receiving reminder emails for %{event}? You will stay registered — only the reminders stop.',
-  unsubscribe_confirm_cta: 'Unsubscribe',
-  unsubscribe_working: 'Unsubscribing…',
-  unsubscribe_done_title: 'You have been unsubscribed',
-  unsubscribe_done_message:
-    'You will not receive any more reminders for this class. You are still registered.',
-  unsubscribe_error_title: 'Something went wrong',
-  unsubscribe_error_message:
-    'We could not process your request. Please try again in a little while.',
-  // ⚠ Read from the global's `event.recurrence` group, not `emails`: the Atlas
-  // widget renders schedules from those same keys, so a translator writes each
-  // once. English here mirrors SahajAtlasWeb `src/config/translations.en.json`.
-  recurrence_daily: 'Every day',
-  recurrence_daily_n: 'Every %{interval} days',
-  recurrence_weekly_1: 'Every %{weekday}',
-  recurrence_weekly_2: 'Every 2nd %{weekday}',
-  recurrence_weekly_n: 'Every %{interval} weeks on %{weekday}',
-  recurrence_weekly_multi: 'Every %{weekdays}',
-  recurrence_monthly_1st: '1st %{weekday} of every month',
-  recurrence_monthly_2nd: '2nd %{weekday} of every month',
-  recurrence_monthly_3rd: '3rd %{weekday} of every month',
-  recurrence_monthly_4th: '4th %{weekday} of every month',
-  recurrence_monthly_last: 'Last %{weekday} of every month',
-  recurrence_monthly_date: 'On day %{day} of every month',
-} as const
+export const EMAIL_STRING_KEYS = [
+  'confirmation_subject',
+  'confirmation_heading',
+  'confirmation_intro',
+  'when_label',
+  'where_label',
+  'online_cta',
+  'online_link_hint',
+  'directions_cta',
+  'about_label',
+  'contact_label',
+  'sessions_count_one',
+  'sessions_count_few',
+  'sessions_count_many',
+  'sessions_count_other',
+  'footer_reason',
+  'footer_website',
+  'reminder_subject',
+  'reminder_heading',
+  'reminder_intro',
+  'reminder_footer_reason',
+  'unsubscribe_cta',
+  'followup_subject',
+  'followup_heading',
+  'followup_intro',
+  'followup_ask',
+  'followup_confirm_cta',
+  'followup_deny_cta',
+  'followup_footer_reason',
+  'unsubscribe_heading',
+  'unsubscribe_intro',
+  'unsubscribe_confirm_cta',
+  'unsubscribe_working',
+  'unsubscribe_done_title',
+  'unsubscribe_done_message',
+  'unsubscribe_error_title',
+  'unsubscribe_error_message',
+  'recurrence_daily',
+  'recurrence_daily_n',
+  'recurrence_weekly_1',
+  'recurrence_weekly_2',
+  'recurrence_weekly_n',
+  'recurrence_weekly_multi',
+  'recurrence_monthly_1st',
+  'recurrence_monthly_2nd',
+  'recurrence_monthly_3rd',
+  'recurrence_monthly_4th',
+  'recurrence_monthly_last',
+  'recurrence_monthly_date',
+] as const
 
-export type EmailStringKey = keyof typeof EMAIL_STRING_DEFAULTS
+export type EmailStringKey = (typeof EMAIL_STRING_KEYS)[number]
 export type EmailStrings = Record<EmailStringKey, string>
 
 const RECURRENCE_PREFIX = 'recurrence_'
+const PLURAL_FORM = /_(zero|one|two|few|many|other)$/
+
+const groupIn = (value: unknown, key: string): Doc =>
+  isRecord(value) && isRecord(value[key]) ? value[key] : {}
 
 /**
- * The keys above that the `emails` group itself declares.
- *
- * ⚠ The table spans two groups, so a writer that fills `emails` from the whole
- * of it would store twelve keys in a group that does not declare them — unread
- * by the admin, which renders from the schema, and so a translator row nobody
- * ever sees for copy the mail does render.
- * `seeds/translations/import.ts` fills blanks from this subset for that reason.
+ * The email copy in one resolved document. A plural form the locale's grammar
+ * does not use (English `few`) reads its `other`, so every key is a string.
  */
-export const EMAILS_GROUP_DEFAULTS: Record<string, string> = Object.fromEntries(
-  Object.entries(EMAIL_STRING_DEFAULTS).filter(([key]) => !key.startsWith(RECURRENCE_PREFIX)),
-)
-
-/** Where the in-flight translations load is stashed on `req.context`. */
-const CACHE_KEY = 'registrationEmailStrings'
-
-/** Merge the global's `emails` and `event.recurrence` blobs over the English defaults. */
-function withDefaults(translations: unknown): EmailStrings {
-  const asRecord = (value: unknown) =>
-    (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
-  const root = asRecord(translations)
-  const emails = asRecord(root.emails)
-  const recurrence = asRecord(asRecord(root.event).recurrence)
-  const resolved = { ...EMAIL_STRING_DEFAULTS } as EmailStrings
-
-  for (const key of Object.keys(EMAIL_STRING_DEFAULTS) as EmailStringKey[]) {
+export function emailStringsFrom(translations: unknown): EmailStrings {
+  const emails = groupIn(translations, 'emails')
+  const recurrence = groupIn(groupIn(translations, 'event'), 'recurrence')
+  const strings = {} as EmailStrings
+  for (const key of EMAIL_STRING_KEYS) {
     const value = key.startsWith(RECURRENCE_PREFIX)
       ? recurrence[key.slice(RECURRENCE_PREFIX.length)]
       : emails[key]
-    if (typeof value === 'string' && value.trim()) resolved[key] = value
+    strings[key] = typeof value === 'string' ? value : ''
   }
+  for (const key of EMAIL_STRING_KEYS) {
+    if (strings[key] || !PLURAL_FORM.test(key)) continue
+    strings[key] = strings[key.replace(PLURAL_FORM, '_other') as EmailStringKey]
+  }
+  return strings
+}
 
-  return resolved
+/** The email copy a reader of these layers gets. */
+function emailStringsWith(payload: Payload, layers: TranslationLayers): EmailStrings {
+  return emailStringsFrom(resolveDocument(translationLeavesOf(payload, SLUG), layers))
+}
+
+/**
+ * The key a translator edits one of these strings under: `recurrence_*` lives
+ * in the `event.recurrence` group, and a plural form belongs to its base key.
+ */
+export function emailStringSchemaKey(key: EmailStringKey): string {
+  if (key.startsWith(RECURRENCE_PREFIX))
+    return `event.recurrence.${key.slice(RECURRENCE_PREFIX.length)}`
+
+  return `emails.${key.replace(PLURAL_FORM, '')}`
+}
+
+/**
+ * Each string carrying its key's invisible mark, so a translation preview can
+ * outline the one being edited.
+ *
+ * ⚠ **Only a preview session may call this** — a mark makes an empty string
+ * non-empty and adds characters a `.length` or a comparison will see
+ * (`@/lib/livePreview/translationPreview`). Nothing that delivers mail marks.
+ */
+export function markEmailStrings(strings: EmailStrings): EmailStrings {
+  return Object.fromEntries(
+    Object.entries(strings).map(([key, value]) => [
+      key,
+      markText(value, emailStringSchemaKey(key as EmailStringKey)),
+    ]),
+  ) as EmailStrings
+}
+
+/**
+ * What an email preview shows in `locale`: the edit form's unsaved `data` over
+ * what a reader of the locale would otherwise get, each string marked.
+ */
+export async function emailPreviewStrings(
+  context: ReadContext,
+  locale: LocaleCode,
+  data: unknown,
+): Promise<EmailStrings> {
+  return markEmailStrings(
+    emailStringsWith(context.payload, {
+      override: isRecord(data) ? data : null,
+      machine: machineFileFor(SLUG, locale),
+      // In English the form is the English, over the schema's default alone.
+      englishOverride: locale === DEFAULT_LOCALE ? null : await englishOverrides(context, SLUG),
+      english: true,
+    }),
+  )
 }
 
 /**
  * Resolve every registrant-email string for a locale.
  *
- * Never throws: a failed global read logs and yields the English defaults,
- * because a missing translation must not stop a confirmation email from going out.
+ * Never throws: a failed global read logs and yields what code supplies (the
+ * machine translation over the schema's English), because a missing
+ * translation must not stop a confirmation email from going out.
  *
  * @param locale - Registrant's locale; defaults to `en`.
  * @param req - Forwarded so the read joins the caller's transaction, and so the
- *   per-request memo below is scoped to it.
+ *   per-request memo is scoped to it.
  */
 export async function resolveEmailStrings(args: {
   payload: Payload
@@ -151,41 +182,22 @@ export async function resolveEmailStrings(args: {
   const { payload, locale, req } = args
   const targetLocale = locale ?? DEFAULT_LOCALE
 
-  // Memoize the in-flight promise (not the resolved value) per locale. A
-  // resolved-value cache stampedes when several sends run concurrently in one
-  // request — each clears the "not cached yet" check before the first settles.
-  const ctx = (req?.context ?? {}) as Record<string, unknown>
-  const cacheKey = `${CACHE_KEY}:${targetLocale}`
-  const cached = ctx[cacheKey] as Promise<EmailStrings> | undefined
-  if (cached) return cached
-
-  const load = (async () => {
+  const load = async () => {
     try {
-      const translations = await payload.findGlobal({
-        slug: 'sy-atlas-translations',
-        locale: targetLocale,
-        depth: 0,
-        req,
-      })
-      return withDefaults(translations)
+      return emailStringsFrom(await readTranslations({ payload, req }, SLUG, targetLocale))
     } catch (error) {
-      payload.logger.debug({
-        msg: 'Failed to read sy-atlas-translations emails group; using English defaults',
+      payload.logger.warn({
+        msg: 'Failed to read sy-atlas-translations; emails use what code supplies',
         locale: targetLocale,
         error,
       })
-      return { ...EMAIL_STRING_DEFAULTS } as EmailStrings
+      return emailStringsWith(payload, {
+        override: null,
+        machine: machineFileFor(SLUG, targetLocale),
+        englishOverride: null,
+        english: true,
+      })
     }
-  })()
-
-  if (req) {
-    ctx[cacheKey] = load
-    req.context = ctx
-    // Evict on failure so a transient error doesn't poison the rest of the request.
-    void load.catch(() => {
-      if (ctx[cacheKey] === load) delete ctx[cacheKey]
-    })
   }
-
-  return load
+  return req ? memoizeOnRequest(req, `registrationEmailStrings:${targetLocale}`, load) : load()
 }

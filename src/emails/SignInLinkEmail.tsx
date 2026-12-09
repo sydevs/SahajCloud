@@ -1,7 +1,7 @@
 import { Link, Text } from 'react-email'
 
 import type { ProjectSlug } from '@/payload-types'
-import { getEmailBrand } from '@/plugins/email'
+import { getEmailBrand, PROJECT_PURPOSE } from '@/plugins/email'
 
 import { BrandButton, EmailLayout, styles } from './EmailLayout'
 
@@ -28,12 +28,12 @@ export function SignInLinkEmail({
   return (
     <EmailLayout
       brand={brand}
-      heading="Your Sign-In Link"
-      previewText={`Sign in to ${brand.productName} — this link is valid for ${validFor}.`}
+      heading="Sign in to SahajCloud"
+      previewText={`Your link to sign in to SahajCloud. It works for ${validFor}.`}
       footer={
         <>
-          If you didn&apos;t ask to sign in, you can safely ignore this email. The link only reaches
-          this address.
+          If you didn&apos;t ask for this link, you can ignore this email. It only works from this
+          inbox.
         </>
       }
     >
@@ -41,16 +41,16 @@ export function SignInLinkEmail({
         Hello <strong>{name}</strong>,
       </Text>
       <Text style={styles.paragraph}>
-        Use the button below to sign in to {brand.productName}. The link is valid for {validFor},
-        and it works once.
+        Here&apos;s your link to sign in to SahajCloud, where you {PROJECT_PURPOSE[project]}. It
+        works for {validFor}.
       </Text>
       <BrandButton href={signInUrl} brand={brand}>
-        Sign In
+        Sign in
       </BrandButton>
       <Text style={styles.hint}>
         If the button doesn&apos;t work, copy and paste this link into your browser:
         <br />
-        <Link href={signInUrl} style={{ ...styles.link, color: brand.colors.primary }}>
+        <Link href={signInUrl} style={{ ...styles.link, color: brand.linkColor }}>
           {signInUrl}
         </Link>
       </Text>

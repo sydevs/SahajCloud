@@ -21,7 +21,7 @@ function atlasHome(): string | null {
 }
 
 /**
- * Server Action behind "Verify this event". Re-checks the link (never trust the
+ * Server Action behind "Yes, it’s still running". Re-checks the link (never trust the
  * client), runs the shared verify op, and returns a serializable outcome. The
  * mutation lives only here, on the form's `POST` — opening the page never
  * verifies, so a mail scanner cannot.
@@ -47,18 +47,18 @@ export async function verifyEventAction(
         tone: 'warning',
         title: 'Link no longer valid',
         message:
-          'This verification link has expired or is no longer valid. Please use the link in your latest reminder email.',
+          'This link has expired or is no longer valid. Please use the link in your latest reminder email.',
         actions: backPrimary,
       }
     }
     // The verify op re-publishes the event, so its public link resolves.
     const view: PageAction[] = event.webUrl
-      ? [{ label: 'View event', href: event.webUrl, variant: 'primary' }]
+      ? [{ label: 'View on the map', href: event.webUrl, variant: 'primary' }]
       : []
     return {
       tone: 'success',
-      title: 'Event verified',
-      message: 'Thank you — this event has been verified and will stay listed.',
+      title: 'Thank you',
+      message: 'Your class stays on the map.',
       actions: view.length ? [...view, ...backSecondary] : backPrimary,
     }
   } catch (error) {
@@ -85,11 +85,16 @@ export async function verifyEventAction(
         tone: 'warning',
         title: 'Fix these details first',
         message: [
-          'This event cannot be verified until its details are complete:',
+          'Your class can’t stay on the map until its details are complete:',
           ...describeValidationErrors(fieldErrors),
         ].join('\n'),
         actions: [
-          { label: 'Edit this event', href: redeemUrl(link), variant: 'primary', method: 'post' },
+          {
+            label: 'Update the details',
+            href: redeemUrl(link),
+            variant: 'primary',
+            method: 'post',
+          },
           ...backSecondary,
         ],
       }
@@ -101,10 +106,15 @@ export async function verifyEventAction(
     if (error instanceof APIError && error.isPublic) {
       return {
         tone: 'warning',
-        title: 'Nothing to verify',
+        title: 'Nothing to confirm',
         message: error.message,
         actions: [
-          { label: 'Edit this event', href: redeemUrl(link), variant: 'primary', method: 'post' },
+          {
+            label: 'Update the details',
+            href: redeemUrl(link),
+            variant: 'primary',
+            method: 'post',
+          },
           ...backSecondary,
         ],
       }
@@ -124,9 +134,9 @@ export async function verifyEventAction(
     const mailto = mailtoHref(CONTACT_EMAIL, subject, body)
     return {
       tone: 'error',
-      title: 'Could not verify',
+      title: 'Something went wrong',
       message:
-        'Something went wrong verifying this event. Please contact the admin team — the button below opens a pre-filled email with the details.',
+        'We couldn’t save your answer. Please tell the SahajCloud team — the button below opens a pre-filled email with the details.',
       actions: [{ label: 'Report issue', href: mailto, variant: 'primary' }, ...backSecondary],
     }
   }

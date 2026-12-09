@@ -11,14 +11,23 @@ import {
   type PageAction,
 } from './PublicPage'
 
+/** Each string on its own line. */
+const stacked = (values: string[]): ReactNode =>
+  values.map((line, i) => (
+    <span key={i}>
+      {line}
+      {i < values.length - 1 ? <br /> : null}
+    </span>
+  ))
+
 /**
- * The event's key facts, matching the reminder email's "Event details" table
- * (same fields + order). `details` is the shared `EventDetails` built by
- * `buildEventEmailDetails`, so the page and email never drift.
+ * The class's key facts: the shared `EventDetails` built by
+ * `buildEventEmailDetails`, which the reminder email's class card renders too,
+ * so the page and email never drift.
  */
 export function EventSummary({ brand, details }: { brand: EmailBrand; details: EventDetails }) {
   const isUrl = /^https?:\/\//.test(details.location)
-  const rows: { label: string; value: ReactNode }[] = [{ label: 'Event', value: details.title }]
+  const rows: { label: string; value: ReactNode }[] = [{ label: 'Class', value: details.title }]
   if (details.location) {
     rows.push({
       label: details.locationLabel,
@@ -32,18 +41,11 @@ export function EventSummary({ brand, details }: { brand: EmailBrand; details: E
     })
   }
   if (details.schedule) rows.push({ label: 'Schedule', value: details.schedule })
-  if (details.breaks && details.breaks.length > 0) {
-    rows.push({
-      label: 'Scheduled breaks',
-      value: details.breaks.map((line, i) => (
-        <span key={i}>
-          {line}
-          {i < details.breaks!.length - 1 ? <br /> : null}
-        </span>
-      )),
-    })
+  if (details.breaks?.length)
+    rows.push({ label: 'Scheduled breaks', value: stacked(details.breaks) })
+  if (details.contact?.length) {
+    rows.push({ label: 'Seekers can reach', value: stacked(details.contact) })
   }
-  if (details.contact) rows.push({ label: 'Contact', value: details.contact })
   if (typeof details.recentRegistrations === 'number') {
     rows.push({
       label: 'Registrations',
@@ -52,11 +54,11 @@ export function EventSummary({ brand, details }: { brand: EmailBrand; details: E
       } in the last 30 days`,
     })
   }
-  rows.push({ label: 'Last verified', value: details.lastVerified })
+  rows.push({ label: 'Last confirmed', value: details.lastVerified })
 
   return (
     <div style={summaryWrap}>
-      <h3 style={summaryHeading}>Event details</h3>
+      <h3 style={summaryHeading}>Class details</h3>
       <dl style={summaryList}>
         {rows.map((row) => (
           <div key={row.label} style={summaryRow}>

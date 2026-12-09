@@ -12,6 +12,7 @@ Copy `.env.example` and configure it.
 - `DATABASE_URL` — PostgreSQL connection string: `postgres://user:password@host:5432/dbname`.
 - `NEXT_PUBLIC_LOG_LEVEL` — `silent` | `error` | `warn` | `info` | `debug`, for the server Pino logger and the client logger.
 - `RESEND_API_KEY` — Resend API key. Falls back to a mock in dev.
+- `RESEND_WEBHOOK_SECRET` — the `whsec_…` signing secret of the Resend webhook subscribed to `email.bounced` at `/api/webhooks/resend` (production only; `docs/rules/email.md`). Unset, the route answers 503 and reports it.
 - `TURNSTILE_SECRET_KEY`, `TURNSTILE_SITE_KEY` — the Cloudflare Turnstile pair, both held here: the secret verifies every public write, and the site key renders the Atlas widget's challenge page (`GET /api/atlas/challenge`). `.env` carries Cloudflare's always-passes test pair. Production sets both — see `DEPLOYMENT.md` → Captcha.
 - `LEMONFOX_API_KEY` — Lemonfox speech-to-text key, for meditation transcripts. Optional, and an empty value counts as unset. Without it transcription is unavailable: a request writes a failed transcript row saying so, queues no job, and nothing stands in for the real text.
 
@@ -97,6 +98,8 @@ Two guards stand between a credential and this public repository, and neither co
 ```bash
 gitleaks git --no-banner --redact --log-opts="origin/main..HEAD"
 ```
+
+A generated file whose values are hashes by construction is the one exception: a single entry joins its path to the value's exact shape and the one rule it trips, with `condition = "AND"`, so the path never stands alone. The machine translations' `sources` hashes (`textHash`, 14 hex digits) are that entry — a key named `auth.login.password_label` beside one reads to `generic-api-key` as a credential.
 
 `gitleaks dir . --no-banner --redact` sweeps the working tree instead, which is the check for a fresh clone. ⚠ It reads **gitignored** files too, `.env.local` and `.env.claude.local` among them, so on a configured checkout it reports the real credentials there. Rotate or move one of those; never allowlist it.
 

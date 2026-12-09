@@ -151,13 +151,12 @@ function readOperationArgs(args: unknown): ReadOperationArgs {
  * A collection gate skips an internal read through the numeric `currentDepth`
  * payload attaches to relationship population. **A global read has no such
  * signal** — `findGlobal` never sets `currentDepth` — and this codebase makes
- * plenty of internal global reads that forward the caller's `req`:
- * `clientEnglishFallback` re-reads its own global in English,
- * `loadAppConfigOnce` reads `wm-app-config` while serving a page, and the
- * atlas endpoints read `sy-atlas-config` for locales and canonical ownership.
- * Ungated, each would be metered a second time, and the ones passing no
- * `select` would be refused 400 — silently disabling the English fallback for
- * every client read of a translations global.
+ * plenty of internal global reads that forward the caller's `req`: the
+ * translations resolver re-reads its own global in English
+ * (`src/lib/translations/read.ts`), and the atlas endpoints read
+ * `sy-atlas-config` for locales and canonical ownership. Ungated, each would
+ * be metered a second time, and the ones passing no `select` would be refused
+ * 400 — silently breaking every client read of a translations global.
  *
  * `overrideAccess` separates the two exactly. Payload's REST handler for a
  * global never passes it, so a client's own read arrives `false`; the local API

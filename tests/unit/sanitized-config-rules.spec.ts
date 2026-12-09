@@ -9,8 +9,11 @@ import { generateImportMap } from 'payload'
 import { flattenTopLevelFields, parsePayloadComponent } from 'payload/shared'
 import { describe, expect, it } from 'vitest'
 
+import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
 import { readJobStageConfig } from '@/components/admin/JobStageView/stages'
 import { rootEndpoints } from '@/endpoints'
+import { mountedLifecycle } from '@/fields/stateMachineField'
+import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { depthParameter } from '@/lib/openapi/clientReadParametersDocs'
 import { isRecord } from '@/lib/utilities/isRecord'
 import type { ProjectSlug } from '@/payload-types'
@@ -580,5 +583,23 @@ describe('every default column names a field the list can render', { timeout: TI
 
     expect(declaring.length).toBeGreaterThan(0)
     expect(declaring.flatMap(unresolvedDefaultColumns)).toEqual([])
+  })
+})
+
+describe('a lifecycle column is discovered from its own guard', { timeout: TIMEOUT }, () => {
+  it('answers for the collections that mount one, and for no other', async () => {
+    const governed = (await config).collections
+      .map((collection) => [collection.slug, mountedLifecycle(collection)?.field] as const)
+      .filter(([, field]) => field !== undefined)
+      .map(([slug, field]) => `${slug}.${field}`)
+      .sort()
+
+    // ⚠ `imports` and `clients` each carry a `status` of their own, which no
+    // machine governs — so a reader matching the column's name would answer for
+    // them too, and the fixture loader would hold their rows to a state test
+    // nobody declared (#1370).
+    expect(governed).toEqual(
+      [`events.${EVENT_MACHINE.field}`, `user-submissions.${SUBMISSION_MACHINE.field}`].sort(),
+    )
   })
 })

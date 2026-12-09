@@ -28,7 +28,7 @@ Or run `/workflow:dev-server restart` for the shared dev-server skill. Either wa
 ### Step 3: Re-seed data (optional)
 
 ```bash
-pnpm seed <script-name>   # e.g. pnpm seed meditations
+pnpm seed <script-name>   # e.g. pnpm seed translations
 ```
 
 See `seeds/AGENTS.md` for the list of available scripts.

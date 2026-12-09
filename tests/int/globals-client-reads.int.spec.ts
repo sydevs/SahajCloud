@@ -273,13 +273,12 @@ describe('client reads of a global (#710)', () => {
   describe('an internal global read is exempt', () => {
     it('is neither metered nor refused for passing no select', async () => {
       // The shape every internal caller uses: `payload.findGlobal({ …, req })`,
-      // where `overrideAccess` defaults to true. `clientEnglishFallback`
-      // re-reads its own global this way while serving a client read, and
-      // `loadAppConfigOnce` reads `wm-app-config` while serving a page.
+      // where `overrideAccess` defaults to true. The translations
+      // resolver re-reads its own global this way while serving a client read.
       //
       // Left ungated, this read would be refused 400 for carrying no select —
-      // which for the fallback is caught and logged at debug, silently blanking
-      // every untranslated key for every client — and metered a second time.
+      // which for the resolver is caught and logged, serving storage as it is
+      // — and metered a second time.
       const before = await dailyRequests()
       const result = await payload.findGlobal({
         slug: 'sy-atlas-translations',
@@ -321,14 +320,14 @@ describe('client reads of a global (#710)', () => {
    * leaked, it is storable — `public, s-maxage=600` against a shared API key.
    */
   describe('the published-only gate', () => {
-    const PUBLISHED = 'Published countries title'
-    const UNPUBLISHED = 'Unpublished draft countries title'
+    const PUBLISHED = 'Published widget label'
+    const UNPUBLISHED = 'Unpublished draft widget label'
 
     beforeAll(async () => {
       await payload.updateGlobal({
         slug: 'sy-atlas-translations',
         locale: 'en',
-        data: { _status: 'published', countries: { title: PUBLISHED } } as never,
+        data: { _status: 'published', common: { chrome: { widget_label: PUBLISHED } } } as never,
         overrideAccess: true,
       })
       // Saved, never published. `draft: true` keeps it off the published row.
@@ -336,7 +335,7 @@ describe('client reads of a global (#710)', () => {
         slug: 'sy-atlas-translations',
         locale: 'en',
         draft: true,
-        data: { _status: 'draft', countries: { title: UNPUBLISHED } } as never,
+        data: { _status: 'draft', common: { chrome: { widget_label: UNPUBLISHED } } } as never,
         overrideAccess: true,
       })
     })
@@ -344,14 +343,14 @@ describe('client reads of a global (#710)', () => {
     it('serves published copy to a client asking for draft: true', async () => {
       const result = (await payload.findGlobal({
         slug: 'sy-atlas-translations',
-        select: { countries: true },
+        select: { common: { chrome: true } },
         depth: 0,
         draft: true,
         req: clientReq(),
         overrideAccess: false,
-      })) as unknown as { countries?: { title?: string } }
+      })) as unknown as { common?: { chrome?: { widget_label?: string } } }
 
-      expect(result.countries?.title).toBe(PUBLISHED)
+      expect(result.common?.chrome?.widget_label).toBe(PUBLISHED)
     })
 
     it('serves the draft to a client holding a live-preview token', async () => {
@@ -364,39 +363,43 @@ describe('client reads of a global (#710)', () => {
       const req = clientReq()
       req.headers.set(PREVIEW_SECRET_HEADER, token!)
       await resolveLivePreviewHook({ req })
+      // The translations resolver reads the request's own `?draft=true`, which a
+      // local-API `draft` argument does not set.
+      req.query = { draft: 'true' }
 
       const result = (await payload.findGlobal({
         slug: 'sy-atlas-translations',
-        select: { countries: true },
+        select: { common: { chrome: true } },
         depth: 0,
         draft: true,
         req,
         overrideAccess: false,
-      })) as unknown as { countries?: { title?: string } }
+      })) as unknown as { common?: { chrome?: { widget_label?: string } } }
 
-      expect(result.countries?.title).toBe(UNPUBLISHED)
+      expect(result.common?.chrome?.widget_label).toBe(UNPUBLISHED)
     })
 
     it('serves published copy when the token is not one this service issued', async () => {
       const req = clientReq()
       req.headers.set(PREVIEW_SECRET_HEADER, 'forged.token')
       await resolveLivePreviewHook({ req })
+      req.query = { draft: 'true' }
 
       const result = (await payload.findGlobal({
         slug: 'sy-atlas-translations',
-        select: { countries: true },
+        select: { common: { chrome: true } },
         depth: 0,
         draft: true,
         req,
         overrideAccess: false,
-      })) as unknown as { countries?: { title?: string } }
+      })) as unknown as { common?: { chrome?: { widget_label?: string } } }
 
-      expect(result.countries?.title).toBe(PUBLISHED)
+      expect(result.common?.chrome?.widget_label).toBe(PUBLISHED)
     })
 
     it('serves published copy over REST with ?draft=true', async () => {
       const { status, raw } = await restGet(
-        '/api/globals/sy-atlas-translations?select[countries]=true&depth=0&draft=true',
+        '/api/globals/sy-atlas-translations?select[common][chrome]=true&depth=0&draft=true',
       )
       expect(status).toBe(200)
       expect(raw).not.toContain(UNPUBLISHED)

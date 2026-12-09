@@ -54,6 +54,12 @@ const NOT_DOCUMENTED = [
   // A document the widget frames, not an API: anonymous, unmetered and HTML. The endpoint's own
   // docblock and `docs/rules/endpoints.md` say why it has no OpenAPI entry.
   'get /api/atlas/challenge',
+  // Manager-only, as in `MANAGER_ONLY`: the translations Emails tab's preview page.
+  'post /api/globals/sy-atlas-translations/email-preview',
+  // Manager-only: what the translations rows show beside each key (`src/lib/translations/`).
+  'get /api/globals/sy-atlas-translations/translation-reference',
+  'get /api/globals/wm-app-translations/translation-reference',
+  'get /api/globals/wm-web-translations/translation-reference',
 ] as const
 
 type Declared = { method: string; path: string }
@@ -132,6 +138,7 @@ const NOT_CLIENT_API = [
   'get /api/seed/{}', // an admin session seeds content; no client key reaches it
   'post /api/seed/{}', // the same route, its streaming POST
   'post /api/webhooks/cloudflare-stream', // Cloudflare's signed webhook, never a client
+  'post /api/webhooks/resend', // Resend's signed webhook, never a client
 ] as const
 
 describe('custom endpoint coverage (OpenAPI)', () => {
