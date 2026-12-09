@@ -1,6 +1,5 @@
-import { z } from 'zod'
-
 import { serverEnv } from '@/lib/env'
+import { CloudflareEnvelopeSchema } from '@/plugins/storage/cloudflareSchemas'
 import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
 
 /**
@@ -64,13 +63,6 @@ function purgeTarget(): PurgeTarget {
   }
 }
 
-const PurgeResponseSchema = z.object({
-  success: z.boolean().optional(),
-  errors: z
-    .array(z.object({ code: z.number().optional(), message: z.string().optional() }))
-    .catch([]),
-})
-
 /**
  * Sends the purge and reads its one answer: `null` when Cloudflare accepted it,
  * else a reason naming the status and Cloudflare's error codes, never the key.
@@ -91,7 +83,7 @@ async function postPurge(
     signal: AbortSignal.timeout(PURGE_TIMEOUT_MS),
   })
 
-  const envelope = PurgeResponseSchema.safeParse(await res.json().catch(() => null)).data
+  const envelope = CloudflareEnvelopeSchema.safeParse(await res.json().catch(() => null)).data
   if (res.ok && envelope?.success !== false) return null
 
   const codes = (envelope?.errors ?? [])
