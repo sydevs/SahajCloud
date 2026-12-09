@@ -9,7 +9,7 @@
   "contractStep": {
     "description": "Payload migrations.",
     "command": "timeout 300 pnpm db:migrations:create <name> --skip-empty < /dev/null",
-    "onExit124": "Re-run as `python3 scripts/migrate-create-pty.py <name>`, in exactly that form, then follow the outcome table in src/migrations/AGENTS.md.",
+    "onExit124": "Classify by the outcome table in src/migrations/AGENTS.md, then act.",
     "rationale": "src/migrations/AGENTS.md"
   },
   "securityReview": {

@@ -21,8 +21,9 @@ usually `serverEnv` validation, thrown because `.env` was not in the process env
    set -a; . ./.env; . ./.env.local; set +a
    timeout 240 pnpm exec payload generate:types > /tmp/gt.log 2>&1; echo "exit=$?"; cat /tmp/gt.log
    ```
-3. **Skip the CLI.** Use `interactive.py`, below. `migrate:create` stays silent even at rung 2 —
-   it also hits interactive prompts.
+3. **Skip the CLI.** `migrate:create` stays silent even at rung 2 — it also hits interactive
+   prompts — so give it `scripts/migrate-create-pty.py <name>`, below. Anything else goes to
+   `interactive.py`, below.
 
 To find the underlying throw, boot the config bare — it has no `void start()` to swallow the
 error:
@@ -42,9 +43,12 @@ field name in `src/payload-types.ts`.
 
 Dev `push: true` and `migrate:create` both ask questions no flag suppresses: a rename-vs-create
 select per column, and a yes/no data-loss confirmation. Piped stdin never reaches them — they
-need a real terminal. For `db:migrations:create` alone, use `scripts/migrate-create-pty.py <name>`,
-the allowlisted driver (`src/migrations/AGENTS.md`); `interactive.py` is for push-mode prompts
-and any other script.
+need a real terminal.
+
+**For `db:migrations:create`, use `scripts/migrate-create-pty.py <name>`**, the allowlisted driver
+(`src/migrations/AGENTS.md`). `interactive.py` is for push-mode prompts and any other script — and
+for a migration only once that driver also exits with nothing, since it calls `createMigration`
+directly, past `payload/bin.js`'s swallowed error:
 
 ```bash
 set -a; . ./.env; . ./.env.local; set +a
