@@ -31,17 +31,9 @@ import { resolveDocument, selectIncludes, type TranslationLayers } from './resol
 const LEAVES = new WeakMap<object, TranslationLeaf[]>()
 
 /**
- * The `custom` a translations global carries: its schema, so a reader finds it
- * by slug, and `resolvesPublishState`, which takes it out of the access
- * layer's published-only clause for clients (`resolveTranslationsHook`).
+ * Every key a translations global declares, read off its own `custom`, where
+ * `translationsGlobalParts` puts the schema so a reader finds it by slug.
  */
-export function translationsCustom(schema: TranslationsSchema): {
-  translationsSchema: TranslationsSchema
-  resolvesPublishState: true
-} {
-  return { translationsSchema: schema, resolvesPublishState: true }
-}
-
 export function leavesOfConfig(
   global: Pick<GlobalConfig, 'custom' | 'slug'> | undefined,
 ): TranslationLeaf[] {
