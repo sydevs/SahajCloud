@@ -80,9 +80,12 @@ async function main(): Promise<void> {
     region.latitude == null || region.longitude == null
   const needsCode = (region: (typeof docs)[number]) =>
     (region.level === 'country' || region.level === 'region') && !region.isoCode
-  // An undersized box is one stored before the 1 km minimum.
+  // An undersized box is one stored before the 1 km minimum. Compared by value:
+  // withMinimumSide promises the same box back, never the same array, so a
+  // reference compare would ask Mapbox for every region and rewrite every box.
   const needsBbox = (region: (typeof docs)[number]) =>
-    region.level !== 'venue' && (!region.bbox || withMinimumSide(region.bbox) !== region.bbox)
+    region.level !== 'venue' &&
+    (!region.bbox || withMinimumSide(region.bbox)?.join() !== region.bbox.join())
   const todo = docs.filter(
     (region) =>
       !skipped.has(region.id) &&
