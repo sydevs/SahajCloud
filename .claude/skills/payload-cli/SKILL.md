@@ -87,19 +87,11 @@ boots the whole Payload config before it reads the schema, at 2m08s twice — th
 value. Confirm whether the column holds rows first. If it does, hand-edit the generated migration
 to `ALTER TABLE … RENAME COLUMN`, for both the table and its `_v` twin.
 
-### Behaviour the driver must keep
+### Changing the driver
 
-- **Dedup per column, not per prompt text** — prompts arrive back to back, and a time-based debounce
-  answered the first and swallowed the second.
-- **Reset that memo at `Starting migration`** — push and migration-generation ask the same
-  questions, so text-keyed dedup answered only the first round.
-- **Answer with `\r`** — raw mode ignores `\n`, and `yes ''` spins the CPU.
-- **Match on ANSI-stripped text** — chalk colours the column and table names on a PTY, so `\w+`
-  could not span the escapes sitting inside `Is <col> column in <table> table …`. Every rename
-  prompt went unmatched and the run hung (#751). The log still records the raw, coloured bytes.
-
+The behaviours it must keep, and the hang behind each, are in `interactive.py`'s docstring.
 Run `python3 .claude/skills/payload-cli/test_interactive.py` after touching the driver. It drives
-a fake child over a real PTY, so it needs no database, and it covers the last behaviour above, the
+a fake child over a real PTY, so it needs no database, and it covers ANSI-stripped matching, the
 exit-3 failure, and `PAYLOAD_PTY_CWD`. Nothing in CI runs it.
 
 ## Related

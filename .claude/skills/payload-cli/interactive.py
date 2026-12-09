@@ -26,9 +26,10 @@ Four prompt-handling lessons are built in. Each came from a real hang:
     applies migrations a different way and never sees this prompt.
   * Match on ANSI-stripped text. chalk colours the column and table names
     on a PTY, so `\\w+` cannot span the escapes sitting inside the prompt.
-    The log keeps the raw bytes; only the copy we match on is stripped.
+    Every rename prompt went unmatched and the run hung (#751). The log
+    keeps the raw bytes; only the copy we match on is stripped.
 
-Raw mode needs `\\r`, not `\\n`.
+Raw mode needs `\\r`, not `\\n`, and `yes ''` spins the CPU.
 
 A prompt this driver cannot parse ends the run with exit 3 and the last
 200 characters it saw, rather than waiting for the caller's `timeout` to
