@@ -3,7 +3,7 @@ import type { Payload } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { circleBbox } from '@/collections/Regions/regionBbox'
+import { circleBbox, withMinimumSide } from '@/collections/Regions/regionBbox'
 import type { PointOutcome } from '@/lib/mapbox/geocoder'
 import type { Region } from '@/payload-types'
 
@@ -187,6 +187,13 @@ describe('Regions fillRegionPoint', () => {
         payload.update({ collection: 'regions', id: moving.id, data: { level, parent } })
       expect((await update('venue', city.id)).bbox ?? null).toBeNull()
       expect((await update('city', country.id)).bbox).toEqual(QUEBEC_BOX)
+    })
+
+    it('is at least 1 km a side, though Mapbox gives a dot', async () => {
+      lookup.outcome = found({ bbox: [11.7721, 45.2661, 11.7721, 45.2661] })
+      const region = await create(`mbx-box-dot-${++seq}`)
+      expect(region.bbox).toEqual(withMinimumSide([11.7721, 45.2661, 11.7721, 45.2661]))
+      expect((region.bbox?.[2] ?? 0) - (region.bbox?.[0] ?? 0)).toBeGreaterThan(0.01)
     })
 
     it('is the box round a manual region’s circle, with no lookup', async () => {

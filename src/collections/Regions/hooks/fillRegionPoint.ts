@@ -5,7 +5,7 @@ import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
 
-import { circleBbox } from '../regionBbox'
+import { circleBbox, withMinimumSide } from '../regionBbox'
 import { isoCodeOrNull } from './requireIsoCodeShape'
 
 /**
@@ -80,7 +80,7 @@ export const fillRegionPoint: CollectionBeforeChangeHook<Region> = async ({
       ...data,
       latitude: outcome.latitude,
       longitude: outcome.longitude,
-      bbox: boxed ? outcome.bbox : null,
+      bbox: boxed ? withMinimumSide(outcome.bbox) : null,
       ...(takesCode && { isoCode }),
     }
   }

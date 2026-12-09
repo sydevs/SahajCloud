@@ -367,7 +367,7 @@ export const Regions: CollectionConfig = {
                 .tuple([z.number(), z.number(), z.number(), z.number()])
                 .nullable()
                 .describe(
-                  '`[west, south, east, north]`, WGS84: Mapbox’s own box for the place, or the box round a manual location’s circle. ⚠ West exceeds east where the box crosses the antimeridian. Null for a venue, and where Mapbox gives none.',
+                  '`[west, south, east, north]`, WGS84: Mapbox’s own box for the place, or the box round a manual location’s circle, grown about its centre to at least 1 km a side. ⚠ West exceeds east where the box crosses the antimeridian. Null for a venue, and where Mapbox gives none.',
                 ),
               admin: { disabled: true },
             }),
