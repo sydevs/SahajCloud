@@ -25,7 +25,7 @@ export function ownValue(key: ReviewBarKey, fieldValue: unknown): unknown {
 }
 
 /** "12 of 40 reviewed · 3 need re-review" */
-function countsText(states: (ReviewState | null)[]): string {
+export function countsText(states: (ReviewState | null)[]): string {
   const reviewed = states.filter((s) => s === 'reviewed').length
   const stale = states.filter((s) => s === 'stale').length
   const parts = [`${reviewed} of ${states.length} reviewed`]

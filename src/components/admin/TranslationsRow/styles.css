@@ -172,21 +172,6 @@
   gap: calc(var(--base) * 0.4);
 }
 
-.translations-row__review .checkbox-input {
-  align-items: center;
-}
-
-.translations-row__review .checkbox-input__input {
-  width: calc(var(--base) * 0.8);
-  height: calc(var(--base) * 0.8);
-}
-
-.translations-row__review .checkbox-input label.field-label {
-  padding-left: calc(var(--base) * 0.3);
-  font-size: calc(var(--admin-body-size) * 0.85);
-  line-height: 1;
-}
-
 /* ----------------------------------------------------------------------- */
 /* Plural key (one input per form, one shared length counter)              */
 /* ----------------------------------------------------------------------- */
@@ -242,29 +227,21 @@
   min-width: 0;
 }
 
-.translations-row__input-cell textarea {
-  width: 100%;
+/* Payload's textarea, fitted to its text by AutoGrowTextarea rather than sized by rows. */
+.translations-row__input-cell .field-type.textarea textarea {
+  min-height: 0;
   resize: none;
   overflow: hidden;
-  padding: calc(var(--base) * 0.4);
-  background: var(--theme-input-bg);
-  border: 1px solid var(--theme-elevation-150);
-  border-radius: var(--style-radius-s);
-  color: var(--theme-text);
-  font-size: var(--admin-body-size);
-  font-family: inherit;
-  line-height: 1.4;
-}
-
-.translations-row__input-cell textarea:disabled {
-  background: var(--theme-elevation-50);
-  cursor: not-allowed;
 }
 
 /* Text code supplies, not the editor's own: a dashed frame, solid once edited. */
 .translations-row__input-cell textarea[data-machine],
 .translations-row__lexical-shell[data-machine] {
   border-style: dashed;
+}
+
+.translations-row__input-cell textarea[data-machine]:not(:focus),
+.translations-row__lexical-shell[data-machine]:not(:focus-within) {
   border-color: var(--theme-elevation-250);
 }
 
@@ -280,36 +257,6 @@
   border: 1px solid var(--theme-elevation-150);
   border-bottom: 0;
   border-radius: var(--style-radius-s) var(--style-radius-s) 0 0;
-}
-
-.translations-row__lexical-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.75em;
-  height: 1.75em;
-  padding: 0 calc(var(--base) * 0.25);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--style-radius-s);
-  cursor: pointer;
-  color: var(--theme-elevation-700);
-  font-size: var(--admin-body-size);
-  font-family: inherit;
-}
-
-.translations-row__lexical-btn:hover:not(:disabled) {
-  background: var(--theme-elevation-100);
-}
-
-.translations-row__lexical-btn--active {
-  background: var(--theme-elevation-150);
-  border-color: var(--theme-elevation-200);
-}
-
-.translations-row__lexical-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
 }
 
 .translations-row__lexical-shell {
@@ -361,45 +308,13 @@
 
 .translations-row__lexical-link-input {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: calc(var(--base) * 0.25);
   padding: calc(var(--base) * 0.25) calc(var(--base) * 0.3);
   background: var(--theme-elevation-50);
   border: 1px solid var(--theme-elevation-150);
   border-top: 0;
   border-bottom: 0;
-}
-
-.translations-row__lexical-link-input input[type='url'] {
-  flex: 1;
-  padding: calc(var(--base) * 0.25) calc(var(--base) * 0.4);
-  background: var(--theme-input-bg);
-  border: 1px solid var(--theme-elevation-200);
-  border-radius: var(--style-radius-s);
-  color: var(--theme-text);
-  font-size: var(--admin-body-size);
-  font-family: inherit;
-}
-
-.translations-row__lexical-link-input input[type='url']:focus {
-  outline: none;
-  border-color: var(--theme-elevation-400);
-}
-
-.translations-row__lexical-link-input button {
-  padding: calc(var(--base) * 0.2) calc(var(--base) * 0.4);
-  background: transparent;
-  border: 1px solid var(--theme-elevation-200);
-  border-radius: var(--style-radius-s);
-  cursor: pointer;
-  color: var(--theme-elevation-700);
-  font-size: calc(var(--admin-body-size) * 0.9);
-  font-family: inherit;
-  white-space: nowrap;
-}
-
-.translations-row__lexical-link-input button:hover {
-  background: var(--theme-elevation-100);
 }
 
 .translations-row__absent {
@@ -422,13 +337,6 @@
   margin-right: auto;
 }
 
-/* A note on the line, not a control: sized to the text beside it. */
-.translations-row__source {
-  padding: 0 calc(var(--base) * 0.3);
-  font-size: inherit;
-  line-height: 1.6;
-}
-
 /* Above the tabs: the review count for every key, and its bar. */
 .translations-progress {
   display: flex;
@@ -441,27 +349,13 @@
   color: var(--theme-elevation-600);
 }
 
-.translations-progress__counts strong {
-  color: var(--theme-elevation-800);
-}
-
 /* `Progress` grows along a row; in this column it would grow to nothing. */
 .translations-progress__bar {
   display: flex;
 }
 
-/* A tab's count of keys still owed a look (`TranslationsProgress`). Payload
-   draws the tab's underline with ::after, so this is ::before, moved after
-   the label by `order` in the button's flex row. */
-.tabs-field__tab-button[data-owed]::before {
-  content: attr(data-owed);
-  order: 1;
+/* A tab's count of keys still owed a look (`TranslationsProgress`), centred
+   on the label as Payload's own error pill is. */
+.tabs-field__tab-button > .pill {
   align-self: center;
-  padding: 0 calc(var(--base) * 0.3);
-  border-radius: var(--style-radius-l);
-  background: var(--theme-warning-100);
-  color: var(--theme-warning-800);
-  font-size: calc(var(--admin-body-size) * 0.75);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.6;
 }

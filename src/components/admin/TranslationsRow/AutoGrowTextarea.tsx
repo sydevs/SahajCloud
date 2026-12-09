@@ -14,10 +14,10 @@ export interface AutoGrowTextareaProps {
 }
 
 /**
- * Lightweight wrapper that mimics Payload's `TextareaInput` look (styling
- * inherited from `.translations-row__input-cell textarea` in styles.css) but
- * fits the textarea's height to its text, growing and shrinking with it.
- * Payload's built-in TextareaInput has no autosize, only a fixed `rows` prop.
+ * A textarea in Payload's own textarea markup, so it takes that field's look,
+ * fitted to its text as it grows and shrinks. Payload's `TextareaInput` sizes
+ * by `rows` or `field-sizing`, which not every browser supports, and takes no
+ * `onBlur` or `aria-label`.
  */
 export const AutoGrowTextarea: React.FC<AutoGrowTextareaProps> = ({
   value,
@@ -50,16 +50,20 @@ export const AutoGrowTextarea: React.FC<AutoGrowTextareaProps> = ({
   }, [value])
 
   return (
-    <textarea
-      ref={ref}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      onBlur={onBlur}
-      data-machine={machine || undefined}
-      disabled={readOnly}
-      rows={1}
-      placeholder={placeholder}
-      aria-label={ariaLabel}
-    />
+    <div className={['field-type', 'textarea', readOnly && 'read-only'].filter(Boolean).join(' ')}>
+      <div className="textarea-outer">
+        <textarea
+          ref={ref}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
+          data-machine={machine || undefined}
+          disabled={readOnly}
+          rows={1}
+          placeholder={placeholder}
+          aria-label={ariaLabel}
+        />
+      </div>
+    </div>
   )
 }

@@ -13,6 +13,7 @@ import {
   LinkNode,
   TOGGLE_LINK_COMMAND,
 } from '@payloadcms/richtext-lexical/client'
+import { Button, LinkIcon, TextInput } from '@payloadcms/ui'
 import {
   $createTextNode,
   $getNearestNodeFromDOMNode,
@@ -47,6 +48,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 export type TranslationLexicalValue = SerializedEditorState | null | undefined
 
 export interface TranslationLexicalEditorProps {
+  /** The field's form path; the link panel's input is named under it. */
+  path: string
   value: TranslationLexicalValue
   onChange: (next: SerializedEditorState) => void
   readOnly?: boolean
@@ -65,6 +68,7 @@ const onError = (e: Error) => {
 }
 
 export const TranslationLexicalEditor: React.FC<TranslationLexicalEditorProps> = ({
+  path,
   value,
   onChange,
   readOnly,
@@ -84,7 +88,7 @@ export const TranslationLexicalEditor: React.FC<TranslationLexicalEditorProps> =
         editable: !readOnly,
       }}
     >
-      <Toolbar readOnly={readOnly} />
+      <Toolbar path={path} readOnly={readOnly} />
       <div className="translations-row__lexical-shell" data-machine={machine || undefined}>
         <RichTextPlugin
           contentEditable={
@@ -243,7 +247,7 @@ interface LinkPanel {
   url: string
 }
 
-const Toolbar: React.FC<{ readOnly?: boolean }> = ({ readOnly }) => {
+const Toolbar: React.FC<{ path: string; readOnly?: boolean }> = ({ path, readOnly }) => {
   const [editor] = useLexicalComposerContext()
   const [isBold, setIsBold] = useState(false)
   const [isItalic, setIsItalic] = useState(false)
@@ -332,53 +336,61 @@ const Toolbar: React.FC<{ readOnly?: boolean }> = ({ readOnly }) => {
   return (
     <>
       <div className="translations-row__lexical-toolbar">
-        <button
-          type="button"
+        <Button
+          buttonStyle={isBold ? 'subtle' : 'tab'}
+          size="small"
+          margin={false}
           disabled={readOnly}
-          className={`translations-row__lexical-btn${isBold ? ' translations-row__lexical-btn--active' : ''}`}
           onMouseDown={(e) => {
             e.preventDefault()
             editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold')
           }}
           aria-label="Bold"
-          aria-pressed={isBold}
+          extraButtonProps={{ 'aria-pressed': isBold }}
         >
           <strong>B</strong>
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          buttonStyle={isItalic ? 'subtle' : 'tab'}
+          size="small"
+          margin={false}
           disabled={readOnly}
-          className={`translations-row__lexical-btn${isItalic ? ' translations-row__lexical-btn--active' : ''}`}
           onMouseDown={(e) => {
             e.preventDefault()
             editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic')
           }}
           aria-label="Italic"
-          aria-pressed={isItalic}
+          extraButtonProps={{ 'aria-pressed': isItalic }}
         >
           <em>I</em>
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          buttonStyle={linkKey ? 'subtle' : 'tab'}
+          size="small"
+          margin={false}
           disabled={readOnly}
-          className={`translations-row__lexical-btn${linkKey ? ' translations-row__lexical-btn--active' : ''}`}
+          icon={<LinkIcon />}
+          iconPosition="left"
           onMouseDown={(e) => {
             e.preventDefault()
             openLink(linkKey)
           }}
           aria-label={linkKey ? 'Edit link' : 'Insert link'}
-          aria-pressed={linkKey !== null}
+          extraButtonProps={{ 'aria-pressed': linkKey !== null }}
         >
-          <span style={{ textDecoration: 'underline' }}>Link</span>
-        </button>
+          Link
+        </Button>
       </div>
       {panel && !readOnly && (
         <div className="translations-row__lexical-link-input">
-          <input
-            ref={urlInputRef}
-            type="url"
+          <TextInput
+            path={`${path}.link`}
+            label="Link URL"
+            inputRef={urlInputRef as React.RefObject<HTMLInputElement>}
             value={panel.url}
-            onChange={(e) => setPanel({ ...panel, url: e.target.value })}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setPanel({ ...panel, url: e.target.value })
+            }
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
@@ -388,37 +400,19 @@ const Toolbar: React.FC<{ readOnly?: boolean }> = ({ readOnly }) => {
               }
             }}
             placeholder="https://..."
-            aria-label="Link URL"
+            style={{ flex: 1 }}
           />
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              applyLink()
-            }}
-          >
+          <Button buttonStyle="primary" size="medium" margin={false} onClick={applyLink}>
             Apply
-          </button>
+          </Button>
           {panel.key && (
-            <button
-              type="button"
-              onMouseDown={(e) => {
-                e.preventDefault()
-                removeLink()
-              }}
-            >
+            <Button buttonStyle="secondary" size="medium" margin={false} onClick={removeLink}>
               Remove link
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              cancelLink()
-            }}
-          >
+          <Button buttonStyle="secondary" size="medium" margin={false} onClick={cancelLink}>
             Cancel
-          </button>
+          </Button>
         </div>
       )}
     </>

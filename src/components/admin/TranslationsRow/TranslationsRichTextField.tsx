@@ -99,6 +99,7 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
       >
         <div ref={filled}>
           <TranslationLexicalEditor
+            path={name}
             value={showsFill ? fill : value}
             onChange={handleChange}
             readOnly={readOnly}
