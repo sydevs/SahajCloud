@@ -3,6 +3,9 @@
  * translator works beside, for every key of one translations global: the
  * English a reader sees, and what code already supplies in the locale. The
  * machine files never reach the browser except through this.
+ *
+ * A richText key's English arrives already canonical, since Markdown is the
+ * shape the row shows and the shape a mark hashes.
  */
 
 import type { TranslationReference } from './review'
@@ -39,12 +42,10 @@ export const translationReferenceEndpoint: Endpoint = {
     const englishOverride = await englishOverrides({ payload: req.payload, req }, slug)
     const machine = machineFileFor(slug, locale)
 
-    const body: TranslationReference = { english: {}, englishValue: {}, code: {} }
+    const body: TranslationReference = { englishValue: {}, code: {} }
     for (const l of leaves) {
       const stored = englishValue(l, englishOverride)
       const value = l.innerKey === null ? canonicalText(l, stored) : stored
-      const english = canonicalText(l, stored)
-      if (english !== undefined) body.english[l.path] = english
       if (value !== undefined)
         body.englishValue[l.path] = value as TranslationReference['englishValue'][string]
       const code = codeValueFor(l, locale, machine)

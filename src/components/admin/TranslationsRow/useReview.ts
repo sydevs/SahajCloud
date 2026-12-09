@@ -3,6 +3,7 @@
 import { useField } from '@payloadcms/ui'
 import { useCallback, useMemo } from 'react'
 
+import { canonicalText } from '@/lib/translations/catalog'
 import { isEnglish } from '@/lib/translations/machineFiles'
 import {
   isReviewMarks,
@@ -39,12 +40,18 @@ export function useReview(reference: TranslationReference | null, locale: string
     [reference],
   )
 
+  /** The English a mark hashes: the reference's stored value, made canonical. */
+  const englishOf = useCallback(
+    (key: ReviewedKey) => canonicalText(key, reference?.englishValue[key.path]),
+    [reference],
+  )
+
   const stateOf = useCallback(
     (key: ReviewedKey, own: unknown): ReviewState | null =>
       reviewable && reference
-        ? reviewState(marks[key.path], reference.english[key.path], textOf(key, own))
+        ? reviewState(marks[key.path], englishOf(key), textOf(key, own))
         : null,
-    [marks, reference, reviewable, textOf],
+    [englishOf, marks, reference, reviewable, textOf],
   )
 
   const markReviewed = useCallback(
@@ -52,13 +59,13 @@ export function useReview(reference: TranslationReference | null, locale: string
       if (!reviewable || !reference) return
       const next = { ...marks }
       for (const { key, own } of entries) {
-        const english = reference.english[key.path]
+        const english = englishOf(key)
         const text = textOf(key, own)
         if (english !== undefined && text !== undefined) next[key.path] = reviewMark(english, text)
       }
       setValue(next)
     },
-    [marks, reference, reviewable, setValue, textOf],
+    [englishOf, marks, reference, reviewable, setValue, textOf],
   )
 
   return { reviewable, stateOf, markReviewed }
