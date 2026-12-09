@@ -55,7 +55,7 @@ with the `migration-reviewer` subagent, or do a manual walkthrough.
 
 ## When to use
 
-- After `pnpm db:migrations:create` (the user runs this interactively)
+- After `pnpm db:migrations:create` (run as `src/migrations/AGENTS.md` prescribes: `timeout 300`, `--skip-empty`, `< /dev/null`)
 - Before you open a PR that contains migrations
 - Before `pnpm payload migrate`, in any environment
 - Before you deploy to production — migrations auto-apply on server boot, and a restore from
