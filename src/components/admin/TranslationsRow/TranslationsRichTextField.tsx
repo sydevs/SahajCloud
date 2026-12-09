@@ -88,9 +88,7 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
               <UseCodeText
                 text={codeText}
                 readOnly={readOnly}
-                onUse={() =>
-                  setValue(markdownToLexical(codeText) as NonNullable<TranslationLexicalValue>)
-                }
+                onUse={() => setValue(markdownToLexical(codeText))}
               />
             </>
           ) : null
