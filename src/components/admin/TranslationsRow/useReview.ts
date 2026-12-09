@@ -1,6 +1,6 @@
 'use client'
 
-import { useField } from '@payloadcms/ui'
+import { useField, useLocale } from '@payloadcms/ui'
 import { useCallback, useMemo } from 'react'
 
 import { canonicalText } from '@/lib/translations/catalog'
@@ -16,6 +16,9 @@ import {
   type TranslationReference,
 } from '@/lib/translations/review'
 
+import { useReviewFilter } from './reviewFilter'
+import { useTranslationReference } from './useTranslationReference'
+
 export interface ReviewedKey {
   /** The declared dotted path the marks and the reference are keyed by. */
   path: string
@@ -30,7 +33,7 @@ export interface ReviewedKey {
  * English locale is a source, reviewed by nobody: `stateOf` answers `null`
  * there, as the save hook writes no marks for one.
  */
-export function useReview(reference: TranslationReference | null, locale: string) {
+function useReview(reference: TranslationReference | null, locale: string) {
   const reviewable = !isEnglish(locale)
   const { value, setValue } = useField<ReviewMarks>({ path: REVIEW_FIELD })
   const marks = useMemo<ReviewMarks>(() => (isReviewMarks(value) ? value : {}), [value])
@@ -69,4 +72,27 @@ export function useReview(reference: TranslationReference | null, locale: string
   )
 
   return { reviewable, stateOf, markReviewed }
+}
+
+/**
+ * Everything a translations surface reads before it draws a row: the reference
+ * for the edited locale, the review marks over it, and the tab's filter.
+ *
+ * The per-key hide stays at the call site: `TranslationsRowField` applies it
+ * per row inside its map, so folding it in here would lose it.
+ */
+export function useTranslationReview(globalSlug: string | null) {
+  const localeCode = useLocale()?.code ?? 'en'
+  const { data: reference, isLoading, isError } = useTranslationReference(globalSlug, localeCode)
+  const review = useReview(reference, localeCode)
+  const filter = useReviewFilter(globalSlug)
+  return {
+    ...review,
+    reference,
+    isLoading,
+    isError,
+    localeCode,
+    isEnglish: localeCode === 'en',
+    filter,
+  }
 }

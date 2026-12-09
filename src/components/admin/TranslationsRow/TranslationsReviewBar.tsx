@@ -2,15 +2,14 @@
 
 import type { UIFieldClientComponent } from 'payload'
 
-import { Button, useFormFields, useLocale } from '@payloadcms/ui'
+import { Button, useFormFields } from '@payloadcms/ui'
 import React, { useMemo } from 'react'
 
 import { formsIn, isRecord } from '@/lib/translations/catalog'
 import type { ReviewState } from '@/lib/translations/review'
 
-import { setReviewFilter, useReviewFilter } from './reviewFilter'
-import { useReview, type ReviewedKey } from './useReview'
-import { useTranslationReference } from './useTranslationReference'
+import { setReviewFilter } from './reviewFilter'
+import { useTranslationReview, type ReviewedKey } from './useReview'
 
 /** One key of the tab, and the form path of the field holding its value. */
 export interface ReviewBarKey extends ReviewedKey {
@@ -39,10 +38,7 @@ export const TranslationsReviewBar: UIFieldClientComponent = ({ field }) => {
   const custom = field.admin?.custom as { globalSlug?: string; keys?: ReviewBarKey[] } | undefined
   const globalSlug = custom?.globalSlug ?? null
   const keys = useMemo(() => custom?.keys ?? [], [custom?.keys])
-  const localeCode = useLocale()?.code ?? 'en'
-  const { data: reference } = useTranslationReference(globalSlug, localeCode)
-  const { reviewable, stateOf, markReviewed } = useReview(reference, localeCode)
-  const filter = useReviewFilter(globalSlug)
+  const { reference, reviewable, stateOf, markReviewed, filter } = useTranslationReview(globalSlug)
   const values = useFormFields(([fields]) => keys.map((key) => fields[key.field]?.value))
 
   if (!reviewable || !globalSlug || !reference) return null

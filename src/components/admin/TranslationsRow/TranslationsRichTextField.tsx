@@ -2,7 +2,7 @@
 
 import type { RichTextFieldClientComponent } from 'payload'
 
-import { useField, useLocale } from '@payloadcms/ui'
+import { useField } from '@payloadcms/ui'
 import { toWords } from 'payload/shared'
 import React, { useCallback } from 'react'
 
@@ -10,13 +10,11 @@ import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { hasRichText } from '@/lib/translations/catalog'
 import { markdownToLexical } from '@/lib/translations/richText'
 
-import { useReviewFilter } from './reviewFilter'
 import { ReviewStatus } from './ReviewStatus'
 import { TranslationLexicalEditor, type TranslationLexicalValue } from './TranslationLexicalEditor'
 import { TranslationsRow } from './TranslationsRow'
 import { UseCodeText } from './UseCodeText'
-import { useReview, type ReviewedKey } from './useReview'
-import { useTranslationReference } from './useTranslationReference'
+import { useTranslationReview, type ReviewedKey } from './useReview'
 
 import './styles.css'
 
@@ -34,13 +32,8 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
   const dotted = (custom?.path as string | undefined) ?? translationKey
 
   const { value, setValue, showError } = useField<TranslationLexicalValue>()
-  const locale = useLocale()
-  const localeCode = locale?.code ?? 'en'
-  const isEnglish = localeCode === 'en'
-
-  const { data: reference, isLoading, isError } = useTranslationReference(globalSlug, localeCode)
-  const { stateOf, markReviewed } = useReview(reference, localeCode)
-  const filter = useReviewFilter(globalSlug)
+  const { reference, isLoading, isError, isEnglish, stateOf, markReviewed, filter } =
+    useTranslationReview(globalSlug)
   const reviewed: ReviewedKey = { path: dotted, innerKey: null, plural: false }
   const code = reference?.code[dotted]
   const codeText = typeof code === 'string' ? code : undefined
