@@ -89,6 +89,13 @@ describe('Translations Globals Configuration', () => {
     return out
   }
 
+  /** The global's tabs, which sit below its review progress. */
+  function tabsOf(slug: Slug): TabsField {
+    const tabs = findGlobal(slug).fields.find((f): f is TabsField => f.type === 'tabs')
+    if (!tabs) throw new Error(`No tabs on ${slug}`)
+    return tabs
+  }
+
   /**
    * Every leaf group's JSON field, keyed by its API path: `<group>.<field>`
    * inside a nested tab, `<field>` in a flat one. That path is also the column
@@ -96,7 +103,7 @@ describe('Translations Globals Configuration', () => {
    * everywhere it matters.
    */
   function jsonFields(slug: Slug): Array<{ field: JSONField; path: string }> {
-    const tabsField = findGlobal(slug).fields[0] as TabsField
+    const tabsField = tabsOf(slug)
     const out: Array<{ field: JSONField; path: string }> = []
     for (const tab of tabsField.tabs) {
       for (const field of tab.fields) {
@@ -127,7 +134,7 @@ describe('Translations Globals Configuration', () => {
 
   /** Every sub-group collapsible, across every nested tab. */
   function collapsibles(slug: Slug) {
-    const tabsField = findGlobal(slug).fields[0] as TabsField
+    const tabsField = tabsOf(slug)
     return tabsField.tabs.flatMap((tab) =>
       tab.fields.flatMap((field) =>
         field.type === 'group' ? field.fields.filter((f) => f.type === 'collapsible') : [],
@@ -135,16 +142,16 @@ describe('Translations Globals Configuration', () => {
     ) as Array<{ admin?: { initCollapsed?: boolean }; label: unknown }>
   }
 
-  it.each(TRANSLATION_GLOBAL_SLUGS)('%s has the tabs field as the only top-level field', (slug) => {
+  it.each(TRANSLATION_GLOBAL_SLUGS)('%s has its review progress above its tabs', (slug) => {
     const global = findGlobal(slug)
-    expect(global.fields[0]?.type).toBe('tabs')
+    expect(global.fields.slice(0, 2).map((f) => f.type)).toEqual(['ui', 'tabs'])
   })
 
   describe('Tab structure', () => {
     // The order is the reading order of the site, not an accident of the
     // schema file — a translator works down the page, not down a data model.
     it('wm-web-translations has the #707 tabs plus Discover, in order', () => {
-      const tabsField = findGlobal('wm-web-translations').fields[0] as TabsField
+      const tabsField = tabsOf('wm-web-translations')
       const labels = tabsField.tabs.map((t) => t.label)
       expect(labels).toEqual([
         'Common',
@@ -173,7 +180,7 @@ describe('Translations Globals Configuration', () => {
     // to the builder. What this holds is that every declared tab becomes one,
     // labelled by its slug in title case, in the composed order.
     it('sy-atlas-translations has one tab per declared group, in order', () => {
-      const tabsField = findGlobal('sy-atlas-translations').fields[0] as TabsField
+      const tabsField = tabsOf('sy-atlas-translations')
       const titleCase = (slug: string) =>
         slug
           .split('_')
@@ -215,7 +222,7 @@ describe('Translations Globals Configuration', () => {
     // directions — a dropped sub-group and a field with no declaration each
     // fail it — without naming a key SahajAtlasWeb owns.
     it('sy-atlas-translations emits a JSON field named after each leaf slug', () => {
-      const tabsField = findGlobal('sy-atlas-translations').fields[0] as TabsField
+      const tabsField = tabsOf('sy-atlas-translations')
       const fields = tabsField.tabs.flatMap((t) =>
         collectFieldsByPredicate(t.fields, (f) => f.type === 'json'),
       ) as Array<{ name: string }>
@@ -232,7 +239,7 @@ describe('Translations Globals Configuration', () => {
     })
 
     it('wm-app-translations uses namespaced sub-group field names (no tab prefix, no `strings` sub-field)', () => {
-      const tabsField = findGlobal('wm-app-translations').fields[0] as TabsField
+      const tabsField = tabsOf('wm-app-translations')
       const fields = tabsField.tabs.flatMap((t) =>
         collectFieldsByPredicate(t.fields, (f) => f.type === 'json'),
       ) as Array<{ name: string }>
@@ -244,7 +251,7 @@ describe('Translations Globals Configuration', () => {
     })
 
     it('wm-app-translations names richText fields <subSlug>_<key> inside the onboarding group', () => {
-      const tabsField = findGlobal('wm-app-translations').fields[0] as TabsField
+      const tabsField = tabsOf('wm-app-translations')
       const richText = tabsField.tabs.flatMap((t) =>
         collectFieldsByPredicate(t.fields, (f) => f.type === 'richText'),
       ) as Array<{ name: string }>
@@ -257,7 +264,7 @@ describe('Translations Globals Configuration', () => {
     })
 
     it('wm-web wraps each nested tab in one group of collapsibles, and leaves the flat two alone', () => {
-      const tabsField = findGlobal('wm-web-translations').fields[0] as TabsField
+      const tabsField = tabsOf('wm-web-translations')
       const flatTabs = new Set(['Navigation', 'Footer'])
       for (const tab of tabsField.tabs) {
         const label = String(tab.label)
@@ -293,7 +300,7 @@ describe('Translations Globals Configuration', () => {
     })
 
     it('wm-app-translations wraps each nested-tab in a single group of collapsibles', () => {
-      const tabsField = findGlobal('wm-app-translations').fields[0] as TabsField
+      const tabsField = tabsOf('wm-app-translations')
       for (const tab of tabsField.tabs) {
         const groups = tab.fields.filter((f) => f.type === 'group') as Array<{
           type: 'group'
@@ -313,7 +320,7 @@ describe('Translations Globals Configuration', () => {
     // shapes reds nothing here. Both directions still hold: a nested tab
     // missing its wrapper, and a leaf tab that grew one, each fail.
     it('sy-atlas-translations wraps every nested tab in a single group of collapsibles', () => {
-      const tabsField = findGlobal('sy-atlas-translations').fields[0] as TabsField
+      const tabsField = tabsOf('sy-atlas-translations')
       const declared = Object.entries(atlasSchema.properties ?? {}) as Array<
         [string, { properties?: Record<string, { type?: string }> }]
       >
@@ -505,7 +512,7 @@ describe('Translations Globals Configuration', () => {
      * no URL for the cases below to judge.
      */
     const declaredTargets = (slug: Slug): [string, PreviewTarget][] => {
-      const tabsField = findGlobal(slug).fields[0] as TabsField
+      const tabsField = tabsOf(slug)
       return tabsField.tabs.flatMap((tab) => {
         const first = tab.fields[0]
         if (!first || first.type !== 'ui') return []
