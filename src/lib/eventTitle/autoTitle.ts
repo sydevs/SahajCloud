@@ -2,7 +2,7 @@ import type { EventTitleSlot } from './compose'
 import type { PayloadRequest } from 'payload'
 
 import { DEFAULT_LOCALE } from '@/lib/locales'
-import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
+import { readTranslations } from '@/lib/translations/read'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
@@ -52,19 +52,16 @@ export async function resolveTitleTemplates(
 ): Promise<Record<EventTitleSlot, string>> {
   return memoizeOnRequest(req, CACHE_KEY, async () => {
     try {
-      const translations = await req.payload.findGlobal({
-        slug: 'sy-atlas-translations',
+      const translations = await readTranslations(
+        { payload: req.payload, req },
+        'sy-atlas-translations',
         // The default locale, not `req.locale`: `title` is a single
         // non-localized column now, so composing from whichever locale the
         // manager happened to be editing in would store a German title for one
         // and an English one for the next. The widget translates client-side
         // from this one value.
-        locale: DEFAULT_LOCALE,
-        depth: 0,
-        // Copied — the locale above would otherwise repoint the caller's
-        // request, and this hook runs during a write. See localeIsolatedReq.
-        req: localeIsolatedReq(req),
-      })
+        DEFAULT_LOCALE,
+      )
       const stored = (translations as { event?: { auto_title?: Record<string, unknown> } }).event
         ?.auto_title
       const resolved = { ...EVENT_TITLE_DEFAULTS }

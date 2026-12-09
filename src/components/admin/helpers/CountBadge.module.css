@@ -1,0 +1,18 @@
+/* `custom.scss` gives Payload's own Versions count the same size. */
+.badge {
+  font-size: calc(var(--admin-body-size) * 0.85);
+}
+
+/* Payload shades its counter by tab state only in a document tab. */
+:global(.tabs-field__tab-button) > .badge {
+  align-self: center;
+}
+
+:global(.tabs-field__tab-button:hover) > .badge {
+  background-color: var(--theme-elevation-150);
+}
+
+:global(.tabs-field__tab-button--active) > .badge,
+:global(.tabs-field__tab-button--active:hover) > .badge {
+  background-color: var(--theme-border-color);
+}

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { EMAIL_STRING_DEFAULTS } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
+
+import { ENGLISH_EMAIL_STRINGS } from '../utils/emailStrings'
 
 describe('createTranslator — placeholders', () => {
   const t = createTranslator({
@@ -109,7 +110,7 @@ describe('createTranslator — plurals', () => {
   })
 
   it('renders the real English defaults with correct singular/plural', () => {
-    const t = createTranslator(EMAIL_STRING_DEFAULTS, 'en')
+    const t = createTranslator(ENGLISH_EMAIL_STRINGS, 'en')
     expect(t('sessions_count', { count: 1 })).toBe('1 session')
     expect(t('sessions_count', { count: 8 })).toBe('8 sessions')
   })

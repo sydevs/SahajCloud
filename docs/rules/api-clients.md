@@ -117,7 +117,7 @@ For a client, that means three behaviour changes:
 
 ### ⚠ The global surface's `overrideAccess` exemption
 
-A collection hook skips an internal read through the numeric `currentDepth` payload attaches to relationship population. **A global read has no such signal**, and this codebase makes several internal global reads that forward the caller's `req` — `clientEnglishFallback` re-reads its own global in English, and the atlas endpoints read `sy-atlas-config`. Ungated, each would be metered twice, and the ones passing no `select` would be refused 400 — which for the fallback is caught and logged at debug, silently blanking every untranslated key for every client.
+A collection hook skips an internal read through the numeric `currentDepth` payload attaches to relationship population. **A global read has no such signal**, and this codebase makes several internal global reads that forward the caller's `req` — the translations resolver re-reads its own global in English (`src/lib/translations/read.ts`), and the atlas endpoints read `sy-atlas-config`. Ungated, each would be metered twice, and the ones passing no `select` would be refused 400 — which for the resolver is caught and logged, silently serving storage alone to every client.
 
 `overrideAccess` separates the two exactly. Payload's REST handler for a global never passes it, so a client's own read arrives `false`; the local API defaults it to `true`, so every `payload.findGlobal()` in our server code arrives `true`. It cannot be set by a caller over REST, which is what makes it sound for the origin gate as well as the meter.
 
@@ -250,7 +250,7 @@ Read the map by this rule: **a locale is published only when it says `published`
 
 Five things to know:
 
-- **`locale=all` is what makes it a map.** A single-locale read resolves `_status` through the English fallback, so an untranslated locale reports itself published and the answer is wrong in the permissive direction. This is the same trap `availableLocalesField` documents for the translations globals.
+- **`locale=all` is what makes it a map.** A single-locale read resolves `_status` through the English fallback, so an untranslated locale reports itself published and the answer is wrong in the permissive direction.
 - **It costs no extra query.** The Postgres adapter joins `_locales` unfiltered on every localized read, so a 25-row list at `locale=all` is still one query. That is why there is no `publishedLocales` field — a collection `afterRead` computing one would have to re-read each row at `locale: 'all'`, 25 reads on a 25-row list. Pinned by `tests/int/pages-localize-status.int.spec.ts`.
 - **`payload-types.ts` still types `_status` as a single string.** Payload generates the resolved shape, not the `locale=all` one, so a consumer reading the map casts. The map is the contract; the generated type has not caught up.
 - **The published-only filter is now per locale.** A client restricted to published documents reads a locale only where that locale's row says `published`. The filter is SQL, so it sees rows, not the fallback the bullet above describes: an unpublished translation is unreachable, and so is a locale that was never translated, because it has no row for the filter to match.

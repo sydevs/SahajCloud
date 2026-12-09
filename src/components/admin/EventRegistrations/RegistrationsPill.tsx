@@ -1,6 +1,7 @@
 import type { PayloadRequest } from 'payload'
 
 import { countAcceptedRegistrations } from './data'
+import { CountBadge } from '../helpers/CountBadge'
 
 /**
  * The count on the Registrations tab, beside its label like the Versions tab's.
@@ -15,7 +16,5 @@ export default async function RegistrationsPill({ req }: { req: PayloadRequest }
     typeof id === 'string' || typeof id === 'number' ? id : undefined,
   )
   if (!count) return null
-  // Payload's own class for the Versions count, so the two pills match in
-  // every tab state.
-  return <span className="pill-version-count">{count}</span>
+  return <CountBadge value={count} />
 }

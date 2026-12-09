@@ -4,12 +4,6 @@ Shared utilities for import scripts. Every importer extends `BaseImporter`, whos
 lifecycle hooks and helpers are read from the class itself (`BaseImporter.ts`). To add a
 script, follow [seeds/AGENTS.md](../AGENTS.md#creating-a-new-seed-script).
 
-## Writing a translation global
-
-`seeds/translations/import.ts` owns the loop that reads one `data.<locale>.json` per locale and
-publishes that locale alone. A `_meta.locale` that does not match the file's slot is an error, not
-a warning: a file in the wrong slot publishes one language's words as another's.
-
 ## Error handling: two tiers
 
 - **Helper classes** (`FileUtils`, and anything else taking a `Logger`) log with `logger.error()`

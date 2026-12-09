@@ -117,9 +117,7 @@ describe('nested pages', () => {
     ])
 
     // `wm-web-config` has four required fields, so a partial write to it is
-    // refused until every one has a stored value. `availableLocales: ['en']`
-    // needs no `skipAvailableLocalesCheck`: the field returns early once the
-    // gated set is empty (`src/globals/AGENTS.md`).
+    // refused until every one has a stored value.
     const audience = await testData.createAudience(payload)
     const featured = [await publish('nesting-featured-a'), await publish('nesting-featured-b')]
     homePage = await publish('nesting-home')

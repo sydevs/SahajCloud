@@ -562,7 +562,6 @@ describe('per-region canonical webUrl', () => {
           // See the note in `atlas-sitemap.int.spec.ts`: `availableLocales` is
           // required, and this partial update must carry it.
           data: { canonicalFallbackClient: id, availableLocales: ['en'] } as never,
-          context: { skipAvailableLocalesCheck: true },
           overrideAccess: true,
         })
 

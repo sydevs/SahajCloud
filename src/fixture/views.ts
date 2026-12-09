@@ -402,4 +402,14 @@ export const VIEWS: ViewRegistry = {
     globalDoc('wm-app-translations'),
     globalDoc('sy-atlas-translations'),
   ),
+  '@/components/admin/TranslationsRow#TranslationsReviewBar': links(
+    globalDoc('wm-web-translations'),
+    globalDoc('wm-app-translations'),
+    globalDoc('sy-atlas-translations'),
+  ),
+  '@/components/admin/TranslationsRow#TranslationsProgress': links(
+    globalDoc('wm-web-translations'),
+    globalDoc('wm-app-translations'),
+    globalDoc('sy-atlas-translations'),
+  ),
 }

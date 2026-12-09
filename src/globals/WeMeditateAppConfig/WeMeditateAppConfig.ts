@@ -56,9 +56,9 @@ export const WeMeditateAppConfig: GlobalConfig = {
       translationsSlug: 'wm-app-translations',
       description:
         'Languages the WeMeditate app is offered in. Drives the app’s language picker. ' +
-        'A language can only be selected once the WeMeditate App translations are published ' +
-        'in it — publish that global in the language first. Publishing all locales at once ' +
-        'includes empty ones, so publish deliberately.',
+        'A language can only be selected once code carries machine translations for it — ' +
+        'ask a developer to add them. Publishing the translations global in a language ' +
+        'releases editors’ overrides, and does not open this gate.',
     }),
     {
       type: 'tabs',

@@ -84,7 +84,6 @@ describe('atlas submission routing', () => {
     payload.updateGlobal({
       slug: 'sy-atlas-config',
       data: { canonicalFallbackClient: id, availableLocales: ['en'] } as never,
-      context: { skipAvailableLocalesCheck: true },
       overrideAccess: true,
     })
 

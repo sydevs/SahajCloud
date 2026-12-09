@@ -5,15 +5,11 @@ import type { ReactNode } from 'react'
 
 import { Button, Pagination, PerPage } from '@payloadcms/ui'
 
+import { CountBadge } from './CountBadge'
 import styles from './listControls.module.css'
 import { useSetQuery } from './useSetQuery'
 
 type ListQuery = { filter: string; limit: number; page: number }
-
-/** A count in the counter Payload's document tabs show beside Versions. */
-export function Count({ value }: { value: number }) {
-  return <span className="pill-version-count">{value}</span>
-}
 
 /**
  * A URL-driven view's filter row, in Payload's document-tab markup — the
@@ -57,7 +53,7 @@ export function FilterTabs({
               >
                 <span className="doc-tab__label">
                   {tab.label}
-                  <Count value={tab.count} />
+                  <CountBadge value={tab.count} />
                 </span>
               </Button>
             ))}
