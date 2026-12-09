@@ -196,22 +196,26 @@ them to `sy-atlas-translations` and `wm-web-translations`, #709 to
   siblings are safe. The `⚠` box below is still the rule for naming a
   field.
 
-A new translations global:
+A new translations global adds its slug to `TRANSLATIONS_SLUGS`
+(`src/lib/translations/machineFiles.ts`), which makes `TRANSLATIONS_SCHEMAS` in
+the globals barrel fail typecheck until it names the schema too, and takes
+everything else from `translationsGlobalParts`:
 
 ```typescript
-import { buildTranslationTabs } from '@/fields/translationsField'
 import type { TranslationsSchema } from '@/lib/translations/catalog'
+import { translationsGlobalParts } from '@/lib/translations/globalParts'
 import translationsSchema from './translationsSchema.json' with { type: 'json' }
+
+export const myTranslationsSchema = translationsSchema as unknown as TranslationsSchema
+const parts = translationsGlobalParts('my-translations', myTranslationsSchema)
 
 export const MyTranslations: GlobalConfig = {
   slug: 'my-translations',
-  versions: { max: 10, drafts: true },
-  fields: [
-    {
-      type: 'tabs',
-      tabs: buildTranslationTabs(translationsSchema as TranslationsSchema, 'my-translations'),
-    },
-  ],
+  versions: { max: 10, drafts: { localizeStatus: true } },
+  custom: parts.custom,
+  endpoints: parts.endpoints,
+  hooks: parts.hooks,
+  fields: parts.fields,
 }
 ```
 
@@ -228,9 +232,9 @@ value }` pairs. `TranslationsRow` renders each key as its own row.
   English and the text code supplies.
 
 Each tab also opens with a review bar (`reviewBarField`): counts by review
-state, an "unreviewed only" filter, and "Mark all reviewed". Each global
-places `translationsProgressField` above its tabs: a bar of every key
-reviewed, and on each tab a count of the keys still owed a look.
+state, an "unreviewed only" filter, and "Mark all reviewed". Above the tabs,
+`translationsProgressField` shows a bar of every key reviewed, and on each tab
+a count of the keys still owed a look.
 
 A top-level group may also declare `preview` — where the Live Preview panel
 points while that tab is open (`{ path?, params?, autoOpen? }`, or
