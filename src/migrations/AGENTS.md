@@ -204,8 +204,7 @@ If it is absent, escalate: preload the env and redirect stdout to a file
 nothing, drive `payload.db.createMigration()` directly from `node --import
 tsx/esm` with an `unhandledRejection` handler. Both worked in PR #642 where
 `dangerouslyDisableSandbox` alone did not — see the
-`payload-cli-dies-silently-in-sandbox` memory for the full ladder (this trap
-is shared with the `payload-cli` skill).
+`payload-cli` skill for the full ladder.
 
 ## Running locally
 

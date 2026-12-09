@@ -87,7 +87,7 @@ boots the whole Payload config before it reads the schema, at 2m08s twice — th
 value. Confirm whether the column holds rows first. If it does, hand-edit the generated migration
 to `ALTER TABLE … RENAME COLUMN`, for both the table and its `_v` twin.
 
-### Four bugs already fixed in this driver
+### Behaviour the driver must keep
 
 - **Dedup per column, not per prompt text** — prompts arrive back to back, and a time-based debounce
   answered the first and swallowed the second.
@@ -99,7 +99,7 @@ to `ALTER TABLE … RENAME COLUMN`, for both the table and its `_v` twin.
   prompt went unmatched and the run hung (#751). The log still records the raw, coloured bytes.
 
 Run `python3 .claude/skills/payload-cli/test_interactive.py` after touching the driver. It drives
-a fake child over a real PTY, so it needs no database, and it covers the last bug above, the
+a fake child over a real PTY, so it needs no database, and it covers the last behaviour above, the
 exit-3 failure, and `PAYLOAD_PTY_CWD`. Nothing in CI runs it.
 
 ## Related
