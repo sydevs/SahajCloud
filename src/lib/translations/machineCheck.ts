@@ -11,6 +11,7 @@
  */
 
 import glossary from '@/lib/glossary/glossary.json' with { type: 'json' }
+import { GLOSSARY, type GlossaryEntry } from '@/lib/glossary/spellings'
 import { baseLanguage, type LocaleCode } from '@/lib/locales'
 import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
 
@@ -19,18 +20,12 @@ import { type MachineFile, type MachineValue } from './machineFiles'
 import { PLURAL_CATEGORIES, pluralCategoriesFor, type PluralCategory } from './pluralCategories'
 import { markdownLinks } from './richText'
 
-interface Spelling {
-  written: string
-  language: string[]
-}
-
 interface Term {
   en: string
   note?: string
   rendering?: Record<string, string>
 }
 
-const SPELLINGS = glossary.spellings as Spelling[]
 const TERMS = glossary.terms as Term[]
 const STYLE = glossary.style as Record<string, string>
 
@@ -57,9 +52,9 @@ function lineBreaks(text: string): number {
  * the proper names alone. A common noun in the list (`chakra`, `vibrations`)
  * is a transcription hint, and a translation inflects or spells it natively.
  */
-function spellingsFor(locale: LocaleCode): Spelling[] {
+function spellingsFor(locale: LocaleCode): GlossaryEntry[] {
   const language = baseLanguage(locale)
-  return SPELLINGS.filter(
+  return GLOSSARY.filter(
     (entry) => entry.language.includes(language) && /^\p{Lu}/u.test(entry.written),
   )
 }

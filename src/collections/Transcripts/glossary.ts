@@ -5,8 +5,9 @@
  *
  * The list is `spellings` in `@/lib/glossary/glossary.json` — plain data, no
  * code around it, so anyone with a GitHub account can propose a change (#897).
- * The machine translator reads the same entries, so a spelling settled here is
- * kept in every translation too.
+ * The machine translator reads the same entries through
+ * `@/lib/glossary/spellings`, so a spelling settled here is kept in every
+ * translation too.
  *
  * ⚠ **The list settles capitalisation and endings, never transliteration.**
  * `Anahat` and `Anahata` are both accepted spellings and both appear; an entry
@@ -37,14 +38,10 @@
  * strips a capital, never one that adds one, and `void` is the one
  * subtle-system node label that is also an ordinary English word.
  */
-import glossaryData from '@/lib/glossary/glossary.json' with { type: 'json' }
+import { GLOSSARY } from '@/lib/glossary/spellings'
 import type { BaseLanguage, LocaleCode } from '@/lib/locales'
 import { baseLanguage } from '@/lib/locales'
 import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
-
-export type GlossaryEntry = { heard: string; written: string; language: BaseLanguage[] }
-
-export const GLOSSARY = glossaryData.spellings as GlossaryEntry[]
 
 type Pass = { pattern: RegExp; written: Map<string, string> }
 
