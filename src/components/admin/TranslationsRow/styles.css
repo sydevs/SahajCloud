@@ -175,7 +175,7 @@
   min-width: 0;
 }
 
-/* Payload's textarea, fitted to its text by AutoGrowTextarea rather than sized by rows. */
+/* Payload's textarea, fitted to its text by FilledTextarea rather than sized by rows. */
 .translations-row__input-cell .field-type.textarea textarea {
   min-height: 0;
   resize: none;

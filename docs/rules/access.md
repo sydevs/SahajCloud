@@ -72,7 +72,7 @@ This only works because the authenticated user loads **four times**, not once. `
 | `TranscriptPanel/transcriptModel.ts` → `/api/files`                           | **Yes**           | The collection read gate does                                                                      |
 | `ProjectSelector.tsx`, `ProjectContext.tsx` → `/api/managers/set-project`     | No                | Gated on `requireActiveManager`, then reads with `overrideAccess: true` — no per-locale check runs |
 | `ManagerPicker/ManagerPickerField.tsx` → `POST /api/managers/invite-by-email` | No                | Gated on `requireActiveManager`, then `mayAssignManagers` — no per-locale check runs               |
-| `TranslationsRow/useTranslationReference.ts` → `translation-reference`        | Manager only      | It wants the English and the code text for translators, not the caller's roles. Admin-only today   |
+| `TranslationsRow/useReview.ts` → `translation-reference`                      | Manager only      | It wants the English and the code text for translators, not the caller's roles. Admin-only today   |
 
 Submission review was a **Yes** row of its own until #909 put it on Payload's own document form. `DocumentInfo` builds the form `action` with `qs.stringify({ depth: 0, 'fallback-locale': 'null', locale, … })`, so a review that submits the form carries the locale without anything here arranging it — which is the cheapest way to satisfy this rule: don't hand-roll the call.
 
