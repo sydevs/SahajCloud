@@ -58,7 +58,7 @@ describe('purgeCloudflareCache', () => {
 
   it('POSTs a tag purge to the configured zone', async () => {
     configure()
-    const fetchFn = vi.fn().mockResolvedValue({ ok: true } as Response)
+    const fetchFn = vi.fn().mockResolvedValue(response(200, { success: true }))
     const ok = await purgeCloudflareCache(
       { tags: ['meditations', 'lectures'] },
       { fetchFn, logger },
@@ -77,7 +77,7 @@ describe('purgeCloudflareCache', () => {
 
   it('falls back to files when no tags are given', async () => {
     configure()
-    const fetchFn = vi.fn().mockResolvedValue({ ok: true } as Response)
+    const fetchFn = vi.fn().mockResolvedValue(response(200, { success: true }))
     await purgeCloudflareCache({ files: ['https://cloud.example/x'] }, { fetchFn, logger })
     const init = fetchFn.mock.calls[0][1] as RequestInit
     expect(JSON.parse(init.body as string)).toEqual({ files: ['https://cloud.example/x'] })
@@ -99,9 +99,29 @@ describe('purgeCloudflareCache', () => {
 
   it('returns false on a non-OK response', async () => {
     configure()
-    const fetchFn = vi.fn().mockResolvedValue({ ok: false, status: 403 } as Response)
+    const fetchFn = vi.fn().mockResolvedValue(response(403, { success: false }))
     expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(false)
     expect(logger.warn).toHaveBeenCalled()
+  })
+
+  // The silence this plugin's check exists to break: a refusal Cloudflare
+  // answers 200 is still a refusal, and every caller discards the boolean.
+  it('returns false on a 200 that says success: false, warning with the codes', async () => {
+    configure()
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValue(response(200, { success: false, errors: [{ code: 10000, message: 'x' }] }))
+    expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(false)
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'HTTP 200 (10000 x)' }),
+    )
+  })
+
+  it('treats an OK response with an unreadable body as accepted', async () => {
+    configure()
+    const fetchFn = vi.fn().mockResolvedValue(new Response('not json', { status: 200 }))
+    expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(true)
+    expect(logger.warn).not.toHaveBeenCalled()
   })
 })
 

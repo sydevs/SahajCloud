@@ -64,17 +64,40 @@ function purgeTarget(): PurgeTarget {
   }
 }
 
-function postPurge(
+const PurgeResponseSchema = z.object({
+  success: z.boolean().optional(),
+  errors: z
+    .array(z.object({ code: z.number().optional(), message: z.string().optional() }))
+    .catch([]),
+})
+
+/**
+ * Sends the purge and reads its one answer: `null` when Cloudflare accepted it,
+ * else a reason naming the status and Cloudflare's error codes, never the key.
+ *
+ * ⚠ **Cloudflare answers some refusals `200` with `success: false`**, so a
+ * status test alone accepts them silently. Reading the answer here is what
+ * gives both callers that rule.
+ */
+async function postPurge(
   fetchFn: typeof fetch,
   { zoneId, token }: { zoneId: string; token: string },
   body: CachePurgeInput,
-): Promise<Response> {
-  return fetchFn(`${CF_API_BASE}/zones/${zoneId}/purge_cache`, {
+): Promise<string | null> {
+  const res = await fetchFn(`${CF_API_BASE}/zones/${zoneId}/purge_cache`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(PURGE_TIMEOUT_MS),
   })
+
+  const envelope = PurgeResponseSchema.safeParse(await res.json().catch(() => null)).data
+  if (res.ok && envelope?.success !== false) return null
+
+  const codes = (envelope?.errors ?? [])
+    .map(({ code, message }) => [code, message].filter(Boolean).join(' '))
+    .filter(Boolean)
+  return `HTTP ${res.status}${codes.length ? ` (${codes.join('; ')})` : ''}`
 }
 
 export async function purgeCloudflareCache(
@@ -92,9 +115,9 @@ export async function purgeCloudflareCache(
   if (!body) return false
 
   try {
-    const res = await postPurge(fetchFn, target, body)
-    if (!res.ok) {
-      logger.warn({ msg: 'Cloudflare cache purge failed', status: res.status, purge: body })
+    const failure = await postPurge(fetchFn, target, body)
+    if (failure) {
+      logger.warn({ msg: 'Cloudflare cache purge failed', reason: failure, purge: body })
       return false
     }
     return true
@@ -110,20 +133,11 @@ export async function purgeCloudflareCache(
 /** A tag no response carries, so purging it clears nothing but still needs the permission. */
 export const PURGE_CHECK_TAG = 'sahajcloud-purge-permission-check'
 
-const PurgeResponseSchema = z.object({
-  success: z.boolean().optional(),
-  errors: z
-    .array(z.object({ code: z.number().optional(), message: z.string().optional() }))
-    .catch([]),
-})
-
 /**
  * Throws unless Cloudflare would accept a purge, by purging `PURGE_CHECK_TAG`.
  *
- * Cloudflare can answer 200 with `success: false`, so both are read. A missing
- * permission answers 403 with code 10000. The message names the status and
- * Cloudflare's error codes, never the key. Outside production it returns
- * without a request.
+ * A missing permission answers 403 with code 10000. Outside production it
+ * returns without a request.
  */
 export async function checkCloudflarePurge({
   fetchFn = fetch,
@@ -136,14 +150,6 @@ export async function checkCloudflarePurge({
     )
   }
 
-  const res = await postPurge(fetchFn, target, { tags: [PURGE_CHECK_TAG] })
-  const body = PurgeResponseSchema.safeParse(await res.json().catch(() => null)).data
-  if (res.ok && body?.success !== false) return
-
-  const codes = (body?.errors ?? [])
-    .map(({ code, message }) => [code, message].filter(Boolean).join(' '))
-    .filter(Boolean)
-  throw new Error(
-    `Cloudflare refused the purge check with HTTP ${res.status}${codes.length ? ` (${codes.join('; ')})` : ''}`,
-  )
+  const failure = await postPurge(fetchFn, target, { tags: [PURGE_CHECK_TAG] })
+  if (failure) throw new Error(`Cloudflare refused the purge check with ${failure}`)
 }
