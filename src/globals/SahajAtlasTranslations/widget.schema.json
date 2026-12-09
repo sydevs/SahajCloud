@@ -296,6 +296,11 @@
               "type": "string",
               "default": "Searching…",
               "description": "Shown under a place or address search box while the places matching what was typed are being looked up."
+            },
+            "not_in_place": {
+              "type": "string",
+              "default": "Couldn’t find that in %{place}. Are you looking for one of these?",
+              "description": "Shown above the search suggestions on a place’s page, when nothing typed matched inside that place and the suggestions come from everywhere instead. %{place} = the place’s name, e.g. “Liguria”."
             }
           },
           "additionalProperties": false

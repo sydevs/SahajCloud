@@ -53,6 +53,8 @@ import * as migration_20261205_170005_atlas_sync_629 from './20261205_170005_atl
 import * as migration_20261207_210531_region_iso_code_snapshot from './20261207_210531_region_iso_code_snapshot';
 import * as migration_20261208_002411_atlas_submit_duplicate from './20261208_002411_atlas_submit_duplicate';
 import * as migration_20261208_040500_merge_snapshot_heal from './20261208_040500_merge_snapshot_heal';
+import * as migration_20261208_155154_atlas_drop_retired from './20261208_155154_atlas_drop_retired';
+import * as migration_20261208_200600_region_bbox from './20261208_200600_region_bbox';
 
 export const migrations = [
   {
@@ -328,6 +330,16 @@ export const migrations = [
   {
     up: migration_20261208_040500_merge_snapshot_heal.up,
     down: migration_20261208_040500_merge_snapshot_heal.down,
-    name: '20261208_040500_merge_snapshot_heal'
+    name: '20261208_040500_merge_snapshot_heal',
+  },
+  {
+    up: migration_20261208_155154_atlas_drop_retired.up,
+    down: migration_20261208_155154_atlas_drop_retired.down,
+    name: '20261208_155154_atlas_drop_retired',
+  },
+  {
+    up: migration_20261208_200600_region_bbox.up,
+    down: migration_20261208_200600_region_bbox.down,
+    name: '20261208_200600_region_bbox'
   },
 ];

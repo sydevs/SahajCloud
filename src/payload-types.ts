@@ -28,6 +28,10 @@ export type RegionShape =
         }
     )
   | null;
+/**
+ * `[west, south, east, north]`, WGS84: Mapbox’s own box for the place, or the box round a manual location’s circle, grown about its centre to at least 1 km a side. ⚠ West exceeds east where the box crosses the antimeridian. Null for a venue, and where Mapbox gives none.
+ */
+export type RegionBbox = [number, number, number, number] | null;
 export type EventImportResults = {
   /**
    * The row's line in the volunteer's spreadsheet, header included.
@@ -1583,7 +1587,7 @@ export interface Region {
    */
   mapboxId: string;
   /**
-   * A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. Leave it empty where no code names the region, such as a grouping of counties.
+   * A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. A country must have one. Leave a state's empty where no code names it, such as a grouping of counties.
    */
   isoCode?: string | null;
   name?: string | null;
@@ -1598,6 +1602,7 @@ export interface Region {
    */
   radius?: number | null;
   shape?: RegionShape;
+  bbox?: RegionBbox;
   events?: {
     docs?: (number | Event)[];
     hasNextPage?: boolean;
@@ -1632,7 +1637,7 @@ export interface Region {
    */
   generateSlug?: boolean | null;
   /**
-   * Stable identifier for Atlas routing (auto-generated from name). A country must use its two-letter ISO code.
+   * Stable identifier for Atlas routing (auto-generated from name). Picking a country fills it with that country's code.
    */
   slug: string;
   breadcrumbs?:
@@ -5163,6 +5168,7 @@ export interface RegionsSelect<T extends boolean = true> {
   longitude?: T;
   radius?: T;
   shape?: T;
+  bbox?: T;
   events?: T;
   childrenRegions?: T;
   childrenCities?: T;
@@ -9173,6 +9179,10 @@ export interface SyAtlasTranslationsSearchChromeStrings {
    * Shown under a place or address search box while the places matching what was typed are being looked up.
    */
   searching?: string;
+  /**
+   * Shown above the search suggestions on a place’s page, when nothing typed matched inside that place and the suggestions come from everywhere instead. %{place} = the place’s name, e.g. “Liguria”.
+   */
+  not_in_place?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSearchResultsStrings {
