@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 
+import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
 import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
 
 /**
@@ -48,15 +49,45 @@ export const fixtureEnabled = (): boolean =>
   })
 
 /**
+ * A row the load refused, as `/api/health` publishes it. The message, never the
+ * error: an error does not serialise, and the route is unauthenticated.
+ */
+export interface FixtureRefusal {
+  slug: string
+  /** Null for a global, which has no id. */
+  id: number | null
+  message: string
+}
+
+/**
+ * One line for a refused row, its cause first. A refused insert puts the
+ * constraint it broke in `cause.message` and spends `message` on the whole
+ * statement, so the part a reader needs is not at the front of `message`. A
+ * Payload `ValidationError` already names its fields in `message`, so what the
+ * appended list adds is each field's own reason.
+ */
+export function refusalLine(error: unknown): string {
+  const e = error as { message?: string; cause?: { message?: string } }
+  const fields = describeValidationErrors(validationFieldErrors(error) ?? [])
+  return [e.cause?.message, e.message ?? String(error), ...fields]
+    .filter((part): part is string => Boolean(part))
+    .join(' — ')
+}
+
+/**
  * On `globalThis`, because the health route and `onInit` can sit in different
  * server bundles that each hold their own copy of this module.
  */
-const state = globalThis as { __sahajFixture?: { status: FixtureStatus } }
+const state = globalThis as {
+  __sahajFixture?: { status: FixtureStatus; refused: FixtureRefusal[] }
+}
 
 export const fixtureStatus = (): FixtureStatus | undefined => state.__sahajFixture?.status
 
-export const setFixtureStatus = (status: FixtureStatus): void => {
-  state.__sahajFixture = { status }
+export const fixtureRefusals = (): FixtureRefusal[] => state.__sahajFixture?.refused ?? []
+
+const setFixtureStatus = (status: FixtureStatus, refused: FixtureRefusal[] = []): void => {
+  state.__sahajFixture = { status, refused }
 }
 
 /**
@@ -77,7 +108,14 @@ export function startFixtureLoad(payload: Payload): void {
         const what = id == null ? slug : `${slug} ${id}`
         payload.logger.error({ err: error }, `[fixture] ${what} failed to load`)
       }
-      setFixtureStatus(report.errors.length ? 'failed' : 'loaded')
+      setFixtureStatus(
+        report.errors.length ? 'failed' : 'loaded',
+        report.errors.map(({ slug, id, error }) => ({
+          slug,
+          id,
+          message: refusalLine(error),
+        })),
+      )
       payload.logger.info(
         `[fixture] ${report.errors.length ? 'FAILED' : 'loaded'} in ${Date.now() - started} ms: ` +
           `${report.created} created, ${report.updated} updated, ${report.deleted} deleted, ` +
