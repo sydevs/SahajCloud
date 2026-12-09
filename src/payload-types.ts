@@ -9179,6 +9179,10 @@ export interface SyAtlasTranslationsSearchChromeStrings {
    * Shown under a place or address search box while the places matching what was typed are being looked up.
    */
   searching?: string;
+  /**
+   * Shown above the search suggestions on a place’s page, when nothing typed matched inside that place and the suggestions come from everywhere instead. %{place} = the place’s name, e.g. “Liguria”.
+   */
+  not_in_place?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSearchResultsStrings {
