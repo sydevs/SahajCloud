@@ -1,9 +1,11 @@
 # Read by the `Secret Scan` job in .github/workflows/ci.yml.
 #
-# ⚠ Allowlist a VALUE, never a path. `.env` is tracked and is the file a real
-# credential is likeliest to land in, so a `paths` entry for it would blind the
-# gate exactly where it matters most. Every entry below pins one string that is
-# already public. Adding one: docs/environment.md § Secret scanning.
+# ⚠ Allowlist a VALUE, never a path alone. `.env` is tracked and is the file a
+# real credential is likeliest to land in, so a `paths` entry for it would blind
+# the gate exactly where it matters most. Every entry below pins one string that
+# is already public, but the last: generated files whose values are hashes by
+# construction, where a path is joined to the value's exact shape and one rule.
+# Adding one: docs/environment.md § Secret scanning.
 
 [extend]
 useDefault = true
@@ -29,3 +31,10 @@ regexes = [
   # A Cloudflare API key long enough to pass the env validator's minimum.
   '''^test-api-key-with-20-chars-min$''',
 ]
+
+[[allowlists]]
+description = "Machine translation files' `sources`: a 14-hex hash of each key's English, flagged beside keys such as auth.login.password_label (src/lib/translations/AGENTS.md)."
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^src/lib/translations/machine/[^/]+/[^/]+\.json$''']
+regexes = ['''^[0-9a-f]{14}$''']
