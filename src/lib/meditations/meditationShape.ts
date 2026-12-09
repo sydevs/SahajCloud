@@ -1,4 +1,4 @@
-import type { PayloadLogger } from 'payload'
+import type { PayloadLogger, PopulateType } from 'payload'
 
 import type { SubtleSystemNodeSlug } from '@/lib/subtleSystem'
 import { resolveThumbnailUrl } from '@/lib/utilities/thumbnailUrl'
@@ -16,7 +16,7 @@ import type { Meditation, MeditationsSelect, Narrator } from '@/payload-types'
  *
  * Each virtual field's `afterRead` reads a sibling an include-mode `select`
  * would otherwise strip first: `duration` feeds `durationMinutes`, and
- * `subtleSystemNodeWeights` feeds `title` and `titleNode`. Each field declares
+ * `subtleSystemNodeWeights` feeds `title`. Each field declares
  * that input on itself, and `virtualFieldsPlugin` puts it back for any caller (#1084), so
  * naming them here no longer carries that on its own — `scoreMeditationByNodes`
  * in `/api/lectures/:id/related-meditations` reads the weights itself, which is
@@ -24,13 +24,21 @@ import type { Meditation, MeditationsSelect, Narrator } from '@/payload-types'
  */
 export const MEDITATION_CARD_SELECT = {
   title: true,
-  titleNode: true,
+  primaryNode: true,
   duration: true,
   durationMinutes: true,
   thumbnail: true,
   narrator: true,
   subtleSystemNodeWeights: true,
 } satisfies MeditationsSelect<true>
+
+/**
+ * Pass beside {@link MEDITATION_CARD_SELECT}: `primaryNode` populated whole
+ * would also run the node's `lectures` and `frames` joins for every card.
+ */
+export const MEDITATION_CARD_POPULATE = {
+  'subtle-system-nodes': { slug: true, name: true },
+} satisfies PopulateType
 
 /**
  * Flat, card-ready shape for a meditation returned from the related-content
@@ -43,15 +51,13 @@ export const MEDITATION_CARD_SELECT = {
  * a placeholder or internal name. `narratorName` is best-effort (`null` when the
  * narrator relationship isn't populated).
  *
- * `titleNode` is that same node's language-neutral slug, for a consumer wording
- * the name in the visitor's own language. Nullable, and the one way it is null
- * on a card is a dominant slug the closed 12 does not hold — which `title`
- * still words from the raw slug.
+ * `primaryNode` is that same node, with its name in the requested locale, for
+ * a consumer wording the meditation's name in the visitor's own language.
  */
 export type MeditationCardData = {
   id: number
   title: string
-  titleNode: SubtleSystemNodeSlug | null
+  primaryNode: { slug: SubtleSystemNodeSlug; name: string | null } | null
   durationMinutes: number
   thumbnailUrl: string
   narratorName: string | null
@@ -89,11 +95,14 @@ export function shapeMeditation(
 
   const narrator = meditation.narrator
   const narratorName = narrator && typeof narrator === 'object' ? (narrator as Narrator).name : null
+  const node = meditation.primaryNode
+  const primaryNode =
+    node && typeof node === 'object' ? { slug: node.slug, name: node.name ?? null } : null
 
   return {
     id: meditation.id,
     title,
-    titleNode: meditation.titleNode ?? null,
+    primaryNode,
     durationMinutes,
     thumbnailUrl,
     narratorName,

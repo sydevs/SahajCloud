@@ -12,7 +12,7 @@ export const SubtleSystemNodes: CollectionConfig = {
   admin: {
     group: 'Metadata',
     useAsTitle: 'slug',
-    defaultColumns: ['slug', 'page', 'lectures', 'frames'],
+    defaultColumns: ['slug', 'name', 'page', 'lectures', 'frames'],
     pagination: {
       defaultLimit: 25,
     },
@@ -31,6 +31,17 @@ export const SubtleSystemNodes: CollectionConfig = {
       access: {
         // A migration seeds exactly these twelve rows, keyed on this slug.
         update: () => false,
+      },
+    },
+    {
+      // Not `required`: a required localized field refuses a save in any locale
+      // that has no translation yet, and every locale falls back to English.
+      name: 'name',
+      type: 'text',
+      localized: true,
+      admin: {
+        description:
+          'What this node is called in the current language, e.g. "Anahat" or "Right Channel". Sites name a meditation from it ("Meditation for Anahat").',
       },
     },
     {

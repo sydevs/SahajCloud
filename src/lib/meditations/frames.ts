@@ -23,6 +23,7 @@ import type { Payload, PayloadRequest } from 'payload'
 
 import { z } from 'zod'
 
+import type { MeditationNodeCache } from '@/lib/meditations/nodeWeights'
 import { capture } from '@/plugins/sentry/capture'
 import type { KeyframeDefinition } from '@/types/frames'
 
@@ -229,8 +230,8 @@ export function reportMeditationNodeWeightsCacheError(args: {
 }
 
 /**
- * Persist the derived `subtleSystemNodeWeights` cache directly via the DB
- * adapter, for the one writer that has no save of its own to ride: the Frames
+ * Persist the derived `subtleSystemNodeWeights` cache and its `primaryNode`
+ * directly via the DB adapter, for the one writer that has no save of its own to ride: the Frames
  * cascade, which updates meditations other than the document being saved. A
  * meditation's own save carries the cache in its `beforeChange` data instead, so
  * payload writes it (`cacheMeditationNodeWeights`).
@@ -262,15 +263,15 @@ export async function persistMeditationNodeWeightsCache(args: {
   payload: Payload
   reason: string
   req?: PayloadRequest
-  weights: Record<string, number> | null
+  cache: MeditationNodeCache
 }): Promise<boolean> {
-  const { diagnostics, locale, meditationId, payload, reason, req, weights } = args
+  const { cache, diagnostics, locale, meditationId, payload, reason, req } = args
 
   try {
     await payload.db.updateOne({
       collection: 'meditations',
       id: meditationId,
-      data: { subtleSystemNodeWeights: weights },
+      data: cache,
       locale: locale ?? undefined,
       req,
       returning: false,

@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { commaSeparatedIntIds, parseQuery, requireActiveClient } from '@/lib/endpoints'
 import {
+  MEDITATION_CARD_POPULATE,
   MEDITATION_CARD_SELECT,
   shapeMeditation,
   type MeditationCardData,
@@ -199,6 +200,7 @@ export const lectureRelatedMeditations: Endpoint = {
         limit: 0,
         locale,
         select: CANDIDATE_SELECT,
+        populate: MEDITATION_CARD_POPULATE,
         req: asTrustedReq(req),
       })
       candidatePool = candidateDocs as Meditation[]
@@ -254,6 +256,7 @@ export const lectureRelatedMeditations: Endpoint = {
           sort: '-createdAt',
           locale,
           select: CANDIDATE_SELECT,
+          populate: MEDITATION_CARD_POPULATE,
           req: asTrustedReq(req),
         })
         recentDocs = docs as Meditation[]

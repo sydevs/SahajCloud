@@ -122,7 +122,7 @@ describe('LecturePlayerData schema (OpenAPI)', () => {
 describe('MeditationCardData schema (OpenAPI)', () => {
   // The sibling `LecturePlayerData` case exists because a hand-synced schema
   // drifted from its shaper silently. This schema carries the same "keep in
-  // lockstep" docblock and had no such case, so `titleNode` is the edit that
+  // lockstep" docblock and had no such case, so `primaryNode` is the edit that
   // makes the gap load-bearing. The int spec pins the response, not the spec.
   it('documents exactly the keys the shaper emits', () => {
     const schema = CUSTOM_ENDPOINT_SCHEMAS['MeditationCardData'] as {
@@ -131,7 +131,7 @@ describe('MeditationCardData schema (OpenAPI)', () => {
       properties?: Record<string, { enum?: unknown[] }>
     }
     // The same list `lecture-related-meditations` pins against a real response.
-    const keys = ['durationMinutes', 'id', 'narratorName', 'thumbnailUrl', 'title', 'titleNode']
+    const keys = ['durationMinutes', 'id', 'narratorName', 'primaryNode', 'thumbnailUrl', 'title']
     expect(Object.keys(schema.properties ?? {}).sort()).toEqual(keys)
     // additionalProperties: false documents the shape; it validates nothing at
     // runtime. Every key being required is what says the shaper always emits it.
@@ -139,17 +139,19 @@ describe('MeditationCardData schema (OpenAPI)', () => {
     expect(schema.additionalProperties).toBe(false)
   })
 
-  it('sources titleNode’s enum from the node constants, so they cannot drift', () => {
+  it('sources primaryNode’s slug enum from the node constants, so they cannot drift', () => {
+    type Prop = { enum?: unknown[]; type?: unknown; required?: string[] }
     const schema = CUSTOM_ENDPOINT_SCHEMAS['MeditationCardData'] as {
-      properties?: Record<string, { enum?: unknown[]; type?: unknown }>
+      properties?: Record<string, Prop & { properties?: Record<string, Prop> }>
     }
-    expect(schema.properties?.titleNode?.enum).toEqual([
-      ...SUBTLE_SYSTEM_NODE_OPTIONS.map((option) => option.value),
-      null,
-    ])
-    // The shaper coalesces an absent node to null, so the published type has to
-    // admit it even though every other key is non-null.
-    expect(schema.properties?.titleNode?.type).toEqual(['string', 'null'])
+    const primaryNode = schema.properties?.primaryNode
+    expect(primaryNode?.properties?.slug?.enum).toEqual(
+      SUBTLE_SYSTEM_NODE_OPTIONS.map((option) => option.value),
+    )
+    expect([...(primaryNode?.required ?? [])].sort()).toEqual(['name', 'slug'])
+    // The shaper answers null for a meditation with no node, so the published
+    // type has to admit it even though every other key is non-null.
+    expect(primaryNode?.type).toEqual(['object', 'null'])
   })
 })
 

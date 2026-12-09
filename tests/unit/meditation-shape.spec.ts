@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { shapeMeditation, type MeditationCardData } from '@/lib/meditations/meditationShape'
-import type { Image, Meditation, Narrator } from '@/payload-types'
+import type { Image, Meditation, Narrator, SubtleSystemNode } from '@/payload-types'
 
 const img = (url: string) => ({ id: 1, url }) as unknown as Image
 const narrator = (name: string) => ({ id: 2, name }) as unknown as Narrator
+const node = { id: 5, slug: 'anahat', name: 'Anahata' } as unknown as SubtleSystemNode
 
 /** A complete, shapeable meditation; override individual fields per case. */
 function makeMeditation(overrides: Partial<Meditation>): Meditation {
   return {
     id: 10,
     title: 'Meditation for Anahat',
-    titleNode: 'anahat',
+    primaryNode: node,
     durationMinutes: 12,
     thumbnail: img('https://cdn.example/thumb.jpg'),
     narrator: narrator('Jane'),
@@ -25,18 +26,26 @@ describe('shapeMeditation', () => {
     expect(card).toEqual({
       id: 10,
       title: 'Meditation for Anahat',
-      titleNode: 'anahat',
+      primaryNode: { slug: 'anahat', name: 'Anahata' },
       durationMinutes: 12,
       thumbnailUrl: 'https://cdn.example/thumb.jpg',
       narratorName: 'Jane',
     } satisfies MeditationCardData)
   })
 
-  // The field is virtual, so an include-mode `select` that dropped it would
-  // leave it undefined rather than null — and the card declares it present.
-  it('emits titleNode: null when the meditation carries no node', () => {
-    expect(shapeMeditation(makeMeditation({ titleNode: null }))?.titleNode).toBeNull()
-    expect(shapeMeditation(makeMeditation({ titleNode: undefined }))?.titleNode).toBeNull()
+  // An unpopulated id carries no name to word the meditation with.
+  it('emits primaryNode: null when the node is absent or not populated', () => {
+    expect(shapeMeditation(makeMeditation({ primaryNode: null }))?.primaryNode).toBeNull()
+    expect(shapeMeditation(makeMeditation({ primaryNode: undefined }))?.primaryNode).toBeNull()
+    expect(shapeMeditation(makeMeditation({ primaryNode: 5 }))?.primaryNode).toBeNull()
+  })
+
+  it('passes an untranslated node name through as null', () => {
+    const untranslated = { ...node, name: null } as SubtleSystemNode
+    expect(shapeMeditation(makeMeditation({ primaryNode: untranslated }))?.primaryNode).toEqual({
+      slug: 'anahat',
+      name: null,
+    })
   })
 
   it('returns null when the public title is missing (never falls back to a label)', () => {

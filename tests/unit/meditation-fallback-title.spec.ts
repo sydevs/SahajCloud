@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  meditationDominantNode,
-  meditationTitleFromWeights,
-  meditationTitleNodeFromWeights,
-} from '@/collections/Meditations/hooks/fallbackTitle'
-import { SUBTLE_SYSTEM_NODE_OPTIONS } from '@/lib/subtleSystem'
+import { meditationTitleFromWeights } from '@/collections/Meditations/hooks/fallbackTitle'
+import { meditationDominantNode } from '@/lib/meditations/nodeWeights'
 
 describe('meditationTitleFromWeights', () => {
   it('returns null when there are no weights', () => {
@@ -44,8 +40,8 @@ describe('meditationTitleFromWeights', () => {
     expect(meditationTitleFromWeights({ mystery: 5 })).toBe('Meditation for mystery')
   })
 
-  it('keeps the first-inserted slug on a weight tie', () => {
-    expect(meditationTitleFromWeights({ agnya: 10, anahat: 10 })).toBe('Meditation for Agnya')
+  it('words the node listed first on a weight tie', () => {
+    expect(meditationTitleFromWeights({ agnya: 10, anahat: 10 })).toBe('Meditation for Anahat')
   })
 })
 
@@ -55,6 +51,7 @@ describe('meditationDominantNode', () => {
     expect(meditationDominantNode({})).toBeNull()
     expect(meditationDominantNode('anahat')).toBeNull()
     expect(meditationDominantNode({ anahat: 'lots' })).toBeNull()
+    expect(meditationDominantNode({ anahat: Number.NaN })).toBeNull()
   })
 
   it('answers the raw slug, known or not', () => {
@@ -62,46 +59,25 @@ describe('meditationDominantNode', () => {
     expect(meditationDominantNode({ mystery: 5 })).toBe('mystery')
   })
 
-  // The one argmax both fields read. Were they to drift, a meditation's English
-  // name and the slug a site words its own name from could name different nodes.
-  it('is the argmax both public helpers agree on', () => {
+  // jsonb reorders keys on write, so the map a save computes and the one a read
+  // gets back reach a tie in different orders. Both must pick the same node, or
+  // the stored `primaryNode` and the virtual `title` name different ones.
+  it('breaks a tie by the node list, whatever order the keys arrive in', () => {
+    expect(meditationDominantNode({ agnya: 10, anahat: 10 })).toBe('anahat')
+    expect(meditationDominantNode({ anahat: 10, agnya: 10 })).toBe('anahat')
+    expect(meditationDominantNode({ sushumna: 5, ida: 5 })).toBe('ida')
+    expect(meditationDominantNode({ mystery: 5, ida: 5 })).toBe('ida')
+  })
+
+  it('is the node the English title words', () => {
     const weights = { mooladhara: 4, pingala: 9, anahat: 7 }
     expect(meditationDominantNode(weights)).toBe('pingala')
     expect(meditationTitleFromWeights(weights)).toBe('Meditation for Right Channel')
-    expect(meditationTitleNodeFromWeights(weights)).toBe('pingala')
-  })
-})
-
-describe('meditationTitleNodeFromWeights', () => {
-  it('passes a null argmax through', () => {
-    expect(meditationTitleNodeFromWeights({})).toBeNull()
   })
 
-  /**
-   * Reads as circular — the narrowing this exercises scans the same list it
-   * iterates. It is not: it is what catches an exclusion added to that scan,
-   * which is the one way a node the data can hold stops answering. An earlier
-   * pass deleted this case as a tautology and nothing went red.
-   */
-  it('answers every node in the closed set', () => {
-    for (const { value } of SUBTLE_SYSTEM_NODE_OPTIONS) {
-      expect(meditationTitleNodeFromWeights({ [value]: 5 })).toBe(value)
-    }
-  })
-
-  // `title` falls back to the raw slug; this field cannot, or it would answer
-  // outside its own `select` options.
-  it('narrows away a slug the node set does not hold', () => {
-    expect(meditationTitleNodeFromWeights({ mystery: 5 })).toBeNull()
-    expect(meditationTitleFromWeights({ mystery: 5 })).toBe('Meditation for mystery')
-  })
-
-  // A stored key is matched against the node list, never read off an object
-  // keyed by its slugs, so no inherited `Object` key answers as a node or as a
-  // label. A label read off an object once answered the function's own source
-  // text.
-  it('never resolves an inherited Object key', () => {
-    expect(meditationTitleNodeFromWeights({ toString: 5 })).toBeNull()
+  // A label read off an object keyed by the stored slugs once answered the
+  // function's own source text for an inherited `Object` key.
+  it('never resolves an inherited Object key as a label', () => {
     expect(meditationTitleFromWeights({ toString: 5 })).toBe('Meditation for toString')
     expect(meditationTitleFromWeights({ constructor: 5 })).toBe('Meditation for constructor')
   })

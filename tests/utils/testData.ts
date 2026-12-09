@@ -8,6 +8,7 @@ import { ALLOWED_PARENT_LEVELS } from '@/collections/Regions/regionLevels'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import type { LocaleCode } from '@/lib/locales'
 import { withActor } from '@/lib/stateMachine/actor'
+import { subtleSystemNodeLabel } from '@/lib/subtleSystem'
 import type {
   AppCard,
   Narrator,
@@ -456,6 +457,7 @@ export const testData = {
       collection: 'subtle-system-nodes',
       data: createData<'subtle-system-nodes'>({
         slug,
+        name: subtleSystemNodeLabel(slug),
         page: pageId,
         ...overrides,
       }),

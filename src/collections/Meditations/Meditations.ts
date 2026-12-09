@@ -21,7 +21,6 @@ import {
   normalizeMeditationFrames,
   normalizeMeditationFramesForStorage,
 } from '@/lib/meditations/frames'
-import { SUBTLE_SYSTEM_NODE_OPTIONS } from '@/lib/subtleSystem'
 import { syncTranscriptOnSave } from '@/lib/transcripts/sync'
 import { restrictUploadToAdmin } from '@/plugins/access'
 import { virtualUrlField } from '@/plugins/storage/urlFields'
@@ -32,7 +31,7 @@ import { meditationLectures } from './endpoints/lectures'
 import { meditationSongs } from './endpoints/songs'
 import { meditationTranscribe } from './endpoints/transcribe'
 import { cacheMeditationNodeWeights } from './hooks/cacheMeditationNodeWeights'
-import { fallbackTitleAfterRead, titleNodeAfterRead } from './hooks/fallbackTitle'
+import { fallbackTitleAfterRead } from './hooks/fallbackTitle'
 import { filterMeditationsByLocale } from './hooks/filterMeditationsByLocale'
 
 /**
@@ -396,19 +395,18 @@ export const Meditations: CollectionConfig = {
               },
             },
             {
-              name: 'titleNode',
-              type: 'select',
-              // The same argmax `title` uses (see ./hooks/fallbackTitle).
-              virtual: true,
-              custom: virtualFieldInputs('subtleSystemNodeWeights'),
-              options: [...SUBTLE_SYSTEM_NODE_OPTIONS],
+              // Written with `subtleSystemNodeWeights`, from the same frame read,
+              // by `cacheMeditationNodeWeights` and the Frames cascade. Stored
+              // rather than virtual so a client can filter and sort on it.
+              name: 'primaryNode',
+              type: 'relationship',
+              relationTo: 'subtle-system-nodes',
+              hasMany: false,
+              index: true,
               admin: {
                 readOnly: true,
                 description:
-                  "The language-neutral slug of this meditation's dominant subtle-system node, for a front-end composing a localized name of its own. Public Title is the English wording of the same node.",
-              },
-              hooks: {
-                afterRead: [titleNodeAfterRead],
+                  "The subtle-system node this meditation spends the most on-screen time on, derived from its frames. A front-end names the meditation from this node's localized name. Public Title is the English wording of the same node.",
               },
             },
             mediaField({

@@ -101,23 +101,28 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
    * Flat, card-ready meditation returned by `GET /api/lectures/{id}/related-meditations`.
    * Keep in lockstep with `MeditationCardData` in `src/lib/meditations/meditationShape.ts` —
    * the shaper drops any meditation missing `title` / `durationMinutes` / a thumbnail URL,
-   * so those three are always present (non-null); `titleNode` is present but nullable, and
+   * so those three are always present (non-null); `primaryNode` is present but nullable, and
    * `narratorName` is best-effort (nullable).
    * `additionalProperties: false` keeps the shape tight so no other Meditation field leaks.
    */
   MeditationCardData: {
     type: 'object',
     additionalProperties: false,
-    required: ['id', 'title', 'titleNode', 'durationMinutes', 'thumbnailUrl', 'narratorName'],
+    required: ['id', 'title', 'primaryNode', 'durationMinutes', 'thumbnailUrl', 'narratorName'],
     properties: {
       id: { type: 'integer' },
       title: { type: 'string' },
-      titleNode: {
-        type: ['string', 'null'],
-        enum: [...SUBTLE_SYSTEM_NODE_OPTIONS.map((option) => option.value), null],
+      primaryNode: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        required: ['slug', 'name'],
+        properties: {
+          slug: { type: 'string', enum: SUBTLE_SYSTEM_NODE_OPTIONS.map((option) => option.value) },
+          name: { type: ['string', 'null'], description: 'In the requested locale.' },
+        },
         description:
-          'The dominant subtle-system node, language-neutral, for a consumer wording the ' +
-          'name itself. `title` is the same node in English.',
+          'The subtle-system node the meditation dwells on longest, for a consumer wording ' +
+          "its name in the visitor's language. `title` is the same node in English.",
       },
       durationMinutes: { type: 'number' },
       thumbnailUrl: { type: 'string' },
