@@ -106,7 +106,7 @@ A bypass function returns `'allow'`, `'deny'`, or `'continue'`.
 
 ### Project-based implicit read
 
-Managers and API clients both read their role's project plus every shared collection.
+Managers and API clients both read their role's project. A collection in no project fails closed (see below).
 
 ### Which pages a client reads
 
@@ -268,7 +268,7 @@ Withdrawing the bypass is the whole close: no client role names `clients` at all
 
 Implicit read (step 4a) asks one question: does the role's project name this collection? `isImplicitlyReadable` (`config/projects.ts`) is that test. A collection in no project is therefore reachable by an explicit `read` grant, the admin bypass, or self-access, and nothing else — `users`, `user-submissions`, `managers`, `clients` and `imports` today, each held there for a reason its docblock names. A new collection starts closed; putting one in a project is what opens it to that project's roles.
 
-⚠ **It used to be the opposite.** For read, "no project" meant shared, readable by every role, and an opt-out list, `RESTRICTED_COLLECTIONS`, was all that kept personal data and credentials out of that rule. It named every project-less collection, so it was complete — and would have failed open on the next one. The history below is why each entry was added.
+⚠ **Closed by default, because an opt-out list fails open on the next collection.**
 
 ⚠ **Admin-nav visibility is a separate rule** and keeps "no project means everywhere" (`isCollectionVisibleInProject`): it decides where a collection is listed, never who reads it.
 
@@ -284,7 +284,7 @@ Implicit read (step 4a) asks one question: does the role's project name this col
 
 ⚠ **And a field lock reaches no read that passes `overrideAccess: true`, so a projection built from one owes a `select`.** `UserSubmissions.previewEvent` and `proposedChanges` resolve the assigned manager that way — to name them rather than print a row number — and both are readable by every manager, `atlas-region-manager` included. Unselected, that handed a colleague's whole row over through a copy: the same exposure #908 closes one collection away. The read takes `select: { name: true }`, and `user-submissions-review-lifecycle.int.spec.ts` asserts the projected shape **exactly**, so a column added to `Managers` cannot ride along. **Whenever you resolve a restricted row with `overrideAccess: true` into something another role reads, select the columns you render.**
 
-⚠ **And nowhere else — a `select` added to a read whose own gate reads the row fails open.** Four reads here are correct precisely because they are unselected: `verify.ts` and `eventImport/task.ts` both refuse a deactivated manager on `manager.type`, so narrowing either would make every revoked verification link work again, and `syncVerificationOnSave` plus `SendRegistrationDigests` read `notificationPreferences` — the silent 30-days-to-90 fallback recorded above. The rule is about a row that is **copied into a surface**, never about one a gate interrogates and discards.
+⚠ **And nowhere else — a `select` added to a read whose own gate reads the row fails open.** Four reads here are correct precisely because they are unselected: `verify.ts` and `eventImport/task.ts` both refuse a deactivated manager on `manager.type`, so narrowing either would make every revoked verification link work again, and `syncVerificationOnSave` plus `SendDigests` read `notificationPreferences` — the silent 30-days-to-90 fallback recorded below. The rule is about a row that is **copied into a surface**, never about one a gate interrogates and discards.
 
 ⚠ **It does not cover the caller's own row.** Self-access read answers at step 2, before the check, so a published client still reads its whole `clients` document over `GET /api/clients/me` — deliberately, because the atlas widget suspends on that read at every boot. Keeping `clients` out of every project is what stops a key reading _other_ services (#822); the field lock below is what keeps `apiKey` out of its own answer. Neither layer does the other's job.
 
