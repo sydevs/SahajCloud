@@ -71,7 +71,7 @@ Run the full `pnpm test:int` locally, or `check.sh --full` for CI parity, only t
 pnpm test:unit        # the whole unit lane, which Tier 2 runs (about 78 s, no Payload bootstrap)
 pnpm test             # Tier 3 first half — unit + integration (what CI runs locally)
 pnpm test:int         # Integration tests (Vitest) — targeted spec preferred; see Tier 2 for how
-pnpm test:smoke       # Tier 3 second half — Playwright against CF PR preview (CI-only)
+pnpm test:smoke       # Tier 3 second half — Playwright against the Railway PR preview (CI-only)
 pnpm typecheck        # tsc over src/ (root tsconfig — excludes tests)
 pnpm typecheck:tests  # tsc over the whole test suite (tsconfig.test.json)
 ```

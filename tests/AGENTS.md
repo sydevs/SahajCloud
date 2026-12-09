@@ -6,7 +6,7 @@ Rules for writing and running tests in this codebase.
 
 **Do test**: custom hooks (`src/collections/<Name>/hooks/`), storage utilities (URL field
 factories, R2 filename sanitization), access control (`hasPermission`,
-`roleBasedAccess`, document-level manager access), custom field logic
+`createAccessConfig`, document-level manager access), custom field logic
 (virtual fields, computed values, custom validators), document-level
 permissions, business-critical workflows (usage tracking, API auth),
 custom collection relationships and joins, locale-specific custom logic
