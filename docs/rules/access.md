@@ -106,7 +106,7 @@ A bypass function returns `'allow'`, `'deny'`, or `'continue'`.
 
 ### Project-based implicit read
 
-Managers and API clients both read their role's project plus every shared collection.
+Managers and API clients both read their role's project. A collection in no project fails closed (see below).
 
 ### Which pages a client reads
 
