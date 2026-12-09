@@ -277,7 +277,12 @@
             "not_in_place": {
               "type": "string",
               "default": "Couldn’t find that in %{place}. Are you looking for one of these?",
-              "description": "Shown above the search suggestions on a place’s page, when nothing typed matched inside that place and the suggestions come from everywhere instead. %{place} = the place’s name, e.g. “Liguria”."
+              "description": "Heads the search suggestions on a place’s page, when nothing typed matched inside that place and the suggestions come from everywhere instead. %{place} = the place’s name, e.g. “Liguria”."
+            },
+            "outside_place": {
+              "type": "string",
+              "default": "Outside %{place}",
+              "description": "Heads the second part of the search suggestions on a place’s page: the first part matched inside that place, and these come from everywhere else. Keep it short. %{place} = the place’s name, e.g. “Toscana”."
             }
           },
           "additionalProperties": false
