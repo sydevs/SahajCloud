@@ -14,16 +14,28 @@ export const PLURAL_CATEGORIES = ['one', 'few', 'many', 'other'] as const
 
 export type PluralCategory = (typeof PLURAL_CATEGORIES)[number]
 
+/** Where one form of a declared `plural: true` key is stored. */
+export function pluralStorageKey(key: string, category: string): string {
+  return `${key}_${category}`
+}
+
 /** The storage keys one declared `plural: true` key expands into. */
 export function pluralStorageKeys(key: string): string[] {
-  return PLURAL_CATEGORIES.map((category) => `${key}_${category}`)
+  return PLURAL_CATEGORIES.map((category) => pluralStorageKey(key, category))
 }
+
+const categoriesByLocale = new Map<string, PluralCategory[]>()
 
 /**
  * The plural forms a locale's grammar uses, among those a global can store, in
  * display order. None of our languages needs `zero` or `two`.
  */
 export function pluralCategoriesFor(locale: string): PluralCategory[] {
-  const used = new Set(new Intl.PluralRules(locale).resolvedOptions().pluralCategories)
-  return PLURAL_CATEGORIES.filter((category) => used.has(category))
+  let categories = categoriesByLocale.get(locale)
+  if (!categories) {
+    const used = new Set(new Intl.PluralRules(locale).resolvedOptions().pluralCategories)
+    categories = PLURAL_CATEGORIES.filter((category) => used.has(category))
+    categoriesByLocale.set(locale, categories)
+  }
+  return categories
 }

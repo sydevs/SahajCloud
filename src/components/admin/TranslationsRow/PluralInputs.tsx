@@ -2,6 +2,8 @@
 
 import React from 'react'
 
+import { pluralStorageKey } from '@/lib/translations/pluralCategories'
+
 import { EnglishReference } from './EnglishReference'
 import { FilledTextarea } from './FilledTextarea'
 import { pluralExampleForCategory } from './plural'
@@ -50,7 +52,7 @@ export const PluralInputs: React.FC<PluralInputsProps> = ({
   return (
     <div className="translations-row__plural">
       {categories.map((category) => {
-        const storageKey = `${baseKey}_${category}`
+        const storageKey = pluralStorageKey(baseKey, category)
         const example = pluralExampleForCategory(localeCode, category)
         return (
           <div key={category} className="translations-row__plural-item">

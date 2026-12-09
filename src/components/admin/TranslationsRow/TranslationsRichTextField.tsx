@@ -9,8 +9,7 @@ import React, { useMemo, useRef, useState } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { hasRichText } from '@/lib/translations/catalog'
-import { isEnglish as isEnglishLocale } from '@/lib/translations/machineFiles'
-import { lexicalToMarkdown, markdownToLexical } from '@/lib/translations/richText'
+import { markdownToLexical } from '@/lib/translations/richText'
 
 import { EnglishReference } from './EnglishReference'
 import { ReviewToggle } from './ReviewToggle'
@@ -33,7 +32,7 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
   const { name, admin: { description, custom } = {} } = field
   const translationKey = (custom?.translationKey as string | undefined) ?? name
   const globalSlug = (custom?.globalSlug as string | undefined) ?? null
-  const dotted = (custom?.path as string | undefined) ?? translationKey
+  const dotted = custom?.path as string
 
   const { value, setValue, showError } = useField<TranslationLexicalValue>()
   const {
@@ -41,18 +40,16 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
     isLoading,
     isError,
     localeCode,
-    isEnglish,
+    isDefaultLocale,
     stateOf,
     setReviewed,
-    edited,
     filter,
   } = useTranslationReview(globalSlug)
   const reviewed: ReviewedKey = { path: dotted, innerKey: null, plural: false }
   const english = reference?.englishValue[dotted]
   const englishText = typeof english === 'string' ? english : ''
   const code = reference?.code[dotted]
-  const fillText =
-    typeof code === 'string' ? code : isEnglishLocale(localeCode) && !isEnglish ? englishText : ''
+  const fillText = typeof code === 'string' ? code : ''
   const fill = useMemo(() => (fillText ? markdownToLexical(fillText) : null), [fillText])
   const state = stateOf(reviewed, value)
   const [cleared, setCleared] = useState(false)
@@ -61,13 +58,13 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
 
   if (filter === 'unreviewed' && state === 'reviewed') return null
 
+  // Typing is reviewing: an edit marks the key against its new text, and
+  // clearing it back to the machine text takes the mark away.
   const handleChange = (next: SerializedEditorState) => {
     const text = hasRichText(next)
-    // The fill reaching the editor answers with itself; that is no edit.
-    if (!hasRichText(value) && fill && lexicalToMarkdown(next) === lexicalToMarkdown(fill)) return
     setCleared(!text)
     setValue(next)
-    edited(reviewed, next, text)
+    setReviewed([{ key: reviewed, own: next }], text)
   }
 
   return (
@@ -82,7 +79,7 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
         description={typeof description === 'string' ? description : undefined}
         path={name}
         english={
-          !isEnglish && (
+          !isDefaultLocale && (
             <EnglishReference value={englishText} isLoading={isLoading} isError={isError} />
           )
         }

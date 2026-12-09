@@ -29,17 +29,15 @@ export const globals = [
 ]
 
 /**
- * The three translations globals, each with the schema that declares its keys.
- *
- * Read by the machine-translation tooling and the daily prune, both of which
- * answer the same question for all three at once. The barrel is where it lives
- * because nothing else may reach into a global's folder.
+ * The schema declaring each translations global's keys, read by the
+ * machine-translation tooling. The barrel is where it lives because nothing
+ * else may reach into a global's folder.
  */
-export const TRANSLATIONS_TARGETS: { slug: TranslationsSlug; schema: TranslationsSchema }[] = [
-  { slug: 'wm-web-translations', schema: wmWebTranslationsSchema },
-  { slug: 'wm-app-translations', schema: wmAppTranslationsSchema },
-  { slug: 'sy-atlas-translations', schema: atlasTranslationsSchema },
-]
+export const TRANSLATIONS_SCHEMAS: Record<TranslationsSlug, TranslationsSchema> = {
+  'wm-web-translations': wmWebTranslationsSchema,
+  'wm-app-translations': wmAppTranslationsSchema,
+  'sy-atlas-translations': atlasTranslationsSchema,
+}
 
 export {
   SahajAtlasConfig,

@@ -38,17 +38,17 @@ export function machineLocales(): LocaleCode[] {
   return LOCALES.map(({ code }) => code).filter((code) => baseLanguage(code) !== 'en')
 }
 
-/**
- * The source of `./machine/index.ts`, which imports every machine file
- * statically so the server bundle carries them — a file read off disk at
- * runtime would need its own `next.config.ts` trace entry.
- */
 function identifier(slug: string, locale: string): string {
   return `${slug}_${locale}`.replace(/[^A-Za-z0-9]+(.)?/g, (_, c: string | undefined) =>
     c ? c.toUpperCase() : '',
   )
 }
 
+/**
+ * The source of `./machine/index.ts`, which imports every machine file
+ * statically so the server bundle carries them — a file read off disk at
+ * runtime would need its own `next.config.ts` trace entry.
+ */
 export function registrySource(files: { slug: string; locale: string }[]): string {
   // In path order, which is the order the lint's `import/order` wants.
   const imports = files

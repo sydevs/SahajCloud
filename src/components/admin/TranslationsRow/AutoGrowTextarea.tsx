@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useLayoutEffect, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useRef } from 'react'
 
 export interface AutoGrowTextareaProps {
   value: string
@@ -9,8 +9,12 @@ export interface AutoGrowTextareaProps {
   /** Shows code's text rather than the editor's own, drawn apart (styles.css). */
   machine?: boolean
   readOnly?: boolean
-  placeholder?: string
   ariaLabel?: string
+}
+
+function fit(el: HTMLTextAreaElement): void {
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
 }
 
 /**
@@ -25,29 +29,29 @@ export const AutoGrowTextarea: React.FC<AutoGrowTextareaProps> = ({
   onBlur,
   machine,
   readOnly,
-  placeholder,
   ariaLabel,
 }) => {
   const ref = useRef<HTMLTextAreaElement>(null)
 
   useLayoutEffect(() => {
+    if (ref.current) fit(ref.current)
+  }, [value])
+
+  // The form narrows when Live Preview opens, and text wraps onto more lines.
+  useEffect(() => {
     const el = ref.current
     if (!el) return
-    const fit = () => {
-      el.style.height = 'auto'
-      el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
-    }
-    fit()
-    // The form narrows when Live Preview opens, and text wraps onto more lines.
-    let width = el.clientWidth
-    const observer = new ResizeObserver(() => {
-      if (el.clientWidth === width) return
-      width = el.clientWidth
-      fit()
+    let width: number | undefined
+    const observer = new ResizeObserver(([entry]) => {
+      const next = entry?.contentRect.width
+      if (next === width) return
+      // The first report is the width at mount, which the layout effect has fitted.
+      if (width !== undefined) fit(el)
+      width = next
     })
     observer.observe(el)
     return () => observer.disconnect()
-  }, [value])
+  }, [])
 
   return (
     <div className={['field-type', 'textarea', readOnly && 'read-only'].filter(Boolean).join(' ')}>
@@ -60,7 +64,6 @@ export const AutoGrowTextarea: React.FC<AutoGrowTextareaProps> = ({
           data-machine={machine || undefined}
           disabled={readOnly}
           rows={1}
-          placeholder={placeholder}
           aria-label={ariaLabel}
         />
       </div>

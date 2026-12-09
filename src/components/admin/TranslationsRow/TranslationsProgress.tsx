@@ -2,15 +2,15 @@
 
 import type { UIFieldClientComponent } from 'payload'
 
-import { Pill, useFormFields } from '@payloadcms/ui'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Pill } from '@payloadcms/ui'
+import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { ratioTone } from '@/components/admin/helpers/tones'
 import { Progress } from '@/components/admin/Progress'
 
-import { countsText, ownValue, type ReviewBarKey } from './TranslationsReviewBar'
-import { useTranslationReview } from './useReview'
+import { countsText } from './TranslationsReviewBar'
+import { useKeyStates, type FormKey } from './useReview'
 
 /**
  * The tab buttons of the form `from` sits in, in tab order, once `from` is shown.
@@ -41,25 +41,24 @@ function useTabButtons(from: React.RefObject<HTMLElement | null>, shown: boolean
  */
 export const TranslationsProgress: UIFieldClientComponent = ({ field }) => {
   const custom = field.admin?.custom as
-    { globalSlug?: string; tabs?: { keys: ReviewBarKey[] }[] } | undefined
-  const globalSlug = custom?.globalSlug ?? null
-  const tabs = useMemo(() => custom?.tabs ?? [], [custom?.tabs])
-  const keys = useMemo(() => tabs.flatMap((tab) => tab.keys), [tabs])
-  const tabOf = useMemo(() => tabs.flatMap((tab, index) => tab.keys.map(() => index)), [tabs])
-  const { reference, reviewable, stateOf } = useTranslationReview(globalSlug)
-  const values = useFormFields(([fields]) => keys.map((key) => fields[key.field]?.value))
+    { globalSlug?: string; tabs?: { keys: FormKey[] }[] } | undefined
+  const tabs = custom?.tabs ?? []
+  const tabOf = tabs.flatMap((tab, index) => tab.keys.map(() => index))
+  const review = useKeyStates(
+    custom?.globalSlug ?? null,
+    tabs.flatMap((tab) => tab.keys),
+  )
   const root = useRef<HTMLDivElement>(null)
-  const shown = reviewable && Boolean(reference)
-  const buttons = useTabButtons(root, shown)
+  const buttons = useTabButtons(root, review !== null)
 
-  if (!shown) return null
+  if (!review) return null
 
-  const states = keys.map((key, index) => stateOf(key, ownValue(key, values[index])))
+  const { states } = review
   const reviewed = states.filter((state) => state === 'reviewed').length
-  const owed = tabs.map(() => 0)
-  states.forEach((state, index) => {
-    if (state !== 'reviewed') owed[tabOf[index]]++
-  })
+  const owed = tabs.map(
+    (_, tab) =>
+      states.filter((state, index) => tabOf[index] === tab && state !== 'reviewed').length,
+  )
 
   return (
     <div ref={root} className="translations-progress">
@@ -67,8 +66,8 @@ export const TranslationsProgress: UIFieldClientComponent = ({ field }) => {
       <div className="translations-progress__bar">
         <Progress
           value={reviewed}
-          max={keys.length}
-          tone={ratioTone(reviewed, keys.length)}
+          max={states.length}
+          tone={ratioTone(reviewed, states.length)}
           label="Keys reviewed"
         />
       </div>

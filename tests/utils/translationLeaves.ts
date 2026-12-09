@@ -11,7 +11,7 @@ import {
 } from '@/lib/translations/catalog'
 import type { MachineFile } from '@/lib/translations/machineFiles'
 
-export const FIXTURE_SCHEMA: TranslationsSchema = {
+const FIXTURE_SCHEMA: TranslationsSchema = {
   type: 'object',
   properties: {
     common: {

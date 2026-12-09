@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react'
 
+import { isFilled } from '@/lib/translations/catalog'
+
 import { AutoGrowTextarea } from './AutoGrowTextarea'
 
 export interface FilledTextareaProps {
@@ -31,17 +33,17 @@ export const FilledTextarea: React.FC<FilledTextareaProps> = ({
   ariaLabel,
 }) => {
   const [cleared, setCleared] = useState(false)
-  const showsFill = fill !== undefined && value.trim() === '' && !cleared
+  const showsFill = fill !== undefined && !isFilled(value) && !cleared
 
   return (
     <AutoGrowTextarea
       value={showsFill ? fill : value}
       onChange={(next) => {
-        setCleared(next.trim() === '')
+        setCleared(!isFilled(next))
         onChange(next)
       }}
       onBlur={() => setCleared(false)}
-      machine={fill !== undefined && (showsFill || value === fill)}
+      machine={showsFill || value === fill}
       readOnly={readOnly}
       ariaLabel={ariaLabel}
     />

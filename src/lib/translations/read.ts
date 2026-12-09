@@ -9,7 +9,7 @@
  * client that asks with `?merge=false` — the weekly English sync does.
  */
 
-import type { Payload, PayloadRequest } from 'payload'
+import type { Payload, PayloadRequest, SelectType } from 'payload'
 
 import { sanitizeSelectParam, type GlobalAfterReadHook, type GlobalConfig } from 'payload'
 
@@ -93,6 +93,8 @@ export interface ReadOptions {
   draft?: boolean
   /** Fill what the locale's own layers leave from English. Default true. */
   english?: boolean
+  /** Resolve only these fields, as a REST `select` names them. Default: every key. */
+  select?: SelectType
 }
 
 /** English's stored overrides, the layer every other locale falls back to. */
@@ -105,7 +107,7 @@ export function englishOverrides(
 }
 
 /** The layers a reader of `locale` sees, loaded. */
-export async function translationLayers(
+async function translationLayers(
   context: ReadContext,
   slug: string,
   locale: string,
@@ -125,7 +127,7 @@ export async function translationLayers(
   }
 }
 
-/** A translations global in one locale, every declared key filled. */
+/** A translations global in one locale, every declared key it selects filled. */
 export async function readTranslations(
   context: ReadContext,
   slug: string,
@@ -133,7 +135,9 @@ export async function readTranslations(
   options: ReadOptions = {},
 ): Promise<Doc> {
   const leaves = translationLeavesOf(context.payload, slug)
-  return resolveDocument(leaves, await translationLayers(context, slug, locale, options))
+  return resolveDocument(leaves, await translationLayers(context, slug, locale, options), (path) =>
+    selectIncludes(options.select, path),
+  )
 }
 
 /**

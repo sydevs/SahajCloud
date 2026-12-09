@@ -38,14 +38,12 @@ import {
   type TranslationsSlug,
 } from '@/lib/translations/machineFiles'
 
-import { TRANSLATIONS_TARGETS } from '../src/globals'
+import { TRANSLATIONS_SCHEMAS } from '../src/globals'
 
 const MACHINE_DIR = path.resolve(import.meta.dirname, '../src/lib/translations/machine')
 
 function leavesOf(slug: TranslationsSlug): TranslationLeaf[] {
-  const target = TRANSLATIONS_TARGETS.find((t) => t.slug === slug)
-  if (!target) throw new Error(`No translations global "${slug}"`)
-  return collectTranslationLeaves(target.schema)
+  return collectTranslationLeaves(TRANSLATIONS_SCHEMAS[slug])
 }
 
 function filePath(slug: string, locale: string): string {
@@ -64,8 +62,8 @@ async function writeMachineFile(slug: string, locale: string, file: MachineFile)
 }
 
 /** Every `<slug>/<locale>.json` on disk, in a stable order. */
-async function filesOnDisk(): Promise<{ slug: string; locale: string }[]> {
-  const out: { slug: string; locale: string }[] = []
+async function filesOnDisk(): Promise<{ slug: TranslationsSlug; locale: string }[]> {
+  const out: { slug: TranslationsSlug; locale: string }[] = []
   for (const slug of TRANSLATIONS_SLUGS) {
     const dir = path.join(MACHINE_DIR, slug)
     if (!existsSync(dir)) continue
@@ -170,14 +168,8 @@ async function check(): Promise<void> {
 
 async function prune(): Promise<void> {
   for (const { slug, locale } of await filesOnDisk()) {
-    if (!TRANSLATIONS_SLUGS.includes(slug as TranslationsSlug)) continue
     const current = await readMachineFile(slug, locale)
-    const { file } = applyAnswers(
-      leavesOf(slug as TranslationsSlug),
-      locale as LocaleCode,
-      current,
-      {},
-    )
+    const { file } = applyAnswers(leavesOf(slug), locale as LocaleCode, current, {})
     await writeMachineFile(slug, locale, file)
   }
   await writeRegistry()
@@ -187,8 +179,8 @@ const [command, ...rest] = process.argv.slice(2)
 const commands: Record<string, (args: string[]) => Promise<void>> = {
   todo,
   apply,
-  check: () => check(),
-  prune: () => prune(),
+  check,
+  prune,
 }
 const run = command ? commands[command] : undefined
 if (!run) {

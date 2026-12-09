@@ -14,6 +14,7 @@ import { json as validateJson, toWords } from 'payload/shared'
 import { basicRichTextEditor } from '@/lib/richEditor'
 import {
   collectTranslationLeaves,
+  leafPath,
   type GroupSchema,
   type LeafPropertySchema,
   type RichTextPropertySchema,
@@ -225,7 +226,6 @@ function createRichTextField(
   path: string,
   prop: RichTextPropertySchema,
   globalSlug: string,
-  parentGroup?: string,
 ): RichTextField {
   return {
     name: fieldName,
@@ -242,7 +242,6 @@ function createRichTextField(
         path,
         globalSlug,
         fieldType: 'richText',
-        parentGroup,
       },
     },
   }
@@ -274,8 +273,8 @@ function createLeafFields(
   // boot. String keys are exempt (packed into one JSON blob, no per-key column).
   // Shorten an over-long group/key slug rather than relying on truncation.
   for (const [key, prop] of richTextEntries) {
-    const path = parentGroup ? `${parentGroup}.${leafSlug}.${key}` : `${leafSlug}.${key}`
-    fields.push(createRichTextField(`${leafSlug}_${key}`, key, path, prop, globalSlug, parentGroup))
+    const path = leafPath(parentGroup ?? null, leafSlug, key)
+    fields.push(createRichTextField(`${leafSlug}_${key}`, key, path, prop, globalSlug))
   }
 
   return [...(screenshot ? [screenshot] : []), ...fields]

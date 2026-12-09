@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react'
  * owed a review. One value per global, shared by the toolbar that sets it and
  * every row that reads it; it lasts until the page reloads.
  */
-export type ReviewFilter = 'all' | 'unreviewed'
+type ReviewFilter = 'all' | 'unreviewed'
 
 const filters = new Map<string, ReviewFilter>()
 const listeners = new Set<() => void>()

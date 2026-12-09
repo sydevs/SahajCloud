@@ -24,7 +24,6 @@ export const ReviewToggle: React.FC<{
       )}
       <CheckboxInput
         checked={state === 'reviewed'}
-        className="translations-row__review-checkbox"
         label="Reviewed"
         onToggle={() => onToggle(state !== 'reviewed')}
         readOnly={readOnly}

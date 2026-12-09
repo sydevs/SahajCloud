@@ -29,7 +29,7 @@
  * {@link resolveRootStrings} decides what an absence means.
  */
 
-import type { PayloadRequest } from 'payload'
+import type { PayloadRequest, SelectType } from 'payload'
 
 import type { LocaleCode } from '@/lib/locales'
 import { DEFAULT_LOCALE } from '@/lib/locales'
@@ -101,26 +101,25 @@ function group(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : null
 }
 
+/** The two groups the landing page's copy is read from. */
+const ROOT_COPY_SELECT: SelectType = { common: { chrome: true }, seo: true }
+
 /**
  * The `common` and `seo` groups for one locale — with English filled in only
- * when `english` says so — or `null` when the read failed.
+ * for English itself — or `null` when the read failed.
  *
  * Never throws: a landing page falling back to its default title is a far
  * better outcome than a 500 on somebody else's page render. A failed read is
  * kept distinct from a blank locale so it does not send the caller off to
  * retry the same broken read in English.
  */
-async function readRootCopy(
-  req: PayloadRequest,
-  locale: LocaleCode,
-  english: boolean,
-): Promise<RootCopy | null> {
+async function readRootCopy(req: PayloadRequest, locale: LocaleCode): Promise<RootCopy | null> {
   try {
     const { common, seo } = await readTranslations(
       { payload: req.payload, req },
       'sy-atlas-translations',
       locale,
-      { english },
+      { english: locale === DEFAULT_LOCALE, select: ROOT_COPY_SELECT },
     )
     return { common: group(common), seo: group(seo) }
   } catch (error) {
@@ -143,9 +142,9 @@ export async function getRootSeoStrings(
   req: PayloadRequest,
   locale: LocaleCode,
 ): Promise<RootSeoStrings> {
-  const copy = await readRootCopy(req, locale, locale === DEFAULT_LOCALE)
+  const copy = await readRootCopy(req, locale)
   if (locale === DEFAULT_LOCALE || copy === null || titleIn(copy)) {
     return resolveRootStrings(copy, copy)
   }
-  return resolveRootStrings(copy, await readRootCopy(req, DEFAULT_LOCALE, true))
+  return resolveRootStrings(copy, await readRootCopy(req, DEFAULT_LOCALE))
 }

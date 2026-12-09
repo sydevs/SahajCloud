@@ -11,7 +11,12 @@
 import type { PreviewTarget } from '@/fields/previewTargetField'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 
-import { PLURAL_CATEGORIES, pluralStorageKeys, type PluralCategory } from './pluralCategories'
+import {
+  PLURAL_CATEGORIES,
+  pluralStorageKey,
+  pluralStorageKeys,
+  type PluralCategory,
+} from './pluralCategories'
 import { lexicalToMarkdown } from './richText'
 
 /**
@@ -159,6 +164,15 @@ function leaf(
 }
 
 /**
+ * A key's declared dotted path, from the Payload group it sits in (`null` for
+ * a flat tab), its leaf group and its own name: the key a review mark, the
+ * reference and a preview's outline are all keyed by.
+ */
+export function leafPath(groupField: string | null, group: string, key: string): string {
+  return groupField ? `${groupField}.${group}.${key}` : `${group}.${key}`
+}
+
+/**
  * The leaves of one schema, in declaration order. Mirrors the storage rules of
  * `buildTranslationTabs`: a tab with sub-groups wraps them in a group named
  * after the tab, a flat tab is one JSON field named after it.
@@ -175,7 +189,7 @@ export function collectTranslationLeaves(
     if (!nested) {
       for (const [key, prop] of Object.entries(children)) {
         if (isObjectNode(prop)) continue
-        out.push(leaf(`${tab}.${key}`, null, tab, key, prop))
+        out.push(leaf(leafPath(null, tab, key), null, tab, key, prop))
       }
       continue
     }
@@ -184,7 +198,7 @@ export function collectTranslationLeaves(
       if (!isObjectNode(subNode)) continue
       for (const [key, prop] of Object.entries(subNode.properties ?? {})) {
         if (isObjectNode(prop)) continue
-        out.push(leaf(`${tab}.${sub}.${key}`, tab, sub, key, prop))
+        out.push(leaf(leafPath(tab, sub, key), tab, sub, key, prop))
       }
     }
   }
@@ -205,8 +219,6 @@ export type Doc = Record<string, unknown>
 export function isRecord(value: unknown): value is Doc {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
-
-type Forms = Partial<Record<PluralCategory, string>>
 
 /** The object a leaf's field sits in, or `null` when the document has none. */
 function container(doc: Doc, l: TranslationLeaf): Doc | null {
@@ -241,11 +253,11 @@ export function hasRichText(value: unknown): boolean {
 }
 
 /** A plural key's filled forms out of the blob holding its `<key>_<category>` pairs. */
-export function formsIn(blob: unknown, innerKey: string): Forms {
-  const forms: Forms = {}
+export function formsIn(blob: unknown, innerKey: string): PluralDefault {
+  const forms: PluralDefault = {}
   if (!isRecord(blob)) return forms
   for (const category of PLURAL_CATEGORIES) {
-    const form = blob[`${innerKey}_${category}`]
+    const form = blob[pluralStorageKey(innerKey, category)]
     if (isFilled(form)) forms[category] = form
   }
   return forms
@@ -255,8 +267,8 @@ export function formsIn(blob: unknown, innerKey: string): Forms {
  * Each plural form from the first layer holding it, so an editor who wrote
  * `one` alone keeps the machine's `few` and `many`.
  */
-export function firstForms(layers: readonly unknown[]): Forms {
-  const forms: Forms = {}
+export function firstForms(layers: readonly unknown[]): PluralDefault {
+  const forms: PluralDefault = {}
   for (const category of PLURAL_CATEGORIES) {
     const form = layers
       .map((layer) => (isRecord(layer) ? layer[category] : undefined))
@@ -297,9 +309,9 @@ export function canonicalText(
   if (value === undefined || value === null) return undefined
   if (l.innerKey === null) {
     const markdown = typeof value === 'string' ? value : lexicalToMarkdown(value)
-    return markdown.trim().length > 0 ? markdown : undefined
+    return isFilled(markdown) ? markdown : undefined
   }
-  if (typeof value === 'string') return value.trim().length > 0 ? value : undefined
+  if (typeof value === 'string') return isFilled(value) ? value : undefined
   if (typeof value !== 'object') return undefined
   const forms = value as Partial<Record<PluralCategory, unknown>>
   const lines = PLURAL_CATEGORIES.filter((c) => isFilled(forms[c])).map((c) => `${c}=${forms[c]}`)

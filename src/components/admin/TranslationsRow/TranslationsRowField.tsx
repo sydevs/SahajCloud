@@ -4,23 +4,21 @@ import type { JSONFieldClientComponent } from 'payload'
 
 import { FieldError, FieldLabel, useField } from '@payloadcms/ui'
 import { toWords } from 'payload/shared'
-import React, { useEffect, useMemo, useRef } from 'react'
+import React, { useMemo } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import type { SchemaEntry } from '@/fields/translationsField'
-import { formsIn, isFilled } from '@/lib/translations/catalog'
-import { isEnglish as isEnglishLocale } from '@/lib/translations/machineFiles'
-import { pluralCategoriesFor } from '@/lib/translations/pluralCategories'
+import { canonicalText, isFilled, leafPath } from '@/lib/translations/catalog'
+import { pluralCategoriesFor, pluralStorageKey } from '@/lib/translations/pluralCategories'
 
 import { EnglishReference } from './EnglishReference'
 import { FilledTextarea } from './FilledTextarea'
-import { translationKey } from './focusTarget'
 import { lengthStatus } from './lengthStatus'
 import { formIn, PluralInputs } from './PluralInputs'
 import { ReviewToggle } from './ReviewToggle'
 import { sourceLabel } from './sourceLabel'
 import { TranslationsRow } from './TranslationsRow'
-import { useTranslationReview, type ReviewedKey } from './useReview'
+import { ownValue, useTranslationReview, type ReviewedKey } from './useReview'
 import { useTranslationFocus } from './useTranslationFocus'
 
 import './styles.css'
@@ -47,52 +45,25 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
     isLoading,
     isError,
     localeCode,
-    isEnglish,
+    isDefaultLocale,
     stateOf,
     setReviewed,
-    edited,
     filter,
   } = useTranslationReview(globalSlug)
   const source = sourceLabel(localeCode)
-  const regional = !isEnglish && isEnglishLocale(localeCode)
-
-  // A delegated listener on the field, not on each row: moving between rows,
-  // in this field or the next, sends the next key with no clear between them,
-  // so the outline moves rather than flickering off.
-  const wrap = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const element = wrap.current
-    if (!element) return
-
-    const onFocusIn = (event: FocusEvent) => {
-      const key = rowKey(event.target)
-      if (key) focus(key)
-    }
-    const onFocusOut = (event: FocusEvent) => {
-      if (!rowKey(event.relatedTarget)) focus(null)
-    }
-
-    element.addEventListener('focusin', onFocusIn)
-    element.addEventListener('focusout', onFocusOut)
-    return () => {
-      element.removeEventListener('focusin', onFocusIn)
-      element.removeEventListener('focusout', onFocusOut)
-    }
-  }, [focus])
 
   const renderEntry = (entry: SchemaEntry) => {
     const title = toWords(entry.key.replace(/_/g, '-'))
     const path = `${name}.${entry.key}`
-    const dotted = translationKey(name, parentGroup, entry.key)
+    const dotted = leafPath(parentGroup, name, entry.key)
     const reviewed: ReviewedKey = {
       path: dotted,
       innerKey: entry.key,
       plural: entry.plural === true,
     }
-    const english = isEnglish ? undefined : (reference?.englishValue[dotted] ?? '')
-    // A regional English has no text of its own in code: its reader gets English.
-    const code = reference?.code[dotted] ?? (regional ? english : undefined)
-    const own = entry.plural ? formsIn(value, entry.key) : value?.[entry.key]
+    const english = isDefaultLocale ? undefined : (reference?.englishValue[dotted] ?? '')
+    const code = reference?.code[dotted]
+    const own = ownValue(reviewed, value)
     const state = stateOf(reviewed, own)
     if (filter === 'unreviewed' && state === 'reviewed') return null
 
@@ -101,8 +72,8 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
     const change = (storageKey: string, next: string) => {
       const nextValue = { ...(value ?? {}), [storageKey]: next }
       setValue(nextValue)
-      const nextOwn = entry.plural ? formsIn(nextValue, entry.key) : next
-      edited(reviewed, nextOwn, entry.plural ? Object.keys(nextOwn).length > 0 : isFilled(next))
+      const nextOwn = ownValue(reviewed, nextValue)
+      setReviewed([{ key: reviewed, own: nextOwn }], canonicalText(reviewed, nextOwn) !== undefined)
     }
     const review = (
       <ReviewToggle
@@ -118,11 +89,12 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
       const categories = pluralCategoriesFor(localeCode)
       const codeForms = typeof code === 'object' ? code : null
       const shown = categories.map((cat) => {
-        const stored = value?.[`${entry.key}_${cat}`]
+        const stored = value?.[pluralStorageKey(entry.key, cat)]
         return isFilled(stored) ? stored : (formIn(codeForms, cat) ?? '')
       })
       const showsCode =
-        codeForms !== null && categories.some((cat) => !isFilled(value?.[`${entry.key}_${cat}`]))
+        codeForms !== null &&
+        categories.some((cat) => !isFilled(value?.[pluralStorageKey(entry.key, cat)]))
       return (
         <TranslationsRow
           key={entry.key}
@@ -194,7 +166,21 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
       style={mergeFieldStyles(field.admin)}
     >
       <FieldLabel label={label} localized={localized} required={required} />
-      <div className="field-type__wrap" ref={wrap}>
+      {/* Not a control: it follows focus among the rows' own inputs. Delegated
+          on the field, not on each row: moving between rows, in this field or
+          the next, sends the next key with no clear between them, so the
+          outline moves rather than flickering off. */}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+      <div
+        className="field-type__wrap"
+        onFocus={(event) => {
+          const key = rowKey(event.target)
+          if (key) focus(key)
+        }}
+        onBlur={(event) => {
+          if (!rowKey(event.relatedTarget)) focus(null)
+        }}
+      >
         <FieldError path={name} showError={showError} />
         {schemaEntries.length === 0 ? (
           <div

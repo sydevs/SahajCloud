@@ -16,7 +16,7 @@ import {
 } from '@/globals/WeMeditateAppStatus/WeMeditateAppStatus'
 import translationsSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
 import { runSection, type SectionSpec } from '@/lib/status'
-import { collectTranslationLeaves, type CatalogSchema } from '@/lib/translations/catalog'
+import { collectTranslationLeaves, type TranslationsSchema } from '@/lib/translations/catalog'
 import { machineFileFor } from '@/lib/translations/machineText'
 import { englishText } from '@/lib/translations/resolve'
 import { readerText, reviewMark } from '@/lib/translations/review'
@@ -513,7 +513,7 @@ describe('WeMeditateAppStatus Global', () => {
 
   // --- Section 6 — Translations ---
   describe('Section 6 — Translations', () => {
-    const SCHEMA = translationsSchema as CatalogSchema
+    const SCHEMA = translationsSchema as TranslationsSchema
     const tabs = Object.keys(SCHEMA.properties ?? {})
     const reviewRows = async (locale: TypedLocale) => {
       const group = (await run(translationsSection, payload, locale)).groups.find(

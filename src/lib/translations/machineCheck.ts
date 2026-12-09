@@ -15,7 +15,7 @@ import { GLOSSARY, type GlossaryEntry } from '@/lib/glossary/spellings'
 import { baseLanguage, type LocaleCode } from '@/lib/locales'
 import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
 
-import { canonicalText, textHash, type TranslationLeaf } from './catalog'
+import { canonicalText, isFilled, textHash, type TranslationLeaf } from './catalog'
 import { type MachineFile, type MachineValue } from './machineFiles'
 import { PLURAL_CATEGORIES, pluralCategoriesFor, type PluralCategory } from './pluralCategories'
 import { markdownLinks } from './richText'
@@ -64,9 +64,9 @@ function checkText(
   value: unknown,
   leaf: TranslationLeaf,
   locale: LocaleCode,
-  { allowMissing = new Set<string>() }: { allowMissing?: Set<string> } = {},
+  { countMayGo = false }: { countMayGo?: boolean } = {},
 ): string[] {
-  if (typeof value !== 'string' || value.trim().length === 0) return ['is blank']
+  if (!isFilled(value)) return ['is blank']
   const problems: string[] = []
   if (value !== value.trim() && english === english.trim()) {
     problems.push('has leading or trailing whitespace')
@@ -74,7 +74,7 @@ function checkText(
 
   const expected = placeholders(english)
   const got = placeholders(value)
-  for (const name of allowMissing) if (!got.has(name)) expected.delete(name)
+  if (countMayGo && !got.has('%{count}')) expected.delete('%{count}')
   if (!sameSet(expected, got)) {
     problems.push(
       `placeholders ${[...got].join(' ') || 'none'} ≠ English's ${[...expected].join(' ') || 'none'}`,
@@ -127,9 +127,7 @@ export function valueProblems(
     const form = value[category]
     // `one` may name its number in words ("une classe"), so only `%{count}`
     // may go missing from a form.
-    for (const problem of checkText(reference, form, leaf, locale, {
-      allowMissing: new Set(['%{count}']),
-    })) {
+    for (const problem of checkText(reference, form, leaf, locale, { countMayGo: true })) {
       problems.push(`form "${category}" ${problem}`)
     }
   }
@@ -177,7 +175,7 @@ export function fileProblems(
 export interface TodoEntry {
   path: string
   reason: 'missing' | 'stale' | 'invalid'
-  english: string | Partial<Record<PluralCategory, string>>
+  english: MachineValue
   description?: string
   maxLength?: number
   strict?: boolean
@@ -249,7 +247,7 @@ export function applyAnswers(
   file: MachineFile | undefined,
   done: Record<string, MachineValue>,
 ): { file: MachineFile; rejected: MachineProblem[] } {
-  const byPath = new Map(leaves.map((leaf) => [leaf.path, leaf]))
+  const declared = new Set(leaves.map((leaf) => leaf.path))
   const strings: Record<string, MachineValue> = {}
   const sources: Record<string, string> = {}
   const rejected: MachineProblem[] = []
@@ -283,7 +281,7 @@ export function applyAnswers(
   }
 
   for (const path of Object.keys(done)) {
-    if (!byPath.has(path)) rejected.push({ path, problem: 'is not declared by the schema' })
+    if (!declared.has(path)) rejected.push({ path, problem: 'is not declared by the schema' })
   }
   return { file: { strings, sources }, rejected }
 }

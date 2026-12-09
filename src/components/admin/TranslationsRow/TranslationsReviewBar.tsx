@@ -2,26 +2,13 @@
 
 import type { UIFieldClientComponent } from 'payload'
 
-import { Button, useFormFields } from '@payloadcms/ui'
-import React, { useMemo } from 'react'
+import { Button } from '@payloadcms/ui'
+import React from 'react'
 
-import { formsIn, isRecord } from '@/lib/translations/catalog'
 import type { ReviewState } from '@/lib/translations/review'
 
 import { setReviewFilter } from './reviewFilter'
-import { useTranslationReview, type ReviewedKey } from './useReview'
-
-/** One key of the tab, and the form path of the field holding its value. */
-export interface ReviewBarKey extends ReviewedKey {
-  field: string
-}
-
-/** A key's own value, out of the form value of the field it is stored in. */
-export function ownValue(key: ReviewBarKey, fieldValue: unknown): unknown {
-  if (key.innerKey === null) return fieldValue
-  if (key.plural) return formsIn(fieldValue, key.innerKey)
-  return isRecord(fieldValue) ? fieldValue[key.innerKey] : undefined
-}
+import { useKeyStates, type FormKey } from './useReview'
 
 /** "12 of 40 reviewed · 3 need re-review" */
 export function countsText(states: (ReviewState | null)[]): string {
@@ -39,16 +26,13 @@ export function countsText(states: (ReviewState | null)[]): string {
  * with the form.
  */
 export const TranslationsReviewBar: UIFieldClientComponent = ({ field }) => {
-  const custom = field.admin?.custom as { globalSlug?: string; keys?: ReviewBarKey[] } | undefined
+  const custom = field.admin?.custom as { globalSlug?: string; keys?: FormKey[] } | undefined
   const globalSlug = custom?.globalSlug ?? null
-  const keys = useMemo(() => custom?.keys ?? [], [custom?.keys])
-  const { reference, reviewable, stateOf, setReviewed, filter } = useTranslationReview(globalSlug)
-  const values = useFormFields(([fields]) => keys.map((key) => fields[key.field]?.value))
+  const review = useKeyStates(globalSlug, custom?.keys ?? [])
 
-  if (!reviewable || !globalSlug || !reference) return null
+  if (!review || !globalSlug) return null
 
-  const entries = keys.map((key, index) => ({ key, own: ownValue(key, values[index]) }))
-  const states = entries.map(({ key, own }) => stateOf(key, own))
+  const { entries, states, setReviewed, filter } = review
   const owed = entries.filter((_, index) => states[index] !== 'reviewed')
 
   return (

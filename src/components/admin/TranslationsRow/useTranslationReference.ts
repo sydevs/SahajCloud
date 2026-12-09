@@ -4,7 +4,7 @@ import useSWR from 'swr'
 
 import type { TranslationReference } from '@/lib/translations/review'
 
-export type ReferenceState = {
+type ReferenceState = {
   data: TranslationReference | null
   isLoading: boolean
   isError: boolean

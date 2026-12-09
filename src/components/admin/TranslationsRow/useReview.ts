@@ -1,9 +1,9 @@
 'use client'
 
-import { useField, useLocale } from '@payloadcms/ui'
-import { useCallback, useMemo } from 'react'
+import { useField, useFormFields, useLocale } from '@payloadcms/ui'
 
-import { canonicalText } from '@/lib/translations/catalog'
+import { DEFAULT_LOCALE } from '@/lib/locales'
+import { canonicalText, formsIn, isRecord } from '@/lib/translations/catalog'
 import { isEnglish } from '@/lib/translations/machineFiles'
 import {
   isReviewMarks,
@@ -26,9 +26,21 @@ export interface ReviewedKey {
   plural: boolean
 }
 
-export interface ReviewEntry {
+/** A key, and the form path of the field holding its value. */
+export interface FormKey extends ReviewedKey {
+  field: string
+}
+
+interface ReviewEntry {
   key: ReviewedKey
   own: unknown
+}
+
+/** A key's own value, out of the form value of the field it is stored in. */
+export function ownValue(key: Omit<ReviewedKey, 'path'>, fieldValue: unknown): unknown {
+  if (key.innerKey === null) return fieldValue
+  if (key.plural) return formsIn(fieldValue, key.innerKey)
+  return isRecord(fieldValue) ? fieldValue[key.innerKey] : undefined
 }
 
 /**
@@ -40,57 +52,33 @@ export interface ReviewEntry {
 function useReview(reference: TranslationReference | null, locale: string) {
   const reviewable = !isEnglish(locale)
   const { value, setValue } = useField<ReviewMarks>({ path: REVIEW_FIELD })
-  const marks = useMemo<ReviewMarks>(() => (isReviewMarks(value) ? value : {}), [value])
+  const marks: ReviewMarks = isReviewMarks(value) ? value : {}
 
-  const textOf = useCallback(
-    (key: ReviewedKey, own: unknown) => readerText(key, own, reference?.code[key.path]),
-    [reference],
-  )
+  const textOf = (key: ReviewedKey, own: unknown) => readerText(key, own, reference?.code[key.path])
 
   /** The English a mark hashes: the reference's stored value, made canonical. */
-  const englishOf = useCallback(
-    (key: ReviewedKey) => canonicalText(key, reference?.englishValue[key.path]),
-    [reference],
-  )
+  const englishOf = (key: ReviewedKey) => canonicalText(key, reference?.englishValue[key.path])
 
-  const stateOf = useCallback(
-    (key: ReviewedKey, own: unknown): ReviewState | null =>
-      reviewable && reference
-        ? reviewState(marks[key.path], englishOf(key), textOf(key, own))
-        : null,
-    [englishOf, marks, reference, reviewable, textOf],
-  )
+  const stateOf = (key: ReviewedKey, own: unknown): ReviewState | null =>
+    reviewable && reference ? reviewState(marks[key.path], englishOf(key), textOf(key, own)) : null
 
   /** Marks each entry reviewed against the text a reader sees now, or takes its mark away. */
-  const setReviewed = useCallback(
-    (entries: ReviewEntry[], reviewed: boolean) => {
-      if (!reviewable || !reference) return
-      const next = { ...marks }
-      for (const { key, own } of entries) {
-        const english = englishOf(key)
-        const text = textOf(key, own)
-        if (reviewed && english !== undefined && text !== undefined) {
-          next[key.path] = reviewMark(english, text)
-        } else {
-          delete next[key.path]
-        }
+  const setReviewed = (entries: ReviewEntry[], reviewed: boolean) => {
+    if (!reviewable || !reference) return
+    const next = { ...marks }
+    for (const { key, own } of entries) {
+      const english = englishOf(key)
+      const text = textOf(key, own)
+      if (reviewed && english !== undefined && text !== undefined) {
+        next[key.path] = reviewMark(english, text)
+      } else {
+        delete next[key.path]
       }
-      setValue(next)
-    },
-    [englishOf, marks, reference, reviewable, setValue, textOf],
-  )
+    }
+    setValue(next)
+  }
 
-  /**
-   * After an edit: typing is reviewing, so a key holding text of its own is
-   * marked against it, and a key cleared back to the machine text is not.
-   */
-  const edited = useCallback(
-    (key: ReviewedKey, own: unknown, hasOwnText: boolean) =>
-      setReviewed([{ key, own }], hasOwnText),
-    [setReviewed],
-  )
-
-  return { reviewable, stateOf, setReviewed, edited }
+  return { reviewable, stateOf, setReviewed }
 }
 
 /**
@@ -101,7 +89,7 @@ function useReview(reference: TranslationReference | null, locale: string) {
  * per row inside its map, so folding it in here would lose it.
  */
 export function useTranslationReview(globalSlug: string | null) {
-  const localeCode = useLocale()?.code ?? 'en'
+  const localeCode = useLocale()?.code ?? DEFAULT_LOCALE
   const { data: reference, isLoading, isError } = useTranslationReference(globalSlug, localeCode)
   const review = useReview(reference, localeCode)
   const filter = useReviewFilter(globalSlug)
@@ -111,7 +99,20 @@ export function useTranslationReview(globalSlug: string | null) {
     isLoading,
     isError,
     localeCode,
-    isEnglish: localeCode === 'en',
+    /** The source locale, which shows no English beside its own. */
+    isDefaultLocale: localeCode === DEFAULT_LOCALE,
     filter,
   }
+}
+
+/**
+ * Each of `keys` with its own value in the form and its review state, or
+ * `null` where nothing is reviewable yet: a surface counting many keys at once.
+ */
+export function useKeyStates(globalSlug: string | null, keys: FormKey[]) {
+  const review = useTranslationReview(globalSlug)
+  const values = useFormFields(([fields]) => keys.map((key) => fields[key.field]?.value))
+  if (!review.reviewable || !review.reference) return null
+  const entries = keys.map((key, index) => ({ key, own: ownValue(key, values[index]) }))
+  return { ...review, entries, states: entries.map(({ key, own }) => review.stateOf(key, own)) }
 }

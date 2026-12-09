@@ -6,10 +6,11 @@
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
 
-import { previewOrigin, translationKey } from '@/components/admin/TranslationsRow/focusTarget'
+import { previewOrigin } from '@/components/admin/TranslationsRow/focusTarget'
 import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmationEmail'
 import { isAdminPreviewPage } from '@/lib/livePreview/adminPages'
 import { readMarks } from '@/lib/livePreview/translationPreview'
+import { leafPath } from '@/lib/translations/catalog'
 import {
   emailStringSchemaKey,
   markEmailStrings,
@@ -21,8 +22,8 @@ import { ENGLISH_EMAIL_STRINGS } from '../utils/emailStrings'
 
 describe('the key a translations row names', () => {
   it('is the dotted path the site reads the string at', () => {
-    expect(translationKey('emails', null, 'when_label')).toBe('emails.when_label')
-    expect(translationKey('display', 'event', 'register_now')).toBe('event.display.register_now')
+    expect(leafPath(null, 'emails', 'when_label')).toBe('emails.when_label')
+    expect(leafPath('event', 'display', 'register_now')).toBe('event.display.register_now')
   })
 
   it('is posted only to a preview frame the panel has a URL for', () => {

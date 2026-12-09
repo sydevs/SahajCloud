@@ -18,9 +18,9 @@ import {
   isFilled,
   isRecord,
   textHash,
+  type PluralDefault,
   type TranslationLeaf,
 } from './catalog'
-import { type PluralCategory } from './pluralCategories'
 import { lexicalToMarkdown } from './richText'
 
 export interface ReviewMark {
@@ -31,12 +31,6 @@ export interface ReviewMark {
 export type ReviewMarks = Record<string, ReviewMark>
 
 export type ReviewState = 'machine' | 'reviewed' | 'stale'
-
-export const REVIEW_STATE_LABELS: Record<ReviewState, string> = {
-  machine: 'Machine',
-  reviewed: 'Reviewed',
-  stale: 'Needs re-review',
-}
 
 /** The field each translations global keeps its marks in. */
 export const REVIEW_FIELD = 'review'
@@ -81,7 +75,7 @@ export function readerText(
 ): string | undefined {
   if (l.innerKey === null) {
     const markdown = typeof own === 'object' && own !== null ? lexicalToMarkdown(own) : ''
-    return markdown.trim().length > 0 ? markdown : canonicalText(l, code)
+    return isFilled(markdown) ? markdown : canonicalText(l, code)
   }
   if (!l.plural) return isFilled(own) ? own : canonicalText(l, code)
   return canonicalText(l, firstForms([own, code]))
@@ -93,11 +87,12 @@ export interface TranslationReference {
    * Each key's English as stored: a string, a family of plural forms, or
    * Markdown. `canonicalText` turns one into the text a mark hashes.
    */
-  englishValue: Record<string, string | Partial<Record<PluralCategory, string>>>
+  englishValue: Record<string, string | PluralDefault>
   /**
-   * What code supplies in the locale, shown as the placeholder: its machine
-   * translation, or in English the schema's `default`. A string, a family of
-   * plural forms, or Markdown for a richText key.
+   * What a reader of the locale gets with nothing saved, which a row shows in
+   * its input: the machine translation, in English the schema's `default`, and
+   * in a regional English the English above. A string, a family of plural
+   * forms, or Markdown for a richText key.
    */
-  code: Record<string, string | Partial<Record<PluralCategory, string>>>
+  code: Record<string, string | PluralDefault>
 }

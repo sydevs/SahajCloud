@@ -60,7 +60,7 @@ export const TranslationsRow: React.FC<TranslationsRowProps> = ({
             {english}
             <div className="translations-row__status">
               {source && (
-                <Pill className="translations-row__source" pillStyle="light-gray" size="small">
+                <Pill pillStyle="light-gray" size="small">
                   {source}
                 </Pill>
               )}

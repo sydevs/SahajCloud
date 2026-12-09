@@ -1,3 +1,5 @@
+import { toWords } from 'payload/shared'
+
 import translationsSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
 import { DEFAULT_LOCALE, getLocaleLabel, isValidLocale } from '@/lib/locales'
 import { type GroupSpec, type SectionSpec } from '@/lib/status'
@@ -22,10 +24,8 @@ const tabs = Object.keys((translationsSchema as TranslationsSchema).properties ?
 
 interface Ctx {
   translations: Doc
-  english: Doc | null
+  english: Doc
 }
-
-const capitalized = (slug: string) => `${slug.charAt(0).toUpperCase()}${slug.slice(1)}`
 
 /**
  * One row per tab, passing once a manager has reviewed every key in it: the
@@ -54,7 +54,7 @@ const reviewGroup: GroupSpec<Ctx, WeMeditateAppStatusConfig> = {
       const done = isEnglish(locale) ? total : tabLeaves.filter(reviewed).length
       return {
         id: tab,
-        label: capitalized(tab),
+        label: toWords(tab.replace(/_/g, '-')),
         checks: [{ key: 'is-reviewed', passed: done === total, counter: { current: done, total } }],
       }
     })

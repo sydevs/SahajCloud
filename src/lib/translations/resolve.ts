@@ -10,11 +10,16 @@
 
 import type { MachineFile } from './machineFiles'
 
-import { canonicalText, firstForms, storedValue, type Doc, type TranslationLeaf } from './catalog'
-import { type PluralCategory } from './pluralCategories'
+import {
+  canonicalText,
+  firstForms,
+  storedValue,
+  type Doc,
+  type PluralDefault,
+  type TranslationLeaf,
+} from './catalog'
+import { pluralStorageKey } from './pluralCategories'
 import { markdownToLexical } from './richText'
-
-type Forms = Partial<Record<PluralCategory, string>>
 
 export interface TranslationLayers {
   /** The locale's own stored values, or `null` when none may be served. */
@@ -78,8 +83,8 @@ export function resolveDocument(
       blob[l.innerKey] = value
       continue
     }
-    for (const [category, form] of Object.entries(value as Forms)) {
-      blob[`${l.innerKey}_${category}`] = form
+    for (const [category, form] of Object.entries(value as PluralDefault)) {
+      blob[pluralStorageKey(l.innerKey, category)] = form
     }
   }
   return out

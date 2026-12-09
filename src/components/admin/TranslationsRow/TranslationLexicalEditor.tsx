@@ -24,6 +24,7 @@ import {
   createCommand,
   type EditorState,
   FORMAT_TEXT_COMMAND,
+  HISTORY_MERGE_TAG,
   type LexicalNode,
   type NodeKey,
   type SerializedEditorState,
@@ -120,9 +121,10 @@ export const TranslationLexicalEditor: React.FC<TranslationLexicalEditorProps> =
 }
 
 /**
- * When the field's value is updated from outside (e.g. locale switch) push
- * the new state into the editor. Skips updates that match the editor's
- * current serialized state to avoid feedback loops with OnChangePlugin.
+ * When the field's value is updated from outside (a locale switch, the fill
+ * arriving or coming back) push the new state into the editor. Tagged as a
+ * history merge, which `OnChangePlugin` skips, so `onChange` reports only the
+ * editor's own edits.
  */
 const ExternalValueSync: React.FC<{ value: TranslationLexicalValue }> = ({ value }) => {
   const [editor] = useLexicalComposerContext()
@@ -134,7 +136,7 @@ const ExternalValueSync: React.FC<{ value: TranslationLexicalValue }> = ({ value
     if (incoming === current) return
     try {
       const parsed = editor.parseEditorState(incoming)
-      editor.setEditorState(parsed)
+      editor.setEditorState(parsed, { tag: HISTORY_MERGE_TAG })
     } catch (e) {
       onError(e as Error)
     }
@@ -204,15 +206,7 @@ const PayloadLinkPlugin: React.FC = () => {
       TOGGLE_LINK_COMMAND,
       (payload) => {
         const selection = $getSelection()
-        if (!$isRangeSelection(selection)) return false
-
-        if (payload === null) {
-          selection.getNodes().forEach((node) => {
-            const link = $linkOf(node)
-            if (link?.isAttached()) $unlink(link)
-          })
-          return true
-        }
+        if (!payload || !$isRangeSelection(selection)) return false
 
         const fields = {
           linkType: 'custom' as const,
@@ -240,6 +234,9 @@ const PayloadLinkPlugin: React.FC = () => {
   }, [editor])
   return null
 }
+
+/** A toolbar press that leaves focus, and so the selection, in the editor. */
+const keepSelection = (event: React.MouseEvent) => event.preventDefault()
 
 /** The link panel: editing the link with this key, or making one from the selection. */
 interface LinkPanel {
@@ -299,11 +296,9 @@ const Toolbar: React.FC<{ path: string; readOnly?: boolean }> = ({ path, readOnl
     [editor, openLink],
   )
 
-  /** Applies the panel's URL; an emptied URL removes the link it edits. */
-  const applyLink = useCallback(() => {
-    if (!panel) return
-    const url = panel.url.trim()
-    const { key } = panel
+  /** Sets `url` on the panel's link, or makes one from the selection; an empty `url` removes the link. */
+  const commitLink = (url: string) => {
+    const key = panel?.key
     if (key) {
       editor.update(() => {
         const node = $getNodeByKey(key)
@@ -318,20 +313,12 @@ const Toolbar: React.FC<{ path: string; readOnly?: boolean }> = ({ path, readOnl
       })
     }
     setPanel(null)
-  }, [editor, panel])
+  }
 
-  const removeLink = useCallback(() => {
-    const key = panel?.key
-    if (key) {
-      editor.update(() => {
-        const node = $getNodeByKey(key)
-        if ($isLinkNode(node)) $unlink(node)
-      })
-    }
-    setPanel(null)
-  }, [editor, panel])
+  const applyLink = () => commitLink(panel?.url.trim() ?? '')
+  const removeLink = () => commitLink('')
 
-  const cancelLink = useCallback(() => setPanel(null), [])
+  const cancelLink = () => setPanel(null)
 
   return (
     <>
@@ -341,10 +328,8 @@ const Toolbar: React.FC<{ path: string; readOnly?: boolean }> = ({ path, readOnl
           size="small"
           margin={false}
           disabled={readOnly}
-          onMouseDown={(e) => {
-            e.preventDefault()
-            editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold')
-          }}
+          onMouseDown={keepSelection}
+          onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold')}
           aria-label="Bold"
           extraButtonProps={{ 'aria-pressed': isBold }}
         >
@@ -355,10 +340,8 @@ const Toolbar: React.FC<{ path: string; readOnly?: boolean }> = ({ path, readOnl
           size="small"
           margin={false}
           disabled={readOnly}
-          onMouseDown={(e) => {
-            e.preventDefault()
-            editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic')
-          }}
+          onMouseDown={keepSelection}
+          onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic')}
           aria-label="Italic"
           extraButtonProps={{ 'aria-pressed': isItalic }}
         >
@@ -371,10 +354,8 @@ const Toolbar: React.FC<{ path: string; readOnly?: boolean }> = ({ path, readOnl
           disabled={readOnly}
           icon={<LinkIcon />}
           iconPosition="left"
-          onMouseDown={(e) => {
-            e.preventDefault()
-            openLink(linkKey)
-          }}
+          onMouseDown={keepSelection}
+          onClick={() => openLink(linkKey)}
           aria-label={linkKey ? 'Edit link' : 'Insert link'}
           extraButtonProps={{ 'aria-pressed': linkKey !== null }}
         >
