@@ -64,8 +64,7 @@
             "see_nearby": {
               "type": "string",
               "default": "See other classes nearby",
-              "description": "Link to other classes near this one, e.g. when a class can no longer be joined.",
-              "renamedFrom": "common.feedback.nearby"
+              "description": "Link to other classes near this one, e.g. when a class can no longer be joined."
             },
             "widget_label": {
               "type": "string",
@@ -83,14 +82,12 @@
             "online": {
               "type": "string",
               "default": "Online",
-              "description": "A class held online: badge on a class, filter option, and the Online button above the map.",
-              "renamedFrom": "filters.format.online"
+              "description": "A class held online: badge on a class, filter option, and the Online button above the map."
             },
             "offline": {
               "type": "string",
               "default": "In person",
-              "description": "A class held at a venue: the “In person” filter option and add-a-class choice.",
-              "renamedFrom": "filters.format.offline"
+              "description": "A class held at a venue: the “In person” filter option and add-a-class choice."
             }
           },
           "additionalProperties": false
@@ -102,14 +99,12 @@
             "email": {
               "type": "string",
               "default": "Email",
-              "description": "Label of an email field: on the report form and the contact in the add-a-class form.",
-              "renamedFrom": "common.report.email_label"
+              "description": "Label of an email field: on the report form and the contact in the add-a-class form."
             },
             "your_email": {
               "type": "string",
               "default": "Your email",
-              "description": "Label of the registrant’s own email field on the sign-up form.",
-              "renamedFrom": "registration.form.email"
+              "description": "Label of the registrant’s own email field on the sign-up form."
             }
           },
           "additionalProperties": false
@@ -121,38 +116,32 @@
             "email": {
               "type": "string",
               "default": "Enter a valid email address.",
-              "description": "Under an email field that does not hold a valid email address.",
-              "renamedFrom": "common.report_errors.email"
+              "description": "Under an email field that does not hold a valid email address."
             },
             "captcha": {
               "type": "string",
               "default": "The security check needs doing again. Wait for it to refresh, then try again.",
-              "description": "The security check expired; the visitor waits for it to refresh, then sends again.",
-              "renamedFrom": "common.report_errors.captcha"
+              "description": "The security check expired; the visitor waits for it to refresh, then sends again."
             },
             "send_failed": {
               "type": "string",
               "default": "Your report wasn't sent. Wait for the security check to refresh, then try again.",
-              "description": "The form was not sent for an unknown reason; the visitor tries again.",
-              "renamedFrom": "common.report_errors.send_failed"
+              "description": "The form was not sent for an unknown reason; the visitor tries again."
             },
             "disposable_email": {
               "type": "string",
               "default": "That email provider is not accepted. Use an address we can reply to, or leave it blank.",
-              "description": "The email address is from a throwaway email service, which is not accepted.",
-              "renamedFrom": "common.report_errors.disposable_email"
+              "description": "The email address is from a throwaway email service, which is not accepted."
             },
             "urls_not_allowed": {
               "type": "string",
               "default": "Links are not allowed in the message. Please remove them and send again.",
-              "description": "The message contains web links, which are not allowed.",
-              "renamedFrom": "common.report_errors.urls_not_allowed"
+              "description": "The message contains web links, which are not allowed."
             },
             "captcha_blocked": {
               "type": "string",
               "default": "The security check couldn't load, so this form can't be sent.",
-              "description": "The security check could not load, so the form cannot be sent at all.",
-              "renamedFrom": "common.report.blocked"
+              "description": "The security check could not load, so the form cannot be sent at all."
             }
           },
           "additionalProperties": false
@@ -190,38 +179,32 @@
         "find_my_location": {
           "type": "string",
           "default": "Find my location",
-          "description": "Option under the empty search box that finds classes near the visitor.",
-          "renamedFrom": "common.map.find_my_location"
+          "description": "Option under the empty search box that finds classes near the visitor."
         },
         "location_failed": {
           "type": "string",
           "default": "We couldn’t get your location. Search for a place instead.",
-          "description": "Shown when the visitor’s location could not be found. A full sentence.",
-          "renamedFrom": "common.map.location_failed"
+          "description": "Shown when the visitor’s location could not be found. A full sentence."
         },
         "online_title": {
           "type": "string",
           "default": "Online classes",
-          "description": "The online classes’ row on the first screen, their link on a place, and what Back says for them.",
-          "renamedFrom": "online.title"
+          "description": "The online classes’ row on the first screen, their link on a place, and what Back says for them."
         },
         "online_page_title": {
           "type": "string",
           "default": "Online meditation classes",
-          "description": "Heading of the online classes when no place is chosen. Press Online classes in the preview to see it.",
-          "renamedFrom": "online.page_title"
+          "description": "Heading of the online classes when no place is chosen. Press Online classes in the preview to see it."
         },
         "online_place_title": {
           "type": "string",
           "default": "Online meditation classes in %{place}",
-          "description": "Heading of one place’s online classes. `%{place}` = the country, region or town.",
-          "renamedFrom": "online.place_title"
+          "description": "Heading of one place’s online classes. `%{place}` = the country, region or town."
         },
         "online_subtitle": {
           "type": "string",
           "default": "Join from anywhere",
-          "description": "Short line under the Online classes row.",
-          "renamedFrom": "online.subtitle"
+          "description": "Short line under the Online classes row."
         },
         "browse_heading": {
           "type": "string",
@@ -231,38 +214,32 @@
         "add_class": {
           "type": "string",
           "default": "Add a class to the map",
-          "description": "Row at the end of a list that opens the add-a-class form.",
-          "renamedFrom": "submit.chrome.add_row"
+          "description": "Row at the end of a list that opens the add-a-class form."
         },
         "add_class_in": {
           "type": "string",
           "default": "Add a class in %{place} to the map",
-          "description": "The same row at the end of a place’s list. %{place} = the town or region.",
-          "renamedFrom": "submit.chrome.add_row_in"
+          "description": "The same row at the end of a place’s list. %{place} = the town or region."
         },
         "add_class_hint": {
           "type": "string",
           "default": "Run one, or know of one? Our team checks it before it appears.",
-          "description": "Line under the add-a-class row.",
-          "renamedFrom": "submit.chrome.add_hint"
+          "description": "Line under the add-a-class row."
         },
         "show_map": {
           "type": "string",
           "default": "Show map",
-          "description": "Floating button on a phone that brings the map back into view.",
-          "renamedFrom": "common.map.show"
+          "description": "Floating button on a phone that brings the map back into view."
         },
         "close_map": {
           "type": "string",
           "default": "Close map",
-          "description": "Name of the round × button in the full map’s top-right corner, shown on hover and read by screen readers. It closes the map and returns to the page.",
-          "renamedFrom": "common.map.close"
+          "description": "Name of the round × button in the full map’s top-right corner, shown on hover and read by screen readers. It closes the map and returns to the page."
         },
         "expand_map": {
           "type": "string",
           "default": "Expand map",
-          "description": "Button on a small embedded map that opens it full screen.",
-          "renamedFrom": "common.map.expand"
+          "description": "Button on a small embedded map that opens it full screen."
         }
       },
       "additionalProperties": false
@@ -312,20 +289,17 @@
             "distance_from_search": {
               "type": "string",
               "default": "%{distance} from the searched location",
-              "description": "Distance on a class in the results. %{distance} = e.g. “2.5 km”.",
-              "renamedFrom": "event.display.distance_from_search"
+              "description": "Distance on a class in the results. %{distance} = e.g. “2.5 km”."
             },
             "distance_from_place": {
               "type": "string",
               "default": "%{distance} from %{place}",
-              "description": "Distance from a named place. %{distance} = e.g. “2.5 km”, %{place} = the place.",
-              "renamedFrom": "event.display.distance_from_place"
+              "description": "Distance from a named place. %{distance} = e.g. “2.5 km”, %{place} = the place."
             },
             "distance_away": {
               "type": "string",
               "default": "%{distance} away",
-              "description": "Distance from the visitor’s own location. %{distance} = e.g. “2.5 km”.",
-              "renamedFrom": "event.display.distance_away"
+              "description": "Distance from the visitor’s own location. %{distance} = e.g. “2.5 km”."
             },
             "farther": {
               "type": "string",
@@ -340,8 +314,7 @@
             "back_to": {
               "type": "string",
               "default": "Back to results near %{place}",
-              "description": "Back button on a class opened from the results. %{place} = the searched place, e.g. “Prague”.",
-              "renamedFrom": "common.chrome.back_to_results_near"
+              "description": "Back button on a class opened from the results. %{place} = the searched place, e.g. “Prague”."
             }
           },
           "additionalProperties": false
@@ -395,8 +368,7 @@
             "clear_question": {
               "type": "string",
               "default": "Clear",
-              "description": "Small button that clears one question’s answer.",
-              "renamedFrom": "filters.chrome.clear_one"
+              "description": "Small button that clears one question’s answer."
             },
             "any_time": {
               "type": "string",
@@ -478,8 +450,7 @@
             "label": {
               "type": "string",
               "default": "Online or in person",
-              "description": "Heading of the online-or-in-person question.",
-              "renamedFrom": "filters.format.question"
+              "description": "Heading of the online-or-in-person question."
             }
           },
           "additionalProperties": false
@@ -492,8 +463,7 @@
               "type": "string",
               "maxLength": 12,
               "default": "Day",
-              "description": "Heading of the day-of-week question.",
-              "renamedFrom": "filters.days.short_label"
+              "description": "Heading of the day-of-week question."
             },
             "any": {
               "type": "string",
@@ -1034,34 +1004,29 @@
               "strict": true,
               "maxLength": 40,
               "default": "Thank you for confirming",
-              "description": "Banner heading after the registrant confirms the class took place.",
-              "renamedFrom": "common.feedback.confirmed_title"
+              "description": "Banner heading after the registrant confirms the class took place."
             },
             "confirmed_body": {
               "type": "string",
               "default": "We will let other users know this class is still running.",
-              "description": "Banner text after the registrant confirms the class took place.",
-              "renamedFrom": "common.feedback.confirmed_body"
+              "description": "Banner text after the registrant confirms the class took place."
             },
             "denied_title": {
               "type": "string",
               "strict": true,
               "maxLength": 40,
               "default": "Thank you for telling us",
-              "description": "Banner heading after the registrant says the class did not happen. Shown on the place’s page.",
-              "renamedFrom": "common.feedback.denied_title"
+              "description": "Banner heading after the registrant says the class did not happen. Shown on the place’s page."
             },
             "denied_body": {
               "type": "string",
               "default": "We will review this listing and update it. Sorry for the mistake.",
-              "description": "Banner text after the registrant says the class did not happen.",
-              "renamedFrom": "common.feedback.denied_body"
+              "description": "Banner text after the registrant says the class did not happen."
             },
             "below": {
               "type": "string",
               "default": "You can find other nearby classes below.",
-              "description": "End of that banner, pointing to the list of other classes below.",
-              "renamedFrom": "common.feedback.below"
+              "description": "End of that banner, pointing to the list of other classes below."
             }
           },
           "additionalProperties": false
@@ -1110,8 +1075,7 @@
         "heading": {
           "type": "string",
           "default": "Share this class",
-          "description": "Heading above the share options.",
-          "renamedFrom": "event.display.share_title"
+          "description": "Heading above the share options."
         },
         "native": {
           "type": "string",
@@ -1280,8 +1244,7 @@
             "first_class": {
               "type": "string",
               "default": "Choose your first class",
-              "description": "No first session was chosen.",
-              "renamedFrom": "registration.errors.starting_at"
+              "description": "No first session was chosen."
             }
           },
           "additionalProperties": false
@@ -1623,8 +1586,7 @@
             "shown_help": {
               "type": "string",
               "default": "Shown on the class page so newcomers can ask before they come. Adding a class for someone else? Use their details, not yours.",
-              "description": "Help under the contact heading.",
-              "renamedFrom": "submit.details.contact_help"
+              "description": "Help under the contact heading."
             },
             "toggle": {
               "type": "string",
@@ -2008,8 +1970,7 @@
             "title": {
               "type": "string",
               "default": "Report incorrect class details",
-              "description": "Heading of the correction form, and the link under a class that opens it.",
-              "renamedFrom": "submit.chrome.title_correct"
+              "description": "Heading of the correction form, and the link under a class that opens it."
             }
           },
           "additionalProperties": false
@@ -2021,50 +1982,42 @@
             "title": {
               "type": "string",
               "default": "What needs fixing?",
-              "description": "Heading of the first screen.",
-              "renamedFrom": "submit.fix.title"
+              "description": "Heading of the first screen."
             },
             "intro": {
               "type": "string",
               "default": "Anyone who knows the class can suggest a correction. Our team checks it before anything changes.",
-              "description": "Line under the heading.",
-              "renamedFrom": "submit.fix.intro"
+              "description": "Line under the heading."
             },
             "when": {
               "type": "string",
               "default": "The day or time changed",
-              "description": "Answer: the day or time changed.",
-              "renamedFrom": "submit.fix.when"
+              "description": "Answer: the day or time changed."
             },
             "where": {
               "type": "string",
               "default": "It moved to a new place",
-              "description": "Answer: the class moved.",
-              "renamedFrom": "submit.fix.where"
+              "description": "Answer: the class moved."
             },
             "details": {
               "type": "string",
               "default": "The contact or other details are wrong",
-              "description": "Answer: the contact or other details are wrong.",
-              "renamedFrom": "submit.fix.details"
+              "description": "Answer: the contact or other details are wrong."
             },
             "nobody": {
               "type": "string",
               "default": "I went and nobody was there",
-              "description": "Answer: the visitor went and nobody was there.",
-              "renamedFrom": "submit.fix.nobody"
+              "description": "Answer: the visitor went and nobody was there."
             },
             "stopped": {
               "type": "string",
               "default": "It has stopped running",
-              "description": "Answer: the class has stopped. Also the heading of the screen it opens.",
-              "renamedFrom": "submit.fix.stopped"
+              "description": "Answer: the class has stopped. Also the heading of the screen it opens."
             },
             "other": {
               "type": "string",
               "default": "Something else",
-              "description": "Answer: something else.",
-              "renamedFrom": "submit.fix.other"
+              "description": "Answer: something else."
             }
           },
           "additionalProperties": false
@@ -2076,104 +2029,87 @@
             "stopped_intro": {
               "type": "string",
               "default": "Thanks for letting us know. Our team will check it before anything changes.",
-              "description": "Line under the “It has stopped” heading.",
-              "renamedFrom": "submit.note.stopped_intro"
+              "description": "Line under the “It has stopped” heading."
             },
             "last_question": {
               "type": "string",
               "default": "When was the last class?",
-              "description": "Question: when was the last class?",
-              "renamedFrom": "submit.note.last_question"
+              "description": "Question: when was the last class?"
             },
             "last_unsure": {
               "type": "string",
               "default": "I’m not sure",
-              "description": "Answer: the visitor does not know.",
-              "renamedFrom": "submit.note.last_unsure"
+              "description": "Answer: the visitor does not know."
             },
             "last_known": {
               "type": "string",
               "default": "I know the date",
-              "description": "Answer: the visitor knows the date.",
-              "renamedFrom": "submit.note.last_known"
+              "description": "Answer: the visitor knows the date."
             },
             "stopped_placeholder": {
               "type": "string",
               "default": "For example: the centre told me the last class was in September.",
-              "description": "Example inside the details box.",
-              "renamedFrom": "submit.note.stopped_placeholder"
+              "description": "Example inside the details box."
             },
             "stopped_default": {
               "type": "string",
               "default": "This class seems to have stopped running.",
-              "description": "Never shown: first line of the note our team receives.",
-              "renamedFrom": "submit.note.stopped_default"
+              "description": "Never shown: first line of the note our team receives."
             },
             "nobody_title": {
               "type": "string",
               "default": "You went and nobody was there",
-              "description": "Heading of the “Nobody was there” screen.",
-              "renamedFrom": "submit.note.nobody_title"
+              "description": "Heading of the “Nobody was there” screen."
             },
             "nobody_intro": {
               "type": "string",
               "default": "Sorry about the wasted trip. This goes to our team, who can check with the host.",
-              "description": "Line under that heading.",
-              "renamedFrom": "submit.note.nobody_intro"
+              "description": "Line under that heading."
             },
             "nobody_date": {
               "type": "string",
               "default": "When did you go?",
-              "description": "Label of the date of the visit.",
-              "renamedFrom": "submit.note.nobody_date"
+              "description": "Label of the date of the visit."
             },
             "nobody_placeholder": {
               "type": "string",
               "default": "For example: the door was locked and the room was dark.",
-              "description": "Example inside the details box.",
-              "renamedFrom": "submit.note.nobody_placeholder"
+              "description": "Example inside the details box."
             },
             "nobody_default": {
               "type": "string",
               "default": "Someone went to this class and found nobody there.",
-              "description": "Never shown: first line of the note our team receives.",
-              "renamedFrom": "submit.note.nobody_default"
+              "description": "Never shown: first line of the note our team receives."
             },
             "nobody_default_on": {
               "type": "string",
               "default": "Someone went to this class on %{date} and found nobody there.",
-              "description": "Never shown: the same with the date. %{date} = the visit date.",
-              "renamedFrom": "submit.note.nobody_default_on"
+              "description": "Never shown: the same with the date. %{date} = the visit date."
             },
             "details_label": {
               "type": "string",
               "default": "Anything else you can tell us?",
-              "description": "Label of the optional details box.",
-              "renamedFrom": "submit.note.details_label"
+              "description": "Label of the optional details box."
             },
             "other_title": {
               "type": "string",
               "default": "What’s wrong?",
-              "description": "Heading of the “Something else” screen.",
-              "renamedFrom": "submit.note.other_title"
+              "description": "Heading of the “Something else” screen."
             },
             "other_label": {
               "type": "string",
               "default": "Tell our team",
-              "description": "Label of the required text box.",
-              "renamedFrom": "submit.note.other_label"
+              "description": "Label of the required text box."
             },
             "other_placeholder": {
               "type": "string",
               "default": "What’s wrong, and what should it say instead?",
-              "description": "Example inside that box.",
-              "renamedFrom": "submit.note.other_placeholder"
+              "description": "Example inside that box."
             },
             "other_required": {
               "type": "string",
               "default": "Write a few words about what’s wrong.",
-              "description": "Error when that box is empty.",
-              "renamedFrom": "submit.note.other_required"
+              "description": "Error when that box is empty."
             }
           },
           "additionalProperties": false
@@ -2185,98 +2121,82 @@
             "title": {
               "type": "string",
               "default": "Check your suggestion",
-              "description": "Heading of the Check screen.",
-              "renamedFrom": "submit.changes.title"
+              "description": "Heading of the Check screen."
             },
             "intro": {
               "type": "string",
               "default": "Only these changes are sent. Nothing changes until our team approves it.",
-              "description": "Line under the heading.",
-              "renamedFrom": "submit.changes.intro"
+              "description": "Line under the heading."
             },
             "was": {
               "type": "string",
               "default": "Was",
-              "description": "Label: what the class page says now.",
-              "renamedFrom": "submit.changes.was"
+              "description": "Label: what the class page says now."
             },
             "now": {
               "type": "string",
               "default": "Now",
-              "description": "Label: what it would say after the correction.",
-              "renamedFrom": "submit.changes.now"
+              "description": "Label: what it would say after the correction."
             },
             "removed": {
               "type": "string",
               "default": "Removed",
-              "description": "Shown when a correction empties a field.",
-              "renamedFrom": "submit.changes.removed"
+              "description": "Shown when a correction empties a field."
             },
             "undo": {
               "type": "string",
               "default": "Undo",
-              "description": "Button that takes back one change.",
-              "renamedFrom": "submit.changes.undo"
+              "description": "Button that takes back one change."
             },
             "none": {
               "type": "string",
               "default": "Nothing changed yet. Go back and change a detail, or write a note.",
-              "description": "Shown when nothing has been changed yet.",
-              "renamedFrom": "submit.changes.none"
+              "description": "Shown when nothing has been changed yet."
             },
             "more": {
               "type": "string",
               "default": "Add another correction",
-              "description": "Button to add another correction.",
-              "renamedFrom": "submit.changes.more"
+              "description": "Button to add another correction."
             },
             "stopped": {
               "type": "string",
               "default": "Has stopped running",
-              "description": "Row label for an “It has stopped” report.",
-              "renamedFrom": "submit.changes.stopped"
+              "description": "Row label for an “It has stopped” report."
             },
             "report_last": {
               "type": "string",
               "default": "Last class: %{date}",
-              "description": "Row line. %{date} = the last class’s date.",
-              "renamedFrom": "submit.changes.report_last"
+              "description": "Row line. %{date} = the last class’s date."
             },
             "report_last_unknown": {
               "type": "string",
               "default": "Last class: not known",
-              "description": "Row line when the last class’s date is not known.",
-              "renamedFrom": "submit.changes.report_last_unknown"
+              "description": "Row line when the last class’s date is not known."
             },
             "nobody": {
               "type": "string",
               "default": "Nobody was there",
-              "description": "Row label for a “Nobody was there” report.",
-              "renamedFrom": "submit.changes.nobody"
+              "description": "Row label for a “Nobody was there” report."
             },
             "nobody_on": {
               "type": "string",
               "default": "On %{date}",
-              "description": "Row line. %{date} = the visit date.",
-              "renamedFrom": "submit.changes.nobody_on"
+              "description": "Row line. %{date} = the visit date."
             },
             "report_info": {
               "type": "string",
               "default": "No date given",
-              "description": "Row line when no visit date was given.",
-              "renamedFrom": "submit.changes.report_info"
+              "description": "Row line when no visit date was given."
             },
             "other": {
               "type": "string",
               "default": "Your note",
-              "description": "Row label for a “Something else” note.",
-              "renamedFrom": "submit.changes.other"
+              "description": "Row label for a “Something else” note."
             },
             "remove": {
               "type": "string",
               "default": "Remove",
-              "description": "Button that removes a report.",
-              "renamedFrom": "submit.changes.remove"
+              "description": "Button that removes a report."
             }
           },
           "additionalProperties": false
@@ -2288,32 +2208,27 @@
             "heading_report": {
               "type": "string",
               "default": "Report sent",
-              "description": "Receipt heading for a report that changes nothing on the page.",
-              "renamedFrom": "submit.done.heading_report"
+              "description": "Receipt heading for a report that changes nothing on the page."
             },
             "body_correct": {
               "type": "string",
               "default": "The team that looks after classes in %{city} will check it before anything changes on the class page.",
-              "description": "Receipt text for a correction. %{city} = the class’s city.",
-              "renamedFrom": "submit.done.body_correct"
+              "description": "Receipt text for a correction. %{city} = the class’s city."
             },
             "body_correct_no_city": {
               "type": "string",
               "default": "Our team will check it before anything changes on the class page.",
-              "description": "Receipt text for a correction, with no city.",
-              "renamedFrom": "submit.done.body_correct_no_city"
+              "description": "Receipt text for a correction, with no city."
             },
             "body_report": {
               "type": "string",
               "default": "The team that looks after classes in %{city} will read your report. It doesn’t change the class page.",
-              "description": "Receipt text for a report. %{city} = the class’s city.",
-              "renamedFrom": "submit.done.body_report"
+              "description": "Receipt text for a report. %{city} = the class’s city."
             },
             "body_report_no_city": {
               "type": "string",
               "default": "Our team will read your report. It doesn’t change the class page.",
-              "description": "Receipt text for a report, with no city.",
-              "renamedFrom": "submit.done.body_report_no_city"
+              "description": "Receipt text for a report, with no city."
             }
           },
           "additionalProperties": false
@@ -2335,80 +2250,67 @@
             "not_found_region": {
               "type": "string",
               "default": "We couldn't find that place.",
-              "description": "A link pointed to a place that no longer exists.",
-              "renamedFrom": "common.errors.not_found_region"
+              "description": "A link pointed to a place that no longer exists."
             },
             "not_found_event": {
               "type": "string",
               "default": "We couldn't find that class.",
-              "description": "A link pointed to a class that no longer exists.",
-              "renamedFrom": "common.errors.not_found_event"
+              "description": "A link pointed to a class that no longer exists."
             },
             "not_found": {
               "type": "string",
               "default": "We couldn't find what you were looking for.",
-              "description": "A link pointed to a page that does not exist.",
-              "renamedFrom": "common.errors.not_found"
+              "description": "A link pointed to a page that does not exist."
             },
             "generic": {
               "type": "string",
               "default": "Something went wrong.",
-              "description": "Something failed for an unknown reason. Also the heading of a form error.",
-              "renamedFrom": "common.errors.generic"
+              "description": "Something failed for an unknown reason. Also the heading of a form error."
             },
             "offline": {
               "type": "string",
               "default": "You appear to be offline.",
-              "description": "The visitor’s device is not connected to the internet.",
-              "renamedFrom": "common.errors.offline"
+              "description": "The visitor’s device is not connected to the internet."
             },
             "server": {
               "type": "string",
               "default": "Our servers are having trouble right now.",
-              "description": "Our servers are not responding.",
-              "renamedFrom": "common.errors.server"
+              "description": "Our servers are not responding."
             },
             "config": {
               "type": "string",
               "default": "This Atlas isn't set up correctly on this page.",
-              "description": "The website embedding the atlas set it up wrongly.",
-              "renamedFrom": "common.errors.config"
+              "description": "The website embedding the atlas set it up wrongly."
             },
             "unavailable": {
               "type": "string",
               "default": "This class can’t be joined right now.",
-              "description": "A class that cannot be joined, when no other reason is known.",
-              "renamedFrom": "common.errors.unavailable"
+              "description": "A class that cannot be joined, when no other reason is known."
             },
             "no_classes": {
               "type": "string",
               "default": "No classes found.",
-              "description": "A place with no classes.",
-              "renamedFrom": "common.errors.no_classes"
+              "description": "A place with no classes."
             },
             "retry": {
               "type": "string",
               "default": "Try again",
-              "description": "Button to try again.",
-              "renamedFrom": "common.errors.retry"
+              "description": "Button to try again."
             },
             "see_region": {
               "type": "string",
               "default": "See classes in %{region}",
-              "description": "Link to the wider area. %{region} = its name.",
-              "renamedFrom": "common.errors.see_region"
+              "description": "Link to the wider area. %{region} = its name."
             },
             "browse_countries": {
               "type": "string",
               "default": "Browse all countries",
-              "description": "Link to the list of all countries.",
-              "renamedFrom": "common.errors.browse_countries"
+              "description": "Link to the list of all countries."
             },
             "search_label": {
               "type": "string",
               "default": "Or search for a place",
-              "description": "Hint text in the search box on an error screen.",
-              "renamedFrom": "common.errors.search_label"
+              "description": "Hint text in the search box on an error screen."
             }
           },
           "additionalProperties": false
@@ -2420,68 +2322,57 @@
             "title": {
               "type": "string",
               "default": "Report an issue",
-              "description": "Button on an error screen, and the heading of the form it opens.",
-              "renamedFrom": "common.report.title"
+              "description": "Button on an error screen, and the heading of the form it opens."
             },
             "description": {
               "type": "string",
               "default": "Tell us what's wrong and we'll pass it on to the team.",
-              "description": "Line under the heading.",
-              "renamedFrom": "common.report.description"
+              "description": "Line under the heading."
             },
             "message_label": {
               "type": "string",
               "default": "What went wrong?",
-              "description": "Label of the message box.",
-              "renamedFrom": "common.report.message_label"
+              "description": "Label of the message box."
             },
             "message_placeholder": {
               "type": "string",
               "default": "Describe what you were doing and what looked wrong.",
-              "description": "Hint text inside the message box.",
-              "renamedFrom": "common.report.message_placeholder"
+              "description": "Hint text inside the message box."
             },
             "email_reply_help": {
               "type": "string",
               "default": "We can only reply if you leave one.",
-              "description": "Help under the optional email field.",
-              "renamedFrom": "common.report.email_reply_help"
+              "description": "Help under the optional email field."
             },
             "email_placeholder": {
               "type": "string",
               "default": "you@example.com",
-              "description": "Example email address inside the email field.",
-              "renamedFrom": "common.report.email_placeholder"
+              "description": "Example email address inside the email field."
             },
             "submit": {
               "type": "string",
               "default": "Send report",
-              "description": "The send button.",
-              "renamedFrom": "common.report.submit"
+              "description": "The send button."
             },
             "cancel": {
               "type": "string",
               "default": "Cancel",
-              "description": "Button that closes the form without sending.",
-              "renamedFrom": "common.chrome.cancel"
+              "description": "Button that closes the form without sending."
             },
             "sent": {
               "type": "string",
               "default": "Thank you — your report is on its way to the team.",
-              "description": "Thank-you message once the report is sent.",
-              "renamedFrom": "common.report.sent"
+              "description": "Thank-you message once the report is sent."
             },
             "message_min": {
               "type": "string",
               "default": "Please write at least %{min} characters.",
-              "description": "The message is too short. %{min} = the fewest characters allowed.",
-              "renamedFrom": "common.report.message_min"
+              "description": "The message is too short. %{min} = the fewest characters allowed."
             },
             "message_max": {
               "type": "string",
               "default": "Please keep it under %{max} characters.",
-              "description": "The message is too long. %{max} = the most characters allowed.",
-              "renamedFrom": "common.report.message_max"
+              "description": "The message is too long. %{max} = the most characters allowed."
             }
           },
           "additionalProperties": false
