@@ -1,14 +1,3 @@
-/*
- * TranslationsRow — shared layout for string + richText translation rows.
- *
- * 2-column grid (title | input), stacked when the row itself is narrow. Under
- * the input, one line: the English on the left, the key's state on the right.
- */
-
-/* ----------------------------------------------------------------------- */
-/* Shared row layout                                                       */
-/* ----------------------------------------------------------------------- */
-
 /* The row is its own size container because the form's width, not the
    viewport's, decides the room: an open Live Preview halves the form on a
    wide screen, which a media query cannot see. A container cannot restyle
@@ -34,18 +23,6 @@
   }
 }
 
-/* The richText Field replacement wraps the row inside a `field-type richText`
-   container. Strip the wrapper's default block layout so the inner row's
-   grid actually applies. */
-.field-type.richText > .translations-row {
-  margin-top: 0;
-  margin-bottom: 0;
-}
-
-/* ----------------------------------------------------------------------- */
-/* Header cell (title + description)                                       */
-/* ----------------------------------------------------------------------- */
-
 .translations-row__header {
   display: flex;
   flex-direction: column;
@@ -59,15 +36,10 @@
   color: var(--theme-elevation-800);
 }
 
-/* The description is a Payload FieldDescription; only neutralize its default
-   top margin — the header column already spaces its rows via `gap`. */
+/* The header's gap spaces it. */
 .translations-row__description {
   margin-top: 0;
 }
-
-/* ----------------------------------------------------------------------- */
-/* The line under the input: English left, state right                     */
-/* ----------------------------------------------------------------------- */
 
 .translations-row__meta {
   display: flex;
@@ -129,10 +101,6 @@
   margin-left: auto;
 }
 
-/* ----------------------------------------------------------------------- */
-/* Character count                                                         */
-/* ----------------------------------------------------------------------- */
-
 .translations-row__length {
   display: inline-flex;
   align-items: center;
@@ -142,8 +110,7 @@
   white-space: nowrap;
 }
 
-.translations-row__length--over,
-.translations-row__length--over svg {
+.translations-row__length--over {
   color: var(--theme-warning-600);
   font-weight: 500;
 }
@@ -151,8 +118,7 @@
 /* A `strict` key's limit is enforced by the field's JSON Schema, so going over
    is a refused save rather than untidy copy. Declared after the warning rule so
    it wins on the element that carries both classes. */
-.translations-row__length--blocking,
-.translations-row__length--blocking svg {
+.translations-row__length--blocking {
   color: var(--theme-error-600);
 }
 
@@ -161,20 +127,6 @@
   width: calc(var(--admin-body-size) * 1.1);
   height: calc(var(--admin-body-size) * 1.1);
 }
-
-/* ----------------------------------------------------------------------- */
-/* Review checkbox                                                         */
-/* ----------------------------------------------------------------------- */
-
-.translations-row__review {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--base) * 0.4);
-}
-
-/* ----------------------------------------------------------------------- */
-/* Plural key (one input per form, one shared length counter)              */
-/* ----------------------------------------------------------------------- */
 
 .translations-row__plural {
   display: flex;
@@ -216,10 +168,6 @@
   font-size: calc(var(--admin-body-size) * 0.85);
 }
 
-/* ----------------------------------------------------------------------- */
-/* String input cell (textarea)                                            */
-/* ----------------------------------------------------------------------- */
-
 .translations-row__input-cell {
   align-self: stretch;
   display: flex;
@@ -244,10 +192,6 @@
 .translations-row__lexical-shell[data-machine]:not(:focus-within) {
   border-color: var(--theme-elevation-250);
 }
-
-/* ----------------------------------------------------------------------- */
-/* Lexical editor (richText input cell)                                    */
-/* ----------------------------------------------------------------------- */
 
 .translations-row__lexical-toolbar {
   display: flex;
@@ -302,10 +246,6 @@
   text-decoration: underline;
 }
 
-/* ----------------------------------------------------------------------- */
-/* Inline link input panel (shown between toolbar and editor)              */
-/* ----------------------------------------------------------------------- */
-
 .translations-row__lexical-link-input {
   display: flex;
   align-items: flex-end;
@@ -315,10 +255,6 @@
   border: 1px solid var(--theme-elevation-150);
   border-top: 0;
   border-bottom: 0;
-}
-
-.translations-row__absent {
-  color: var(--theme-elevation-500);
 }
 
 /* The head of a translations tab: counts, the filter, mark-all. */
@@ -332,8 +268,8 @@
   border-bottom: 1px solid var(--theme-elevation-100);
 }
 
+.translations-review-bar__counts,
 .translations-review-bar__counts {
-  color: var(--theme-elevation-600);
   margin-right: auto;
 }
 
@@ -343,10 +279,6 @@
   flex-direction: column;
   gap: calc(var(--base) * 0.35);
   margin-bottom: calc(var(--base) * 0.5);
-}
-
-.translations-progress__counts {
-  color: var(--theme-elevation-600);
 }
 
 /* `Progress` grows along a row; in this column it would grow to nothing. */

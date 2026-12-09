@@ -7,12 +7,7 @@ import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin'
 import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin'
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin'
-import {
-  $createLinkNode,
-  $isLinkNode,
-  LinkNode,
-  TOGGLE_LINK_COMMAND,
-} from '@payloadcms/richtext-lexical/client'
+import { $createLinkNode, $isLinkNode, LinkNode } from '@payloadcms/richtext-lexical/client'
 import { Button, LinkIcon, TextInput } from '@payloadcms/ui'
 import {
   $createTextNode,
@@ -28,22 +23,17 @@ import {
   type LexicalNode,
   type NodeKey,
   type SerializedEditorState,
+  type TextFormatType,
 } from 'lexical'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
- * Minimal controlled Lexical editor used inside TranslationsRow for richText
- * keys. Mirrors the features of `basicRichTextEditor` from `@/lib/richEditor`
- * (Bold, Italic, Link) without depending on Payload's RSC-bound Lexical
- * pipeline — that pipeline needs server-prepared `editorConfig`,
- * `clientFeatures`, etc., none of which are accessible to a client-only Field
- * replacement.
- *
- * Value is the standard Lexical SerializedEditorState shape Payload already
- * stores for richText fields. Links are stored in Payload's format:
- * `{ type: 'link', fields: { linkType: 'custom', url, newTab: false }, ... }`.
- * Importing LinkNode from @payloadcms/richtext-lexical/client avoids pulling
- * in the server-only pino/worker_threads dependencies.
+ * A minimal controlled Lexical editor for a richText translation key, with
+ * `basicRichTextEditor`'s Bold, Italic and Link. Payload's own Lexical pipeline
+ * needs a server-built `editorConfig`, which a client-only field cannot reach.
+ * Links are stored in Payload's shape, `fields: { linkType: 'custom', url,
+ * newTab }`; `LinkNode` comes from the package's client entry, which keeps its
+ * server-only dependencies out.
  */
 
 export type TranslationLexicalValue = SerializedEditorState | null | undefined
@@ -106,27 +96,26 @@ export const TranslationLexicalEditor: React.FC<TranslationLexicalEditorProps> =
         />
       </div>
       <HistoryPlugin />
-      <PayloadLinkPlugin />
       <LinkClickPlugin />
       <OnChangePlugin
         ignoreSelectionChange
-        onChange={(editorState: EditorState) => {
-          onChange(editorState.toJSON())
-        }}
+        onChange={(editorState: EditorState) => onChange(editorState.toJSON())}
       />
-      <ExternalValueSync value={value} />
-      <ReadOnlySync readOnly={!!readOnly} />
+      <EditorSync value={value} readOnly={!!readOnly} />
     </LexicalComposer>
   )
 }
 
 /**
- * When the field's value is updated from outside (a locale switch, the fill
- * arriving or coming back) push the new state into the editor. Tagged as a
- * history merge, which `OnChangePlugin` skips, so `onChange` reports only the
- * editor's own edits.
+ * Pushes a value set from outside (a locale switch, the fill arriving or coming
+ * back) into the editor, and follows `readOnly`. The push is tagged as a history
+ * merge, which `OnChangePlugin` skips, so `onChange` reports only the editor's
+ * own edits.
  */
-const ExternalValueSync: React.FC<{ value: TranslationLexicalValue }> = ({ value }) => {
+const EditorSync: React.FC<{ value: TranslationLexicalValue; readOnly: boolean }> = ({
+  value,
+  readOnly,
+}) => {
   const [editor] = useLexicalComposerContext()
 
   useEffect(() => {
@@ -142,14 +131,8 @@ const ExternalValueSync: React.FC<{ value: TranslationLexicalValue }> = ({ value
     }
   }, [editor, value])
 
-  return null
-}
+  useEffect(() => editor.setEditable(!readOnly), [editor, readOnly])
 
-const ReadOnlySync: React.FC<{ readOnly: boolean }> = ({ readOnly }) => {
-  const [editor] = useLexicalComposerContext()
-  useEffect(() => {
-    editor.setEditable(!readOnly)
-  }, [editor, readOnly])
   return null
 }
 
@@ -193,48 +176,6 @@ const LinkClickPlugin: React.FC = () => {
   return null
 }
 
-/**
- * Handles Payload's TOGGLE_LINK_COMMAND so links are stored in Payload's
- * format: `fields: { linkType: 'custom', url, newTab }`.
- * $toggleLink is not exported from the client package so we implement
- * the minimal subset needed for this editor (single-selection links only).
- */
-const PayloadLinkPlugin: React.FC = () => {
-  const [editor] = useLexicalComposerContext()
-  useEffect(() => {
-    return editor.registerCommand(
-      TOGGLE_LINK_COMMAND,
-      (payload) => {
-        const selection = $getSelection()
-        if (!payload || !$isRangeSelection(selection)) return false
-
-        const fields = {
-          linkType: 'custom' as const,
-          url: payload.fields?.url ?? '',
-          newTab: false,
-        }
-        const nodes = selection.getNodes()
-        const firstNode = nodes[0]
-        const parent = firstNode?.getParent()
-
-        if ($isLinkNode(firstNode)) {
-          firstNode.setFields(fields)
-        } else if ($isLinkNode(parent)) {
-          parent.setFields(fields)
-        } else {
-          const textContent = selection.getTextContent()
-          const linkNode = $createLinkNode({ fields })
-          linkNode.append($createTextNode(textContent))
-          selection.insertNodes([linkNode])
-        }
-        return true
-      },
-      COMMAND_PRIORITY_EDITOR,
-    )
-  }, [editor])
-  return null
-}
-
 /** A toolbar press that leaves focus, and so the selection, in the editor. */
 const keepSelection = (event: React.MouseEvent) => event.preventDefault()
 
@@ -244,30 +185,38 @@ interface LinkPanel {
   url: string
 }
 
+const FORMATS: { format: TextFormatType; label: string; glyph: React.ReactNode }[] = [
+  { format: 'bold', label: 'Bold', glyph: <strong>B</strong> },
+  { format: 'italic', label: 'Italic', glyph: <em>I</em> },
+]
+
 const Toolbar: React.FC<{ path: string; readOnly?: boolean }> = ({ path, readOnly }) => {
   const [editor] = useLexicalComposerContext()
-  const [isBold, setIsBold] = useState(false)
-  const [isItalic, setIsItalic] = useState(false)
-  const [linkKey, setLinkKey] = useState<NodeKey | null>(null)
+  const [active, setActive] = useState<{ formats: TextFormatType[]; linkKey: NodeKey | null }>({
+    formats: [],
+    linkKey: null,
+  })
   const [panel, setPanel] = useState<LinkPanel | null>(null)
   const urlInputRef = useRef<HTMLInputElement>(null)
+  const { linkKey } = active
 
-  useEffect(() => {
-    return editor.registerUpdateListener(({ editorState }) => {
-      editorState.read(() => {
-        const selection = $getSelection()
-        if (!$isRangeSelection(selection)) {
-          setIsBold(false)
-          setIsItalic(false)
-          setLinkKey(null)
-          return
-        }
-        setIsBold(selection.hasFormat('bold'))
-        setIsItalic(selection.hasFormat('italic'))
-        setLinkKey($linkOf(selection.getNodes()[0])?.getKey() ?? null)
-      })
-    })
-  }, [editor])
+  useEffect(
+    () =>
+      editor.registerUpdateListener(({ editorState }) =>
+        editorState.read(() => {
+          const selection = $getSelection()
+          setActive(
+            $isRangeSelection(selection)
+              ? {
+                  formats: FORMATS.map((f) => f.format).filter((f) => selection.hasFormat(f)),
+                  linkKey: $linkOf(selection.getNodes()[0])?.getKey() ?? null,
+                }
+              : { formats: [], linkKey: null },
+          )
+        }),
+      ),
+    [editor],
+  )
 
   const openLink = useCallback(
     (key: NodeKey | null) => {
@@ -299,19 +248,20 @@ const Toolbar: React.FC<{ path: string; readOnly?: boolean }> = ({ path, readOnl
   /** Sets `url` on the panel's link, or makes one from the selection; an empty `url` removes the link. */
   const commitLink = (url: string) => {
     const key = panel?.key
-    if (key) {
-      editor.update(() => {
+    editor.update(() => {
+      if (key) {
         const node = $getNodeByKey(key)
         if (!$isLinkNode(node)) return
         if (url) node.setFields({ ...node.getFields(), url })
         else $unlink(node)
-      })
-    } else if (url) {
-      editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
-        fields: { linkType: 'custom', url, newTab: false },
-        text: null,
-      })
-    }
+        return
+      }
+      const selection = $getSelection()
+      if (!url || !$isRangeSelection(selection)) return
+      const link = $createLinkNode({ fields: { linkType: 'custom', url, newTab: false } })
+      link.append($createTextNode(selection.getTextContent()))
+      selection.insertNodes([link])
+    })
     setPanel(null)
   }
 
@@ -323,30 +273,24 @@ const Toolbar: React.FC<{ path: string; readOnly?: boolean }> = ({ path, readOnl
   return (
     <>
       <div className="translations-row__lexical-toolbar">
-        <Button
-          buttonStyle={isBold ? 'subtle' : 'tab'}
-          size="small"
-          margin={false}
-          disabled={readOnly}
-          onMouseDown={keepSelection}
-          onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold')}
-          aria-label="Bold"
-          extraButtonProps={{ 'aria-pressed': isBold }}
-        >
-          <strong>B</strong>
-        </Button>
-        <Button
-          buttonStyle={isItalic ? 'subtle' : 'tab'}
-          size="small"
-          margin={false}
-          disabled={readOnly}
-          onMouseDown={keepSelection}
-          onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic')}
-          aria-label="Italic"
-          extraButtonProps={{ 'aria-pressed': isItalic }}
-        >
-          <em>I</em>
-        </Button>
+        {FORMATS.map(({ format, label, glyph }) => {
+          const on = active.formats.includes(format)
+          return (
+            <Button
+              key={format}
+              buttonStyle={on ? 'subtle' : 'tab'}
+              size="small"
+              margin={false}
+              disabled={readOnly}
+              onMouseDown={keepSelection}
+              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, format)}
+              aria-label={label}
+              extraButtonProps={{ 'aria-pressed': on }}
+            >
+              {glyph}
+            </Button>
+          )
+        })}
         <Button
           buttonStyle={linkKey ? 'subtle' : 'tab'}
           size="small"

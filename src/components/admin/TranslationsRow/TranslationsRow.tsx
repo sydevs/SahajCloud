@@ -2,8 +2,10 @@
 
 import type { LengthStatus } from './lengthStatus'
 
-import { ErrorIcon, FieldDescription, Pill, WarningIcon } from '@payloadcms/ui'
+import { CheckboxInput, ErrorIcon, FieldDescription, Pill, WarningIcon } from '@payloadcms/ui'
 import React from 'react'
+
+import type { ReviewState } from '@/lib/translations/review'
 
 export interface TranslationsRowProps {
   title: string
@@ -18,8 +20,9 @@ export interface TranslationsRowProps {
   length?: LengthStatus | null
   /** The dotted key the Live Preview marks this string with, where it marks one. */
   translationKey?: string
-  /** The key's review checkbox (`ReviewToggle`). */
-  review?: React.ReactNode
+  /** The key's review state and how its checkbox moves it; a `null` state draws no checkbox. */
+  review: { state: ReviewState | null; toggle: (reviewed: boolean) => void }
+  readOnly?: boolean
   /** The preview looked for this key while it was focused, and it is not on screen. */
   absentFromPreview?: boolean
   children: React.ReactNode
@@ -29,6 +32,8 @@ export interface TranslationsRowProps {
  * One translation key: its name and description, the input, and one line
  * under it carrying the English on the left and the key's state on the right
  * — where the text comes from, its length against the limit, and its review.
+ * A review mark whose English or text moved since reads unticked, flagged for
+ * another look.
  */
 export const TranslationsRow: React.FC<TranslationsRowProps> = ({
   title,
@@ -38,43 +43,79 @@ export const TranslationsRow: React.FC<TranslationsRowProps> = ({
   source,
   length,
   translationKey,
+  review: { state, toggle },
+  readOnly,
   absentFromPreview,
-  review,
   children,
-}) => {
-  return (
-    <div className="translations-row" data-translation-key={translationKey}>
-      <div className="translations-row__layout">
-        <div className="translations-row__header">
-          <div className="translations-row__title">{title}</div>
-          {/* Payload's own field-description component, for a consistent look. */}
-          <FieldDescription
-            className="translations-row__description"
-            description={description}
-            path={path}
-          />
-        </div>
-        <div className="translations-row__input-cell">
-          {children}
-          <div className="translations-row__meta">
-            {english}
-            <div className="translations-row__status">
-              {source && (
-                <Pill pillStyle="light-gray" size="small">
-                  {source}
-                </Pill>
-              )}
-              {length && <LengthCount length={length} />}
-              {review}
-            </div>
-          </div>
-          {absentFromPreview && (
-            <div className="field-description translations-row__absent">
-              Not on this preview screen.
-            </div>
-          )}
-        </div>
+}) => (
+  <div className="translations-row" data-translation-key={translationKey}>
+    <div className="translations-row__layout">
+      <div className="translations-row__header">
+        <div className="translations-row__title">{title}</div>
+        <FieldDescription
+          className="translations-row__description"
+          description={description}
+          path={path}
+        />
       </div>
+      <div className="translations-row__input-cell">
+        {children}
+        <div className="translations-row__meta">
+          {english}
+          <div className="translations-row__status">
+            {source && (
+              <Pill pillStyle="light-gray" size="small">
+                {source}
+              </Pill>
+            )}
+            {length && <LengthCount length={length} />}
+            {state === 'stale' && (
+              <Pill pillStyle="warning" size="small">
+                Needs re-review
+              </Pill>
+            )}
+            {state && (
+              <CheckboxInput
+                checked={state === 'reviewed'}
+                label="Reviewed"
+                onToggle={() => toggle(state !== 'reviewed')}
+                readOnly={readOnly}
+              />
+            )}
+          </div>
+        </div>
+        {absentFromPreview && <div className="field-description">Not on this preview screen.</div>}
+      </div>
+    </div>
+  </div>
+)
+
+/**
+ * The English beside a translation, tagged rather than quoted so a reader
+ * tells source from target at a glance. Shared by the single-input row and
+ * each plural form, so they read identically.
+ */
+export const EnglishReference: React.FC<{
+  /** The English a reader of English sees; empty renders nothing. */
+  value: string
+  isLoading?: boolean
+  isError?: boolean
+}> = ({ value, isLoading, isError }) => {
+  const text = isLoading ? 'Loading…' : isError ? 'English unavailable' : value
+  if (!text) return null
+  return (
+    <div
+      className={[
+        'translations-row__english',
+        (isLoading || isError) && 'translations-row__english--placeholder',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <abbr className="translations-row__lang" title="English">
+        EN
+      </abbr>
+      <span className="translations-row__english-text">{text}</span>
     </div>
   )
 }

@@ -4,8 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { pluralExampleForCategory } from '@/components/admin/TranslationsRow/plural'
-import { pluralCategoriesFor } from '@/lib/translations/pluralCategories'
+import { pluralCategoriesFor, pluralExampleForCategory } from '@/lib/translations/pluralCategories'
 
 describe('pluralCategoriesFor', () => {
   it('returns only the categories a locale uses, in display order', () => {

@@ -6,10 +6,9 @@
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
 
-import { previewOrigin } from '@/components/admin/TranslationsRow/focusTarget'
 import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmationEmail'
 import { isAdminPreviewPage } from '@/lib/livePreview/adminPages'
-import { readMarks } from '@/lib/livePreview/translationPreview'
+import { previewOrigin, readMarks } from '@/lib/livePreview/translationPreview'
 import { leafPath } from '@/lib/translations/catalog'
 import {
   emailStringSchemaKey,

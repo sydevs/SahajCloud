@@ -11,12 +11,9 @@ import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { hasRichText } from '@/lib/translations/catalog'
 import { markdownToLexical } from '@/lib/translations/richText'
 
-import { EnglishReference } from './EnglishReference'
-import { ReviewToggle } from './ReviewToggle'
-import { sourceLabel } from './sourceLabel'
 import { TranslationLexicalEditor, type TranslationLexicalValue } from './TranslationLexicalEditor'
-import { TranslationsRow } from './TranslationsRow'
-import { useTranslationReview, type ReviewedKey } from './useReview'
+import { EnglishReference, TranslationsRow } from './TranslationsRow'
+import { rowReview, useTranslationReview, type ReviewedKey } from './useReview'
 
 import './styles.css'
 
@@ -35,36 +32,21 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
   const dotted = custom?.path as string
 
   const { value, setValue, showError } = useField<TranslationLexicalValue>()
-  const {
-    reference,
-    isLoading,
-    isError,
-    localeCode,
-    isDefaultLocale,
-    stateOf,
-    setReviewed,
-    filter,
-  } = useTranslationReview(globalSlug)
+  const review = useTranslationReview(globalSlug)
   const reviewed: ReviewedKey = { path: dotted, innerKey: null, plural: false }
-  const english = reference?.englishValue[dotted]
-  const englishText = typeof english === 'string' ? english : ''
-  const code = reference?.code[dotted]
-  const fillText = typeof code === 'string' ? code : ''
+  const row = rowReview(review, reviewed, value)
+  const fillText = typeof row.code === 'string' ? row.code : ''
   const fill = useMemo(() => (fillText ? markdownToLexical(fillText) : null), [fillText])
-  const state = stateOf(reviewed, value)
   const [cleared, setCleared] = useState(false)
   const filled = useRef<HTMLDivElement>(null)
   const showsFill = fill !== null && !hasRichText(value) && !cleared
 
-  if (filter === 'unreviewed' && state === 'reviewed') return null
+  if (row.hidden) return null
 
-  // Typing is reviewing: an edit marks the key against its new text, and
-  // clearing it back to the machine text takes the mark away.
   const handleChange = (next: SerializedEditorState) => {
-    const text = hasRichText(next)
-    setCleared(!text)
+    setCleared(!hasRichText(next))
     setValue(next)
-    setReviewed([{ key: reviewed, own: next }], text)
+    row.edited(next)
   }
 
   return (
@@ -79,19 +61,18 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
         description={typeof description === 'string' ? description : undefined}
         path={name}
         english={
-          !isDefaultLocale && (
-            <EnglishReference value={englishText} isLoading={isLoading} isError={isError} />
+          row.english !== undefined && (
+            <EnglishReference
+              value={typeof row.english === 'string' ? row.english : ''}
+              isLoading={review.isLoading}
+              isError={review.isError}
+            />
           )
         }
-        source={showsFill ? sourceLabel(localeCode) : null}
+        source={showsFill ? review.fillLabel : null}
         translationKey={dotted}
-        review={
-          <ReviewToggle
-            state={state}
-            readOnly={readOnly}
-            onToggle={(on) => setReviewed([{ key: reviewed, own: value }], on)}
-          />
-        }
+        review={row}
+        readOnly={readOnly}
       >
         <div ref={filled}>
           <TranslationLexicalEditor

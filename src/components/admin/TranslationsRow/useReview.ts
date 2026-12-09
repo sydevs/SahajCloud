@@ -1,6 +1,7 @@
 'use client'
 
 import { useField, useFormFields, useLocale } from '@payloadcms/ui'
+import useSWR from 'swr'
 
 import { DEFAULT_LOCALE } from '@/lib/locales'
 import { canonicalText, formsIn, isRecord } from '@/lib/translations/catalog'
@@ -17,7 +18,6 @@ import {
 } from '@/lib/translations/review'
 
 import { useReviewFilter } from './reviewFilter'
-import { useTranslationReference } from './useTranslationReference'
 
 export interface ReviewedKey {
   /** The declared dotted path the marks and the reference are keyed by. */
@@ -43,16 +43,34 @@ export function ownValue(key: Omit<ReviewedKey, 'path'>, fieldValue: unknown): u
   return isRecord(fieldValue) ? fieldValue[key.innerKey] : undefined
 }
 
+async function readReference(url: string): Promise<TranslationReference> {
+  const res = await fetch(url, { credentials: 'include' })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return (await res.json()) as TranslationReference
+}
+
 /**
- * The review marks in the form, and how to read and write one. The marks save
- * with the form as they stand, so what a row shows checked is what is stored.
- * Every English locale is a source, reviewed by nobody: `stateOf` answers
- * `null` there, and nothing is marked.
+ * Everything a translations surface reads before it draws a row: the English
+ * and code text beside each key of the edited locale, the review marks over
+ * them, and the tab's filter. The marks save with the form as they stand, so
+ * what a row shows checked is what is stored. Every English locale is a source,
+ * reviewed by nobody: `stateOf` answers `null` there, and nothing is marked.
+ *
+ * Every row of a tab shares one reference request; a later mount (another tab,
+ * another locale) reads it again, so English saved in its own form reaches the
+ * next locale opened without a reload.
  */
-function useReview(reference: TranslationReference | null, locale: string) {
-  const reviewable = !isEnglish(locale)
+export function useTranslationReview(globalSlug: string | null) {
+  const localeCode = useLocale()?.code ?? DEFAULT_LOCALE
+  const reviewable = !isEnglish(localeCode)
+  const url = globalSlug
+    ? `/api/globals/${globalSlug}/translation-reference?locale=${encodeURIComponent(localeCode)}`
+    : null
+  const { data, error, isLoading } = useSWR(url, readReference, { revalidateOnFocus: false })
+  const reference = data ?? null
   const { value, setValue } = useField<ReviewMarks>({ path: REVIEW_FIELD })
   const marks: ReviewMarks = isReviewMarks(value) ? value : {}
+  const filter = useReviewFilter(globalSlug)
 
   const textOf = (key: ReviewedKey, own: unknown) => readerText(key, own, reference?.code[key.path])
 
@@ -78,30 +96,40 @@ function useReview(reference: TranslationReference | null, locale: string) {
     setValue(next)
   }
 
-  return { reviewable, stateOf, setReviewed }
-}
-
-/**
- * Everything a translations surface reads before it draws a row: the reference
- * for the edited locale, the review marks over it, and the tab's filter.
- *
- * The per-key hide stays at the call site: `TranslationsRowField` applies it
- * per row inside its map, so folding it in here would lose it.
- */
-export function useTranslationReview(globalSlug: string | null) {
-  const localeCode = useLocale()?.code ?? DEFAULT_LOCALE
-  const { data: reference, isLoading, isError } = useTranslationReference(globalSlug, localeCode)
-  const review = useReview(reference, localeCode)
-  const filter = useReviewFilter(globalSlug)
   return {
-    ...review,
+    reviewable,
+    stateOf,
+    setReviewed,
     reference,
     isLoading,
-    isError,
+    isError: Boolean(error),
     localeCode,
     /** The source locale, which shows no English beside its own. */
     isDefaultLocale: localeCode === DEFAULT_LOCALE,
+    /** What a row calls the text it shows when nothing is saved. */
+    fillLabel: reviewable ? 'Machine translated' : 'Default',
     filter,
+  }
+}
+
+export type TranslationReview = ReturnType<typeof useTranslationReview>
+
+/**
+ * One key on its row: the English beside it, the text code supplies, its
+ * review state, whether the tab's filter hides it, and how its mark moves.
+ * Typing is reviewing: an edit marks the key against its new text, and
+ * clearing it takes the mark away.
+ */
+export function rowReview(review: TranslationReview, key: ReviewedKey, own: unknown) {
+  const state = review.stateOf(key, own)
+  return {
+    english: review.isDefaultLocale ? undefined : (review.reference?.englishValue[key.path] ?? ''),
+    code: review.reference?.code[key.path],
+    state,
+    hidden: review.filter === 'unreviewed' && state === 'reviewed',
+    toggle: (on: boolean) => review.setReviewed([{ key, own }], on),
+    edited: (next: unknown) =>
+      review.setReviewed([{ key, own: next }], canonicalText(key, next) !== undefined),
   }
 }
 

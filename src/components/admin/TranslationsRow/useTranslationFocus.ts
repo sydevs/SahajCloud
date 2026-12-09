@@ -4,11 +4,10 @@ import { useLivePreviewContext } from '@payloadcms/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
+  previewOrigin,
   TRANSLATION_FOCUS_MESSAGE,
   TRANSLATION_FOCUS_RESULT_MESSAGE,
 } from '@/lib/livePreview/translationPreview'
-
-import { previewOrigin } from './focusTarget'
 
 /**
  * Tells the Live Preview frame which translation is being edited, and hears back whether it is on

@@ -8,17 +8,18 @@ import React, { useMemo } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import type { SchemaEntry } from '@/fields/translationsField'
-import { canonicalText, isFilled, leafPath } from '@/lib/translations/catalog'
-import { pluralCategoriesFor, pluralStorageKey } from '@/lib/translations/pluralCategories'
+import { isFilled, leafPath } from '@/lib/translations/catalog'
+import {
+  pluralCategoriesFor,
+  pluralFormIn,
+  pluralStorageKey,
+} from '@/lib/translations/pluralCategories'
 
-import { EnglishReference } from './EnglishReference'
 import { FilledTextarea } from './FilledTextarea'
 import { lengthStatus } from './lengthStatus'
-import { formIn, PluralInputs } from './PluralInputs'
-import { ReviewToggle } from './ReviewToggle'
-import { sourceLabel } from './sourceLabel'
-import { TranslationsRow } from './TranslationsRow'
-import { ownValue, useTranslationReview, type ReviewedKey } from './useReview'
+import { PluralInputs } from './PluralInputs'
+import { EnglishReference, TranslationsRow } from './TranslationsRow'
+import { ownValue, rowReview, useTranslationReview, type ReviewedKey } from './useReview'
 import { useTranslationFocus } from './useTranslationFocus'
 
 import './styles.css'
@@ -40,17 +41,8 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
 
   const { value, setValue, showError } = useField<Record<string, string>>()
   const { absent, focus } = useTranslationFocus()
-  const {
-    reference,
-    isLoading,
-    isError,
-    localeCode,
-    isDefaultLocale,
-    stateOf,
-    setReviewed,
-    filter,
-  } = useTranslationReview(globalSlug)
-  const source = sourceLabel(localeCode)
+  const review = useTranslationReview(globalSlug)
+  const { isLoading, isError, localeCode, fillLabel } = review
 
   const renderEntry = (entry: SchemaEntry) => {
     const title = toWords(entry.key.replace(/_/g, '-'))
@@ -61,27 +53,24 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
       innerKey: entry.key,
       plural: entry.plural === true,
     }
-    const english = isDefaultLocale ? undefined : (reference?.englishValue[dotted] ?? '')
-    const code = reference?.code[dotted]
-    const own = ownValue(reviewed, value)
-    const state = stateOf(reviewed, own)
-    if (filter === 'unreviewed' && state === 'reviewed') return null
+    const row = rowReview(review, reviewed, ownValue(reviewed, value))
+    if (row.hidden) return null
+    const { english, code } = row
 
-    // Typing is reviewing: an edit marks the key against its new text, and
-    // clearing it back to the machine text takes the mark away.
     const change = (storageKey: string, next: string) => {
       const nextValue = { ...(value ?? {}), [storageKey]: next }
       setValue(nextValue)
-      const nextOwn = ownValue(reviewed, nextValue)
-      setReviewed([{ key: reviewed, own: nextOwn }], canonicalText(reviewed, nextOwn) !== undefined)
+      row.edited(ownValue(reviewed, nextValue))
     }
-    const review = (
-      <ReviewToggle
-        state={state}
-        readOnly={readOnly}
-        onToggle={(on) => setReviewed([{ key: reviewed, own }], on)}
-      />
-    )
+    const shared = {
+      title,
+      description: entry.description || undefined,
+      path,
+      translationKey: dotted,
+      absentFromPreview: absent === dotted,
+      review: row,
+      readOnly,
+    }
 
     // A plural key is one row of per-category inputs (only the categories
     // this locale uses), sharing a single length counter.
@@ -90,7 +79,7 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
       const codeForms = typeof code === 'object' ? code : null
       const shown = categories.map((cat) => {
         const stored = value?.[pluralStorageKey(entry.key, cat)]
-        return isFilled(stored) ? stored : (formIn(codeForms, cat) ?? '')
+        return isFilled(stored) ? stored : (pluralFormIn(codeForms, cat) ?? '')
       })
       const showsCode =
         codeForms !== null &&
@@ -98,14 +87,9 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
       return (
         <TranslationsRow
           key={entry.key}
-          title={title}
-          description={entry.description || undefined}
-          path={path}
-          source={showsCode ? source : null}
+          {...shared}
+          source={showsCode ? fillLabel : null}
           length={lengthStatus(shown, entry.maxLength, entry.strict === true)}
-          translationKey={dotted}
-          absentFromPreview={absent === dotted}
-          review={review}
         >
           <PluralInputs
             baseKey={entry.key}
@@ -129,9 +113,7 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
     return (
       <TranslationsRow
         key={entry.key}
-        title={title}
-        description={entry.description || undefined}
-        path={path}
+        {...shared}
         english={
           english !== undefined && (
             <EnglishReference
@@ -141,11 +123,8 @@ export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly
             />
           )
         }
-        source={fill !== undefined && shown === fill ? source : null}
+        source={fill !== undefined && shown === fill ? fillLabel : null}
         length={lengthStatus(shown, entry.maxLength, entry.strict === true)}
-        translationKey={dotted}
-        absentFromPreview={absent === dotted}
-        review={review}
       >
         <FilledTextarea
           value={stored}

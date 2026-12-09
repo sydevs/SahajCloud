@@ -2,24 +2,23 @@
 
 import React from 'react'
 
-import { pluralStorageKey } from '@/lib/translations/pluralCategories'
+import {
+  pluralExampleForCategory,
+  pluralFormIn,
+  pluralStorageKey,
+} from '@/lib/translations/pluralCategories'
 
-import { EnglishReference } from './EnglishReference'
 import { FilledTextarea } from './FilledTextarea'
-import { pluralExampleForCategory } from './plural'
+import { EnglishReference } from './TranslationsRow'
 
 type Forms = Partial<Record<string, string>>
-
-/** A plural form shown in a locale: its own, else what code supplies for it, `other` standing in. */
-export const formIn = (forms: Forms | null, category: string): string | undefined =>
-  forms?.[category] ?? forms?.other
 
 export interface PluralInputsProps {
   /** Base key; each category is stored at `<baseKey>_<category>`. */
   baseKey: string
   /** Locale being edited — drives the category labels' example counts. */
   localeCode: string
-  /** The categories this locale uses (already ordered), from `plural.ts`. */
+  /** The categories this locale uses, in order (`pluralCategoriesFor`). */
   categories: string[]
   values: Record<string, string>
   /** English's forms, shown under each input of another locale; `null` in English. */
@@ -65,14 +64,14 @@ export const PluralInputs: React.FC<PluralInputsProps> = ({
             <div className="translations-row__plural-input">
               <FilledTextarea
                 value={values[storageKey] ?? ''}
-                fill={formIn(code, category)}
+                fill={pluralFormIn(code, category)}
                 onChange={(next) => onChange(storageKey, next)}
                 readOnly={readOnly}
                 ariaLabel={`Translation for ${baseKey} (${category})`}
               />
               {english && (
                 <EnglishReference
-                  value={formIn(english, category) ?? ''}
+                  value={pluralFormIn(english, category) ?? ''}
                   isLoading={isLoadingEnglish}
                   isError={isErrorEnglish}
                 />

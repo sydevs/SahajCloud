@@ -39,3 +39,23 @@ export function pluralCategoriesFor(locale: string): PluralCategory[] {
   }
   return categories
 }
+
+/** A plural form in a locale: its own, else `other` standing in. */
+export function pluralFormIn(
+  forms: Partial<Record<string, string>> | null,
+  category: string,
+): string | undefined {
+  return forms?.[category] ?? forms?.other
+}
+
+/**
+ * A count a category is for in a locale (Russian `few` → 2), or `null` where no
+ * whole number selects it (Russian `other`, Czech `many`: fractions only).
+ */
+export function pluralExampleForCategory(locale: string, category: string): number | null {
+  const rules = new Intl.PluralRules(locale)
+  for (let n = 1; n <= 200; n++) {
+    if (rules.select(n) === category) return n
+  }
+  return null
+}
