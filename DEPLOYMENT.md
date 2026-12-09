@@ -509,7 +509,7 @@ browser origin, as an app's key does — and its notes say so.
 ## Verifying Deployments
 
 Beyond the health and API checks in step 5 above: log in to the admin panel, create a test
-record in a collection, upload a test file (R2), and trigger a password reset (Resend). To test
+record in a collection, upload a test file (R2), and request a sign-in link (Resend). To test
 Sentry capture (production only — `503` in development):
 
 ```bash
