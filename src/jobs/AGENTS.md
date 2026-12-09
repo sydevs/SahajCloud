@@ -20,7 +20,6 @@ What follows is only what a job's code cannot say for itself.
   chosen by `month % 3` — that is how 8 months of uploads in 12 were never scanned at all. ⚠ Review
   a run against real data with the `dryRun` input from the admin Jobs UI before trusting a new
   window or threshold: it counts and logs both phases and writes nothing.
-- **`CheckCachePurge`** — weekly, production only: a no-op tag purge (`checkCloudflarePurge`, `src/plugins/cache/purge.ts`) that throws a plain `Error` when the zone or key is unset, Cloudflare refuses (a lost Cache Purge permission is 403, code 10000) or the request fails, so Sentry gets an `error` the weekly audit can file. The write-path purge only logs a warning, and nothing else holds a Cloudflare key.
 - **`SyncLectureMetadata`** — to run one now, queue it from the admin Jobs UI: `jobs:run --queue
 monthly` only drains a row already past its `waitUntil`.
 - **`ExpireEvents`** — a schedule that ran out gets `verificationStage: 'finished'` without

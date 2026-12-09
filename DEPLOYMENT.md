@@ -263,9 +263,8 @@ is a **silent no-op** and the `s-maxage` TTL is the only invalidation.
 > without the permission gets a 403 and logs a warn. Either way the TTL is all that invalidates. Limits are generous against our use: we purge one
 > tag per write, against a 100-tags-per-call ceiling. (#710)
 >
-> **The `checkCachePurge` job checks this weekly** (Mondays 08:00 UTC, production only): it purges a
-> tag no response carries, and reports to Sentry at `error` when the zone or key is unset, Cloudflare
-> answers non-2xx (a lost permission is 403, code 10000), or the request fails.
+> **The weekly `checkCachePurge` job checks this in production**, and reports an unset zone or key,
+> or a refused purge, to Sentry at `error`.
 
 ### Globals are cacheable reads too (#710)
 
