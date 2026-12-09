@@ -15,8 +15,10 @@ import pRetry from 'p-retry'
 
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { isRecord } from '@/lib/utilities/isRecord'
+import type { RegionBbox } from '@/payload-types'
 
 import {
+  bboxOf,
   type MapboxContextLayer,
   type MapboxFeature,
   type MapboxMatchCode,
@@ -328,7 +330,14 @@ export function addressFeatureMapboxId(location: GeocodedLocation): string | nul
  * ISO code (`ownIsoCode`), and null for any other kind of place or one Mapbox gives none.
  */
 export type PointOutcome =
-  { status: 'found'; latitude: number; longitude: number; isoCode: string | null } | LookupFailure
+  | {
+      status: 'found'
+      latitude: number
+      longitude: number
+      isoCode: string | null
+      bbox: RegionBbox
+    }
+  | LookupFailure
 
 /**
  * The point of the place a stored Geocoding v6 `mapbox_id` names — a region's
@@ -356,5 +365,11 @@ export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome>
   if (!coordinates || feature?.properties?.mapbox_id !== mapboxId) return { status: 'missed' }
   const [longitude, latitude] = coordinates
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { status: 'missed' }
-  return { status: 'found', latitude, longitude, isoCode: ownIsoCode(feature) ?? null }
+  return {
+    status: 'found',
+    latitude,
+    longitude,
+    isoCode: ownIsoCode(feature) ?? null,
+    bbox: bboxOf(feature),
+  }
 }
