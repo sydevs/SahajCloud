@@ -150,12 +150,7 @@ export async function readTranslations(
  * stored value equal to it adds nothing to.
  */
 export function codeTranslations(payload: Payload, slug: string, locale: string): Doc {
-  return resolveDocument(translationLeavesOf(payload, slug), {
-    override: null,
-    machine: machineFileFor(slug, locale),
-    englishOverride: null,
-    english: true,
-  })
+  return resolveDocument(translationLeavesOf(payload, slug), codeLayers(slug, locale, true))
 }
 
 /** What a client sees when storage cannot be read: code's layers, or with `?merge=false` nothing. */
