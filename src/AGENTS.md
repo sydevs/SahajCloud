@@ -83,7 +83,9 @@ is in its own header comment; what follows is only what no single file can say.
 
 - **`richEditor/`** — never re-export `plainTextToLexical` or `lexicalToPlainText` from the
   barrel: the barrel is the editor presets, so a caller reaching a conversion through it pulls the
-  whole Lexical config. Nothing else may flatten Lexical (#961).
+  whole Lexical config. Nothing else may flatten Lexical to plain text (#961). The one other
+  flattener, `translations/richText.ts`'s `lexicalToMarkdown`, writes Markdown instead: a
+  translation keeps its bold, italic and links, and a review mark hashes them.
 - **`antiSpam/`** — two owners by construction: the write guard refuses a link at create, and the
   screening job bins one it finds later. Both must read one derivation of which fields to check
   (#948).

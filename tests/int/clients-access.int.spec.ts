@@ -30,7 +30,6 @@ import { handleEndpoints } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { loadInstallRecord } from '@/components/admin/InstallGuide/installRecord'
-import { SKIP_AVAILABLE_LOCALES_CHECK } from '@/fields/availableLocalesField'
 import { getRegionOwners } from '@/lib/atlas/regionOwners'
 import type { CanonicalVerification } from '@/lib/clients/verification'
 import { EMPTY_VERIFICATION } from '@/lib/clients/verification'
@@ -374,10 +373,6 @@ describe('Clients access', () => {
         slug: 'sy-atlas-config',
         data: { availableLocales: ['en'], canonicalFallbackClient: otherClient.id },
         overrideAccess: true,
-        // Nothing is published in this suite's schema, and `availableLocales`
-        // refuses an unpublished locale. The flag is the local-API escape the
-        // field ships for exactly this.
-        context: { [SKIP_AVAILABLE_LOCALES_CHECK]: true },
       })
 
       const global = await payload.findGlobal({

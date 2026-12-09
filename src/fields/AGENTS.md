@@ -57,6 +57,14 @@ offset again, producing environment-dependent results. `rrule-temporal`
 handles timezones natively via `Temporal.ZonedDateTime`, eliminating this
 class of bugs entirely.
 
+## State machine field
+
+`stateMachineField(machine, …)` mounts a lifecycle's state column with the guard that holds it.
+
+⚠ **A lifecycle's column is derived from the field that mounts it, never named by a reader** —
+`imports` and `clients` each carry a `status` no machine governs (#1370). `mountedLifecycle`'s
+JSDoc has why. `tests/unit/sanitized-config-rules.spec.ts` holds it.
+
 ## Secret field
 
 `secretField()` (`src/fields/secretField/`) is a stored credential and the control that sets it.

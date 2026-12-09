@@ -1,5 +1,5 @@
 /**
- * Tests for buildTranslationTabs() — the factory that converts a nested JSON
+ * Tests for contentTabs() — the factory that converts a nested JSON
  * schema into PayloadCMS tabs. After issue #414 each leaf group emits one
  * localized JSON field (for its string keys, rendered as rows by
  * TranslationsRow) plus one richText field per richText key. The legacy
@@ -18,11 +18,10 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildTranslationTabs,
+  translationsProgressField,
   type SchemaEntry,
-  type TranslationsSchema,
 } from '@/fields/translationsField'
-import { EMAIL_STRING_DEFAULTS } from '@/lib/translations/emailStrings'
-import { PLURAL_CATEGORIES } from '@/lib/translations/pluralCategories'
+import type { TranslationsSchema } from '@/lib/translations/catalog'
 
 /** The emitted JSON Schema, as much of it as these assertions read. */
 interface JsonSchemaObject {
@@ -32,6 +31,19 @@ interface JsonSchemaObject {
   additionalProperties: boolean
   required?: string[]
   properties: Record<string, { type: string; description?: string; maxLength?: number }>
+}
+
+/**
+ * The tabs without each tab's review bar, so the cases below index the fields
+ * they are about. The bar has its own cases at the end of this file.
+ */
+function contentTabs(...args: Parameters<typeof buildTranslationTabs>) {
+  return buildTranslationTabs(...args).map((tab) => ({
+    ...tab,
+    fields: tab.fields.filter(
+      (field) => !('name' in field && field.name?.endsWith('__review_bar')),
+    ),
+  })) as ReturnType<typeof buildTranslationTabs>
 }
 
 describe('buildTranslationTabs', () => {
@@ -53,7 +65,7 @@ describe('buildTranslationTabs', () => {
         },
       }
 
-      const tabs = buildTranslationTabs(schema, 'test-translations')
+      const tabs = contentTabs(schema, 'test-translations')
 
       expect(tabs).toHaveLength(2)
       expect(tabs[0].label).toBe('Common')
@@ -62,8 +74,8 @@ describe('buildTranslationTabs', () => {
     })
 
     it('returns no tabs for empty schemas', () => {
-      expect(buildTranslationTabs({ type: 'object' }, 'x')).toHaveLength(0)
-      expect(buildTranslationTabs({ type: 'object', properties: {} }, 'x')).toHaveLength(0)
+      expect(contentTabs({ type: 'object' }, 'x')).toHaveLength(0)
+      expect(contentTabs({ type: 'object', properties: {} }, 'x')).toHaveLength(0)
     })
   })
 
@@ -82,7 +94,7 @@ describe('buildTranslationTabs', () => {
         },
       }
 
-      const tabs = buildTranslationTabs(schema, 'test')
+      const tabs = contentTabs(schema, 'test')
       const fields = tabs[0].fields as Array<{ name: string; type: string }>
       expect(fields).toHaveLength(1)
       expect(fields[0]).toMatchObject({ name: 'welcome', type: 'json' })
@@ -108,7 +120,7 @@ describe('buildTranslationTabs', () => {
         },
       }
 
-      const tabs = buildTranslationTabs(schema, 'test')
+      const tabs = contentTabs(schema, 'test')
       const group = tabs[0].fields[0] as unknown as {
         type: 'group'
         name: string
@@ -149,7 +161,7 @@ describe('buildTranslationTabs', () => {
         },
       }
 
-      const tabs = buildTranslationTabs(schema, 'wm-app-translations')
+      const tabs = contentTabs(schema, 'wm-app-translations')
       const field = tabs[0].fields[0] as {
         admin?: {
           components?: { Field?: string }
@@ -178,7 +190,7 @@ describe('buildTranslationTabs', () => {
         },
       }
 
-      const tabs = buildTranslationTabs(schema, 'sy-atlas-translations')
+      const tabs = contentTabs(schema, 'sy-atlas-translations')
       const field = tabs[0].fields[0] as {
         admin?: { custom?: { schemaEntries?: SchemaEntry[] } }
       }
@@ -206,7 +218,7 @@ describe('buildTranslationTabs', () => {
         },
       }
 
-      const tabs = buildTranslationTabs(schema, 'sy-atlas-translations')
+      const tabs = contentTabs(schema, 'sy-atlas-translations')
       const field = tabs[0].fields[0] as {
         admin?: { custom?: { schemaEntries?: SchemaEntry[] } }
         jsonSchema?: { schema: JsonSchemaObject }
@@ -233,19 +245,6 @@ describe('buildTranslationTabs', () => {
       ])
     })
 
-    it('EMAIL_STRING_DEFAULTS covers every plural form the field builder can store', () => {
-      // The field builder expands a plural key to every `PLURAL_CATEGORIES` form,
-      // but `resolveEmailStrings`/`withDefaults` only preserves keys present in the
-      // defaults — so an uncovered category would silently drop a translated
-      // `_few`/`_many`. Guards that the two layers stay in sync.
-      const pluralEmailKeys = ['sessions_count'] // keys declared `plural: true` in the emails group
-      for (const base of pluralEmailKeys) {
-        for (const category of PLURAL_CATEGORIES) {
-          expect(EMAIL_STRING_DEFAULTS).toHaveProperty(`${base}_${category}`)
-        }
-      }
-    })
-
     // Supplying a `validate` REPLACES Payload's built-in `json` validator, which
     // is the one bound to `jsonSchema`. The one here therefore COMPOSES it: it
     // adds back the array check the built-in short-circuits past, then
@@ -261,7 +260,7 @@ describe('buildTranslationTabs', () => {
         },
       }
 
-      const tabs = buildTranslationTabs(schema, 'test')
+      const tabs = contentTabs(schema, 'test')
       const field = tabs[0].fields[0] as {
         localized?: boolean
         jsonSchema?: unknown
@@ -291,7 +290,7 @@ describe('buildTranslationTabs', () => {
         },
       }
 
-      const tabs = buildTranslationTabs(schema, 'test')
+      const tabs = contentTabs(schema, 'test')
       const fields = tabs[0].fields as Array<{ name: string; type: string }>
       expect(fields).toHaveLength(1)
       expect(fields[0]).toMatchObject({ name: 'legal_body', type: 'richText' })
@@ -315,7 +314,7 @@ describe('buildTranslationTabs', () => {
         },
       }
 
-      const tabs = buildTranslationTabs(schema, 'test')
+      const tabs = contentTabs(schema, 'test')
       const fields = tabs[0].fields as Array<{ name: string; type: string }>
 
       expect(fields.map((f) => ({ name: f.name, type: f.type }))).toEqual([
@@ -337,7 +336,7 @@ describe('buildTranslationTabs', () => {
         },
       }
 
-      const tabs = buildTranslationTabs(schema, 'wm-app-translations')
+      const tabs = contentTabs(schema, 'wm-app-translations')
       const field = tabs[0].fields[0] as {
         admin?: {
           components?: { Field?: string }
@@ -357,7 +356,7 @@ describe('buildTranslationTabs', () => {
 
   describe('screenshot field', () => {
     it('emits a UI field when the leaf group declares a screenshot', () => {
-      const tabs = buildTranslationTabs(
+      const tabs = contentTabs(
         {
           type: 'object',
           properties: {
@@ -405,7 +404,7 @@ describe('buildTranslationTabs', () => {
     }
 
     it('injects the field first in a tab that declares a preview', () => {
-      const [search] = buildTranslationTabs(withPreview, 'sy-atlas-translations')
+      const [search] = contentTabs(withPreview, 'sy-atlas-translations')
       const fields = search!.fields as Array<{ name: string; type: string }>
 
       expect(fields[0]).toMatchObject({ name: 'search__preview_target', type: 'ui' })
@@ -413,7 +412,7 @@ describe('buildTranslationTabs', () => {
     })
 
     it('injects nothing in a tab that declares none', () => {
-      const [, emails] = buildTranslationTabs(withPreview, 'sy-atlas-translations')
+      const [, emails] = contentTabs(withPreview, 'sy-atlas-translations')
       const fields = emails!.fields as Array<{ name: string; type: string }>
 
       expect(fields.some((field) => field.type === 'ui')).toBe(false)
@@ -423,7 +422,7 @@ describe('buildTranslationTabs', () => {
     // belongs to the tab, outside that wrapper — a collapsed sub-group mounts
     // its own fields, so one placed inside would fire for every sub-group.
     it('sits outside the group wrapper on a nested tab', () => {
-      const [, , filters] = buildTranslationTabs(withPreview, 'sy-atlas-translations')
+      const [, , filters] = contentTabs(withPreview, 'sy-atlas-translations')
       const fields = filters!.fields as Array<{ name: string; type: string }>
 
       expect(fields[0]).toMatchObject({ name: 'filters__preview_target', type: 'ui' })
@@ -431,7 +430,7 @@ describe('buildTranslationTabs', () => {
     })
 
     it('reaches the browser under admin.custom, carrying data and no function', () => {
-      const [search] = buildTranslationTabs(withPreview, 'sy-atlas-translations')
+      const [search] = contentTabs(withPreview, 'sy-atlas-translations')
       const field = (search!.fields as Field[])[0]!
 
       const toClient = (input: Field) =>
@@ -459,7 +458,7 @@ describe('buildTranslationTabs', () => {
 
   describe('jsonSchema on the JSON field', () => {
     function getSchema(schema: TranslationsSchema, fieldName: string): JsonSchemaObject {
-      const tabs = buildTranslationTabs(schema, 'sy-atlas-translations')
+      const tabs = contentTabs(schema, 'sy-atlas-translations')
       const field = tabs[0].fields.find(
         (f) => 'name' in f && (f as { name?: string }).name === fieldName,
       ) as { jsonSchema?: { uri: string; fileMatch: string[]; schema: JsonSchemaObject } }
@@ -574,7 +573,7 @@ describe('buildTranslationTabs', () => {
           },
         },
       }
-      const tabs = buildTranslationTabs(nested, 'wm-web-translations')
+      const tabs = contentTabs(nested, 'wm-web-translations')
       const group = tabs[0].fields[0] as {
         fields: { fields: { jsonSchema?: { schema: JsonSchemaObject } }[] }[]
       }
@@ -582,5 +581,70 @@ describe('buildTranslationTabs', () => {
         'WmWebTranslationsMapA11yStrings',
       )
     })
+  })
+})
+
+describe('the review bar', () => {
+  const schema: TranslationsSchema = {
+    type: 'object',
+    properties: {
+      welcome: {
+        type: 'object',
+        preview: { path: '/welcome' },
+        properties: {
+          title: { type: 'string', description: 'Title' },
+          items: { type: 'string', plural: true, description: 'Items' },
+          legal: { type: 'richText', description: 'Legal' },
+        },
+      },
+    },
+  } as never
+
+  it('comes first in a tab, after its preview target, and names every key', () => {
+    const [tab] = buildTranslationTabs(schema, 'test-translations')
+    const fields = tab!.fields as Array<{
+      name: string
+      type: string
+      admin?: { custom?: { globalSlug: string; keys: unknown[] } }
+    }>
+
+    expect(fields[0]).toMatchObject({ name: 'welcome__preview_target' })
+    expect(fields[1]).toMatchObject({ name: 'welcome__review_bar', type: 'ui' })
+    expect(fields[1]!.admin?.custom?.globalSlug).toBe('test-translations')
+    expect(fields[1]!.admin?.custom?.keys).toEqual([
+      { path: 'welcome.title', field: 'welcome', innerKey: 'title', plural: false },
+      { path: 'welcome.items', field: 'welcome', innerKey: 'items', plural: true },
+      { path: 'welcome.legal', field: 'welcome_legal', innerKey: null, plural: false },
+    ])
+  })
+
+  it('lists the keys of every tab, in tab order, for the progress above the tabs', () => {
+    const twoTabs = {
+      type: 'object',
+      properties: {
+        ...schema.properties,
+        about: { type: 'object', properties: { name: { type: 'string' } } },
+      },
+    } as never
+    const tabs = buildTranslationTabs(twoTabs, 'test-translations')
+    const progress = translationsProgressField(twoTabs, 'test-translations')
+    const custom = progress.admin?.custom as { tabs: { keys: unknown[] }[] }
+    const barKeys = tabs.map(
+      (tab) =>
+        (
+          tab.fields.find((f) => 'name' in f && f.name?.endsWith('__review_bar')) as {
+            admin: { custom: { keys: unknown[] } }
+          }
+        ).admin.custom.keys,
+    )
+    expect(custom.tabs.map((tab) => tab.keys)).toEqual(barKeys)
+  })
+
+  it('gives each richText field the declared path of its key', () => {
+    const [tab] = buildTranslationTabs(schema, 'test-translations')
+    const legal = (
+      tab!.fields as Array<{ name: string; admin?: { custom?: { path?: string } } }>
+    ).find((field) => field.name === 'welcome_legal')
+    expect(legal?.admin?.custom?.path).toBe('welcome.legal')
   })
 })

@@ -377,6 +377,7 @@ describe('Job schedules', () => {
       'jobs/CleanupOrphanedMedia/CleanupOrphanedMedia.ts',
       'jobs/Digests/SendDigests.ts',
       'jobs/ExpireEvents/ExpireEvents.ts',
+      'jobs/PruneTranslations/PruneTranslations.ts',
       'jobs/RecoverLostJobs/RecoverLostJobs.ts',
       'jobs/RegistrationNotifications/SendPostEventFollowUps.ts',
       'jobs/RegistrationNotifications/SendSessionReminders.ts',

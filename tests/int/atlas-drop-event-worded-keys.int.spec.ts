@@ -22,7 +22,7 @@ import { withSchema } from '../utils/withSchema'
 
 const SLUG = 'sy-atlas-translations'
 const TABLE = 'sy_atlas_translations'
-const FULL = 'This class is full'
+const FULL = 'This class is full right now'
 
 describe('atlas translations: the retired event-worded keys', () => {
   let payload: Payload
@@ -33,7 +33,8 @@ describe('atlas translations: the retired event-worded keys', () => {
     payload = testEnv.payload
     cleanup = testEnv.cleanup
 
-    // Through the API first, so the row and its version row exist at all.
+    // Through the API first, so the row and its version row exist at all. A
+    // save stores deltas, so the word differs from the schema's `default`.
     await payload.updateGlobal({ slug: SLUG, data: { event: { display: { class_full: FULL } } } })
   })
 

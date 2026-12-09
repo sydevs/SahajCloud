@@ -31,10 +31,11 @@ import { clientEntries, findInImportGraph, sourceFiles, sourceOf, SRC } from '..
  * is what a reader needs to find the import to cut. Story in `src/AGENTS.md`.
  *
  * Two kinds of row. Most drag a Node-only dependency in with them. The access
- * barrel is here for its weight instead: it is the rule `src/AGENTS.md` states,
- * and without its own row it is caught only while it happens to reach
- * `lib/env/server.ts` — cut that one edge and the browser still downloads
- * `accessPlugin`, `fieldAccess`, `accessConfigs` and `permissions`.
+ * barrel and the machine registry are here for their weight instead. The
+ * barrel is the rule `src/AGENTS.md` states, and without its own row it is
+ * caught only while it happens to reach `lib/env/server.ts` — cut that one edge
+ * and the browser still downloads `accessPlugin`, `fieldAccess`,
+ * `accessConfigs` and `permissions`.
  */
 const SERVER_ONLY = new Map(
   [
@@ -49,6 +50,10 @@ const SERVER_ONLY = new Map(
     [
       'plugins/email/senders.ts',
       'reads unprefixed env, which is not substituted into a client bundle (#790)',
+    ],
+    [
+      'lib/translations/machine/index.ts',
+      'every machine translation, about 2.6 MB — the browser gets them from translation-reference',
     ],
   ].map(([file, reason]) => [join(SRC, file), reason]),
 )

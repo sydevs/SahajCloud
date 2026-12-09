@@ -5,6 +5,7 @@ import { CleanupOrphanedMedia } from './CleanupOrphanedMedia/CleanupOrphanedMedi
 import { DeliverSubmissions } from './DeliverSubmissions/DeliverSubmissions'
 import { SendDigests } from './Digests/SendDigests'
 import { ExpireEvents } from './ExpireEvents/ExpireEvents'
+import { PruneTranslations } from './PruneTranslations/PruneTranslations'
 import { RecoverLostJobs } from './RecoverLostJobs/RecoverLostJobs'
 import { SendPostEventFollowUps } from './RegistrationNotifications/SendPostEventFollowUps'
 import { SendSessionReminders } from './RegistrationNotifications/SendSessionReminders'
@@ -21,6 +22,7 @@ export const tasks = [
   CleanupOrphanedMedia,
   DeliverSubmissions,
   ExpireEvents,
+  PruneTranslations,
   RecoverLostJobs,
   ScreenSubmissions,
   SendPostEventFollowUps,

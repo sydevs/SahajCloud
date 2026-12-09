@@ -7,7 +7,7 @@
  * to a page's box.
  *
  * Walks every region whose coordinates are empty, that is a country or state with no code,
- * or that has no box, asks
+ * or that has no box or one under 1 km a side, asks
  * Mapbox for each id in turn, and prints what it would write. A manual region takes only its
  * box, computed from its circle with no request. A place Mapbox gives no code or box keeps none.
  *
@@ -33,7 +33,7 @@ import { parseArgs } from 'node:util'
 
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
-import { circleBbox } from '../src/collections/Regions/regionBbox'
+import { circleBbox, withMinimumSide } from '../src/collections/Regions/regionBbox'
 import { lookupMapboxPoint } from '../src/lib/mapbox/geocoder'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
@@ -80,7 +80,12 @@ async function main(): Promise<void> {
     region.latitude == null || region.longitude == null
   const needsCode = (region: (typeof docs)[number]) =>
     (region.level === 'country' || region.level === 'region') && !region.isoCode
-  const needsBbox = (region: (typeof docs)[number]) => region.level !== 'venue' && !region.bbox
+  // An undersized box is one stored before the 1 km minimum. Compared by value:
+  // withMinimumSide promises the same box back, never the same array, so a
+  // reference compare would ask Mapbox for every region and rewrite every box.
+  const needsBbox = (region: (typeof docs)[number]) =>
+    region.level !== 'venue' &&
+    (!region.bbox || withMinimumSide(region.bbox)?.join() !== region.bbox.join())
   const todo = docs.filter(
     (region) =>
       !skipped.has(region.id) &&
@@ -113,7 +118,9 @@ async function main(): Promise<void> {
         }
       : {}
     const throughHooks = Object.keys(hooked).length > 0
-    const bbox = found ? found.bbox : circleBbox(region.latitude, region.longitude, region.radius)
+    const bbox = found
+      ? withMinimumSide(found.bbox)
+      : circleBbox(region.latitude, region.longitude, region.radius)
     const data = { ...hooked, ...(needsBbox(region) && bbox && { bbox }) }
     if (Object.keys(data).length === 0) {
       console.log(`${label}: nothing to store`)

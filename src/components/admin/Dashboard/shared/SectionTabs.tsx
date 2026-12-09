@@ -10,7 +10,7 @@ import type { OverviewProgress } from '@/lib/atlasOverview/status'
 
 import styles from './Dashboard.module.css'
 import { sectionHref } from './model'
-import { Count } from '../../helpers/listControls'
+import { CountBadge } from '../../helpers/CountBadge'
 
 interface SectionTab {
   /** `null` hides the count — a section that is not a to-do list. */
@@ -59,7 +59,7 @@ export function SectionTabs({
                 <CheckIcon />
               </span>
             ) : (
-              <Count value={tab.count} />
+              <CountBadge value={tab.count} />
             )}
           </Link>
         ))}

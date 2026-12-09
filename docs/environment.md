@@ -99,6 +99,8 @@ Two guards stand between a credential and this public repository, and neither co
 gitleaks git --no-banner --redact --log-opts="origin/main..HEAD"
 ```
 
+A generated file whose values are hashes by construction is the one exception: a single entry joins its path to the value's exact shape and the one rule it trips, with `condition = "AND"`, so the path never stands alone. The machine translations' `sources` hashes (`textHash`, 14 hex digits) are that entry — a key named `auth.login.password_label` beside one reads to `generic-api-key` as a credential.
+
 `gitleaks dir . --no-banner --redact` sweeps the working tree instead, which is the check for a fresh clone. ⚠ It reads **gitignored** files too, `.env.local` and `.env.claude.local` among them, so on a configured checkout it reports the real credentials there. Rotate or move one of those; never allowlist it.
 
 ## Environment Variable Validation

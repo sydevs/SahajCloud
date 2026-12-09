@@ -8,14 +8,9 @@
  * only ever means the column predates the field — which is exactly what
  * production looks like the moment this deploys, and is untestable through
  * `updateGlobal`.
- *
- * `unpublishedLocales` is here too: it is pure, and its two input shapes (a
- * per-locale map, and a plain string from a global without `localizeStatus`)
- * are cheaper to enumerate than to arrange in a database.
  */
 import { describe, expect, it } from 'vitest'
 
-import { unpublishedLocales } from '@/fields/availableLocalesField'
 import { parseAvailableLocales, readAvailableLocales } from '@/lib/translations/availableLocales'
 
 describe('parseAvailableLocales', () => {
@@ -63,36 +58,5 @@ describe('readAvailableLocales', () => {
     expect(readAvailableLocales(undefined)).toEqual(['en'])
     expect(readAvailableLocales([])).toEqual(['en'])
     expect(readAvailableLocales(['klingon'])).toEqual(['en'])
-  })
-})
-
-describe('unpublishedLocales', () => {
-  it('names the locales whose per-locale status is not published', () => {
-    const status = { en: 'published', fr: 'draft', nl: 'published' }
-    expect(unpublishedLocales(status, ['en', 'fr', 'nl'])).toEqual(['fr'])
-  })
-
-  it('treats a locale absent from the map as unpublished', () => {
-    expect(unpublishedLocales({ en: 'published' }, ['en', 'de'])).toEqual(['de'])
-  })
-
-  it('returns nothing when every selected locale is published', () => {
-    expect(unpublishedLocales({ en: 'published', fr: 'published' }, ['en', 'fr'])).toEqual([])
-  })
-
-  // A global without `localizeStatus` stores one status for everything, so the
-  // answer is all-or-nothing. Since #709 every translations global sets the
-  // flag, so this branch has no caller — it is what lets the field mount on a
-  // new surface before that global opts in.
-  it('reads a plain string status as all-or-nothing', () => {
-    expect(unpublishedLocales('published', ['en', 'fr'])).toEqual([])
-    expect(unpublishedLocales('draft', ['en', 'fr'])).toEqual(['en', 'fr'])
-  })
-
-  // A global that has never been written returns no `_status` at all. Failing
-  // closed is the safe direction: nothing is published until something says so.
-  it('treats a missing status as nothing published', () => {
-    expect(unpublishedLocales(undefined, ['en'])).toEqual(['en'])
-    expect(unpublishedLocales(null, ['en', 'fr'])).toEqual(['en', 'fr'])
   })
 })

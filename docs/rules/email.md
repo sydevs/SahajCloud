@@ -177,11 +177,7 @@ Email glue lives in the plugin (`@/plugins/email`). Only JSX templates live in `
 
 ## Localized copy & plural forms
 
-Registrant-facing chrome is resolved **server-side** by `resolveEmailStrings()` (`src/lib/translations/emailStrings.ts`) from the Atlas `emails` translation group, merged over the English `EMAIL_STRING_DEFAULTS`. Templates receive resolved strings as props and never query.
-
-**Keep that merge, even though the CMS now merges English too.** `clientEnglishFallback` (#705) fills a blank key from the CMS's own English — but only for a read whose `req.user.collection` is `clients`. `resolveEmailStrings` reads as a manager or with no user at all, so it never sees that hook. The two are complementary rather than duplicated: the hook covers a key an operator translated into English but not French, and `EMAIL_STRING_DEFAULTS` covers a key nobody has entered anywhere.
-
-`PLURAL_CATEGORIES` now lives in `src/lib/translations/pluralCategories.ts`, re-exported from `@/fields/translationsField` for existing importers.
+Registrant-facing chrome is resolved **server-side** by `resolveEmailStrings()` (`src/lib/translations/emailStrings.ts`) from the Atlas `emails` translation group, through the same resolver an API client reads: the locale's override, its machine translation, then English (`src/lib/translations/AGENTS.md`). Templates receive resolved strings as props and never query.
 
 **A template reads its strings through `createTranslator(strings, locale)`** (`src/lib/translations/translator.ts`): i18next, with the `%{name}` delimiters SahajAtlasWeb and WeMeditateWeb configure too, so a string renders alike in an email and on either site. **Bind it to a `t` first** — never `createTranslator(strings)(key, values)` at the use site.
 
@@ -195,10 +191,10 @@ t('sessions_count', { count })
 ```
 
 - i18next selects the form via `Intl.PluralRules(locale)` — the platform's own CLDR data, so no per-language logic is hardcoded. A form a locale leaves out falls back to its `_other`.
-- English defaults define all four forms, so a locale missing a `few`/`many` translation still falls back to sensible English.
+- A plural key's English `default` defines all four forms, so a locale missing a `few`/`many` translation still falls back to sensible English.
 - **The type enforces both halves**: a plural base key does not compile without a `count`, and one form of a family does not compile at all.
 - **Thread the registrant `locale` into the template.** Without it, `createTranslator` applies English plural rules for every locale.
-- To add a pluralized key: mark it `plural: true` in `translationsSchema.json`, add the four-form family to `EMAIL_STRING_DEFAULTS`, then call `t('<key>', { count })` at the use site.
+- To add a pluralized key: mark it `plural: true` in `translationsSchema.json` with all four English forms as its `default`, then call `t('<key>', { count })` at the use site. `pnpm translations:machine` lists it for every other locale.
 
 ## Authentication features
 
