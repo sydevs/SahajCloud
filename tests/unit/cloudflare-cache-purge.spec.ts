@@ -134,6 +134,14 @@ describe('checkCloudflarePurge', () => {
     expect(JSON.parse(init.body as string)).toEqual({ tags: [PURGE_CHECK_TAG] })
   })
 
+  it('throws on a 200 that says success: false', async () => {
+    configure()
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValue(response(200, { success: false, errors: [{ code: 1001, message: 'x' }] }))
+    await expect(checkCloudflarePurge({ fetchFn })).rejects.toThrow(/HTTP 200 \(1001 x\)/)
+  })
+
   it('throws on a 403, naming the status and code but never the key', async () => {
     configure()
     const fetchFn = vi.fn().mockResolvedValue(

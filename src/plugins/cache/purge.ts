@@ -111,6 +111,7 @@ export async function purgeCloudflareCache(
 export const PURGE_CHECK_TAG = 'sahajcloud-purge-permission-check'
 
 const PurgeResponseSchema = z.object({
+  success: z.boolean().optional(),
   errors: z
     .array(z.object({ code: z.number().optional(), message: z.string().optional() }))
     .catch([]),
@@ -119,7 +120,8 @@ const PurgeResponseSchema = z.object({
 /**
  * Throws unless Cloudflare would accept a purge, by purging `PURGE_CHECK_TAG`.
  *
- * A missing permission answers 403 with code 10000. The message names the status and
+ * Cloudflare can answer 200 with `success: false`, so both are read. A missing
+ * permission answers 403 with code 10000. The message names the status and
  * Cloudflare's error codes, never the key. Outside production it returns
  * without a request.
  */
@@ -136,7 +138,7 @@ export async function checkCloudflarePurge({
 
   const res = await postPurge(fetchFn, target, { tags: [PURGE_CHECK_TAG] })
   const body = PurgeResponseSchema.safeParse(await res.json().catch(() => null)).data
-  if (res.ok) return
+  if (res.ok && body?.success !== false) return
 
   const codes = (body?.errors ?? [])
     .map(({ code, message }) => [code, message].filter(Boolean).join(' '))
