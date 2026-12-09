@@ -13,7 +13,7 @@ config's `serverEnv` check throws, and `payload/bin.js` swallows the error
 
     set -a; . ./.env; . ./.env.local; set +a
 
-Four prompt-handling lessons are built in. Each came from a real hang:
+Prompt-handling lessons built in, each from a real hang:
 
   * Answer once per distinct column, not once per prompt text. The rename
     prompts arrive back to back, and a time-based debounce swallowed the
@@ -25,9 +25,9 @@ Four prompt-handling lessons are built in. Each came from a real hang:
     a local dev database catching up to a schema change. Production
     applies migrations a different way and never sees this prompt.
   * Match on ANSI-stripped text. chalk colours the column and table names
-    on a PTY, so `\\w+` cannot span the escapes sitting inside the prompt.
-    Every rename prompt went unmatched and the run hung (#751). The log
-    keeps the raw bytes; only the copy we match on is stripped.
+    on a PTY, so `\\w+` cannot span the escapes sitting inside the prompt
+    (#751). The log keeps the raw bytes; only the copy we match on is
+    stripped.
 
 Raw mode needs `\\r`, not `\\n`, and `yes ''` spins the CPU.
 

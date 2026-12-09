@@ -302,8 +302,8 @@ hook in `src/payload.config.ts`. There is no separate migration step or `preDepl
 **Creating a migration**:
 
 ```bash
-# Ask the user to run this interactively — it can prompt for a name
-pnpm db:migrations:create
+# A prompt or a hang: the outcome table in src/migrations/AGENTS.md
+timeout 300 pnpm db:migrations:create <name> --skip-empty < /dev/null
 
 # Apply locally to verify
 pnpm payload migrate
@@ -434,7 +434,7 @@ Never paste a secret into git or email.
 2. **Create a migration**, if the schema changed:
 
    ```bash
-   pnpm db:migrations:create   # ask the user to run this interactively
+   timeout 300 pnpm db:migrations:create <name> --skip-empty < /dev/null   # outcomes: src/migrations/AGENTS.md
    ```
 
 3. **Deploy**:
@@ -508,8 +508,8 @@ browser origin, as an app's key does — and its notes say so.
 
 ## Verifying Deployments
 
-Beyond the health and API checks in step 5 above: log in to the admin panel, create a test
-record in a collection, upload a test file (R2), and request a sign-in link (Resend). To test
+Beyond the health and API checks in step 5 above: log in to the admin panel with an emailed sign-in
+link (Resend), create a test record in a collection, and upload a test file (R2). To test
 Sentry capture (production only — `503` in development):
 
 ```bash

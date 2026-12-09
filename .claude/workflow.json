@@ -7,9 +7,9 @@
     "contents": "See docs/rules/testing-reqs.md."
   },
   "contractStep": {
-    "description": "Payload migrations. Attempt first, then hand off if it hangs.",
+    "description": "Payload migrations.",
     "command": "timeout 300 pnpm db:migrations:create <name> --skip-empty < /dev/null",
-    "onExit124": "Re-run once as `python3 scripts/migrate-create-pty.py <name>`, which answers drizzle's prompt over a pty. Hand off to the user only if that fails too.",
+    "onExit124": "Re-run as `python3 scripts/migrate-create-pty.py <name>`, in exactly that form, then follow the outcome table in src/migrations/AGENTS.md.",
     "rationale": "src/migrations/AGENTS.md"
   },
   "securityReview": {

@@ -42,8 +42,9 @@ field name in `src/payload-types.ts`.
 
 Dev `push: true` and `migrate:create` both ask questions no flag suppresses: a rename-vs-create
 select per column, and a yes/no data-loss confirmation. Piped stdin never reaches them — they
-need a real
-terminal.
+need a real terminal. For `db:migrations:create` alone, use `scripts/migrate-create-pty.py <name>`,
+the allowlisted driver (`src/migrations/AGENTS.md`); `interactive.py` is for push-mode prompts
+and any other script.
 
 ```bash
 set -a; . ./.env; . ./.env.local; set +a
@@ -91,8 +92,8 @@ to `ALTER TABLE … RENAME COLUMN`, for both the table and its `_v` twin.
 
 The behaviours it must keep, and the hang behind each, are in `interactive.py`'s docstring.
 Run `python3 .claude/skills/payload-cli/test_interactive.py` after touching the driver. It drives
-a fake child over a real PTY, so it needs no database, and it covers ANSI-stripped matching, the
-exit-3 failure, and `PAYLOAD_PTY_CWD`. Nothing in CI runs it.
+a fake child over a real PTY, so it needs no database, and its docstring says what it covers.
+Nothing in CI runs it.
 
 ## Related
 
