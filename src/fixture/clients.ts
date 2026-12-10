@@ -169,16 +169,50 @@ export default fixture('clients', [
         listId: 'fixture-list-3',
         apiKey: 'fixture-not-a-real-key-3',
       },
+      // A live Wix site whose pages are English while its setting says German: the
+      // Install tab marks the language picker, not a router step.
       canonical: {
         owned: false,
         nextVerifyAt: at({ days: 2, hour: 3 }),
         verification: {
-          verified: null,
+          verified: {
+            domain: 'saltmere-meditation.example.invalid',
+            mount: '/map',
+            widgetVersion: 12,
+            at: at({ days: -1, hour: 3 }),
+          },
           failureCount: 0,
           attempts: [
-            { at: at({ days: -1, hour: 3 }), status: 'inconclusive', reason: 'bot-challenge' },
+            { at: at({ days: -2, hour: 3 }), status: 'inconclusive', reason: 'bot-challenge' },
+            { at: at({ days: -1, hour: 3 }), status: 'verified' },
           ],
           routingProbe: { at: at({ days: -1, hour: 3 }), verdict: 'query', failedAttempts: 1 },
+          seo: {
+            at: at({ days: -1, hour: 3 }),
+            results: [
+              { route: '/', check: 'title', status: 'pass' },
+              { route: '/', check: 'canonical', status: 'pass' },
+              { route: '/', check: 'json-ld', status: 'pass' },
+              { route: '/', check: 'body', status: 'pass' },
+              {
+                route: '/',
+                check: 'language',
+                status: 'fail',
+                detail:
+                  'Your site is in English, but “Language of your site” says German, so search engines get German class pages.',
+              },
+            ],
+          },
+        },
+      },
+      embedMetadata: {
+        'https://saltmere-meditation.example.invalid/map': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'query',
+          lastSeen: at({ days: -1, hour: 3 }),
         },
       },
     },

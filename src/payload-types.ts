@@ -2832,7 +2832,7 @@ export interface ClientCanonicalVerification {
     at: string;
     results: {
       route: string;
-      check: 'title' | 'canonical' | 'json-ld' | 'body' | 'sitemap';
+      check: 'title' | 'canonical' | 'json-ld' | 'body' | 'sitemap' | 'language';
       status: 'pass' | 'fail' | 'skipped';
       detail?: string;
     }[];

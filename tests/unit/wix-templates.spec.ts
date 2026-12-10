@@ -183,4 +183,14 @@ describe('widgetSnippet', () => {
   it('loads the module, which the loader requires', () => {
     expect(widgetSnippet(VALUES, { routing: false })).toContain('type="module"')
   })
+
+  it('names the language as a locale the widget offers, and only when asked', () => {
+    const values = { ...VALUES, language: 'pt' }
+    expect(widgetSnippet(values, { routing: false, locale: true })).toContain('&locale=pt-BR')
+    expect(widgetSnippet(values, { routing: false })).not.toContain('locale=')
+    // No language set, or one with no locale: the browser's, rather than English for everyone.
+    expect(widgetSnippet(VALUES, { routing: false, locale: true })).not.toContain('locale=')
+    const swedish = { ...VALUES, language: 'sv' }
+    expect(widgetSnippet(swedish, { routing: false, locale: true })).not.toContain('locale=')
+  })
 })

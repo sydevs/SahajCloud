@@ -53,12 +53,23 @@ export type VerificationInconclusiveReason = (typeof VERIFICATION_INCONCLUSIVE_R
  * - `title`, `canonical` — the rendered value is the endpoint's (the page
  *   itself, where it answered no canonical). Fails when the router is not
  *   calling us, or discards `head`.
- * - `json-ld` — a `ld+json` block is present at all.
+ * - `json-ld` — a `ld+json` block carries the node the endpoint answered.
  * - `body` — the crawlable children are present.
  * - `sitemap` — a sitemap the site publishes lists the sampled page. Fails when
  *   the site was never republished after the router was added.
+ * - `language` — the site's own pages are in the language the service's
+ *   setting names, where the host asks the CMS in that setting
+ *   (`asksInSiteLanguage`). The one check owned by a field, not a step: the
+ *   Install tab marks it on the language picker.
  */
-export const SEO_CHECK_IDS = ['title', 'canonical', 'json-ld', 'body', 'sitemap'] as const
+export const SEO_CHECK_IDS = [
+  'title',
+  'canonical',
+  'json-ld',
+  'body',
+  'sitemap',
+  'language',
+] as const
 export type SeoCheckId = (typeof SEO_CHECK_IDS)[number]
 
 /**

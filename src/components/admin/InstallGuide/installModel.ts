@@ -77,6 +77,11 @@ export interface InstallModel {
    * table.
    */
   sizeWarning: string
+  /**
+   * Why the site's pages and its language setting disagree, shown on the setting. Empty when they
+   * agree: no step answers it, since the setting is what the router asks the CMS in.
+   */
+  languageProblem: string
   /** What is standing, in the order the banners name it. Empty once nothing is. */
   problems: InstallProblem[]
 }
@@ -145,8 +150,13 @@ export function buildInstallModel(args: {
   // waiting note would show up there in red beside a real failure.
   if (track) note(track.checks.noReport, candidate === null ? 'unknown' : 'pass')
 
+  let languageProblem = ''
   for (const result of results) {
     if (!track || result.status === 'skipped') continue
+    if (result.check === 'language') {
+      if (result.status === 'fail') languageProblem = result.detail ?? ''
+      continue
+    }
     const step = stepForCheck(track, result.check)
     const where = result.route === '/' ? 'your atlas page' : `the page for ${result.route}`
     note(
@@ -213,6 +223,7 @@ export function buildInstallModel(args: {
     stepStatus,
     failures,
     sizeWarning: tooSmall ? sizeWarningFor(tooSmall) : '',
+    languageProblem,
     problems,
   }
 }
@@ -437,7 +448,7 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
     {
       type: 'warning',
       title: 'Live, with search problems',
-      text: 'Your atlas works for visitors, but search engines cannot read part of it. Redo the steps marked in red.',
+      text: 'Your atlas works for visitors, but search engines cannot read part of it. Fix what is marked in red.',
     },
   ],
   // Alone, the size is one piece of news, so the headline is the notice: a summary above it would
@@ -630,7 +641,7 @@ export function buildMilestones(args: {
               'search',
               'Search listings',
               'failed',
-              `${problems} problem${problems === 1 ? '' : 's'}, marked in the steps`,
+              `${problems} problem${problems === 1 ? '' : 's'}, marked in red`,
             )
           : row(
               'search',
@@ -756,7 +767,7 @@ export function checkOutcome(args: {
       ? {
           type: 'warning',
           title: `Live, with ${problems} search problem${problems === 1 ? '' : 's'}`,
-          text: 'Visitors are not affected. Redo the steps marked in red, then check again.',
+          text: 'Visitors are not affected. Fix what is marked in red, then check again.',
         }
       : {
           type: 'success',
