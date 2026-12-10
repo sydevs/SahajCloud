@@ -1,11 +1,12 @@
 import type { Payload } from 'payload'
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { verifyEventAction } from '@/collections/Events/endpoints/verifyEventAction'
 import { verifyEventFromLink } from '@/collections/Events/lifecycle/verify'
 import { toLogRow } from '@/fields'
 import { ExpireEvents } from '@/jobs/ExpireEvents/ExpireEvents'
+import { CONTACT_EMAIL } from '@/lib/contact'
 import { serverEnv } from '@/lib/env'
 import { hasContactRoute } from '@/lib/events/contactRoute'
 import type { NotificationLogEntry } from '@/lib/eventVerification/log'
@@ -1377,21 +1378,72 @@ describe('Event verification lifecycle', () => {
       expect(outcome.actions.some((action) => action.href.startsWith('mailto:'))).toBe(false)
     })
 
-    it('the verify page still offers the support mailto for a non-validation failure', async () => {
-      const event = await createUnverifiableEvent()
-      const form = new FormData()
-      form.set('link', await verifyLink(event.id))
-      // Raised from inside the write the action performs, so it takes the same
-      // catch as the case above.
-      const spy = vi
-        .spyOn(payload, 'update')
-        .mockRejectedValueOnce(new Error('the database went away'))
+    /**
+     * A manager reading the reminder in webmail may have no mail app at all, so
+     * the page reports the failure itself and prints the support address
+     * (#1339). Each case drives the same catch as the one above, by failing the
+     * write the action performs.
+     */
+    describe('reporting an unexpected failure without a mail app', () => {
+      /** The action's own catch, reached through a real link. */
+      async function failVerify(): Promise<Event> {
+        const event = await createUnverifiableEvent()
+        vi.spyOn(payload, 'update').mockRejectedValueOnce(new Error('the database went away'))
+        return event
+      }
 
-      const outcome = await verifyPageAction(null, form)
-      spy.mockRestore()
+      const submit = async (link: string) => {
+        const form = new FormData()
+        form.set('link', link)
+        return verifyPageAction(null, form)
+      }
 
-      expect(outcome.tone).toBe('error')
-      expect(outcome.actions.some((action) => action.href.startsWith('mailto:'))).toBe(true)
+      it('mails support the triage details, and tells the manager where the reply goes', async () => {
+        const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue({} as never)
+        onTestFinished(() => sendEmail.mockRestore())
+        const event = await failVerify()
+
+        const outcome = await submit(await verifyLink(event.id))
+
+        expect(outcome.tone).toBe('error')
+        expect(sendEmail).toHaveBeenCalledOnce()
+        const [mail] = sendEmail.mock.calls[0]!
+        expect(mail).toMatchObject({ to: CONTACT_EMAIL, replyTo: eventManager.email })
+        expect(mail?.subject).toContain(`event #${event.id}`)
+        expect(mail?.text).toContain(String(event.id))
+        expect(mail?.text).toContain(String(eventManager.id))
+        expect(mail?.text).toContain('the database went away')
+        // The address is words, not an href: a mailto hid it from exactly the
+        // reader this page has.
+        expect(outcome.message).toContain(CONTACT_EMAIL)
+        expect(outcome.message).toContain(eventManager.email)
+        expect(outcome.actions.some((action) => action.href.startsWith('mailto:'))).toBe(false)
+      })
+
+      it('still names the address when the send itself fails', async () => {
+        const sendEmail = vi.spyOn(payload, 'sendEmail').mockRejectedValue(new Error('Resend down'))
+        onTestFinished(() => sendEmail.mockRestore())
+        const event = await failVerify()
+
+        const outcome = await submit(await verifyLink(event.id))
+
+        expect(outcome.tone).toBe('error')
+        expect(outcome.message).toContain(CONTACT_EMAIL)
+        // Nothing left, so nothing may claim a reply is coming.
+        expect(outcome.message).not.toContain(eventManager.email)
+        expect(outcome.actions.some((action) => action.href.startsWith('mailto:'))).toBe(false)
+      })
+
+      it('names the address and reports nothing for a link it cannot read', async () => {
+        const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue({} as never)
+        onTestFinished(() => sendEmail.mockRestore())
+
+        const outcome = await submit('not-a-signed-link')
+
+        expect(outcome.tone).toBe('warning')
+        expect(outcome.message).toContain(CONTACT_EMAIL)
+        expect(sendEmail).not.toHaveBeenCalled()
+      })
     })
   })
 })

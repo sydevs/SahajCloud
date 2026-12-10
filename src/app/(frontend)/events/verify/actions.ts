@@ -1,5 +1,7 @@
 'use server'
 
+import type { Payload } from 'payload'
+
 import type { PageAction } from '../../_components/PublicPage'
 import type { VerifyOutcome } from '../../_components/VerificationCard'
 
@@ -8,7 +10,7 @@ import { APIError, getPayload } from 'payload'
 import { verifyEventFromLink } from '@/collections/Events/lifecycle/verify'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { serverEnv } from '@/lib/env'
-import { mailtoHref } from '@/lib/utilities/mailto'
+import { sendUserMessage } from '@/lib/notifications/sendUserMessage'
 import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
 import { readLinkToken } from '@/plugins/login'
 
@@ -18,6 +20,61 @@ import { redeemUrl } from '../../_components/loginUrls'
 
 function atlasHome(): string | null {
   return serverEnv.WEMEDITATE_WEB_URL ? `${serverEnv.WEMEDITATE_WEB_URL}/map` : null
+}
+
+/** Where the message came from, as `HELP_REQUEST_SOURCE` says it for the admin. */
+const VERIFY_PAGE_SOURCE = 'Event verification page'
+
+/**
+ * Mail support the triage details, and answer the address a reply reaches.
+ *
+ * `null` means nothing was sent — an unreadable link names nobody to reply to,
+ * and a refused send must never be reported as delivered. Either way the page
+ * still names the support address, which is what a reader with no mail app has
+ * (#1339).
+ */
+async function reportVerifyFailure(args: {
+  payload: Payload
+  managerId: null | number | string
+  eventId: number | string
+  detail: string
+  occurredAt: string
+}): Promise<null | string> {
+  const { payload, managerId, eventId, detail, occurredAt } = args
+  if (managerId === null) return null
+  try {
+    const manager = await payload.findByID({
+      collection: 'managers',
+      id: managerId,
+      depth: 0,
+      overrideAccess: true,
+      select: { name: true, email: true },
+    })
+    const replyTo = manager.email?.trim()
+    if (!replyTo) return null
+    await sendUserMessage({
+      payload,
+      clientName: VERIFY_PAGE_SOURCE,
+      subject: `Event verification failed — event #${eventId}`,
+      answers: [
+        ...(manager.name?.trim() ? [{ label: 'From', value: manager.name.trim() }] : []),
+        { label: 'Event ID', value: String(eventId) },
+        { label: 'Manager ID', value: String(managerId) },
+      ],
+      senderEmail: replyTo,
+      context: { error: detail },
+      receivedAt: occurredAt,
+    })
+    return replyTo
+  } catch (error) {
+    payload.logger.error({
+      msg: 'verify page: could not report the failure to support',
+      eventId,
+      managerId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return null
+  }
 }
 
 /**
@@ -46,8 +103,9 @@ export async function verifyEventAction(
       return {
         tone: 'warning',
         title: 'Link no longer valid',
-        message:
-          'This link has expired or is no longer valid. Please use the link in your latest reminder email.',
+        // The token names nobody to report as, so the address is all this
+        // branch can offer — and it is still the only way out of here (#1339).
+        message: `This link has expired or is no longer valid. Please use the link in your latest reminder email, or write to ${CONTACT_EMAIL}.`,
         actions: backPrimary,
       }
     }
@@ -119,25 +177,26 @@ export async function verifyEventAction(
         ],
       }
     }
-    // Pre-fill a support email with everything the admin team needs to triage.
-    const subject = `Event verification failed — event #${eventId}`
-    const body = [
-      'I tried to verify an event from a reminder email and it failed.',
-      '',
-      `Event ID: ${eventId}`,
-      `Manager ID: ${managerId}`,
-      `Time: ${occurredAt}`,
-      `Error: ${detail}`,
-      '',
-      '(Sent from the event verification page.)',
-    ].join('\n')
-    const mailto = mailtoHref(CONTACT_EMAIL, subject, body)
+    // The reader is logged out, on a page reached from an email, and may have no
+    // mail app at all — so the report goes from here and the address is words
+    // rather than an href (#1339).
+    const replyTo = await reportVerifyFailure({
+      payload,
+      managerId:
+        read.status === 'valid' && read.claims.collection === 'managers'
+          ? read.claims.userId
+          : null,
+      eventId,
+      detail,
+      occurredAt,
+    })
     return {
       tone: 'error',
       title: 'Something went wrong',
-      message:
-        'We couldn’t save your answer. Please tell the SahajCloud team — the button below opens a pre-filled email with the details.',
-      actions: [{ label: 'Report issue', href: mailto, variant: 'primary' }, ...backSecondary],
+      message: replyTo
+        ? `We couldn’t save your answer. We have told the SahajCloud team, who will reply to ${replyTo}. You can also write to them at ${CONTACT_EMAIL}.`
+        : `We couldn’t save your answer. Please tell the SahajCloud team at ${CONTACT_EMAIL}, quoting event #${eventId}.`,
+      actions: backPrimary,
     }
   }
 }
