@@ -1645,7 +1645,7 @@ export interface Region {
    */
   generateSlug?: boolean | null;
   /**
-   * Stable identifier for Atlas routing (auto-generated from name). Picking a country fills it with that country's code.
+   * Stable identifier for Atlas routing (auto-generated from name). Picking a country fills it with that country's code. Cannot be a route word such as "world", "search" or "calendar".
    */
   slug: string;
   breadcrumbs?:
