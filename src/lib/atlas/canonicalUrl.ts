@@ -36,18 +36,18 @@ export interface CanonicalTarget {
   mount: string
   routing: RoutingMode
   /**
-   * The webPath the host's page opens on — the script's `atlas` default, else
-   * the client's home region (URL contract v3). That route's URL is the mount
-   * page itself, and the world list moves to {@link WORLD_ROUTE}. Ignored when
-   * it is not an emittable path.
+   * The embed's home view: the webPath its bare page shows — the widget's
+   * `home` parameter, else the client's home region (URL contract v3). Its URL
+   * is the mount page itself, and the world list moves to {@link WORLD_ROUTE}.
+   * Ignored when it is not an emittable path.
    */
-  landing?: string | null
+  home?: string | null
 }
 
 /** The query parameter the widget reads its state from in `query` routing. */
 export const ATLAS_QUERY_PARAM = 'atlas'
 
-/** Where the world list lives for a host that has a landing route. */
+/** Where the world list lives for a host whose home view is elsewhere. */
 export const WORLD_ROUTE = `/${WORLD_SEGMENT}`
 
 /**
@@ -185,25 +185,23 @@ export function canonicalMountUrl(target: Omit<CanonicalTarget, 'routing'>): str
  * letters (`/bg/софия`), which a URL must carry escaped.
  *
  * **Two paths are the mount page rather than `base + path`** (contract v3):
- * the target's `landing` route, and `/` when there is no landing. With a
- * landing, `/` is the world list and lives at {@link WORLD_ROUTE}.
+ * the target's `home` view, and `/` when there is no home. With a home, `/`
+ * is the world list and lives at {@link WORLD_ROUTE}.
  *
- * Each caller here passes a `landing` it has just computed, so each reaches one
+ * Each caller here passes a `home` it has just computed, so each reaches one
  * branch and could have named it. The rule is stated in full because it is the
  * contract's: SahajAtlasWeb and SahajAtlasWordpress parse these URLs back from
- * the same fixture, and only a `landing` they can read makes it a mount page.
+ * the same fixture, and only a `home` they can read makes it a mount page.
  */
 export function buildCanonicalUrl(target: CanonicalTarget, webPath: string): string | null {
   if (typeof webPath !== 'string') return null
-  const landing =
-    typeof target.landing === 'string' && EMITTABLE_PATH.test(target.landing)
-      ? target.landing
-      : null
+  const home =
+    typeof target.home === 'string' && EMITTABLE_PATH.test(target.home) ? target.home : null
 
-  // The page the host opens on: the landing route, or the world list when there is none.
-  if (webPath === (landing ?? '/')) return canonicalMountUrl(target)
+  // The bare page shows the home view, or the world list when there is none.
+  if (webPath === (home ?? '/')) return canonicalMountUrl(target)
 
-  const path = landing !== null && webPath === '/' ? WORLD_ROUTE : webPath
+  const path = home !== null && webPath === '/' ? WORLD_ROUTE : webPath
   if (!EMITTABLE_PATH.test(path)) return null
   const base = canonicalUrlBase(target)
   return base === null ? null : `${base}${encodeURI(path)}`

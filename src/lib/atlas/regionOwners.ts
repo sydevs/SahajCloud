@@ -47,7 +47,7 @@ export interface CanonicalOwner {
   routing: RoutingMode
   /**
    * The region this client claims itself (`clients.region`) — its home region.
-   * Its own page, the mount, **is** that region: the landing route (#1384).
+   * Its own page, the mount, **is** that region: its home view (#1384).
    * Descendants of it carry the same owner but a different region id.
    */
   regionId: number | null
@@ -413,7 +413,7 @@ export async function getHomeRegion(
  * The target a URL under `regionId` is built on: the owner's own, or the #652
  * fallback's, or the We Meditate surface.
  *
- * An owner's target carries its home region as `landing`, so
+ * An owner's target carries its home region as `home`, so
  * `buildCanonicalUrl` answers that region with the bare mount page (#1384),
  * and every other path under it as usual.
  *
@@ -430,8 +430,8 @@ async function canonicalTargetForRegion(
   const owned = owner ? canonicalTargetForHost(owner, owner.routing) : null
   if (owned) {
     const { pathById } = await getRegionTree(req)
-    const landing = owner?.regionId == null ? undefined : pathById.get(owner.regionId)
-    return landing ? { ...owned, landing } : owned
+    const home = owner?.regionId == null ? undefined : pathById.get(owner.regionId)
+    return home ? { ...owned, home } : owned
   }
 
   return canonicalTargetFor(await getCanonicalFallbackOwner(req))

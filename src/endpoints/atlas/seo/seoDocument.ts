@@ -278,7 +278,7 @@ export interface RootSeoInput {
   locale: string
   /** Enabled atlas locales, for the hreflang cluster. */
   locales: readonly string[]
-  /** The route this document lives at. `/`, unless a landing route took that (`/world`). */
+  /** The route this document lives at. `/`, unless a home view took that (`/world`). */
   route?: string
 }
 

@@ -148,21 +148,21 @@ async function rootSeo(
   const owner = await canonicalOwnerForClient(req, req.user?.id)
   const home = await getHomeRegion(req, owner)
 
-  // A landing the caller cannot read falls through to the plain root, rather
+  // A home region the caller cannot read falls through to the plain root, rather
   // than answering `/` with the world list's route.
   if (home && !world) {
-    const landing = await regionSeo(req, { id: { equals: home.id } }, locale)
-    if (landing) return landing
+    const homeSeo = await regionSeo(req, { id: { equals: home.id } }, locale)
+    if (homeSeo) return homeSeo
   }
 
-  // The landing answers without the root's copy, so it is read only past it.
+  // The home region answers without the root's copy, so it is read only past it.
   const [strings, locales] = await Promise.all([
     getRootSeoStrings(req, locale),
     getAtlasLocales(req),
   ])
   const target = canonicalTargetFor(owner)
   if (home && world) {
-    const canonical = buildCanonicalUrl({ ...target, landing: home.webPath }, '/')
+    const canonical = buildCanonicalUrl({ ...target, home: home.webPath }, '/')
     return buildRootSeo({ ...strings, canonical, locale, locales, route: WORLD_ROUTE })
   }
   return buildRootSeo({ ...strings, canonical: canonicalMountUrl(target), locale, locales })

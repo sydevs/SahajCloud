@@ -22,7 +22,7 @@ export const WORLD_SEGMENT = 'world'
  * same document its modern route does.
  *
  * ⚠ **`world` is reserved for the opposite reason**: it is not dropped but named.
- * `/world` is the world list, which a host with a landing route moves there
+ * `/world` is the world list, which a host whose home view is elsewhere moves there
  * (#1384), so `parseAtlasRoute` answers it as the world root rather than as an
  * empty route.
  *

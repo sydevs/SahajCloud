@@ -859,7 +859,7 @@ describe('atlasSeo endpoint', () => {
   })
 
   // #1384
-  describe('the landing route', () => {
+  describe('the home view', () => {
     const MOUNT = `https://${OWNER_DOMAIN}${OWNER_MOUNT}`
 
     it('answers `/` as the home region, canonical the mount page', async () => {
@@ -897,7 +897,7 @@ describe('atlasSeo endpoint', () => {
 
     it('answers the fallback client as the root, and speaks for a region nobody claims', async () => {
       // This one owns the remainder and no region of its own, so it has no
-      // landing to answer. Nothing exempts the fallback from the landing rule:
+      // home view to answer. Nothing exempts the fallback from the home rule:
       // one that does claim a region gets the mount page like any other client,
       // which `atlas-sitemap.int.spec.ts` covers. A worldwide service may own
       // only once the config names it, so it is created, named, then verified.

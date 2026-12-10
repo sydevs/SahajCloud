@@ -423,7 +423,7 @@ export async function runSeoChecks(args: {
   const signal = AbortSignal.timeout(SEO_PASS_DEADLINE_MS)
 
   // ⚠ `canonicalMountUrl`, not `buildCanonicalUrl(target, '/')`, which is the
-  // mount page only for a target with no landing route. The domain is
+  // mount page only for a target with no home view. The domain is
   // re-checked: the job writes it with raw SQL.
   const mountUrl = isValidCanonicalDomain(verified.domain)
     ? canonicalMountUrl({ origin: `https://${verified.domain}`, mount: verified.mount })

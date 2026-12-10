@@ -73,13 +73,11 @@ describe('buildCanonicalUrl', () => {
     }
   })
 
-  it('keeps landing and the world list apart, in both routing modes', () => {
-    const landing = { ...owner, landing: '/nl' }
-    expect(buildCanonicalUrl(landing, '/nl')).toBe('https://sahajayoga.nl/locatelessons/')
-    expect(buildCanonicalUrl(landing, '/')).toBe(
-      'https://sahajayoga.nl/locatelessons/?atlas=/world',
-    )
-    expect(buildCanonicalUrl({ ...landing, routing: 'path', mount: '/locatelessons' }, '/')).toBe(
+  it('keeps the home view and the world list apart, in both routing modes', () => {
+    const home = { ...owner, home: '/nl' }
+    expect(buildCanonicalUrl(home, '/nl')).toBe('https://sahajayoga.nl/locatelessons/')
+    expect(buildCanonicalUrl(home, '/')).toBe('https://sahajayoga.nl/locatelessons/?atlas=/world')
+    expect(buildCanonicalUrl({ ...home, routing: 'path', mount: '/locatelessons' }, '/')).toBe(
       'https://sahajayoga.nl/locatelessons/world',
     )
   })
