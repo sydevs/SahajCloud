@@ -9,6 +9,7 @@ import { APIError, getPayload } from 'payload'
 import { verifyEventFromLink } from '@/collections/Events/lifecycle/verify'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { serverEnv } from '@/lib/env'
+import { managerDisplayName } from '@/lib/notifications/recipients'
 import { sendUserMessage } from '@/lib/notifications/sendUserMessage'
 import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
 import { readLinkToken } from '@/plugins/login'
@@ -25,8 +26,7 @@ function atlasHome(): string | null {
 /**
  * Mail support the triage details, and answer the address a reply reaches.
  *
- * `null` means nothing was sent, so the page may not promise a reply: the
- * manager row may carry no address, and the send itself can refuse.
+ * `null` means nothing was sent, so the page may not promise a reply.
  */
 async function reportVerifyFailure(args: {
   payload: Payload
@@ -44,23 +44,20 @@ async function reportVerifyFailure(args: {
       overrideAccess: true,
       select: { name: true, email: true },
     })
-    const replyTo = manager.email?.trim()
-    if (!replyTo) return null
-    const senderName = manager.name?.trim()
     await sendUserMessage({
       payload,
       clientName: 'Event verification page',
       subject: `Event verification failed — event #${eventId}`,
       answers: [
-        ...(senderName ? [{ label: 'From', value: senderName }] : []),
+        { label: 'From', value: managerDisplayName(manager) },
         { label: 'Event ID', value: String(eventId) },
         { label: 'Manager ID', value: String(managerId) },
       ],
-      senderEmail: replyTo,
+      senderEmail: manager.email,
       context: { error: detail },
       receivedAt: occurredAt,
     })
-    return replyTo
+    return manager.email
   } catch (error) {
     // The action answers a rendered outcome, so neither `afterError` nor
     // `onRequestError` sees this (#1182).
