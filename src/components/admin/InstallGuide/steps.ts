@@ -783,15 +783,18 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
   }
 }
 
+/** The checks a step answers: `language` belongs to the site's language setting. */
+export type StepCheckId = Exclude<SeoCheckId, 'language'>
+
 /** Which of the three signals a failing SEO check belongs to. */
-export function signalFor(check: SeoCheckId): 'head' | 'body' | 'sitemap' {
+export function signalFor(check: StepCheckId): 'head' | 'body' | 'sitemap' {
   if (check === 'sitemap') return 'sitemap'
   if (check === 'body') return 'body'
   return 'head'
 }
 
 /** The step a failing check tells the volunteer to redo. */
-export function stepForCheck(track: Track, check: SeoCheckId): StepId {
+export function stepForCheck(track: Track, check: StepCheckId): StepId {
   return track.checks[signalFor(check)]
 }
 

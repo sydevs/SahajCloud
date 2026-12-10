@@ -569,6 +569,11 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
               <div className={styles.urlField}>
                 <SelectInput
                   description={activeTrack.languageHelp}
+                  Error={
+                    model.languageProblem ? (
+                      <FieldError message={model.languageProblem} showError />
+                    ) : undefined
+                  }
                   label="Language of your site"
                   name="language"
                   onChange={(option) =>
@@ -576,6 +581,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
                   }
                   options={props.languageOptions}
                   path="language"
+                  showError={Boolean(model.languageProblem)}
                   value={language ?? ''}
                 />
               </div>

@@ -4,7 +4,15 @@ import { canonicalMountUrl } from '@/lib/atlas/canonicalUrl'
 import { isValidCanonicalDomain } from '@/lib/clients/canonical'
 import { siteHosts } from '@/lib/clients/site'
 import type { SeoCheckId, SeoCheckResult, VerifiedEmbed } from '@/lib/clients/verification'
-import { DEFAULT_LOCALE, isValidLocale, type LocaleCode, localeForLanguage } from '@/lib/locales'
+import ISO6391 from 'iso-639-1'
+
+import {
+  baseLanguage,
+  DEFAULT_LOCALE,
+  isValidLocale,
+  type LocaleCode,
+  localeForLanguage,
+} from '@/lib/locales'
 
 import { decodeEntities } from './readinessMarker'
 
@@ -41,6 +49,7 @@ const MAX_SITEMAP_DOCUMENTS = 6
 
 /** In the tab's order. One list, so every branch covers the same set. */
 const PAGE_CHECKS = ['title', 'canonical', 'json-ld', 'body'] as const
+type PageCheck = (typeof PAGE_CHECKS)[number]
 
 export interface FetchedPage {
   ok: boolean
@@ -160,8 +169,10 @@ async function readCapped(response: Response): Promise<string> {
 
 interface PageSnapshot {
   title: string | null
-  canonical: string | null
-  hasJsonLd: boolean
+  /** Every `<link rel=canonical>` in the head, in order, entities decoded. */
+  canonicals: string[]
+  /** Every `ld+json` block on the page, parsed; `undefined` for one that does not parse. */
+  jsonLd: unknown[]
   /** Everything after `</head>`, entities decoded, as the CMS text it is compared with is. */
   body: string
 }
@@ -173,38 +184,95 @@ interface PageSnapshot {
  * shortcut.** Every value compared is one *we* generated, so the only question
  * is whether that exact string came back — not worth a parser dependency for a
  * warning channel.
+ *
+ * ⚠ **Every reader finds a tag first and reads its attributes from that slice
+ * alone.** This is a stranger's page of up to a megabyte, read on our event
+ * loop, and one regex spanning tag and attribute backtracked for seconds on a
+ * crafted page — synchronously, so no deadline could stop it.
  */
 export function parsePageHtml(html: string): PageSnapshot {
   const headEnd = html.search(/<\/head\s*>/i)
   const head = headEnd === -1 ? html : html.slice(0, headEnd)
   const body = headEnd === -1 ? html : html.slice(headEnd)
 
-  const title = /<title[^>]*>([\s\S]*?)<\/title\s*>/i.exec(head)?.[1] ?? null
-  const canonical =
-    /<link\b[^>]*\brel\s*=\s*["']?canonical["']?[^>]*>/i
-      .exec(head)?.[0]
-      ?.match(/\bhref\s*=\s*["']?([^"'\s>]+)/i)?.[1] ?? null
+  const title = elements(head, 'title').next().value?.text ?? null
+
+  const canonicals: string[] = []
+  for (const { tag } of tags(head, 'link')) {
+    const rel = attribute(tag, 'rel')?.toLowerCase().split(/\s+/)
+    const href = attribute(tag, 'href')
+    if (rel?.includes('canonical') && href) canonicals.push(decodeEntities(href).trim())
+  }
+
+  // Anywhere: a host is free to put it in either half.
+  const jsonLd: unknown[] = []
+  for (const { tag, text } of elements(html, 'script')) {
+    if (attribute(tag, 'type')?.trim().toLowerCase() !== 'application/ld+json') continue
+    jsonLd.push(parseJson(text))
+  }
 
   return {
     title: title === null ? null : decodeEntities(title).trim(),
-    canonical: canonical === null ? null : decodeEntities(canonical).trim(),
-    // Anywhere: a host is free to put it in either half.
-    hasJsonLd: /<script\b[^>]*type\s*=\s*["']?application\/ld\+json/i.test(html),
+    canonicals,
+    jsonLd,
     body: decodeEntities(body),
+  }
+}
+
+/** Each `<name …>` tag, as a slice of its own, with the index just past it. */
+function* tags(html: string, name: string): Generator<{ tag: string; end: number }> {
+  const starts = new RegExp(`<${name}\\b`, 'gi')
+  for (let match = starts.exec(html); match; match = starts.exec(html)) {
+    const close = html.indexOf('>', match.index)
+    const end = close === -1 ? html.length : close + 1
+    yield { tag: html.slice(match.index, end), end }
+    starts.lastIndex = end
+  }
+}
+
+/** Each `<name>…</name>` element's opening tag and raw text, stopping at the first unclosed one. */
+function* elements(html: string, name: string): Generator<{ tag: string; text: string }> {
+  const starts = new RegExp(`<${name}\\b`, 'gi')
+  const closes = new RegExp(`</${name}\\s*>`, 'gi')
+  for (let match = starts.exec(html); match; match = starts.exec(html)) {
+    const open = html.indexOf('>', match.index)
+    if (open === -1) return
+    closes.lastIndex = open + 1
+    const close = closes.exec(html)
+    // Nothing later closes either, so searching again from each would be quadratic.
+    if (!close) return
+    yield { tag: html.slice(match.index, open + 1), text: html.slice(open + 1, close.index) }
+    // Past the close: a script's text may spell `<script` without opening one.
+    starts.lastIndex = closes.lastIndex
+  }
+}
+
+/** One attribute's value from one tag. `\s` before the name, so `data-lang` is not `lang`. */
+function attribute(tag: string, name: string): string | null {
+  const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag)
+  return match ? (match[1] ?? match[2] ?? match[3]) : null
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
   }
 }
 
 /**
  * The locale a host page asked the CMS for, so it is compared with what it was
- * served rather than with `Clients.language`, which can disagree with it.
+ * served rather than with `Clients.language`, which can disagree with it. A
+ * host that asks in the setting itself is not read here (`asksInSiteLanguage`).
  *
  * ⚠ **The loader's `locale=` first, then `<html lang>`, then `siteLanguage`.**
  * The WordPress plugin writes the loader's from the value its SEO head is
  * fetched in, because a theme may hard-code `<html lang>`
  * (sydevs/SahajAtlasWordpress `includes/embed.php`). It retries a refused tag
  * as its bare language and then with none, so that tag resolves its way:
- * `pt-PT` was served English, not `pt-BR`. A page with no loader locale —
- * Wix, a custom site — resolves the way the Wix route resolves its language.
+ * `pt-PT` was served English, not `pt-BR`. A page with no loader locale — a
+ * custom site — resolves the way the Wix route resolves its language.
  */
 export function pageLocale(html: string, siteLanguage?: string | null): LocaleCode {
   const asked = loaderLocale(html)
@@ -214,36 +282,25 @@ export function pageLocale(html: string, siteLanguage?: string | null): LocaleCo
   return isValidLocale(asked) ? asked : isValidLocale(bare) ? bare : DEFAULT_LOCALE
 }
 
-// ⚠ These two read a stranger's page of up to a megabyte on our event loop, so
-// each finds a tag first and reads its attributes from that slice alone: one
-// regex spanning both backtracks for seconds on a crafted page.
+/** The bare language a page declares — `nl` for `nl-NL` — or `null` where it states none. */
+export function pageLanguage(html: string): string | null {
+  return (loaderLocale(html) ?? htmlLang(html))?.split('-')[0].toLowerCase() || null
+}
 
 function htmlLang(html: string): string | null {
-  const start = html.search(/<html\b/i)
-  if (start === -1) return null
-  const tag = html.slice(start, tagEnd(html, start))
-  // `\s`, not `\b`, so `data-lang` and `xml:lang` are not read as `lang`.
-  return /\slang\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1] ?? null
+  const first = tags(html, 'html').next().value
+  return first ? attribute(first.tag, 'lang')?.trim() || null : null
 }
 
 function loaderLocale(html: string): string | null {
-  const scripts = /<script\b/gi
-  for (let match = scripts.exec(html); match; match = scripts.exec(html)) {
-    const end = tagEnd(html, match.index)
-    const src = /\ssrc\s*=\s*["']?([^"'\s>]+)/i.exec(html.slice(match.index, end))?.[1]
-    if (src && /\/auto\.js\b/i.test(src)) {
-      // WordPress escapes the `&` in an enqueued URL as `&#038;`.
-      const url = URL.parse(decodeEntities(src), 'https://loader.invalid/')
-      return url?.searchParams.get('locale') || null
-    }
-    scripts.lastIndex = end
+  for (const { tag } of elements(html, 'script')) {
+    const src = attribute(tag, 'src')
+    if (!src || !/\/auto\.js\b/i.test(src)) continue
+    // WordPress escapes the `&` in an enqueued URL as `&#038;`.
+    const url = URL.parse(decodeEntities(src), 'https://loader.invalid/')
+    return url?.searchParams.get('locale') || null
   }
   return null
-}
-
-function tagEnd(html: string, start: number): number {
-  const end = html.indexOf('>', start)
-  return end === -1 ? html.length : end
 }
 
 /** Compare two URLs the way a `<link rel=canonical>` should be compared. */
@@ -298,7 +355,7 @@ const fail = (detail: string): Verdict => ({ status: 'fail', detail: clamp(detai
 const skip = (detail: string): Verdict => ({ status: 'skipped', detail: clamp(detail) })
 
 /** Closed, not `Partial`, so a mis-keyed check is a compile error. */
-type PageVerdicts = Record<Exclude<SeoCheckId, 'sitemap'>, Verdict>
+type PageVerdicts = Record<PageCheck, Verdict>
 
 /**
  * The four page checks. Each failure names what was expected and what arrived,
@@ -312,7 +369,6 @@ export function comparePage(args: {
 }): PageVerdicts {
   const { seo, snapshot, pageUrl } = args
 
-  const expectedCanonical = seo.canonical ?? pageUrl
   const probe = bodyProbe(seo)
 
   return {
@@ -322,17 +378,8 @@ export function comparePage(args: {
         : snapshot.title === seo.title
           ? pass()
           : fail(`The page title should be “${seo.title}”, but it is “${snapshot.title}”.`),
-    canonical:
-      snapshot.canonical === null
-        ? fail('The page does not say which address is its main one.')
-        : sameUrl(snapshot.canonical, expectedCanonical)
-          ? pass()
-          : fail(
-              `The page should name ${expectedCanonical} as its main address, but names ${snapshot.canonical}.`,
-            ),
-    'json-ld': snapshot.hasJsonLd
-      ? pass()
-      : fail('The page is missing the class details search engines read (structured data).'),
+    canonical: canonicalVerdict(snapshot.canonicals, seo.canonical ?? pageUrl),
+    'json-ld': jsonLdVerdict(snapshot.jsonLd, seo),
     body:
       probe === null
         ? skip('This page has no distinctive text to look for.')
@@ -340,6 +387,63 @@ export function comparePage(args: {
           ? pass()
           : fail(`The page text does not include “${probe}”.`),
   }
+}
+
+function canonicalVerdict(canonicals: string[], expected: string): Verdict {
+  const [first, ...rest] = canonicals
+  if (first === undefined) return fail('The page does not say which address is its main one.')
+
+  // ⚠ Two that disagree are a failure even where one is ours: a search engine
+  // that finds conflicting canonicals trusts neither. Usually another SEO
+  // plugin printing its own.
+  const other = rest.find((canonical) => !sameUrl(canonical, first))
+  if (other !== undefined) {
+    return fail(
+      `The page names two main addresses, ${first} and ${other}, so search engines may ignore both.`,
+    )
+  }
+  return sameUrl(first, expected)
+    ? pass()
+    : fail(`The page should name ${expected} as its main address, but names ${first}.`)
+}
+
+/**
+ * Whether one of the page's `ld+json` blocks carries the node the endpoint
+ * answered first — the class, place or site the page is about.
+ *
+ * ⚠ **Ours, not any.** A theme or another plugin prints structured data of its
+ * own, so a block's presence passed a page our block never reached.
+ */
+function jsonLdVerdict(blocks: unknown[], seo: AtlasSeoDocument): Verdict {
+  const ours = seo.jsonLdGraph['@graph'][0]
+  if (!ours) return blocks.length > 0 ? pass() : skip('There are no class details to look for.')
+  if (blocks.some((block) => jsonLdNodes(block).some((node) => sameNode(node, ours)))) return pass()
+
+  if (blocks.length === 0) {
+    return fail('The page is missing the class details search engines read (structured data).')
+  }
+  return blocks.includes(undefined)
+    ? fail(
+        'The class details for search engines (structured data) are damaged, so they cannot be read.',
+      )
+    : fail('The page has structured data, but not the class details Sahaj Atlas provides.')
+}
+
+/** Every node of a parsed block: the block itself, its array items, and its `@graph`. */
+function jsonLdNodes(block: unknown): Record<string, unknown>[] {
+  if (Array.isArray(block)) return block.flatMap(jsonLdNodes)
+  if (!block || typeof block !== 'object') return []
+  const node = block as Record<string, unknown>
+  return [node, ...(Array.isArray(node['@graph']) ? node['@graph'].flatMap(jsonLdNodes) : [])]
+}
+
+function sameNode(node: Record<string, unknown>, ours: Record<string, unknown>): boolean {
+  const types = [node['@type']].flat()
+  if (!types.includes(ours['@type'])) return false
+  // The URL where we gave one, since a host may translate or trim a name.
+  return typeof ours.url === 'string'
+    ? typeof node.url === 'string' && sameUrl(node.url, ours.url)
+    : node.name === ours.name
 }
 
 /**
@@ -463,9 +567,12 @@ export async function runSeoChecks(args: {
   resolvers: SeoAuditResolvers
   /** `Clients.language`, for a page that declares no language of its own. */
   siteLanguage?: string | null
+  /** The host asks the CMS in `siteLanguage` whatever its page says (`asksInSiteLanguage`). */
+  asksInSiteLanguage?: boolean
   fetchFn?: FetchPage
 }): Promise<SeoCheckResult[]> {
-  const { verified, resolvers, siteLanguage } = args
+  const { verified, resolvers } = args
+  const language = { site: args.siteLanguage, asked: args.asksInSiteLanguage ?? false }
   const get = args.fetchFn ?? fetchPage
   const signal = AbortSignal.timeout(SEO_PASS_DEADLINE_MS)
 
@@ -507,7 +614,7 @@ export async function runSeoChecks(args: {
 
   const [sitemapResult, ...pageResults] = await Promise.all([
     sitemapCheck,
-    ...pages.map((page) => checkPage(page, resolvers, get, signal, siteLanguage)),
+    ...pages.map((page) => checkPage(page, resolvers, get, signal, language)),
   ])
   return [...pageResults.flat(), sitemapResult]
 }
@@ -517,7 +624,7 @@ async function checkPage(
   resolvers: SeoAuditResolvers,
   get: FetchPage,
   signal: AbortSignal,
-  siteLanguage: string | null | undefined,
+  language: { site: string | null | undefined; asked: boolean },
 ): Promise<SeoCheckResult[]> {
   // ⚠ **Bounded to the mount's own host, like every sitemap fetch, and for a
   // sharper reason.** Two failures quote what came back, so a mount that 302s to
@@ -527,8 +634,20 @@ async function checkPage(
   // Fetched first, because the page says which language to ask the CMS in.
   const seo = await resolvers.resolveSeo(
     page.route,
-    fetched.ok ? pageLocale(fetched.body, siteLanguage) : localeForLanguage(siteLanguage),
+    fetched.ok && !language.asked
+      ? pageLocale(fetched.body, language.site)
+      : localeForLanguage(language.site),
   )
+
+  // Once per site, on the page every install has.
+  const languageResult: SeoCheckResult[] =
+    language.asked && page.route === '/'
+      ? [{ route: page.route, check: 'language', ...languageVerdict(fetched, language.site) }]
+      : []
+  const every = (verdict: (check: PageCheck) => Verdict): SeoCheckResult[] => [
+    ...PAGE_CHECKS.map((check) => ({ route: page.route, check, ...verdict(check) })),
+    ...languageResult,
+  ]
 
   if (!seo) {
     return [
@@ -538,26 +657,20 @@ async function checkPage(
         status: 'skipped',
         detail: 'The CMS no longer resolves this route.',
       },
+      ...languageResult,
     ]
   }
 
   if (fetched.detail === OFF_HOST) {
     // A real answer about the install, not "we could not look".
-    return PAGE_CHECKS.map((check) => ({
-      route: page.route,
-      check,
-      ...fail(`${page.url} redirects to another site, so search engines never see this page.`),
-    }))
+    return every(() =>
+      fail(`${page.url} redirects to another site, so search engines never see this page.`),
+    )
   }
 
   if (!fetched.ok) {
     // Could not look: skipped on every check, so the tab shows why.
-    return PAGE_CHECKS.map((check) => ({
-      route: page.route,
-      check,
-      status: 'skipped' as const,
-      detail: clamp(fetched.detail ?? `The page answered ${fetched.status}.`),
-    }))
+    return every(() => skip(fetched.detail ?? `The page answered ${fetched.status}.`))
   }
 
   // ⚠ **A page the CMS describes as another site's is not this install's to
@@ -567,13 +680,32 @@ async function checkPage(
   // is not written yet. Comparing would report a correct install as broken.
   const canonicalHost = seo.canonical ? URL.parse(seo.canonical)?.hostname : null
   if (canonicalHost && !siteHosts(URL.parse(page.url)?.hostname).includes(canonicalHost)) {
-    return PAGE_CHECKS.map((check) => ({
-      route: page.route,
-      check,
-      ...skip('This site is not the home for its region’s links yet.'),
-    }))
+    return every(() => skip('This site is not the home for its region’s links yet.'))
   }
 
   const verdicts = comparePage({ seo, snapshot: parsePageHtml(fetched.body), pageUrl: page.url })
-  return PAGE_CHECKS.map((check) => ({ route: page.route, check, ...verdicts[check] }))
+  return every((check) => verdicts[check])
+}
+
+/**
+ * Whether the site's own pages are in the language its host asks the CMS in.
+ *
+ * ⚠ **Compared by language, not locale**: the setting offers bare languages
+ * only, so a page in `en-AU` is in the English it names.
+ */
+function languageVerdict(fetched: FetchedPage, siteLanguage: string | null | undefined): Verdict {
+  if (!fetched.ok) return skip(fetched.detail ?? `The page answered ${fetched.status}.`)
+
+  const page = pageLanguage(fetched.body)
+  if (page === null) return skip('The page does not say which language it is in.')
+
+  const setting = siteLanguage?.toLowerCase() || baseLanguage(DEFAULT_LOCALE)
+  if (page === setting) return pass()
+
+  const name = (code: string) => ISO6391.getName(code) || code
+  return fail(
+    siteLanguage
+      ? `Your site is in ${name(page)}, but “Language of your site” says ${name(setting)}, so search engines get ${name(setting)} class pages.`
+      : `Your site is in ${name(page)}, but “Language of your site” is not set, so search engines get English class pages.`,
+  )
 }

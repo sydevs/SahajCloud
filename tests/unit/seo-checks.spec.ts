@@ -39,6 +39,11 @@ import {
 
 const PAGE_URL = 'https://sahajayoga.ca/classes/ca/ontario'
 
+/** The node a region answer leads with, as `seoDocument.ts` builds it. */
+const PLACE_NODE = { '@type': 'AdministrativeArea', name: 'Ontario', url: PAGE_URL }
+const graphBlock = (nodes: object[]) =>
+  JSON.stringify({ '@context': 'https://schema.org', '@graph': nodes })
+
 type RegionAnswer = Extract<AtlasSeoDocument, { type: 'region' }>
 
 const regionSeo = (
@@ -57,7 +62,7 @@ const regionSeo = (
     canonical: PAGE_URL,
     alternates: [],
     openGraph: {},
-    jsonLdGraph: { '@context': 'https://schema.org', '@graph': [] },
+    jsonLdGraph: { '@context': 'https://schema.org', '@graph': [PLACE_NODE] },
     breadcrumbs: [],
     ...rest,
     content: {
@@ -84,7 +89,8 @@ const regionSeo = (
 const pageHtml = (options: {
   title?: string | null
   canonical?: string | null
-  jsonLd?: boolean
+  /** `false` for none, or a block's raw text in place of the endpoint's graph. */
+  jsonLd?: false | string
   body?: string
   lang?: string
 }): string => {
@@ -94,7 +100,9 @@ const pageHtml = (options: {
     `<!doctype html><html${options.lang ? ` lang="${options.lang}"` : ''}><head>` +
     (title === null ? '' : `<title>${title}</title>`) +
     (canonical === null ? '' : `<link rel="canonical" href="${canonical}" />`) +
-    (options.jsonLd === false ? '' : '<script type="application/ld+json">{}</script>') +
+    (options.jsonLd === false
+      ? ''
+      : `<script type="application/ld+json">${options.jsonLd ?? graphBlock([PLACE_NODE])}</script>`) +
     `</head><body>${options.body ?? '<h1>Ontario</h1><ul><li>Thursday class</li></ul>'}</body></html>`
   )
 }
@@ -103,8 +111,8 @@ describe('parsePageHtml', () => {
   it('reads the title and canonical out of the head', () => {
     const snapshot = parsePageHtml(pageHtml({}))
     expect(snapshot.title).toBe('Free meditation classes in Ontario')
-    expect(snapshot.canonical).toBe(PAGE_URL)
-    expect(snapshot.hasJsonLd).toBe(true)
+    expect(snapshot.canonicals).toEqual([PAGE_URL])
+    expect(snapshot.jsonLd).toEqual([JSON.parse(graphBlock([PLACE_NODE]))])
   })
 
   it('decodes the entities a host template escaped on the way out', () => {
@@ -129,9 +137,17 @@ describe('parsePageHtml', () => {
   })
 
   it('reads the canonical however the attributes are ordered or quoted', () => {
-    expect(parsePageHtml(`<head><link href='${PAGE_URL}' rel=canonical></head>`).canonical).toBe(
-      PAGE_URL,
-    )
+    expect(
+      parsePageHtml(`<head><link href='${PAGE_URL}' rel=canonical></head>`).canonicals,
+    ).toEqual([PAGE_URL])
+    // `rel` is a token list.
+    expect(
+      parsePageHtml(`<head><link rel="Canonical alternate" href="${PAGE_URL}"></head>`).canonicals,
+    ).toEqual([PAGE_URL])
+    expect(
+      parsePageHtml(`<head><link data-rel="canonical" rel="alternate" href="/x"></head>`)
+        .canonicals,
+    ).toEqual([])
   })
 
   it('separates the body at </head>, which is where a crawlable body has to be', () => {
@@ -143,7 +159,7 @@ describe('parsePageHtml', () => {
   it('answers null rather than throwing on a page with no head at all', () => {
     const snapshot = parsePageHtml('<p>nothing</p>')
     expect(snapshot.title).toBeNull()
-    expect(snapshot.canonical).toBeNull()
+    expect(snapshot.canonicals).toEqual([])
   })
 })
 
@@ -185,6 +201,19 @@ describe('pageLocale', () => {
     expect(pageLocale('<script src='.repeat(100_000))).toBe('en')
     expect(pageLocale(`<script ${'src='.repeat(200_000)}`)).toBe('en')
     expect(pageLocale('<html '.repeat(150_000))).toBe('en')
+  })
+})
+
+describe('parsePageHtml in linear time', () => {
+  it('reads a crafted head without backtracking', () => {
+    const started = performance.now()
+    parsePageHtml('<title>'.repeat(100_000))
+    parsePageHtml(`<link ${'rel=canonical '.repeat(100_000)}`)
+    parsePageHtml('<link '.repeat(150_000))
+    // A script body full of `<script` is skipped past, not rescanned from each one.
+    parsePageHtml(`<script type="application/ld+json">${'<script '.repeat(100_000)}</script>`)
+    parsePageHtml('<script type=application/ld+json>'.repeat(50_000))
+    expect(performance.now() - started).toBeLessThan(2_000)
   })
 })
 
@@ -248,8 +277,55 @@ describe('comparePage', () => {
     expect(verdicts.canonical?.status).toBe('pass')
   })
 
+  it('fails a page naming two different canonicals, even where one is ours', () => {
+    const other = 'https://sahajayoga.ca/'
+    const html = pageHtml({}).replace('</head>', `<link rel="canonical" href="${other}"></head>`)
+    const verdict = run(html).canonical
+    expect(verdict?.status).toBe('fail')
+    expect(verdict?.detail).toContain(other)
+  })
+
+  it('passes the same canonical printed twice', () => {
+    const html = pageHtml({}).replace(
+      '</head>',
+      `<link rel="canonical" href="${PAGE_URL}/"></head>`,
+    )
+    expect(run(html).canonical?.status).toBe('pass')
+  })
+
   it('fails a page with no structured data', () => {
     expect(run(pageHtml({ jsonLd: false }))['json-ld']?.status).toBe('fail')
+  })
+
+  it('fails a page whose structured data is only someone else’s', () => {
+    // A theme's Organization block passed this check whether or not ours arrived.
+    const verdict = run(pageHtml({ jsonLd: graphBlock([{ '@type': 'Organization', name: 'SY' }]) }))
+    expect(verdict['json-ld']?.status).toBe('fail')
+    expect(verdict['json-ld']?.detail).toContain('not the class details')
+  })
+
+  it('says so when a block cannot be parsed', () => {
+    const verdict = run(pageHtml({ jsonLd: '{"@graph": [' }))
+    expect(verdict['json-ld']?.status).toBe('fail')
+    expect(verdict['json-ld']?.detail).toContain('damaged')
+  })
+
+  it('finds our node however the host wrapped it', () => {
+    // Wix prints each node as a block of its own; others nest or list them.
+    for (const block of [
+      JSON.stringify({ '@context': 'https://schema.org', ...PLACE_NODE }),
+      JSON.stringify([{ '@type': 'Organization' }, PLACE_NODE]),
+      graphBlock([{ '@type': 'WebPage' }, { ...PLACE_NODE, '@type': ['AdministrativeArea'] }]),
+    ]) {
+      expect(run(pageHtml({ jsonLd: block }))['json-ld']?.status, block).toBe('pass')
+    }
+  })
+
+  it('matches by URL, not by a name the host may have translated', () => {
+    const renamed = graphBlock([{ ...PLACE_NODE, name: 'Ontário' }])
+    expect(run(pageHtml({ jsonLd: renamed }))['json-ld']?.status).toBe('pass')
+    const elsewhere = graphBlock([{ ...PLACE_NODE, url: 'https://sahajayoga.ca/classes/ca' }])
+    expect(run(pageHtml({ jsonLd: elsewhere }))['json-ld']?.status).toBe('fail')
   })
 
   it('fails a page whose crawlable children never arrived', () => {
@@ -269,8 +345,8 @@ describe('parsePageHtml, against a stranger’s markup', () => {
     const page = parsePageHtml(
       '<head><link rel=canonical href=https://a.example/x><script type=application/ld+json>{}</script></head>',
     )
-    expect(page.canonical).toBe('https://a.example/x')
-    expect(page.hasJsonLd).toBe(true)
+    expect(page.canonicals).toEqual(['https://a.example/x'])
+    expect(page.jsonLd).toEqual([{}])
   })
 
   it('leaves a reference past the last code point as written, rather than throwing', () => {
@@ -618,6 +694,69 @@ describe('runSeoChecks', () => {
       fetchFn: async () => ({ ok: true, status: 200, body: pageHtml({ lang: 'nl-NL' }) }),
     })
     expect(new Set(asked)).toEqual(new Set(['nl']))
+  })
+
+  describe('on a host that asks in the site’s language', () => {
+    const check = (body: string, siteLanguage?: string | null) => {
+      const asked: string[] = []
+      const results = runSeoChecks({
+        verified: VERIFIED,
+        siteLanguage,
+        asksInSiteLanguage: true,
+        resolvers: {
+          ...resolvers,
+          resolveSeo: async (route, locale) => {
+            asked.push(locale)
+            return resolvers.resolveSeo(route)
+          },
+        },
+        fetchFn: async () => ({ ok: true, status: 200, body }),
+      })
+      return { asked, results }
+    }
+    const language = async (body: string, siteLanguage?: string | null) =>
+      (await check(body, siteLanguage).results).filter((result) => result.check === 'language')
+
+    it('compares in the setting the host asked in, whatever the page says', async () => {
+      // The Wix router asks in `Clients.language` on a main-language page, so
+      // reading the page's lang would pass a title the router never served.
+      const { asked, results } = check(pageHtml({ lang: 'nl' }), 'de')
+      await results
+      expect(new Set(asked)).toEqual(new Set(['de']))
+    })
+
+    it('fails the setting once, on the root, when the page is in another language', async () => {
+      const results = await language(pageHtml({ lang: 'nl-NL' }), 'en')
+      expect(results).toHaveLength(1)
+      expect(results[0]).toMatchObject({ route: '/', status: 'fail' })
+      expect(results[0].detail).toContain('Dutch')
+      expect(results[0].detail).toContain('English')
+    })
+
+    it('says the setting is empty rather than naming a default nobody chose', async () => {
+      const [result] = await language(pageHtml({ lang: 'nl' }), null)
+      expect(result.status).toBe('fail')
+      expect(result.detail).toContain('not set')
+      expect((await language(pageHtml({ lang: 'en-GB' }), null))[0].status).toBe('pass')
+    })
+
+    it('passes a regional tag of the language set', async () => {
+      expect((await language(pageHtml({ lang: 'de-AT' }), 'de'))[0].status).toBe('pass')
+    })
+
+    it('skips a page that states no language, which is not evidence either way', async () => {
+      expect((await language(pageHtml({}), 'de'))[0].status).toBe('skipped')
+    })
+  })
+
+  it('runs no language check where the host reads the page’s own language', async () => {
+    const results = await runSeoChecks({
+      verified: VERIFIED,
+      siteLanguage: 'en',
+      resolvers,
+      fetchFn: async () => ({ ok: true, status: 200, body: pageHtml({ lang: 'nl' }) }),
+    })
+    expect(results.some((result) => result.check === 'language')).toBe(false)
   })
 
   it('skips every check on a page it could not fetch, rather than failing it', async () => {

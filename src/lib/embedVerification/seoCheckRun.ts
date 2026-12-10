@@ -3,7 +3,7 @@ import type { PayloadRequest } from 'payload'
 import { parseAtlasRoute } from '@/endpoints/atlas/seo/atlasRoute'
 import { resolveAtlasSeo } from '@/endpoints/atlas/seo/resolve'
 import { resolveAtlasSitemap } from '@/endpoints/atlas/sitemap/resolve'
-import { hasSearchListings, isPrimaryPage } from '@/lib/clients/site'
+import { asksInSiteLanguage, hasSearchListings, isPrimaryPage } from '@/lib/clients/site'
 import type {
   CanonicalVerification,
   RoutingProbeResult,
@@ -52,6 +52,8 @@ async function runSeoChecksForClient(args: {
   verified: VerifiedEmbed
   /** `Clients.language`, for a page that declares no language of its own. */
   language?: string | null
+  /** The host asks the CMS in `language` whatever its page says (`asksInSiteLanguage`). */
+  asksInLanguage: boolean
 }): Promise<SeoCheckResult[]> {
   const { req, clientId, verified, language } = args
 
@@ -78,6 +80,7 @@ async function runSeoChecksForClient(args: {
   return runSeoChecks({
     verified,
     siteLanguage: language,
+    asksInSiteLanguage: args.asksInLanguage,
     resolvers: {
       resolveSeo: async (route, locale) => {
         const target = parseAtlasRoute(route)
@@ -138,6 +141,7 @@ export async function verifyMount(args: {
           clientId: client.id,
           verified,
           language: client.language,
+          asksInLanguage: asksInSiteLanguage(client.site?.track),
         }).catch((error: unknown) => {
           req.payload.logger.error({
             msg: 'verifyMount: the SEO checks failed; keeping the previous snapshot',
