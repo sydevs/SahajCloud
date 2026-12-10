@@ -1,9 +1,8 @@
 'use server'
 
-import type { Payload } from 'payload'
-
 import type { PageAction } from '../../_components/PublicPage'
 import type { VerifyOutcome } from '../../_components/VerificationCard'
+import type { Payload } from 'payload'
 
 import { APIError, getPayload } from 'payload'
 
