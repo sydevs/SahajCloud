@@ -482,7 +482,7 @@ export const Regions: CollectionConfig = {
       collectionSlug: 'regions',
       reservedSlugs: RESERVED_SEGMENTS,
       description:
-        "Stable identifier for Atlas routing (auto-generated from {sourceField}). Picking a country fills it with that country's code.",
+        "Stable identifier for Atlas routing (auto-generated from {sourceField}). Picking a country fills it with that country's code. Cannot be a route word such as \"world\", \"search\" or \"calendar\".",
       overrides: (field) => {
         // generateSlug defaults OFF for regions. The slugField default keeps
         // native letters (Москва → "москва"), so this is not about empty
