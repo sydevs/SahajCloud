@@ -182,9 +182,10 @@ interface PageSnapshot {
  * Read one page's `<head>` facts and its body text out of raw HTML.
  *
  * ⚠ **Regex, not a parser, and that is a bounded decision rather than a
- * shortcut.** Every value compared is one *we* generated, so the only question
- * is whether that exact string came back — not worth a parser dependency for a
- * warning channel.
+ * shortcut.** A parser materializes a stranger's whole page — up to a megabyte,
+ * on our event loop — where `htmlRead`'s readers stop at the tag each answer
+ * needs. Every value compared is one *we* generated, so no tree is wanted
+ * either: the only question is whether that exact string came back.
  */
 export function parsePageHtml(html: string): PageSnapshot {
   const headEnd = html.search(/<\/head\s*>/i)
