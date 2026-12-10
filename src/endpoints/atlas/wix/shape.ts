@@ -158,13 +158,15 @@ export function wixRouteAnswer(args: {
   relation: RouteRelation
   noindex: boolean
   selfCanonical: boolean
+  /** The route a `moved` answer sends to. `''` is the router's own prefix: the mount page. */
+  redirect?: string
 }): AtlasWixRouteResponse {
   const { seo, relation, noindex, selfCanonical } = args
 
   if (relation === 'moved') {
     return {
       status: 301,
-      redirect: seo.route,
+      redirect: args.redirect ?? seo.route,
       head: EMPTY_HEAD,
       data: null,
       cacheSeconds: WIX_CACHE_SECONDS,
@@ -204,9 +206,12 @@ export function wixSitemapEntries(args: {
 
   const entries: AtlasWixSitemapEntry[] = []
   for (const url of resolution.urls) {
-    if (!hosts.includes(URL.parse(url.loc)?.host ?? '')) continue
+    const loc = URL.parse(url.loc)
+    if (!hosts.includes(loc?.host ?? '')) continue
+    // The client's home region is its mount page, which is the prefix alone.
+    const isMount = loc?.pathname.replace(/\/+$/, '') === `/${prefix}` && !loc.search
     entries.push({
-      url: `/${prefix}${url.route}`,
+      url: isMount ? `/${prefix}` : `/${prefix}${url.route}`,
       // An empty `title` renders as a blank row in Wix's own sitemap.
       title: resolution.titleByRoute.get(url.route) ?? url.route,
       lastmod: url.lastmod,

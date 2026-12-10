@@ -9,9 +9,13 @@ import { virtualFieldInputs } from '@/plugins/virtualFields'
  * **Optional-arity**, so a zero-arg thunk reading an env var is still
  * assignable.
  */
-type UrlBase =
-  | string
-  | ((ctx: PublicUrlFieldContext) => string | null | undefined | Promise<string | null | undefined>)
+type UrlBase = string | ((ctx: PublicUrlFieldContext) => UrlBaseResult | Promise<UrlBaseResult>)
+
+/**
+ * A base to append the path to, or `{ url }` — the finished URL, for a document
+ * that is itself the page its owner is mounted on (a client's own region).
+ */
+type UrlBaseResult = string | { url: string } | null | undefined
 
 /** Which platform a URL is being built for. */
 export type PublicUrlPlatform = 'web' | 'app'
@@ -120,6 +124,7 @@ function computeHook(
     const resolved = typeof base === 'function' ? await base(ctx) : base
     // A slug keeps its native letters (`/bg/софия`), so the path is stored raw
     // and percent-encoded only where it becomes a URL.
+    if (resolved !== null && typeof resolved === 'object') return resolved.url
     return resolved ? `${resolved}${encodeURI(path)}` : null
   }
 }

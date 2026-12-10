@@ -19,6 +19,7 @@ import {
   canonicalMountUrl,
   canonicalTargetForHost,
   canonicalUrlBase,
+  WORLD_ROUTE,
 } from '@/lib/atlas/canonicalUrl'
 
 interface ContractCase {
@@ -32,8 +33,9 @@ const cases = contract.cases as ContractCase[]
 
 describe('atlas-url-contract fixture', () => {
   it('is the shape the other two repos read', () => {
-    expect(contract.version).toBe(2)
+    expect(contract.version).toBe(3)
     expect(contract.queryParam).toBe(ATLAS_QUERY_PARAM)
+    expect(contract.worldRoute).toBe(WORLD_ROUTE)
     expect(cases.length).toBeGreaterThan(0)
   })
 
@@ -68,10 +70,25 @@ describe('buildCanonicalUrl', () => {
     // buildCanonicalUrl — so if these two ever disagreed, the collection fields
     // would emit something no test of the builder would catch.
     for (const testCase of cases) {
+      // The landing route and `/` are the mount page, or `/world`, rather than
+      // `base + path` (contract v3). `publicUrlFields` handles them itself, by
+      // asking `getRegionWebUrl` for the whole URL of an owner's own region.
+      if (testCase.webPath === '/' || testCase.webPath === testCase.target.landing) continue
       const full = buildCanonicalUrl(testCase.target, testCase.webPath)
       if (full === null) continue
       expect(`${canonicalUrlBase(testCase.target)}${encodeURI(testCase.webPath)}`).toBe(full)
     }
+  })
+
+  it('keeps landing and the world list apart, in both routing modes', () => {
+    const landing = { ...owner, landing: '/nl' }
+    expect(buildCanonicalUrl(landing, '/nl')).toBe('https://sahajayoga.nl/locatelessons/')
+    expect(buildCanonicalUrl(landing, '/')).toBe(
+      'https://sahajayoga.nl/locatelessons/?atlas=/world',
+    )
+    expect(buildCanonicalUrl({ ...landing, routing: 'path', mount: '/locatelessons' }, '/')).toBe(
+      'https://sahajayoga.nl/locatelessons/world',
+    )
   })
 
   it('appends a numeric event id as a further path segment', () => {

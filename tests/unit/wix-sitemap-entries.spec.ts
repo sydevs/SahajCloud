@@ -26,6 +26,21 @@ const row = (route: string, host = 'sahajayoga.ca') => ({
 })
 
 describe('wixSitemapEntries', () => {
+  it('spells the client’s own mount page as the prefix alone', () => {
+    const entries = wixSitemapEntries({
+      resolution: resolution([
+        {
+          loc: 'https://sahajayoga.ca/free-classes',
+          lastmod: '2026-10-01T00:00:00.000Z',
+          route: '/ca',
+        },
+      ]),
+      prefix: 'free-classes',
+      hosts: ['sahajayoga.ca'],
+    })
+    expect(entries.map((entry) => entry.url)).toEqual(['/free-classes'])
+  })
+
   it('spells each url relative to the site root, with the router prefix', () => {
     const entries = wixSitemapEntries({
       resolution: resolution([row('/ca/ontario')], { '/ca/ontario': 'Ontario' }),

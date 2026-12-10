@@ -278,6 +278,8 @@ export interface RootSeoInput {
   locale: string
   /** Enabled atlas locales, for the hreflang cluster. */
   locales: readonly string[]
+  /** The route this document lives at. `/`, unless a landing route took that (`/world`). */
+  route?: string
 }
 
 /** Everything the endpoint resolved for an event route. */
@@ -468,7 +470,7 @@ export function buildRootSeo(input: RootSeoInput): AtlasSeoDocument {
     id: null,
     // The normalized route, so `/search` and `/` answer with the same string
     // and a host comparing it against its canonical sees them agree.
-    route: '/',
+    route: input.route ?? '/',
     locale,
     title,
     description,

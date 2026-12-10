@@ -3,9 +3,10 @@ import type { CollectionConfig } from 'payload'
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 import { z } from 'zod'
 
+import { RESERVED_SEGMENTS } from '@/endpoints/atlas/seo/atlasRoute'
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
-import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
+import { getRegionWebUrlTarget } from '@/lib/atlas/regionOwners'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'
 import { serverEnv } from '@/lib/env/server'
@@ -479,6 +480,7 @@ export const Regions: CollectionConfig = {
     slugField({
       useAsSlug: 'name',
       collectionSlug: 'regions',
+      reservedSlugs: RESERVED_SEGMENTS,
       description:
         "Stable identifier for Atlas routing (auto-generated from {sourceField}). Picking a country fills it with that country's code.",
       overrides: (field) => {
@@ -527,7 +529,7 @@ export const Regions: CollectionConfig = {
       // nearest owning ancestor, on its own domain, falling back to the We
       // Meditate surface. Not `SAHAJATLAS_URL`, which is `noindex` by policy.
       web: ({ data, req }) =>
-        getCanonicalUrlBase(req, typeof data?.id === 'number' ? data.id : null),
+        getRegionWebUrlTarget(req, typeof data?.id === 'number' ? data.id : null),
       // Shared with the live-preview panel through `buildRegionWebPath`, so
       // the published URL and the previewed one cannot drift.
       buildPath: buildRegionWebPath,

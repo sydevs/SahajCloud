@@ -1,6 +1,7 @@
 import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
+import { canonicalOwnerForClient, getHomeRegion } from '@/lib/atlas/regionOwners'
 import { siteHosts } from '@/lib/clients/site'
 import { parseQuery, readFailureResponse, requireClientAccess } from '@/lib/endpoints'
 import { baseLanguage, DEFAULT_LOCALE, localeForLanguage } from '@/lib/locales'
@@ -110,7 +111,24 @@ export const atlasWixRoute: Endpoint = {
 
       // A probe's path is a token, which would always compare as `moved`.
       const requestedRoute = probe ? seo.route : normalizeAtlasPath(parsed.data.path)
-      const relation = routeRelation(requestedRoute, seo.route)
+      let relation = routeRelation(requestedRoute, seo.route)
+      let redirect: string | undefined
+
+      // A client's home region is its mount page (#1384): `/` answers it, so
+      // that is the page itself, and the region's own route is a `moved` one
+      // whose destination is the prefix alone. Only a region answer can be
+      // either, so every other route skips the ownership reads.
+      if (!probe && seo.type === 'region') {
+        if (target.kind === 'root') {
+          relation = requestedRoute === '/' ? 'exact' : 'view'
+        } else if (relation === 'exact') {
+          const owner = await canonicalOwnerForClient(req, client?.id)
+          if ((await getHomeRegion(req, owner))?.id === seo.id) {
+            relation = 'moved'
+            redirect = ''
+          }
+        }
+      }
 
       // The service's own primary page, not the request: a Wix router calls us
       // server-to-server and sends no `Origin` at all.
@@ -121,9 +139,11 @@ export const atlasWixRoute: Endpoint = {
       const body: AtlasWixRouteResponse = wixRouteAnswer({
         seo,
         relation,
-        noindex: probe || (offLanguage && seo.type !== 'root'),
+        // The landing route is the root page, though it answers a region.
+        noindex: probe || (offLanguage && seo.type !== 'root' && target.kind !== 'root'),
         // A `view` publishes the document's canonical, so it is never self-canonical.
         selfCanonical: onOwnSite ? relation === 'exact' : seo.type === 'root',
+        redirect,
       })
       return Response.json(body, { headers })
     } catch (error) {

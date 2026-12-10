@@ -33,10 +33,23 @@ export interface CanonicalTarget {
   /** The page the widget is mounted on. May carry a query string. */
   mount: string
   routing: RoutingMode
+  /**
+   * The webPath the host's page opens on — the script's `atlas` default, else
+   * the client's home region (URL contract v3). That route's URL is the mount
+   * page itself, and the world list moves to {@link WORLD_ROUTE}. Ignored when
+   * it is not an emittable path.
+   */
+  landing?: string | null
 }
 
 /** The query parameter the widget reads its state from in `query` routing. */
 export const ATLAS_QUERY_PARAM = 'atlas'
+
+/**
+ * Where the world list lives for a host that has a landing route. Reserved in
+ * `RESERVED_SEGMENTS` (`atlasRoute.ts`), so no region slug can take it.
+ */
+export const WORLD_ROUTE = '/world'
 
 /**
  * A verified host + mount + routing, as a {@link CanonicalTarget}, or `null`
@@ -175,9 +188,26 @@ export function canonicalMountUrl(target: Omit<CanonicalTarget, 'routing'>): str
  *
  * `webPath` is percent-encoded with `encodeURI`: a slug keeps its native
  * letters (`/bg/софия`), which a URL must carry escaped.
+ *
+ * **Two paths are the mount page rather than `base + path`** (contract v3):
+ * the target's `landing` route, and `/` when there is no landing. With a
+ * landing, `/` is the world list and lives at {@link WORLD_ROUTE}.
  */
 export function buildCanonicalUrl(target: CanonicalTarget, webPath: string): string | null {
-  if (typeof webPath !== 'string' || !EMITTABLE_PATH.test(webPath)) return null
+  if (typeof webPath !== 'string') return null
+  const landing =
+    typeof target.landing === 'string' && EMITTABLE_PATH.test(target.landing)
+      ? target.landing
+      : null
+
+  if (landing !== null && webPath === landing) return canonicalMountUrl(target)
+  if (webPath === '/') {
+    if (landing === null) return canonicalMountUrl(target)
+    const base = canonicalUrlBase(target)
+    return base === null ? null : `${base}${WORLD_ROUTE}`
+  }
+
+  if (!EMITTABLE_PATH.test(webPath)) return null
   const base = canonicalUrlBase(target)
   return base === null ? null : `${base}${encodeURI(webPath)}`
 }

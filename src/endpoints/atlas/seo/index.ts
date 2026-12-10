@@ -43,7 +43,8 @@ const openapi = {
     'metadata and page content. Redirect to `canonical` when it differs from your ' +
     'URL, and emit `jsonLd` as is. Regions have no description, so `description` is ' +
     '`null` for them. A route that names no region or event, such as `/search`, ' +
-    'returns the atlas root.',
+    'returns the atlas root. A client that owns a home region is answered that ' +
+    'region for `/`, with its embed page as `canonical`, and `/world` is the world list.',
   operationId: 'atlasSeo',
   parameters: [
     {

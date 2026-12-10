@@ -167,7 +167,8 @@ describe('per-region canonical webUrl', () => {
   describe('ownership resolution', () => {
     it('resolves an owned region on its owner’s domain, in its routing shape', async () => {
       const uk = await readRegion(region.uk)
-      expect(uk.webUrl).toBe(`https://${UK_DOMAIN}/classes/?atlas=/uk`)
+      // The region a client owns is its mount page (#1384), whatever the routing.
+      expect(uk.webUrl).toBe(`https://${UK_DOMAIN}/classes/`)
     })
 
     it('extends the owner over a descendant region', async () => {
@@ -188,7 +189,7 @@ describe('per-region canonical webUrl', () => {
       const camdenEvent = await readEvent(event.camden)
 
       // `path` routing, and the London client — not the UK one above it.
-      expect(london.webUrl).toBe(`https://${LONDON_DOMAIN}/map/uk/england/greater-london`)
+      expect(london.webUrl).toBe(`https://${LONDON_DOMAIN}/map`)
       expect(camden.webUrl).toBe(`https://${LONDON_DOMAIN}/map/uk/england/greater-london/camden`)
       expect(camdenEvent.webUrl).toBe(
         `https://${LONDON_DOMAIN}/map/uk/england/greater-london/camden/${event.camden}`,
@@ -232,13 +233,16 @@ describe('per-region canonical webUrl', () => {
         })
       }
 
+      // A descendant: London itself is the mount page in either shape.
       await setVerdict('query')
-      const demoted = await readRegion(region.london)
-      expect(demoted.webUrl).toBe(`https://${LONDON_DOMAIN}/map?atlas=/uk/england/greater-london`)
+      const demoted = await readRegion(region.camden)
+      expect(demoted.webUrl).toBe(
+        `https://${LONDON_DOMAIN}/map?atlas=/uk/england/greater-london/camden`,
+      )
 
       await setVerdict('path')
-      const restored = await readRegion(region.london)
-      expect(restored.webUrl).toBe(`https://${LONDON_DOMAIN}/map/uk/england/greater-london`)
+      const restored = await readRegion(region.camden)
+      expect(restored.webUrl).toBe(`https://${LONDON_DOMAIN}/map/uk/england/greater-london/camden`)
     })
 
     it('falls back to We Meditate when no ancestor is owned', async () => {
@@ -612,7 +616,7 @@ describe('per-region canonical webUrl', () => {
           }),
         )
         const ukDoc = owned.result.docs[0] as { webUrl?: string | null }
-        expect(ukDoc.webUrl).toBe(`https://${UK_DOMAIN}/classes/?atlas=/uk`)
+        expect(ukDoc.webUrl).toBe(`https://${UK_DOMAIN}/classes/`)
         expect(ukDoc.webUrl).not.toContain(FALLBACK_DOMAIN)
         expect(owned.counts.clients).toBe(1)
       } finally {

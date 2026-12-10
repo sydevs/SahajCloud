@@ -31,7 +31,7 @@
  * A region slug can never silently shadow one of these — that is the guarantee
  * the list exists for, on both sides.
  */
-const RESERVED_SEGMENTS: ReadonlySet<string> = new Set([
+export const RESERVED_SEGMENTS: ReadonlySet<string> = new Set([
   'search',
   'calendar',
   'week',
@@ -46,7 +46,15 @@ const RESERVED_SEGMENTS: ReadonlySet<string> = new Set([
   'areas',
   'regions',
   'venues',
+  // ⚠ Reserved for the opposite reason to the rest: it is not dropped, it is
+  // named. `/world` is the world list, which a host with a landing route moves
+  // there (#1384), so `parseAtlasRoute` answers it as the world root rather than
+  // as an empty route. A region slug still cannot take it.
+  'world',
 ])
+
+/** The one reserved word that names a document rather than being dropped. */
+const WORLD_SEGMENT = 'world'
 
 /**
  * Longest route we will parse. A public endpoint reading a caller-supplied
@@ -69,7 +77,8 @@ const MAX_EVENT_ID = 2147483647
  *
  * `root` is the atlas landing page — an empty route (`/`) or a bare view route
  * (`/search`, `/calendar`), which is a view *of* the root and so resolves to
- * the same document (#739). It carries no key because there is nothing to look
+ * the same document (#739); `world` marks the route that names the world list
+ * (`/world`, #1384), which a client with a home region answers differently from `/`. It carries no key because there is nothing to look
  * up: its copy is seeded, on `sy-atlas-translations`.
  *
  * **The region and event variants are keyed by the terminal segment alone**, which is the
@@ -82,7 +91,9 @@ const MAX_EVENT_ID = 2147483647
  * Refusing it would 404 every link into a restructured subtree instead.
  */
 export type AtlasRouteTarget =
-  { kind: 'root' } | { kind: 'region'; slug: string } | { kind: 'event'; id: number }
+  | { kind: 'root'; world?: boolean }
+  | { kind: 'region'; slug: string }
+  | { kind: 'event'; id: number }
 
 /**
  * Decode one segment and compose it to NFC, tolerating a malformed `%` escape.
@@ -136,7 +147,11 @@ export function parseAtlasRoute(route: string): AtlasRouteTarget | null {
 
   const segments = raw.filter((segment) => !RESERVED_SEGMENTS.has(segment.toLowerCase()))
   // Nothing left is the atlas root: `/` itself, and every bare view route.
-  if (segments.length === 0) return { kind: 'root' }
+  if (segments.length === 0) {
+    return raw.some((segment) => segment.toLowerCase() === WORLD_SEGMENT)
+      ? { kind: 'root', world: true }
+      : { kind: 'root' }
+  }
 
   const terminal = segments[segments.length - 1]
   if (/^\d+$/.test(terminal)) {

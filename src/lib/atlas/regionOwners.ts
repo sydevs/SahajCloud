@@ -7,7 +7,7 @@ import { serverEnv } from '@/lib/env'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
-import { canonicalTargetForHost, canonicalUrlBase } from './canonicalUrl'
+import { canonicalMountUrl, canonicalTargetForHost, canonicalUrlBase } from './canonicalUrl'
 import { getRegionTree } from './regionTree'
 
 /**
@@ -45,6 +45,12 @@ export interface CanonicalOwner {
   /** The page the widget is mounted on. May carry a query string. */
   mount: string
   routing: RoutingMode
+  /**
+   * The region this client claims itself (`clients.region`) — its home region.
+   * Its own page, the mount, **is** that region: the landing route (#1384).
+   * Descendants of it carry the same owner but a different region id.
+   */
+  regionId: number | null
 }
 
 /** The `clients` row shape these resolvers read. */
@@ -174,6 +180,7 @@ function canonicalOwnerFrom(row: ClientRow): CanonicalOwner | undefined {
   return {
     clientId: row.id,
     domain,
+    regionId: relationId(row.region),
     mount: row.canonical?.verification?.verified?.mount ?? '/',
     // Derived, not reported (#644): the probe is what the host's server
     // actually does. The resolver reads the row with its own `select`, which
@@ -260,7 +267,7 @@ export async function canonicalOwnerForClient(
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { canonical: true, site: true },
+    select: { canonical: true, site: true, region: true },
     req,
   })
 
@@ -393,8 +400,56 @@ export async function getCanonicalUrlBase(
 }
 
 /**
+ * The region a client calls home, with its route, or `undefined` when the
+ * client has none it may publish.
+ *
+ * Home means the region the client itself claims **and** the ownership map
+ * resolves to that client: a data-era duplicate claim loses to the lower id, so
+ * the loser has no home rather than a mount page that another client's
+ * canonicals disagree with.
+ */
+export async function getHomeRegion(
+  req: PayloadRequest,
+  owner: CanonicalOwner | undefined,
+): Promise<{ id: number; webPath: string } | undefined> {
+  if (!owner || owner.regionId == null) return undefined
+  const [owners, { pathById }] = await Promise.all([getRegionOwners(req), getRegionTree(req)])
+  const path = pathById.get(owner.regionId)
+  if (!path || owners.get(owner.regionId)?.clientId !== owner.clientId) return undefined
+  return { id: owner.regionId, webPath: path }
+}
+
+/**
+ * The owner's own region is its mount page, so its `webUrl` is the page
+ * itself, with nothing appended (#1384). `null` when the owner cannot publish.
+ */
+function ownHomeUrl(owner: CanonicalOwner, regionId: number): string | null | undefined {
+  if (owner.regionId !== regionId) return undefined
+  const target = canonicalTargetForHost(owner, owner.routing)
+  return target ? canonicalMountUrl(target) : undefined
+}
+
+/**
+ * What `publicUrlFields` composes a region's `webUrl` from: either the base to
+ * append its path to, or — for the region a client owns — `{ url }`, the whole
+ * URL, which is the client's mount page.
+ */
+export async function getRegionWebUrlTarget(
+  req: PayloadRequest,
+  regionId: number | null,
+): Promise<string | { url: string } | null> {
+  if (regionId != null) {
+    const owner = (await getRegionOwners(req)).get(regionId)
+    const home = owner ? ownHomeUrl(owner, regionId) : undefined
+    if (home) return { url: home }
+  }
+  return getCanonicalUrlBase(req, regionId)
+}
+
+/**
  * A region's full canonical URL: its owner's base plus its own web path, or
- * `null` when either half is missing.
+ * the owner's mount page for the region the owner claims, or `null` when
+ * either half is missing.
  *
  * This is the same composition that {@link getCanonicalUrlBase}'s callers
  * perform inside `publicUrlFields`, hoisted here so a caller that needs the
@@ -411,10 +466,11 @@ export async function getCanonicalUrlForRegion(
   req: PayloadRequest,
   regionId: number,
 ): Promise<string | null> {
-  const [base, { pathById }] = await Promise.all([
-    getCanonicalUrlBase(req, regionId),
+  const [target, { pathById }] = await Promise.all([
+    getRegionWebUrlTarget(req, regionId),
     getRegionTree(req),
   ])
+  if (target !== null && typeof target === 'object') return target.url
   const path = pathById.get(regionId)
-  return base === null || path === undefined ? null : `${base}${path}`
+  return target === null || path === undefined ? null : `${target}${path}`
 }

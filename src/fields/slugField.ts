@@ -32,6 +32,8 @@ export type SlugFieldOptions = {
    * to a `ValidationError`, so the constraint was never a 500.
    */
   collectionSlug?: string
+  /** Words no slug may be, compared lowercase — a route word that would shadow a document. */
+  reservedSlugs?: ReadonlySet<string>
   /** The documents allowed a blank slug, stored as `''`. */
   blankAllowed?: (args: FieldHookArgs) => boolean | Promise<boolean>
 } & {
@@ -176,6 +178,7 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
     collectionSlug,
     description,
     overrides: userOverrides,
+    reservedSlugs,
     ...payloadOptions
   } = options
   const sourceField = options.useAsSlug || 'title'
@@ -237,6 +240,9 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
             },
           ) => {
             const { id, req } = opts
+            if (value && reservedSlugs?.has(value.toLowerCase())) {
+              return `"${value}" is reserved for an Atlas route. Please choose a different slug.`
+            }
             if (!value || !req?.payload) return true
             const existing = await req.payload.find({
               collection: collectionSlug as CollectionSlug,

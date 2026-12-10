@@ -17,6 +17,7 @@ import { resolveOwnersByRegion } from '@/lib/atlas/regionOwners'
 
 const owner = (clientId: number, domain: string): CanonicalOwner => ({
   clientId,
+  regionId: null,
   domain,
   mount: '/map',
   routing: 'path',

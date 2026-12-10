@@ -459,7 +459,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         description:
           'The normalized route this answer describes — the document’s own path, ' +
           'so a legacy or stale prefix is answered with the route it should use. ' +
-          '`/` for the atlas root, whichever bare view route you asked about.',
+          '`/` for the atlas root, whichever bare view route you asked about. A ' +
+          'client that owns a home region is answered that region’s document for `/` ' +
+          'instead, and its world list is at `/world`, which answers `route: /world`.',
       },
       locale: { type: 'string' },
       title: {
@@ -487,7 +489,8 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         description:
           'The document’s own `webUrl`, read and never recomputed, and locale-free. ' +
           'On a root route it is your own verified embed page, with no route ' +
-          'appended. `null` when no owning client can publish one.',
+          'appended, or `{page}/world` (`?atlas=/world` under query routing) when you ' +
+          'own a home region, whose own canonical is your embed page. `null` when no owning client can publish one.',
       },
       alternates: {
         type: 'array',

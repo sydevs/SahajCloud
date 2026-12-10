@@ -442,14 +442,27 @@ describe('atlasSitemap endpoint', () => {
     })
 
     it('builds each owner’s URLs on that owner’s own host and routing shape', async () => {
+      // The client's own region is its mount page (#1384): listed once, as the
+      // mount, and never again as `{mount}/{home}`.
       const nl = await callSitemap(nlClient)
       for (const url of nl.body.urls) {
-        expect(url.loc).toBe(`https://${NL_DOMAIN}${NL_MOUNT}${url.route}`)
+        expect(url.loc).toBe(
+          url.route === '/netherlands'
+            ? `https://${NL_DOMAIN}${NL_MOUNT}`
+            : `https://${NL_DOMAIN}${NL_MOUNT}${url.route}`,
+        )
       }
+      expect(
+        nl.body.urls.filter((url) => url.loc === `https://${NL_DOMAIN}${NL_MOUNT}`),
+      ).toHaveLength(1)
+      expect(nl.body.urls.some((url) => url.loc.endsWith('/netherlands'))).toBe(false)
 
       const utrecht = await callSitemap(utrechtClient)
+      const utrechtMount = `https://${UTRECHT_DOMAIN}${UTRECHT_MOUNT}`
       for (const url of utrecht.body.urls) {
-        expect(url.loc).toBe(`https://${UTRECHT_DOMAIN}${UTRECHT_MOUNT}?atlas=${url.route}`)
+        expect(url.loc).toBe(
+          url.route.endsWith('/utrecht') ? utrechtMount : `${utrechtMount}?atlas=${url.route}`,
+        )
       }
     })
   })
@@ -542,7 +555,11 @@ describe('atlasSitemap endpoint', () => {
       expect(body.urls.length).toBeGreaterThan(0)
 
       for (const url of body.urls) {
-        expect(url.loc).toBe(`https://${WM_DOMAIN}${WM_MOUNT}${url.route}`)
+        expect(url.loc).toBe(
+          url.route === '/belgium'
+            ? `https://${WM_DOMAIN}${WM_MOUNT}`
+            : `https://${WM_DOMAIN}${WM_MOUNT}${url.route}`,
+        )
         const seo = await callSeo(url.route, fallbackClient)
         expect(seo.canonical, `canonical for ${url.route}`).toBe(url.loc)
       }

@@ -31,6 +31,7 @@ const CHAINS = new Map<number, number[]>([
 
 const owner = (clientId: number, domain: string): CanonicalOwner => ({
   clientId,
+  regionId: null,
   domain,
   mount: '/',
   routing: 'query',
@@ -116,6 +117,7 @@ describe('canonicalTargetFor', () => {
   // is asserted in `region-canonical-url.int.spec.ts` and not here.
   const FALLBACK: CanonicalOwner = {
     clientId: 9,
+    regionId: null,
     domain: 'wemeditate.com',
     mount: '/map',
     routing: 'path',

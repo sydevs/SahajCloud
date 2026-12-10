@@ -855,6 +855,68 @@ describe('atlasSeo endpoint', () => {
     })
   })
 
+  // The owner's own region is its mount page (#1384): `/` and `/{home}` answer
+  // that region with the mount as canonical, and the world list moves to `/world`.
+  describe('the landing route', () => {
+    const MOUNT = `https://${OWNER_DOMAIN}${OWNER_MOUNT}`
+    let owner: TestUser
+
+    beforeAll(async () => {
+      const found = await payload.find({
+        collection: 'clients',
+        where: { label: { equals: 'UK Atlas Client' } },
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      })
+      owner = {
+        id: found.docs[0].id,
+        collection: 'clients',
+        enabled: true,
+        roles: ['sahaj-atlas-client'],
+      }
+    })
+
+    it('answers `/` as the home region, canonical the mount page', async () => {
+      const { body } = await callSeo({ route: '/' }, owner)
+      expect(body.type).toBe('region')
+      expect(body.id).toBe(region.uk)
+      expect(body.canonical).toBe(MOUNT)
+    })
+
+    it('gives `/{home}` the same canonical', async () => {
+      const { body } = await callSeo({ route: '/united-kingdom' }, owner)
+      expect(body.id).toBe(region.uk)
+      expect(body.canonical).toBe(MOUNT)
+    })
+
+    it('keeps a child under the mount, and the home rung of its trail at the mount', async () => {
+      const { body } = await callSeo({ route: '/united-kingdom/greater-london' }, owner)
+      expect(body.canonical).toBe(`${MOUNT}/united-kingdom/greater-london`)
+      expect(body.breadcrumbs[0].url).toBe(MOUNT)
+    })
+
+    it('answers `/world` as the root document, canonical `{mount}/world`', async () => {
+      const { body } = await callSeo({ route: '/world' }, owner)
+      expect(body.type).toBe('root')
+      expect(body.route).toBe('/world')
+      expect(body.canonical).toBe(`${MOUNT}/world`)
+    })
+
+    it('answers a caller with no home region exactly as before, for `/` and `/world`', async () => {
+      const root = await callSeo({ route: '/' })
+      const world = await callSeo({ route: '/world' })
+      expect(root.body.type).toBe('root')
+      expect(world.body).toEqual(root.body)
+    })
+
+    it('refuses `world` as a region slug', async () => {
+      await expect(
+        createRegion({ name: 'World', slug: 'world', level: 'country' }),
+      ).rejects.toThrow()
+    })
+  })
+
   // End-to-end version of the unit escaping tests: the value comes out of the
   // database and through the whole handler, since that is the path a hostile
   // string would actually take into somebody else's page.

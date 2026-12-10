@@ -12,6 +12,13 @@ import { MAX_ATLAS_ROUTE_LENGTH, parseAtlasRoute } from '../../src/endpoints/atl
  * not "what did we happen to implement".
  */
 describe('parseAtlasRoute', () => {
+  it('names the world list for `/world`, a reserved word that is not dropped', () => {
+    expect(parseAtlasRoute('/world')).toEqual({ kind: 'root', world: true })
+    expect(parseAtlasRoute('/world/search')).toEqual({ kind: 'root', world: true })
+    expect(parseAtlasRoute('/')).toEqual({ kind: 'root' })
+    expect(parseAtlasRoute('/gb/world')).toEqual({ kind: 'region', slug: 'gb' })
+  })
+
   describe('region routes', () => {
     it.each([
       ['/gb', 'gb'],
