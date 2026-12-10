@@ -13,48 +13,7 @@
  * Pure and env-free: the endpoint does the reads, this decides what to read.
  */
 
-/**
- * Words that never name a region, dropped wherever they appear.
- *
- * `search` / `calendar` / `week` / `filters` / `register` / `share` / `online` /
- * `add` / `correct` are the widget's own routed views, and `preview` is its
- * live-preview boot route: each is a *view of* the entity beside it, so dropping it
- * leaves the entity the page is actually about (`/gb/london/1204/register` → event
- * 1204, `/gb/london/add` → london, `/gb/london/1204/correct` → event 1204). `week` is
- * the calendar's second view, so `/calendar/week` is the root exactly as `/calendar`
- * is (sydevs/SahajAtlasWeb#576). `events` /
- * `areas` / `regions` / `venues` are legacy Atlas URL prefixes that carry no
- * view of their own, so dropping them makes an old inbound link resolve to the
- * same document its modern route does.
- *
- * The same set as `RESERVED_SLUGS` in the widget, matched case-insensitively.
- * A region slug can never silently shadow one of these — that is the guarantee
- * the list exists for, on both sides.
- */
-export const RESERVED_SEGMENTS: ReadonlySet<string> = new Set([
-  'search',
-  'calendar',
-  'week',
-  'filters',
-  'register',
-  'share',
-  'online',
-  'add',
-  'correct',
-  'preview',
-  'events',
-  'areas',
-  'regions',
-  'venues',
-  // ⚠ Reserved for the opposite reason to the rest: it is not dropped, it is
-  // named. `/world` is the world list, which a host with a landing route moves
-  // there (#1384), so `parseAtlasRoute` answers it as the world root rather than
-  // as an empty route. A region slug still cannot take it.
-  'world',
-])
-
-/** The one reserved word that names a document rather than being dropped. */
-const WORLD_SEGMENT = 'world'
+import { RESERVED_SEGMENTS, WORLD_SEGMENT } from '@/lib/atlas/reservedSegments'
 
 /**
  * Longest route we will parse. A public endpoint reading a caller-supplied
@@ -77,8 +36,7 @@ const MAX_EVENT_ID = 2147483647
  *
  * `root` is the atlas landing page — an empty route (`/`) or a bare view route
  * (`/search`, `/calendar`), which is a view *of* the root and so resolves to
- * the same document (#739); `world` marks the route that names the world list
- * (`/world`, #1384), which a client with a home region answers differently from `/`. It carries no key because there is nothing to look
+ * the same document (#739). It carries no key because there is nothing to look
  * up: its copy is seeded, on `sy-atlas-translations`.
  *
  * **The region and event variants are keyed by the terminal segment alone**, which is the
@@ -91,7 +49,11 @@ const MAX_EVENT_ID = 2147483647
  * Refusing it would 404 every link into a restructured subtree instead.
  */
 export type AtlasRouteTarget =
-  | { kind: 'root'; world?: boolean }
+  | {
+      kind: 'root'
+      /** `/world`: the world list, which a client with a home region answers apart from `/` (#1384). */
+      world?: boolean
+    }
   | { kind: 'region'; slug: string }
   | { kind: 'event'; id: number }
 

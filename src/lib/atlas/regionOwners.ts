@@ -7,7 +7,7 @@ import { serverEnv } from '@/lib/env'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
-import { canonicalMountUrl, canonicalTargetForHost, canonicalUrlBase } from './canonicalUrl'
+import { buildCanonicalUrl, canonicalTargetForHost, canonicalUrlBase } from './canonicalUrl'
 import { getRegionTree } from './regionTree'
 
 /**
@@ -376,23 +376,18 @@ export function canonicalTargetFor(owner: CanonicalOwner | undefined): Canonical
 }
 
 /**
- * Resolve the `webUrl` base for a region: everything before the region path.
- *
- * Both collections' `publicUrlFields({ web })` use this single entry
- * point, so an event and its region cannot resolve to different owners.
- * This returns `null` when the owner's record cannot make a valid URL,
- * which reads the field as `null`, rather than emitting a broken one.
+ * The base a document under `owner` builds its URL on: the owner's own, or the
+ * #652 fallback's, or the We Meditate surface.
  *
  * **The fallback read is deliberately after the early return.** An owned
  * region resolves on exactly the two queries it did before #652. Only a
  * region nothing claims pays for the `sy-atlas-config` lookup, and then
  * only once per request.
  */
-export async function getCanonicalUrlBase(
+async function baseFor(
   req: PayloadRequest,
-  regionId: number | null,
+  owner: CanonicalOwner | undefined,
 ): Promise<string | null> {
-  const owner = regionId == null ? undefined : (await getRegionOwners(req)).get(regionId)
   const owned = owner ? canonicalTargetForHost(owner, owner.routing) : null
   if (owned) return canonicalUrlBase(owned)
 
@@ -400,50 +395,76 @@ export async function getCanonicalUrlBase(
 }
 
 /**
- * The region a client calls home, with its route, or `undefined` when the
- * client has none it may publish.
+ * Resolve the `webUrl` base for a region: everything before the region path.
  *
- * Home means the region the client itself claims **and** the ownership map
- * resolves to that client: a data-era duplicate claim loses to the lower id, so
- * the loser has no home rather than a mount page that another client's
- * canonicals disagree with.
+ * `Events` composes its URL from this, and `Regions` from
+ * {@link getRegionWebUrlTarget}, which differs only for the region a client
+ * owns. Both go through one resolution, so an event and its region cannot
+ * resolve to different owners. This returns `null` when the owner's record
+ * cannot make a valid URL, which reads the field as `null`, rather than
+ * emitting a broken one.
+ */
+export async function getCanonicalUrlBase(
+  req: PayloadRequest,
+  regionId: number | null,
+): Promise<string | null> {
+  const owner = regionId == null ? undefined : (await getRegionOwners(req)).get(regionId)
+  return baseFor(req, owner)
+}
+
+/**
+ * Whether `regionId` is `clientId`'s own region, the page its mount shows
+ * (#1384). The ownership map answers it, so a client that cannot publish a
+ * canonical, and the loser of a duplicate claim (the lower id wins), both read
+ * as "no" — the same rule every canonical URL follows.
+ */
+export async function isHomeRegion(
+  req: PayloadRequest,
+  regionId: number,
+  clientId: number | undefined,
+): Promise<boolean> {
+  const owner = (await getRegionOwners(req)).get(regionId)
+  return owner !== undefined && owner.regionId === regionId && owner.clientId === clientId
+}
+
+/**
+ * The region `owner` calls home and its route, or `undefined` when it has none
+ * it may publish (see {@link isHomeRegion}).
  */
 export async function getHomeRegion(
   req: PayloadRequest,
   owner: CanonicalOwner | undefined,
 ): Promise<{ id: number; webPath: string } | undefined> {
   if (!owner || owner.regionId == null) return undefined
-  const [owners, { pathById }] = await Promise.all([getRegionOwners(req), getRegionTree(req)])
-  const path = pathById.get(owner.regionId)
-  if (!path || owners.get(owner.regionId)?.clientId !== owner.clientId) return undefined
-  return { id: owner.regionId, webPath: path }
+  const [home, { pathById }] = await Promise.all([
+    isHomeRegion(req, owner.regionId, owner.clientId),
+    getRegionTree(req),
+  ])
+  const webPath = pathById.get(owner.regionId)
+  return home && webPath ? { id: owner.regionId, webPath } : undefined
 }
 
 /**
- * The owner's own region is its mount page, so its `webUrl` is the page
- * itself, with nothing appended (#1384). `null` when the owner cannot publish.
- */
-function ownHomeUrl(owner: CanonicalOwner, regionId: number): string | null | undefined {
-  if (owner.regionId !== regionId) return undefined
-  const target = canonicalTargetForHost(owner, owner.routing)
-  return target ? canonicalMountUrl(target) : undefined
-}
-
-/**
- * What `publicUrlFields` composes a region's `webUrl` from: either the base to
- * append its path to, or — for the region a client owns — `{ url }`, the whole
- * URL, which is the client's mount page.
+ * What `publicUrlFields` builds a region's `webUrl` from: the base to append
+ * its path to, or `{ url }` — the finished URL — for the region a client owns,
+ * whose page **is** the client's mount (#1384). The landing decision is
+ * `buildCanonicalUrl`'s, so it is the one the shared URL contract pins.
  */
 export async function getRegionWebUrlTarget(
   req: PayloadRequest,
   regionId: number | null,
 ): Promise<string | { url: string } | null> {
-  if (regionId != null) {
-    const owner = (await getRegionOwners(req)).get(regionId)
-    const home = owner ? ownHomeUrl(owner, regionId) : undefined
-    if (home) return { url: home }
+  if (regionId == null) return getCanonicalUrlBase(req, null)
+
+  const [owners, { pathById }] = await Promise.all([getRegionOwners(req), getRegionTree(req)])
+  const owner = owners.get(regionId)
+  const target = owner?.regionId === regionId ? canonicalTargetForHost(owner, owner.routing) : null
+  const path = pathById.get(regionId)
+  if (target && path) {
+    const url = buildCanonicalUrl({ ...target, landing: path }, path)
+    return url === null ? null : { url }
   }
-  return getCanonicalUrlBase(req, regionId)
+  return baseFor(req, owner)
 }
 
 /**
@@ -451,7 +472,7 @@ export async function getRegionWebUrlTarget(
  * the owner's mount page for the region the owner claims, or `null` when
  * either half is missing.
  *
- * This is the same composition that {@link getCanonicalUrlBase}'s callers
+ * This is the same composition that {@link getRegionWebUrlTarget}'s callers
  * perform inside `publicUrlFields`, hoisted here so a caller that needs the
  * URL of a region it did **not** read (an ancestor named only by id, for
  * example a breadcrumb rung) does not have to re-derive it. Resolving per

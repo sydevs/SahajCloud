@@ -70,9 +70,9 @@ describe('buildCanonicalUrl', () => {
     // buildCanonicalUrl — so if these two ever disagreed, the collection fields
     // would emit something no test of the builder would catch.
     for (const testCase of cases) {
-      // The landing route and `/` are the mount page, or `/world`, rather than
-      // `base + path` (contract v3). `publicUrlFields` handles them itself, by
-      // asking `getRegionWebUrl` for the whole URL of an owner's own region.
+      // Contract v3 makes the landing route the mount page, and `/` the mount
+      // page or `/world`, so neither is `base + path`. A client's own region
+      // reaches `publicUrlFields` as a finished URL from `getRegionWebUrlTarget`.
       if (testCase.webPath === '/' || testCase.webPath === testCase.target.landing) continue
       const full = buildCanonicalUrl(testCase.target, testCase.webPath)
       if (full === null) continue

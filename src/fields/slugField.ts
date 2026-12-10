@@ -32,7 +32,11 @@ export type SlugFieldOptions = {
    * to a `ValidationError`, so the constraint was never a 500.
    */
   collectionSlug?: string
-  /** Words no slug may be, compared lowercase — a route word that would shadow a document. */
+  /**
+   * Words a slug may not be, such as a route word that would shadow a document.
+   * Judged with the uniqueness check, so it applies only with `collectionSlug`.
+   * A slug already stored is left alone: a row that predates a word still saves.
+   */
   reservedSlugs?: ReadonlySet<string>
   /** The documents allowed a blank slug, stored as `''`. */
   blankAllowed?: (args: FieldHookArgs) => boolean | Promise<boolean>
@@ -236,12 +240,13 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
             value: string | null | undefined,
             opts: {
               id?: string | number | null
+              previousValue?: string | null
               req?: { payload?: { find: (...args: unknown[]) => Promise<{ totalDocs: number }> } }
             },
           ) => {
-            const { id, req } = opts
-            if (value && reservedSlugs?.has(value.toLowerCase())) {
-              return `"${value}" is reserved for an Atlas route. Please choose a different slug.`
+            const { id, previousValue, req } = opts
+            if (value && value !== previousValue && reservedSlugs?.has(value.toLowerCase())) {
+              return `"${value}" is a reserved word. Please choose a different slug.`
             }
             if (!value || !req?.payload) return true
             const existing = await req.payload.find({

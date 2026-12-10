@@ -1,6 +1,8 @@
 import type { RoutingMode } from '@/lib/clients/canonical'
 import { isValidCanonicalDomain } from '@/lib/clients/canonical'
 
+import { WORLD_SEGMENT } from './reservedSegments'
+
 /**
  * The canonical Atlas URL builder — two shapes, no hash.
  *
@@ -45,11 +47,8 @@ export interface CanonicalTarget {
 /** The query parameter the widget reads its state from in `query` routing. */
 export const ATLAS_QUERY_PARAM = 'atlas'
 
-/**
- * Where the world list lives for a host that has a landing route. Reserved in
- * `RESERVED_SEGMENTS` (`atlasRoute.ts`), so no region slug can take it.
- */
-export const WORLD_ROUTE = '/world'
+/** Where the world list lives for a host that has a landing route. */
+export const WORLD_ROUTE = `/${WORLD_SEGMENT}`
 
 /**
  * A verified host + mount + routing, as a {@link CanonicalTarget}, or `null`
@@ -200,14 +199,11 @@ export function buildCanonicalUrl(target: CanonicalTarget, webPath: string): str
       ? target.landing
       : null
 
-  if (landing !== null && webPath === landing) return canonicalMountUrl(target)
-  if (webPath === '/') {
-    if (landing === null) return canonicalMountUrl(target)
-    const base = canonicalUrlBase(target)
-    return base === null ? null : `${base}${WORLD_ROUTE}`
-  }
+  // The page the host opens on: the landing route, or the world list when there is none.
+  if (webPath === (landing ?? '/')) return canonicalMountUrl(target)
 
-  if (!EMITTABLE_PATH.test(webPath)) return null
+  const path = landing !== null && webPath === '/' ? WORLD_ROUTE : webPath
+  if (!EMITTABLE_PATH.test(path)) return null
   const base = canonicalUrlBase(target)
-  return base === null ? null : `${base}${encodeURI(webPath)}`
+  return base === null ? null : `${base}${encodeURI(path)}`
 }

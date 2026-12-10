@@ -59,6 +59,8 @@ describe('atlasSeo endpoint', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
   let client: TestUser
+  /** The client that owns the United Kingdom, so `/` is its home region. */
+  let owner: TestUser
   let managerId: number
 
   const region: Record<string, number> = {}
@@ -185,7 +187,7 @@ describe('atlasSeo endpoint', () => {
     // `canonical.verification.verified` — job-written from what the CMS observed
     // on the live page — so both halves have to be set for a client to own
     // anything (#633's trust boundary, consumed by #640).
-    await testData.createClient(payload, managerId, {
+    const ownerDoc = await testData.createClient(payload, managerId, {
       label: 'UK Atlas Client',
       roles: ['sahaj-atlas-client'],
       region: region.uk,
@@ -207,6 +209,12 @@ describe('atlasSeo endpoint', () => {
       },
       enabled: true,
     } as never)
+    owner = {
+      id: ownerDoc.id,
+      collection: 'clients',
+      enabled: true,
+      roles: ['sahaj-atlas-client'],
+    }
 
     const clientDoc = await testData.createClient(payload, managerId, {
       label: 'Atlas SEO Reader',
@@ -826,21 +834,7 @@ describe('atlasSeo endpoint', () => {
     // The canonical is the caller's own verified embed page, read off the
     // `clients` row rather than off whatever auth attached to the request.
     it('publishes the calling client’s own mount page, with no route appended', async () => {
-      const owner = await payload.find({
-        collection: 'clients',
-        where: { label: { equals: 'UK Atlas Client' } },
-        limit: 1,
-        depth: 0,
-        overrideAccess: true,
-      })
-      const ownerUser = {
-        id: owner.docs[0].id,
-        collection: 'clients',
-        enabled: true,
-        roles: ['sahaj-atlas-client'],
-      } as TestUser
-
-      const { body } = await callSeo({ route: '/' }, ownerUser)
+      const { body } = await callSeo({ route: '/' }, owner)
       expect(body.canonical).toBe(`https://${OWNER_DOMAIN}${OWNER_MOUNT}`)
     })
 
@@ -855,27 +849,9 @@ describe('atlasSeo endpoint', () => {
     })
   })
 
-  // The owner's own region is its mount page (#1384): `/` and `/{home}` answer
-  // that region with the mount as canonical, and the world list moves to `/world`.
+  // #1384
   describe('the landing route', () => {
     const MOUNT = `https://${OWNER_DOMAIN}${OWNER_MOUNT}`
-    let owner: TestUser
-
-    beforeAll(async () => {
-      const found = await payload.find({
-        collection: 'clients',
-        where: { label: { equals: 'UK Atlas Client' } },
-        limit: 1,
-        depth: 0,
-        overrideAccess: true,
-      })
-      owner = {
-        id: found.docs[0].id,
-        collection: 'clients',
-        enabled: true,
-        roles: ['sahaj-atlas-client'],
-      }
-    })
 
     it('answers `/` as the home region, canonical the mount page', async () => {
       const { body } = await callSeo({ route: '/' }, owner)
@@ -910,10 +886,29 @@ describe('atlasSeo endpoint', () => {
       expect(world.body).toEqual(root.body)
     })
 
-    it('refuses `world` as a region slug', async () => {
+    it('refuses a reserved route word as a region slug, `world` among them', async () => {
+      for (const slug of ['world', 'online', 'World']) {
+        await expect(createRegion({ name: 'Taken', slug, level: 'country' })).rejects.toThrow()
+      }
+    })
+
+    it('leaves a region whose stored slug predates the word saveable, until its slug changes', async () => {
+      const old = await payload.db.create({
+        collection: 'regions',
+        data: {
+          name: 'Old Preview',
+          slug: 'preview',
+          level: 'country',
+          mapboxId: 'seo-old',
+        } as never,
+      })
       await expect(
-        createRegion({ name: 'World', slug: 'world', level: 'country' }),
+        payload.update({ collection: 'regions', id: old.id, data: { name: 'Renamed' } }),
+      ).resolves.toMatchObject({ name: 'Renamed' })
+      await expect(
+        payload.update({ collection: 'regions', id: old.id, data: { slug: 'events' } }),
       ).rejects.toThrow()
+      await payload.delete({ collection: 'regions', id: old.id })
     })
   })
 

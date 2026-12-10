@@ -122,9 +122,9 @@ function computeHook(
     // After the path, so a per-document base pays nothing on a document whose
     // path did not resolve.
     const resolved = typeof base === 'function' ? await base(ctx) : base
+    if (resolved !== null && typeof resolved === 'object') return resolved.url
     // A slug keeps its native letters (`/bg/софия`), so the path is stored raw
     // and percent-encoded only where it becomes a URL.
-    if (resolved !== null && typeof resolved === 'object') return resolved.url
     return resolved ? `${resolved}${encodeURI(path)}` : null
   }
 }

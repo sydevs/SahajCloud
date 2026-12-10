@@ -1,6 +1,6 @@
 import type { AtlasRouteTarget } from './atlasRoute'
 import type { AtlasSeoBreadcrumb, AtlasSeoEventCard } from '../../responseTypes'
-import type { PayloadRequest, SelectType } from 'payload'
+import type { PayloadRequest, SelectType, Where } from 'payload'
 
 import { APIError } from 'payload'
 
@@ -54,6 +54,7 @@ const REGION_EVENT_LIMIT = 50
  */
 const REGION_SELECT: SelectType = {
   name: true,
+  slug: true,
   subtitle: true,
   level: true,
   webPath: true,
@@ -144,35 +145,36 @@ async function rootSeo(
   locale: LocaleCode,
   world: boolean,
 ): Promise<AtlasSeoDocument> {
-  // Three independent reads — the copy, the enabled locales, the caller's own
-  // record — so they overlap rather than queue.
-  const [strings, locales, owner] = await Promise.all([
+  const owner = await canonicalOwnerForClient(req, req.user?.id)
+  const home = await getHomeRegion(req, owner)
+
+  // A landing the caller cannot read falls through to the plain root, rather
+  // than answering `/` with the world list's route.
+  if (home && !world) {
+    const landing = await regionSeo(req, { id: { equals: home.id } }, locale)
+    if (landing) return landing
+  }
+
+  // The landing answers without the root's copy, so it is read only past it.
+  const [strings, locales] = await Promise.all([
     getRootSeoStrings(req, locale),
     getAtlasLocales(req),
-    canonicalOwnerForClient(req, req.user?.id),
   ])
-  const home = await getHomeRegion(req, owner)
   const target = canonicalTargetFor(owner)
-
-  if (home) {
-    if (!world) {
-      const landing = await regionSeo(req, { id: home.id }, locale)
-      if (landing) return landing
-    }
+  if (home && world) {
     const canonical = buildCanonicalUrl({ ...target, landing: home.webPath }, '/')
     return buildRootSeo({ ...strings, canonical, locale, locales, route: WORLD_ROUTE })
   }
-
   return buildRootSeo({ ...strings, canonical: canonicalMountUrl(target), locale, locales })
 }
 
 /** Answer a route that named a region. */
 async function regionSeo(
   req: PayloadRequest,
-  target: { slug: string } | { id: number },
+  where: Where,
   locale: LocaleCode,
 ): Promise<AtlasSeoDocument | null> {
-  // Keyed on the globally-unique slug, which is one indexed equality.
+  // A route is looked up by its globally-unique slug: one indexed equality.
   //
   // ⚠ **Not** `where['breadcrumbs.url'][equals]`, despite #640 having shipped
   // `generateURL` to enable exactly that. `breadcrumbs` is an *array*, and
@@ -184,7 +186,7 @@ async function regionSeo(
   // denormalization; it is just not a unique key, and the slug already is.
   const { docs } = await req.payload.find({
     collection: 'regions',
-    where: 'id' in target ? { id: { equals: target.id } } : { slug: { equals: target.slug } },
+    where,
     limit: 1,
     depth: 0,
     select: REGION_SELECT,
@@ -240,7 +242,7 @@ async function regionSeo(
     level: region.level,
     // The document's own path, not the caller's string: a legacy or stale
     // prefix resolves here and is answered with the route it should have used.
-    route: region.webPath ?? ('slug' in target ? `/${target.slug}` : `/${region.id}`),
+    route: region.webPath ?? `/${region.slug}`,
     canonical: region.webUrl ?? null,
     breadcrumbs,
     events,
@@ -326,6 +328,8 @@ export async function resolveAtlasSeo(args: {
   // ⚠ **The root is the one route whose answer depends on who asked** (#739):
   // a caller resolving it for another client puts that client on `req.user`.
   if (target.kind === 'root') return rootSeo(req, locale, target.world === true)
-  if (target.kind === 'region') return regionSeo(req, target, locale)
+  if (target.kind === 'region') {
+    return regionSeo(req, { slug: { equals: target.slug } }, locale)
+  }
   return eventSeo(req, target, locale)
 }

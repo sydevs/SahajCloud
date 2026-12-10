@@ -46,6 +46,21 @@ export function ownedRegionIds(
 }
 
 /**
+ * The region `clientId` claims itself, whose page is its mount (#1384), or
+ * `null`. Read off the resolved map like {@link ownedRegionIds}, so the loser of
+ * a duplicate claim has none.
+ */
+export function homeRegionId(
+  ownerById: ReadonlyMap<number, CanonicalOwner>,
+  clientId: number,
+): number | null {
+  for (const [regionId, owner] of ownerById) {
+    if (owner.clientId === clientId && owner.regionId === regionId) return regionId
+  }
+  return null
+}
+
+/**
  * Every region the **canonical fallback client** publishes (#652): the subtree
  * it declares like any other owner, plus the complement of the ownership map —
  * every region no client claims.

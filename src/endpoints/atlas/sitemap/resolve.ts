@@ -7,7 +7,7 @@ import { getCanonicalFallbackOwner, getRegionOwners } from '@/lib/atlas/regionOw
 import { getRegionTree } from '@/lib/atlas/regionTree'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
-import { fallbackRegionIds, ownedRegionIds, sitemapUrls } from './sitemapUrls'
+import { fallbackRegionIds, homeRegionId, ownedRegionIds, sitemapUrls } from './sitemapUrls'
 
 /**
  * Which atlas URLs one client owns — the one resolution `GET /api/atlas/sitemap`
@@ -108,6 +108,11 @@ export interface AtlasSitemapResolution {
    * repos sync by raw GitHub URL — a fourth key there changes three repos' contract.
    */
   titleByRoute: Map<string, string>
+  /**
+   * The route of the client's own region, whose page is its mount (#1384), or
+   * `null`. Not a key on `AtlasSitemapUrl`, for the same reason as `titleByRoute`.
+   */
+  mountRoute: string | null
 }
 
 /**
@@ -152,5 +157,10 @@ export async function resolveAtlasSitemap(args: {
     if (doc.webPath && title) titleByRoute.set(doc.webPath, title)
   }
 
-  return { urls: sitemapUrls(docs), titleByRoute }
+  // The tree is already loaded for the ownership map, so this costs no read.
+  const homeId = homeRegionId(ownerById, clientId)
+  const mountRoute =
+    homeId === null ? null : ((await getRegionTree(req)).pathById.get(homeId) ?? null)
+
+  return { urls: sitemapUrls(docs), titleByRoute, mountRoute }
 }

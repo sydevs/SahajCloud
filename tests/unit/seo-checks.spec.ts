@@ -447,22 +447,31 @@ describe('the stored detail is bounded', () => {
 })
 
 describe('sampleRegion', () => {
+  const MOUNT = 'https://sahajayoga.ca/classes'
   const url = (route: string): AtlasSitemapUrl => ({
-    loc: `https://sahajayoga.ca/classes${route}`,
+    loc: `${MOUNT}${route}`,
     lastmod: '2026-10-01T00:00:00.000Z',
     route,
   })
 
   it('takes the shallowest region, which is the most linked page', () => {
-    expect(sampleRegion([url('/ca/ontario/toronto'), url('/ca')])?.route).toBe('/ca')
+    expect(sampleRegion([url('/ca/ontario/toronto'), url('/ca')], MOUNT)?.route).toBe('/ca')
   })
 
   it('never takes a class, which has no listing to look for', () => {
-    expect(sampleRegion([url('/ca/ontario/1204'), url('/ca/ontario')])?.route).toBe('/ca/ontario')
+    expect(sampleRegion([url('/ca/ontario/1204'), url('/ca/ontario')], MOUNT)?.route).toBe(
+      '/ca/ontario',
+    )
+  })
+
+  it('never takes the mount page, which is the client’s own region', () => {
+    const home = { ...url('/ca'), loc: MOUNT }
+    expect(sampleRegion([home, url('/ca/ontario')], MOUNT)?.route).toBe('/ca/ontario')
+    expect(sampleRegion([home], MOUNT)).toBeNull()
   })
 
   it('is null for a client owning nothing publishable', () => {
-    expect(sampleRegion([])).toBeNull()
+    expect(sampleRegion([], MOUNT)).toBeNull()
   })
 })
 

@@ -651,6 +651,7 @@ describe('class imports', () => {
         Hubballi: inKarnataka,
         Hampi: inKarnataka,
         Bidar: inKarnataka,
+        Preview: inKarnataka,
         Gokarna: inKarnataka,
         Kochi: { stateId: 'state.kl', countryId: 'country.in' },
         Panaji: { stateId: 'state.ga', countryId: 'country.in' },
@@ -766,6 +767,16 @@ describe('class imports', () => {
       await run(created.id)
       expect(await cityHolding('place.hampi')).toMatchObject({ slug: 'hampi-karnataka' })
       expect((await read(created.id)).results?.[0]?.outcome).toBe('created')
+    })
+
+    it('qualifies the slug of a town named like a route word', async () => {
+      const created = await createImport(
+        [indianLine({ title: 'Preview class', city: 'Preview', startTime: nextTime() })],
+        admin,
+        { targetRegion: karnataka },
+      )
+      await run(created.id)
+      expect(await cityHolding('place.preview')).toMatchObject({ slug: 'preview-karnataka' })
     })
 
     it('rolls back the city and manager a row opened when its class is refused', async () => {

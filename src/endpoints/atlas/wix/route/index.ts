@@ -1,7 +1,7 @@
 import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
-import { canonicalOwnerForClient, getHomeRegion } from '@/lib/atlas/regionOwners'
+import { isHomeRegion } from '@/lib/atlas/regionOwners'
 import { siteHosts } from '@/lib/clients/site'
 import { parseQuery, readFailureResponse, requireClientAccess } from '@/lib/endpoints'
 import { baseLanguage, DEFAULT_LOCALE, localeForLanguage } from '@/lib/locales'
@@ -61,6 +61,8 @@ const openapi = {
  *   does not own it. ⚠ That second case is the WordPress plugin's trap 15: the
  *   root is the one page that may not canonicalise to another domain. A view of
  *   the root on its own site links its canonical, as `/api/atlas/seo` does.
+ * - **A client's own region is its mount page** (#1384): `/` answers it, and its
+ *   own route is a `301` with `redirect: ''`, the prefix alone.
  * - ⚠ **Self-canonical assumes the router is installed at `site.page`**, since
  *   only the router knows the URL Wix serves and this compares hosts. The
  *   Install tab validates the prefix against that page; the two change together.
@@ -112,21 +114,17 @@ export const atlasWixRoute: Endpoint = {
       // A probe's path is a token, which would always compare as `moved`.
       const requestedRoute = probe ? seo.route : normalizeAtlasPath(parsed.data.path)
       let relation = routeRelation(requestedRoute, seo.route)
-      let redirect: string | undefined
+      let toMount = false
 
-      // A client's home region is its mount page (#1384): `/` answers it, so
-      // that is the page itself, and the region's own route is a `moved` one
-      // whose destination is the prefix alone. Only a region answer can be
-      // either, so every other route skips the ownership reads.
+      // A client's own region is its mount page (#1384): `/` answers it, so the
+      // root is that page itself, and the region's own route moves to the prefix.
+      // Only a region answer can be either, so no other route asks.
       if (!probe && seo.type === 'region') {
         if (target.kind === 'root') {
-          relation = requestedRoute === '/' ? 'exact' : 'view'
-        } else if (relation === 'exact') {
-          const owner = await canonicalOwnerForClient(req, client?.id)
-          if ((await getHomeRegion(req, owner))?.id === seo.id) {
-            relation = 'moved'
-            redirect = ''
-          }
+          relation = routeRelation(requestedRoute, '/')
+        } else if (relation === 'exact' && (await isHomeRegion(req, seo.id, client?.id))) {
+          relation = 'moved'
+          toMount = true
         }
       }
 
@@ -139,11 +137,11 @@ export const atlasWixRoute: Endpoint = {
       const body: AtlasWixRouteResponse = wixRouteAnswer({
         seo,
         relation,
-        // The landing route is the root page, though it answers a region.
-        noindex: probe || (offLanguage && seo.type !== 'root' && target.kind !== 'root'),
+        // The root page is exempt even where it answers a region.
+        noindex: probe || (offLanguage && target.kind !== 'root'),
         // A `view` publishes the document's canonical, so it is never self-canonical.
         selfCanonical: onOwnSite ? relation === 'exact' : seo.type === 'root',
-        redirect,
+        toMount,
       })
       return Response.json(body, { headers })
     } catch (error) {
