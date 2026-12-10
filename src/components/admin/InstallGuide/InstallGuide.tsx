@@ -234,8 +234,9 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
       cmsUrl,
       widgetUrl,
       embedHeight,
+      language,
     }
-  }, [apiKey, atlasPath, cmsUrl, widgetUrl, embedHeight])
+  }, [apiKey, atlasPath, cmsUrl, widgetUrl, embedHeight, language])
 
   const tracks = useMemo(() => tracksFor(values), [values])
   const activeTrack = track ? tracks[track] : null
@@ -564,19 +565,21 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
                 value={addressInput}
               />
             </div>
-            <div className={styles.urlField}>
-              <SelectInput
-                description="Search engines read your class pages in this language."
-                label="Language of your site"
-                name="language"
-                onChange={(option) =>
-                  setLanguage((option as { value?: string } | null)?.value ?? null)
-                }
-                options={props.languageOptions}
-                path="language"
-                value={language ?? ''}
-              />
-            </div>
+            {activeTrack.languageHelp ? (
+              <div className={styles.urlField}>
+                <SelectInput
+                  description={activeTrack.languageHelp}
+                  label="Language of your site"
+                  name="language"
+                  onChange={(option) =>
+                    setLanguage((option as { value?: string } | null)?.value ?? null)
+                  }
+                  options={props.languageOptions}
+                  path="language"
+                  value={language ?? ''}
+                />
+              </div>
+            ) : null}
             <div className={styles.urlField}>
               <TextInput
                 Description={

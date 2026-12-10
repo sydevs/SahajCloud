@@ -16,7 +16,6 @@ import {
   nextSeoCheckState,
   nextVerificationState,
 } from '@/lib/clients/verification'
-import { localeForLanguage } from '@/lib/locales'
 import type { Client } from '@/payload-types'
 
 import { runSeoChecks } from './seoChecks'
@@ -51,7 +50,7 @@ async function runSeoChecksForClient(args: {
   req: PayloadRequest
   clientId: number
   verified: VerifiedEmbed
-  /** The service's own language, from `Clients.language`. */
+  /** `Clients.language`, for a page that declares no language of its own. */
   language?: string | null
 }): Promise<SeoCheckResult[]> {
   const { req, clientId, verified, language } = args
@@ -76,15 +75,11 @@ async function runSeoChecksForClient(args: {
     user: { ...client, collection: 'clients' },
   } as unknown as PayloadRequest
 
-  // `Clients.language` is a bare ISO 639-1 subtag, so it is matched against the
-  // locales the way the Wix route matches it: `pt` is checked in `pt-BR`, and
-  // a language with no locale in English, what its pages fall back to.
-  const locale = localeForLanguage(language)
-
   return runSeoChecks({
     verified,
+    siteLanguage: language,
     resolvers: {
-      resolveSeo: async (route) => {
+      resolveSeo: async (route, locale) => {
         const target = parseAtlasRoute(route)
         return target ? resolveAtlasSeo({ req: auditReq, target, locale }) : null
       },

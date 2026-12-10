@@ -4,6 +4,7 @@ import { canonicalMountUrl } from '@/lib/atlas/canonicalUrl'
 import { isValidCanonicalDomain } from '@/lib/clients/canonical'
 import { siteHosts } from '@/lib/clients/site'
 import type { SeoCheckId, SeoCheckResult, VerifiedEmbed } from '@/lib/clients/verification'
+import { LOCALES, type LocaleCode, localeForLanguage } from '@/lib/locales'
 
 import { decodeEntities } from './readinessMarker'
 
@@ -163,6 +164,11 @@ interface PageSnapshot {
   hasJsonLd: boolean
   /** Everything after `</head>`, entities decoded, as the CMS text it is compared with is. */
   body: string
+  /**
+   * The language the page declares: its `<html lang>`, else the `locale` on
+   * the widget's own `auto.js` URL. `null` when it states neither.
+   */
+  language: string | null
 }
 
 /**
@@ -190,7 +196,43 @@ export function parsePageHtml(html: string): PageSnapshot {
     // Anywhere: a host is free to put it in either half.
     hasJsonLd: /<script\b[^>]*type\s*=\s*["']?application\/ld\+json/i.test(html),
     body: decodeEntities(body),
+    language: htmlLang(html) ?? loaderLocale(html),
   }
+}
+
+function htmlLang(html: string): string | null {
+  const tag = /<html\b[^>]*>/i.exec(html)?.[0]
+  const lang = tag?.match(/\blang\s*=\s*["']?([^"'\s>]+)/i)?.[1]
+  return lang ? decodeEntities(lang).trim() || null : null
+}
+
+/** The `locale` a host wrote on the widget loader's URL. */
+function loaderLocale(html: string): string | null {
+  const src = /<script\b[^>]*\bsrc\s*=\s*["']?([^"'\s>]*\/auto\.js\b[^"'\s>]*)/i.exec(html)?.[1]
+  if (!src) return null
+  // WordPress escapes the `&` in an enqueued URL as `&#038;`.
+  const url = URL.parse(decodeEntities(src), 'https://loader.invalid/')
+  return url?.searchParams.get('locale')?.trim() || null
+}
+
+/**
+ * The locale a page's own language asks the CMS for.
+ *
+ * ⚠ **The page's language, not `Clients.language`, wherever the page states
+ * one.** A host renders its `<head>` in its own language — the WordPress plugin
+ * asks in the WordPress site's, a Wix Multilingual page in the one its address
+ * names — and the setting can disagree with it. Comparing in the setting's
+ * language reported a correct Dutch page as wrong for not being English.
+ * `siteLanguage` answers only for a page that states nothing.
+ */
+export function pageLocale(
+  pageLanguage: string | null | undefined,
+  siteLanguage?: string | null,
+): LocaleCode {
+  const tag = (pageLanguage || siteLanguage || '').replace(/_/g, '-')
+  // `pt-br` is `pt-BR`: a tag's case carries no meaning.
+  const exact = LOCALES.find((locale) => locale.code.toLowerCase() === tag.toLowerCase())
+  return exact?.code ?? localeForLanguage(tag)
 }
 
 /** Compare two URLs the way a `<link rel=canonical>` should be compared. */
@@ -379,7 +421,7 @@ function onHost(raw: string, hosts: readonly string[]): string | null {
 
 /** Injected, with the client and locale baked in — see the module docblock. */
 interface SeoAuditResolvers {
-  resolveSeo: (route: string) => Promise<AtlasSeoDocument | null>
+  resolveSeo: (route: string, locale: LocaleCode) => Promise<AtlasSeoDocument | null>
   resolveSitemap: () => Promise<AtlasSitemapUrl[]>
 }
 
@@ -408,9 +450,11 @@ export function sampleRegion(urls: readonly AtlasSitemapUrl[]): AtlasSitemapUrl 
 export async function runSeoChecks(args: {
   verified: VerifiedEmbed
   resolvers: SeoAuditResolvers
+  /** `Clients.language`, for a page that declares no language of its own. */
+  siteLanguage?: string | null
   fetchFn?: FetchPage
 }): Promise<SeoCheckResult[]> {
-  const { verified, resolvers } = args
+  const { verified, resolvers, siteLanguage } = args
   const get = args.fetchFn ?? fetchPage
   const signal = AbortSignal.timeout(SEO_PASS_DEADLINE_MS)
 
@@ -452,7 +496,7 @@ export async function runSeoChecks(args: {
 
   const [sitemapResult, ...pageResults] = await Promise.all([
     sitemapCheck,
-    ...pages.map((page) => checkPage(page, resolvers, get, signal)),
+    ...pages.map((page) => checkPage(page, resolvers, get, signal, siteLanguage)),
   ])
   return [...pageResults.flat(), sitemapResult]
 }
@@ -462,15 +506,16 @@ async function checkPage(
   resolvers: SeoAuditResolvers,
   get: FetchPage,
   signal: AbortSignal,
+  siteLanguage: string | null | undefined,
 ): Promise<SeoCheckResult[]> {
   // ⚠ **Bounded to the mount's own host, like every sitemap fetch, and for a
   // sharper reason.** Two failures quote what came back, so a mount that 302s to
   // an internal address would read that address's title and canonical into the
   // stored detail a manager is shown.
-  const [seo, fetched] = await Promise.all([
-    resolvers.resolveSeo(page.route),
-    get(page.url, { hosts: siteHosts(URL.parse(page.url)?.hostname), signal }),
-  ])
+  const fetched = await get(page.url, { hosts: siteHosts(URL.parse(page.url)?.hostname), signal })
+  // Fetched first, because the page says which language to ask the CMS in.
+  const snapshot = fetched.ok ? parsePageHtml(fetched.body) : null
+  const seo = await resolvers.resolveSeo(page.route, pageLocale(snapshot?.language, siteLanguage))
 
   if (!seo) {
     return [
@@ -492,7 +537,7 @@ async function checkPage(
     }))
   }
 
-  if (!fetched.ok) {
+  if (!fetched.ok || !snapshot) {
     // Could not look: skipped on every check, so the tab shows why.
     return PAGE_CHECKS.map((check) => ({
       route: page.route,
@@ -516,6 +561,6 @@ async function checkPage(
     }))
   }
 
-  const verdicts = comparePage({ seo, snapshot: parsePageHtml(fetched.body), pageUrl: page.url })
+  const verdicts = comparePage({ seo, snapshot, pageUrl: page.url })
   return PAGE_CHECKS.map((check) => ({ route: page.route, check, ...verdicts[check] }))
 }

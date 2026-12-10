@@ -313,6 +313,25 @@ describe('what each track prefills', () => {
     const snippets = tracks.iframe.steps.flatMap(snippetsOf)
     expect(snippets.map((snippet) => snippet.value).join('')).not.toContain('routing=')
   })
+
+  it('names the language on the iframe track alone, which cannot read the page', () => {
+    const framed = tracksFor({ ...VALUES, language: 'pt' })
+    const valuesOf = (id: keyof typeof framed) =>
+      allSteps(framed[id])
+        .flatMap(snippetsOf)
+        .map((snippet) => snippet.value)
+        .join('\n')
+    expect(valuesOf('iframe')).toContain('&locale=pt-BR')
+    // A page that can carry the loader declares its own <html lang>.
+    expect(valuesOf('custom')).not.toMatch(/auto\.js[^"]*locale=/)
+  })
+
+  it('asks for the language only where nothing else can tell', () => {
+    const asking = (Object.keys(tracks) as (keyof typeof tracks)[]).filter(
+      (id) => tracks[id].languageHelp,
+    )
+    expect(asking.sort()).toEqual(['iframe', 'wix'])
+  })
 })
 
 describe('Squarespace', () => {

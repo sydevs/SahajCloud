@@ -14,6 +14,7 @@ import {
   comparePage,
   fetchPage,
   OFF_HOST,
+  pageLocale,
   parsePageHtml,
   runSeoChecks,
   sameUrl,
@@ -85,11 +86,12 @@ const pageHtml = (options: {
   canonical?: string | null
   jsonLd?: boolean
   body?: string
+  lang?: string
 }): string => {
   const title = options.title === undefined ? 'Free meditation classes in Ontario' : options.title
   const canonical = options.canonical === undefined ? PAGE_URL : options.canonical
   return (
-    '<!doctype html><html><head>' +
+    `<!doctype html><html${options.lang ? ` lang="${options.lang}"` : ''}><head>` +
     (title === null ? '' : `<title>${title}</title>`) +
     (canonical === null ? '' : `<link rel="canonical" href="${canonical}" />`) +
     (options.jsonLd === false ? '' : '<script type="application/ld+json">{}</script>') +
@@ -142,6 +144,40 @@ describe('parsePageHtml', () => {
     const snapshot = parsePageHtml('<p>nothing</p>')
     expect(snapshot.title).toBeNull()
     expect(snapshot.canonical).toBeNull()
+  })
+})
+
+describe('the page’s own language', () => {
+  it('reads <html lang>', () => {
+    expect(parsePageHtml(pageHtml({ lang: 'nl-NL' })).language).toBe('nl-NL')
+  })
+
+  it('falls back to the locale on the widget loader, as WordPress escapes it', () => {
+    const html =
+      '<html><head><script type="module" src="https://sahajatlas.com/auto.js?key=k&#038;routing=path&#038;locale=nl-NL"></script></head></html>'
+    expect(parsePageHtml(html).language).toBe('nl-NL')
+  })
+
+  it('prefers <html lang> to the loader, since the head is rendered in it', () => {
+    const html = '<html lang="fr"><head><script src="/auto.js?locale=de"></script></head></html>'
+    expect(parsePageHtml(html).language).toBe('fr')
+  })
+
+  it('is null on a page stating neither', () => {
+    expect(parsePageHtml(pageHtml({})).language).toBeNull()
+  })
+
+  it('maps a page’s tag onto the locale a host asks the CMS in', () => {
+    expect(pageLocale('nl-NL')).toBe('nl')
+    expect(pageLocale('nl_NL')).toBe('nl')
+    expect(pageLocale('pt-br')).toBe('pt-BR')
+    expect(pageLocale('en-AU')).toBe('en-AU')
+  })
+
+  it('takes the service’s language only where the page states none', () => {
+    expect(pageLocale('nl-NL', 'de')).toBe('nl')
+    expect(pageLocale(null, 'de')).toBe('de')
+    expect(pageLocale(null, null)).toBe('en')
   })
 })
 
@@ -558,6 +594,25 @@ describe('runSeoChecks', () => {
     const root = results.filter((result) => result.route === '/')
     expect(root.length).toBeGreaterThan(0)
     expect(root.every((result) => result.status === 'skipped')).toBe(true)
+  })
+
+  it('asks the CMS in the page’s language, not the service’s', async () => {
+    // sahajayoga.nl: a Dutch WordPress page, compared in English, read as broken.
+    const asked: string[] = []
+    await runSeoChecks({
+      verified: VERIFIED,
+      siteLanguage: 'en',
+      resolvers: {
+        ...resolvers,
+        resolveSeo: async (route, locale) => {
+          asked.push(locale)
+          return resolvers.resolveSeo(route)
+        },
+      },
+      fetchFn: async () => ({ ok: true, status: 200, body: pageHtml({ lang: 'nl-NL' }) }),
+    })
+    expect(asked.length).toBeGreaterThan(0)
+    expect(new Set(asked)).toEqual(new Set(['nl']))
   })
 
   it('skips every check on a page it could not fetch, rather than failing it', async () => {

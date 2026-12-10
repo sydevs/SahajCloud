@@ -196,6 +196,12 @@ export interface TrackMeta {
    * at the least, whether or not the site can also serve `/classes/ca/ontario`.
    */
   classAddresses?: false
+  /**
+   * Why the tab asks for the site's language, on a track where nothing else
+   * can tell. Absent where the page declares its own (`<html lang>`), which
+   * the widget and the search checks both read.
+   */
+  languageHelp?: string
 }
 
 export interface Track extends TrackMeta {
@@ -252,7 +258,15 @@ export const TRACK_META: Record<TrackId, TrackMeta> = {
     label: 'WordPress.com',
     recognise: 'Your site is hosted by WordPress.com.',
   },
-  wix: { platform: 'wix', label: 'Wix', recognise: PLATFORM_RECOGNISE.wix },
+  wix: {
+    platform: 'wix',
+    label: 'Wix',
+    recognise: PLATFORM_RECOGNISE.wix,
+    // The router answers before Wix renders the page, and Multilingual leaves
+    // the main language out of the address it hands over.
+    languageHelp:
+      'The language of your site’s main pages. Search engines read your class pages in it.',
+  },
   squarespace: {
     platform: 'squarespace',
     label: 'Squarespace',
@@ -266,6 +280,9 @@ export const TRACK_META: Record<TrackId, TrackMeta> = {
     recognise: PLATFORM_RECOGNISE.iframe,
     searchListings: false,
     classAddresses: false,
+    // A frame cannot read the page around it, so the snippet names the language.
+    languageHelp:
+      'The language the map shows in. Without it, the map follows each visitor’s browser.',
   },
 }
 
@@ -601,6 +618,7 @@ function squarespaceSteps(values: InstallValues, snippet: string): Step[] {
 export function tracksFor(values: InstallValues): Record<TrackId, Track> {
   const snippetWithRouting = widgetSnippet(values, { routing: true })
   const snippetPlain = widgetSnippet(values, { routing: false })
+  const snippetFramed = widgetSnippet(values, { routing: false, locale: true })
   const cms = values.cmsUrl.replace(/\/+$/, '')
   const auth = `Authorization: clients API-Key ${values.apiKey}`
   const track = (id: TrackId, rest: Omit<Track, 'id' | keyof TrackMeta>): Track => ({
@@ -756,7 +774,7 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
             'Add an HTML or “embed code” block to the page where the map should appear.',
             {
               text: 'Paste this into it, and publish:',
-              snippet: { label: 'Embed snippet', value: snippetPlain, kind: 'html' },
+              snippet: { label: 'Embed snippet', value: snippetFramed, kind: 'html' },
             },
           ],
         },
