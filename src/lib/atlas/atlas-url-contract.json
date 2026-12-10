@@ -1,7 +1,8 @@
 {
-  "$comment": "Shared canonical-Atlas-URL contract. SahajCloud builds these URLs (src/lib/atlas/canonicalUrl.ts); SahajAtlasWeb parses them back into a view, and SahajAtlasWordpress answers them as requests. Each asserts against its own byte-identical copy (SahajCloud src/lib/atlas/atlas-url-contract.json, the upstream; SahajAtlasWeb src/lib/shape/atlas-url-contract.json; SahajAtlasWordpress tests/atlas-url-contract.json), so sync it by raw GitHub URL rather than re-deriving the rules. `expected: null` means 'refuse to emit a URL', never 'emit a best guess'. `slugPattern` is a Unicode pattern: compile it with the `u` flag (PHP: `/u`). A slug keeps its native letters, lowercased; `webPath` carries them raw and the URL percent-encodes them (`encodeURI`), so a parser decodes each segment before matching it.",
-  "version": 2,
+  "$comment": "Shared canonical-Atlas-URL contract. SahajCloud builds these URLs (src/lib/atlas/canonicalUrl.ts); SahajAtlasWeb parses them back into a view, and SahajAtlasWordpress answers them as requests. Each asserts against its own byte-identical copy (SahajCloud src/lib/atlas/atlas-url-contract.json, the upstream; SahajAtlasWeb src/lib/shape/atlas-url-contract.json; SahajAtlasWordpress tests/atlas-url-contract.json), so sync it by raw GitHub URL rather than re-deriving the rules. `expected: null` means 'refuse to emit a URL', never 'emit a best guess'. `slugPattern` is a Unicode pattern: compile it with the `u` flag (PHP: `/u`). A slug keeps its native letters, lowercased; `webPath` carries them raw and the URL percent-encodes them (`encodeURI`), so a parser decodes each segment before matching it. `landing` (optional, on a target) is the webPath the host's page opens on — its `atlas` default, else the client's home region. That route's URL is the mount page itself, with nothing appended, and the world list (webPath `/`) moves to `worldRoute`. With no landing, `/` is the mount page. A landing that is not an emittable path is ignored.",
+  "version": 3,
   "queryParam": "atlas",
+  "worldRoute": "/world",
   "slugPattern": "^(/[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}\\p{N}-]+)+$",
   "cases": [
     {
@@ -109,6 +110,117 @@
       "target": { "origin": "https://sahajayoga.de", "mount": "/kurse", "routing": "query" },
       "webPath": "/de/trier/universität-trier/1998",
       "expected": "https://sahajayoga.de/kurse?atlas=/de/trier/universit%C3%A4t-trier/1998"
+    },
+    {
+      "name": "path routing, the landing route is the mount page",
+      "target": {
+        "origin": "https://sahajayoga.nl",
+        "mount": "/locatelessons",
+        "routing": "path",
+        "landing": "/nl"
+      },
+      "webPath": "/nl",
+      "expected": "https://sahajayoga.nl/locatelessons"
+    },
+    {
+      "name": "path routing, below the landing route keeps its path",
+      "target": {
+        "origin": "https://sahajayoga.nl",
+        "mount": "/locatelessons",
+        "routing": "path",
+        "landing": "/nl"
+      },
+      "webPath": "/nl/amsterdam",
+      "expected": "https://sahajayoga.nl/locatelessons/nl/amsterdam"
+    },
+    {
+      "name": "path routing, the world list moves to /world when there is a landing route",
+      "target": {
+        "origin": "https://sahajayoga.nl",
+        "mount": "/locatelessons",
+        "routing": "path",
+        "landing": "/nl"
+      },
+      "webPath": "/",
+      "expected": "https://sahajayoga.nl/locatelessons/world"
+    },
+    {
+      "name": "path routing, a trailing-slash mount is kept whole for the landing route",
+      "target": {
+        "origin": "https://sahajayoga.at",
+        "mount": "/meditations-kurse-finden/",
+        "routing": "path",
+        "landing": "/at"
+      },
+      "webPath": "/at",
+      "expected": "https://sahajayoga.at/meditations-kurse-finden/"
+    },
+    {
+      "name": "path routing, a native-script landing route is the mount page",
+      "target": {
+        "origin": "https://host.example",
+        "mount": "/karta",
+        "routing": "path",
+        "landing": "/bg/софия"
+      },
+      "webPath": "/bg/софия",
+      "expected": "https://host.example/karta"
+    },
+    {
+      "name": "path routing, with no landing route the world list is the mount page",
+      "target": { "origin": "https://wemeditate.com", "mount": "/map", "routing": "path" },
+      "webPath": "/",
+      "expected": "https://wemeditate.com/map"
+    },
+    {
+      "name": "query routing, the landing route is the mount page",
+      "target": {
+        "origin": "https://sahajayoga.nl",
+        "mount": "/locatelessons/",
+        "routing": "query",
+        "landing": "/nl"
+      },
+      "webPath": "/nl",
+      "expected": "https://sahajayoga.nl/locatelessons/"
+    },
+    {
+      "name": "query routing, the world list moves to ?atlas=/world when there is a landing route",
+      "target": {
+        "origin": "https://sahajayoga.nl",
+        "mount": "/locatelessons/",
+        "routing": "query",
+        "landing": "/nl"
+      },
+      "webPath": "/",
+      "expected": "https://sahajayoga.nl/locatelessons/?atlas=/world"
+    },
+    {
+      "name": "query routing, a landing route on a mount carrying a query is that mount",
+      "target": {
+        "origin": "https://host.example",
+        "mount": "/?p=42",
+        "routing": "query",
+        "landing": "/de"
+      },
+      "webPath": "/de",
+      "expected": "https://host.example/?p=42"
+    },
+    {
+      "name": "query routing, with no landing route the world list is the mount page",
+      "target": { "origin": "https://host.example", "mount": "/?p=42", "routing": "query" },
+      "webPath": "/",
+      "expected": "https://host.example/?p=42"
+    },
+    {
+      "name": "a landing that is not an emittable path is ignored",
+      "target": {
+        "origin": "https://wemeditate.com",
+        "mount": "/map",
+        "routing": "path",
+        "landing": "nl"
+      },
+      "webPath": "/nl",
+      "expected": "https://wemeditate.com/map/nl"
     },
     {
       "name": "missing origin — incomplete owner record",
