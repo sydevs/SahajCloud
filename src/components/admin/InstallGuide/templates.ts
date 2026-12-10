@@ -14,7 +14,7 @@
  * `tests/unit/wix-templates.spec.ts` pins them against the endpoint's own shape.
  */
 import type { EmbedHeight } from '@/lib/clients/site'
-import { localeForLanguage } from '@/lib/locales'
+import { matchLocale } from '@/lib/locales'
 
 /** What the generated snippets expect the router page's text element to be named. */
 export const CONTENT_ELEMENT_ID = 'sahajAtlasContent'
@@ -297,8 +297,9 @@ export function widgetSnippet(
 ): string {
   const origin = values.widgetUrl.replace(/\/+$/, '')
   const routing = options.routing ? '&routing=path' : ''
-  const locale =
-    options.locale && values.language ? `&locale=${localeForLanguage(values.language)}` : ''
+  // A language with no locale names none, rather than pinning every visitor to English.
+  const matched = options.locale ? matchLocale(values.language) : null
+  const locale = matched ? `&locale=${matched}` : ''
   const style = EMBED_HEIGHT_STYLE[values.embedHeight ?? 'screen']
   return `<script type="module" src="${origin}/auto.js?key=${encodeURIComponent(values.apiKey)}${routing}${locale}"></script>
 <${WIDGET_TAG_NAME}${style ? ` style="${style}"` : ''}></${WIDGET_TAG_NAME}>`
