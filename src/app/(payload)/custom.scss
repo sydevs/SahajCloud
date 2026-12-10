@@ -261,6 +261,11 @@ a:focus-visible {
   background-color: var(--theme-border-color);
 }
 
+/* Payload's own Versions count, at the size `CountBadge` gives every other. */
+.pill-version-count {
+  font-size: calc(var(--admin-body-size) * 0.85);
+}
+
 /* Tabs opening a page carry Payload's 40px, which adds to the page's padding.
    A `HiddenField` renders an `<input type="hidden">` that occupies nothing, so
    tabs behind one still open the page — Events' `importBatch` is one.

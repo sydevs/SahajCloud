@@ -8,5 +8,5 @@ use `createTestEnvironment()` like any int spec (`tests/AGENTS.md`).
 Run one the same way as an int spec:
 
 ```bash
-pnpm exec vitest run seeds/tests/atlas-translations-import.test.ts --config ./vitest.config.mts
+pnpm exec vitest run seeds/tests/<name>.test.ts --config ./vitest.config.mts
 ```

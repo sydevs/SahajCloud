@@ -37,12 +37,12 @@ describe('Pagination Utilities', () => {
   })
 
   describe('getScriptMetadata', () => {
-    it('answers with no collections for a script that targets globals', () => {
-      expect(getScriptMetadata('translations').collections).toEqual([])
+    it('answers with no collections for a script that pages none', () => {
+      expect(getScriptMetadata('file-transcripts').collections).toEqual([])
     })
 
     it('includes a recommended batch size even with no collections to page', () => {
-      expect(getScriptMetadata('translations').recommendedBatchSize).toBe(
+      expect(getScriptMetadata('file-transcripts').recommendedBatchSize).toBe(
         getDefaultBatchSize(false),
       )
     })
@@ -50,7 +50,7 @@ describe('Pagination Utilities', () => {
 
   describe('getCollectionMetadata', () => {
     it('returns undefined for a collection the script does not declare', () => {
-      expect(getCollectionMetadata('translations', 'non-existent')).toBeUndefined()
+      expect(getCollectionMetadata('file-transcripts', 'non-existent')).toBeUndefined()
     })
   })
 })
@@ -104,13 +104,12 @@ describe('validatePaginationParam', () => {
 // rewritten into something vaguer fails its own.
 const NO_FLOOR_REASONS: Partial<Record<ScriptName, RegExp>> = {
   'file-transcripts': /without a transcript/,
-  translations: /global/,
 }
 
 describe('a script that can state no floor says so', () => {
   const unverifiable = ALL_SCRIPTS.filter((script) => isNotApplicable(EXPECTED_COUNTS[script]))
 
-  it("covers the globals-only script, and the one whose floor is the target's own library", () => {
+  it("covers the script whose floor is the target's own library", () => {
     expect(unverifiable.sort()).toEqual(Object.keys(NO_FLOOR_REASONS).sort())
   })
 

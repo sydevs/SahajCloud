@@ -2,21 +2,31 @@ import type { PayloadRequest } from 'payload'
 
 import { describe, expect, it, vi } from 'vitest'
 
+import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import { EVENT_TITLE_DEFAULTS } from '@/lib/eventTitle/compose'
 
 /**
- * Minimal PayloadRequest stub — resolveTitleTemplates only touches `context` and
- * `payload.findGlobal`. We test it indirectly via the beforeChange hook.
+ * Minimal PayloadRequest stub — resolveTitleTemplates only touches `context`,
+ * `payload.findGlobal` and the config the translations reader finds the schema
+ * on. The stubbed global reads as published, which is what a reader serves.
+ * We test it indirectly via the beforeChange hook.
  */
 function makeReq(
   impl: () => Promise<Record<string, unknown>>,
   findByIDImpl: () => Promise<Record<string, unknown>> = async () => ({ name: 'Toronto' }),
 ) {
-  const findGlobal = vi.fn(impl)
+  const findGlobal = vi.fn(async () => ({ ...(await impl()), _status: 'published' }))
   const findByID = vi.fn(findByIDImpl)
   const req = {
     context: {},
-    payload: { findGlobal, findByID, logger: { debug: vi.fn() } },
+    payload: {
+      findGlobal,
+      findByID,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+      config: {
+        globals: [{ slug: 'sy-atlas-translations', custom: { translationsSchema: widgetSchema } }],
+      },
+    },
   } as unknown as PayloadRequest
   return { req, findGlobal, findByID }
 }

@@ -944,6 +944,8 @@ export interface Config {
         | 'en-AU'
         | 'hu'
         | 'nl'
+        | 'kn'
+        | 'fi'
       )
     | (
         | 'en'
@@ -965,6 +967,8 @@ export interface Config {
         | 'en-AU'
         | 'hu'
         | 'nl'
+        | 'kn'
+        | 'fi'
       )[];
   globals: {
     'wm-web-config': WmWebConfig;
@@ -1005,7 +1009,9 @@ export interface Config {
     | 'tr'
     | 'en-AU'
     | 'hu'
-    | 'nl';
+    | 'nl'
+    | 'kn'
+    | 'fi';
   widgets: {
     collections: CollectionsWidget;
   };
@@ -1016,6 +1022,7 @@ export interface Config {
       cleanupOrphanedMedia: TaskCleanupOrphanedMedia;
       deliverSubmission: TaskDeliverSubmission;
       expireEvents: TaskExpireEvents;
+      pruneTranslations: TaskPruneTranslations;
       recoverLostJobs: TaskRecoverLostJobs;
       screenSubmission: TaskScreenSubmission;
       sendPostEventFollowUps: TaskSendPostEventFollowUps;
@@ -3062,7 +3069,9 @@ export interface Meditation {
     | 'tr'
     | 'en-AU'
     | 'hu'
-    | 'nl';
+    | 'nl'
+    | 'kn'
+    | 'fi';
   /**
    * This should be the name of the yogi who did the recording. We need this for dynamic followup audio clips. Cannot be changed after creation.
    */
@@ -3284,6 +3293,8 @@ export interface File {
         | 'en-AU'
         | 'hu'
         | 'nl'
+        | 'kn'
+        | 'fi'
       )
     | null;
   createdAt?: string | null;
@@ -3359,6 +3370,7 @@ export interface PayloadJob {
           | 'cleanupOrphanedMedia'
           | 'deliverSubmission'
           | 'expireEvents'
+          | 'pruneTranslations'
           | 'recoverLostJobs'
           | 'screenSubmission'
           | 'sendPostEventFollowUps'
@@ -3411,6 +3423,7 @@ export interface PayloadJob {
         | 'cleanupOrphanedMedia'
         | 'deliverSubmission'
         | 'expireEvents'
+        | 'pruneTranslations'
         | 'recoverLostJobs'
         | 'screenSubmission'
         | 'sendPostEventFollowUps'
@@ -3567,7 +3580,9 @@ export interface Lecture {
           | 'tr'
           | 'en-AU'
           | 'hu'
-          | 'nl';
+          | 'nl'
+          | 'kn'
+          | 'fi';
         url: string;
         id?: string | null;
       }[]
@@ -5593,7 +5608,7 @@ export interface WmWebConfig {
    */
   homePage: number | Page;
   /**
-   * Languages We Meditate is offered in. Drives the site’s language picker and the hreflang links on every page. A language can only be selected once the We Meditate Web translations are published in it — publish that global in the language first. Publishing all locales at once includes empty ones, so publish deliberately.
+   * Languages We Meditate is offered in. Drives the site’s language picker and the hreflang links on every page. A language can only be selected once code carries machine translations for it — ask a developer to add them. Publishing the translations global in a language releases editors’ overrides, and does not open this gate.
    */
   availableLocales: (
     | 'en'
@@ -5615,6 +5630,8 @@ export interface WmWebConfig {
     | 'en-AU'
     | 'hu'
     | 'nl'
+    | 'kn'
+    | 'fi'
   )[];
   /**
    * Audience(s) the public We Meditate Web site targets for audience-gated content (e.g. related lectures). The site has no per-user login, so this fixed set is what it passes as the `audiences` param.
@@ -5698,6 +5715,15 @@ export interface WmWebTranslation {
   blocks?: {
     general?: WmWebTranslationsBlocksGeneralStrings;
   };
+  review?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -6172,7 +6198,7 @@ export interface WmWebTranslationsBlocksGeneralStrings {
 export interface WmAppConfig {
   id: number;
   /**
-   * Languages the WeMeditate app is offered in. Drives the app’s language picker. A language can only be selected once the WeMeditate App translations are published in it — publish that global in the language first. Publishing all locales at once includes empty ones, so publish deliberately.
+   * Languages the WeMeditate app is offered in. Drives the app’s language picker. A language can only be selected once code carries machine translations for it — ask a developer to add them. Publishing the translations global in a language releases editors’ overrides, and does not open this gate.
    */
   availableLocales: (
     | 'en'
@@ -6194,6 +6220,8 @@ export interface WmAppConfig {
     | 'en-AU'
     | 'hu'
     | 'nl'
+    | 'kn'
+    | 'fi'
   )[];
   classesPage: number | Page;
   liveMeditationsPage: number | Page;
@@ -6538,6 +6566,15 @@ export interface WmAppTranslation {
   };
   navigation?: WmAppTranslationsNavigationStrings;
   general?: WmAppTranslationsGeneralStrings;
+  review?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -8823,6 +8860,10 @@ export interface ReadinessReport {
           checks: {
             key: string;
             passed: boolean;
+            counter?: {
+              current: number;
+              total: number;
+            };
           }[];
         }[];
         summary: {
@@ -8848,6 +8889,10 @@ export interface ReadinessReport {
           checks: {
             key: string;
             passed: boolean;
+            counter?: {
+              current: number;
+              total: number;
+            };
           }[];
         }[];
         passing: boolean;
@@ -8886,7 +8931,7 @@ export interface ReadinessReport {
 export interface SyAtlasConfig {
   id: number;
   /**
-   * Languages the atlas is offered in. Drives the widget’s language picker and the hreflang links on every atlas page. A language can only be selected once the Sahaj Atlas translations are published in it. Adding one also needs a matching translation bundle in the widget — check with a developer first.
+   * Languages the atlas is offered in. Drives the widget’s language picker and the hreflang links on every atlas page. A language can only be selected once code carries machine translations for it. Adding one also needs a matching translation bundle in the widget — check with a developer first.
    */
   availableLocales: (
     | 'en'
@@ -8908,6 +8953,8 @@ export interface SyAtlasConfig {
     | 'en-AU'
     | 'hu'
     | 'nl'
+    | 'kn'
+    | 'fi'
   )[];
   /**
    * The client that owns every atlas page no other client claims — normally We Meditate. It must be published, have canonical ownership switched on, and have a verified embed; until all three hold, those pages keep the built-in We Meditate URLs and appear in no sitemap. Once all three hold, this also moves those pages’ canonical URLs onto the address that client’s embed was last verified at, in place of the built-in one — most of the atlas at once, and with no preview. Leave this empty to keep the built-in behaviour.
@@ -8995,6 +9042,15 @@ export interface SyAtlasTranslation {
   };
   seo?: SyAtlasTranslationsSeoStrings;
   emails?: SyAtlasTranslationsEmailsStrings;
+  review?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -11011,6 +11067,7 @@ export interface WmWebTranslationsSelect<T extends boolean = true> {
     | {
         general?: T;
       };
+  review?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -11138,6 +11195,7 @@ export interface WmAppTranslationsSelect<T extends boolean = true> {
       };
   navigation?: T;
   general?: T;
+  review?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -11265,6 +11323,7 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
       };
   seo?: T;
   emails?: T;
+  review?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -11352,6 +11411,17 @@ export interface TaskExpireEvents {
     trashed: number;
     remindersSent: number;
     failed: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskPruneTranslations".
+ */
+export interface TaskPruneTranslations {
+  input?: unknown;
+  output: {
+    pruned: number;
+    skipped: number;
   };
 }
 /**

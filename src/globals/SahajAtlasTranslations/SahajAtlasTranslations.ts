@@ -1,9 +1,9 @@
 import type { GlobalConfig } from 'payload'
 
-import { buildTranslationTabs, type TranslationsSchema } from '@/fields/translationsField'
 import { serverEnv } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
-import { clientEnglishFallback } from '@/lib/translations/clientEnglishFallback'
+import type { TranslationsSchema } from '@/lib/translations/catalog'
+import { translationsGlobalParts } from '@/lib/translations/globalParts'
 
 import { atlasEmailPreview } from './endpoints/emailPreview'
 import translationsSchema from './widget.schema.json' with { type: 'json' }
@@ -16,7 +16,8 @@ import translationsSchema from './widget.schema.json' with { type: 'json' }
  * included — belongs in SahajAtlasWeb and arrives here on its merge
  * (`contractSync` in sydevs/claude-workflow's `loop-config.json`).
  */
-const atlasTranslationsSchema = translationsSchema as unknown as TranslationsSchema
+export const atlasTranslationsSchema = translationsSchema as unknown as TranslationsSchema
+const parts = translationsGlobalParts('sy-atlas-translations', atlasTranslationsSchema)
 
 export const SahajAtlasTranslations: GlobalConfig = {
   slug: 'sy-atlas-translations',
@@ -67,7 +68,8 @@ export const SahajAtlasTranslations: GlobalConfig = {
       breakpoints: [{ label: 'Mobile', name: 'mobile', width: 390, height: 844 }],
     },
   },
-  endpoints: [atlasEmailPreview],
+  custom: parts.custom,
+  endpoints: [atlasEmailPreview, ...parts.endpoints],
   versions: {
     max: 10,
     // Object form, not `drafts: true` — that sanitises `localizeStatus` back to
@@ -78,16 +80,9 @@ export const SahajAtlasTranslations: GlobalConfig = {
       localizeStatus: true,
     },
   },
-  hooks: {
-    afterRead: [clientEnglishFallback(atlasTranslationsSchema)],
-  },
+  hooks: parts.hooks,
   // ⚠ Distinct across the three projects: payload-oapi names a global's components after its
   // label, and a shared name fails the whole OpenAPI document (docs/rules/openapi.md).
   label: 'Atlas Translations',
-  fields: [
-    {
-      type: 'tabs',
-      tabs: buildTranslationTabs(atlasTranslationsSchema, 'sy-atlas-translations'),
-    },
-  ],
+  fields: parts.fields,
 }

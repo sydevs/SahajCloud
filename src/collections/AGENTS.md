@@ -30,8 +30,8 @@ argument, and a check written out at a handler is free to omit it (#701,
 scope is in the gate's own docblock; the rule is in `docs/rules/endpoints.md`.
 
 Worth knowing: **implicit read access** lets managers and clients read
-everything in their role's project, plus collections in no project.
-**Manager roles are per-locale** (uses `req.locale`). **Client roles apply
+everything in their role's project; a collection in no project fails
+closed. **Manager roles are per-locale** (uses `req.locale`). **Client roles apply
 uniformly across all locales.** **Version history and a login
 lockout both follow `update`, not `read`** — `withDerivedGrants` derives
 `readVersions` and `unlock` from the collection's edit authority in one

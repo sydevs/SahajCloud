@@ -33,7 +33,7 @@ export function formFields({ defaultFields }: { defaultFields: Field[] }): Field
 }
 
 /**
- * Three plugin defaults store one value for all 19 locales, so an admin
+ * Three plugin defaults store one value for every locale, so an admin
  * editing one in French replaced the English everyone else reads (#981).
  *
  * Done here rather than through the plugin's `fields: { select: … }` option,

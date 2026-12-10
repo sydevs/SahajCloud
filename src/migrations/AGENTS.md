@@ -12,7 +12,7 @@ a running Postgres (Docker or Railway) for local dev.
 > deleted — they imported `@payloadcms/db-d1-sqlite` and do not apply to
 > Postgres. Only the **data** migrated 1:1, via a one-off ETL script that
 > has since been deleted (#1169). The schema restarted from a fresh
-> Postgres baseline, `20260606_050852_initial_schema.{ts,json}`. This is the
+> Postgres baseline (since squashed, below). This is the
 > only place this history is recorded — do not re-add it elsewhere. Postgres
 > migrations are real transactional DDL (every statement in a migration
 > commits or rolls back together, foreign keys can defer, `ALTER TABLE`
@@ -30,9 +30,10 @@ a running Postgres (Docker or Railway) for local dev.
 `pnpm db:migrations:create` aliases `pnpm payload migrate:create` (see
 `package.json`). Pass the name as the first argument.
 
-**Try it non-interactively first. Hand off to the user only if it would
-become interactive.** It has exactly two interactive prompts (verified
-against Payload 3.86.0 / drizzle-kit 0.31.7):
+**Try it non-interactively first.** A prompt it cannot answer goes to the
+pty driver below, and to the user only if that fails too. It has exactly
+two interactive prompts (verified against Payload 3.86.0 / drizzle-kit
+0.31.7):
 
 1. **Blank-migration confirm** — fires only with no schema changes.
    `--skip-empty` suppresses it (a no-op when changes exist).
@@ -204,8 +205,7 @@ If it is absent, escalate: preload the env and redirect stdout to a file
 nothing, drive `payload.db.createMigration()` directly from `node --import
 tsx/esm` with an `unhandledRejection` handler. Both worked in PR #642 where
 `dangerouslyDisableSandbox` alone did not — see the
-`payload-cli-dies-silently-in-sandbox` memory for the full ladder (this trap
-is shared with the `payload-cli` skill).
+`payload-cli` skill for the full ladder.
 
 ## Running locally
 
@@ -481,27 +481,16 @@ migration, surface the trade-off to the user rather than deciding it
 yourself — backfills-in-migration have historically caused FK issues. A
 post-deploy sync/job is often safer.
 
-⚠ **A translation key change needs no migration at all** — since #1317, not
-only an addition. `reconcileEnglishDefaults` carries a `renamedFrom` key's words
-across, fills an absent default (a plural key's forms included) and replaces
-English that still holds the default a previous boot wrote. It runs from `onInit`
-on every boot, after the migrations. A **retired** key needs nothing at all: the
-validated shape is open, so it is left where it is
-(`src/fields/translationsField.ts`). Writing any of this by hand is the
-convention #1218 and #1317 retired between them — three near-identical copies in
-48 hours started it. `src/globals/AGENTS.md` owns the three steps and their
-guards.
+⚠ **A new or retired translation key needs no migration.** A key's English is its schema
+`default` and every other locale's text a committed machine file, both read from code
+(`src/lib/translations/AGENTS.md`), so storage holds only overrides. A retired key needs nothing
+either: the validated shape is open, and the next save of each locale drops it.
 
-⚠ **One ordering trap, and the answer is a deploy boundary rather than a
-migration:** a `renamedFrom` whose old column the same deploy **drops**. The
-migrations run first, so the column the rename would read is gone before
-`onInit` — and locally `push: !isProduction` drops it before `onInit` too,
-whatever the chain says. So **never drop a retired group's column in the deploy
-that retires it.** Leave the column, let that boot's rename read it, and drop it
-in a later deploy. The snapshot keeps the column until that deploy, which is what
-makes `db:migrations:create` emit the drop then. Past that deploy the
-declaration outlives the column, which is why the pass checks
-`information_schema` before it selects one.
+**A renamed key needs one data-only migration** calling `renameTranslationKey`
+(`src/lib/migrations/englishKeyBackfill.ts`): it moves every locale's override and review mark to
+the new key and sweeps the old one. `tests/unit/translation-renames.spec.ts` fails a schema
+`renamedFrom` with no such call. A richText key is its own column, so its rename is the schema
+migration Payload generates.
 
 ⚠ **A new leaf _group_ is still DDL**: it is one jsonb column on both
 `<global>_locales` tables, which `push` adds locally and only a generated

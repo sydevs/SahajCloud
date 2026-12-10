@@ -55,6 +55,9 @@ import * as migration_20261208_002411_atlas_submit_duplicate from './20261208_00
 import * as migration_20261208_040500_merge_snapshot_heal from './20261208_040500_merge_snapshot_heal';
 import * as migration_20261208_155154_atlas_drop_retired from './20261208_155154_atlas_drop_retired';
 import * as migration_20261208_200600_region_bbox from './20261208_200600_region_bbox';
+import * as migration_20261208_205647_machine_translations from './20261208_205647_machine_translations';
+import * as migration_20261208_205700_wipe_stored_translations from './20261208_205700_wipe_stored_translations';
+import * as migration_20261209_004203_prune_translations_task from './20261209_004203_prune_translations_task';
 
 export const migrations = [
   {
@@ -340,6 +343,21 @@ export const migrations = [
   {
     up: migration_20261208_200600_region_bbox.up,
     down: migration_20261208_200600_region_bbox.down,
-    name: '20261208_200600_region_bbox'
+    name: '20261208_200600_region_bbox',
+  },
+  {
+    up: migration_20261208_205647_machine_translations.up,
+    down: migration_20261208_205647_machine_translations.down,
+    name: '20261208_205647_machine_translations',
+  },
+  {
+    up: migration_20261208_205700_wipe_stored_translations.up,
+    down: migration_20261208_205700_wipe_stored_translations.down,
+    name: '20261208_205700_wipe_stored_translations',
+  },
+  {
+    up: migration_20261209_004203_prune_translations_task.up,
+    down: migration_20261209_004203_prune_translations_task.down,
+    name: '20261209_004203_prune_translations_task',
   },
 ];

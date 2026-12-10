@@ -56,6 +56,10 @@ const NOT_DOCUMENTED = [
   'get /api/atlas/challenge',
   // Manager-only, as in `MANAGER_ONLY`: the translations Emails tab's preview page.
   'post /api/globals/sy-atlas-translations/email-preview',
+  // Manager-only: what the translations rows show beside each key (`src/lib/translations/`).
+  'get /api/globals/sy-atlas-translations/translation-reference',
+  'get /api/globals/wm-app-translations/translation-reference',
+  'get /api/globals/wm-web-translations/translation-reference',
 ] as const
 
 type Declared = { method: string; path: string }

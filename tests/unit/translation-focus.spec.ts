@@ -6,22 +6,19 @@
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
 
-import { previewOrigin, translationKey } from '@/components/admin/TranslationsRow/focusTarget'
 import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmationEmail'
 import { isAdminPreviewPage } from '@/lib/livePreview/adminPages'
-import { readMarks } from '@/lib/livePreview/translationPreview'
-import {
-  emailStringSchemaKey,
-  EMAIL_STRING_DEFAULTS,
-  markEmailStrings,
-  mergeEmailStrings,
-} from '@/lib/translations/emailStrings'
+import { previewOrigin, readMarks } from '@/lib/livePreview/translationPreview'
+import { leafPath } from '@/lib/translations/catalog'
+import { emailStringSchemaKey, markEmailStrings } from '@/lib/translations/emailStrings'
 import { getEmailBrand, renderEmail } from '@/plugins/email'
+
+import { ENGLISH_EMAIL_STRINGS } from '../utils/emailStrings'
 
 describe('the key a translations row names', () => {
   it('is the dotted path the site reads the string at', () => {
-    expect(translationKey('emails', null, 'when_label')).toBe('emails.when_label')
-    expect(translationKey('display', 'event', 'register_now')).toBe('event.display.register_now')
+    expect(leafPath(null, 'emails', 'when_label')).toBe('emails.when_label')
+    expect(leafPath('event', 'display', 'register_now')).toBe('event.display.register_now')
   })
 
   it('is posted only to a preview frame the panel has a URL for', () => {
@@ -41,19 +38,8 @@ describe('the email strings a preview marks', () => {
     expect(emailStringSchemaKey('recurrence_weekly_1')).toBe('event.recurrence.weekly_1')
   })
 
-  it('take the form’s words over the base, and the base where a field is blank', () => {
-    const merged = mergeEmailStrings(EMAIL_STRING_DEFAULTS, {
-      emails: { when_label: 'Quand', where_label: ' ' },
-      event: { recurrence: { weekly_1: 'Chaque %{weekday}' } },
-    })
-
-    expect(merged.when_label).toBe('Quand')
-    expect(merged.where_label).toBe(EMAIL_STRING_DEFAULTS.where_label)
-    expect(merged.recurrence_weekly_1).toBe('Chaque %{weekday}')
-  })
-
   it('keep their keys through a real template render', async () => {
-    const strings = markEmailStrings(EMAIL_STRING_DEFAULTS, {})
+    const strings = markEmailStrings(ENGLISH_EMAIL_STRINGS)
 
     const { html } = await renderEmail(
       createElement(RegistrationConfirmationEmail, {

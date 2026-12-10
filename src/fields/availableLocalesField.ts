@@ -1,62 +1,11 @@
-import type { PayloadRequest, SelectField } from 'payload'
+import type { SelectField } from 'payload'
 
 import { select as validateSelect } from 'payload/shared'
 
 import type { LocaleCode } from '@/lib/locales'
 import { DEFAULT_LOCALE, getLocaleLabel, getLocaleOptions } from '@/lib/locales'
 import { parseAvailableLocales } from '@/lib/translations/availableLocales'
-import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
-import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
-
-/**
- * `req.context` flag that skips the publish check.
- *
- * For the **local API only** — seeds and specs that create a config row before
- * anything is published, and would otherwise have to publish 19 locales to save
- * one field. `en` stays required either way, so the flag relaxes the check that
- * needs data, never the invariant.
- */
-export const SKIP_AVAILABLE_LOCALES_CHECK = 'skipAvailableLocalesCheck'
-
-/**
- * Read the translations global's per-locale publish status once per request.
- *
- * `locale: 'all'` is what makes one query answer every locale: Payload returns
- * the raw per-locale map rather than resolving one
- * (`dist/fields/hooks/afterRead/promise.js`). It also drops the English
- * fallback, which a single-locale read would resolve `_status` from — reporting
- * a locale published that has no rows at all.
- *
- * `select` narrows it to the one column the gate reads, from every translations
- * JSON column in every locale — 12 × 19 on `sy-atlas-translations`. The width
- * matters because `@payloadcms/ui`'s `addFieldStatePromise` runs a field's
- * `validate` on every form-state rebuild, not only on save.
- */
-async function readPublishStatus(req: PayloadRequest, translationsSlug: string): Promise<unknown> {
-  const global = await req.payload.findGlobal({
-    slug: translationsSlug as Parameters<typeof req.payload.findGlobal>[0]['slug'],
-    locale: 'all',
-    fallbackLocale: false,
-    depth: 0,
-    draft: false,
-    overrideAccess: true,
-    select: { _status: true } as never,
-    req: localeIsolatedReq(req),
-  })
-  return (global as { _status?: unknown })._status
-}
-
-/**
- * A **map** is the `localizeStatus` shape, one status per locale. A plain
- * **string** is the all-or-nothing shape without that flag. All three
- * translations globals set it, so the string branch has no caller today.
- */
-export function unpublishedLocales(status: unknown, locales: LocaleCode[]): LocaleCode[] {
-  if (typeof status === 'string') return status === 'published' ? [] : [...locales]
-  if (typeof status !== 'object' || status === null) return [...locales]
-  const map = status as Record<string, unknown>
-  return locales.filter((locale) => map[locale] !== 'published')
-}
+import { hasMachineTranslations } from '@/lib/translations/availableLocales'
 
 /** "French", "French and German", "French, German and Dutch". */
 function listLabels(locales: LocaleCode[]): string {
@@ -66,7 +15,7 @@ function listLabels(locales: LocaleCode[]): string {
 }
 
 export interface AvailableLocalesFieldOptions {
-  /** The translations global whose publish status gates this set. */
+  /** The translations global whose machine coverage gates this set. */
   translationsSlug: string
   /** Admin help text. Each surface writes its own — it names that surface's consumers. */
   description: string
@@ -79,9 +28,10 @@ export interface AvailableLocalesFieldOptions {
  * that breaks one is a wrong `hreflang` on every page:
  *
  * 1. **`en` is always available.** Every other locale falls back to it.
- * 2. **A locale can only be offered once its translations are published in
- *    it.** Otherwise the SEO cluster promises a crawler a page in a language
- *    the CMS renders as English.
+ * 2. **A locale can only be offered once code translates it** — a committed
+ *    machine file (`src/lib/translations/AGENTS.md`). Otherwise the SEO
+ *    cluster promises a crawler a page in a language the CMS renders as
+ *    English. Publishing a locale only releases its editors' overrides.
  *
  * Supplying `validate` replaces Payload's built-in one, so this composes the
  * built-in `select` validator rather than reimplementing it.
@@ -98,7 +48,7 @@ export function availableLocalesField({
     required: true,
     options: getLocaleOptions(),
     admin: { description },
-    validate: async (value, args) => {
+    validate: (value, args) => {
       const builtIn = validateSelect(value, args)
       if (builtIn !== true) return builtIn
 
@@ -107,25 +57,9 @@ export function availableLocalesField({
         return 'English must always be available — every other language falls back to it.'
       }
 
-      // English is mandatory rather than chosen, so gating it would be a
-      // deadlock: the migration adding per-locale `_status` lands every locale
-      // as `draft`, and the error would tell the operator to publish the one
-      // locale they cannot deselect.
-      const gated = locales.filter((locale) => locale !== DEFAULT_LOCALE)
-      if (gated.length === 0) return true
-
-      const req = args.req as PayloadRequest | undefined
-      if (!req) return true
-      if (req.context?.[SKIP_AVAILABLE_LOCALES_CHECK] === true) return true
-
-      // Keyed by slug so a third global reusing this field gets its own read.
-      const status = await memoizeOnRequest(req, `translations:status:${translationsSlug}`, () =>
-        readPublishStatus(req, translationsSlug),
-      )
-      const missing = unpublishedLocales(status, gated)
+      const missing = locales.filter((locale) => !hasMachineTranslations(translationsSlug, locale))
       if (missing.length === 0) return true
-
-      return `Publish the ${listLabels(missing)} translations before offering them.`
+      return `${listLabels(missing)} ${missing.length === 1 ? 'has' : 'have'} no machine translation yet, so ${missing.length === 1 ? 'it' : 'they'} cannot be offered.`
     },
   }
 }

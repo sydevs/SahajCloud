@@ -16,7 +16,7 @@ export interface CountTarget {
   where?: Where
 }
 
-export type ScriptName = 'file-transcripts' | 'translations'
+export type ScriptName = 'file-transcripts'
 
 export interface ExpectedCounts {
   [collection: string]: number
@@ -48,10 +48,6 @@ export const EXPECTED_COUNTS: Record<ScriptName, ScriptExpectation> = {
   'file-transcripts': {
     kind: 'not-applicable',
     reason: 'queues runs for whichever files the target holds without a transcript',
-  },
-  translations: {
-    kind: 'not-applicable',
-    reason: 'targets three translation globals, so no collection gains a row',
   },
 }
 
@@ -112,10 +108,6 @@ export function verifyCountsForScript(
 const COLLECTION_METADATA: Record<ScriptName, CollectionMetadata[]> = {
   // One query and one create per file missing a transcript; nothing to page.
   'file-transcripts': [],
-  // The empty array tells the runner there are no per-collection pagination
-  // buckets or dependencies — the importer runs once, in bulk. `translations`
-  // targets three PayloadCMS globals, not collections.
-  translations: [],
 }
 
 export function getScriptMetadata(script: ScriptName): ScriptMetadata {
