@@ -378,6 +378,19 @@ describe('atlas Wix endpoints', () => {
       expect(body.status).toBe(200)
     })
 
+    // The root answers the region, whose route is not `/`, so a bare view route
+    // must be measured against the root it is a view of — or it reads as moved,
+    // 301s to `/canada`, and that 301s again to the prefix.
+    it('renders a bare view route of the root, without redirecting it', async () => {
+      const { body } = await callRoute({ path: '/search', lang: 'en' })
+      expect(body).toMatchObject({ status: 200, redirect: null })
+      expect(body.data?.bodyHtml).toContain('<h1>Canada</h1>')
+
+      const world = await callRoute({ path: '/world/search', lang: 'en' })
+      expect(world.body).toMatchObject({ status: 200, redirect: null })
+      expect(world.body.data?.bodyHtml).not.toContain('<h1>Canada</h1>')
+    })
+
     it('answers `/world` as the world list, not as the region', async () => {
       const { body } = await callRoute({ path: '/world', lang: 'en' })
       expect(body.status).toBe(200)
