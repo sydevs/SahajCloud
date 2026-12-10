@@ -1,11 +1,11 @@
+import ISO6391 from 'iso-639-1'
+
 import type { AtlasSeoDocument } from '@/endpoints/atlas/seo/seoDocument'
 import type { AtlasSitemapUrl } from '@/endpoints/responseTypes'
 import { canonicalMountUrl } from '@/lib/atlas/canonicalUrl'
 import { isValidCanonicalDomain } from '@/lib/clients/canonical'
 import { siteHosts } from '@/lib/clients/site'
-import type { SeoCheckId, SeoCheckResult, VerifiedEmbed } from '@/lib/clients/verification'
-import ISO6391 from 'iso-639-1'
-
+import type { SeoCheckResult, VerifiedEmbed } from '@/lib/clients/verification'
 import {
   baseLanguage,
   DEFAULT_LOCALE,
