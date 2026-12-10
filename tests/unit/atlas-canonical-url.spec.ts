@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest'
 
 import { slugify } from '@/fields/slugify'
 import contract from '@/lib/atlas/atlas-url-contract.json'
+import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import type { CanonicalTarget } from '@/lib/atlas/canonicalUrl'
 import {
   ATLAS_QUERY_PARAM,
@@ -37,6 +38,14 @@ describe('atlas-url-contract fixture', () => {
     expect(contract.queryParam).toBe(ATLAS_QUERY_PARAM)
     expect(contract.worldRoute).toBe(WORLD_ROUTE)
     expect(cases.length).toBeGreaterThan(0)
+  })
+
+  // The widget keeps its own `RESERVED_SLUGS` and the plugin its own list. Each
+  // pins that copy against this field, so a word added on one side reds the
+  // other two instead of waiting for someone to notice the prose.
+  it('carries the route words, which this repo asserts its own set against', () => {
+    expect(contract.reservedSegments).toEqual([...RESERVED_SEGMENTS].sort())
+    expect(contract.reservedSegments).toContain(WORLD_ROUTE.slice(1))
   })
 
   it.each(cases.map((c) => [c.name, c] as const))('%s', (_name, testCase) => {
