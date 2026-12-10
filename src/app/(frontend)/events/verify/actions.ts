@@ -93,6 +93,10 @@ export async function verifyEventAction(
   const backPrimary: PageAction[] = home
     ? [{ label: 'Back to Sahaj Atlas', href: home, variant: 'primary' }]
     : []
+  const editDetails: PageAction[] = [
+    { label: 'Update the details', href: redeemUrl(link), variant: 'primary', method: 'post' },
+    ...backSecondary,
+  ]
 
   try {
     const event = await verifyEventFromLink({ payload, link })
@@ -146,15 +150,7 @@ export async function verifyEventAction(
           'Your class can’t stay on the map until its details are complete:',
           ...describeValidationErrors(fieldErrors),
         ].join('\n'),
-        actions: [
-          {
-            label: 'Update the details',
-            href: redeemUrl(link),
-            variant: 'primary',
-            method: 'post',
-          },
-          ...backSecondary,
-        ],
+        actions: editDetails,
       }
     }
     // A refusal the manager can act on, rather than an incident: a finished
@@ -166,15 +162,7 @@ export async function verifyEventAction(
         tone: 'warning',
         title: 'Nothing to confirm',
         message: error.message,
-        actions: [
-          {
-            label: 'Update the details',
-            href: redeemUrl(link),
-            variant: 'primary',
-            method: 'post',
-          },
-          ...backSecondary,
-        ],
+        actions: editDetails,
       }
     }
     // The reader is logged out, on a page reached from an email, and may have no
