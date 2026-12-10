@@ -1,5 +1,5 @@
 {
-  "$comment": "The atlas widget's translation keys, in SahajCloud's translations-schema format (#559). This repo is the producer: on every merge that changes this file, sydevs/claude-workflow#335 copies it to SahajCloud as src/globals/SahajAtlasTranslations/widget.schema.json, where it is the WHOLE declaration — SahajCloud composes nothing and declares no key of its own (sydevs/SahajCloud#1324). So sync it by raw GitHub URL, never by re-deriving the keys. A node carrying `reader` is read by that server and rendered by no widget surface, so it stays out of the boot English, out of the `t()` key type and out of the select the widget sends. A leaf's `default` is where a key STARTS — the English the widget boots with, and what SahajCloud writes for a key nobody has translated. Live wording in every language, English included, is edited in SahajCloud's admin, so editing a default retranslates nothing. `renamedFrom` names the key whose translations a renamed key takes.",
+  "$comment": "The atlas widget's translation keys, in SahajCloud's translations-schema format (#559). This repo is the producer: on every merge that changes this file, sydevs/claude-workflow#335 copies it to SahajCloud as src/globals/SahajAtlasTranslations/widget.schema.json, where it is the WHOLE declaration — SahajCloud composes nothing and declares no key of its own (sydevs/SahajCloud#1324). So sync it by raw GitHub URL, never by re-deriving the keys. A node carrying `reader` is read by that server and rendered by no widget surface, so it stays out of the boot English, out of the `t()` key type and out of the select the widget sends. A leaf's `default` is its English: what the widget boots with, and what SahajCloud machine-translates every other locale from, so rewording one retranslates the key everywhere. An editor's wording in SahajCloud's admin, English included, still wins over it. `renamedFrom` names the key whose translations a renamed key takes.",
   "type": "object",
   "properties": {
     "common": {
@@ -426,12 +426,8 @@
             },
             "count": {
               "type": "string",
-              "plural": true,
-              "default": {
-                "one": "%{count} timing",
-                "other": "%{count} timings"
-              },
-              "description": "The When button once several answers are picked. %{count} = how many."
+              "default": "When (%{number})",
+              "description": "The When button once several answers are picked. %{number} = how many."
             }
           },
           "additionalProperties": false
@@ -526,12 +522,8 @@
             },
             "count": {
               "type": "string",
-              "plural": true,
-              "default": {
-                "one": "%{count} language",
-                "other": "%{count} languages"
-              },
-              "description": "The Language button once several languages are picked. %{count} = how many."
+              "default": "Languages (%{number})",
+              "description": "The Language button once several languages are picked. %{number} = how many."
             }
           },
           "additionalProperties": false
@@ -721,7 +713,7 @@
             "unverified_title": {
               "type": "string",
               "default": "Unverified listing",
-              "description": "Heading of the notice on a class not yet checked by a local organiser."
+              "description": "Heading of the notice on a class not yet checked by a local coordinator."
             },
             "unverified_note": {
               "type": "string",
@@ -1186,7 +1178,7 @@
             },
             "privacy_policy": {
               "type": "string",
-              "default": "By registering you confirm you agree to receive follow up messages about this and similar events, in accordance with our <link>privacy policy</link>.",
+              "default": "By registering you confirm you agree to receive follow-up messages about this and similar classes, in accordance with our <link>privacy policy</link>.",
               "description": "Consent text. Keep <link>…</link> around the words that open the privacy policy."
             },
             "submit": {
