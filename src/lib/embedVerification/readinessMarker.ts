@@ -4,6 +4,8 @@ import type { RoutingMode } from '@/lib/clients/canonical'
 import { ROUTING_MODES } from '@/lib/clients/canonical'
 import type { ReadinessMarker } from '@/payload-types'
 
+import { firstAttribute } from './htmlRead'
+
 /**
  * Reading the widget's readiness marker out of a rendered page.
  *
@@ -96,16 +98,6 @@ function parseTooSmall(value: unknown): ReadinessMarker['tooSmall'] | undefined 
   return { width, height }
 }
 
-/**
- * Match the opening `<html …>` tag and pull the attribute out of it.
- *
- * A regex rather than a DOM parse because exactly one attribute on one known element is wanted, and
- * pulling in an HTML parser to read it would be the larger risk. Bounded deliberately: only the
- * document's first `<html` tag is considered, so markup later in the page cannot introduce one.
- */
-const HTML_TAG_RE = /<html\b[^>]*>/i
-const ATTR_RE = new RegExp(`${READY_ATTR}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i')
-
 /** The named entities an HTML serializer writes. `&amp;` is applied last — see below. */
 const NAMED_ENTITIES: Record<string, string> = {
   '&quot;': '"',
@@ -150,11 +142,8 @@ export function decodeEntities(raw: string): string {
  * widget booted, and treating a malformed one as success would let a broken deploy verify itself.
  */
 export function parseReadinessMarker(html: string): ReadinessMarker | null {
-  const tag = HTML_TAG_RE.exec(html)?.[0]
-  if (!tag) return null
-
-  const match = ATTR_RE.exec(tag)
-  const raw = match?.[1] ?? match?.[2]
+  // Only the document's first `<html` tag, so markup later in the page cannot introduce one.
+  const raw = firstAttribute(html, 'html', READY_ATTR)
   if (!raw) return null
 
   let parsed: unknown

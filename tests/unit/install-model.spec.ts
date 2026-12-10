@@ -321,6 +321,23 @@ describe('buildInstallModel — what each step says', () => {
     expect(model.stepStatus[TRACK.checks.sitemap]).toEqual({ state: 'done', messages: [] })
     expect(model.failures).toEqual([])
   })
+
+  it('marks a language mismatch on the setting, not on a step', () => {
+    // The router asks the CMS in the setting, so redoing a step would change nothing.
+    const detail = 'Your site is in Dutch, but “Language of your site” says English.'
+    const model = build(
+      verified({ seo: seo([{ route: '/', check: 'language', status: 'fail', detail }]) }),
+    )
+    expect(model.languageProblem).toBe(detail)
+    expect(Object.values(model.stepStatus).some((step) => step?.state === 'fail')).toBe(false)
+    // Still a search problem, so the banners and the progress row count it.
+    expect(model.problems).toContain('search')
+  })
+
+  it('leaves the setting unmarked when the language agrees', () => {
+    const model = build(verified({ seo: seo([{ route: '/', check: 'language', status: 'pass' }]) }))
+    expect(model.languageProblem).toBe('')
+  })
 })
 
 describe('buildInstallModel — before the volunteer has chosen', () => {

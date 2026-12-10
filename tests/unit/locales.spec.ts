@@ -11,6 +11,7 @@ import {
   baseLanguage,
   buildPayloadLocales,
   localeForLanguage,
+  matchLocale,
   LOCALES,
 } from '../../src/lib/locales'
 
@@ -105,5 +106,11 @@ describe('localeForLanguage', () => {
     expect(localeForLanguage('zz')).toBe('en')
     expect(localeForLanguage(undefined)).toBe('en')
     expect(localeForLanguage(null)).toBe('en')
+  })
+
+  it('answers null without the default, for a caller that can leave the choice open', () => {
+    expect(matchLocale('pt')).toBe('pt-BR')
+    expect(matchLocale('zz')).toBeNull()
+    expect(matchLocale(null)).toBeNull()
   })
 })
