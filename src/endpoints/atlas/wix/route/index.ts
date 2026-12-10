@@ -1,7 +1,7 @@
 import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
-import { isHomeRegion } from '@/lib/atlas/regionOwners'
+import { getRegionOwners, homeRegionId } from '@/lib/atlas/regionOwners'
 import { siteHosts } from '@/lib/clients/site'
 import { parseQuery, readFailureResponse, requireClientAccess } from '@/lib/endpoints'
 import { baseLanguage, DEFAULT_LOCALE, localeForLanguage } from '@/lib/locales'
@@ -122,7 +122,10 @@ export const atlasWixRoute: Endpoint = {
       if (!probe && seo.type === 'region') {
         if (target.kind === 'root') {
           relation = routeRelation(requestedRoute, '/')
-        } else if (relation === 'exact' && (await isHomeRegion(req, seo.id, client?.id))) {
+        } else if (
+          relation === 'exact' &&
+          homeRegionId(await getRegionOwners(req), client?.id) === seo.id
+        ) {
           relation = 'moved'
           toMount = true
         }

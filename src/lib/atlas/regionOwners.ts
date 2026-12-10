@@ -413,35 +413,37 @@ export async function getCanonicalUrlBase(
 }
 
 /**
- * Whether `regionId` is `clientId`'s own region, the page its mount shows
- * (#1384). The ownership map answers it, so a client that cannot publish a
- * canonical, and the loser of a duplicate claim (the lower id wins), both read
- * as "no" — the same rule every canonical URL follows.
+ * The region `clientId` claims as its own, whose page is its mount (#1384), or
+ * `null`. Read off the resolved ownership map, so a client that cannot publish
+ * a canonical, and the loser of a duplicate claim (the lower id wins), both
+ * read as none — the same rule every canonical URL follows.
+ *
+ * `clientId` is optional because an unauthenticated caller has none, and it
+ * matches no owner, which is the answer either way.
  */
-export async function isHomeRegion(
-  req: PayloadRequest,
-  regionId: number,
+export function homeRegionId(
+  ownerById: ReadonlyMap<number, CanonicalOwner>,
   clientId: number | undefined,
-): Promise<boolean> {
-  const owner = (await getRegionOwners(req)).get(regionId)
-  return owner !== undefined && owner.regionId === regionId && owner.clientId === clientId
+): number | null {
+  for (const [regionId, owner] of ownerById) {
+    if (owner.clientId === clientId && owner.regionId === regionId) return regionId
+  }
+  return null
 }
 
 /**
  * The region `owner` calls home and its route, or `undefined` when it has none
- * it may publish (see {@link isHomeRegion}).
+ * it may publish (see {@link homeRegionId}).
  */
 export async function getHomeRegion(
   req: PayloadRequest,
   owner: CanonicalOwner | undefined,
 ): Promise<{ id: number; webPath: string } | undefined> {
   if (!owner || owner.regionId == null) return undefined
-  const [home, { pathById }] = await Promise.all([
-    isHomeRegion(req, owner.regionId, owner.clientId),
-    getRegionTree(req),
-  ])
-  const webPath = pathById.get(owner.regionId)
-  return home && webPath ? { id: owner.regionId, webPath } : undefined
+  const [owners, { pathById }] = await Promise.all([getRegionOwners(req), getRegionTree(req)])
+  const id = homeRegionId(owners, owner.clientId)
+  const webPath = id == null ? undefined : pathById.get(id)
+  return id != null && webPath ? { id, webPath } : undefined
 }
 
 /**

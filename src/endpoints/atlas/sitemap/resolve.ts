@@ -3,11 +3,11 @@ import type { AtlasSitemapUrl } from '../../responseTypes'
 import type { PayloadRequest, SelectType } from 'payload'
 
 import { andWhere, notFinishedWhere } from '@/collections/Events/lifecycle/finished'
-import { getCanonicalFallbackOwner, getRegionOwners } from '@/lib/atlas/regionOwners'
+import { getCanonicalFallbackOwner, getRegionOwners, homeRegionId } from '@/lib/atlas/regionOwners'
 import { getRegionTree } from '@/lib/atlas/regionTree'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
-import { fallbackRegionIds, homeRegionId, ownedRegionIds, sitemapUrls } from './sitemapUrls'
+import { fallbackRegionIds, ownedRegionIds, sitemapUrls } from './sitemapUrls'
 
 /**
  * Which atlas URLs one client owns — the one resolution `GET /api/atlas/sitemap`
