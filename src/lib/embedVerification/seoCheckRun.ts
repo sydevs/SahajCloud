@@ -33,7 +33,7 @@ import { probeForOutcome } from './verifyEmbed'
  */
 
 /**
- * Resolve and run the SEO checks, as one client, in one locale.
+ * Resolve and run the SEO checks, as one client.
  *
  * ⚠ **The resolvers are driven on a request authenticated as the client being
  * checked, not as whoever started the run.** The atlas root's answer depends on

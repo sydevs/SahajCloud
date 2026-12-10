@@ -4,7 +4,7 @@ import { canonicalMountUrl } from '@/lib/atlas/canonicalUrl'
 import { isValidCanonicalDomain } from '@/lib/clients/canonical'
 import { siteHosts } from '@/lib/clients/site'
 import type { SeoCheckId, SeoCheckResult, VerifiedEmbed } from '@/lib/clients/verification'
-import { LOCALES, type LocaleCode, localeForLanguage } from '@/lib/locales'
+import { DEFAULT_LOCALE, isValidLocale, type LocaleCode, localeForLanguage } from '@/lib/locales'
 
 import { decodeEntities } from './readinessMarker'
 
@@ -164,11 +164,6 @@ interface PageSnapshot {
   hasJsonLd: boolean
   /** Everything after `</head>`, entities decoded, as the CMS text it is compared with is. */
   body: string
-  /**
-   * The language the page declares: its `<html lang>`, else the `locale` on
-   * the widget's own `auto.js` URL. `null` when it states neither.
-   */
-  language: string | null
 }
 
 /**
@@ -196,43 +191,59 @@ export function parsePageHtml(html: string): PageSnapshot {
     // Anywhere: a host is free to put it in either half.
     hasJsonLd: /<script\b[^>]*type\s*=\s*["']?application\/ld\+json/i.test(html),
     body: decodeEntities(body),
-    language: htmlLang(html) ?? loaderLocale(html),
   }
 }
 
-function htmlLang(html: string): string | null {
-  const tag = /<html\b[^>]*>/i.exec(html)?.[0]
-  const lang = tag?.match(/\blang\s*=\s*["']?([^"'\s>]+)/i)?.[1]
-  return lang ? decodeEntities(lang).trim() || null : null
-}
-
-/** The `locale` a host wrote on the widget loader's URL. */
-function loaderLocale(html: string): string | null {
-  const src = /<script\b[^>]*\bsrc\s*=\s*["']?([^"'\s>]*\/auto\.js\b[^"'\s>]*)/i.exec(html)?.[1]
-  if (!src) return null
-  // WordPress escapes the `&` in an enqueued URL as `&#038;`.
-  const url = URL.parse(decodeEntities(src), 'https://loader.invalid/')
-  return url?.searchParams.get('locale')?.trim() || null
-}
-
 /**
- * The locale a page's own language asks the CMS for.
+ * The locale a host page asked the CMS for, so it is compared with what it was
+ * served rather than with `Clients.language`, which can disagree with it.
  *
- * ⚠ **The page's language, not `Clients.language`, wherever the page states
- * one.** A host renders its `<head>` in its own language — the WordPress plugin
- * asks in the WordPress site's, a Wix Multilingual page in the one its address
- * names — and the setting can disagree with it. Comparing in the setting's
- * language reported a correct Dutch page as wrong for not being English.
- * `siteLanguage` answers only for a page that states nothing.
+ * ⚠ **The loader's `locale=` first, then `<html lang>`, then `siteLanguage`.**
+ * The WordPress plugin writes the loader's from the value its SEO head is
+ * fetched in, because a theme may hard-code `<html lang>`
+ * (sydevs/SahajAtlasWordpress `includes/embed.php`). It retries a refused tag
+ * as its bare language and then with none, so that tag resolves its way:
+ * `pt-PT` was served English, not `pt-BR`. A page with no loader locale —
+ * Wix, a custom site — resolves the way the Wix route resolves its language.
  */
-export function pageLocale(
-  pageLanguage: string | null | undefined,
-  siteLanguage?: string | null,
-): LocaleCode {
-  const tag = (pageLanguage || siteLanguage || '').replace(/_/g, '-')
-  // `pt-br` is `pt-BR`: a tag's case carries no meaning.
-  const exact = LOCALES.find((locale) => locale.code.toLowerCase() === tag.toLowerCase())
-  return exact?.code ?? localeForLanguage(tag)
+export function pageLocale(html: string, siteLanguage?: string | null): LocaleCode {
+  const asked = loaderLocale(html)
+  if (!asked) return localeForLanguage(htmlLang(html) ?? siteLanguage)
+
+  const bare = asked.split('-')[0]
+  return isValidLocale(asked) ? asked : isValidLocale(bare) ? bare : DEFAULT_LOCALE
+}
+
+// ⚠ These two read a stranger's page of up to a megabyte on our event loop, so
+// each finds a tag first and reads its attributes from that slice alone: one
+// regex spanning both backtracks for seconds on a crafted page.
+
+function htmlLang(html: string): string | null {
+  const start = html.search(/<html\b/i)
+  if (start === -1) return null
+  const tag = html.slice(start, tagEnd(html, start))
+  // `\s`, not `\b`, so `data-lang` and `xml:lang` are not read as `lang`.
+  return /\slang\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1] ?? null
+}
+
+function loaderLocale(html: string): string | null {
+  const scripts = /<script\b/gi
+  for (let match = scripts.exec(html); match; match = scripts.exec(html)) {
+    const end = tagEnd(html, match.index)
+    const src = /\ssrc\s*=\s*["']?([^"'\s>]+)/i.exec(html.slice(match.index, end))?.[1]
+    if (src && /\/auto\.js\b/i.test(src)) {
+      // WordPress escapes the `&` in an enqueued URL as `&#038;`.
+      const url = URL.parse(decodeEntities(src), 'https://loader.invalid/')
+      return url?.searchParams.get('locale') || null
+    }
+    scripts.lastIndex = end
+  }
+  return null
+}
+
+function tagEnd(html: string, start: number): number {
+  const end = html.indexOf('>', start)
+  return end === -1 ? html.length : end
 }
 
 /** Compare two URLs the way a `<link rel=canonical>` should be compared. */
@@ -419,7 +430,7 @@ function onHost(raw: string, hosts: readonly string[]): string | null {
   return hosts.includes(url.host.toLowerCase()) ? url.href : null
 }
 
-/** Injected, with the client and locale baked in — see the module docblock. */
+/** Injected, with the client baked in — see the module docblock. */
 interface SeoAuditResolvers {
   resolveSeo: (route: string, locale: LocaleCode) => Promise<AtlasSeoDocument | null>
   resolveSitemap: () => Promise<AtlasSitemapUrl[]>
@@ -514,8 +525,10 @@ async function checkPage(
   // stored detail a manager is shown.
   const fetched = await get(page.url, { hosts: siteHosts(URL.parse(page.url)?.hostname), signal })
   // Fetched first, because the page says which language to ask the CMS in.
-  const snapshot = fetched.ok ? parsePageHtml(fetched.body) : null
-  const seo = await resolvers.resolveSeo(page.route, pageLocale(snapshot?.language, siteLanguage))
+  const seo = await resolvers.resolveSeo(
+    page.route,
+    fetched.ok ? pageLocale(fetched.body, siteLanguage) : localeForLanguage(siteLanguage),
+  )
 
   if (!seo) {
     return [
@@ -537,7 +550,7 @@ async function checkPage(
     }))
   }
 
-  if (!fetched.ok || !snapshot) {
+  if (!fetched.ok) {
     // Could not look: skipped on every check, so the tab shows why.
     return PAGE_CHECKS.map((check) => ({
       route: page.route,
@@ -561,6 +574,6 @@ async function checkPage(
     }))
   }
 
-  const verdicts = comparePage({ seo, snapshot, pageUrl: page.url })
+  const verdicts = comparePage({ seo, snapshot: parsePageHtml(fetched.body), pageUrl: page.url })
   return PAGE_CHECKS.map((check) => ({ route: page.route, check, ...verdicts[check] }))
 }

@@ -147,37 +147,44 @@ describe('parsePageHtml', () => {
   })
 })
 
-describe('the page’s own language', () => {
-  it('reads <html lang>', () => {
-    expect(parsePageHtml(pageHtml({ lang: 'nl-NL' })).language).toBe('nl-NL')
+describe('pageLocale', () => {
+  const loader = (locale: string) =>
+    `<script type="module" src="https://sahajatlas.com/auto.js?key=k&#038;locale=${locale}"></script>`
+
+  it('takes the locale on the widget loader, as WordPress escapes it', () => {
+    expect(pageLocale(`<html><head>${loader('nl-NL')}</head></html>`)).toBe('nl')
   })
 
-  it('falls back to the locale on the widget loader, as WordPress escapes it', () => {
-    const html =
-      '<html><head><script type="module" src="https://sahajatlas.com/auto.js?key=k&#038;routing=path&#038;locale=nl-NL"></script></head></html>'
-    expect(parsePageHtml(html).language).toBe('nl-NL')
+  it('prefers the loader to <html lang>, which a theme may hard-code', () => {
+    expect(pageLocale(`<html lang="en-US"><head>${loader('nl-NL')}</head></html>`)).toBe('nl')
   })
 
-  it('prefers <html lang> to the loader, since the head is rendered in it', () => {
-    const html = '<html lang="fr"><head><script src="/auto.js?locale=de"></script></head></html>'
-    expect(parsePageHtml(html).language).toBe('fr')
+  it('resolves a loader locale as the plugin’s retries do, not as a language', () => {
+    // Refused as `pt-PT` and as `pt`, the plugin asked with none and was served English.
+    expect(pageLocale(`<html>${loader('pt-PT')}</html>`)).toBe('en')
+    expect(pageLocale(`<html>${loader('pt-BR')}</html>`)).toBe('pt-BR')
   })
 
-  it('is null on a page stating neither', () => {
-    expect(parsePageHtml(pageHtml({})).language).toBeNull()
+  it('reads <html lang> on a page with no loader locale, as the Wix route reads one', () => {
+    expect(pageLocale(pageHtml({ lang: 'nl-NL' }))).toBe('nl')
+    expect(pageLocale(pageHtml({ lang: 'pt-PT' }))).toBe('pt-BR')
   })
 
-  it('maps a page’s tag onto the locale a host asks the CMS in', () => {
-    expect(pageLocale('nl-NL')).toBe('nl')
-    expect(pageLocale('nl_NL')).toBe('nl')
-    expect(pageLocale('pt-br')).toBe('pt-BR')
-    expect(pageLocale('en-AU')).toBe('en-AU')
+  it('never reads data-lang or xml:lang as the language', () => {
+    expect(pageLocale('<html data-lang="de" xml:lang="de" lang="nl"></html>')).toBe('nl')
   })
 
   it('takes the service’s language only where the page states none', () => {
-    expect(pageLocale('nl-NL', 'de')).toBe('nl')
-    expect(pageLocale(null, 'de')).toBe('de')
-    expect(pageLocale(null, null)).toBe('en')
+    expect(pageLocale(pageHtml({ lang: 'nl' }), 'de')).toBe('nl')
+    expect(pageLocale(pageHtml({}), 'de')).toBe('de')
+    expect(pageLocale(pageHtml({}))).toBe('en')
+  })
+
+  it('reads a crafted page in linear time', () => {
+    // Each of these backtracked for seconds through one regex spanning tag and attribute.
+    expect(pageLocale('<script src='.repeat(100_000))).toBe('en')
+    expect(pageLocale(`<script ${'src='.repeat(200_000)}`)).toBe('en')
+    expect(pageLocale('<html '.repeat(150_000))).toBe('en')
   })
 })
 
@@ -597,7 +604,6 @@ describe('runSeoChecks', () => {
   })
 
   it('asks the CMS in the page’s language, not the service’s', async () => {
-    // sahajayoga.nl: a Dutch WordPress page, compared in English, read as broken.
     const asked: string[] = []
     await runSeoChecks({
       verified: VERIFIED,
@@ -611,7 +617,6 @@ describe('runSeoChecks', () => {
       },
       fetchFn: async () => ({ ok: true, status: 200, body: pageHtml({ lang: 'nl-NL' }) }),
     })
-    expect(asked.length).toBeGreaterThan(0)
     expect(new Set(asked)).toEqual(new Set(['nl']))
   })
 
