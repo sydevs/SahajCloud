@@ -297,3 +297,5 @@ try {
 ```
 
 Mark top-level `result` optional (absent on failure), default an array field to `[]` to drop optional chaining at use sites, and require the critical fields inside `result`. Use Zod for external APIs and webhook payloads, not for internal Payload collections (already validated) or trivial boolean/string checks.
+
+⚠ **One caller wants the refusal as a value, not a thrown parse error**, and reads `CloudflareEnvelopeSchema` through `safeParse` instead: the edge-cache purge (`src/plugins/cache/purge.ts`). A strict read fails the whole parse on one malformed entry in `errors`, taking the `success: false` beside it — and Cloudflare answers some refusals `200`, so that field is all that says the purge failed. The response schemas above stay strict, because their callers want an API contract change to throw.
