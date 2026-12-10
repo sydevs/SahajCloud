@@ -886,6 +886,71 @@ describe('atlasSeo endpoint', () => {
       expect(world.body).toEqual(root.body)
     })
 
+    it('answers the fallback client as the root, and speaks for a region nobody claims', async () => {
+      // #652's fallback client owns the remainder, never a region of its own,
+      // so it has no landing to answer. A worldwide service may own only once
+      // the config names it, so it is created, named, then verified.
+      const DOMAIN = 'atlas-fallback.example.org'
+      const doc = await testData.createClient(payload, managerId, {
+        label: 'Fallback Atlas Client',
+        roles: ['sahaj-atlas-client'],
+        site: { domain: DOMAIN, page: '/atlas' },
+        enabled: true,
+      } as never)
+      const fallback = {
+        id: doc.id,
+        collection: 'clients',
+        enabled: true,
+        roles: ['sahaj-atlas-client'],
+      }
+      const setFallback = (id: number | null) =>
+        payload.updateGlobal({
+          slug: 'sy-atlas-config',
+          // `availableLocales` is required, so a partial update must carry it.
+          data: { canonicalFallbackClient: id, availableLocales: ['en'] } as never,
+          overrideAccess: true,
+        })
+
+      await setFallback(doc.id)
+      try {
+        await payload.update({
+          collection: 'clients',
+          id: doc.id,
+          data: {
+            canonical: {
+              owned: true,
+              verification: {
+                verified: {
+                  domain: DOMAIN,
+                  mount: '/atlas',
+                  widgetVersion: 2,
+                  at: '2026-08-18T00:00:00.000Z',
+                },
+                failureCount: 0,
+                attempts: [],
+                routingProbe: {
+                  at: '2026-08-18T00:00:00.000Z',
+                  verdict: 'path',
+                  failedAttempts: 0,
+                },
+              },
+            },
+          } as never,
+          overrideAccess: true,
+        })
+
+        const root = await callSeo({ route: '/' }, fallback)
+        expect(root.body.type).toBe('root')
+        expect(root.body.canonical).toBe(`https://${DOMAIN}/atlas`)
+        expect((await callSeo({ route: '/world' }, fallback)).body).toEqual(root.body)
+        expect((await callSeo({ route: '/france' }, fallback)).body.canonical).toBe(
+          `https://${DOMAIN}/atlas/france`,
+        )
+      } finally {
+        await setFallback(null)
+      }
+    })
+
     it('refuses a reserved route word as a region slug, `world` among them', async () => {
       for (const slug of ['world', 'online', 'World']) {
         await expect(createRegion({ name: 'Taken', slug, level: 'country' })).rejects.toThrow()
