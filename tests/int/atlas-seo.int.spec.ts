@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { atlasSeo } from '@/endpoints/atlas/seo'
 import type { AtlasSeoResponse } from '@/endpoints/responseTypes'
 import { serverEnv } from '@/lib/env'
+import { machineFileFor } from '@/lib/translations/availableLocales'
 import type { Event } from '@/payload-types'
 
 import { createData, testData, type FixtureOverrides } from '../utils/testData'
@@ -187,10 +188,8 @@ describe('atlasSeo endpoint', () => {
   // `availableLocales` is a `hasMany` select of bare locale codes (#705),
   // replacing the `{ code }` array `languages` used to store.
   //
-  // `skipAvailableLocalesCheck` is what makes this writable at all: the field
-  // refuses a locale whose translations are not published, and this suite
-  // publishes none. `en` stays required with the flag set, which is why every
-  // set below includes it. The unconfigured-column fallback is covered in
+  // `en` stays required, which is why every set below includes it. The
+  // unconfigured-column fallback is covered in
   // `tests/unit/available-locales.spec.ts`, against the pure reader.
   //
   // ⚠ Every caller restores `['en']` in its own `afterAll`: this is a global
@@ -199,7 +198,6 @@ describe('atlasSeo endpoint', () => {
     payload.updateGlobal({
       slug: 'sy-atlas-config',
       data: { availableLocales: locales } as never,
-      context: { skipAvailableLocalesCheck: true },
       overrideAccess: true,
     })
 
@@ -860,7 +858,9 @@ describe('atlasSeo endpoint', () => {
     const EN_TITLE = 'Free Meditation Classes'
     const EN_DESCRIPTION = 'Find a free weekly meditation class near you, taught by volunteers.'
     const FR_TITLE = 'Cours de méditation gratuits'
-    const DE_WIDGET_NAME = 'Kostenlose Meditationskurse'
+    /** The machine translation of a root string, the layer beneath any override. */
+    const machine = (locale: string, key: 'root_description' | 'root_title') =>
+      machineFileFor('sy-atlas-translations', locale)!.strings[`seo.${key}`] as string
 
     const publishRootCopy = (
       locale: 'de' | 'en' | 'fr',
@@ -878,20 +878,16 @@ describe('atlasSeo endpoint', () => {
       await publishRootCopy('en', {
         seo: { root_title: EN_TITLE, root_description: EN_DESCRIPTION },
       })
-      // French gets a title and deliberately no description, which is the case
-      // the `description: null` rule exists for.
+      // French gets a title and deliberately no description, so its description
+      // is the machine translation.
       await publishRootCopy('fr', { seo: { root_title: FR_TITLE } })
-      // German gets no landing copy at all, only the widget's own name for
-      // itself — the state every locale is in until an operator writes one.
+      // German is published with no landing copy of its own.
       //
       // ⚠ `seo: {}` is load-bearing. `publishSpecificLocale` publishes the
       // draft as that locale READS, and a draft read falls back to English, so
       // omitting `seo` here writes the English landing copy into the German
-      // column and the fixture stops representing an untranslated locale.
-      await publishRootCopy('de', {
-        common: { chrome: { widget_label: DE_WIDGET_NAME } },
-        seo: {},
-      })
+      // column and the fixture stops representing an unwritten locale.
+      await publishRootCopy('de', { seo: {} })
     })
 
     it('answers the root with a title, a description and a canonical', async () => {
@@ -925,33 +921,29 @@ describe('atlasSeo endpoint', () => {
     })
 
     // The rule #646 set for regions, kept here: untranslated English in a
-    // Dutch site's <head> is worse than no sentence at all. The global's own
-    // `clientEnglishFallback` hook would happily supply one, so this is also
-    // what proves the endpoint reads around it.
-    it('sends no description in a locale that has none, rather than the English one', async () => {
+    // Dutch site's <head> is worse than no sentence at all. The endpoint reads
+    // with `english: false`, so a locale without an editor's copy gets its
+    // machine translation and never the English sentence.
+    it('serves the machine description in a locale with none of its own, never English', async () => {
       const { body } = await callSeo({ route: '/', locale: 'fr' })
-      expect(body.description).toBeNull()
-      expect(body.openGraph['og:description']).toBeUndefined()
+      expect(body.description).toBe(machine('fr', 'root_description'))
+      expect(body.openGraph['og:description']).toBe(machine('fr', 'root_description'))
+      expect(body.description).not.toBe(EN_DESCRIPTION)
       expect(body.title).not.toBe(EN_TITLE)
     })
 
-    // The reviewer's call on #769. `seo` ships empty in all ten locales and
-    // `common` does not, so this — not the English title — is what a host
-    // mounting the root actually gets today.
-    it('names the atlas in the locale’s own words when no landing title exists', async () => {
+    it('serves a locale’s machine landing copy where no editor wrote any', async () => {
       const { body } = await callSeo({ route: '/', locale: 'de' })
-      expect(body.title).toBe(DE_WIDGET_NAME)
-      expect(body.title).not.toBe(EN_TITLE)
-      expect(body.description).toBeNull()
+      expect(body.title).toBe(machine('de', 'root_title'))
+      expect(body.description).toBe(machine('de', 'root_description'))
     })
 
-    // `<title>` is mandatory markup, so it is the one field that does fall back
-    // — a page a crawler cannot name is worse than one named in English. Dutch
-    // carries neither string, which is the only state that reaches English.
-    it('falls back to the English title in a locale with no copy at all', async () => {
+    // Not even published: an unpublished locale releases no override, and the
+    // machine layer still answers.
+    it('serves machine copy in a locale nobody has published', async () => {
       const { body } = await callSeo({ route: '/', locale: 'nl' })
-      expect(body.title).toBe(EN_TITLE)
-      expect(body.description).toBeNull()
+      expect(body.title).toBe(machine('nl', 'root_title'))
+      expect(body.description).toBe(machine('nl', 'root_description'))
     })
 
     // This caller owns nothing, so there is no client whose language could

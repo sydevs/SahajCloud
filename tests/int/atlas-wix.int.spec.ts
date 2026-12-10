@@ -90,15 +90,11 @@ describe('atlas Wix endpoints', () => {
   const callSeo = (query: Record<string, unknown>, user: TestUser = owner) =>
     call<AtlasSeoResponse>(atlasSeo, query, user)
 
-  // `skipAvailableLocalesCheck` is what makes this writable: the field refuses
-  // a locale whose translations are not published, and this suite publishes
-  // none. ⚠ Every caller restores `['en']` — this is a global every other case
-  // reads.
+  // ⚠ Every caller restores `['en']` — this is a global every other case reads.
   const setLocales = (locales: string[]) =>
     payload.updateGlobal({
       slug: 'sy-atlas-config',
       data: { availableLocales: locales } as never,
-      context: { skipAvailableLocalesCheck: true },
       overrideAccess: true,
     })
 

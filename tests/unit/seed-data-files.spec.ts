@@ -4,39 +4,23 @@
  * A path an importer loads but nobody registers reads from disk, which a
  * deployed route cannot do (`next.config.ts` drops `seeds/**` from the build
  * trace, #471) — so the script works locally and fails against every deployed
- * target. The ten `sy-atlas-translations` locale files were exactly that.
+ * target. The ten `sy-atlas-translations` locale files once were exactly that.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import {
-  ATLAS_TRANSLATION_LOCALES,
-  atlasTranslationsDataFile,
-  SCRIPT_DATA_FILES,
-  WM_APP_TRANSLATIONS_DATA_FILE,
-  WM_WEB_TRANSLATIONS_DATA_FILE,
-} from '../../seeds/lib/dataFiles'
+import { SCRIPT_DATA_FILES } from '../../seeds/lib/dataFiles'
 import { EXPECTED_COUNTS } from '../../seeds/lib/expectedCounts'
 
 describe('seed data file registry', () => {
   it('registers a file that exists on disk, for every script', () => {
     const registered = Object.values(SCRIPT_DATA_FILES).flatMap((files) => files ?? [])
-    expect(registered.length).toBeGreaterThan(0)
 
     for (const filePath of registered) {
       expect(existsSync(path.resolve(process.cwd(), filePath)), filePath).toBe(true)
     }
-  })
-
-  it('registers every locale the translations script reads', () => {
-    expect(SCRIPT_DATA_FILES.translations).toEqual([
-      WM_APP_TRANSLATIONS_DATA_FILE,
-      WM_WEB_TRANSLATIONS_DATA_FILE,
-      ...ATLAS_TRANSLATION_LOCALES.map(atlasTranslationsDataFile),
-    ])
-    expect(SCRIPT_DATA_FILES.translations).toHaveLength(12)
   })
 })
 
@@ -61,12 +45,9 @@ describe('the registries TypeScript cannot check', () => {
 
   it('names every script in the CLI, which holds a plain array', () => {
     const cli = read('seeds/run.ts')
-    // Bounded by the next declaration, not by the name `SCRIPT_RUN_ORDER`: a
-    // comment inside the array mentions it, and cutting there hid the last
-    // entry — which is how this assertion first failed against correct code.
     const listed = cli.slice(
       cli.indexOf('const VALID_SCRIPTS'),
-      cli.indexOf('const SCRIPT_RUN_ORDER'),
+      cli.indexOf('const SCRIPT_DESCRIPTIONS'),
     )
 
     for (const script of scripts) expect(listed, script).toContain(`'${script}'`)

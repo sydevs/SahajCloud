@@ -10,15 +10,26 @@ import {
   buildRegistrationEmailDetails,
   mapsUrl,
   registrationScheduleLine,
+  type ScheduleText,
   sessionCount,
 } from '@/lib/notifications/registrationDetails'
-import { EMAIL_STRING_DEFAULTS } from '@/lib/translations/emailStrings'
 import type { Event } from '@/payload-types'
+
+import { ENGLISH_EMAIL_STRINGS } from '../utils/emailStrings'
 
 // 19:00 in Europe/London on Tue 21 Jul 2026 (BST) == 18:00 UTC.
 const FIRST_DATE = '2026-07-21T18:00:00.000Z'
 
 type Schedule = NonNullable<Event['schedule']>
+
+const english: ScheduleText = { strings: ENGLISH_EMAIL_STRINGS }
+
+/** The two subjects, read in English unless a case names its own text. */
+const scheduleLine = (schedule: Schedule | null, text: ScheduleText = english) =>
+  registrationScheduleLine(schedule, text)
+const emailDetails = (
+  ...[event, text = english]: [Parameters<typeof buildRegistrationEmailDetails>[0], ScheduleText?]
+) => buildRegistrationEmailDetails(event, text)
 
 function schedule(overrides: Partial<Schedule> = {}): Schedule {
   return {
@@ -43,7 +54,7 @@ function event(overrides: Partial<Omit<Event, 'title'>> & { title?: string | nul
 
 describe('registrationScheduleLine', () => {
   it('renders recurrence plus a time span in the event timezone', () => {
-    const line = registrationScheduleLine(
+    const line = scheduleLine(
       schedule({ recurrenceType: 'WEEKLY', weekdays: ['TU'], endTime: '20:30' }),
     )
 
@@ -56,11 +67,11 @@ describe('registrationScheduleLine', () => {
 
   /** ⚠ The registrant's locale, and the widget's own recurrence keys. */
   it('reads in the registrant’s locale: weekday, clock and sentence', () => {
-    const line = registrationScheduleLine(
+    const line = scheduleLine(
       schedule({ recurrenceType: 'WEEKLY', weekdays: ['TU', 'TH'], endTime: '20:30' }),
       {
         locale: 'de',
-        strings: { ...EMAIL_STRING_DEFAULTS, recurrence_weekly_multi: 'Jeden %{weekdays}' },
+        strings: { ...ENGLISH_EMAIL_STRINGS, recurrence_weekly_multi: 'Jeden %{weekdays}' },
       },
     )
     expect(line).toContain('Jeden Dienstag und Donnerstag')
@@ -68,22 +79,22 @@ describe('registrationScheduleLine', () => {
   })
 
   it('renders only the start time when no endTime is set', () => {
-    const line = registrationScheduleLine(schedule({ recurrenceType: 'WEEKLY', weekdays: ['TU'] }))
+    const line = scheduleLine(schedule({ recurrenceType: 'WEEKLY', weekdays: ['TU'] }))
 
     expect(line).toContain('7:00 PM')
     expect(line).not.toContain('–')
   })
 
   it('renders a one-off as a full date rather than a recurrence phrase', () => {
-    const line = registrationScheduleLine(schedule())
+    const line = scheduleLine(schedule())
 
     expect(line).toContain('21 July 2026')
     // The recurrence template's lead word, read from the defaults.
-    expect(line).not.toContain(EMAIL_STRING_DEFAULTS.recurrence_weekly_1.split(' ')[0])
+    expect(line).not.toContain(ENGLISH_EMAIL_STRINGS.recurrence_weekly_1.split(' ')[0])
   })
 
   it('uses the event timezone, not the machine timezone (IST case)', () => {
-    const line = registrationScheduleLine(
+    const line = scheduleLine(
       schedule({
         firstDate: '2026-07-21T13:30:00.000Z', // 19:00 IST
         firstDate_tz: 'Asia/Kolkata',
@@ -97,7 +108,7 @@ describe('registrationScheduleLine', () => {
   })
 
   it('ignores an endTime at or before the start rather than emitting a reversed span', () => {
-    const line = registrationScheduleLine(
+    const line = scheduleLine(
       schedule({ recurrenceType: 'WEEKLY', weekdays: ['TU'], endTime: '18:00' }),
     )
 
@@ -106,8 +117,8 @@ describe('registrationScheduleLine', () => {
   })
 
   it('returns an empty string when there is no firstDate', () => {
-    expect(registrationScheduleLine(null)).toBe('')
-    expect(registrationScheduleLine({} as Schedule)).toBe('')
+    expect(scheduleLine(null)).toBe('')
+    expect(scheduleLine({} as Schedule)).toBe('')
   })
 
   it('renders endTime as written across a DST transition', () => {
@@ -115,7 +126,7 @@ describe('registrationScheduleLine', () => {
     // spans two wall-clock hours but three real ones. Deriving the end from a
     // real-time offset off the start renders it as 2:00 AM — endTime is a
     // wall-clock string and must be formatted as written.
-    const line = registrationScheduleLine(
+    const line = scheduleLine(
       schedule({
         firstDate: '2026-10-25T00:00:00.000Z', // 01:00 BST
         firstDate_tz: 'Europe/London',
@@ -129,7 +140,7 @@ describe('registrationScheduleLine', () => {
   })
 
   it('ignores a malformed endTime', () => {
-    const line = registrationScheduleLine(
+    const line = scheduleLine(
       schedule({ recurrenceType: 'WEEKLY', weekdays: ['TU'], endTime: '99:99' }),
     )
     expect(line).not.toContain('–')
@@ -137,7 +148,7 @@ describe('registrationScheduleLine', () => {
   })
 
   it('uses no narrow no-break space (renders as a stray glyph in some clients)', () => {
-    const line = registrationScheduleLine(schedule({ recurrenceType: 'DAILY', endTime: '20:30' }))
+    const line = scheduleLine(schedule({ recurrenceType: 'DAILY', endTime: '20:30' }))
     expect(line).not.toMatch(/ /)
   })
 })
@@ -185,7 +196,7 @@ describe('mapsUrl', () => {
 
 describe('buildRegistrationEmailDetails', () => {
   it('shapes an online event with the join URL', () => {
-    const details = buildRegistrationEmailDetails(
+    const details = emailDetails(
       event({ eventType: 'online', onlineUrl: 'https://meet.example/abc' }),
     )
 
@@ -193,7 +204,7 @@ describe('buildRegistrationEmailDetails', () => {
   })
 
   it('shapes an offline event with address and maps link', () => {
-    const details = buildRegistrationEmailDetails(
+    const details = emailDetails(
       event({
         eventType: 'offline',
         address: { street: '12 Example St', city: 'London', latitude: 51.5, longitude: -0.12 },
@@ -207,20 +218,20 @@ describe('buildRegistrationEmailDetails', () => {
   })
 
   it('marks an online event with no URL as unspecified rather than rendering an empty button', () => {
-    const details = buildRegistrationEmailDetails(event({ eventType: 'online', onlineUrl: null }))
+    const details = emailDetails(event({ eventType: 'online', onlineUrl: null }))
     expect(details.location).toEqual({ type: 'unspecified' })
   })
 
   it('marks an offline event with no address as unspecified', () => {
-    const details = buildRegistrationEmailDetails(event({ eventType: 'offline', address: {} }))
+    const details = emailDetails(event({ eventType: 'offline', address: {} }))
     expect(details.location).toEqual({ type: 'unspecified' })
   })
 
   it('joins host name and phone, and falls back to null when absent', () => {
-    expect(
-      buildRegistrationEmailDetails(event({ contactName: 'Ana', contactPhone: '+44 123' })).contact,
-    ).toBe('Ana · +44 123')
-    expect(buildRegistrationEmailDetails(event()).contact).toBeNull()
+    expect(emailDetails(event({ contactName: 'Ana', contactPhone: '+44 123' })).contact).toBe(
+      'Ana · +44 123',
+    )
+    expect(emailDetails(event()).contact).toBeNull()
   })
 
   it('flattens the description, and falls back to null when the field is empty', () => {
@@ -231,17 +242,13 @@ describe('buildRegistrationEmailDetails', () => {
       },
     }
 
-    expect(buildRegistrationEmailDetails(event({ description } as never)).description).toBe(
-      'Bring a cushion.',
-    )
+    expect(emailDetails(event({ description } as never)).description).toBe('Bring a cushion.')
     // The template renders a `null` description as nothing, so the empty string
     // Lexical flattening gives must not reach it.
-    expect(buildRegistrationEmailDetails(event({ description: null })).description).toBeNull()
+    expect(emailDetails(event({ description: null })).description).toBeNull()
   })
 
   it('falls back to an id-based title when the event has none', () => {
-    expect(buildRegistrationEmailDetails(event({ id: 42, title: null })).eventTitle).toBe(
-      'Event #42',
-    )
+    expect(emailDetails(event({ id: 42, title: null })).eventTitle).toBe('Event #42')
   })
 })

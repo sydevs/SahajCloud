@@ -54,7 +54,7 @@ jobs:
           # ⚠ The two synced copies are absent on purpose: a change to one moves
           # columns and types, so it is never a translation-only edit (#1317).
           # `wm-app` is the one schema still declared here (#1324).
-          narrow: '^src/globals/WeMeditateAppTranslations/translationsSchema\.json$|^seeds/[a-z-]+-translations/data\.[A-Za-z-]+\.json$|^src/payload-types\.ts$'
+          narrow: '^src/globals/WeMeditateAppTranslations/translationsSchema\.json$|^src/lib/translations/machine/[a-z-]+/[A-Za-z-]+\.json$|^src/payload-types\.ts$'
 
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -80,9 +80,10 @@ jobs:
         run: pnpm typecheck:tests # the root tsconfig excludes `tests`, so specs need their own pass (#606)
       - if: ${{ steps.scope.outputs.full == 'true' && steps.scope.outputs.narrow != 'true' }}
         run: pnpm test # runs test:unit and test:int (integration runs against Postgres)
-      # `preview-targets` is in the filter because it imports the schemas.
+      # `preview-targets` is in the filter because it imports the schemas, and
+      # `machine-check` because it is what holds the machine files to them.
       - if: ${{ steps.scope.outputs.narrow == 'true' }}
-        run: pnpm exec vitest run --config ./vitest.config.mts translation preview-targets
+        run: pnpm exec vitest run --config ./vitest.config.mts translation machine-check preview-targets
 
       # ⚠ It FAILS, rather than skipping, when a deploy succeeds but publishes no
       # host: that is a missing Railway domain, not an absent preview, and reading

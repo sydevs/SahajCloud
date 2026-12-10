@@ -1,8 +1,8 @@
 import type { ViewRegistry } from './views'
 import type { FlattenedField, SanitizedCollectionConfig } from 'payload'
 
-import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
-import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
+import { mountedLifecycle } from '@/fields/stateMachineField'
+import { walkFieldValues } from '@/lib/utilities/walkFieldValues'
 
 import { ID } from './ids'
 import { FIXTURE_ID_FLOOR, type CollectionFixture } from './types'
@@ -22,7 +22,7 @@ const OPEN_VOCABULARIES: { test: (slug: string, path: string) => boolean; why: s
       ['meditations.locale', 'lectures.subtitles.locale', 'files.spokenLanguage'].includes(
         `${s}.${path}`,
       ),
-    why: 'the 19 site locales',
+    why: 'every site locale',
   },
   {
     test: (s, path) =>
@@ -48,31 +48,17 @@ type Values = Map<string, Set<string>>
 
 /** Record every select and radio value `data` holds, keyed by the field's dotted path. */
 function collectValues(fields: FlattenedField[], data: unknown, prefix: string, out: Values): void {
-  if (!data || typeof data !== 'object') return
-  const row = data as Record<string, unknown>
-  for (const field of fields) {
-    if (!('name' in field)) continue
-    const path = prefix ? `${prefix}.${field.name}` : field.name
-    const value = row[field.name]
-    if (field.type === 'select' || field.type === 'radio') {
+  walkFieldValues(
+    fields,
+    data,
+    (field, value, path) => {
+      if (field.type !== 'select' && field.type !== 'radio') return
       const set = out.get(path) ?? new Set<string>()
       for (const v of [value].flat()) if (v != null) set.add(String(v))
       out.set(path, set)
-    } else if (field.type === 'array') {
-      for (const item of Array.isArray(value) ? value : []) {
-        collectValues(field.flattenedFields, item, path, out)
-      }
-    } else if (field.type === 'blocks') {
-      for (const item of Array.isArray(value) ? value : []) {
-        const block = field.blocks?.find(
-          (b) => b.slug === (item as { blockType?: string })?.blockType,
-        )
-        if (block) collectValues(block.flattenedFields, item, `${path}[${block.slug}]`, out)
-      }
-    } else if ('flattenedFields' in field) {
-      collectValues(field.flattenedFields, value, path, out)
-    }
-  }
+    },
+    prefix,
+  )
 }
 
 /** Every select and radio a collection declares, with its options. */
@@ -171,13 +157,18 @@ export function fixtureGaps({ collections, fixtures, components, views }: Covera
     }
   }
 
-  for (const machine of [EVENT_MACHINE, SUBMISSION_MACHINE]) {
-    const slug = machine === EVENT_MACHINE ? 'events' : 'user-submissions'
+  // Each machine is found through the column that mounts it, so a collection
+  // taking on a lifecycle joins this guard with no list to edit here.
+  for (const config of collections) {
+    const machine = mountedLifecycle(config)
+    if (!machine) continue
     const used = new Set(
-      bySlug.get(slug)?.entries.map((e) => (e.data as Record<string, unknown>)[machine.field]),
+      bySlug
+        .get(config.slug as never)
+        ?.entries.map((e) => (e.data as Record<string, unknown>)[machine.field]),
     )
     for (const state of machine.states) {
-      if (!used.has(state)) gaps.push(`${machine.name}: no ${slug} entry at '${state}'`)
+      if (!used.has(state)) gaps.push(`${machine.name}: no ${config.slug} entry at '${state}'`)
     }
   }
 

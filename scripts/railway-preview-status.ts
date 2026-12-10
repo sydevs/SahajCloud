@@ -17,6 +17,9 @@
  * clears it: RAILWAY_RUNBOOK.md.
  */
 
+import type { FixtureRefusal } from '../src/fixture/gate'
+
+import { stripNewlines } from '../src/lib/utilities/emailSafeText'
 import { isRecord } from '../src/lib/utilities/isRecord'
 
 export interface CommitStatus {
@@ -310,15 +313,16 @@ export async function pollHealth(deps: HealthDeps): Promise<HealthOutcome> {
 export type FixtureOutcome =
   'behind' | 'failed' | 'fieldless' | 'loaded' | 'loading' | 'off' | 'silent'
 
-export const FIXTURE_ERRORS: Record<Exclude<FixtureOutcome, 'loaded'>, string> = {
+const FIXTURE_ERRORS: Record<Exclude<FixtureOutcome, 'loaded'>, string> = {
   behind:
     '::error title=The preview never reported its fixture as this commit::`/api/health` answered ' +
     'for the whole budget from a build that is not this head commit, so its `fixture` word ' +
     "describes the previous deploy's rows. Check the PR environment's deploy list in Railway.",
   failed:
     '::error title=The preview fixture failed to load::`/api/health` reports `fixture: failed`. ' +
-    'The deploy log names each row Payload refused, as `[fixture] <collection> <id> failed to ' +
-    'load`. Fix the entry under `src/fixture/` and push.',
+    'Fix the entry under `src/fixture/` and push. Where no row is named, read the deploy log: ' +
+    'it carries each as `[fixture] <collection> <id> failed to load`, and a load that stopped ' +
+    'before reporting as `[fixture] the load stopped`.',
   fieldless:
     '::error title=The preview reports no fixture::`/api/health` has no `fixture` field, so the ' +
     'build predates the boot-time fixture. Merge the base branch into this one and push.',
@@ -335,6 +339,40 @@ export const FIXTURE_ERRORS: Record<Exclude<FixtureOutcome, 'loaded'>, string> =
     "fixture loaded. Read the PR environment's deploy logs in Railway.",
 }
 
+/**
+ * The annotation for an ending that is not `loaded`, naming the rows the answer
+ * carried (#1368). An annotation ends at its first newline, so every message
+ * is flattened onto this one line.
+ */
+export function fixtureError(
+  outcome: Exclude<FixtureOutcome, 'loaded'>,
+  refused: FixtureRefusal[],
+): string {
+  if (refused.length === 0) return FIXTURE_ERRORS[outcome]
+  // shortcut: 200 characters a message, raise it when a cut hides a cause
+  const rows = refused
+    .map(
+      ({ slug, id, message }) =>
+        `${id == null ? slug : `${slug} ${id}`} — ${stripNewlines(message).slice(0, 200)}`,
+    )
+    .join('; ')
+  return stripNewlines(`${FIXTURE_ERRORS[outcome]} Payload refused: ${rows}`)
+}
+
+const refusalsIn = (body: unknown): FixtureRefusal[] =>
+  isRecord(body) && Array.isArray(body.fixtureRefused)
+    ? body.fixtureRefused.filter(
+        (row): row is FixtureRefusal =>
+          isRecord(row) &&
+          typeof row.slug === 'string' &&
+          // A global carries `null`, having no id. An absent key is a
+          // malformed row, which prints as `regions NaN` and sends the reader
+          // nowhere, so the two are not the same answer.
+          (row.id === null || typeof row.id === 'number') &&
+          typeof row.message === 'string',
+      )
+    : []
+
 export type FixtureDeps = HealthDeps
 
 /**
@@ -347,7 +385,9 @@ export type FixtureDeps = HealthDeps
  * about the *previous* fixture, so the lane would go green on rows the PR's
  * links do not open.
  */
-export async function pollFixture(deps: FixtureDeps): Promise<FixtureOutcome> {
+export async function pollFixture(
+  deps: FixtureDeps,
+): Promise<{ outcome: FixtureOutcome; refused: FixtureRefusal[] }> {
   const { fetchHealth, expectedSha, timeoutMs, pollIntervalMs, sleep, now, log } = deps
   const deadline = now() + timeoutMs
   let attempt = 0
@@ -361,7 +401,7 @@ export async function pollFixture(deps: FixtureDeps): Promise<FixtureOutcome> {
       const fixture = isRecord(body) ? body.fixture : undefined
       if (serving && (fixture === 'loaded' || fixture === 'failed' || fixture === 'off')) {
         log(`fixture ${fixture} after ${attempt} attempt(s)`)
-        return fixture
+        return { outcome: fixture, refused: refusalsIn(body) }
       }
       last = !serving ? 'behind' : fixture === 'loading' ? 'loading' : 'fieldless'
       log(
@@ -377,5 +417,5 @@ export async function pollFixture(deps: FixtureDeps): Promise<FixtureOutcome> {
     await sleep(Math.min(pollIntervalMs, remaining))
   }
 
-  return last
+  return { outcome: last, refused: [] }
 }

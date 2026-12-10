@@ -10,6 +10,8 @@ import type { ReadinessReport } from '@/payload-types'
 export type CheckResult = {
   key: string
   passed: boolean
+  /** How far a check that counts toward a whole has got, shown in place of its mark. */
+  counter?: GroupCounter
 }
 
 /**

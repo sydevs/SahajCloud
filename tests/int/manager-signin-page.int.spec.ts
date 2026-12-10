@@ -18,7 +18,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { MANAGER_SIGNIN_PATH, managersLogin } from '@/collections/Managers/login'
 import { getServerUrl } from '@/lib/utilities/serverUrl'
-import { mintSignInLink, pageLinkUrl, readSigninToken, signInviteToken } from '@/plugins/login'
+import {
+  LINK_TOKEN_TTL_MS,
+  mintSignInLink,
+  pageLinkUrl,
+  readSigninToken,
+  signInviteToken,
+} from '@/plugins/login'
 import { captureFailure } from '@/plugins/sentry/captureFailure'
 
 import { createAnonRestClient, type RestClient } from '../utils/restRequest'
@@ -54,6 +60,13 @@ describe('manager sign-in page', () => {
     const form = new FormData()
     if (email !== undefined) form.set('email', email as string)
     if (redirect !== undefined) form.set('redirect', redirect)
+    return requestSignInLinkAction(null, form)
+  }
+
+  /** Submit the renew form, whose one field is the expired link's own token. */
+  const submitRenew = (token: string) => {
+    const form = new FormData()
+    form.set('token', token)
     return requestSignInLinkAction(null, form)
   }
 
@@ -220,7 +233,7 @@ describe('manager sign-in page', () => {
       })
     })
 
-    it('welcomes an invited account, and names the page a reminder opens', async () => {
+    it('opens a legacy invitation as a sign-in, and names the page a reminder opens', async () => {
       const manager = await testData.createManager(payload, { name: 'Jane Doe' })
       const now = new Date()
       const claims = { collection: 'managers', issuedAt: now.getTime(), userId: manager.id }
@@ -232,9 +245,10 @@ describe('manager sign-in page', () => {
         payload.secret,
       )
 
+      // An invitation still in an inbox from before page links replaced it.
       expect(await deliveredLink(invite, payload)).toMatchObject({
-        heading: 'Welcome, Jane Doe',
-        submitLabel: 'Activate account',
+        heading: 'Sign in as Jane Doe',
+        submitLabel: 'Continue',
       })
       expect(await deliveredLink(tokenOf(link), payload)).toMatchObject({
         heading: 'Sign in as Jane Doe',
@@ -242,18 +256,73 @@ describe('manager sign-in page', () => {
       })
     })
 
-    it('refuses an already-accepted invitation before the click', async () => {
-      const manager = await activeManager({ name: 'Jane Doe' })
-      const now = new Date()
-      const invite = await signInviteToken(
-        { collection: 'managers', issuedAt: now.getTime(), userId: manager.id },
+    it('confirms the address on opening a link, and spends nothing', async () => {
+      const manager = await testData.createManager(payload, { type: 'manager' })
+      const link = await pageLinkUrl(
+        managersLogin,
+        manager.id,
+        { label: 'Spring retreat', to: '/admin/collections/events/7' },
         payload.secret,
-        now,
+      )
+      const before = await payload.findByID({ collection: 'managers', id: manager.id, depth: 0 })
+      expect(before._verified, 'the fixture is already verified').toBeFalsy()
+
+      await deliveredLink(tokenOf(link), payload)
+
+      const after = await payload.findByID({ collection: 'managers', id: manager.id, depth: 0 })
+      expect(after._verified).toBe(true)
+      expect(after.magicLinkIssuedAt).toBe(before.magicLinkIssuedAt)
+    })
+
+    it('offers a fresh link for an expired one, and mails it back to the same page', async () => {
+      const manager = await testData.createManager(payload, { type: 'manager' })
+      const long = new Date(Date.now() - LINK_TOKEN_TTL_MS - 60_000)
+      const expired = tokenOf(
+        await pageLinkUrl(
+          managersLogin,
+          manager.id,
+          { label: 'Spring retreat', to: '/admin/collections/events/7' },
+          payload.secret,
+          long,
+        ),
       )
 
-      expect(await deliveredLink(invite, payload)).toMatchObject({
-        title: 'Your email is already confirmed',
+      // An expired link is still authentic: it confirms the address, and names
+      // whose link to renew, so the reader types nothing.
+      expect(await deliveredLink(expired, payload)).toMatchObject({
+        tone: 'warning',
+        renew: expired,
       })
+      expect(
+        (await payload.findByID({ collection: 'managers', id: manager.id, depth: 0 }))._verified,
+      ).toBe(true)
+
+      emailAdapter.clearCapturedEmails()
+      expect(await submitRenew(expired)).toMatchObject({ tone: 'success' })
+
+      const fresh = await readSigninToken(tokenMailedTo(manager.email), payload.secret)
+      expect(fresh.status === 'valid' && fresh.claims).toMatchObject({
+        userId: manager.id,
+        to: '/admin/collections/events/7',
+      })
+    })
+
+    it('answers a renew alike, and sends nothing, for a token that is not an expired link', async () => {
+      const manager = await activeManager()
+      const live = tokenOf(
+        await pageLinkUrl(
+          managersLogin,
+          manager.id,
+          { label: 'Spring retreat', to: '/admin/collections/events/7' },
+          payload.secret,
+        ),
+      )
+      emailAdapter.clearCapturedEmails()
+
+      const answers = await Promise.all([live, 'not-a-token', ''].map(submitRenew))
+
+      expect(new Set(answers.map((answer) => JSON.stringify(answer))).size).toBe(1)
+      expect(emailAdapter.findEmailByTo(manager.email)).toBeUndefined()
     })
 
     it('refuses a sign-in link already used, before the click', async () => {

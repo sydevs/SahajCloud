@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Clients } from '@/collections/Clients/Clients'
 import { clientEmbedReport } from '@/collections/Clients/endpoints/report'
 import { verifyEmbedOnDemand } from '@/collections/Clients/endpoints/verifyEmbed'
-import { SKIP_AVAILABLE_LOCALES_CHECK } from '@/fields/availableLocalesField'
 import { runVerifyEmbeds } from '@/jobs/VerifyEmbeds/VerifyEmbeds'
 import { MAX_EMBED_MOUNTS } from '@/lib/clients/embedMetadata'
 import type { RoutingProbeResult, VerificationResult } from '@/lib/clients/verification'
@@ -57,9 +56,6 @@ describe('client canonical ownership + embed metadata', () => {
       // `availableLocales` is required, and this fresh schema holds none.
       data: { availableLocales: ['en'], canonicalFallbackClient: clientId },
       overrideAccess: true,
-      // Nothing is published in this suite's schema, and `availableLocales`
-      // refuses an unpublished locale; this is the field's own local-API escape.
-      context: { [SKIP_AVAILABLE_LOCALES_CHECK]: true },
     })
 
   const readClient = (id: number) =>

@@ -116,6 +116,16 @@ label.field-label {
   font-weight: 500;
 }
 
+/* A read-only panel's `FieldLabel` has no control to name, so it renders a
+   `<span>` (docs/rules/admin-ui.md) — which Payload styles only as `label`.
+   Restate its field-label look for that span. */
+.field-type > span.field-label:not(.unstyled) {
+  display: flex;
+  padding-bottom: calc(var(--base) * 0.25);
+  color: var(--theme-elevation-800);
+  font-weight: 500;
+}
+
 .field-description {
   color: var(--theme-elevation-650);
   line-height: 1.55;
@@ -249,6 +259,11 @@ a:focus-visible {
 .doc-tab--active .pill-version-count,
 .doc-tab--active:hover .pill-version-count {
   background-color: var(--theme-border-color);
+}
+
+/* Payload's own Versions count, at the size `CountBadge` gives every other. */
+.pill-version-count {
+  font-size: calc(var(--admin-body-size) * 0.85);
 }
 
 /* Tabs opening a page carry Payload's 40px, which adds to the page's padding.

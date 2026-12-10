@@ -26,6 +26,7 @@
     "generate:types": "payload generate:types && pnpm generate:statusConfig",
     "generate:statusConfig": "tsx scripts/generate-status-config.ts",
     "generate:preview-keypair": "tsx scripts/generate-live-preview-keypair.ts",
+    "translations:machine": "tsx scripts/translations-machine.ts",
     "payload": "payload",
     "db:migrate": "payload migrate",
     "db:migrations:create": "payload migrate:create"
@@ -38,6 +39,7 @@
     "@mapbox/search-js-react": "^1.6.0",
     "@payloadcms/db-postgres": "3.94.2",
     "@payloadcms/email-nodemailer": "3.94.2",
+    "@payloadcms/email-resend": "3.94.2",
     "@payloadcms/next": "3.94.2",
     "@payloadcms/plugin-cloud-storage": "3.94.2",
     "@payloadcms/plugin-form-builder": "3.94.2",

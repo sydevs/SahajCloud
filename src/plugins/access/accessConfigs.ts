@@ -39,6 +39,7 @@ import {
   resolveOwnedRegionIds,
   scopeRegionSubtreeWrite,
 } from './regionSubtreeAccess'
+import { servicePagesClause } from './servicePages'
 
 /**
  * True when the entity named by `slug` has drafts enabled — collection **or**
@@ -59,6 +60,21 @@ function entityHasDrafts(req: PayloadRequest, slug: string): boolean {
 
   const global = req.payload.config.globals?.find((candidate) => candidate.slug === slug)
   return !!global?.versions?.drafts
+}
+
+/**
+ * True when a global serves its client reads through a hook of its own that
+ * releases only published values, and must reach that hook for a locale
+ * nobody published: the translations globals, which fill such a locale from
+ * code (`src/lib/translations/read.ts`). The published-only clause would
+ * answer `{}` before any hook ran.
+ */
+function resolvesPublishState(req: PayloadRequest, slug: string): boolean {
+  const global = req.payload.config.globals?.find((candidate) => candidate.slug === slug)
+  return (
+    (global?.custom as { resolvesPublishState?: unknown } | undefined)?.resolvesPublishState ===
+    true
+  )
 }
 
 /**
@@ -180,9 +196,13 @@ export function createAccessConfig(
         if (
           operation === 'read' &&
           req.user?.collection === 'clients' &&
-          entityHasDrafts(req, collection) &&
           !isLivePreviewRequest(req)
         ) {
+          // Every narrowing a client's read carries, ANDed. Both are exempt
+          // from live preview: the panel frames a draft, and frames it on the
+          // website whichever service the page is placed in.
+          const clauses: Where[] = []
+
           // Restrict to published only unless all requirements are met.
           //
           // ⚠ On `pages` and `app-cards` this clause is now **per locale**:
@@ -193,7 +213,15 @@ export function createAccessConfig(
           // locale the editor unpublished (measured, #718). It also means a
           // page published in English alone returns nothing at `?locale=de`,
           // which is the point rather than a regression.
-          return { _status: { equals: 'published' } }
+          if (entityHasDrafts(req, collection) && !resolvesPublishState(req, collection)) {
+            clauses.push({ _status: { equals: 'published' } })
+          }
+
+          const servicePages = await servicePagesClause(req, collection)
+          if (servicePages) clauses.push(servicePages)
+
+          if (clauses.length === 1) return clauses[0]
+          if (clauses.length > 1) return { and: clauses }
         }
 
         // The Atlas roles grant create/update/delete on regions/events, but

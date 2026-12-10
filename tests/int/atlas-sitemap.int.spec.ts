@@ -480,9 +480,8 @@ describe('atlasSitemap endpoint', () => {
         slug: 'sy-atlas-config',
         // `availableLocales` is required (#705), and this is a partial update —
         // Payload validates the merged document, so a row that never had one is
-        // refused. `skipAvailableLocalesCheck` relaxes only the publish gate.
+        // refused.
         data: { canonicalFallbackClient: clientId, availableLocales: ['en'] } as never,
-        context: { skipAvailableLocalesCheck: true },
         overrideAccess: true,
       })
 

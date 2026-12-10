@@ -9,7 +9,6 @@
  *   Streams progress updates over Server-Sent Events.
  *
  * Scripts:
- * - translations: all three translation globals (English seed)
  * - file-transcripts: a transcript for every recording the target holds without one
  *
  * Authentication: Needs an admin session.
@@ -392,10 +391,6 @@ async function getImporter(
       const { FileTranscriptsImporter } =
         await import('../../../../../../seeds/file-transcripts/import')
       return new FileTranscriptsImporter(options)
-    }
-    case 'translations': {
-      const { TranslationsImporter } = await import('../../../../../../seeds/translations/import')
-      return new TranslationsImporter(options)
     }
     default:
       return null

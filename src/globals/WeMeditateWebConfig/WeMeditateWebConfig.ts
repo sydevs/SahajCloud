@@ -3,6 +3,8 @@ import type { GlobalConfig } from 'payload'
 import { availableLocalesField } from '@/fields/availableLocalesField'
 import { weMeditatePreviewUrl } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
+import { SERVICE_PAGE_TAGS_FIELD } from '@/lib/pageServices'
+import { PAGE_TAGS } from '@/lib/pageTags'
 
 export const WeMeditateWebConfig: GlobalConfig = {
   slug: 'wm-web-config',
@@ -55,9 +57,10 @@ export const WeMeditateWebConfig: GlobalConfig = {
       translationsSlug: 'wm-web-translations',
       description:
         'Languages We Meditate is offered in. Drives the site’s language picker and the ' +
-        'hreflang links on every page. A language can only be selected once the We Meditate ' +
-        'Web translations are published in it — publish that global in the language first. ' +
-        'Publishing all locales at once includes empty ones, so publish deliberately.',
+        'hreflang links on every page. A language can only be selected once code carries ' +
+        'machine translations for it — ask a developer to add them. Publishing the ' +
+        'translations global in a language releases editors’ overrides, and does not open ' +
+        'this gate.',
     }),
     {
       name: 'audiences',
@@ -161,6 +164,21 @@ export const WeMeditateWebConfig: GlobalConfig = {
           },
         },
       ],
+    },
+    // ⚠ Every page field above also places its pages on the website, beside
+    // these tags: an API key in the website's project reads no other page
+    // (`src/lib/pageServices`, `docs/rules/access.md`).
+    {
+      name: SERVICE_PAGE_TAGS_FIELD,
+      label: 'Page tags',
+      type: 'select',
+      hasMany: true,
+      options: PAGE_TAGS,
+      admin: {
+        description:
+          'Published pages carrying any of these tags belong to the website, as well as every ' +
+          'page this configuration names. Each page says where it is available.',
+      },
     },
   ],
 }

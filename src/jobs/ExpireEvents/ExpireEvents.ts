@@ -29,7 +29,7 @@ import type { Event } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
 
 import { isEventVerificationEnabled } from './featureFlag'
-import { reminderButtonUrl } from './verifyUrl'
+import { reminderLinks } from './verifyUrl'
 
 /**
  * The job's own name for the shared bookkeeping write. The rule it applies —
@@ -284,8 +284,9 @@ async function processEvent(args: {
     if (hasReminderForStage(known, stage, recipient.manager.id)) continue
 
     const eventTitle = typeof event.title === 'string' ? event.title : `Event #${event.id}`
-    const verifyUrl = await reminderButtonUrl({
+    const links = await reminderLinks({
       event: { id: event.id, title: eventTitle },
+      eventUrl,
       managerId: recipient.manager.id,
       now,
       role: recipient.role,
@@ -295,8 +296,7 @@ async function processEvent(args: {
       eventTitle,
       level: action.level,
       audience: recipient.role,
-      verifyUrl,
-      eventUrl,
+      ...links,
       details,
       listingProgress,
       eventManager: recipient.role === 'region' ? eventManagerCard : undefined,

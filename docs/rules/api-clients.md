@@ -95,9 +95,13 @@ A new-event **proposal** is placed from its Mapbox feature ids: the address's ow
 
 ## A region's own point is `latitude` / `longitude`, for every region
 
-A client may `select` `latitude` and `longitude` on `regions` and read the region's own point, whatever its level. A manual region holds the coordinates a manager typed. A Mapbox-identified one holds the point Mapbox gives its `mapboxId`, which the `fillRegionPoint` hook (`src/collections/Regions/hooks/`) looks up on create, on an id change, and on any save that finds a coordinate empty.
+A client may `select` `latitude` and `longitude` on `regions` and read the region's own point, whatever its level. A manual region holds the coordinates a manager typed. A Mapbox-identified one holds the point Mapbox gives its `mapboxId`, which the `fillRegionPoint` hook (`src/collections/Regions/hooks/`) looks up on create, on an id or level change, and on any save that finds a coordinate empty.
 
 ⚠ **Null still means "no point yet", never "no such place".** A failed lookup does not block the save — the region is stored without a point and the failure is reported at `warning` — so a reader falls back instead of treating null as an error. `scripts/backfill-region-points.ts` fills the rows that predate the hook, and retries any that failed.
+
+## A region's own extent is `bbox`, for every level but a venue
+
+`[west, south, east, north]`: Mapbox's box for its `mapboxId`, from the same lookup as the point, or the box round a manual region's circle, grown to at least 1 km a side so a search is never scoped to a dot. The atlas narrows its place search to it on the place's page; a venue's page takes its city's. ⚠ It is the box of the place the `mapboxId` names, so a grouping that carries a wider place's id ("North of England" carries England's) has that place's box. ⚠ A missing box alone asks Mapbox nothing on a save — an address has none, and a cascade would look up a whole country's subtree — so null means "none yet or none at all", and a reader falls back to a wider scope.
 
 ## A global read is a client read (#710)
 
@@ -113,7 +117,7 @@ For a client, that means three behaviour changes:
 
 ### ⚠ The global surface's `overrideAccess` exemption
 
-A collection hook skips an internal read through the numeric `currentDepth` payload attaches to relationship population. **A global read has no such signal**, and this codebase makes several internal global reads that forward the caller's `req` — `clientEnglishFallback` re-reads its own global in English, `loadAppConfigOnce` reads `wm-app-config` while serving a page, and the atlas endpoints read `sy-atlas-config`. Ungated, each would be metered twice, and the ones passing no `select` would be refused 400 — which for the fallback is caught and logged at debug, silently blanking every untranslated key for every client.
+A collection hook skips an internal read through the numeric `currentDepth` payload attaches to relationship population. **A global read has no such signal**, and this codebase makes several internal global reads that forward the caller's `req` — the translations resolver re-reads its own global in English (`src/lib/translations/read.ts`), and the atlas endpoints read `sy-atlas-config`. Ungated, each would be metered twice, and the ones passing no `select` would be refused 400 — which for the resolver is caught and logged, silently serving storage alone to every client.
 
 `overrideAccess` separates the two exactly. Payload's REST handler for a global never passes it, so a client's own read arrives `false`; the local API defaults it to `true`, so every `payload.findGlobal()` in our server code arrives `true`. It cannot be set by a caller over REST, which is what makes it sound for the origin gate as well as the meter.
 
@@ -246,12 +250,21 @@ Read the map by this rule: **a locale is published only when it says `published`
 
 Five things to know:
 
-- **`locale=all` is what makes it a map.** A single-locale read resolves `_status` through the English fallback, so an untranslated locale reports itself published and the answer is wrong in the permissive direction. This is the same trap `availableLocalesField` documents for the translations globals.
+- **`locale=all` is what makes it a map.** A single-locale read resolves `_status` through the English fallback, so an untranslated locale reports itself published and the answer is wrong in the permissive direction.
 - **It costs no extra query.** The Postgres adapter joins `_locales` unfiltered on every localized read, so a 25-row list at `locale=all` is still one query. That is why there is no `publishedLocales` field — a collection `afterRead` computing one would have to re-read each row at `locale: 'all'`, 25 reads on a 25-row list. Pinned by `tests/int/pages-localize-status.int.spec.ts`.
 - **`payload-types.ts` still types `_status` as a single string.** Payload generates the resolved shape, not the `locale=all` one, so a consumer reading the map casts. The map is the contract; the generated type has not caught up.
 - **The published-only filter is now per locale.** A client restricted to published documents reads a locale only where that locale's row says `published`. The filter is SQL, so it sees rows, not the fallback the bullet above describes: an unpublished translation is unreachable, and so is a locale that was never translated, because it has no row for the filter to match.
 - ⚠ **That second case fires on existing data, not only on a deliberate unpublish — and it is intended.** The migration copies each document's old status into every locale row that _exists_, and an untranslated locale has none, so a page published in English alone returns nothing at `?locale=de` where Payload's English fallback used to serve it. **Decided on #765: an unpublished locale should 404, and a page must not serve English text under a German URL.** Do not add a fallback, here or in a consumer. A consumer that wants to link the locales a page _is_ live in reads the map above ([WeMeditateWeb#81](https://github.com/sydevs/WeMeditateWeb/issues/81)). Note Payload's own `localizeStatus` migration template behaves the same way: it `UPDATE`s locale rows and never inserts one.
 - ⚠ **A `locale=all` read returns every locale's content, unpublished locales included.** The filter matches _documents_ — a document published in any locale — and does not narrow the locales in the response. So a cross-locale read is not a publish gate: read one locale at a time when the answer must respect publish state. This is deliberate (#765). Content here is not sensitive to read; write, edit and delete are what the roles guard. Pinned by `tests/int/pages-localize-status.int.spec.ts`.
+
+## Client read contract: which pages a key reads
+
+A website key reads only the pages `wm-web-config` names or tags, and an app key those
+`wm-app-config` names or tags plus the website's — a missing page answers 404, and arrives through
+a relationship as its bare id. An app page carries an `appUrl`; a website page the app reaches
+without one is opened at its `webUrl`. The rule, and what it exempts, is "Which pages a client
+reads" in `docs/rules/access.md`. To put a page in a service, name it in that configuration or give
+it one of its Page tags; never filter downstream.
 
 ## Origin / Referer enforcement
 

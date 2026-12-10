@@ -28,6 +28,10 @@ export type RegionShape =
         }
     )
   | null;
+/**
+ * `[west, south, east, north]`, WGS84: Mapbox’s own box for the place, or the box round a manual location’s circle, grown about its centre to at least 1 km a side. ⚠ West exceeds east where the box crosses the antimeridian. Null for a venue, and where Mapbox gives none.
+ */
+export type RegionBbox = [number, number, number, number] | null;
 export type EventImportResults = {
   /**
    * The row's line in the volunteer's spreadsheet, header included.
@@ -940,6 +944,8 @@ export interface Config {
         | 'en-AU'
         | 'hu'
         | 'nl'
+        | 'kn'
+        | 'fi'
       )
     | (
         | 'en'
@@ -961,6 +967,8 @@ export interface Config {
         | 'en-AU'
         | 'hu'
         | 'nl'
+        | 'kn'
+        | 'fi'
       )[];
   globals: {
     'wm-web-config': WmWebConfig;
@@ -1001,7 +1009,9 @@ export interface Config {
     | 'tr'
     | 'en-AU'
     | 'hu'
-    | 'nl';
+    | 'nl'
+    | 'kn'
+    | 'fi';
   widgets: {
     collections: CollectionsWidget;
   };
@@ -1009,9 +1019,11 @@ export interface Config {
   jobs: {
     tasks: {
       recordAtlasSnapshot: TaskRecordAtlasSnapshot;
+      checkCachePurge: TaskCheckCachePurge;
       cleanupOrphanedMedia: TaskCleanupOrphanedMedia;
       deliverSubmission: TaskDeliverSubmission;
       expireEvents: TaskExpireEvents;
+      pruneTranslations: TaskPruneTranslations;
       recoverLostJobs: TaskRecoverLostJobs;
       screenSubmission: TaskScreenSubmission;
       sendPostEventFollowUps: TaskSendPostEventFollowUps;
@@ -1120,7 +1132,7 @@ export interface Page {
    * Featured video displayed on this page
    */
   featuredVideo?: (number | null) | Video;
-  tags?: ('wisdom' | 'lifestyle' | 'creativity' | 'event' | 'technique')[] | null;
+  tags?: ('wisdom' | 'lifestyle' | 'creativity' | 'event' | 'technique' | 'subtle-system')[] | null;
   /**
    * Managers who can edit this page without broader permissions.
    */
@@ -1517,6 +1529,10 @@ export interface Manager {
     | null;
   notificationPreferences?: NotificationPreferences;
   digestWatermarks?: DigestWatermarks;
+  /**
+   * Our last email to this address could not be delivered. Check the address.
+   */
+  emailBouncedAt?: string | null;
   legacyId?: number | null;
   legacyData?:
     | {
@@ -1579,7 +1595,7 @@ export interface Region {
    */
   mapboxId: string;
   /**
-   * A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. Leave it empty where no code names the region, such as a grouping of counties.
+   * A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. A country must have one. Leave a state's empty where no code names it, such as a grouping of counties.
    */
   isoCode?: string | null;
   name?: string | null;
@@ -1594,6 +1610,7 @@ export interface Region {
    */
   radius?: number | null;
   shape?: RegionShape;
+  bbox?: RegionBbox;
   events?: {
     docs?: (number | Event)[];
     hasNextPage?: boolean;
@@ -1628,7 +1645,7 @@ export interface Region {
    */
   generateSlug?: boolean | null;
   /**
-   * Stable identifier for Atlas routing (auto-generated from name). A country must use its two-letter ISO code.
+   * Stable identifier for Atlas routing (auto-generated from name). Picking a country fills it with that country's code.
    */
   slug: string;
   breadcrumbs?:
@@ -3053,7 +3070,9 @@ export interface Meditation {
     | 'tr'
     | 'en-AU'
     | 'hu'
-    | 'nl';
+    | 'nl'
+    | 'kn'
+    | 'fi';
   /**
    * This should be the name of the yogi who did the recording. We need this for dynamic followup audio clips. Cannot be changed after creation.
    */
@@ -3275,6 +3294,8 @@ export interface File {
         | 'en-AU'
         | 'hu'
         | 'nl'
+        | 'kn'
+        | 'fi'
       )
     | null;
   createdAt?: string | null;
@@ -3347,9 +3368,11 @@ export interface PayloadJob {
         taskSlug:
           | 'inline'
           | 'recordAtlasSnapshot'
+          | 'checkCachePurge'
           | 'cleanupOrphanedMedia'
           | 'deliverSubmission'
           | 'expireEvents'
+          | 'pruneTranslations'
           | 'recoverLostJobs'
           | 'screenSubmission'
           | 'sendPostEventFollowUps'
@@ -3399,9 +3422,11 @@ export interface PayloadJob {
     | (
         | 'inline'
         | 'recordAtlasSnapshot'
+        | 'checkCachePurge'
         | 'cleanupOrphanedMedia'
         | 'deliverSubmission'
         | 'expireEvents'
+        | 'pruneTranslations'
         | 'recoverLostJobs'
         | 'screenSubmission'
         | 'sendPostEventFollowUps'
@@ -3558,7 +3583,9 @@ export interface Lecture {
           | 'tr'
           | 'en-AU'
           | 'hu'
-          | 'nl';
+          | 'nl'
+          | 'kn'
+          | 'fi';
         url: string;
         id?: string | null;
       }[]
@@ -4947,6 +4974,7 @@ export interface ManagersSelect<T extends boolean = true> {
       };
   notificationPreferences?: T;
   digestWatermarks?: T;
+  emailBouncedAt?: T;
   legacyId?: T;
   legacyData?: T;
   magicLinkIssuedAt?: T;
@@ -5158,6 +5186,7 @@ export interface RegionsSelect<T extends boolean = true> {
   longitude?: T;
   radius?: T;
   shape?: T;
+  bbox?: T;
   events?: T;
   childrenRegions?: T;
   childrenCities?: T;
@@ -5582,7 +5611,7 @@ export interface WmWebConfig {
    */
   homePage: number | Page;
   /**
-   * Languages We Meditate is offered in. Drives the site’s language picker and the hreflang links on every page. A language can only be selected once the We Meditate Web translations are published in it — publish that global in the language first. Publishing all locales at once includes empty ones, so publish deliberately.
+   * Languages We Meditate is offered in. Drives the site’s language picker and the hreflang links on every page. A language can only be selected once code carries machine translations for it — ask a developer to add them. Publishing the translations global in a language releases editors’ overrides, and does not open this gate.
    */
   availableLocales: (
     | 'en'
@@ -5604,6 +5633,8 @@ export interface WmWebConfig {
     | 'en-AU'
     | 'hu'
     | 'nl'
+    | 'kn'
+    | 'fi'
   )[];
   /**
    * Audience(s) the public We Meditate Web site targets for audience-gated content (e.g. related lectures). The site has no per-user login, so this fixed set is what it passes as the `audiences` param.
@@ -5639,6 +5670,10 @@ export interface WmWebConfig {
      */
     lectures?: (number | null) | Page;
   };
+  /**
+   * Published pages carrying any of these tags belong to the website, as well as every page this configuration names. Each page says where it is available.
+   */
+  pageTags?: ('wisdom' | 'lifestyle' | 'creativity' | 'event' | 'technique' | 'subtle-system')[] | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -5683,6 +5718,15 @@ export interface WmWebTranslation {
   blocks?: {
     general?: WmWebTranslationsBlocksGeneralStrings;
   };
+  review?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -6157,7 +6201,7 @@ export interface WmWebTranslationsBlocksGeneralStrings {
 export interface WmAppConfig {
   id: number;
   /**
-   * Languages the WeMeditate app is offered in. Drives the app’s language picker. A language can only be selected once the WeMeditate App translations are published in it — publish that global in the language first. Publishing all locales at once includes empty ones, so publish deliberately.
+   * Languages the WeMeditate app is offered in. Drives the app’s language picker. A language can only be selected once code carries machine translations for it — ask a developer to add them. Publishing the translations global in a language releases editors’ overrides, and does not open this gate.
    */
   availableLocales: (
     | 'en'
@@ -6179,6 +6223,8 @@ export interface WmAppConfig {
     | 'en-AU'
     | 'hu'
     | 'nl'
+    | 'kn'
+    | 'fi'
   )[];
   classesPage: number | Page;
   liveMeditationsPage: number | Page;
@@ -6224,6 +6270,14 @@ export interface WmAppConfig {
   subtleSystemPage: number | Page;
   privacyPage: number | Page;
   termsPage: number | Page;
+  /**
+   * An app card pointing at this page offers a reminder for live meditations instead of opening it.
+   */
+  liveMeditationsReminderPage: number | Page;
+  /**
+   * Published pages carrying any of these tags belong to the app, as well as every page this configuration names. Each page says where it is available.
+   */
+  pageTags?: ('wisdom' | 'lifestyle' | 'creativity' | 'event' | 'technique' | 'subtle-system')[] | null;
   /**
    * Self-realization meditation for new users.
    */
@@ -6515,6 +6569,15 @@ export interface WmAppTranslation {
   };
   navigation?: WmAppTranslationsNavigationStrings;
   general?: WmAppTranslationsGeneralStrings;
+  review?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -8800,6 +8863,10 @@ export interface ReadinessReport {
           checks: {
             key: string;
             passed: boolean;
+            counter?: {
+              current: number;
+              total: number;
+            };
           }[];
         }[];
         summary: {
@@ -8825,6 +8892,10 @@ export interface ReadinessReport {
           checks: {
             key: string;
             passed: boolean;
+            counter?: {
+              current: number;
+              total: number;
+            };
           }[];
         }[];
         passing: boolean;
@@ -8863,7 +8934,7 @@ export interface ReadinessReport {
 export interface SyAtlasConfig {
   id: number;
   /**
-   * Languages the atlas is offered in. Drives the widget’s language picker and the hreflang links on every atlas page. A language can only be selected once the Sahaj Atlas translations are published in it. Adding one also needs a matching translation bundle in the widget — check with a developer first.
+   * Languages the atlas is offered in. Drives the widget’s language picker and the hreflang links on every atlas page. A language can only be selected once code carries machine translations for it. Adding one also needs a matching translation bundle in the widget — check with a developer first.
    */
   availableLocales: (
     | 'en'
@@ -8885,6 +8956,8 @@ export interface SyAtlasConfig {
     | 'en-AU'
     | 'hu'
     | 'nl'
+    | 'kn'
+    | 'fi'
   )[];
   /**
    * The client that owns every atlas page no other client claims — normally We Meditate. It must be published, have canonical ownership switched on, and have a verified embed; until all three hold, those pages keep the built-in We Meditate URLs and appear in no sitemap. Once all three hold, this also moves those pages’ canonical URLs onto the address that client’s embed was last verified at, in place of the built-in one — most of the atlas at once, and with no preview. Leave this empty to keep the built-in behaviour.
@@ -8972,6 +9045,15 @@ export interface SyAtlasTranslation {
   };
   seo?: SyAtlasTranslationsSeoStrings;
   emails?: SyAtlasTranslationsEmailsStrings;
+  review?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -9152,6 +9234,14 @@ export interface SyAtlasTranslationsSearchChromeStrings {
    * Hint text inside the empty search box.
    */
   placeholder?: string;
+  /**
+   * Shown under a place or address search box while the places matching what was typed are being looked up.
+   */
+  searching?: string;
+  /**
+   * Shown above the search suggestions on a place’s page, when nothing typed matched inside that place and the suggestions come from everywhere instead. %{place} = the place’s name, e.g. “Liguria”.
+   */
+  not_in_place?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSearchResultsStrings {
@@ -10232,6 +10322,10 @@ export interface SyAtlasTranslationsSubmitErrorsStrings {
    */
   address_required?: string;
   /**
+   * Step 1: under the venue's address, when the building chosen from the list has no street address the class can be saved with. %{building} is the building's name, as the list showed it.
+   */
+  no_street_address?: string;
+  /**
    * Step 1: no city chosen for an online class.
    */
   city_required?: string;
@@ -10909,6 +11003,7 @@ export interface WmWebConfigSelect<T extends boolean = true> {
         meditations?: T;
         lectures?: T;
       };
+  pageTags?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -10975,6 +11070,7 @@ export interface WmWebTranslationsSelect<T extends boolean = true> {
     | {
         general?: T;
       };
+  review?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -11000,6 +11096,8 @@ export interface WmAppConfigSelect<T extends boolean = true> {
   subtleSystemPage?: T;
   privacyPage?: T;
   termsPage?: T;
+  liveMeditationsReminderPage?: T;
+  pageTags?: T;
   selfRealizationMeditation?: T;
   postRealizationLecture?: T;
   vibeCheckTracks?:
@@ -11100,6 +11198,7 @@ export interface WmAppTranslationsSelect<T extends boolean = true> {
       };
   navigation?: T;
   general?: T;
+  review?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -11227,6 +11326,7 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
       };
   seo?: T;
   emails?: T;
+  review?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -11263,6 +11363,14 @@ export interface TaskRecordAtlasSnapshot {
     regions: number;
     events: number;
   };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskCheckCachePurge".
+ */
+export interface TaskCheckCachePurge {
+  input?: unknown;
+  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -11314,6 +11422,17 @@ export interface TaskExpireEvents {
     trashed: number;
     remindersSent: number;
     failed: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskPruneTranslations".
+ */
+export interface TaskPruneTranslations {
+  input?: unknown;
+  output: {
+    pruned: number;
+    skipped: number;
   };
 }
 /**

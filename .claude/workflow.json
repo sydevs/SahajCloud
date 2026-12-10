@@ -7,9 +7,9 @@
     "contents": "See docs/rules/testing-reqs.md."
   },
   "contractStep": {
-    "description": "Payload migrations. Attempt first, then hand off if it hangs.",
+    "description": "Payload migrations.",
     "command": "timeout 300 pnpm db:migrations:create <name> --skip-empty < /dev/null",
-    "onExit124": "Hand off to the user. Do not retry.",
+    "onExit124": "Classify by the outcome table in src/migrations/AGENTS.md, then act.",
     "rationale": "src/migrations/AGENTS.md"
   },
   "securityReview": {

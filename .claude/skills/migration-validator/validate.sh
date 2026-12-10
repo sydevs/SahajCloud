@@ -97,7 +97,7 @@ if ! grep -qiE 'DROP|RENAME' "$MIGRATION"; then
   pass "no DROP/RENAME patterns detected"
 fi
 
-# --- 6. D1 PRAGMA foreign_keys gotcha (child-then-parent rebuild) ---
+# --- 6. Table-rebuild order (parent before child) ---
 
 # Heuristic: warn when the migration has more than one CREATE TABLE and
 # more than one DROP TABLE. This often means a table-rebuild migration.
@@ -106,10 +106,9 @@ fi
 
 CREATE_TABLE_COUNT=$(grep -ciE 'CREATE TABLE' "$MIGRATION" || true)
 DROP_TABLE_COUNT=$(grep -ciE 'DROP TABLE' "$MIGRATION" || true)
-DB_RUN_COUNT=$(grep -cE 'db\.run\(' "$MIGRATION" || true)
 
 if [[ "$CREATE_TABLE_COUNT" -gt 1 && "$DROP_TABLE_COUNT" -gt 1 ]]; then
-  warn "multiple CREATE TABLE + DROP TABLE — likely a table-rebuild migration. D1 does NOT honor PRAGMA foreign_keys=OFF across db.run() calls. Verify parent tables rebuild BEFORE child tables, or batch into a single SQL transaction. See [feedback_d1_pragma_foreign_keys] memory."
+  warn "multiple CREATE TABLE + DROP TABLE — likely a table-rebuild migration. Verify parent tables rebuild BEFORE child tables; a broken order fails the migration's transaction."
 fi
 
 # --- 7. Hardcoded secrets ---

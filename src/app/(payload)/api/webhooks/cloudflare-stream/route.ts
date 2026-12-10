@@ -26,22 +26,15 @@ import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 
 import { serverEnv } from '@/lib/env'
-import { createWorkerSafeLogger } from '@/lib/logger/workerSafeLogger'
 import { transcribeStreamVideo } from '@/lib/transcripts/sync'
-import type { WebhookLogger } from '@/plugins/storage/cloudflareStreamWebhook'
+import { webhookLogger } from '@/lib/webhooks/delivery'
 import { handleStreamWebhook } from '@/plugins/storage/cloudflareStreamWebhook'
 
 import config from '@payload-config'
 
-// The webhook handler doesn't touch Payload, so we skip getPayload()
-// until a ready video needs it, and use the worker-safe logger directly. This keeps cold-start latency low on
-// Cloudflare Workers, where Cloudflare Stream retries on non-2xx.
-// createWorkerSafeLogger is typed as Config['logger'] (a union including option
-// shapes and undefined); at runtime it returns a Pino-compatible instance with
-// info/warn/error, which is all WebhookLogger needs.
-const logger = createWorkerSafeLogger(
-  serverEnv.NEXT_PUBLIC_LOG_LEVEL ?? 'info',
-) as unknown as WebhookLogger
+// The webhook handler doesn't touch Payload, so we skip getPayload() until a
+// ready video needs it. This keeps cold-start latency low on Cloudflare
+// Workers, where Cloudflare Stream retries on non-2xx.
 
 /**
  * POST /api/webhooks/cloudflare-stream
@@ -59,7 +52,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     secret: serverEnv.CLOUDFLARE_STREAM_WEBHOOK_SECRET,
     accountId: serverEnv.CLOUDFLARE_ACCOUNT_ID,
     apiKey: serverEnv.CLOUDFLARE_API_KEY,
-    logger,
+    logger: webhookLogger,
     onReady: async (uid) => transcribeStreamVideo(await getPayload({ config }), uid),
   })
 

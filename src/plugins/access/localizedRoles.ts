@@ -8,7 +8,7 @@
  * this plugin is written against.
  *
  * That mismatch is the whole of #665, and it fails in both directions: English
- * roles are applied in all 19 locales (over-grant), while a manager with no
+ * roles are applied in every locale (over-grant), while a manager with no
  * English roles gets an empty array and is locked out (under-grant). Nothing in
  * `src/` performed the `locale: 'all'` read that produces the record, so the
  * per-locale model documented in `docs/rules/access.md` was inert at runtime.

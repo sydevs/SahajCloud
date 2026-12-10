@@ -109,7 +109,8 @@ function usePayloadSearchTheme(): GeocoderProps['theme'] {
  *  - `populateName` — when set, fills the sibling `name` field from the result
  *    (used by Regions to name a node after the place picked).
  *  - `populateCountrySlug` — when set, writes a picked country's ISO code to the
- *    sibling `slug`, over any value there (Regions; see `requireCountryCodeSlug`).
+ *    sibling `slug`, over any value there (Regions), so a new country's address
+ *    reads like every other's (`/gb`). The atlas reads the code from `isoCode`.
  *  - `populateIsoCode` — when set, writes a picked country's or state's ISO code
  *    to the sibling `isoCode`, over any value there (Regions).
  *

@@ -9,8 +9,10 @@
  * decision rather than a deploy in two repos.
  *
  * Since #705 the field is `availableLocales`, and it is gated: a locale can only
- * be offered once the Sahaj Atlas translations are published in it. So an
- * alternate published here now means the CMS really can render that language.
+ * be offered once code carries machine translations for it
+ * (`hasMachineTranslations`). Publishing a locale only releases its editors'
+ * overrides. So an alternate published here now means the CMS really can render
+ * that language.
  *
  * What that still does not cover, and what it costs: the widget must ship a UI
  * bundle for everything enabled here, and *it* is the only side that knows what

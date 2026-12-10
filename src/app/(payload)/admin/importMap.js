@@ -22,6 +22,7 @@ import { MetaTitleComponent as MetaTitleComponent_a8a977ebc872c5d5ea7ee689724c08
 import { MetaDescriptionComponent as MetaDescriptionComponent_a8a977ebc872c5d5ea7ee689724c0860 } from '@payloadcms/plugin-seo/client'
 import { MetaImageComponent as MetaImageComponent_a8a977ebc872c5d5ea7ee689724c0860 } from '@payloadcms/plugin-seo/client'
 import { PreviewComponent as PreviewComponent_a8a977ebc872c5d5ea7ee689724c0860 } from '@payloadcms/plugin-seo/client'
+import { default as default_804586ddc29fab665ea98be9cc13e50a } from '@/components/admin/PageAvailability/PageAvailability'
 import { default as default_aab4ebf5529acd7d615f7dc8a0ee17ec } from '@/components/admin/LockedSlugField'
 import { default as default_4bf3740760c6993814cd4a5b35ee85d0 } from '@/components/admin/LivePreviewNotice'
 import { default as default_c3b32cae85b800f9348e9cdb8fc7a176 } from '@/components/admin/TagSelector'
@@ -97,6 +98,8 @@ import { default as default_af29cb1ab17d55265c927ecaae54b307 } from '@/component
 import { default as default_1362f9d401458600fb8b976a104ad7f3 } from '@/components/admin/SubmissionReview/SubmissionChanges'
 import { default as default_5139fef8b5e559130c51ed95012c326b } from '@/components/admin/SubmissionReview/SubmissionSummary'
 import { default as default_a9d176679e4f19c43cebe0b9b8ecff14 } from '@/components/admin/SubmissionReview/SubmissionData'
+import { TranslationsProgress as TranslationsProgress_4e22aa57842837eff3a83b422834aab2 } from '@/components/admin/TranslationsRow'
+import { TranslationsReviewBar as TranslationsReviewBar_4e22aa57842837eff3a83b422834aab2 } from '@/components/admin/TranslationsRow'
 import { default as default_4e22aa57842837eff3a83b422834aab2 } from '@/components/admin/TranslationsRow'
 import { default as default_cbd7ea31609971bfa7093afb69bf75ad } from '@/components/admin/TabScreenshot'
 import { TranslationsRichTextField as TranslationsRichTextField_4e22aa57842837eff3a83b422834aab2 } from '@/components/admin/TranslationsRow'
@@ -142,6 +145,7 @@ export const importMap = {
   "@payloadcms/plugin-seo/client#MetaDescriptionComponent": MetaDescriptionComponent_a8a977ebc872c5d5ea7ee689724c0860,
   "@payloadcms/plugin-seo/client#MetaImageComponent": MetaImageComponent_a8a977ebc872c5d5ea7ee689724c0860,
   "@payloadcms/plugin-seo/client#PreviewComponent": PreviewComponent_a8a977ebc872c5d5ea7ee689724c0860,
+  "@/components/admin/PageAvailability/PageAvailability#default": default_804586ddc29fab665ea98be9cc13e50a,
   "@/components/admin/LockedSlugField#default": default_aab4ebf5529acd7d615f7dc8a0ee17ec,
   "@/components/admin/LivePreviewNotice#default": default_4bf3740760c6993814cd4a5b35ee85d0,
   "@/components/admin/TagSelector#default": default_c3b32cae85b800f9348e9cdb8fc7a176,
@@ -217,6 +221,8 @@ export const importMap = {
   "@/components/admin/SubmissionReview/SubmissionChanges#default": default_1362f9d401458600fb8b976a104ad7f3,
   "@/components/admin/SubmissionReview/SubmissionSummary#default": default_5139fef8b5e559130c51ed95012c326b,
   "@/components/admin/SubmissionReview/SubmissionData#default": default_a9d176679e4f19c43cebe0b9b8ecff14,
+  "@/components/admin/TranslationsRow#TranslationsProgress": TranslationsProgress_4e22aa57842837eff3a83b422834aab2,
+  "@/components/admin/TranslationsRow#TranslationsReviewBar": TranslationsReviewBar_4e22aa57842837eff3a83b422834aab2,
   "@/components/admin/TranslationsRow#default": default_4e22aa57842837eff3a83b422834aab2,
   "@/components/admin/TabScreenshot#default": default_cbd7ea31609971bfa7093afb69bf75ad,
   "@/components/admin/TranslationsRow#TranslationsRichTextField": TranslationsRichTextField_4e22aa57842837eff3a83b422834aab2,

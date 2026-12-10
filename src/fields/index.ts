@@ -29,7 +29,7 @@ export type { SlugFieldOptions } from './slugField'
 // that graph into every light module taking a field from it. Use the deep path
 // `@/fields/translationsField`, as all its call sites do.
 
-export { availableLocalesField, SKIP_AVAILABLE_LOCALES_CHECK } from './availableLocalesField'
+export { availableLocalesField } from './availableLocalesField'
 export type { AvailableLocalesFieldOptions } from './availableLocalesField'
 
 export {

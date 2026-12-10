@@ -203,7 +203,7 @@ Three surfaces draw a thumbnail, and they diverge exactly where it is absent. Th
 
 `videoAdminThumbnail` (`src/plugins/storage/adminThumbnail.ts`) is mounted per collection rather than applied to every upload collection the way `withUploadNotice` is (#892), and `tests/unit/video-admin-thumbnail.spec.ts` fails naming any video-capable collection that declares none.
 
-⚠ **A `storagePlugin` transform is the obvious alternative, and it costs the integration lane.** It works — `buildConfig` runs plugins before `sanitizeConfig`, and `withUploadNotice` already mounts a component this way, above the `cloudStoragePlugin` call. But that one appends to an array slot, so it never faces the override question a replacing scalar like `adminThumbnail` asks: since `withObjectKeyColumn` went, no transform in-tree shows the skip-if-declared shape that keeps one from overwriting a collection's own value. `tests/utils/testHelpers.ts` also registers no `storagePlugin`, so a plugin-stage mount is absent from every `payload.collections[…].config` the lane can read: measured, it reddens `videos.int.spec.ts`'s `adminThumbnail` case, and leaves fixtures as the only thing any spec could assert against. Registering the plugin under test would put `_objectKey`, `prefix` and the R2 filename hooks into all 84 int schemas. Weigh that before moving the mount; "a replacing scalar" is **not** the reason, and was the wrong reason given once already.
+⚠ **A `storagePlugin` transform is the obvious alternative, and it costs the integration lane.** It works — `buildConfig` runs plugins before `sanitizeConfig`, and `withUploadNotice` already mounts a component this way, above the `cloudStoragePlugin` call. But that one appends to an array slot, so it never faces the override question a replacing scalar like `adminThumbnail` asks: since `withObjectKeyColumn` went, no transform in-tree shows the skip-if-declared shape that keeps one from overwriting a collection's own value. `tests/utils/testHelpers.ts` also registers no `storagePlugin`, so a plugin-stage mount is absent from every `payload.collections[…].config` the lane can read: measured, it reddens `videos.int.spec.ts`'s `adminThumbnail` case, and leaves fixtures as the only thing any spec could assert against. Registering the plugin under test would put `_objectKey`, `prefix` and the R2 filename hooks into every int schema. Weigh that before moving the mount; "a replacing scalar" is **not** the reason, and was the wrong reason given once already.
 
 ⚠ **It must never return the Payload file route** (`/api/<slug>/file/<filename>`) — Cloudflare serves these bytes, not the Worker, so that URL 500s in production. Null is the safe answer, and what every non-video document gets.
 
@@ -270,7 +270,7 @@ Check `railway logs` for `MP4 downloads enabled via webhook` (success) or `Faile
 
 ### Webhook key files
 
-`src/app/(payload)/api/webhooks/cloudflare-stream/route.ts` (Next.js handler, see `routes.md`), `src/plugins/storage/cloudflareStreamWebhook.ts` (pure helpers), `src/plugins/storage/cloudflareSchemas.ts` (`CloudflareStreamWebhookPayloadSchema`), `scripts/setup-stream-webhook.ts`, and `tests/unit/cloudflare-stream-webhook.spec.ts`.
+`src/app/(payload)/api/webhooks/cloudflare-stream/route.ts` (Next.js handler, see `routes.md`), `src/plugins/storage/cloudflareStreamWebhook.ts` (pure helpers), `src/lib/webhooks/delivery.ts` (the missing-secret 503, the refusal answer and the JSON 400, shared with the Resend webhook), `src/plugins/storage/cloudflareSchemas.ts` (`CloudflareStreamWebhookPayloadSchema`), `scripts/setup-stream-webhook.ts`, and `tests/unit/cloudflare-stream-webhook.spec.ts`.
 
 ## External Cloudflare API response validation (Zod)
 
@@ -297,3 +297,5 @@ try {
 ```
 
 Mark top-level `result` optional (absent on failure), default an array field to `[]` to drop optional chaining at use sites, and require the critical fields inside `result`. Use Zod for external APIs and webhook payloads, not for internal Payload collections (already validated) or trivial boolean/string checks.
+
+⚠ **One caller wants the refusal as a value, not a thrown parse error**, and reads `CloudflareEnvelopeSchema` through `safeParse` instead: the edge-cache purge (`src/plugins/cache/purge.ts`). A strict read fails the whole parse on one malformed entry in `errors`, taking the `success: false` beside it — and Cloudflare answers some refusals `200`, so that field is all that says the purge failed. The response schemas above stay strict, because their callers want an API contract change to throw.

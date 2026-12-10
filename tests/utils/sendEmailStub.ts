@@ -2,6 +2,8 @@ import type { Payload } from 'payload'
 
 import { vi } from 'vitest'
 
+import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
+
 /** The message fields a sender spec asserts on. */
 export interface SentMessage {
   to: string
@@ -17,8 +19,9 @@ export interface SentMessage {
  * DB, no SMTP.
  *
  * `findGlobal` rejects because the unit lane has no translations global to read;
- * `resolveEmailStrings` catches that and falls back to the English defaults,
- * which is what a spec asserting an envelope needs. `secret` is a real-length
+ * `resolveEmailStrings` catches that and falls back to what code supplies — the
+ * atlas schema's English, found on `config` — which is what a spec asserting an
+ * envelope needs. `secret` is a real-length
  * string because `signUnsubscribeToken` derives a key from it.
  */
 export function stubEmailPayload(): {
@@ -32,6 +35,9 @@ export function stubEmailPayload(): {
     findGlobal: vi.fn(async () => {
       throw new Error('no translations global in the unit lane')
     }),
+    config: {
+      globals: [{ slug: 'sy-atlas-translations', custom: { translationsSchema: widgetSchema } }],
+    },
     logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
     secret: 'test-secret-key-with-32-chars-minimum',
   }

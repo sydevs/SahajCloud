@@ -1,9 +1,0 @@
-{
-  "_meta": {
-    "global": "sy-atlas-translations",
-    "locale": "en",
-    "source": "Converted from sydevs/SahajAtlasWeb@main:public/locales/en/{common,events}.json through Appendix A of sydevs/SahajCloud#706.",
-    "excluded": "Every atlas key now declares its English upstream, in sydevs/SahajAtlasWeb src/config/translations/schema.json, so this file carries no key at all — the importer merges those defaults in for English (src/lib/translations/englishDefaults.ts). It stays because the per-locale loop reads one file per locale and checks _meta.locale against the slot it was loaded from, and because English is published from this write like every other locale. The nine translation files beside it are unaffected: a schema default is English only.",
-    "omitted_keys": "A key this locale has no translation for is omitted, never blank. The client-read English merge (#705) serves English for it."
-  }
-}

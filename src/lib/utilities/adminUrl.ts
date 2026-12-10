@@ -25,6 +25,11 @@ export function adminUrl(path: `/${string}`): string {
   })
 }
 
+/** The same page as a path, for a signed link or an in-panel href that carries no host. */
+export function adminPath(path: `/${string}`): string {
+  return new URL(adminUrl(path)).pathname
+}
+
 /** Absolute URL of a document's admin edit page, or of one of its own views (`install`). */
 export function adminDocUrl(
   collection: CollectionSlug,
@@ -34,11 +39,11 @@ export function adminDocUrl(
   return adminUrl(`/collections/${collection}/${id}${view ? `/${view}` : ''}`)
 }
 
-/** The same page as a path, for a signed link that must not carry a host. */
+/** The same document page as a path, for a signed link that must not carry a host. */
 export function adminDocPath(
   collection: CollectionSlug,
   id: number | string,
   view?: string,
 ): string {
-  return new URL(adminDocUrl(collection, id, view)).pathname
+  return adminPath(`/collections/${collection}/${id}${view ? `/${view}` : ''}`)
 }

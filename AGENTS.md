@@ -63,7 +63,7 @@ See `docs/code-style.md` for the naming table, and `src/types/AGENTS.md` for typ
 
 ## Development Workflow
 
-To add a migration: create it locally, commit it, and it auto-applies on the next deploy. Run `timeout 300 pnpm db:migrations:create <name> --skip-empty < /dev/null` first. This suppresses the blank-migration prompt and catches drizzle's rename-vs-create prompt, which hangs on non-TTY input. On exit 124, re-run it as `python3 scripts/migrate-create-pty.py <name>`, which answers that prompt over a pty, and read the DDL for a stray `RENAME`. See `src/migrations/AGENTS.md` for the full outcome table, and for why the bound is 300 and not lower.
+To add a migration: create it locally, commit it, and it auto-applies on the next deploy. Run `timeout 300 pnpm db:migrations:create <name> --skip-empty < /dev/null` first. This suppresses the blank-migration prompt and catches drizzle's rename-vs-create prompt, which hangs on non-TTY input. On exit 124, classify by the outcome table in `src/migrations/AGENTS.md` before retrying: with nothing written, re-run it as `python3 scripts/migrate-create-pty.py <name>`, which answers that prompt over a pty; with a lone `.json` left behind, delete that orphan first. Read the DDL for a stray `RENAME`. That table also says why the bound is 300 and not lower.
 
 ### Git Commands
 

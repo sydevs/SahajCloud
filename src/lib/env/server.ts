@@ -166,7 +166,8 @@ const ServerEnvSchema = ClientEnvSchema.extend({
    * Cloudflare zone ID for the site's zone.
    * With `CLOUDFLARE_API_KEY`, this turns on edge-cache purge-on-write in
    * production. When unset, purging is off, and the app relies on the Cache
-   * Rule's TTL instead. See `src/plugins/cache`.
+   * Rule's TTL instead; in production the weekly `checkCachePurge` job reports
+   * it. See `src/plugins/cache`.
    */
   CLOUDFLARE_ZONE_ID: z.string().optional(),
 
@@ -233,6 +234,13 @@ const ServerEnvSchema = ClientEnvSchema.extend({
    * Production only. When unset in production, the app logs the mail and drops it.
    */
   RESEND_API_KEY: z.string().min(20).optional(),
+
+  /**
+   * Signing secret of the Resend webhook (`whsec_…`), from the webhook's page in
+   * Resend. Verifies `POST /api/webhooks/resend`, which records bounced
+   * addresses. Production only: nothing else subscribes.
+   */
+  RESEND_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
 
   /**
    * SMTP endpoint for captured mail that Mailpit does not deliver.
