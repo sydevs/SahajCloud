@@ -68,15 +68,6 @@ export function lexicalToParagraphs(value: unknown): string[] {
 }
 
 /**
- * The query parameter the widget reads its UI language from
- * (`lookupQuerystring` in the widget's i18n detection). An alternate URL is the
- * canonical plus this parameter, which is the only difference between locales:
- * the *content* is identical, so the canonical stays locale-free and every
- * alternate points back at it.
- */
-const LOCALE_QUERY_PARAM = 'locale'
-
-/**
  * Meta descriptions are truncated to what a result page actually shows. Search
  * engines cut around 155–160 characters; the untruncated text is still in
  * `content.paragraphs`, so nothing is lost — this bound applies only to the
@@ -116,37 +107,6 @@ export function truncateAtWord(text: string, max: number): string {
   const clipped = text.slice(0, max - 1)
   const lastSpace = clipped.lastIndexOf(' ')
   return `${(lastSpace > max / 2 ? clipped.slice(0, lastSpace) : clipped).trimEnd()}…`
-}
-
-/**
- * Every `<link rel="alternate">` row for a canonical URL: one per enabled
- * locale, plus `x-default` pointing at the bare canonical.
- *
- * `locales` comes from the `sy-atlas-config` global (see `./atlasLocales`), not
- * from a constant — an operator turning a language off has to stop us telling
- * crawlers that language still has a page.
- *
- * `x-default` is the canonical *unchanged* because that URL genuinely serves
- * every visitor — the widget picks a language from the page, the browser or its
- * own `?locale`, so the parameter-free URL is the correct "we have no better
- * match" target rather than a synonym for English.
- *
- * Returns `[]` with no canonical: an hreflang cluster whose members are guesses
- * is worse than none.
- */
-export function hreflangAlternates(
-  canonical: string | null,
-  locales: readonly string[],
-): AtlasSeoAlternate[] {
-  if (!canonical || locales.length === 0) return []
-  const separator = canonical.includes('?') ? '&' : '?'
-  return [
-    ...locales.map((code) => ({
-      hreflang: code,
-      href: `${canonical}${separator}${LOCALE_QUERY_PARAM}=${code}`,
-    })),
-    { hreflang: 'x-default', href: canonical },
-  ]
 }
 
 /**
@@ -276,8 +236,11 @@ export interface RootSeoInput {
   /** The mount page's own URL, read from the client record — never rebuilt. */
   canonical: string | null
   locale: string
-  /** Enabled atlas locales, for the hreflang cluster. */
-  locales: readonly string[]
+  /**
+   * The hreflang rows: this route on each language's page — the owner's, else We Meditate's —
+   * plus `x-default` (`localizedUrlsFor`). Empty with no canonical.
+   */
+  alternates: AtlasSeoAlternate[]
   /** The route this document lives at. `/`, unless a home view took that (`/world`). */
   route?: string
 }
@@ -299,8 +262,11 @@ export interface EventSeoInput {
    */
   images: AtlasSeoImage[]
   locale: string
-  /** Enabled atlas locales, for the hreflang cluster. */
-  locales: readonly string[]
+  /**
+   * The hreflang rows: this route on each language's page — the owner's, else We Meditate's —
+   * plus `x-default` (`localizedUrlsFor`). Empty with no canonical.
+   */
+  alternates: AtlasSeoAlternate[]
 }
 
 /** Everything the endpoint resolved for a region route. */
@@ -318,8 +284,11 @@ export interface RegionSeoInput {
   events: AtlasSeoEventCard[]
   eventCount: number
   locale: string
-  /** Enabled atlas locales, for the hreflang cluster. */
-  locales: readonly string[]
+  /**
+   * The hreflang rows: this route on each language's page — the owner's, else We Meditate's —
+   * plus `x-default` (`localizedUrlsFor`). Empty with no canonical.
+   */
+  alternates: AtlasSeoAlternate[]
 }
 
 /**
@@ -399,7 +368,7 @@ function eventNode(input: EventSeoInput, content: AtlasSeoEventContent): JsonLdN
 
 /** The SEO answer for an event route. */
 export function buildEventSeo(input: EventSeoInput): AtlasSeoDocument {
-  const { event, route, canonical, breadcrumbs, images, locale, locales } = input
+  const { event, route, canonical, breadcrumbs, images, locale, alternates } = input
   const paragraphs = lexicalToParagraphs(event.description)
   const content: AtlasSeoEventContent = {
     title: event.title,
@@ -427,7 +396,7 @@ export function buildEventSeo(input: EventSeoInput): AtlasSeoDocument {
     title: event.title,
     description,
     canonical,
-    alternates: hreflangAlternates(canonical, locales),
+    alternates,
     openGraph: openGraph({
       title: event.title,
       description,
@@ -455,7 +424,7 @@ export function buildEventSeo(input: EventSeoInput): AtlasSeoDocument {
  * {@link breadcrumbList} applies everywhere else.
  */
 export function buildRootSeo(input: RootSeoInput): AtlasSeoDocument {
-  const { title, canonical, locale, locales } = input
+  const { title, canonical, locale, alternates } = input
   // The bound applies to the `<meta>` value alone, exactly as it does for an
   // event: `content.paragraphs` keeps the operator's full sentence, since
   // `root_description`'s own limit is advisory and a host renders that text as
@@ -475,7 +444,7 @@ export function buildRootSeo(input: RootSeoInput): AtlasSeoDocument {
     title,
     description,
     canonical,
-    alternates: hreflangAlternates(canonical, locales),
+    alternates,
     openGraph: openGraph({ title, description, canonical, locale, image: null }),
     jsonLdGraph: jsonLdGraph([
       compactNode({
@@ -503,7 +472,7 @@ export function buildRegionSeo(input: RegionSeoInput): AtlasSeoDocument {
     events,
     eventCount,
     locale,
-    locales,
+    alternates,
   } = input
 
   const content: AtlasSeoRegionContent = {
@@ -533,7 +502,7 @@ export function buildRegionSeo(input: RegionSeoInput): AtlasSeoDocument {
     // and let the host write its own — it knows its language, we don't.
     description: null,
     canonical,
-    alternates: hreflangAlternates(canonical, locales),
+    alternates,
     openGraph: openGraph({ title, description: null, canonical, locale, image: null }),
     jsonLdGraph: jsonLdGraph([
       compactNode({

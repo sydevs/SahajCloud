@@ -2828,6 +2828,9 @@ export interface ClientCanonicalVerification {
       width: number;
       height: number;
     };
+    locale?: string;
+    base?: string | null;
+    home?: string | null;
   } | null;
   failureCount: number;
   releasedAt?: string;

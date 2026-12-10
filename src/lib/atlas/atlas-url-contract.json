@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared canonical-Atlas-URL contract. SahajCloud builds these URLs (src/lib/atlas/canonicalUrl.ts); SahajAtlasWeb parses them back into a view, and SahajAtlasWordpress answers them as requests. Each asserts against its own byte-identical copy (SahajCloud src/lib/atlas/atlas-url-contract.json, the upstream; SahajAtlasWeb src/lib/shape/atlas-url-contract.json; SahajAtlasWordpress tests/atlas-url-contract.json), so sync it by raw GitHub URL rather than re-deriving the rules. `expected: null` means 'refuse to emit a URL', never 'emit a best guess'. `slugPattern` is a Unicode pattern: compile it with the `u` flag (PHP: `/u`). A slug keeps its native letters, lowercased; `webPath` carries them raw and the URL percent-encodes them (`encodeURI`), so a parser decodes each segment before matching it. `home` (optional, on a target) is the embed's home view: the webPath its bare page shows — the widget's `home` parameter, else the client's home region. That route's URL is the mount page itself, with nothing appended, and the world list (webPath `/`) moves to `worldRoute`. With no home, `/` is the mount page. A home that is not an emittable path is ignored. `reservedSegments` are the words a region slug may never be: the route parser drops each one wherever it appears, except `worldRoute`'s own word, which names the world list instead. Each repo pins its own copy of that list against this one.",
+  "$comment": "Shared canonical-Atlas-URL contract. SahajCloud builds these URLs (src/lib/atlas/canonicalUrl.ts); SahajAtlasWeb parses them back into a view, and SahajAtlasWordpress answers them as requests. Each asserts against its own byte-identical copy (SahajCloud src/lib/atlas/atlas-url-contract.json, the upstream; SahajAtlasWeb src/lib/shape/atlas-url-contract.json; SahajAtlasWordpress tests/atlas-url-contract.json), so sync it by raw GitHub URL rather than re-deriving the rules. `expected: null` means 'refuse to emit a URL', never 'emit a best guess'. `slugPattern` is a Unicode pattern: compile it with the `u` flag (PHP: `/u`). A slug keeps its native letters, lowercased; `webPath` carries them raw and the URL percent-encodes them (`encodeURI`), so a parser decodes each segment before matching it. `home` (optional, on a target) is the embed's home view: the webPath its bare page shows — the widget's `home` parameter, else the client's home region. That route's URL is the mount page itself, with nothing appended, and the world list (webPath `/`) moves to `worldRoute`. With no home, `/` is the mount page. A home that is not an emittable path is ignored. `reservedSegments` are the words a region slug may never be: the route parser drops each one wherever it appears, except `worldRoute`'s own word, which names the world list instead. Each repo pins its own copy of that list against this one. A target's `mount` is the page: in path routing it is the page's `base`, so a site's page in each language is a target of its own (`/fr/map`, a Polylang `/fr/trouver-un-cours/`), with its own `home`. We Meditate's page in a language is `/{locale}/map` in SahajCloud's casing (`/pt-BR/map`), English unprefixed.",
   "version": 3,
   "queryParam": "atlas",
   "worldRoute": "/world",
@@ -127,6 +127,51 @@
       "target": { "origin": "https://sahajayoga.de", "mount": "/kurse", "routing": "query" },
       "webPath": "/de/trier/universität-trier/1998",
       "expected": "https://sahajayoga.de/kurse?atlas=/de/trier/universit%C3%A4t-trier/1998"
+    },
+    {
+      "name": "path routing, a language page is its own base",
+      "target": { "origin": "https://sahajayoga.fr", "mount": "/fr/map", "routing": "path" },
+      "webPath": "/fr/paris",
+      "expected": "https://sahajayoga.fr/fr/map/fr/paris"
+    },
+    {
+      "name": "path routing, We Meditate's page in a region-tagged locale keeps its casing",
+      "target": { "origin": "https://wemeditate.com", "mount": "/pt-BR/map", "routing": "path" },
+      "webPath": "/br/sao-paulo",
+      "expected": "https://wemeditate.com/pt-BR/map/br/sao-paulo"
+    },
+    {
+      "name": "path routing, a language page's home view is that page",
+      "target": {
+        "origin": "https://wemeditate.com",
+        "mount": "/pt-BR/map",
+        "routing": "path",
+        "home": "/br"
+      },
+      "webPath": "/br",
+      "expected": "https://wemeditate.com/pt-BR/map"
+    },
+    {
+      "name": "path routing, a Polylang translation page with a trailing slash",
+      "target": {
+        "origin": "https://sahajayoga.ch",
+        "mount": "/fr/trouver-un-cours/",
+        "routing": "path",
+        "home": "/ch"
+      },
+      "webPath": "/ch/geneve",
+      "expected": "https://sahajayoga.ch/fr/trouver-un-cours/ch/geneve"
+    },
+    {
+      "name": "query routing, a translation page routes under its own address",
+      "target": {
+        "origin": "https://sahajayoga.ch",
+        "mount": "/fr/trouver-un-cours/",
+        "routing": "query",
+        "home": "/ch"
+      },
+      "webPath": "/",
+      "expected": "https://sahajayoga.ch/fr/trouver-un-cours/?atlas=/world"
     },
     {
       "name": "path routing, the home view is the mount page",

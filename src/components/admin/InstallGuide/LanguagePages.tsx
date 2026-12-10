@@ -1,0 +1,95 @@
+'use client'
+
+import { SelectInput } from '@payloadcms/ui'
+import React from 'react'
+
+import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
+import {
+  countingLanguagePages,
+  languagePageCandidates,
+  primaryLocale,
+  verifiedLanguagePages,
+} from '@/lib/clients/languagePages'
+import { normalizeMountPath } from '@/lib/clients/site'
+import { splitMountKey } from '@/lib/clients/verification'
+import { getLocaleLabel, isValidLocale } from '@/lib/locales'
+import type { Client, ClientLanguagePageChoices, ClientLanguagePages } from '@/payload-types'
+
+import styles from './InstallGuide.module.css'
+
+/**
+ * "Pages in other languages" (sydevs/SahajAtlasWeb#667): the map pages a site publishes beside
+ * its primary one, as the nightly check found them, and which one counts per language.
+ *
+ * Nothing here is entered: a page is listed once the widget on it reports its language, and
+ * counts once the overnight check has loaded it. The maintainer only picks, where a language has
+ * several, and until they do the first page verified in it counts. Renders nothing until a page
+ * in another language has reported.
+ */
+export function LanguagePages(props: {
+  pages: ClientLanguagePages | null | undefined
+  choices: ClientLanguagePageChoices | null | undefined
+  site: Client['site'] | null
+  language: string | null
+  embedMetadata: EmbedMetadata | null
+  onPick: (locale: string, mount: string) => void
+}): React.ReactElement | null {
+  const { pages, choices, site, language, embedMetadata, onPick } = props
+  const verified = verifiedLanguagePages({ pages, site, primaryLanguage: language })
+  const counting = countingLanguagePages({ pages, choices, site, primaryLanguage: language })
+  const waiting = languagePageCandidates({ embedMetadata, site, primaryLanguage: language }).filter(
+    (key) => !pages?.[key]?.verifiedAt,
+  )
+  if (verified.size === 0 && waiting.length === 0) return null
+
+  const name = (code: string) => (isValidLocale(code) ? getLocaleLabel(code) : code)
+  const address = (key: string) => {
+    const parts = splitMountKey(key)
+    return parts ? `${parts.domain}${normalizeMountPath(parts.mount)}` : key
+  }
+
+  return (
+    <section className={styles.section}>
+      <h3 className={styles.heading}>Pages in other languages</h3>
+      <p className={styles.intro}>
+        Your main page is in {name(primaryLocale(language))}. Search engines send people who speak
+        another language to your page in it, and to We Meditate’s map where you have none.
+      </p>
+      <ul className={styles.actions}>
+        {[...verified].map(([locale, list]) => {
+          const current = counting.get(locale)
+          return (
+            <li key={locale}>
+              <strong>{name(locale)}</strong>
+              {list.length === 1 ? (
+                <>: {address(list[0].key)}</>
+              ) : (
+                <SelectInput
+                  label={`Page that counts for ${name(locale)}`}
+                  name={`languagePages.${locale}`}
+                  onChange={(option) => {
+                    const mount = (option as { value?: string } | null)?.value
+                    if (mount) onPick(locale, mount)
+                  }}
+                  options={list.map((page) => ({ label: address(page.key), value: page.mount }))}
+                  path={`languagePages.${locale}`}
+                  value={current?.mount}
+                />
+              )}
+            </li>
+          )
+        })}
+        {waiting.map((key) => {
+          const reported = embedMetadata?.[key]?.language
+          return (
+            <li key={key}>
+              {reported ? <strong>{name(reported)}</strong> : null}
+              {reported ? ': ' : null}
+              {address(key)}, checked overnight
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}

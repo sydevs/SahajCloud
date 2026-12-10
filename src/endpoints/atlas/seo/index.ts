@@ -20,6 +20,9 @@ import { MAX_ATLAS_ROUTE_LENGTH, parseAtlasRoute } from './atlasRoute'
 import { jsonLdEscape } from './jsonLd'
 import { resolveAtlasSeo } from './resolve'
 
+/** The longest page address read; the same bound a reported mount key has. */
+const MAX_PAGE_LENGTH = 2048
+
 /** Pre-computed for the schema validation message (static, immutable). */
 const VALID_LOCALES_LIST = LOCALES.map((locale) => locale.code).join(', ')
 
@@ -32,6 +35,8 @@ const querySchema = z.object({
     .refine((value) => value === undefined || isValidLocale(value), {
       message: `Unknown locale. Expected one of: ${VALID_LOCALES_LIST}.`,
     }),
+  // A page this service has no record of reads as none, never as an error: the host cannot know.
+  page: z.string().max(MAX_PAGE_LENGTH).optional(),
 })
 
 const openapi = {
@@ -43,8 +48,10 @@ const openapi = {
     'metadata and page content. Redirect to `canonical` when it differs from your ' +
     'URL, and emit `jsonLd` as is. Regions have no description, so `description` is ' +
     '`null` for them. A route that names no region or event, such as `/search`, ' +
-    'returns the atlas root. A client that owns a home region is answered that ' +
-    'region for `/`, with its embed page as `canonical`, and `/world` is the world list.',
+    "returns the atlas root. Send `page`, your page's own address, so `/` is answered " +
+    "with the view your page shows bare — the script's `home`, else the region your " +
+    'service claims — and `/world` is the world list. `canonical` and `alternates` are ' +
+    "the page for each language: yours where you have one, else We Meditate's.",
   operationId: 'atlasSeo',
   parameters: [
     {
@@ -58,8 +65,19 @@ const openapi = {
       name: 'locale',
       in: 'query',
       required: false,
-      description: 'Locale to render. Defaults to `en`. Does not change `canonical`.',
+      description:
+        'Locale to render, and the language whose page `canonical` names. Defaults to `en`.',
       schema: { type: 'string', enum: LOCALES.map((l) => l.code) },
+    },
+    {
+      name: 'page',
+      in: 'query',
+      required: false,
+      description:
+        "The requesting page's own address with no atlas route: origin plus the `base` " +
+        'in path routing, origin plus path (and a WordPress `?p=`) in query routing. ' +
+        'An address the service has no record of is read as none.',
+      schema: { type: 'string', maxLength: MAX_PAGE_LENGTH },
     },
   ],
   responses: {
@@ -104,11 +122,10 @@ const openapi = {
  *
  * **Contract notes a consumer must not guess at:**
  *
- * - `canonical` is the document's own `webUrl`, **read, never recomputed**, so
- *   it is byte-identical to what every other surface publishes.
- * - `canonical` is **locale-free**, and so is the `x-default` alternate. Nothing
- *   in the atlas is localized; locales differ only in the widget's UI language,
- *   which the `alternates` carry as `?locale=`.
+ * - `canonical` is the route on **the owner's page in `locale`**, else We
+ *   Meditate's page in it (sydevs/SahajAtlasWeb#667). In the owner's primary
+ *   language it equals the document's `webUrl`. Each `alternates` row is the
+ *   same rule for another language, and `x-default` is the owner's primary page.
  * - `jsonLd` is **already serialized and escaped** for a
  *   `<script type="application/ld+json">`. Emit it verbatim; do not
  *   re-serialize it and do not HTML-escape it again.
@@ -178,7 +195,7 @@ export const atlasSeo: Endpoint = {
     await countClientRead(req)
 
     try {
-      const seo = await resolveAtlasSeo({ req, target, locale })
+      const seo = await resolveAtlasSeo({ req, target, locale, page: parsed.data.page })
       if (!seo) return errorResponse('That route does not name a region or an event.', 404)
 
       // ⚠ **The one place the graph is serialized** (#1055), so no other reader

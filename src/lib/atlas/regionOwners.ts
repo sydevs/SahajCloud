@@ -2,10 +2,15 @@ import type { CanonicalTarget } from './canonicalUrl'
 import type { PayloadRequest, Where } from 'payload'
 
 import type { RoutingMode } from '@/lib/clients/canonical'
+import { isHomeRoute } from '@/lib/clients/canonical'
+import type { PageAddress } from '@/lib/clients/languagePages'
+import { countingLanguagePages, primaryLocale } from '@/lib/clients/languagePages'
 import { verifiedHomeHost } from '@/lib/clients/site'
 import { serverEnv } from '@/lib/env'
+import { DEFAULT_LOCALE } from '@/lib/locales'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
+import type { ClientLanguagePageChoices, ClientLanguagePages } from '@/payload-types'
 
 import { buildCanonicalUrl, canonicalTargetForHost } from './canonicalUrl'
 import { getRegionTree } from './regionTree'
@@ -51,6 +56,15 @@ export interface CanonicalOwner {
    * Descendants of it carry the same owner but a different region id.
    */
   regionId: number | null
+  /** The locale the primary page speaks (`Clients.language`, `en` when unset), which its own canonical speaks. */
+  language: string
+  /**
+   * The primary page's home view as its marker attested it, or `null` when its script names
+   * none and the home region is the home view (sydevs/SahajAtlasWeb#667).
+   */
+  home: string | null
+  /** The page that counts for each other language, keyed by locale code (`languagePages.ts`). */
+  pages: ReadonlyMap<string, PageAddress>
 }
 
 /** The `clients` row shape these resolvers read. */
@@ -59,13 +73,20 @@ export interface ClientRow {
   region?: unknown
   enabled?: boolean | null
   /** The address the service is at now, which the verified page must still be. */
-  site?: { domain?: string | null; page?: string | null } | null
+  site?: {
+    domain?: string | null
+    page?: string | null
+    languagePages?: ClientLanguagePageChoices
+  } | null
+  language?: string | null
   canonical?: {
     owned?: boolean | null
+    pages?: ClientLanguagePages | null
     verification?: {
       verified?: {
         domain?: string | null
         mount?: string | null
+        home?: string | null
       } | null
       /** What the CMS observed about the host's own server — the routing verdict. */
       routingProbe?: { verdict?: RoutingMode | null } | null
@@ -127,7 +148,7 @@ export async function loadRegionClaims<Owner>(
     // stable across requests, instead of depending on row order.
     sort: 'id',
     where: { and: [...eligible, { region: { exists: true } }] },
-    select: { region: true, canonical: true, enabled: true, site: true },
+    select: { region: true, canonical: true, enabled: true, site: true, language: true },
   })
 
   const owners = new Map<number, Owner>()
@@ -186,6 +207,16 @@ function canonicalOwnerFrom(row: ClientRow): CanonicalOwner | undefined {
     // actually does. The resolver reads the row with its own `select`, which
     // does not run the `canonical.routing` hook, so the default is applied here.
     routing: row.canonical?.verification?.routingProbe?.verdict ?? 'query',
+    language: primaryLocale(row.language),
+    home: isHomeRoute(row.canonical?.verification?.verified?.home)
+      ? row.canonical.verification.verified.home
+      : null,
+    pages: countingLanguagePages({
+      pages: row.canonical?.pages,
+      choices: row.site?.languagePages,
+      site: row.site,
+      primaryLanguage: row.language,
+    }),
   }
 }
 
@@ -267,7 +298,7 @@ export async function canonicalOwnerForClient(
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { canonical: true, site: true, region: true },
+    select: { canonical: true, site: true, region: true, language: true },
     req,
   })
 
@@ -345,114 +376,118 @@ export function getRegionOwners(req: PayloadRequest): Promise<Map<number, Canoni
 }
 
 /**
- * The canonical target for an owner: its own, or the env-var We Meditate
- * surface when it has none it can publish.
+ * We Meditate's own map page in `locale`: `/map` in English, `/{locale}/map` in every other
+ * language SahajCloud defines, spelled as SahajCloud spells it (`/pt-BR/map`). The last rung
+ * of every canonical URL, and the page a language a site has no page in links to
+ * (sydevs/SahajAtlasWeb#667). It routes by `path` and has no home view.
  *
- * That last rung routes by `path`. We Meditate mounts the widget on a real
- * page of its own (`/map`), rather than embedding it in someone else's.
- * That is also why `SAHAJATLAS_URL` is no longer a canonical base anywhere:
- * the Atlas host is `noindex` on three layers.
- *
- * **The #652 fallback client is passed here as the owner**, not alongside
- * one. It is the same `CanonicalOwner` shape a subtree owner has, and it
- * takes the same host check, so the two cannot disagree about what a
- * publishable canonical looks like. Precedence is the caller's business.
- * {@link canonicalTargetForRegion} settles it by not resolving the fallback at
- * all when the region has an owner.
+ * `SAHAJATLAS_URL` is a canonical base nowhere: the Atlas host is `noindex` on three layers.
  */
-export function canonicalTargetFor(owner: CanonicalOwner | undefined): CanonicalTarget {
-  // An owner whose verified host is not a bare host cannot make a
-  // canonical URL — see `canonicalTargetForHost`. (A port survives
-  // the origin check, which compares port-stripped hostnames.) Treat this
-  // as no owner, rather than publishing a host nobody chose.
-  const owned = owner ? canonicalTargetForHost(owner, owner.routing) : null
-  if (owned) return owned
-
+export function weMeditateTarget(locale?: string | null): CanonicalTarget {
+  const base = serverEnv.WEMEDITATE_ATLAS_BASE_PATH
   return {
     origin: serverEnv.WEMEDITATE_WEB_URL,
-    mount: serverEnv.WEMEDITATE_ATLAS_BASE_PATH,
+    mount: !locale || locale === DEFAULT_LOCALE ? base : `/${locale}${base}`,
     routing: 'path',
   }
 }
 
 /**
- * The region `clientId` claims as its own, whose page is its mount (#1384), or
- * `null`. Read off the resolved ownership map, so a client that cannot publish
- * a canonical, and the loser of a duplicate claim (the lower id wins), both
- * read as none — the same rule every canonical URL follows.
- *
- * `clientId` is optional because an unauthenticated caller has none, and it
- * matches no owner, which is the answer either way.
+ * The route `owner`'s primary page shows bare: its script's `home`, else the region it claims.
+ * `undefined` when it shows the world list.
  */
-export function homeRegionId(
-  ownerById: ReadonlyMap<number, CanonicalOwner>,
-  clientId: number | undefined,
-): number | null {
-  for (const [regionId, owner] of ownerById) {
-    if (owner.clientId === clientId && owner.regionId === regionId) return regionId
-  }
-  return null
+export function ownerHomeRoute(
+  owner: CanonicalOwner,
+  pathById: ReadonlyMap<number, string>,
+): string | undefined {
+  return owner.home ?? (owner.regionId == null ? undefined : pathById.get(owner.regionId))
 }
 
 /**
- * The region `owner` calls home and its route, or `undefined` when it has none
- * it may publish (see {@link homeRegionId}).
+ * The page `owner` publishes `locale` on, as a target — its primary page for the primary's own
+ * language, or for no language at all, and the page counting for any other — or `null` when it
+ * has none there it may publish.
+ *
+ * A page carries its own home view, so `buildCanonicalUrl` answers that route with the bare page
+ * and every other route under it as usual. A page whose script names none shows the region the
+ * service claims, as the widget does.
  */
-export async function getHomeRegion(
+export function ownerPageTarget(
+  owner: CanonicalOwner | undefined,
+  locale: string | null | undefined,
+  pathById: ReadonlyMap<number, string>,
+): CanonicalTarget | null {
+  if (!owner) return null
+  const region = owner.regionId == null ? undefined : pathById.get(owner.regionId)
+
+  if (!locale || locale === owner.language) {
+    // An owner whose verified host is not a bare host cannot make a canonical URL — see
+    // `canonicalTargetForHost` — and reads as no owner, rather than publishing a host nobody chose.
+    const primary = canonicalTargetForHost(owner, owner.routing)
+    const home = ownerHomeRoute(owner, pathById)
+    return primary && home ? { ...primary, home } : primary
+  }
+
+  const page = owner.pages.get(locale)
+  if (!page) return null
+  const target = canonicalTargetForHost(page, page.routing)
+  const home = page.home ?? region
+  return target && home ? { ...target, home } : target
+}
+
+/**
+ * The canonical target for an owner's primary page, or We Meditate's English one when it has
+ * none it can publish.
+ *
+ * **The #652 fallback client is passed here as the owner**, not alongside one. It is the same
+ * `CanonicalOwner` shape a subtree owner has, and it takes the same host check, so the two
+ * cannot disagree about what a publishable canonical looks like. Precedence is the caller's
+ * business: {@link ownerForRegion} settles it by not resolving the fallback at all when the
+ * region has an owner.
+ */
+export async function canonicalTargetFor(
   req: PayloadRequest,
   owner: CanonicalOwner | undefined,
-): Promise<{ id: number; webPath: string } | undefined> {
-  if (!owner || owner.regionId == null) return undefined
-  const [owners, { pathById }] = await Promise.all([getRegionOwners(req), getRegionTree(req)])
-  const id = homeRegionId(owners, owner.clientId)
-  const webPath = id == null ? undefined : pathById.get(id)
-  return id != null && webPath ? { id, webPath } : undefined
+): Promise<CanonicalTarget> {
+  const { pathById } = await getRegionTree(req)
+  return ownerPageTarget(owner, null, pathById) ?? weMeditateTarget()
 }
 
 /**
- * The target a URL under `regionId` is built on: the owner's own, or the #652
- * fallback's, or the We Meditate surface.
+ * The owner whose pages a URL under `regionId` is built on: the region's own, or the #652
+ * fallback's, or `undefined` for the We Meditate surface.
  *
- * An owner's target carries its home region as `home`, so
- * `buildCanonicalUrl` answers that region with the bare mount page (#1384),
- * and every other path under it as usual.
- *
- * **The fallback read is deliberately after the early return.** An owned
- * region resolves on exactly the two queries it did before #652. Only a
- * region nothing claims pays for the `sy-atlas-config` lookup, and then
- * only once per request.
+ * **The fallback read is deliberately after the early return.** An owned region resolves on
+ * exactly the two queries it did before #652. Only a region nothing claims pays for the
+ * `sy-atlas-config` lookup, and then only once per request.
  */
-async function canonicalTargetForRegion(
+async function ownerForRegion(
   req: PayloadRequest,
   regionId: number | null,
-): Promise<CanonicalTarget> {
+): Promise<CanonicalOwner | undefined> {
   const owner = regionId == null ? undefined : (await getRegionOwners(req)).get(regionId)
-  const owned = owner ? canonicalTargetForHost(owner, owner.routing) : null
-  if (owned) {
-    const { pathById } = await getRegionTree(req)
-    const home = owner?.regionId == null ? undefined : pathById.get(owner.regionId)
-    return home ? { ...owned, home } : owned
-  }
-
-  return canonicalTargetFor(await getCanonicalFallbackOwner(req))
+  if (owner && canonicalTargetForHost(owner, owner.routing)) return owner
+  return getCanonicalFallbackOwner(req)
 }
 
 /**
- * The canonical URL of `webPath` — a region's or an event's — under the owner
- * of `regionId`, or `null` when the owner's record cannot make a valid URL.
+ * The canonical URL of `webPath` — a region's or an event's — under the owner of `regionId`,
+ * on its primary page, or `null` when the owner's record cannot make a valid URL.
  *
- * The one composition every published Atlas URL goes through: `webUrl` on
- * Regions and Events, and breadcrumb rungs. Resolving per region, rather than
- * reusing the terminal document's owner, is the point: ownership is
- * per-subtree, so `/gb` and `/gb/greater-london` legitimately live on
- * different domains. Both lookups are per-request memoized maps.
+ * The locale-free composition: `webUrl` on Regions and Events, which emails and the sitemap
+ * read. Resolving per region, rather than reusing the terminal document's owner, is the point:
+ * ownership is per-subtree, so `/gb` and `/gb/greater-london` legitimately live on different
+ * domains. Both lookups are per-request memoized maps.
  */
 export async function getCanonicalUrl(
   req: PayloadRequest,
   regionId: number | null,
   webPath: string,
 ): Promise<string | null> {
-  return buildCanonicalUrl(await canonicalTargetForRegion(req, regionId), webPath)
+  return buildCanonicalUrl(
+    await canonicalTargetFor(req, await ownerForRegion(req, regionId)),
+    webPath,
+  )
 }
 
 /** A region's canonical URL from its id alone, for a region not read (an ancestor). */
@@ -462,4 +497,93 @@ export async function getCanonicalUrlForRegion(
 ): Promise<string | null> {
   const path = (await getRegionTree(req)).pathById.get(regionId)
   return path === undefined ? null : getCanonicalUrl(req, regionId, path)
+}
+
+/** One `<link rel="alternate">` row. */
+export interface PageAlternate {
+  hreflang: string
+  href: string
+}
+
+/** A route's URL in one language, and in every language a host can link to beside it. */
+export interface LocalizedUrls {
+  canonical: string | null
+  alternates: PageAlternate[]
+}
+
+/**
+ * `webPath`'s URL in `locale`, and its alternates, on `owner`'s pages (sydevs/SahajAtlasWeb#667).
+ *
+ * Each language is the owner's page in it, and otherwise We Meditate's page in it — never a
+ * `?locale=` copy of the owner's own page. `x-default` is the owner's primary page, else We
+ * Meditate's English one. No canonical means no alternates: a cluster of guesses is worse than none.
+ */
+export function localizedUrlsFor(args: {
+  owner: CanonicalOwner | undefined
+  pathById: ReadonlyMap<number, string>
+  webPath: string
+  locale: string
+  locales: readonly string[]
+}): LocalizedUrls {
+  const { owner, pathById, webPath, locale, locales } = args
+  const urlIn = (code: string | null) =>
+    buildCanonicalUrl(ownerPageTarget(owner, code, pathById) ?? weMeditateTarget(code), webPath)
+
+  const canonical = urlIn(locale)
+  const xDefault = buildCanonicalUrl(
+    ownerPageTarget(owner, null, pathById) ?? weMeditateTarget(),
+    webPath,
+  )
+  if (!canonical || !xDefault) return { canonical, alternates: [] }
+
+  const alternates: PageAlternate[] = []
+  for (const code of locales) {
+    const href = urlIn(code)
+    if (href) alternates.push({ hreflang: code, href })
+  }
+  alternates.push({ hreflang: 'x-default', href: xDefault })
+  return { canonical, alternates }
+}
+
+/** {@link localizedUrlsFor} for a route under `regionId`, on that region's owner. */
+export async function getLocalizedUrls(
+  req: PayloadRequest,
+  args: { regionId: number | null; webPath: string; locale: string; locales: readonly string[] },
+): Promise<LocalizedUrls> {
+  const [owner, { pathById }] = await Promise.all([
+    ownerForRegion(req, args.regionId),
+    getRegionTree(req),
+  ])
+  return localizedUrlsFor({ ...args, owner, pathById })
+}
+
+/** A region's URL in `locale`, from its id alone — a breadcrumb rung. */
+export async function getLocalizedUrlForRegion(
+  req: PayloadRequest,
+  regionId: number,
+  locale: string,
+): Promise<string | null> {
+  const webPath = (await getRegionTree(req)).pathById.get(regionId)
+  if (webPath === undefined) return null
+  return (await getLocalizedUrls(req, { regionId, webPath, locale, locales: [] })).canonical
+}
+
+/**
+ * The route `clientId`'s primary page shows bare — its home view — while it owns the region it
+ * claims, else `null`. Read off the resolved ownership map, so a client that cannot publish a
+ * canonical, and the loser of a duplicate claim (the lower id wins), both read as none.
+ *
+ * `clientId` is optional because an unauthenticated caller has none, which is the answer either way.
+ */
+export async function getClientHomeRoute(
+  req: PayloadRequest,
+  clientId: number | undefined,
+): Promise<string | null> {
+  const [owners, { pathById }] = await Promise.all([getRegionOwners(req), getRegionTree(req)])
+  for (const [regionId, owner] of owners) {
+    if (owner.clientId === clientId && owner.regionId === regionId) {
+      return ownerHomeRoute(owner, pathById) ?? null
+    }
+  }
+  return null
 }

@@ -126,9 +126,19 @@ Read it at the call site, as `verification?.routingProbe?.verdict ?? 'query'` �
 
 Vocabulary lives in `src/lib/clients/canonical.ts`, the verification contract in `src/lib/clients/verification.ts` — not the collection folder, since the job and the verifier both need it (`src/AGENTS.md` rule 4). `legacyConfig` was removed, not promoted: nothing backfills from it, since ownership now requires a verified reported embed.
 
+### Pages in other languages (sydevs/SahajAtlasWeb#667)
+
+The primary page is one page in one language (`Clients.language`). A site publishing in several languages has a map page in each, and those are **found, never configured**:
+
+- **The widget reports each page it runs on** with its `language`, its path router's `base` and its script's `home` (`embedMetadata`), and its marker attests the same three keys (`readinessMarkerSchema`). In path routing the reported `pathname` is the page's `base`, never the route under it, so one page is one mount key.
+- **VerifyEmbeds loads each candidate** — on the site's hosts, not the primary page, reporting a language other than the primary's, newest first, at most `MAX_LANGUAGE_PAGE_CANDIDATES` — and probes its routing when its marker names a `base`. It stores what the **marker** attests, never the report, on `canonical.pages` (raw SQL, `src/jobs/VerifyEmbeds/languagePageRun.ts`). Three failures stop a page counting, as for the primary. ⚠ **Not on a Check press**: those renders would push a press past Cloudflare's 100-second origin limit, so a new page counts from the next night.
+- **The page that counts per language** is the maintainer's pick on the Install tab (`site.languagePages`, `{ locale: path }`) while it is verified, else the page verified first in that language — so a second page added later never displaces the main one by itself. `countingLanguagePages` is the one rule, read by the resolvers and the Install tab alike.
+- ⚠ **`Clients.language` is a language and a marker names a locale** (`pt` vs `pt-BR`): compare them only through `primaryLocale`.
+- The primary page alone owns the region, is SEO-checked and is the `x-default`. What a page in another language changes is the canonical and the alternates `GET /api/atlas/seo` answers (`src/endpoints/atlas/AGENTS.md`).
+
 ### `embedMetadata` — what the widget observed
 
-Admin-readonly JSON, keyed by **origin + pathname**, one record per mount (`mode`, `topLevel`, `urlWritable`, `paramPersisted`, `routing`, `lastSeen`). It stays a JSON column because nothing queries it — the ownership resolver loads every client (`pagination: false`, ~31 rows) and filters in memory. ⚠ Revisit if the client count grows an order of magnitude. A `jsonSchema` lets Payload generate the type and reject a malformed write.
+Admin-readonly JSON, keyed by **origin + pathname**, one record per mount (`mode`, `topLevel`, `urlWritable`, `paramPersisted`, `routing`, `lastSeen`, and from widgets after #667 `language`, `base` and `home`). It stays a JSON column because nothing queries it — the ownership resolver loads every client (`pagination: false`, ~31 rows) and filters in memory. ⚠ Revisit if the client count grows an order of magnitude. A `jsonSchema` lets Payload generate the type and reject a malformed write.
 
 **Canonical viability is automatic. Canonical _identity_ is not.** A human designates which discovered mount is canonical. The metadata only decides whether that mount still qualifies. This bounds tampering: a forged report can assert viability only for a mount someone already chose, never invent one the verifier hasn't seen.
 

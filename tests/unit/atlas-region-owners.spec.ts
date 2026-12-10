@@ -9,7 +9,12 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CanonicalOwner } from '@/lib/atlas/regionOwners'
-import { canonicalTargetFor, resolveOwnersByRegion } from '@/lib/atlas/regionOwners'
+import {
+  localizedUrlsFor,
+  ownerPageTarget,
+  resolveOwnersByRegion,
+  weMeditateTarget,
+} from '@/lib/atlas/regionOwners'
 import { buildRegionPath, descendantRegionIds } from '@/lib/atlas/regionTree'
 
 /**
@@ -35,6 +40,9 @@ const owner = (clientId: number, domain: string): CanonicalOwner => ({
   domain,
   mount: '/',
   routing: 'query',
+  language: 'en',
+  home: null,
+  pages: new Map(),
 })
 
 const UK = owner(10, 'sahajayoga.org.uk')
@@ -95,40 +103,111 @@ describe('resolveOwnersByRegion', () => {
   })
 })
 
-describe('canonicalTargetFor', () => {
+describe('ownerPageTarget', () => {
+  const PATHS = new Map([
+    [1, '/gb'],
+    [3, '/gb/greater-london'],
+  ])
+
   it('states https itself rather than trusting the stored host', () => {
-    const target = canonicalTargetFor({ ...LONDON, mount: '/classes', routing: 'path' })
+    expect(ownerPageTarget({ ...LONDON, mount: '/classes', routing: 'path' }, null, PATHS)).toEqual(
+      {
+        origin: 'https://sahajayogalondon.co.uk',
+        mount: '/classes',
+        routing: 'path',
+      },
+    )
+  })
+
+  it("carries the home view: the script's, else the region the owner claims", () => {
+    expect(ownerPageTarget({ ...LONDON, regionId: 3 }, 'en', PATHS)?.home).toBe(
+      '/gb/greater-london',
+    )
+    expect(ownerPageTarget({ ...LONDON, regionId: 3, home: '/gb' }, 'en', PATHS)?.home).toBe('/gb')
+  })
+
+  it('answers the page counting for another language, and none where there is none', () => {
+    const pages = new Map([
+      [
+        'fr',
+        {
+          key: 'https://sahajayogalondon.co.uk/fr/cours',
+          domain: 'sahajayogalondon.co.uk',
+          mount: '/fr/cours',
+          routing: 'path' as const,
+          home: null,
+        },
+      ],
+    ])
+    const target = ownerPageTarget({ ...LONDON, regionId: 3, pages }, 'fr', PATHS)
     expect(target).toEqual({
       origin: 'https://sahajayogalondon.co.uk',
-      mount: '/classes',
+      mount: '/fr/cours',
       routing: 'path',
+      home: '/gb/greater-london',
     })
+    expect(ownerPageTarget(LONDON, 'de', PATHS)).toBeNull()
+    expect(ownerPageTarget(undefined, null, PATHS)).toBeNull()
+  })
+})
+
+describe('weMeditateTarget', () => {
+  it('routes by path, prefixing every language but English as SahajCloud spells it', () => {
+    const english = weMeditateTarget('en')
+    expect(english.routing).toBe('path')
+    expect(english.origin).not.toContain('sahajatlas')
+    expect(weMeditateTarget('pt-BR').mount).toBe(`/pt-BR${english.mount}`)
+    expect(weMeditateTarget().mount).toBe(english.mount)
+  })
+})
+
+describe('localizedUrlsFor', () => {
+  const PATHS = new Map<number, string>()
+  const FRENCH = new Map([
+    [
+      'fr',
+      {
+        key: 'https://sahajayoga.org.uk/fr',
+        domain: 'sahajayoga.org.uk',
+        mount: '/fr',
+        routing: 'query' as const,
+        home: null,
+      },
+    ],
+  ])
+  const urls = (locale: string) =>
+    localizedUrlsFor({
+      owner: { ...UK, pages: FRENCH },
+      pathById: PATHS,
+      webPath: '/gb/leeds',
+      locale,
+      locales: ['en', 'fr', 'de'],
+    })
+  const we = (code: string) => `${weMeditateTarget(code).origin}${weMeditateTarget(code).mount}`
+
+  it("puts each language on the owner's page in it, else on We Meditate's", () => {
+    expect(urls('en').alternates).toEqual([
+      { hreflang: 'en', href: 'https://sahajayoga.org.uk/?atlas=/gb/leeds' },
+      { hreflang: 'fr', href: 'https://sahajayoga.org.uk/fr?atlas=/gb/leeds' },
+      { hreflang: 'de', href: `${we('de')}/gb/leeds` },
+      { hreflang: 'x-default', href: 'https://sahajayoga.org.uk/?atlas=/gb/leeds' },
+    ])
   })
 
-  it('falls back to the We Meditate surface, routing by path', () => {
-    const target = canonicalTargetFor(undefined)
-    expect(target.routing).toBe('path')
-    expect(target.origin).not.toContain('sahajatlas')
+  it("names the requested language's page as the canonical", () => {
+    expect(urls('fr').canonical).toBe('https://sahajayoga.org.uk/fr?atlas=/gb/leeds')
+    expect(urls('de').canonical).toBe(`${we('de')}/gb/leeds`)
   })
 
-  // #652: the fallback client is passed here AS the owner, not beside one —
-  // this function ranks nothing. Precedence is `canonicalTargetForRegion` returning
-  // before it resolves a fallback at all, which only a database can show, so it
-  // is asserted in `region-canonical-url.int.spec.ts` and not here.
-  const FALLBACK: CanonicalOwner = {
-    clientId: 9,
-    regionId: null,
-    domain: 'wemeditate.com',
-    mount: '/map',
-    routing: 'path',
-  }
-
-  it('treats the fallback client as an ordinary owner', () => {
-    expect(canonicalTargetFor(FALLBACK)).toEqual({
-      origin: 'https://wemeditate.com',
-      mount: '/map',
-      routing: 'path',
+  it("falls through to We Meditate's English page as x-default without an owner", () => {
+    const { alternates } = localizedUrlsFor({
+      owner: undefined,
+      pathById: PATHS,
+      webPath: '/gb',
+      locale: 'en',
+      locales: [],
     })
+    expect(alternates).toEqual([{ hreflang: 'x-default', href: `${we('en')}/gb` }])
   })
 })
 

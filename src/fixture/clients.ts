@@ -48,12 +48,28 @@ export default fixture('clients', [
       canonical: {
         owned: true,
         nextVerifyAt: at({ days: 1, hour: 3 }),
+        // A page in French the nightly check verified, so the Install tab lists it as counting
+        // and the SEO answer's `fr` alternate is this page (sydevs/SahajAtlasWeb#667).
+        pages: {
+          'https://classes.fixture-vasanta.example.invalid/fr/cours': {
+            language: 'fr',
+            routing: 'path',
+            base: '/fr/cours',
+            home: null,
+            verifiedAt: at({ days: -2, hour: 3 }),
+            checkedAt: at({ days: -2, hour: 3 }),
+            failureCount: 0,
+          },
+        },
         verification: {
           verified: {
             domain: 'classes.fixture-vasanta.example.invalid',
             mount: '/classes',
             widgetVersion: 12,
             at: at({ days: -2, hour: 3 }),
+            locale: 'en',
+            base: '/classes',
+            home: null,
           },
           failureCount: 0,
           attempts: [
@@ -85,7 +101,33 @@ export default fixture('clients', [
           urlWritable: true,
           paramPersisted: false,
           routing: 'path',
+          language: 'en',
+          base: '/classes',
+          home: null,
           lastSeen: at({ days: -1, hour: 9 }),
+        },
+        'https://classes.fixture-vasanta.example.invalid/fr/cours': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          language: 'fr',
+          base: '/fr/cours',
+          home: null,
+          lastSeen: at({ days: -1, hour: 10 }),
+        },
+        // Reported, not yet checked: listed on the Install tab as checked overnight.
+        'https://classes.fixture-vasanta.example.invalid/de/kurse': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          language: 'de',
+          base: '/de/kurse',
+          home: null,
+          lastSeen: at({ days: 0, hour: 7 }),
         },
         'https://classes.fixture-vasanta.example.invalid/events': {
           mode: 'iframe',

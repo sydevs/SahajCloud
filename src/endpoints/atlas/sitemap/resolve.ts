@@ -3,7 +3,11 @@ import type { AtlasSitemapUrl } from '../../responseTypes'
 import type { PayloadRequest, SelectType } from 'payload'
 
 import { andWhere, notFinishedWhere } from '@/collections/Events/lifecycle/finished'
-import { getCanonicalFallbackOwner, getRegionOwners, homeRegionId } from '@/lib/atlas/regionOwners'
+import {
+  getCanonicalFallbackOwner,
+  getClientHomeRoute,
+  getRegionOwners,
+} from '@/lib/atlas/regionOwners'
 import { getRegionTree } from '@/lib/atlas/regionTree'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
@@ -157,10 +161,8 @@ export async function resolveAtlasSitemap(args: {
     if (doc.webPath && title) titleByRoute.set(doc.webPath, title)
   }
 
-  // The tree is already loaded for the ownership map, so this costs no read.
-  const homeId = homeRegionId(ownerById, clientId)
-  const mountRoute =
-    homeId === null ? null : ((await getRegionTree(req)).pathById.get(homeId) ?? null)
+  // Off the memoized ownership map and tree, so this costs no read.
+  const mountRoute = await getClientHomeRoute(req, clientId)
 
   return { urls: sitemapUrls(docs), titleByRoute, mountRoute }
 }

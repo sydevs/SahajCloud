@@ -30,7 +30,7 @@ import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { EmbedHeight } from '@/lib/clients/site'
 import { ownedHost, primaryPageUrl, reportedMountsFor } from '@/lib/clients/site'
 import type { CanonicalVerification } from '@/lib/clients/verification'
-import type { Client } from '@/payload-types'
+import type { Client, ClientLanguagePages } from '@/payload-types'
 
 import { InstallBanners } from './InstallBanners'
 import styles from './InstallGuide.module.css'
@@ -46,6 +46,7 @@ import {
   type StepStatus,
 } from './installModel'
 import { InstallProgress } from './InstallProgress'
+import { LanguagePages } from './LanguagePages'
 import {
   hostHints,
   PLATFORM_LABELS,
@@ -103,6 +104,8 @@ interface InstallGuideProps {
   languageOptions: Array<{ label: string; value: string }>
   initialEmbedMetadata: EmbedMetadata | null
   initialVerification: CanonicalVerification | null
+  /** The pages in other languages the nightly check found (`canonical.pages`). */
+  initialLanguagePages: ClientLanguagePages | null
   /** Whether this service's site is the home for its region's links. */
   initialOwned: boolean
   /** The region's name, or `null` for a worldwide map. Set by an admin, read-only here. */
@@ -203,6 +206,8 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const [owned, setOwned] = useState(props.initialOwned)
   const [embedMetadata, setEmbedMetadata] = useState(props.initialEmbedMetadata)
   const [verification, setVerification] = useState(props.initialVerification)
+  const [languagePages, setLanguagePages] = useState(props.initialLanguagePages)
+  const [pageChoices, setPageChoices] = useState(saved?.languagePages ?? null)
   const { state: saveState, save } = useSiteSave(clientId)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ from: CheckSource; banner: BannerContent } | null>(null)
@@ -343,6 +348,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
         lastRead.current = text
         setEmbedMetadata((body.embedMetadata ?? null) as EmbedMetadata | null)
         setVerification((body.canonical?.verification ?? null) as CanonicalVerification | null)
+        setLanguagePages(body.canonical?.pages ?? null)
         setOwned(ownedHost(body) !== null)
       }
       return body
@@ -659,6 +665,22 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
               </Button>
             </div>
           </section>
+        ) : null}
+
+        {ready ? (
+          <LanguagePages
+            choices={pageChoices}
+            embedMetadata={embedMetadata}
+            language={language}
+            onPick={(locale, mount) => {
+              const next = { ...pageChoices, [locale]: mount }
+              setPageChoices(next)
+              // A group saved in part keeps its other fields: Payload fills them from the row.
+              save({ site: { languagePages: next } })
+            }}
+            pages={languagePages}
+            site={{ ...saved, domain: address.host ?? saved?.domain, page: atlasPath }}
+          />
         ) : null}
 
         {/* Last, and only while the widget reported a box too small to browse in: it is a

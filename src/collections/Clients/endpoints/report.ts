@@ -107,12 +107,15 @@ export const embedReportBody = z.object({
     .string()
     .refine(isValidLocale)
     .optional()
+    // A malformed optional value is dropped, never the whole report: the mount is still worth knowing.
+    .catch(undefined)
     .describe('The language the widget runs in on this page, as a SahajCloud locale code.'),
   base: z
     .string()
     .refine(isPageBase)
     .nullable()
     .optional()
+    .catch(undefined)
     .describe(
       "The path router's prefix — the page itself, with no trailing slash (`''` at the site root). " +
         '`null` when the widget is not path-routing.',
@@ -122,6 +125,7 @@ export const embedReportBody = z.object({
     .refine(isHomeRoute)
     .nullable()
     .optional()
+    .catch(undefined)
     .describe("The embed's home view as its script names it; `null` when it names none."),
 })
 

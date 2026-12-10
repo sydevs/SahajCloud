@@ -1,7 +1,6 @@
 import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
-import { getRegionOwners, homeRegionId } from '@/lib/atlas/regionOwners'
 import { siteHosts } from '@/lib/clients/site'
 import { parseQuery, readFailureResponse, requireClientAccess } from '@/lib/endpoints'
 import { baseLanguage, DEFAULT_LOCALE, localeForLanguage } from '@/lib/locales'
@@ -16,6 +15,7 @@ import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
 
 import { parseAtlasRoute } from '../../seo/atlasRoute'
+import { callerHomeRoute } from '../../seo/callerHome'
 import { resolveAtlasSeo } from '../../seo/resolve'
 import { type AtlasWixRouteResponse, wixRouteQuery } from '../contract'
 import {
@@ -116,19 +116,18 @@ export const atlasWixRoute: Endpoint = {
       let relation = routeRelation(requestedRoute, seo.route)
       let toMount = false
 
-      // A client's own region is its mount page (#1384): `/` answers it, so the
-      // root is that page itself, and the region's own route moves to the prefix.
-      // Only a region answer can be either, so no other route asks.
-      if (!probe && seo.type === 'region') {
-        if (target.kind === 'root') {
-          relation = routeRelation(requestedRoute, '/')
-        } else if (
-          relation === 'exact' &&
-          homeRegionId(await getRegionOwners(req), client?.id) === seo.id
-        ) {
-          relation = 'moved'
-          toMount = true
-        }
+      // The page's home view is the page itself (#1384, sydevs/SahajAtlasWeb#667): `/`
+      // answers it, and the home view's own route moves to the prefix.
+      if (!probe && target.kind === 'root' && !target.world) {
+        relation = routeRelation(requestedRoute, '/')
+      } else if (
+        !probe &&
+        relation === 'exact' &&
+        seo.type !== 'root' &&
+        (await callerHomeRoute(req)) === seo.route
+      ) {
+        relation = 'moved'
+        toMount = true
       }
 
       // The service's own primary page, not the request: a Wix router calls us

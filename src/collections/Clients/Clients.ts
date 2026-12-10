@@ -100,6 +100,11 @@ const canonicalVerificationSchema: JSONSchema4 = {
           required: ['width', 'height'],
           properties: { width: { type: 'number' }, height: { type: 'number' } },
         },
+        // What the page's own marker said about it (sydevs/SahajAtlasWeb#667): its language,
+        // its path router's base and its script's home view. Optional, as `tooSmall` is.
+        locale: { type: 'string' },
+        base: { type: ['string', 'null'] },
+        home: { type: ['string', 'null'] },
       },
     },
     failureCount: { type: 'number', minimum: 0 },

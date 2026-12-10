@@ -593,8 +593,11 @@ describe('atlasSeo endpoint', () => {
     it('emits English plus an x-default pointing at the canonical, unconfigured', async () => {
       const { body } = await callSeo({ route: '/united-kingdom' })
       expect(body.alternates.map((row) => row.hreflang)).toEqual(['en', 'x-default'])
-      expect(body.alternates.at(-1)).toEqual({ hreflang: 'x-default', href: body.canonical })
-      expect(body.alternates[0]?.href).toBe(`${body.canonical}?locale=en`)
+      // The owner's primary page speaks English, so both rows are that page.
+      expect(body.alternates).toEqual([
+        { hreflang: 'en', href: body.canonical },
+        { hreflang: 'x-default', href: body.canonical },
+      ])
     })
 
     // Isolated: these mutate a global every other case reads, so the set is
@@ -642,10 +645,12 @@ describe('atlasSeo endpoint', () => {
       })
     })
 
-    it('keeps the canonical locale-free whatever locale was asked for', async () => {
-      const en = await callSeo({ route: '/united-kingdom' })
-      const fr = await callSeo({ route: '/united-kingdom', locale: 'fr' })
-      expect(fr.body.canonical).toBe(en.body.canonical)
+    // sydevs/SahajAtlasWeb#667: a language the owner has no page in links to We Meditate's.
+    it("names the page in the language asked for, We Meditate's where the owner has none", async () => {
+      const fr = await callSeo({ route: '/united-kingdom/greater-london', locale: 'fr' })
+      expect(fr.body.canonical).toBe(
+        `${serverEnv.WEMEDITATE_WEB_URL}/fr${serverEnv.WEMEDITATE_ATLAS_BASE_PATH}/united-kingdom/greater-london`,
+      )
       expect(fr.body.locale).toBe('fr')
       expect(fr.body.openGraph['og:locale']).toBe('fr')
     })
@@ -823,13 +828,10 @@ describe('atlasSeo endpoint', () => {
       expect(body.description).toBe(machine('nl', 'root_description'))
     })
 
-    it('carries the same hreflang cluster shape a region gets, locale-free', async () => {
+    it('carries the same hreflang cluster a region gets, with no `?locale=` copies', async () => {
       const { body } = await callSeo({ route: '/' })
       expect(body.alternates.at(-1)).toEqual({ hreflang: 'x-default', href: body.canonical })
-      expect(body.canonical).not.toContain('locale=')
-      for (const row of body.alternates.slice(0, -1)) {
-        expect(row.href).toBe(`${body.canonical}?locale=${row.hreflang}`)
-      }
+      for (const row of body.alternates) expect(row.href).not.toContain('locale=')
     })
 
     it('publishes JSON-LD that parses and needs no second escape', async () => {
@@ -991,6 +993,86 @@ describe('atlasSeo endpoint', () => {
   // End-to-end version of the unit escaping tests: the value comes out of the
   // database and through the whole handler, since that is the path a hostile
   // string would actually take into somebody else's page.
+  // sydevs/SahajAtlasWeb#667
+  describe('pages in other languages', () => {
+    const FR_PAGE = `https://${OWNER_DOMAIN}/fr/carte`
+    const LONDON = '/united-kingdom/greater-london'
+
+    const setOwnerPages = (pages: Record<string, unknown> | null) =>
+      payload.update({
+        collection: 'clients',
+        id: owner!.id,
+        data: { canonical: { pages } } as never,
+        overrideAccess: true,
+      })
+    const setLocales = (locales: string[]) =>
+      payload.updateGlobal({
+        slug: 'sy-atlas-config',
+        data: { availableLocales: locales } as never,
+        overrideAccess: true,
+      })
+
+    beforeAll(async () => {
+      await setLocales(['en', 'fr', 'de'])
+      await setOwnerPages({
+        [FR_PAGE]: {
+          language: 'fr',
+          routing: 'path',
+          base: '/fr/carte',
+          home: LONDON,
+          verifiedAt: '2026-12-01T00:00:00.000Z',
+          checkedAt: '2026-12-01T00:00:00.000Z',
+          failureCount: 0,
+        },
+      })
+    })
+
+    afterAll(async () => {
+      await setOwnerPages(null)
+      await setLocales(['en'])
+    })
+
+    it("puts each language on the owner's page in it, else We Meditate's", async () => {
+      const route = '/united-kingdom/greater-london/meeting-hall'
+      const { body } = await callSeo({ route, locale: 'fr' })
+      const primary = `https://${OWNER_DOMAIN}${OWNER_MOUNT}${route}`
+      expect(body.canonical).toBe(`${FR_PAGE}${route}`)
+      expect(body.alternates).toEqual([
+        { hreflang: 'en', href: primary },
+        { hreflang: 'fr', href: `${FR_PAGE}${route}` },
+        {
+          hreflang: 'de',
+          href: `${serverEnv.WEMEDITATE_WEB_URL}/de${serverEnv.WEMEDITATE_ATLAS_BASE_PATH}${route}`,
+        },
+        { hreflang: 'x-default', href: primary },
+      ])
+    })
+
+    it("answers the language page's own home view with the bare page", async () => {
+      const { body } = await callSeo({ route: LONDON, locale: 'fr' })
+      expect(body.canonical).toBe(FR_PAGE)
+    })
+
+    it('answers `/` with the home view of the page that asked', async () => {
+      const fr = await callSeo({ route: '/', locale: 'fr', page: FR_PAGE }, owner)
+      expect(fr.body.id).toBe(region.london)
+      const primary = await callSeo(
+        { route: '/', page: `https://${OWNER_DOMAIN}${OWNER_MOUNT}/` },
+        owner,
+      )
+      expect(primary.body.id).toBe(region.uk)
+    })
+
+    it('reads a page it has no record of as none, never as an error', async () => {
+      const { status, body } = await callSeo(
+        { route: '/', page: `https://${OWNER_DOMAIN}/nowhere` },
+        owner,
+      )
+      expect(status).toBe(200)
+      expect(body.id).toBe(region.uk)
+    })
+  })
+
   describe('script-breakout safety', () => {
     it('leaves no `</script` in the JSON-LD for a class titled with one', async () => {
       const id = await createEvent({
