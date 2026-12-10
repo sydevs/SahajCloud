@@ -728,6 +728,12 @@ export type EventQualityReport =
        */
       openCount: number;
     };
+export type ClientLanguagePageChoices = {
+  /**
+   * The chosen page, as a path on the domain.
+   */
+  [k: string]: string;
+} | null;
 export type DigestWatermarks = {
   [k: string]: {
     /**
@@ -2565,6 +2571,7 @@ export interface Client {
      * Derived, never chosen: “Path segment” once the CMS has seen this host serve the atlas under the embed’s own subtree, “Query parameter” otherwise.
      */
     routing?: ('query' | 'path') | null;
+    pages?: ClientLanguagePages;
     nextVerifyAt?: string | null;
     embed?: string | null;
   };
@@ -2572,6 +2579,7 @@ export interface Client {
   site?: {
     domain?: string | null;
     page?: string | null;
+    languagePages?: ClientLanguagePageChoices;
     track?: ('custom' | 'wp-selfhosted' | 'wp-com' | 'wix' | 'squarespace' | 'iframe') | null;
     embedHeight?: ('fixed' | 'screen' | 'window') | null;
   };
@@ -2843,6 +2851,17 @@ export interface ClientCanonicalVerification {
     reason?: 'dns' | 'http' | 'marker-absent' | 'not-configured' | 'provider-error' | 'quota' | 'bot-challenge';
   }[];
 }
+export interface ClientLanguagePages {
+  [k: string]: {
+    language?: string;
+    routing?: 'query' | 'path';
+    base?: string | null;
+    home?: string | null;
+    verifiedAt?: string | null;
+    checkedAt?: string;
+    failureCount?: number;
+  };
+}
 export interface ClientEmbedMetadata {
   [k: string]: {
     mode: 'inline' | 'iframe';
@@ -2850,6 +2869,9 @@ export interface ClientEmbedMetadata {
     urlWritable: boolean;
     paramPersisted: boolean;
     routing: 'query' | 'path';
+    language?: string;
+    base?: string | null;
+    home?: string | null;
     lastSeen: string;
   };
 }
@@ -5046,6 +5068,7 @@ export interface ClientsSelect<T extends boolean = true> {
         owned?: T;
         verification?: T;
         routing?: T;
+        pages?: T;
         nextVerifyAt?: T;
         embed?: T;
       };
@@ -5055,6 +5078,7 @@ export interface ClientsSelect<T extends boolean = true> {
     | {
         domain?: T;
         page?: T;
+        languagePages?: T;
         track?: T;
         embedHeight?: T;
       };
@@ -11883,6 +11907,18 @@ export interface ReadinessMarker {
     width: number;
     height: number;
   } | null;
+  /**
+   * The language the widget runs in, as a SahajCloud locale code (`pt-BR`). Absent from a widget older than sydevs/SahajAtlasWeb#667.
+   */
+  locale?: string;
+  /**
+   * The prefix the path router uses, with no trailing slash (`''` at the site root); `null` when the widget is not path-routing.
+   */
+  base?: string | null;
+  /**
+   * The embed's home view as its script names it (`home`, or the old `atlas`); `null` when the script names none.
+   */
+  home?: string | null;
 }
 
 

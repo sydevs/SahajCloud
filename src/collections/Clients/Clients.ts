@@ -1,6 +1,8 @@
 import type { JSONSchema4 } from 'json-schema'
 import type { CollectionConfig, Condition, Field, FieldAccess, PayloadRequest, Tab } from 'payload'
 
+import { z } from 'zod'
+
 import { colorField, legacyMigrationFields, secretField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
 import { previewTargetField } from '@/fields/previewTargetField'
@@ -871,6 +873,34 @@ export const Clients: CollectionConfig = {
                     ],
                   },
                 },
+                jsonField({
+                  // Written only by the VerifyEmbeds job and verify-on-demand, from what
+                  // the CMS saw on each page itself — never by a report (sydevs/SahajAtlasWeb#667).
+                  name: 'pages',
+                  label: 'Pages in other languages',
+                  schemaTitle: 'ClientLanguagePages',
+                  schema: {
+                    type: 'object',
+                    additionalProperties: {
+                      type: 'object',
+                      additionalProperties: false,
+                      properties: {
+                        language: { type: 'string' },
+                        routing: { enum: [...ROUTING_MODES] },
+                        base: { type: ['string', 'null'] },
+                        home: { type: ['string', 'null'] },
+                        verifiedAt: { type: ['string', 'null'] },
+                        checkedAt: { type: 'string' },
+                        failureCount: { type: 'number' },
+                      },
+                    },
+                  },
+                  admin: {
+                    readOnly: true,
+                    description:
+                      'Pages other than the primary one that the CMS loaded and confirmed run the atlas, keyed by address. A page counts for its language once verified.',
+                  },
+                }),
                 {
                   name: 'nextVerifyAt',
                   type: 'date',
@@ -942,6 +972,15 @@ export const Clients: CollectionConfig = {
               : 'A page is a path, such as /classes, with no query other than a WordPress ?p=.'
           },
         },
+        jsonField({
+          // The page a maintainer chose for each language where several verified pages share
+          // one, as its path on `domain` (sydevs/SahajAtlasWeb#667). Unset, the first verified counts.
+          name: 'languagePages',
+          schemaTitle: 'ClientLanguagePageChoices',
+          schema: z
+            .record(z.string(), z.string().describe('The chosen page, as a path on the domain.'))
+            .nullable(),
+        }),
         {
           name: 'track',
           type: 'select',

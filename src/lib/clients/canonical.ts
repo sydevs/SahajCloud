@@ -65,3 +65,21 @@ export function normalizeCanonicalDomain(raw: string | null | undefined): string
   const host = normalizeHost(raw)
   return host && isValidCanonicalDomain(host) ? host : null
 }
+
+/**
+ * A path-routed page's `base` as the widget reports it: the prefix its routes sit under,
+ * with no trailing slash — so a page at the site root is `''` — and no query or fragment.
+ * A script's `base` is the host's own declaration (sydevs/SahajAtlasWeb#667).
+ */
+export const PAGE_BASE_PATTERN = /^(\/[^/?#\s]+)*$/
+
+/** A home view as the widget reports it: a route to at least one place, with no query. */
+export const HOME_ROUTE_PATTERN = /^(\/[^/?#\s]+)+$/
+
+export function isPageBase(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 512 && PAGE_BASE_PATTERN.test(value)
+}
+
+export function isHomeRoute(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 512 && HOME_ROUTE_PATTERN.test(value)
+}

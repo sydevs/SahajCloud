@@ -59,6 +59,7 @@ import * as migration_20261208_205647_machine_translations from './20261208_2056
 import * as migration_20261208_205700_wipe_stored_translations from './20261208_205700_wipe_stored_translations';
 import * as migration_20261209_004203_prune_translations_task from './20261209_004203_prune_translations_task';
 import * as migration_20261209_174112_check_cache_purge_task from './20261209_174112_check_cache_purge_task';
+import * as migration_20261210_201250_client_language_pages from './20261210_201250_client_language_pages';
 
 export const migrations = [
   {
@@ -364,6 +365,11 @@ export const migrations = [
   {
     up: migration_20261209_174112_check_cache_purge_task.up,
     down: migration_20261209_174112_check_cache_purge_task.down,
-    name: '20261209_174112_check_cache_purge_task'
+    name: '20261209_174112_check_cache_purge_task',
+  },
+  {
+    up: migration_20261210_201250_client_language_pages.up,
+    down: migration_20261210_201250_client_language_pages.down,
+    name: '20261210_201250_client_language_pages'
   },
 ];
