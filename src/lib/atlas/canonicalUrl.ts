@@ -191,6 +191,11 @@ export function canonicalMountUrl(target: Omit<CanonicalTarget, 'routing'>): str
  * **Two paths are the mount page rather than `base + path`** (contract v3):
  * the target's `landing` route, and `/` when there is no landing. With a
  * landing, `/` is the world list and lives at {@link WORLD_ROUTE}.
+ *
+ * Each caller here passes a `landing` it has just computed, so each reaches one
+ * branch and could have named it. The rule is stated in full because it is the
+ * contract's: SahajAtlasWeb and SahajAtlasWordpress parse these URLs back from
+ * the same fixture, and only a `landing` they can read makes it a mount page.
  */
 export function buildCanonicalUrl(target: CanonicalTarget, webPath: string): string | null {
   if (typeof webPath !== 'string') return null

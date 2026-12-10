@@ -12,7 +12,6 @@ import { describe, expect, it } from 'vitest'
 
 import { slugify } from '@/fields/slugify'
 import contract from '@/lib/atlas/atlas-url-contract.json'
-import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import type { CanonicalTarget } from '@/lib/atlas/canonicalUrl'
 import {
   ATLAS_QUERY_PARAM,
@@ -22,6 +21,7 @@ import {
   canonicalUrlBase,
   WORLD_ROUTE,
 } from '@/lib/atlas/canonicalUrl'
+import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 
 interface ContractCase {
   name: string

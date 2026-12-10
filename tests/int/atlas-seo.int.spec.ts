@@ -887,9 +887,11 @@ describe('atlasSeo endpoint', () => {
     })
 
     it('answers the fallback client as the root, and speaks for a region nobody claims', async () => {
-      // #652's fallback client owns the remainder, never a region of its own,
-      // so it has no landing to answer. A worldwide service may own only once
-      // the config names it, so it is created, named, then verified.
+      // This one owns the remainder and no region of its own, so it has no
+      // landing to answer. Nothing exempts the fallback from the landing rule:
+      // one that does claim a region gets the mount page like any other client,
+      // which `atlas-sitemap.int.spec.ts` covers. A worldwide service may own
+      // only once the config names it, so it is created, named, then verified.
       const DOMAIN = 'atlas-fallback.example.org'
       const doc = await testData.createClient(payload, managerId, {
         label: 'Fallback Atlas Client',
