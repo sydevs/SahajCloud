@@ -1385,11 +1385,22 @@ describe('Event verification lifecycle', () => {
      * write the action performs.
      */
     describe('reporting an unexpected failure without a mail app', () => {
-      /** The action's own catch, reached through a real link. */
       async function failVerify(): Promise<Event> {
         const event = await createUnverifiableEvent()
-        vi.spyOn(payload, 'update').mockRejectedValueOnce(new Error('the database went away'))
+        const update = vi
+          .spyOn(payload, 'update')
+          .mockRejectedValueOnce(new Error('the database went away'))
+        onTestFinished(() => update.mockRestore())
         return event
+      }
+
+      /** No case here mails anything. Given an error, the send refuses instead. */
+      function stubSend(error?: Error) {
+        const sendEmail = vi.spyOn(payload, 'sendEmail')
+        if (error) sendEmail.mockRejectedValue(error)
+        else sendEmail.mockResolvedValue({} as never)
+        onTestFinished(() => sendEmail.mockRestore())
+        return sendEmail
       }
 
       const submit = async (link: string) => {
@@ -1399,8 +1410,7 @@ describe('Event verification lifecycle', () => {
       }
 
       it('mails support the triage details, and tells the manager where the reply goes', async () => {
-        const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue({} as never)
-        onTestFinished(() => sendEmail.mockRestore())
+        const sendEmail = stubSend()
         const event = await failVerify()
 
         const outcome = await submit(await verifyLink(event.id))
@@ -1421,8 +1431,7 @@ describe('Event verification lifecycle', () => {
       })
 
       it('still names the address when the send itself fails', async () => {
-        const sendEmail = vi.spyOn(payload, 'sendEmail').mockRejectedValue(new Error('Resend down'))
-        onTestFinished(() => sendEmail.mockRestore())
+        stubSend(new Error('Resend down'))
         const event = await failVerify()
 
         const outcome = await submit(await verifyLink(event.id))
@@ -1435,8 +1444,7 @@ describe('Event verification lifecycle', () => {
       })
 
       it('names the address and reports nothing for a link it cannot read', async () => {
-        const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue({} as never)
-        onTestFinished(() => sendEmail.mockRestore())
+        const sendEmail = stubSend()
 
         const outcome = await submit('not-a-signed-link')
 

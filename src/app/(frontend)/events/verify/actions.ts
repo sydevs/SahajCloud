@@ -12,6 +12,7 @@ import { serverEnv } from '@/lib/env'
 import { sendUserMessage } from '@/lib/notifications/sendUserMessage'
 import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
 import { readLinkToken } from '@/plugins/login'
+import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 
 import config from '@payload-config'
 
@@ -21,26 +22,20 @@ function atlasHome(): string | null {
   return serverEnv.WEMEDITATE_WEB_URL ? `${serverEnv.WEMEDITATE_WEB_URL}/map` : null
 }
 
-/** Where the message came from, as `HELP_REQUEST_SOURCE` says it for the admin. */
-const VERIFY_PAGE_SOURCE = 'Event verification page'
-
 /**
  * Mail support the triage details, and answer the address a reply reaches.
  *
- * `null` means nothing was sent — an unreadable link names nobody to reply to,
- * and a refused send must never be reported as delivered. Either way the page
- * still names the support address, which is what a reader with no mail app has
- * (#1339).
+ * `null` means nothing was sent, so the page may not promise a reply: the
+ * manager row may carry no address, and the send itself can refuse.
  */
 async function reportVerifyFailure(args: {
   payload: Payload
-  managerId: null | number | string
+  managerId: number | string
   eventId: number | string
   detail: string
   occurredAt: string
 }): Promise<null | string> {
   const { payload, managerId, eventId, detail, occurredAt } = args
-  if (managerId === null) return null
   try {
     const manager = await payload.findByID({
       collection: 'managers',
@@ -51,12 +46,13 @@ async function reportVerifyFailure(args: {
     })
     const replyTo = manager.email?.trim()
     if (!replyTo) return null
+    const senderName = manager.name?.trim()
     await sendUserMessage({
       payload,
-      clientName: VERIFY_PAGE_SOURCE,
+      clientName: 'Event verification page',
       subject: `Event verification failed — event #${eventId}`,
       answers: [
-        ...(manager.name?.trim() ? [{ label: 'From', value: manager.name.trim() }] : []),
+        ...(senderName ? [{ label: 'From', value: senderName }] : []),
         { label: 'Event ID', value: String(eventId) },
         { label: 'Manager ID', value: String(managerId) },
       ],
@@ -66,11 +62,16 @@ async function reportVerifyFailure(args: {
     })
     return replyTo
   } catch (error) {
-    payload.logger.error({
-      msg: 'verify page: could not report the failure to support',
-      eventId,
-      managerId,
-      error: error instanceof Error ? error.message : String(error),
+    // The action answers a rendered outcome, so neither `afterError` nor
+    // `onRequestError` sees this (#1182).
+    reportHandlerFailure({
+      error,
+      extra: { eventId, managerId },
+      handler: 'events/verify',
+      logger: payload.logger,
+      message: 'verify page: could not report the failure to support',
+      report: true,
+      status: 200,
     })
     return null
   }
@@ -123,11 +124,14 @@ export async function verifyEventAction(
     const detail = error instanceof Error ? error.message : String(error)
     const read = await readLinkToken(link, payload.secret)
     const eventId = read.status === 'valid' ? (read.claims.verifies ?? 'unknown') : 'unknown'
-    const managerId = read.status === 'valid' ? read.claims.userId : 'unknown'
+    // `collection` is a free claim, so a token for another auth collection names
+    // no manager here — not even one to log.
+    const managerId =
+      read.status === 'valid' && read.claims.collection === 'managers' ? read.claims.userId : null
     payload.logger.warn({
       msg: 'verify page: verification failed',
       eventId,
-      managerId,
+      managerId: managerId ?? 'unknown',
       error: detail,
       occurredAt,
     })
@@ -179,16 +183,10 @@ export async function verifyEventAction(
     // The reader is logged out, on a page reached from an email, and may have no
     // mail app at all — so the report goes from here and the address is words
     // rather than an href (#1339).
-    const replyTo = await reportVerifyFailure({
-      payload,
-      managerId:
-        read.status === 'valid' && read.claims.collection === 'managers'
-          ? read.claims.userId
-          : null,
-      eventId,
-      detail,
-      occurredAt,
-    })
+    const replyTo =
+      managerId === null
+        ? null
+        : await reportVerifyFailure({ payload, managerId, eventId, detail, occurredAt })
     return {
       tone: 'error',
       title: 'Something went wrong',
