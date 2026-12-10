@@ -359,6 +359,15 @@ describe('atlas Wix endpoints', () => {
       expect(body.head.links).toEqual([])
     })
 
+    it('keeps `/` self-canonical on a site that is not its canonical host', async () => {
+      // Trap 15: the root may never canonicalise to another domain, and the
+      // root's answer is now a region's document.
+      const elsewhere = { ...owner!, site: { ...owner!.site, domain: 'elsewhere.example' } }
+      const { body } = await callRoute({ path: '/', lang: 'en' }, elsewhere)
+      expect(body.data?.bodyHtml).toContain('<h1>Canada</h1>')
+      expect(body.head.links).toEqual([])
+    })
+
     it('moves the region’s own route to the prefix alone', async () => {
       const { body } = await callRoute({ path: '/canada', lang: 'en' })
       expect(body).toMatchObject({ status: 301, redirect: '' })

@@ -140,7 +140,7 @@ export const atlasWixRoute: Endpoint = {
         // The root page is exempt even where it answers a region.
         noindex: probe || (offLanguage && target.kind !== 'root'),
         // A `view` publishes the document's canonical, so it is never self-canonical.
-        selfCanonical: onOwnSite ? relation === 'exact' : seo.type === 'root',
+        selfCanonical: onOwnSite ? relation === 'exact' : target.kind === 'root',
         toMount,
       })
       return Response.json(body, { headers })
