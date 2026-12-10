@@ -601,7 +601,7 @@ describe('per-region canonical webUrl', () => {
 
         // Precedence, asserted where it actually lives. `canonicalTargetFor`
         // takes one owner and knows nothing about rank. What makes an owned
-        // region immune to the fallback is that `getCanonicalUrlBase` returns
+        // region immune to the fallback is that `canonicalTargetForRegion` returns
         // before resolving one. So this reads an OWNED region with the fallback
         // still configured and asserts both halves: the owner's host answers,
         // and the fallback was never queried — `clients` stays at 1, not 2.

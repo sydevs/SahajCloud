@@ -18,7 +18,6 @@ import {
   buildCanonicalUrl,
   canonicalMountUrl,
   canonicalTargetForHost,
-  canonicalUrlBase,
   WORLD_ROUTE,
 } from '@/lib/atlas/canonicalUrl'
 import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
@@ -71,21 +70,6 @@ describe('buildCanonicalUrl', () => {
     for (const testCase of cases) {
       const url = buildCanonicalUrl(testCase.target, testCase.webPath)
       if (url !== null) expect(url).not.toContain('sahajatlas')
-    }
-  })
-
-  it('composes as base + encodeURI(path), which is what publicUrlFields relies on', () => {
-    // `webUrl` is built by `publicUrlFields` as `base + encodeURI(webPath)`, not by calling
-    // buildCanonicalUrl — so if these two ever disagreed, the collection fields
-    // would emit something no test of the builder would catch.
-    for (const testCase of cases) {
-      // Contract v3 makes the landing route the mount page, and `/` the mount
-      // page or `/world`, so neither is `base + path`. A client's own region
-      // reaches `publicUrlFields` as a finished URL from `getRegionWebUrlTarget`.
-      if (testCase.webPath === '/' || testCase.webPath === testCase.target.landing) continue
-      const full = buildCanonicalUrl(testCase.target, testCase.webPath)
-      if (full === null) continue
-      expect(`${canonicalUrlBase(testCase.target)}${encodeURI(testCase.webPath)}`).toBe(full)
     }
   })
 
@@ -248,16 +232,16 @@ describe('canonicalMountUrl', () => {
     expect(canonicalMountUrl(target)).toBeNull()
   })
 
-  // `canonicalUrlBase` now builds on this, so the refusals above are its
-  // refusals too — one definition of "a host and mount we will publish",
-  // where the two functions previously carried a copy each.
-  it('is the prefix canonicalUrlBase composes onto', () => {
+  // Every canonical builds on this, so the refusals above are its refusals too.
+  it('is the prefix every canonical URL composes onto', () => {
     const target: CanonicalTarget = {
       origin: 'https://sahajayoga.nl',
       mount: '/locatelessons/',
       routing: 'query',
     }
-    expect(canonicalUrlBase(target)).toBe(`${canonicalMountUrl(target)}?${ATLAS_QUERY_PARAM}=`)
-    expect(canonicalUrlBase({ ...target, mount: '/ma p' })).toBeNull()
+    expect(buildCanonicalUrl(target, '/nl')).toBe(
+      `${canonicalMountUrl(target)}?${ATLAS_QUERY_PARAM}=/nl`,
+    )
+    expect(buildCanonicalUrl({ ...target, mount: '/ma p' }, '/nl')).toBeNull()
   })
 })

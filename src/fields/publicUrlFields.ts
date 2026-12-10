@@ -3,19 +3,17 @@ import type { Field, FieldHook, PayloadRequest, TextField } from 'payload'
 import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 /**
- * A base URL — a literal, or a resolver, which lets a base vary per document
- * (resolving the client that owns the canonical URLs for an event's region).
- *
- * **Optional-arity**, so a zero-arg thunk reading an env var is still
- * assignable.
+ * Where a URL comes from: a literal base the path is appended to, or a
+ * resolver that builds the finished URL from the path, per document. An Atlas
+ * URL needs the resolver: who owns the region decides the host, and a
+ * client's own region is its mount page, not a base plus a path.
  */
-type UrlBase = string | ((ctx: PublicUrlFieldContext) => UrlBaseResult | Promise<UrlBaseResult>)
-
-/**
- * A base to append the path to, or `{ url }` — the finished URL, for a document
- * that is itself the page its owner is mounted on (a client's own region).
- */
-type UrlBaseResult = string | { url: string } | null | undefined
+type UrlSource =
+  | string
+  | ((
+      ctx: PublicUrlFieldContext,
+      path: string,
+    ) => string | null | undefined | Promise<string | null | undefined>)
 
 /** Which platform a URL is being built for. */
 export type PublicUrlPlatform = 'web' | 'app'
@@ -30,10 +28,10 @@ export interface PublicUrlFieldContext {
 }
 
 export interface PublicUrlFieldsOptions {
-  /** Web base URL, prepended to the web path to form `webUrl` (e.g. an Atlas host). */
-  web?: UrlBase
-  /** App base URL, prepended to the app path to form `appUrl` (e.g. `wemeditate://`). */
-  app?: UrlBase
+  /** Where `webUrl` comes from: a base the web path is appended to, or a resolver. */
+  web?: UrlSource
+  /** Where `appUrl` comes from: a base the app path is appended to (e.g. `wemeditate://`), or a resolver. */
+  app?: UrlSource
   /**
    * Build the path for a read — the value of `webPath`, and the segment each
    * base is prepended to. Branch on `ctx.platform` when web/app paths differ;
@@ -101,7 +99,7 @@ interface HookConfig {
  */
 function computeHook(
   platform: PublicUrlPlatform,
-  base: UrlBase | null | undefined,
+  base: UrlSource | null | undefined,
   config: HookConfig,
 ): FieldHook {
   const { buildPath, exposeWhen, requirePublished } = config
@@ -119,13 +117,12 @@ function computeHook(
     if (path == null) return null
     if (isPath) return path
 
-    // After the path, so a per-document base pays nothing on a document whose
-    // path did not resolve.
-    const resolved = typeof base === 'function' ? await base(ctx) : base
-    if (resolved !== null && typeof resolved === 'object') return resolved.url
+    // After the path, so a per-document resolver pays nothing on a document
+    // whose path did not resolve.
+    if (typeof base === 'function') return (await base(ctx, path)) ?? null
     // A slug keeps its native letters (`/bg/софия`), so the path is stored raw
     // and percent-encoded only where it becomes a URL.
-    return resolved ? `${resolved}${encodeURI(path)}` : null
+    return base ? `${base}${encodeURI(path)}` : null
   }
 }
 
@@ -157,7 +154,8 @@ function virtualUrlField(name: string, hook: FieldHook, inputs: readonly string[
  *
  * @example
  * publicUrlFields({
- *   web: () => (process.env.WEMEDITATE_WEB_URL ? `${process.env.WEMEDITATE_WEB_URL}/` : null),
+ *   web: (_ctx, path) =>
+ *     process.env.WEMEDITATE_WEB_URL ? `${process.env.WEMEDITATE_WEB_URL}/${encodeURI(path)}` : null,
  *   app: 'wemeditate://',
  *   buildPath: ({ platform, data }) => (data?.slug ? `wisdom/${data.slug}` : null),
  *   inputs: ['slug'],

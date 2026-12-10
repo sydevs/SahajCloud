@@ -7,7 +7,7 @@ import { serverEnv } from '@/lib/env'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
-import { buildCanonicalUrl, canonicalTargetForHost, canonicalUrlBase } from './canonicalUrl'
+import { buildCanonicalUrl, canonicalTargetForHost } from './canonicalUrl'
 import { getRegionTree } from './regionTree'
 
 /**
@@ -209,7 +209,7 @@ function canonicalOwnerFrom(row: ClientRow): CanonicalOwner | undefined {
  * ⚠ **Read lazily**, only where the answer can change one thing.
  * `sy-atlas-config` backs no other read on the `webUrl` path, and `webUrl`
  * resolves on the afterRead of every region and every event.
- * {@link getCanonicalUrlBase} asks only when the region has no owner of
+ * {@link canonicalTargetForRegion} asks only when the region has no owner of
  * its own.
  *
  * The reasoning behind both points is in `src/endpoints/atlas/AGENTS.md`.
@@ -357,7 +357,7 @@ export function getRegionOwners(req: PayloadRequest): Promise<Map<number, Canoni
  * one. It is the same `CanonicalOwner` shape a subtree owner has, and it
  * takes the same host check, so the two cannot disagree about what a
  * publishable canonical looks like. Precedence is the caller's business.
- * {@link getCanonicalUrlBase} settles it by not resolving the fallback at
+ * {@link canonicalTargetForRegion} settles it by not resolving the fallback at
  * all when the region has an owner.
  */
 export function canonicalTargetFor(owner: CanonicalOwner | undefined): CanonicalTarget {
@@ -373,43 +373,6 @@ export function canonicalTargetFor(owner: CanonicalOwner | undefined): Canonical
     mount: serverEnv.WEMEDITATE_ATLAS_BASE_PATH,
     routing: 'path',
   }
-}
-
-/**
- * The base a document under `owner` builds its URL on: the owner's own, or the
- * #652 fallback's, or the We Meditate surface.
- *
- * **The fallback read is deliberately after the early return.** An owned
- * region resolves on exactly the two queries it did before #652. Only a
- * region nothing claims pays for the `sy-atlas-config` lookup, and then
- * only once per request.
- */
-async function baseFor(
-  req: PayloadRequest,
-  owner: CanonicalOwner | undefined,
-): Promise<string | null> {
-  const owned = owner ? canonicalTargetForHost(owner, owner.routing) : null
-  if (owned) return canonicalUrlBase(owned)
-
-  return canonicalUrlBase(canonicalTargetFor(await getCanonicalFallbackOwner(req)))
-}
-
-/**
- * Resolve the `webUrl` base for a region: everything before the region path.
- *
- * `Events` composes its URL from this, and `Regions` from
- * {@link getRegionWebUrlTarget}, which differs only for the region a client
- * owns. Both go through one resolution, so an event and its region cannot
- * resolve to different owners. This returns `null` when the owner's record
- * cannot make a valid URL, which reads the field as `null`, rather than
- * emitting a broken one.
- */
-export async function getCanonicalUrlBase(
-  req: PayloadRequest,
-  regionId: number | null,
-): Promise<string | null> {
-  const owner = regionId == null ? undefined : (await getRegionOwners(req)).get(regionId)
-  return baseFor(req, owner)
 }
 
 /**
@@ -447,53 +410,56 @@ export async function getHomeRegion(
 }
 
 /**
- * What `publicUrlFields` builds a region's `webUrl` from: the base to append
- * its path to, or `{ url }` — the finished URL — for the region a client owns,
- * whose page **is** the client's mount (#1384). The landing decision is
- * `buildCanonicalUrl`'s, so it is the one the shared URL contract pins.
+ * The target a URL under `regionId` is built on: the owner's own, or the #652
+ * fallback's, or the We Meditate surface.
+ *
+ * An owner's target carries its home region as `landing`, so
+ * `buildCanonicalUrl` answers that region with the bare mount page (#1384),
+ * and every other path under it as usual.
+ *
+ * **The fallback read is deliberately after the early return.** An owned
+ * region resolves on exactly the two queries it did before #652. Only a
+ * region nothing claims pays for the `sy-atlas-config` lookup, and then
+ * only once per request.
  */
-export async function getRegionWebUrlTarget(
+async function canonicalTargetForRegion(
   req: PayloadRequest,
   regionId: number | null,
-): Promise<string | { url: string } | null> {
-  if (regionId == null) return getCanonicalUrlBase(req, null)
-
-  const [owners, { pathById }] = await Promise.all([getRegionOwners(req), getRegionTree(req)])
-  const owner = owners.get(regionId)
-  const target = owner?.regionId === regionId ? canonicalTargetForHost(owner, owner.routing) : null
-  const path = pathById.get(regionId)
-  if (target && path) {
-    const url = buildCanonicalUrl({ ...target, landing: path }, path)
-    return url === null ? null : { url }
+): Promise<CanonicalTarget> {
+  const owner = regionId == null ? undefined : (await getRegionOwners(req)).get(regionId)
+  const owned = owner ? canonicalTargetForHost(owner, owner.routing) : null
+  if (owned) {
+    const { pathById } = await getRegionTree(req)
+    const landing = owner?.regionId == null ? undefined : pathById.get(owner.regionId)
+    return landing ? { ...owned, landing } : owned
   }
-  return baseFor(req, owner)
+
+  return canonicalTargetFor(await getCanonicalFallbackOwner(req))
 }
 
 /**
- * A region's full canonical URL: its owner's base plus its own web path, or
- * the owner's mount page for the region the owner claims, or `null` when
- * either half is missing.
+ * The canonical URL of `webPath` — a region's or an event's — under the owner
+ * of `regionId`, or `null` when the owner's record cannot make a valid URL.
  *
- * This is the same composition that {@link getRegionWebUrlTarget}'s callers
- * perform inside `publicUrlFields`, hoisted here so a caller that needs the
- * URL of a region it did **not** read (an ancestor named only by id, for
- * example a breadcrumb rung) does not have to re-derive it. Resolving per
- * region, rather than reusing the terminal document's base, is the whole
- * point: ownership is per-subtree, so `/gb` and `/gb/greater-london`
- * legitimately live on different domains, and a breadcrumb that assumed
- * one base would link the ancestor to a page that does not exist.
- *
- * This costs no extra query. Both halves are per-request memoized maps.
+ * The one composition every published Atlas URL goes through: `webUrl` on
+ * Regions and Events, and breadcrumb rungs. Resolving per region, rather than
+ * reusing the terminal document's owner, is the point: ownership is
+ * per-subtree, so `/gb` and `/gb/greater-london` legitimately live on
+ * different domains. Both lookups are per-request memoized maps.
  */
+export async function getCanonicalUrl(
+  req: PayloadRequest,
+  regionId: number | null,
+  webPath: string,
+): Promise<string | null> {
+  return buildCanonicalUrl(await canonicalTargetForRegion(req, regionId), webPath)
+}
+
+/** A region's canonical URL from its id alone, for a region not read (an ancestor). */
 export async function getCanonicalUrlForRegion(
   req: PayloadRequest,
   regionId: number,
 ): Promise<string | null> {
-  const [target, { pathById }] = await Promise.all([
-    getRegionWebUrlTarget(req, regionId),
-    getRegionTree(req),
-  ])
-  if (target !== null && typeof target === 'object') return target.url
-  const path = pathById.get(regionId)
-  return target === null || path === undefined ? null : `${target}${path}`
+  const path = (await getRegionTree(req)).pathById.get(regionId)
+  return path === undefined ? null : getCanonicalUrl(req, regionId, path)
 }

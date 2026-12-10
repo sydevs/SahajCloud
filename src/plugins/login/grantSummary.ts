@@ -4,7 +4,7 @@ import { flattenAllFields } from 'payload'
 
 import { buildInstallModel } from '@/components/admin/InstallGuide/installModel'
 import type { InstallIssue } from '@/emails/ResponsibilityEmail'
-import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
+import { getCanonicalUrl } from '@/lib/atlas/regionOwners'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
 import { primaryPageUrl } from '@/lib/clients/site'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
@@ -531,8 +531,9 @@ async function describeEvent(
 ): Promise<ItemDetails> {
   const online = event.eventType === 'online'
   const regionId = relationId(event.region)
-  const base =
-    event.webUrl ?? (req ? await getCanonicalUrlBase(req, regionId).catch(() => null) : null)
+  // Unpublished, any URL under its region's canonical owner names the host: the root's will do.
+  const url =
+    event.webUrl ?? (req ? await getCanonicalUrl(req, regionId, '/').catch(() => null) : null)
 
   return {
     kind: 'event',
@@ -545,8 +546,7 @@ async function describeEvent(
       denials: event.systemMeta?.communityFeedback?.denials ?? 0,
     }).denied,
     created,
-    // Unpublished, the host is the one its region's canonical owner resolves to.
-    site: base ? hostOf(base) : null,
+    site: url ? hostOf(url) : null,
     regionManager: regionId === null ? null : await regionManager(regionId),
     registersOnline: event.registrationMode !== 'external',
     offMap:

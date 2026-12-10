@@ -112,7 +112,7 @@ describe('canonicalTargetFor', () => {
   })
 
   // #652: the fallback client is passed here AS the owner, not beside one —
-  // this function ranks nothing. Precedence is `getCanonicalUrlBase` returning
+  // this function ranks nothing. Precedence is `canonicalTargetForRegion` returning
   // before it resolves a fallback at all, which only a database can show, so it
   // is asserted in `region-canonical-url.int.spec.ts` and not here.
   const FALLBACK: CanonicalOwner = {

@@ -390,6 +390,15 @@ describe('atlasSeo endpoint', () => {
       expect(decomposed.body.canonical).toBe(composed.body.canonical)
     })
 
+    // A breadcrumb rung is built from the region's id rather than read off it,
+    // and must still be the URL the region's own canonical is: percent-encoded.
+    it('links a native-letter breadcrumb rung at its encoded canonical', async () => {
+      const { body } = await callSeo({ route: '/france/sandbox-city/universität-trier' })
+
+      expect(body.canonical).toContain('universit%C3%A4t-trier')
+      expect(body.breadcrumbs.at(-1)?.url).toBe(body.canonical)
+    })
+
     // The read side composing is only half of it. `generateSlug` is off for
     // regions, so an update posting a slug stores the bytes as typed — and a
     // decomposed one would be reachable by no spelling the parser can produce,
