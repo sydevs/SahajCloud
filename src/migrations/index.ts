@@ -58,7 +58,9 @@ import * as migration_20261208_200600_region_bbox from './20261208_200600_region
 import * as migration_20261208_205647_machine_translations from './20261208_205647_machine_translations';
 import * as migration_20261208_205700_wipe_stored_translations from './20261208_205700_wipe_stored_translations';
 import * as migration_20261209_004203_prune_translations_task from './20261209_004203_prune_translations_task';
+import * as migration_20261209_174112_check_cache_purge_task from './20261209_174112_check_cache_purge_task';
 import * as migration_20261209_200048_meditation_primary_node from './20261209_200048_meditation_primary_node';
+import * as migration_20261210_042757_merge_snapshot_heal from './20261210_042757_merge_snapshot_heal';
 
 export const migrations = [
   {
@@ -362,8 +364,18 @@ export const migrations = [
     name: '20261209_004203_prune_translations_task',
   },
   {
+    up: migration_20261209_174112_check_cache_purge_task.up,
+    down: migration_20261209_174112_check_cache_purge_task.down,
+    name: '20261209_174112_check_cache_purge_task',
+  },
+  {
     up: migration_20261209_200048_meditation_primary_node.up,
     down: migration_20261209_200048_meditation_primary_node.down,
-    name: '20261209_200048_meditation_primary_node'
+    name: '20261209_200048_meditation_primary_node',
+  },
+  {
+    up: migration_20261210_042757_merge_snapshot_heal.up,
+    down: migration_20261210_042757_merge_snapshot_heal.down,
+    name: '20261210_042757_merge_snapshot_heal'
   },
 ];

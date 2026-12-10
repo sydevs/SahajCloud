@@ -42,6 +42,17 @@ export function hasSearchListings(track: SiteTrack | null | undefined): boolean 
 }
 
 /**
+ * Whether the host asks the CMS in `Clients.language` rather than in its page's
+ * own language: the Wix router answers before Wix renders the page, and Wix
+ * Multilingual leaves the main language out of the address it hands over. The
+ * search checks then compare in the setting and check the setting against the
+ * page. Every such track asks for the language (`TrackMeta.languageHelp`).
+ */
+export function asksInSiteLanguage(track: SiteTrack | null | undefined): boolean {
+  return track === 'wix'
+}
+
+/**
  * The smallest element the atlas can be browsed in, quoted from the widget.
  *
  * ⚠ **Quoted, never decided here.** `src/views/InlineEmbedView/fit.ts` in SahajAtlasWeb measures

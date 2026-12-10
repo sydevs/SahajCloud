@@ -82,12 +82,19 @@ export function isValidLocale(code: string): code is LocaleCode {
  * still has to render.
  */
 export function localeForLanguage(lang: string | null | undefined): LocaleCode {
-  if (!lang) return DEFAULT_LOCALE
+  return matchLocale(lang) ?? DEFAULT_LOCALE
+}
+
+/**
+ * {@link localeForLanguage} without the default: `null` for a language we have
+ * no locale for, where a caller can leave the choice to someone else.
+ */
+export function matchLocale(lang: string | null | undefined): LocaleCode | null {
+  if (!lang) return null
   if (isValidLocale(lang)) return lang
 
   const subtag = lang.split('-')[0].toLowerCase()
-  const match = LOCALES.find((locale) => baseLanguage(locale.code) === subtag)
-  return match?.code ?? DEFAULT_LOCALE
+  return LOCALES.find((locale) => baseLanguage(locale.code) === subtag)?.code ?? null
 }
 
 /**

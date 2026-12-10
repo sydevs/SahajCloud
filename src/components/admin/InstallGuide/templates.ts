@@ -14,6 +14,7 @@
  * `tests/unit/wix-templates.spec.ts` pins them against the endpoint's own shape.
  */
 import type { EmbedHeight } from '@/lib/clients/site'
+import { matchLocale } from '@/lib/locales'
 
 /** What the generated snippets expect the router page's text element to be named. */
 export const CONTENT_ELEMENT_ID = 'sahajAtlasContent'
@@ -42,6 +43,8 @@ export interface InstallValues {
   widgetUrl: string
   /** How tall a pasted embed is. Defaults to `screen`. */
   embedHeight?: EmbedHeight
+  /** `Clients.language`, a bare ISO 639-1 subtag. */
+  language?: string | null
 }
 
 /** The element's inline style per choice; `null` is the window-filling map. */
@@ -281,10 +284,23 @@ export function wixCustomElementSettings(values: InstallValues): CustomElementSe
  * default and cannot take one, so a height alone leaves it unsized — and an
  * unsized element is the window-filling map, not the box that was asked for.
  */
-export function widgetSnippet(values: InstallValues, options: { routing: boolean }): string {
+export function widgetSnippet(
+  values: InstallValues,
+  options: {
+    routing: boolean
+    /**
+     * Name the service's language, for an embed box that cannot read the
+     * page's `<html lang>` — the widget would otherwise follow the browser's.
+     */
+    locale?: boolean
+  },
+): string {
   const origin = values.widgetUrl.replace(/\/+$/, '')
   const routing = options.routing ? '&routing=path' : ''
+  // A language with no locale names none, rather than pinning every visitor to English.
+  const matched = options.locale ? matchLocale(values.language) : null
+  const locale = matched ? `&locale=${matched}` : ''
   const style = EMBED_HEIGHT_STYLE[values.embedHeight ?? 'screen']
-  return `<script type="module" src="${origin}/auto.js?key=${encodeURIComponent(values.apiKey)}${routing}"></script>
+  return `<script type="module" src="${origin}/auto.js?key=${encodeURIComponent(values.apiKey)}${routing}${locale}"></script>
 <${WIDGET_TAG_NAME}${style ? ` style="${style}"` : ''}></${WIDGET_TAG_NAME}>`
 }

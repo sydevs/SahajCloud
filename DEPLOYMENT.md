@@ -262,6 +262,9 @@ is a **silent no-op** and the `s-maxage` TTL is the only invalidation.
 > `CLOUDFLARE_API_KEY`'s scope includes cache purge** — unset, the purge returns `false`; a key
 > without the permission gets a 403 and logs a warn. Either way the TTL is all that invalidates. Limits are generous against our use: we purge one
 > tag per write, against a 100-tags-per-call ceiling. (#710)
+>
+> **The weekly `checkCachePurge` job checks this in production**, and reports an unset zone or key,
+> or a refused purge, to Sentry at `error`.
 
 ### Globals are cacheable reads too (#710)
 

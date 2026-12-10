@@ -166,7 +166,8 @@ const ServerEnvSchema = ClientEnvSchema.extend({
    * Cloudflare zone ID for the site's zone.
    * With `CLOUDFLARE_API_KEY`, this turns on edge-cache purge-on-write in
    * production. When unset, purging is off, and the app relies on the Cache
-   * Rule's TTL instead. See `src/plugins/cache`.
+   * Rule's TTL instead; in production the weekly `checkCachePurge` job reports
+   * it. See `src/plugins/cache`.
    */
   CLOUDFLARE_ZONE_ID: z.string().optional(),
 
