@@ -528,6 +528,8 @@ export const Regions: CollectionConfig = {
       // Per-region base (#634): the client that owns this region, or its
       // nearest owning ancestor, on its own domain, falling back to the We
       // Meditate surface. Not `SAHAJATLAS_URL`, which is `noindex` by policy.
+      // The region a client claims is its mount page itself (#1384), so it
+      // resolves to a finished URL rather than a base.
       web: ({ data, req }) =>
         getRegionWebUrlTarget(req, typeof data?.id === 'number' ? data.id : null),
       // Shared with the live-preview panel through `buildRegionWebPath`, so
