@@ -57,6 +57,9 @@ export function baseLanguage(code: LocaleCode): BaseLanguage {
   return code.split('-')[0] as BaseLanguage
 }
 
+/** A localized text field in every locale, as a `locale: 'all'` read and write spell it. */
+export type LocalizedText = Partial<Record<LocaleCode, string | null>>
+
 /** The ISO 639-1 language of every locale, once each. */
 export function localeLanguages(): BaseLanguage[] {
   return [...new Set(LOCALES.map(({ code }) => baseLanguage(code)))]

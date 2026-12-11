@@ -1,8 +1,5 @@
-import { baseLanguage, LOCALES, type LocaleCode } from '@/lib/locales'
+import { baseLanguage, LOCALES, type LocalizedText } from '@/lib/locales'
 import type { PlaceNames } from '@/lib/mapbox/geocoder'
-
-/** A localized address field's value in every locale, as a `locale: 'all'` write takes it. */
-export type LocalizedValue = Record<LocaleCode, string | null>
 
 /**
  * The street and town an offline class shows in each locale.
@@ -26,11 +23,11 @@ export function localizedNames(args: {
   source: PlaceNames
   /** Mapbox's names, keyed by ISO 639-1 language. */
   found?: Readonly<Record<string, PlaceNames>>
-}): { street: LocalizedValue; city: LocalizedValue } {
+}): { street: Required<LocalizedText>; city: Required<LocalizedText> } {
   const { offered, source, found } = args
   const english = found?.en
-  const street = {} as LocalizedValue
-  const city = {} as LocalizedValue
+  const street = {} as Required<LocalizedText>
+  const city = {} as Required<LocalizedText>
 
   for (const { code } of LOCALES) {
     const language = baseLanguage(code)

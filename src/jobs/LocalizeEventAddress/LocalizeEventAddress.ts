@@ -2,16 +2,13 @@ import type { PayloadRequest, TaskConfig } from 'payload'
 
 import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
 import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'
-import { isValidLocale, localeLanguages, type LocaleCode } from '@/lib/locales'
+import { isValidLocale, localeLanguages, type LocaleCode, type LocalizedText } from '@/lib/locales'
 import { lookupAddressNames, type PlaceNames } from '@/lib/mapbox/geocoder'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import type { Event } from '@/payload-types'
 
 import { localizedNames } from './localizedNames'
-
-/** A localized field as a `locale: 'all'` read returns it. */
-type AllLocales = Partial<Record<LocaleCode, string | null>> | null | undefined
 
 /**
  * Name an offline class's street and town in every locale (`localizedNames`).
@@ -78,8 +75,8 @@ export async function localizeEventAddress(args: {
   const mapboxId = address?.mapboxId
   if (!address || !mapboxId) return 'skipped'
 
-  const street = address.street as unknown as AllLocales
-  const city = address.city as unknown as AllLocales
+  const street = address.street as unknown as LocalizedText | null
+  const city = address.city as unknown as LocalizedText | null
   const source: PlaceNames = {
     street: street?.[sourceLocale] || street?.en || null,
     city: city?.[sourceLocale] || city?.en || null,
