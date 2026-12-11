@@ -52,7 +52,7 @@ export default fixture('clients', [
         // and the SEO answer's `fr` alternate is this page (sydevs/SahajAtlasWeb#667).
         pages: {
           'https://classes.fixture-vasanta.example.invalid/fr/cours': {
-            language: 'fr',
+            locale: 'fr',
             routing: 'path',
             base: '/fr/cours',
             home: null,
@@ -101,7 +101,7 @@ export default fixture('clients', [
           urlWritable: true,
           paramPersisted: false,
           routing: 'path',
-          language: 'en',
+          locale: 'en',
           base: '/classes',
           home: null,
           lastSeen: at({ days: -1, hour: 9 }),
@@ -112,7 +112,7 @@ export default fixture('clients', [
           urlWritable: true,
           paramPersisted: true,
           routing: 'path',
-          language: 'fr',
+          locale: 'fr',
           base: '/fr/cours',
           home: null,
           lastSeen: at({ days: -1, hour: 10 }),
@@ -124,7 +124,7 @@ export default fixture('clients', [
           urlWritable: true,
           paramPersisted: true,
           routing: 'path',
-          language: 'de',
+          locale: 'de',
           base: '/de/kurse',
           home: null,
           lastSeen: at({ days: 0, hour: 7 }),

@@ -2856,7 +2856,7 @@ export interface ClientCanonicalVerification {
 }
 export interface ClientLanguagePages {
   [k: string]: {
-    language?: string;
+    locale?: string;
     routing?: 'query' | 'path';
     base?: string | null;
     home?: string | null;
@@ -2872,7 +2872,7 @@ export interface ClientEmbedMetadata {
     urlWritable: boolean;
     paramPersisted: boolean;
     routing: 'query' | 'path';
-    language?: string;
+    locale?: string;
     base?: string | null;
     home?: string | null;
     lastSeen: string;

@@ -1,5 +1,8 @@
 import type { PayloadRequest } from 'payload'
 
+import { z } from 'zod'
+
+import { getHomeOverride, setHomeOverride } from '@/lib/atlas/regionOwners'
 import { getRegionTree } from '@/lib/atlas/regionTree'
 import { isHomeRoute } from '@/lib/clients/canonical'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
@@ -13,6 +16,43 @@ import type { ClientLanguagePages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 const CALLER_MEMO_KEY = 'atlas:callerClient'
+
+/** The longest page address read; the same bound a reported mount key has. */
+const MAX_PAGE_LENGTH = 2048
+/** The longest home view read; `isHomeRoute`'s own bound. */
+const MAX_HOME_LENGTH = 512
+
+/**
+ * The requesting page's `page` and `home`, shared by `/api/atlas/seo` and `/api/atlas/sitemap`.
+ * Neither is refused for naming nothing we know: the host cannot know what we hold.
+ */
+export const pageQueryFields = {
+  page: z.string().max(MAX_PAGE_LENGTH).optional(),
+  home: z.string().max(MAX_HOME_LENGTH).optional(),
+}
+
+export const PAGE_QUERY_PARAMETERS = [
+  {
+    name: 'page',
+    in: 'query' as const,
+    required: false,
+    description:
+      "The requesting page's own address with no atlas route: origin plus the `base` " +
+      'in path routing, origin plus path (and a WordPress `?p=`) in query routing. ' +
+      'An address the service has no record of is read as none.',
+    schema: { type: 'string' as const, maxLength: MAX_PAGE_LENGTH },
+  },
+  {
+    name: 'home',
+    in: 'query' as const,
+    required: false,
+    description:
+      'The route that page shows bare, as its script names it (`home`), e.g. `/gb/london`. ' +
+      'Send it when you know it: it is answered as the page itself, ahead of what we last ' +
+      'verified. Omit it when the page names none. A value that is not a route is ignored.',
+    schema: { type: 'string' as const, maxLength: MAX_HOME_LENGTH },
+  },
+]
 
 interface CallerRow {
   region?: unknown
@@ -53,11 +93,30 @@ function pageOf(page: string): { host: string; mount: string } | null {
 }
 
 /**
+ * Records the home view a host says its page shows (`home`, beside `page`) for the rest of this
+ * request. A value that is not a route is ignored, as an unknown `page` is: the host cannot fix
+ * either mid-render, and the stored home view still answers.
+ */
+export function applyHomeParam(
+  req: PayloadRequest,
+  params: { page?: string; home?: string },
+): void {
+  if (req.user?.collection !== 'clients' || typeof req.user.id !== 'number') return
+  if (!isHomeRoute(params.home)) return
+  setHomeOverride(req, {
+    clientId: req.user.id,
+    page: params.page ? pageOf(params.page) : null,
+    home: params.home,
+  })
+}
+
+/**
  * The route the requesting page shows bare — its home view (sydevs/SahajAtlasWeb#667) — or
  * `undefined` when it shows the world list.
  *
- * `page` is the page's own bare address, as the widget's host sends it. What the page's marker
- * attested wins, then what its script last reported; a page that names no home view, or an
+ * `page` is the page's own bare address, as the widget's host sends it. A `home` the host sent
+ * with it wins ({@link applyHomeParam}), then what the page's marker attested, then what its
+ * script last reported; a page that names no home view, or an
  * address that matches none of the service's pages, shows the region the service claims, as the
  * widget does. Not gated on ownership: this is what the page shows, not who may publish it.
  */
@@ -65,6 +124,9 @@ export async function callerHomeRoute(
   req: PayloadRequest,
   page?: string,
 ): Promise<string | undefined> {
+  const sent = getHomeOverride(req, req.user?.collection === 'clients' ? req.user.id : undefined)
+  if (sent) return sent.home
+
   const caller = await getCaller(req)
   if (!caller) return undefined
 

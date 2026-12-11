@@ -49,8 +49,8 @@ export interface EmbedMountObservation {
   paramPersisted: boolean
   /** How the widget encodes its state into that URL. */
   routing: RoutingMode
-  /** The language the widget runs in on this page, a SahajCloud locale code (sydevs/SahajAtlasWeb#667). */
-  language?: string
+  /** The locale the widget runs in on this page, a SahajCloud locale code (sydevs/SahajAtlasWeb#667). */
+  locale?: string
   /** The path router's prefix, `''` at the site root; `null` when not path-routing. */
   base?: string | null
   /** The home view the page's script names; `null` when it names none. */
@@ -113,7 +113,7 @@ export const embedMetadataJsonSchema: JSONSchema4 = {
       urlWritable: { type: 'boolean' },
       paramPersisted: { type: 'boolean' },
       routing: { enum: [...ROUTING_MODES] },
-      language: { type: 'string' },
+      locale: { type: 'string' },
       base: { type: ['string', 'null'] },
       home: { type: ['string', 'null'] },
       lastSeen: { type: 'string' },
@@ -189,7 +189,7 @@ function isEmbedMountRecord(value: unknown): value is EmbedMountRecord {
     // which is what this layer already promises for every other field.
     typeof record.lastSeen === 'string' &&
     !Number.isNaN(Date.parse(record.lastSeen)) &&
-    (record.language === undefined || typeof record.language === 'string') &&
+    (record.locale === undefined || typeof record.locale === 'string') &&
     (record.base === undefined || record.base === null || typeof record.base === 'string') &&
     (record.home === undefined || record.home === null || typeof record.home === 'string')
   )
@@ -232,7 +232,7 @@ function sameObservation(record: EmbedMountRecord, observation: EmbedMountObserv
     record.urlWritable === observation.urlWritable &&
     record.paramPersisted === observation.paramPersisted &&
     record.routing === observation.routing &&
-    record.language === observation.language &&
+    record.locale === observation.locale &&
     (record.base ?? null) === (observation.base ?? null) &&
     (record.home ?? null) === (observation.home ?? null)
   )

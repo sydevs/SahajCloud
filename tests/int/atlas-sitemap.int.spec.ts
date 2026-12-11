@@ -89,8 +89,9 @@ describe('atlasSitemap endpoint', () => {
 
   async function callSitemap(
     user: TestUser,
+    query: Record<string, unknown> = {},
   ): Promise<{ status: number; headers: Headers; body: SitemapBody }> {
-    const response = (await atlasSitemap.handler(mockReq(user))) as Response
+    const response = (await atlasSitemap.handler(mockReq(user, query))) as Response
     return { status: response.status, headers: response.headers, body: await response.json() }
   }
 
@@ -470,6 +471,20 @@ describe('atlasSitemap endpoint', () => {
       expect(
         utrecht.body.urls.filter(({ loc }) => loc === utrechtMount).map(({ route }) => route),
       ).toEqual([UTRECHT_HOME])
+    })
+
+    // sydevs/SahajAtlasWordpress#117
+    it('lists the home view the host sends as its mount page, ahead of the stored one', async () => {
+      const AMSTERDAM = '/netherlands/amsterdam'
+      const nlMount = `https://${NL_DOMAIN}${NL_MOUNT}`
+      const sent = await callSitemap(nlClient, { home: AMSTERDAM })
+      expect(sent.body.urls.find(({ route }) => route === AMSTERDAM)?.loc).toBe(nlMount)
+      expect(sent.body.urls.find(({ route }) => route === NL_HOME)?.loc).toBe(
+        `${nlMount}${NL_HOME}`,
+      )
+
+      const ignored = await callSitemap(nlClient, { home: 'not a route' })
+      expect(ignored.body.urls.find(({ route }) => route === NL_HOME)?.loc).toBe(nlMount)
     })
   })
 

@@ -80,7 +80,7 @@ export function LanguagePages(props: {
           )
         })}
         {waiting.map((key) => {
-          const reported = embedMetadata?.[key]?.language
+          const reported = embedMetadata?.[key]?.locale
           return (
             <li key={key}>
               {reported ? <strong>{name(reported)}</strong> : null}

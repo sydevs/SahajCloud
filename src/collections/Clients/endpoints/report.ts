@@ -103,13 +103,13 @@ export const embedReportBody = z.object({
   routing: z
     .enum(ROUTING_MODES)
     .describe('How the widget encodes its state into that URL. There is no `hash` option.'),
-  language: z
+  locale: z
     .string()
     .refine(isValidLocale)
     .optional()
     // A malformed optional value is dropped, never the whole report: the mount is still worth knowing.
     .catch(undefined)
-    .describe('The language the widget runs in on this page, as a SahajCloud locale code.'),
+    .describe('The locale the widget runs in on this page, a SahajCloud locale code (`pt-BR`).'),
   base: z
     .string()
     .refine(isPageBase)

@@ -5,7 +5,7 @@ import type { RoutingMode } from '@/lib/clients/canonical'
 import { isHomeRoute } from '@/lib/clients/canonical'
 import type { PageAddress } from '@/lib/clients/languagePages'
 import { countingLanguagePages, primaryLocale } from '@/lib/clients/languagePages'
-import { verifiedHomeHost } from '@/lib/clients/site'
+import { normalizeMountPath, siteHosts, verifiedHomeHost } from '@/lib/clients/site'
 import { serverEnv } from '@/lib/env'
 import { DEFAULT_LOCALE } from '@/lib/locales'
 import { relationId } from '@/lib/utilities/relationId'
@@ -303,7 +303,7 @@ export async function canonicalOwnerForClient(
   })
 
   const row = docs[0] as ClientRow | undefined
-  return row ? canonicalOwnerFrom(row) : undefined
+  return withHomeOverride(req, row ? canonicalOwnerFrom(row) : undefined)
 }
 
 /** The canonical fallback client for this request, resolved once. */
@@ -392,6 +392,59 @@ export function weMeditateTarget(locale?: string | null): CanonicalTarget {
   }
 }
 
+const HOME_OVERRIDE_KEY = 'atlas:homeOverride'
+
+/**
+ * The home view the requesting page says it shows, for this request only: the `home` a host
+ * sends beside `page` on `/api/atlas/seo` and `/api/atlas/sitemap` (sydevs/SahajAtlasWordpress#117).
+ *
+ * The page's own script is the authority on its home view, and the stored one lags it by up to a
+ * night, so a host that knows it sends it rather than rewriting our answer. It moves only the
+ * caller's own page — `page` matched to its primary page, or to the page counting for a language,
+ * and the primary when `page` is absent — so no other service's URLs can change. Both answers are
+ * edge-cached per URL and per key.
+ */
+export interface HomeOverride {
+  clientId: number
+  /** The requesting page, host normalized; `null` for the primary page. */
+  page: { host: string; mount: string } | null
+  home: string
+}
+
+export function setHomeOverride(req: PayloadRequest, override: HomeOverride): void {
+  req.context = Object.assign(req.context ?? {}, { [HOME_OVERRIDE_KEY]: override })
+}
+
+/** The override for this request, when it is `clientId`'s. */
+export function getHomeOverride(
+  req: PayloadRequest,
+  clientId: number | null | undefined,
+): HomeOverride | undefined {
+  const override = req.context?.[HOME_OVERRIDE_KEY] as HomeOverride | undefined
+  return override && override.clientId === clientId ? override : undefined
+}
+
+const atPage = (
+  address: { domain: string; mount: string },
+  page: { host: string; mount: string },
+) =>
+  siteHosts(address.domain).includes(page.host) && normalizeMountPath(address.mount) === page.mount
+
+/** `owner` with the requesting page's home view, when the request carries one for it. */
+function withHomeOverride<T extends CanonicalOwner | undefined>(req: PayloadRequest, owner: T): T {
+  const override = owner && getHomeOverride(req, owner.clientId)
+  if (!owner || !override) return owner
+  const { page, home } = override
+  if (!page || atPage(owner, page)) return { ...owner, home }
+
+  for (const [locale, address] of owner.pages) {
+    if (atPage(address, page)) {
+      return { ...owner, pages: new Map(owner.pages).set(locale, { ...address, home }) }
+    }
+  }
+  return owner
+}
+
 /**
  * The route `owner`'s primary page shows bare: its script's `home`, else the region it claims.
  * `undefined` when it shows the world list.
@@ -466,7 +519,7 @@ async function ownerForRegion(
   regionId: number | null,
 ): Promise<CanonicalOwner | undefined> {
   const owner = regionId == null ? undefined : (await getRegionOwners(req)).get(regionId)
-  if (owner && canonicalTargetForHost(owner, owner.routing)) return owner
+  if (owner && canonicalTargetForHost(owner, owner.routing)) return withHomeOverride(req, owner)
   return getCanonicalFallbackOwner(req)
 }
 
@@ -582,7 +635,7 @@ export async function getClientHomeRoute(
   const [owners, { pathById }] = await Promise.all([getRegionOwners(req), getRegionTree(req)])
   for (const [regionId, owner] of owners) {
     if (owner.clientId === clientId && owner.regionId === regionId) {
-      return ownerHomeRoute(owner, pathById) ?? null
+      return ownerHomeRoute(withHomeOverride(req, owner), pathById) ?? null
     }
   }
   return null

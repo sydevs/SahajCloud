@@ -890,6 +890,27 @@ describe('atlasSeo endpoint', () => {
       expect(body.canonical).toBe(`${MOUNT}/world`)
     })
 
+    // sydevs/SahajAtlasWordpress#117
+    it('answers the home view the host sends as the page, ahead of the stored one', async () => {
+      const LONDON = '/united-kingdom/greater-london'
+      const root = await callSeo({ route: '/', home: LONDON }, owner)
+      expect(root.body.id).toBe(region.london)
+      expect(root.body.canonical).toBe(MOUNT)
+      expect((await callSeo({ route: LONDON, home: LONDON }, owner)).body.canonical).toBe(MOUNT)
+      expect(
+        (await callSeo({ route: '/united-kingdom', home: LONDON }, owner)).body.canonical,
+      ).toBe(`${MOUNT}/united-kingdom`)
+      expect((await callSeo({ route: '/world', home: LONDON }, owner)).body.type).toBe('root')
+    })
+
+    it("ignores a sent home view that is not a route, and another service's", async () => {
+      expect((await callSeo({ route: '/', home: 'london' }, owner)).body.id).toBe(region.uk)
+      const LONDON = '/united-kingdom/greater-london'
+      expect((await callSeo({ route: LONDON, home: LONDON })).body.canonical).toBe(
+        `${MOUNT}${LONDON}`,
+      )
+    })
+
     it('answers a caller with no home region exactly as before, for `/` and `/world`', async () => {
       const root = await callSeo({ route: '/' })
       const world = await callSeo({ route: '/world' })
@@ -1016,7 +1037,7 @@ describe('atlasSeo endpoint', () => {
       await setLocales(['en', 'fr', 'de'])
       await setOwnerPages({
         [FR_PAGE]: {
-          language: 'fr',
+          locale: 'fr',
           routing: 'path',
           base: '/fr/carte',
           home: LONDON,
@@ -1061,6 +1082,18 @@ describe('atlasSeo endpoint', () => {
         owner,
       )
       expect(primary.body.id).toBe(region.uk)
+    })
+
+    it('moves only the page that sent a home view', async () => {
+      const UK = '/united-kingdom'
+      const fr = await callSeo({ route: UK, locale: 'fr', page: FR_PAGE, home: UK }, owner)
+      expect(fr.body.canonical).toBe(FR_PAGE)
+      expect(fr.body.alternates[0]).toEqual({
+        hreflang: 'en',
+        href: `https://${OWNER_DOMAIN}${OWNER_MOUNT}`,
+      })
+      const london = await callSeo({ route: LONDON, locale: 'fr', page: FR_PAGE, home: UK }, owner)
+      expect(london.body.canonical).toBe(`${FR_PAGE}${LONDON}`)
     })
 
     it('reads a page it has no record of as none, never as an error', async () => {

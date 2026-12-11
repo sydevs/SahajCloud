@@ -890,7 +890,7 @@ export const Clients: CollectionConfig = {
                       type: 'object',
                       additionalProperties: false,
                       properties: {
-                        language: { type: 'string' },
+                        locale: { type: 'string' },
                         routing: { enum: [...ROUTING_MODES] },
                         base: { type: ['string', 'null'] },
                         home: { type: ['string', 'null'] },

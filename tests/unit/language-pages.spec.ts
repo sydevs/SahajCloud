@@ -44,11 +44,11 @@ const verified = (embed: { locale?: string; base?: string | null; home?: string 
 describe('languagePageCandidates', () => {
   it('takes pages on the site reporting another language, newest first, never the primary', () => {
     const embedMetadata: EmbedMetadata = {
-      'https://sahajayoga.fr/carte': report('2026-12-09', { language: 'en' }),
-      'https://sahajayoga.fr/en/map': report('2026-12-01', { language: 'en' }),
-      'https://www.sahajayoga.fr/de/karte': report('2026-12-08', { language: 'de' }),
-      'https://sahajayoga.fr/fr/autre': report('2026-12-09', { language: 'fr' }),
-      'https://elsewhere.org/en/map': report('2026-12-09', { language: 'en' }),
+      'https://sahajayoga.fr/carte': report('2026-12-09', { locale: 'en' }),
+      'https://sahajayoga.fr/en/map': report('2026-12-01', { locale: 'en' }),
+      'https://www.sahajayoga.fr/de/karte': report('2026-12-08', { locale: 'de' }),
+      'https://sahajayoga.fr/fr/autre': report('2026-12-09', { locale: 'fr' }),
+      'https://elsewhere.org/en/map': report('2026-12-09', { locale: 'en' }),
       'https://sahajayoga.fr/old': report('2026-12-09'),
     }
     expect(languagePageCandidates({ embedMetadata, site: SITE, primaryLanguage: 'fr' })).toEqual([
@@ -61,7 +61,7 @@ describe('languagePageCandidates', () => {
     const embedMetadata: EmbedMetadata = Object.fromEntries(
       Array.from({ length: MAX_LANGUAGE_PAGE_CANDIDATES + 3 }, (_, i) => [
         `https://sahajayoga.fr/p${i}`,
-        report(`2026-12-0${(i % 9) + 1}`, { language: 'en' }),
+        report(`2026-12-0${(i % 9) + 1}`, { locale: 'en' }),
       ]),
     )
     expect(
@@ -81,7 +81,7 @@ describe('nextLanguagePages', () => {
       now: NOW,
     })
     expect(next[KEY]).toMatchObject({
-      language: 'en',
+      locale: 'en',
       routing: 'path',
       base: '/en/map',
       home: null,
@@ -92,7 +92,7 @@ describe('nextLanguagePages', () => {
 
   it('keeps the earlier routing when the probe could not tell, and query with no base', () => {
     const current: ClientLanguagePages = {
-      [KEY]: { language: 'en', routing: 'path', verifiedAt: '2026-11-01T00:00:00.000Z' },
+      [KEY]: { locale: 'en', routing: 'path', verifiedAt: '2026-11-01T00:00:00.000Z' },
     }
     const unanswered = nextLanguagePages({
       current,
@@ -129,7 +129,7 @@ describe('nextLanguagePages', () => {
   it('stops counting a page at the failure limit, and leaves an inconclusive one alone', () => {
     const current: ClientLanguagePages = {
       [KEY]: {
-        language: 'en',
+        locale: 'en',
         verifiedAt: '2026-11-01',
         failureCount: CANONICAL_FAILURE_LIMIT - 1,
       },
@@ -161,14 +161,14 @@ describe('nextLanguagePages', () => {
 
 describe('countingLanguagePages', () => {
   const pages: ClientLanguagePages = {
-    'https://sahajayoga.fr/en/map': { language: 'en', verifiedAt: '2026-11-02', routing: 'path' },
+    'https://sahajayoga.fr/en/map': { locale: 'en', verifiedAt: '2026-11-02', routing: 'path' },
     'https://sahajayoga.fr/en/paris': {
-      language: 'en',
+      locale: 'en',
       verifiedAt: '2026-11-01',
       routing: 'query',
     },
-    'https://sahajayoga.fr/de': { language: 'de', verifiedAt: null },
-    'https://other.org/es': { language: 'es', verifiedAt: '2026-11-01' },
+    'https://sahajayoga.fr/de': { locale: 'de', verifiedAt: null },
+    'https://other.org/es': { locale: 'es', verifiedAt: '2026-11-01' },
   }
 
   it('counts the first page verified in a language until the maintainer picks', () => {

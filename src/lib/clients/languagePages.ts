@@ -57,7 +57,7 @@ function addressOf(
   page: LanguagePage | undefined,
   hosts: string[],
 ): PageAddress | null {
-  if (!page?.verifiedAt || typeof page.language !== 'string') return null
+  if (!page?.verifiedAt || typeof page.locale !== 'string') return null
   const parts = splitMountKey(key)
   const domain = normalizeHost(parts?.domain)
   if (!parts || !domain || !isValidCanonicalDomain(domain) || !hosts.includes(domain)) return null
@@ -90,10 +90,10 @@ export function countingLanguagePages(args: {
 
   for (const [key, page] of Object.entries(pages ?? {})) {
     const address = addressOf(key, page, hosts)
-    if (!address || page.language === primary) continue
-    const list = byLanguage.get(page.language!) ?? []
+    if (!address || page.locale === primary) continue
+    const list = byLanguage.get(page.locale!) ?? []
     list.push({ address, since: page.verifiedAt! })
-    byLanguage.set(page.language!, list)
+    byLanguage.set(page.locale!, list)
   }
 
   const counting = new Map<string, PageAddress>()
@@ -123,8 +123,8 @@ export function verifiedLanguagePages(args: {
   const byLanguage = new Map<string, PageAddress[]>()
   for (const [key, page] of Object.entries(args.pages ?? {})) {
     const address = addressOf(key, page, hosts)
-    if (!address || page.language === primary) continue
-    byLanguage.set(page.language!, [...(byLanguage.get(page.language!) ?? []), address])
+    if (!address || page.locale === primary) continue
+    byLanguage.set(page.locale!, [...(byLanguage.get(page.locale!) ?? []), address])
   }
   return byLanguage
 }
@@ -150,7 +150,7 @@ export function languagePageCandidates(args: {
       const parts = splitMountKey(key)
       if (!parts || !hosts.includes(normalizeHost(parts.domain) ?? '')) return false
       if (normalizeMountPath(parts.mount) === primary) return false
-      return typeof record.language === 'string' && record.language !== primaryLanguage
+      return typeof record.locale === 'string' && record.locale !== primaryLanguage
     })
     .sort(([, a], [, b]) => b.lastSeen.localeCompare(a.lastSeen))
     .slice(0, MAX_LANGUAGE_PAGE_CANDIDATES)
@@ -211,7 +211,7 @@ export function nextLanguagePages(args: {
     const { locale, base, home } = result.embed
     if (typeof locale !== 'string' || locale === primaryLanguage) continue
     next[key] = {
-      language: locale,
+      locale,
       // An unanswered probe keeps the shape the page already had, as the primary page's ladder does.
       routing:
         typeof base !== 'string'
@@ -223,7 +223,7 @@ export function nextLanguagePages(args: {
               : 'query',
       base: base ?? null,
       home: home ?? null,
-      verifiedAt: previous?.verifiedAt && previous.language === locale ? previous.verifiedAt : at,
+      verifiedAt: previous?.verifiedAt && previous.locale === locale ? previous.verifiedAt : at,
       checkedAt: at,
       failureCount: 0,
     }

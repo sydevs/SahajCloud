@@ -23,13 +23,13 @@ describe('verifyLanguagePages', () => {
   const EN = `https://${DOMAIN}/en/map`
   const NOW = new Date('2026-12-10T00:00:00.000Z')
 
-  const report = (language: string, home: string | null) => ({
+  const report = (locale: string, home: string | null) => ({
     mode: 'inline',
     topLevel: true,
     urlWritable: true,
     paramPersisted: true,
     routing: 'path',
-    language,
+    locale,
     base: '/x',
     home,
     lastSeen: '2026-12-09T00:00:00.000Z',
@@ -88,7 +88,7 @@ describe('verifyLanguagePages', () => {
     })
     expect(stored.canonical?.pages).toEqual({
       [EN]: {
-        language: 'en',
+        locale: 'en',
         routing: 'path',
         base: '/en/map',
         home: null,
