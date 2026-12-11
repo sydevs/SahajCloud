@@ -28,7 +28,6 @@ import { parseArgs } from 'node:util'
 
 import { createLocalReq } from 'payload'
 
-import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { isAutoFilledTitle } from '../src/lib/eventQuality'
@@ -92,9 +91,7 @@ async function main(): Promise<void> {
   for (const plan of dropping)
     console.log(`${plan.id}: drop the stored auto-title in ${plan.drop.join(', ')}`)
   console.log(`\nOffered in more than one language (${bilingual.length}):\n${bilingual.join('\n')}`)
-  console.log(
-    `\nLatest version a draft, label restamped only (${drafts.length}): ${drafts.join(', ')}`,
-  )
+  console.log(`\nLeft alone, latest version a draft (${drafts.length}): ${drafts.join(', ')}`)
   console.log(
     `\n${plans.length} published classes to re-save; ${dropping.length} drop a stored auto-title.`,
   )
@@ -125,21 +122,6 @@ async function main(): Promise<void> {
       })
     } catch (error) {
       failures.push(`${plan.id}: ${error instanceof Error ? error.message : String(error)}`)
-    }
-    await sleep(delay)
-  }
-
-  for (const id of drafts) {
-    try {
-      await updateEventBookkeeping({
-        payload,
-        id,
-        data: {},
-        req,
-        context: { skipAddressLocalization: true },
-      })
-    } catch (error) {
-      failures.push(`${id}: ${error instanceof Error ? error.message : String(error)}`)
     }
     await sleep(delay)
   }
