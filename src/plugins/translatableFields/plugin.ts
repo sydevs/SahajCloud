@@ -87,8 +87,15 @@ export function plainValuesAsRows(
     data[OPTIONS.languagesField] as string[] | undefined,
     baseLanguageOrDefault(locale),
   )
-  return landPlainValues(data, plain, {}, language)
+  return landPlainValues(data, plain, {}, () => language)
 }
+
+/**
+ * The write context under which a plain value lands on the row a read in the
+ * request's locale answers from, rather than the request's own language: a
+ * correction is to the text its sender saw, which may be the original (#1389).
+ */
+export const LAND_WHERE_READ = 'translatableLandWhereRead'
 
 const plainEntries = (found: Translatable[], data: Record<string, unknown>) =>
   found.filter(
@@ -96,18 +103,18 @@ const plainEntries = (found: Translatable[], data: Record<string, unknown>) =>
       getPath(data, entry.path) !== undefined && getPath(data, entry.rowsPath) === undefined,
   )
 
-/** A copy of `data` with each plain value moved onto its rows, as `language`'s. */
+/** A copy of `data` with each plain value moved onto its rows, as `languageFor`'s. */
 function landPlainValues(
   data: Record<string, unknown>,
   plain: Translatable[],
   stored: Record<string, unknown>,
-  language: string,
+  languageFor: (entry: Translatable, rows: TranslationRow[] | undefined) => string,
 ): Record<string, unknown> {
   const next = structuredClone(data)
   for (const entry of plain) {
     const value = getPath(next, entry.path)
     const rows = getPath(stored, entry.rowsPath) as TranslationRow[] | undefined
-    setPath(next, entry.rowsPath, upsertTranslation(rows, language, value ?? null))
+    setPath(next, entry.rowsPath, upsertTranslation(rows, languageFor(entry, rows), value ?? null))
     deletePath(next, entry.path)
   }
   return next
@@ -342,8 +349,15 @@ function writePlainValues(
 
     const offered = (data[options.languagesField] ?? stored[options.languagesField]) as
       string[] | undefined
-    const language = writeLanguage(offered, baseLanguageOrDefault(req.locale))
-    args.data = landPlainValues(data, plain, stored, language)
+    const requested = baseLanguageOrDefault(req.locale)
+    const language = writeLanguage(offered, requested)
+    const whereRead = req.context?.[LAND_WHERE_READ] === true
+    args.data = landPlainValues(data, plain, stored, (entry, rows) =>
+      whereRead
+        ? (pickTranslation({ rows, offered, language: requested, isEmpty: entry.isEmpty })
+            ?.language ?? language)
+        : language,
+    )
     return args
   }
 }

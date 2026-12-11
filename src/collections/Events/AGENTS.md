@@ -23,6 +23,10 @@ name. The rows are the only storage, so reordering or changing `languages` moves
   `title` as before. ⚠ A bulk update naming a plain value is refused: it names no one document's
   languages. ⚠ Payload's own field pass, run outside an operation, needs `plainValuesAsRows` first
   — the class import's `fieldErrors` is the one caller.
+- **An accepted correction lands on the text its sender read** (`LAND_WHERE_READ` on the write's
+  context): in the sender's widget locale (the proposal's `locale` key), on the row a read there
+  answers from — the original, where that language has no row of its own. The reviewer's diff
+  reads the target in that locale too.
 - **The admin edits one language at a time** (`TranslatableField`): a toggle per listed language,
   shared by every translatable field on the page.
 
