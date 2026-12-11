@@ -1029,6 +1029,10 @@ describe('atlasSeo endpoint', () => {
         expect((await callSeo({ route: '/france' }, fallback)).body.canonical).toBe(
           `https://${DOMAIN}/atlas/france`,
         )
+        // A home view it sends moves its page too, on a region it speaks for as the fallback.
+        expect(
+          (await callSeo({ route: '/france', home: '/france' }, fallback)).body.canonical,
+        ).toBe(`https://${DOMAIN}/atlas`)
       } finally {
         await setFallback(null)
       }
