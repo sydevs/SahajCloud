@@ -7,6 +7,7 @@ import { URL_RE } from '@/lib/eventQuality'
 import { autoEventTitle } from '@/lib/eventTitle/autoTitle'
 import { DEFAULT_LOCALE, isValidLocale } from '@/lib/locales'
 import {
+  isEmptyText,
   pickTranslation,
   type TranslationFallbackArgs,
   type TranslationRow,
@@ -22,6 +23,7 @@ export const eventTitleFallback = ({ data, req }: TranslationFallbackArgs) =>
     address: data.address,
     region: data.region,
     schedule: data.schedule,
+    languages: data.languages as string[] | undefined,
     req,
     locale: typeof req.locale === 'string' && isValidLocale(req.locale) ? req.locale : undefined,
   })
@@ -38,8 +40,6 @@ export const eventTitleValidate: TextFieldSingleValidation = (value, options) =>
   return textFieldValidation(value, options)
 }
 
-const isBlank = (value: unknown) => typeof value !== 'string' || value.trim() === ''
-
 /**
  * Stamp `label`, the stored English name the admin lists, sorts and searches
  * events by: the English title, else the English auto-title, else the title in
@@ -55,17 +55,23 @@ export const stampEventLabel: CollectionBeforeChangeHook = async ({ data, origin
   const rows = merged.titleTranslations as TranslationRow<string>[] | undefined
   const offered = merged.languages as string[] | undefined
 
-  const english = rows?.find((row) => row.language === 'en' && !isBlank(row.value))?.value
+  const english = rows?.find((row) => row.language === 'en' && !isEmptyText(row.value))?.value
   const label =
     english?.trim() ||
     (await autoEventTitle({
       address: merged.address,
       region: merged.region,
       schedule: merged.schedule,
+      languages: offered,
       req,
       locale: DEFAULT_LOCALE,
     })) ||
-    pickTranslation({ rows, offered, language: DEFAULT_LOCALE, isEmpty: isBlank })?.value?.trim() ||
+    pickTranslation({
+      rows,
+      offered,
+      language: DEFAULT_LOCALE,
+      isEmpty: isEmptyText,
+    })?.value?.trim() ||
     null
 
   if (!label && merged._status === 'published') {

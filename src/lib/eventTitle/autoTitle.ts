@@ -84,8 +84,9 @@ export async function resolveTitlePlace(
   region: unknown,
   req: PayloadRequest,
   locale: string = DEFAULT_LOCALE,
+  offered?: readonly string[],
 ): Promise<string> {
-  const fromAddress = addressPlaceName(address, locale)
+  const fromAddress = addressPlaceName(address, locale, offered)
   if (fromAddress) return fromAddress
 
   const id = relationId(region)
@@ -117,11 +118,13 @@ export async function autoEventTitle(args: {
   address?: unknown
   region?: unknown
   schedule?: unknown
+  /** The languages the class is offered in, for the venue name's own fallback. */
+  languages?: readonly string[]
   req: PayloadRequest
   locale?: string
 }): Promise<string | null> {
   const locale = args.locale ?? DEFAULT_LOCALE
-  const place = await resolveTitlePlace(args.address, args.region, args.req, locale)
+  const place = await resolveTitlePlace(args.address, args.region, args.req, locale, args.languages)
   if (!place) return null
   const templates = await resolveTitleTemplates(args.req, locale)
   return composeEventTitleFromPlace(templates[titleSlotForSchedule(args.schedule)], place)

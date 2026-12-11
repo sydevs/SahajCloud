@@ -1,4 +1,11 @@
 import { getLocalTimeHHMM } from '@/lib/schedule/scheduleHooks'
+// Deep, not the barrel: this module is the pure half of the folder and the unit
+// lane imports it, while the barrel pulls `payload` in through the plugin.
+import {
+  isEmptyText,
+  pickTranslation,
+  type TranslationRow,
+} from '@/plugins/translatableFields/resolve'
 
 /**
  * Which auto-title template an event gets, from its local start time.
@@ -45,28 +52,34 @@ export function firstAddressSegment(street: unknown): string {
  * Reads either shape an event's address arrives in: a hook sees the venue name
  * as its translation rows and the street as a `{ locale: street }` map until
  * Payload resolves them, so `locale` picks from both.
+ *
+ * `offered` is the document's languages, where the caller holds them: the venue
+ * name then falls back as every other translatable field does. Without them the
+ * pick is the first row with text.
  */
-export function addressPlaceName(address: unknown, locale: string = 'en'): string {
+export function addressPlaceName(
+  address: unknown,
+  locale: string = 'en',
+  offered?: readonly string[],
+): string {
   const { venueName, venueNameTranslations, street } = (address ?? {}) as {
     venueName?: unknown
     venueNameTranslations?: unknown
     street?: unknown
   }
   const venue =
-    typeof venueName === 'string' ? venueName : rowValueIn(venueNameTranslations, locale)
+    typeof venueName === 'string'
+      ? venueName
+      : (pickTranslation({
+          rows: Array.isArray(venueNameTranslations)
+            ? (venueNameTranslations as TranslationRow<string>[])
+            : undefined,
+          offered,
+          language: locale.split('-')[0] ?? locale,
+          isEmpty: isEmptyText,
+        })?.value ?? '')
   if (venue.trim()) return venue.trim()
   return firstAddressSegment(localizedValue(street, locale))
-}
-
-/** A translation row's text in `locale`'s language, else the first row's. */
-function rowValueIn(rows: unknown, locale: string): string {
-  if (!Array.isArray(rows)) return ''
-  const filled = rows.filter(
-    (row): row is { language?: unknown; value: string } =>
-      !!row && typeof row.value === 'string' && row.value.trim() !== '',
-  )
-  const language = locale.split('-')[0]
-  return (filled.find((row) => row.language === language) ?? filled[0])?.value ?? ''
 }
 
 /** A localized field's value whether resolved or still a `{ locale: value }` map. */

@@ -14,11 +14,12 @@ import { APIError } from 'payload'
 import { toWords } from 'payload/shared'
 
 import { baseLanguageOrDefault } from '@/lib/locales'
-import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { isRecord } from '@/lib/utilities/isRecord'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 
 import {
+  isEmptyRichText,
+  isEmptyText,
   isOfferedIn,
   pickTranslation,
   type TranslationRow,
@@ -235,11 +236,6 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
     return [rows, reader]
   })
 }
-
-const isEmptyText = (value: unknown) => typeof value !== 'string' || value.trim() === ''
-
-const isEmptyRichText = (value: unknown) =>
-  !isRecord(value) || lexicalToPlainText(value).trim() === ''
 
 /** The value at a dotted path, or undefined. */
 function getPath(data: unknown, path: string): unknown {

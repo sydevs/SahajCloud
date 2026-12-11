@@ -1,3 +1,6 @@
+import { isRecord } from '@/lib/utilities/isRecord'
+import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
+
 /** One stored translation of a field. */
 export interface TranslationRow<V = unknown> {
   id?: string | null
@@ -10,6 +13,13 @@ export interface PickedTranslation<V = unknown> {
   value: V
   language: string
 }
+
+/** Whether a text row holds nothing to read. */
+export const isEmptyText = (value: unknown) => typeof value !== 'string' || value.trim() === ''
+
+/** Whether a rich-text row holds nothing to read. */
+export const isEmptyRichText = (value: unknown) =>
+  !isRecord(value) || lexicalToPlainText(value).trim() === ''
 
 /**
  * Whether a document listing `offered` is held in `language`. One listing no
