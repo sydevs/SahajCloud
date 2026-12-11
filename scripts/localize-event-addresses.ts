@@ -11,18 +11,16 @@
  * typed street and town are copied into every locale.
  *
  * **A dry run unless `--apply` is passed**, and the dry run asks Mapbox
- * nothing. `--apply` writes one class at a time, `--delay` milliseconds apart.
- * A class that fails is listed and skipped; re-running is safe, and `--from`
- * resumes at an id.
+ * nothing. A class that fails is listed and skipped; re-running is safe, and
+ * `--from` resumes at an id.
  *
  * Usage:
  *   pnpm tsx scripts/localize-event-addresses.ts              # dry run
  *   pnpm tsx scripts/localize-event-addresses.ts --apply
- *   pnpm tsx scripts/localize-event-addresses.ts --apply --from 1234 --delay 250
+ *   pnpm tsx scripts/localize-event-addresses.ts --apply --from 1234
  *
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
  */
-import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
 import { createLocalReq } from 'payload'
@@ -41,12 +39,10 @@ async function main(): Promise<void> {
       apply: { type: 'boolean' },
       force: { type: 'boolean' },
       from: { type: 'string' },
-      delay: { type: 'string' },
     },
   }).values
   const apply = Boolean(flags.apply || flags.force)
   const from = Number(flags.from ?? 0)
-  const delay = Number(flags.delay ?? 200)
   if (!process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) {
     console.error('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN is not set; nothing can be looked up.')
     exitAfterFlush(1)
@@ -120,7 +116,6 @@ async function main(): Promise<void> {
       failures.push(`${event.id}: ${error instanceof Error ? error.message : String(error)}`)
       console.error(`${event.id}: failed`)
     }
-    await sleep(delay)
   }
 
   console.log(JSON.stringify(tally))
