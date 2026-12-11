@@ -1,5 +1,7 @@
 import type { Field, GroupField } from 'payload'
 
+import { translatable } from '@/plugins/translatableFields/declare'
+
 /** Text-backed searchable dropdown, so `country` and `region` need no Postgres enum. */
 const STRING_SELECT_FIELD = '@/components/admin/StringSelectField'
 /** Bound to the `mapboxId` field. */
@@ -29,6 +31,12 @@ export interface AddressFieldsOptions {
    */
   localizedPlaceNames?: boolean
   /**
+   * Store `venueName` and `room` once per language the document is offered in
+   * (`translatableFieldsPlugin`): both are words a manager writes, not names a
+   * geocoder returns.
+   */
+  translatableCopy?: boolean
+  /**
    * A Mapbox address-search field (`mapboxId`) above the inputs. Default true,
    * and it degrades to manual entry with no Mapbox token configured.
    */
@@ -57,10 +65,12 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
     hasCoordinates = true,
     hasGeocoding = true,
     localizedPlaceNames = false,
+    translatableCopy = false,
     admin = {},
   } = options
 
   const isRequired = (fieldName: string) => required.includes(fieldName)
+  const copy = translatableCopy ? { custom: translatable() } : {}
 
   // With geocoding on, every other field waits for `mapboxId` — set by a chosen
   // result, or by the search field's "Enter manually".
@@ -104,6 +114,7 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
               label: 'Venue Name',
               maxLength: 100,
               required: isRequired('venueName'),
+              ...copy,
               admin: {
                 placeholder: 'e.g. Broadstairs Friends Meeting House (optional)',
                 description:
@@ -131,6 +142,7 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
                   type: 'text' as const,
                   maxLength: 100,
                   required: isRequired('room'),
+                  ...copy,
                   admin: {
                     placeholder: 'Which room do seekers go to? (optional)',
                     ...revealOnSearch,

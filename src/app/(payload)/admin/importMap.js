@@ -71,6 +71,7 @@ import { default as default_efabfd45ae44c926b547917c01146c1d } from '@/component
 import { default as default_f15760648f21b91f3f2a0494c08e91bc } from '@/components/admin/AddChildRegionButton'
 import { default as default_6ed75a1733b63404e4dd1cd6766b78ef } from '@/components/admin/EventImport/ImportClassesMenuItem'
 import { default as default_ed3b039830992dc45486e37aaf03df7c } from '@/components/admin/EventVerificationNotice'
+import { default as default_ba3eec9b5b146c1571377ed6c34c5b79 } from '@/components/admin/TranslatableField'
 import { default as default_1dd99abed7767ee797cacf1ad150de88 } from '@/components/admin/StringSelectField'
 import { default as default_826f2980c9e1e0e72b25c86307f02534 } from '@/components/admin/EventScheduleNotice'
 import { default as default_e7df6c7ccbfdd5e73d9b4008aaaf0482 } from '@/components/admin/EventFrequencyField'
@@ -194,6 +195,7 @@ export const importMap = {
   "@/components/admin/AddChildRegionButton#default": default_f15760648f21b91f3f2a0494c08e91bc,
   "@/components/admin/EventImport/ImportClassesMenuItem#default": default_6ed75a1733b63404e4dd1cd6766b78ef,
   "@/components/admin/EventVerificationNotice#default": default_ed3b039830992dc45486e37aaf03df7c,
+  "@/components/admin/TranslatableField#default": default_ba3eec9b5b146c1571377ed6c34c5b79,
   "@/components/admin/StringSelectField#default": default_1dd99abed7767ee797cacf1ad150de88,
   "@/components/admin/EventScheduleNotice#default": default_826f2980c9e1e0e72b25c86307f02534,
   "@/components/admin/EventFrequencyField#default": default_e7df6c7ccbfdd5e73d9b4008aaaf0482,

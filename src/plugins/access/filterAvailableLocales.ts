@@ -66,7 +66,8 @@ export const filterAvailableLocales = ({ locales, req }: FilterAvailableLocalesA
   // ⚠ A derived Atlas role is deliberately NOT widened to every locale here,
   // though it is held in every one. Nothing either Atlas role grants carries a
   // localized field — `regions` and `events` declare none, and an event's
-  // `title` is one non-localized value — so a second language in this dropdown
+  // per-language copy is rows the edit form switches between in any admin
+  // locale — so a second language in this dropdown
   // would open no content the first does not (#1068). `page-editor` is not
   // widened either, though `pages` is localized: a page assignment carries no
   // language, so a listed editor works on English unless a stored role names

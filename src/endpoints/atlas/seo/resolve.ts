@@ -189,8 +189,9 @@ async function regionSeo(
       where: { region: { in: regionIds } },
       limit: REGION_EVENT_LIMIT,
       // Stable ordering, so the same region yields a byte-identical body on
-      // every request and the edge cache is worth having.
-      sort: 'title',
+      // every request and the edge cache is worth having. The stored English
+      // `label`: the title itself is computed per reader and cannot sort.
+      sort: 'label',
       depth: 0,
       select: EVENT_CARD_SELECT,
       locale,
@@ -288,7 +289,7 @@ async function eventSeo(
     canonical: event.webUrl ?? null,
     // The event is the last rung of its own trail; the rungs above it are its
     // region's ancestry.
-    breadcrumbs: [...breadcrumbs, { name: event.title, route, url: event.webUrl ?? null }],
+    breadcrumbs: [...breadcrumbs, { name: event.title ?? '', route, url: event.webUrl ?? null }],
     images,
     locale,
   })

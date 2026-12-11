@@ -1026,6 +1026,7 @@ export interface Config {
       localizeEventAddress: TaskLocalizeEventAddress;
       pruneTranslations: TaskPruneTranslations;
       recoverLostJobs: TaskRecoverLostJobs;
+      refreshEventLabels: TaskRefreshEventLabels;
       screenSubmission: TaskScreenSubmission;
       sendPostEventFollowUps: TaskSendPostEventFollowUps;
       sendDigests: TaskSendDigests;
@@ -1683,7 +1684,15 @@ export interface Event {
   /**
    * Up to 100 characters. Leave blank to fill in from the venue — "Evening Meditation at Broadstairs Friends Meeting House" — which also translates itself into every language.
    */
-  title: string;
+  titleTranslations?:
+    | {
+        language: string;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  title?: string | null;
+  label?: string | null;
   /**
    * Language(s) this event is conducted in.
    */
@@ -1872,6 +1881,27 @@ export interface Event {
     | 'za'
     | 'zu'
   )[];
+  descriptionTranslations?:
+    | {
+        language: string;
+        value?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
   description?: {
     root: {
       type: string;
@@ -1890,6 +1920,13 @@ export interface Event {
   /**
    * Link to a page with more information about this class.
    */
+  websiteTranslations?:
+    | {
+        language: string;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   website?: string | null;
   /**
    * Photos for this event (up to 7).
@@ -1925,8 +1962,22 @@ export interface Event {
     /**
      * The building's own name, where it has one. Shown in place of the street when a listing has no title of its own.
      */
+    venueNameTranslations?:
+      | {
+          language: string;
+          value?: string | null;
+          id?: string | null;
+        }[]
+      | null;
     venueName?: string | null;
     street?: string | null;
+    roomTranslations?:
+      | {
+          language: string;
+          value?: string | null;
+          id?: string | null;
+        }[]
+      | null;
     room?: string | null;
     postCode?: string | null;
     country?: string | null;
@@ -2061,6 +2112,7 @@ export interface Event {
     | number
     | boolean
     | null;
+  translation?: TranslationSummary;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -3038,6 +3090,18 @@ export interface EventSystemMeta {
     updatedAt?: string;
   };
 }
+export interface TranslationSummary {
+  /**
+   * Whether the document is offered in the language read.
+   */
+  offered: boolean;
+  /**
+   * Each translatable field’s path, and the ISO 639-1 language its value is in: null when it has none.
+   */
+  languages: {
+    [k: string]: string | null;
+  };
+}
 export interface NotificationPreferences {
   [k: string]: {
     frequency?: string;
@@ -3376,6 +3440,7 @@ export interface PayloadJob {
           | 'localizeEventAddress'
           | 'pruneTranslations'
           | 'recoverLostJobs'
+          | 'refreshEventLabels'
           | 'screenSubmission'
           | 'sendPostEventFollowUps'
           | 'sendDigests'
@@ -3431,6 +3496,7 @@ export interface PayloadJob {
         | 'localizeEventAddress'
         | 'pruneTranslations'
         | 'recoverLostJobs'
+        | 'refreshEventLabels'
         | 'screenSubmission'
         | 'sendPostEventFollowUps'
         | 'sendDigests'
@@ -5218,9 +5284,31 @@ export interface RegionsSelect<T extends boolean = true> {
  */
 export interface EventsSelect<T extends boolean = true> {
   importBatch?: T;
+  titleTranslations?:
+    | T
+    | {
+        language?: T;
+        value?: T;
+        id?: T;
+      };
   title?: T;
+  label?: T;
   languages?: T;
+  descriptionTranslations?:
+    | T
+    | {
+        language?: T;
+        value?: T;
+        id?: T;
+      };
   description?: T;
+  websiteTranslations?:
+    | T
+    | {
+        language?: T;
+        value?: T;
+        id?: T;
+      };
   website?: T;
   images?: T;
   allowContact?: T;
@@ -5237,8 +5325,22 @@ export interface EventsSelect<T extends boolean = true> {
     | T
     | {
         mapboxId?: T;
+        venueNameTranslations?:
+          | T
+          | {
+              language?: T;
+              value?: T;
+              id?: T;
+            };
         venueName?: T;
         street?: T;
+        roomTranslations?:
+          | T
+          | {
+              language?: T;
+              value?: T;
+              id?: T;
+            };
         room?: T;
         postCode?: T;
         country?: T;
@@ -5311,6 +5413,7 @@ export interface EventsSelect<T extends boolean = true> {
   systemMeta?: T;
   legacyId?: T;
   legacyData?: T;
+  translation?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -11460,6 +11563,18 @@ export interface TaskRecoverLostJobs {
   input?: unknown;
   output: {
     cancelled: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskRefreshEventLabels".
+ */
+export interface TaskRefreshEventLabels {
+  input: {
+    regionId: number;
+  };
+  output: {
+    refreshed: number;
   };
 }
 /**

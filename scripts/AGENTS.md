@@ -47,6 +47,10 @@ feature branch would migrate production (#1138). Only a local-only script, such 
   every locale, as `localizeEventAddress` does after a save. ⚠ **A dry run until `--apply`**, and
   the dry run asks Mapbox nothing: it prints the request count. Run against production only on the
   owner's go-ahead — each write is a permanent geocode (#893).
+- **`clean-event-auto-titles.ts`** — re-saves every published class after its copy moved into
+  translation rows: drops a stored auto-title, restamps `label` and the quality count, and lists
+  every class offered in more than one language with the language its copy was filed under. ⚠ **A
+  dry run until `--apply`**; run against production only on the owner's go-ahead.
 - **`build-region-shapes.ts`** — writes `src/collections/Regions/shapes/`, the outlines the Regions
   `shape` field reads, from Natural Earth admin-0/admin-1 files. Touches no database: commit its
   output. ⚠ A file read off disk at runtime ships only because `next.config.ts` traces that

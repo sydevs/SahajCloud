@@ -4,34 +4,35 @@ Rules that apply to `events` alone. The cross-collection rules — validation,
 hooks, trash — are in `src/collections/AGENTS.md`, and the schedule field is in
 `src/fields/AGENTS.md`.
 
-## `title`: a field a hook fills for you
+## Copy is stored once per offered language
 
-A field a `beforeChange` hook auto-fills has to break the conditional
-validation rule in `src/collections/AGENTS.md` (do not return `true` for an
-empty value inside `validate`), because **no field hook runs in the
-browser**. Server-side the order is hooks → `validate`
-(`payload/dist/fields/hooks/beforeChange/promise.js` — hooks at line 58,
-`validate` at 86), so the value is already filled by the time it's checked.
-The admin panel validates _before_ sending the request, with no hook to
-fill anything — so `required` refuses the blank field outright, and "leave
-it blank and we'll write it for you" becomes unreachable.
+`title`, `description`, `website`, `address.venueName` and `address.room` are declared
+`translatable()`, and `translatableFieldsPlugin` (`src/plugins/translatableFields/`) turns each
+into rows of `{ language, value }` (`titleTranslations`, …) beside a computed field of the old
+name. The rows are the only storage, so reordering or changing `languages` moves no text.
 
-Permitting the blank in `validate` unblocks the browser but disarms
-`required`, because supplying `validate` **replaces** the default that
-enforces it (`payload/dist/fields/config/sanitize.js` installs the default
-only when `validate === undefined` — also why a custom validator must
-compose with `text` from `payload/shared`, or it silently drops
-`maxLength`).
+- **A read answers in its locale's language** (`pickTranslation`): that language's row where the
+  class is offered in it, else the first listed language that has one — the original. `title`
+  is `onlyWhenOffered`: in a language the class is not offered in, or with no title at all, it
+  reads the auto-title composed in the reader's locale (`eventTitleFallback`). A blank title is
+  therefore no row, never a stored auto-title. `translation` says which language each value is in.
+- **API clients never get the rows** (`withholdRows`), whatever their `select` names; a manager
+  does, padded with an empty row per listed language so the form opens with one to type in.
+- **A plain write lands as a row** (`writePlainValues`): in the request's language where the class
+  is offered in it, else its first. The class import, a proposal merge and a REST client write
+  `title` as before. ⚠ A bulk update naming a plain value is refused: it names no one document's
+  languages. ⚠ Payload's own field pass, run outside an operation, needs `plainValuesAsRows` first
+  — the class import's `fieldErrors` is the one caller.
+- **The admin edits one language at a time** (`TranslatableField`): a toggle per listed language,
+  shared by every translatable field on the page.
 
-So put the guarantee where the knowledge is.
-`src/collections/Events/hooks/eventTitle.ts`: the **hook** throws a
-`ValidationError` when the auto-fill comes up empty — it is the only party
-that knows whether it had anything to work from. The **validator** answers
-only the cheap question the browser can answer (is a value _plausible_),
-and never pretends to be the enforcement.
+⚠ **`label` is what the admin lists, sorts and searches by**, never `title`, which is computed and
+cannot be queried or sorted. `stampEventLabel` writes the English title, else the English
+auto-title, else the first language's title, and refuses to publish a class with none of them.
+A region rename queues `refreshEventLabels` for the classes auto-titled from it.
 
-Don't reach for `event: 'submit'` to tell browser from server — Payload's
-server path also passes `event: 'submit'`, so it discriminates nothing.
+⚠ **The listing-quality checks judge the first language's copy** (`translatedCopy`) and count
+an offered language missing a title or description that another has (`translations.missing`).
 
 ## The Atlas event feed and registration contract
 

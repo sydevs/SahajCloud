@@ -105,8 +105,8 @@ relationship, the schema on JSON). Compose with the type's validator from
 
 **A field a `beforeChange` hook auto-fills breaks the rule above**, because
 no field hook runs in the browser: the hook enforces, and the validator never
-pretends to — see `src/collections/Events/AGENTS.md` (Events `title`). Don't reach for `event: 'submit'` to tell browser from
-server — Payload's server path also passes `event: 'submit'`.
+pretends to. Don't reach for `event: 'submit'` to tell browser from server —
+Payload's server path also passes `event: 'submit'`.
 
 ### A custom `validate` on a relationship silently disarms `filterOptions`
 

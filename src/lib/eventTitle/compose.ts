@@ -41,11 +41,39 @@ export function firstAddressSegment(street: unknown): string {
  * The place an auto-title names. The building's own name wins over its street —
  * "Evening Meditation at Broadstairs Friends Meeting House" tells a seeker far
  * more than "at 9 St Peter's Park Rd", and it's the name they'll see on the door.
+ *
+ * Reads either shape an event's address arrives in: a hook sees the venue name
+ * as its translation rows and the street as a `{ locale: street }` map until
+ * Payload resolves them, so `locale` picks from both.
  */
-export function addressPlaceName(address: unknown): string {
-  const { venueName, street } = (address ?? {}) as { venueName?: unknown; street?: unknown }
-  if (typeof venueName === 'string' && venueName.trim()) return venueName.trim()
-  return firstAddressSegment(street)
+export function addressPlaceName(address: unknown, locale: string = 'en'): string {
+  const { venueName, venueNameTranslations, street } = (address ?? {}) as {
+    venueName?: unknown
+    venueNameTranslations?: unknown
+    street?: unknown
+  }
+  const venue =
+    typeof venueName === 'string' ? venueName : rowValueIn(venueNameTranslations, locale)
+  if (venue.trim()) return venue.trim()
+  return firstAddressSegment(localizedValue(street, locale))
+}
+
+/** A translation row's text in `locale`'s language, else the first row's. */
+function rowValueIn(rows: unknown, locale: string): string {
+  if (!Array.isArray(rows)) return ''
+  const filled = rows.filter(
+    (row): row is { language?: unknown; value: string } =>
+      !!row && typeof row.value === 'string' && row.value.trim() !== '',
+  )
+  const language = locale.split('-')[0]
+  return (filled.find((row) => row.language === language) ?? filled[0])?.value ?? ''
+}
+
+/** A localized field's value whether resolved or still a `{ locale: value }` map. */
+function localizedValue(value: unknown, locale: string): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  const map = value as Record<string, unknown>
+  return map[locale] ?? map.en ?? Object.values(map).find((entry) => typeof entry === 'string')
 }
 
 /**
@@ -90,7 +118,7 @@ export function composeEventTitle(template: string, address: unknown): string | 
 /**
  * The same, from a place name resolved however the caller likes — an online
  * event has no address, so its title is built from the region it belongs to
- * (see `eventTitleBeforeChange`). Returns null when there is no place to name.
+ * (`resolveTitlePlace`). Returns null when there is no place to name.
  */
 export function composeEventTitleFromPlace(template: string, place: string): string | null {
   if (!place) return null
