@@ -348,9 +348,30 @@
   margin-bottom: var(--base);
 }
 
-/* A page not in use: its status word, with the button that puts it in use beneath. */
-.languageStatus {
+/* "Your map pages": a language's pages, one radio per page, its notes beneath the address. */
+.pageOptions {
   display: grid;
-  gap: calc(var(--base) * 0.25);
-  justify-items: start;
+  gap: calc(var(--base) * 0.4);
+}
+
+.pageOption {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--base) * 0.5);
+}
+
+.pageOption :global(.radio-input) {
+  margin: 0;
+}
+
+/* An address is one long word: let it break anywhere, so its open link stays beside it. */
+.pageOption label {
+  overflow-wrap: anywhere;
+}
+
+.openPage {
+  display: inline-flex;
+  margin-left: calc(var(--base) * 0.25);
+  vertical-align: middle;
+  color: var(--theme-elevation-500);
 }

@@ -48,10 +48,20 @@ export default fixture('clients', [
       canonical: {
         owned: true,
         nextVerifyAt: at({ days: 1, hour: 3 }),
-        // Pages in other languages the nightly check verified (sydevs/SahajAtlasWeb#667). French
-        // has one, so it counts and is the SEO answer's `fr` alternate. German has two, so the
-        // Install tab shows its picker; the first verified counts until a pick.
+        // Pages beside the setup page the nightly check verified (sydevs/SahajAtlasWeb#667). French
+        // has one, so it counts and is the SEO answer's `fr` alternate. German has two, and English
+        // a second beside the setup page, so the Install tab offers a choice in both; until a pick
+        // the first verified counts, and in English the setup page.
         pages: {
+          'https://classes.fixture-vasanta.example.invalid/harbourton': {
+            locale: 'en',
+            routing: 'path',
+            base: '/harbourton',
+            home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
+            verifiedAt: at({ days: -2, hour: 3 }),
+            checkedAt: at({ days: -2, hour: 3 }),
+            failureCount: 0,
+          },
           'https://classes.fixture-vasanta.example.invalid/fr/cours': {
             locale: 'fr',
             routing: 'path',
@@ -135,6 +145,17 @@ export default fixture('clients', [
           base: '/fr/cours',
           home: null,
           lastSeen: at({ days: -1, hour: 10 }),
+        },
+        'https://classes.fixture-vasanta.example.invalid/harbourton': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          locale: 'en',
+          base: '/harbourton',
+          home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
+          lastSeen: at({ days: -1, hour: 8 }),
         },
         'https://classes.fixture-vasanta.example.invalid/de/kurse': {
           mode: 'inline',

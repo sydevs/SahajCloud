@@ -1,6 +1,6 @@
 /**
- * A service's pages in other languages (sydevs/SahajAtlasWeb#667): which reported pages are
- * checked, how a pass folds into the stored list, and which page counts per language.
+ * A service's map pages beside its setup page (sydevs/SahajAtlasWeb#667): which reported pages
+ * are checked, how a pass folds into the stored list, and which page counts per language.
  */
 import { describe, expect, it } from 'vitest'
 
@@ -42,7 +42,7 @@ const verified = (embed: { locale?: string; base?: string | null; home?: string 
   }) as VerificationResult
 
 describe('languagePageCandidates', () => {
-  it('takes pages on the site reporting another language, newest first, never the primary', () => {
+  it('takes pages on the site reporting a language, newest first, never the setup page', () => {
     const embedMetadata: EmbedMetadata = {
       'https://sahajayoga.fr/carte': report('2026-12-09', { locale: 'en' }),
       'https://sahajayoga.fr/en/map': report('2026-12-01', { locale: 'en' }),
@@ -51,7 +51,8 @@ describe('languagePageCandidates', () => {
       'https://elsewhere.org/en/map': report('2026-12-09', { locale: 'en' }),
       'https://sahajayoga.fr/old': report('2026-12-09'),
     }
-    expect(languagePageCandidates({ embedMetadata, site: SITE, primaryLanguage: 'fr' })).toEqual([
+    expect(languagePageCandidates({ embedMetadata, site: SITE })).toEqual([
+      'https://sahajayoga.fr/fr/autre',
       'https://www.sahajayoga.fr/de/karte',
       'https://sahajayoga.fr/en/map',
     ])
@@ -64,9 +65,9 @@ describe('languagePageCandidates', () => {
         report(`2026-12-0${(i % 9) + 1}`, { locale: 'en' }),
       ]),
     )
-    expect(
-      languagePageCandidates({ embedMetadata, site: SITE, primaryLanguage: 'fr' }),
-    ).toHaveLength(MAX_LANGUAGE_PAGE_CANDIDATES)
+    expect(languagePageCandidates({ embedMetadata, site: SITE })).toHaveLength(
+      MAX_LANGUAGE_PAGE_CANDIDATES,
+    )
   })
 })
 
@@ -77,7 +78,6 @@ describe('nextLanguagePages', () => {
     const next = nextLanguagePages({
       current: null,
       checks: [{ key: KEY, result: verified({ locale: 'en', base: '/en/map' }), pathServed: true }],
-      primaryLanguage: 'fr',
       now: NOW,
     })
     expect(next[KEY]).toMatchObject({
@@ -97,7 +97,6 @@ describe('nextLanguagePages', () => {
     const unanswered = nextLanguagePages({
       current,
       checks: [{ key: KEY, result: verified({ locale: 'en', base: '/en/map' }) }],
-      primaryLanguage: 'fr',
       now: NOW,
     })
     expect(unanswered[KEY]).toMatchObject({
@@ -108,22 +107,25 @@ describe('nextLanguagePages', () => {
     const noBase = nextLanguagePages({
       current,
       checks: [{ key: KEY, result: verified({ locale: 'en', base: null }), pathServed: true }],
-      primaryLanguage: 'fr',
       now: NOW,
     })
     expect(noBase[KEY]?.routing).toBe('query')
   })
 
-  it('drops a page whose marker names no language, or the primary one', () => {
-    for (const locale of [undefined, 'fr']) {
-      const next = nextLanguagePages({
-        current: null,
-        checks: [{ key: KEY, result: verified({ locale }) }],
-        primaryLanguage: 'fr',
-        now: NOW,
-      })
-      expect(next).toEqual({})
-    }
+  it('drops a page whose marker names no language, and keeps one in the setup page’s', () => {
+    const unnamed = nextLanguagePages({
+      current: null,
+      checks: [{ key: KEY, result: verified({}) }],
+      now: NOW,
+    })
+    expect(unnamed).toEqual({})
+
+    const sameLanguage = nextLanguagePages({
+      current: null,
+      checks: [{ key: KEY, result: verified({ locale: 'fr' }) }],
+      now: NOW,
+    })
+    expect(sameLanguage[KEY]?.locale).toBe('fr')
   })
 
   it('stops counting a page at the failure limit, and leaves an inconclusive one alone', () => {
@@ -139,7 +141,6 @@ describe('nextLanguagePages', () => {
       checks: [
         { key: KEY, result: { status: 'failed', reason: 'marker-absent' } as VerificationResult },
       ],
-      primaryLanguage: 'fr',
       now: NOW,
     })
     expect(failed[KEY]).toMatchObject({ verifiedAt: null, failureCount: CANONICAL_FAILURE_LIMIT })
@@ -152,7 +153,6 @@ describe('nextLanguagePages', () => {
           result: { status: 'inconclusive', reason: 'provider-error' } as VerificationResult,
         },
       ],
-      primaryLanguage: 'fr',
       now: NOW,
     })
     expect(unsure[KEY]).toBe(current[KEY])
@@ -190,6 +190,20 @@ describe('countingLanguagePages', () => {
       primaryLanguage: 'fr',
     })
     expect(counting.get('en')).toMatchObject({ mount: '/en/map', routing: 'path' })
+  })
+
+  it('leaves the setup page counting in its own language until a verified pick', () => {
+    const same: ClientLanguagePages = {
+      'https://sahajayoga.fr/paris': { locale: 'fr', verifiedAt: '2026-11-01' },
+      'https://sahajayoga.fr/lyon': { locale: 'fr', verifiedAt: null },
+    }
+    const count = (choices: Record<string, string> | null) =>
+      countingLanguagePages({ pages: same, choices, site: SITE, primaryLanguage: 'fr' }).get('fr')
+
+    expect(count(null)).toBeUndefined()
+    expect(count({ fr: '/carte' })).toBeUndefined()
+    expect(count({ fr: '/lyon' })).toBeUndefined()
+    expect(count({ fr: '/paris' })?.mount).toBe('/paris')
   })
 })
 

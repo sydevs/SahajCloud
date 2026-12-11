@@ -46,7 +46,7 @@ import {
   type StepStatus,
 } from './installModel'
 import { InstallProgress } from './InstallProgress'
-import { LanguagePages } from './LanguagePages'
+import { MapPages } from './MapPages'
 import {
   hostHints,
   PLATFORM_LABELS,
@@ -668,7 +668,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
         ) : null}
 
         {ready ? (
-          <LanguagePages
+          <MapPages
             choices={pageChoices}
             embedMetadata={embedMetadata}
             language={language}

@@ -1,12 +1,13 @@
 /**
- * A service's pages in languages other than its primary page's (sydevs/SahajAtlasWeb#667).
+ * A service's map pages beyond the one it was set up with (sydevs/SahajAtlasWeb#667).
  *
- * The primary page (`site.page`, in `Clients.language`) is still the one a service verifies,
- * routes from and owns its region through. A site publishing in several languages has a map page
- * in each, and those are found, never configured: the widget reports every page it runs on with
- * its language, the VerifyEmbeds job loads each such page and records what the page's own marker
- * attests (`canonical.pages`), and the one that counts for a language is the maintainer's pick
- * (`site.languagePages`) or, until they pick, the first page verified in it.
+ * The setup page (`site.page`, in `Clients.language`) is the one the install checks load and the
+ * region is owned through. Every other page is found, never configured: the widget reports each
+ * page it runs on with its language, the VerifyEmbeds job loads each such page and records what
+ * the page's own marker attests (`canonical.pages`), and the one that counts for a language is the
+ * maintainer's pick (`site.languagePages`) while it is verified. Every language is treated alike,
+ * the setup page's own included: there, an unpicked or unverified choice leaves the setup page
+ * counting, and elsewhere the first page verified in the language.
  *
  * Pure, and free of server imports: the Install tab shows the same answer the resolvers use.
  */
@@ -63,29 +64,28 @@ function addressOf(
   }
 }
 
-/** Every verified page in a language other than the primary's, grouped by locale code. */
+/** Every verified page beside the setup page, grouped by locale code. */
 export function verifiedLanguagePages(args: {
   pages: ClientLanguagePages | null | undefined
   site: SiteFields | null | undefined
-  primaryLanguage: string | null | undefined
 }): Map<string, PageAddress[]> {
   const hosts = siteHosts(args.site?.domain)
-  const primary = localeForLanguage(args.primaryLanguage)
   const byLanguage = new Map<string, PageAddress[]>()
   for (const [key, page] of Object.entries(args.pages ?? {})) {
     const address = addressOf(key, page, hosts)
-    if (!address || page.locale === primary) continue
+    if (!address) continue
     byLanguage.set(page.locale!, [...(byLanguage.get(page.locale!) ?? []), address])
   }
   return byLanguage
 }
 
 /**
- * The page that counts for each language other than the primary's, keyed by locale code.
+ * The page that counts for each language, keyed by locale code, where it is not the setup page.
  *
- * Only a verified page on the service's own domain counts. Where several share a language, the
- * maintainer's pick wins while it is still verified, and otherwise the page verified first — so
- * a second page added later, such as one city's, never displaces the main one by itself.
+ * Only a verified page on the service's own domain counts. The maintainer's pick wins while it is
+ * still verified. Otherwise the setup page counts for its own language, so that language has an
+ * entry only for a pick, and any other language takes the page verified first — so a second page
+ * added later, such as one city's, never displaces the main one by itself.
  */
 export function countingLanguagePages(args: {
   pages: ClientLanguagePages | null | undefined
@@ -93,12 +93,19 @@ export function countingLanguagePages(args: {
   site: SiteFields | null | undefined
   primaryLanguage: string | null | undefined
 }): Map<string, PageAddress> {
+  const primary = localeForLanguage(args.primaryLanguage)
   const counting = new Map<string, PageAddress>()
   for (const [language, list] of verifiedLanguagePages(args)) {
     const chosen = args.choices?.[language]
+    const picked =
+      chosen &&
+      list.find((address) => normalizeMountPath(address.mount) === normalizeMountPath(chosen))
+    if (language === primary) {
+      if (picked) counting.set(language, picked)
+      continue
+    }
     const pick =
-      (chosen &&
-        list.find((address) => normalizeMountPath(address.mount) === normalizeMountPath(chosen))) ||
+      picked ||
       [...list].sort(
         (a, b) => a.verifiedAt.localeCompare(b.verifiedAt) || a.key.localeCompare(b.key),
       )[0]
@@ -108,17 +115,14 @@ export function countingLanguagePages(args: {
 }
 
 /**
- * The reported pages worth loading as another language's page: on the service's domain, not the
- * primary page, reporting a language other than the primary's. Newest report first, so a page
- * still live is checked before one last seen months ago.
+ * The reported pages worth loading: on the service's domain, not the setup page, and reporting a
+ * language. Newest report first, so a page still live is checked before one last seen months ago.
  */
 export function languagePageCandidates(args: {
   embedMetadata: EmbedMetadata | null | undefined
   site: SiteFields | null | undefined
-  primaryLanguage: string | null | undefined
 }): string[] {
   const { embedMetadata, site } = args
-  const primaryLanguage = localeForLanguage(args.primaryLanguage)
   if (!embedMetadata || !site?.domain) return []
   const hosts = siteHosts(site.domain)
   const primary = site.page ? normalizeMountPath(site.page) : null
@@ -128,7 +132,7 @@ export function languagePageCandidates(args: {
       const parts = splitMountKey(key)
       if (!parts || !hosts.includes(normalizeHost(parts.domain) ?? '')) return false
       if (normalizeMountPath(parts.mount) === primary) return false
-      return typeof record.locale === 'string' && record.locale !== primaryLanguage
+      return typeof record.locale === 'string'
     })
     .sort(([, a], [, b]) => b.lastSeen.localeCompare(a.lastSeen))
     .slice(0, MAX_LANGUAGE_PAGE_CANDIDATES)
@@ -147,8 +151,7 @@ export interface LanguagePageCheck {
  * Fold one pass over a service's candidate pages into the stored list.
  *
  * - **verified** — stored from what the page's marker attests, never from its report. A page
- *   whose marker names no language (a widget older than #667), or the primary's, is not another
- *   language's page and is dropped. `verifiedAt` is kept across passes, since the first page
+ *   whose marker names no language (a widget older than #667) cannot be placed, and is dropped. `verifiedAt` is kept across passes, since the first page
  *   verified in a language is the one that counts until the maintainer picks.
  * - **failed** — counted; at {@link CANONICAL_FAILURE_LIMIT} the page stops counting.
  * - **inconclusive** — nothing changes.
@@ -158,11 +161,9 @@ export interface LanguagePageCheck {
 export function nextLanguagePages(args: {
   current: ClientLanguagePages | null | undefined
   checks: LanguagePageCheck[]
-  primaryLanguage: string | null | undefined
   now: Date
 }): ClientLanguagePages {
   const { current, checks, now } = args
-  const primaryLanguage = localeForLanguage(args.primaryLanguage)
   const at = now.toISOString()
   const next: ClientLanguagePages = {}
 
@@ -187,7 +188,7 @@ export function nextLanguagePages(args: {
     }
 
     const { locale, base, home } = result.embed
-    if (typeof locale !== 'string' || locale === primaryLanguage) continue
+    if (typeof locale !== 'string') continue
     next[key] = {
       locale,
       // An unanswered probe keeps the shape the page already had, as the primary page's ladder does.

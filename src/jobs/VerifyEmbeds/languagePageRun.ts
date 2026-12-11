@@ -8,7 +8,7 @@ import type { Client, ClientLanguagePages } from '@/payload-types'
 import { getPgPool, quotedDbSchema } from '@/plugins/usage'
 
 /**
- * Check a service's pages in its other languages, and store what each page's own marker said
+ * Check a service's map pages beside its setup page, and store what each page's own marker said
  * (sydevs/SahajAtlasWeb#667), for every service the nightly job verifies.
  *
  * ⚠ **Not on a press of Check.** Each page costs one to three renders, and the Check already
@@ -31,7 +31,6 @@ export async function verifyLanguagePages(args: {
   const candidates = languagePageCandidates({
     embedMetadata: client.embedMetadata as EmbedMetadata | null | undefined,
     site: client.site,
-    primaryLanguage: client.language,
   })
   if (candidates.length === 0 && Object.keys(current ?? {}).length === 0) return null
 
@@ -46,7 +45,7 @@ export async function verifyLanguagePages(args: {
     checks.push({ key, result, pathServed })
   }
 
-  const pages = nextLanguagePages({ current, checks, primaryLanguage: client.language, now })
+  const pages = nextLanguagePages({ current, checks, now })
 
   const pool = getPgPool(req)
   if (!pool) throw new Error('verifyLanguagePages: Postgres pool unavailable')

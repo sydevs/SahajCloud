@@ -64,7 +64,7 @@ export interface CanonicalOwner {
    * none and the home region is the home view (sydevs/SahajAtlasWeb#667).
    */
   home: string | null
-  /** The page that counts for each other language, keyed by locale code (`languagePages.ts`). */
+  /** The page counting in each language where it is not the setup page, keyed by locale code (`languagePages.ts`). */
   pages: ReadonlyMap<string, PageAddress>
 }
 
@@ -471,9 +471,9 @@ export function ownerHomeRoute(
 }
 
 /**
- * The page `owner` publishes `locale` on, as a target — its primary page for the primary's own
- * language, or for no language at all, and the page counting for any other — or `null` when it
- * has none there it may publish.
+ * The page `owner` publishes `locale` on, as a target — the page counting in it, where no locale
+ * means the service's own language, whose page is the setup page unless the maintainer picked
+ * another — or `null` when it has none there it may publish.
  *
  * A page carries its own home view, so `buildCanonicalUrl` answers that route with the bare page
  * and every other route under it as usual. A page whose script names none shows the region the
@@ -487,7 +487,9 @@ export function ownerPageTarget(
   if (!owner) return null
   const region = owner.regionId == null ? undefined : pathById.get(owner.regionId)
 
-  if (!locale || locale === owner.language) {
+  const page = owner.pages.get(locale || owner.language)
+  if (!page) {
+    if (locale && locale !== owner.language) return null
     // An owner whose verified host is not a bare host cannot make a canonical URL — see
     // `canonicalTargetForHost` — and reads as no owner, rather than publishing a host nobody chose.
     const primary = canonicalTargetForHost(owner, owner.routing)
@@ -495,8 +497,6 @@ export function ownerPageTarget(
     return primary && home ? { ...primary, home } : primary
   }
 
-  const page = owner.pages.get(locale)
-  if (!page) return null
   const target = canonicalTargetForHost(page, page.routing)
   const home = page.home ?? region
   return target && home ? { ...target, home } : target
@@ -521,7 +521,7 @@ async function ownerForRegion(
 
 /**
  * The canonical URL of `webPath` — a region's or an event's — under the owner of `regionId`, on
- * its page in `locale` (its primary page when `locale` is omitted, which is `webUrl` on Regions
+ * its page in `locale` (its page in its own language when `locale` is omitted, which is `webUrl` on Regions
  * and Events, read by emails and the sitemap), else We Meditate's page in it. `null` when the
  * owner's record cannot make a valid URL.
  *
@@ -562,7 +562,7 @@ export interface LocalizedUrls {
  * `webPath`'s URL in `locale`, and its alternates, on `owner`'s pages (sydevs/SahajAtlasWeb#667).
  *
  * Each language is the owner's page in it, and otherwise We Meditate's page in it — never a
- * `?locale=` copy of the owner's own page. `x-default` is the owner's primary page, else We
+ * `?locale=` copy of the owner's own page. `x-default` is the owner's page in its own language, else We
  * Meditate's English one. No canonical means no alternates: a cluster of guesses is worse than none.
  */
 export function localizedUrlsFor(args: {
