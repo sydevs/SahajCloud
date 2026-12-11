@@ -20,7 +20,13 @@ import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { isRecord } from '@/lib/utilities/isRecord'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 
-import { pickTranslation, type TranslationRow, upsertTranslation, writeLanguage } from './resolve'
+import {
+  isOfferedIn,
+  pickTranslation,
+  type TranslationRow,
+  upsertTranslation,
+  writeLanguage,
+} from './resolve'
 
 /** The admin component that edits one translatable field, a language at a time. */
 const TRANSLATABLE_FIELD = '@/components/admin/TranslatableField'
@@ -462,7 +468,7 @@ function summaryField(found: Translatable[], options: TranslatableFieldsOptions)
             })
             languages[entry.path] = picked?.language ?? (entry.options.fallback ? language : null)
           }
-          return { offered: offered.includes(language), languages }
+          return { offered: isOfferedIn(offered, language), languages }
         },
       ],
     },

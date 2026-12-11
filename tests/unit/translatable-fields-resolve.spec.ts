@@ -40,6 +40,11 @@ describe('pickTranslation', () => {
     expect(pick('fr', ['fr', 'de'])).toEqual({ value: 'Méditation du soir', language: 'fr' })
   })
 
+  it('treats a document listing no language as offered in every one', () => {
+    expect(pick('fr', [], true)).toEqual({ value: 'Méditation du soir', language: 'fr' })
+    expect(pick('it', [], true)).toEqual({ value: 'Abendmeditation', language: 'de' })
+  })
+
   it('answers nothing when no listed language has text', () => {
     expect(pickTranslation({ rows: [], offered: ['de'], language: 'de', isEmpty })).toBeNull()
   })

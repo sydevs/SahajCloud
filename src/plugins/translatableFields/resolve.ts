@@ -12,6 +12,13 @@ export interface PickedTranslation<V = unknown> {
 }
 
 /**
+ * Whether a document listing `offered` is held in `language`. One listing no
+ * language has not said, so it is held in every one.
+ */
+export const isOfferedIn = (offered: readonly string[] | null | undefined, language: string) =>
+  !offered?.length || offered.includes(language)
+
+/**
  * The translation a reader in `language` sees, or null.
  *
  * - In a language the document is offered in, that language's own row.
@@ -31,19 +38,18 @@ export function pickTranslation<V>(args: {
   onlyWhenOffered?: boolean
 }): PickedTranslation<V> | null {
   const rows = args.rows ?? []
-  const offered = args.offered ?? []
   const rowIn = (language: string) =>
     rows.find((row) => row.language === language && !args.isEmpty(row.value))
 
-  const isOffered = offered.includes(args.language)
-  if (isOffered) {
+  if (isOfferedIn(args.offered, args.language)) {
     const own = rowIn(args.language)
     if (own) return { value: own.value as V, language: args.language }
   } else if (args.onlyWhenOffered) {
     return null
   }
 
-  for (const language of offered) {
+  const candidates = args.offered?.length ? args.offered : rows.map((row) => row.language ?? '')
+  for (const language of candidates) {
     const row = rowIn(language)
     if (row) return { value: row.value as V, language }
   }
