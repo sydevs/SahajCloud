@@ -1023,6 +1023,7 @@ export interface Config {
       cleanupOrphanedMedia: TaskCleanupOrphanedMedia;
       deliverSubmission: TaskDeliverSubmission;
       expireEvents: TaskExpireEvents;
+      localizeEventAddress: TaskLocalizeEventAddress;
       pruneTranslations: TaskPruneTranslations;
       recoverLostJobs: TaskRecoverLostJobs;
       screenSubmission: TaskScreenSubmission;
@@ -1925,11 +1926,17 @@ export interface Event {
      * The building's own name, where it has one. Shown in place of the street when a listing has no title of its own.
      */
     venueName?: string | null;
+    /**
+     * Filled in automatically from the map, in every language.
+     */
     street?: string | null;
     room?: string | null;
     postCode?: string | null;
     country?: string | null;
     region?: string | null;
+    /**
+     * Filled in automatically from the map, in every language.
+     */
     city?: string | null;
     latitude?: number | null;
     longitude?: number | null;
@@ -3372,6 +3379,7 @@ export interface PayloadJob {
           | 'cleanupOrphanedMedia'
           | 'deliverSubmission'
           | 'expireEvents'
+          | 'localizeEventAddress'
           | 'pruneTranslations'
           | 'recoverLostJobs'
           | 'screenSubmission'
@@ -3426,6 +3434,7 @@ export interface PayloadJob {
         | 'cleanupOrphanedMedia'
         | 'deliverSubmission'
         | 'expireEvents'
+        | 'localizeEventAddress'
         | 'pruneTranslations'
         | 'recoverLostJobs'
         | 'screenSubmission'
@@ -11422,6 +11431,20 @@ export interface TaskExpireEvents {
     trashed: number;
     remindersSent: number;
     failed: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskLocalizeEventAddress".
+ */
+export interface TaskLocalizeEventAddress {
+  input: {
+    eventId: number;
+    sourceLocale: string;
+    copySource?: boolean | null;
+  };
+  output: {
+    outcome: string;
   };
 }
 /**

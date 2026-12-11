@@ -83,3 +83,11 @@ field from the stored row right after that field's own hooks, so every later
 hook reads the box as sent. Naming it `false` is an answer — the admin form
 sends that, with whatever was typed before the box was unticked — and the clear
 empties it.
+
+## The street and town are per locale, and a job names them
+
+`address.street` and `address.city` are localized (`localizedPlaceNames` in
+`addressFields`). `queueAddressLocalization` queues `localizeEventAddress`,
+which names every locale from Mapbox; both carry the rule and its ⚠ lines.
+`scripts/localize-event-addresses.ts` runs the same work over the classes that
+predate the job.

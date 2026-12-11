@@ -1,6 +1,7 @@
 import type { Payload, PayloadRequest, RequestContext, Where } from 'payload'
 
 import { updateIfUnchanged } from '@/lib/atomicWrites/updateIfUnchanged'
+import type { LocalizedText } from '@/lib/locales'
 import type { Event } from '@/payload-types'
 
 /**
@@ -19,7 +20,17 @@ export type EventBookkeeping = Partial<
     | 'systemMeta'
     | 'verificationStage'
   >
->
+> & {
+  /**
+   * The address's street and town in every locale, as `LocalizeEventAddress`
+   * names them: derived from what the save already validated, never typed here.
+   * Only with `locale: 'all'`, which takes each as a locale-keyed object.
+   */
+  address?: {
+    street?: LocalizedText
+    city?: LocalizedText
+  }
+}
 
 /**
  * Write derived bookkeeping onto an event without re-validating the document.
@@ -67,12 +78,17 @@ export async function updateEventBookkeeping(args: {
   context?: RequestContext
   /** The values the caller read, where something could have changed them since. */
   expect?: Where
+  /** `all` writes a localized field as a locale-keyed object (`address`). */
+  locale?: 'all'
 }): Promise<boolean> {
-  const { payload, id, data, req, context, expect } = args
+  const { payload, id, data, req, context, expect, locale } = args
 
   const options = {
     collection: 'events' as const,
-    data,
+    // `address` arrives locale-keyed under `locale: 'all'`, which Payload's
+    // per-locale `Event` type cannot spell.
+    data: data as Record<string, unknown>,
+    locale,
     // Spread `req.context` here rather than at each call site. Payload merges
     // it with this argument itself, so the spread is belt-and-braces — but
     // stating it once means no caller has to know that, and a caller passing
@@ -91,6 +107,7 @@ export async function updateEventBookkeeping(args: {
 
   if (expect) return updateIfUnchanged({ payload, id, expect, ...options })
 
-  await payload.update({ ...options, id })
+  // `as never`: Payload types `locale` without `all`, which its update takes.
+  await payload.update({ ...options, id } as never)
   return true
 }
