@@ -1690,7 +1690,7 @@ export interface Event {
         id?: string | null;
       }[]
     | null;
-  title?: string | null;
+  title: string;
   label?: string | null;
   /**
    * Language(s) this event is conducted in.

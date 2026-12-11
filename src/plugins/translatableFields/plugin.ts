@@ -187,7 +187,7 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
     }
     found.push(entry)
 
-    const { name, label, required: _required, hooks: _hooks, admin = {}, ...valueField } = field
+    const { name, label, required, hooks: _hooks, admin = {}, ...valueField } = field
     const rows: ArrayField = {
       name: `${name}Translations`,
       type: 'array',
@@ -223,6 +223,9 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
       name,
       label,
       custom,
+      // A row may be empty, but a field its fallback always answers is never
+      // absent from a read: the generated type keeps it non-null.
+      required,
       virtual: true,
       // Not read-only, which Payload makes a virtual field by default: a plain
       // write of this name is a real write (`writePlainValues`), and the

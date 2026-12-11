@@ -253,6 +253,7 @@ export const Events: CollectionConfig = {
               // (`eventTitleFallback`), so a blank title is never stored.
               name: 'title',
               type: 'text',
+              required: true,
               // Matches the address fields' limit. The longest title in the
               // Atlas data is 94 characters, and nothing exceeds 100.
               maxLength: 100,
