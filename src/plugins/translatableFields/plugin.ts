@@ -7,7 +7,6 @@ import type {
   Field,
   FieldHook,
   Plugin,
-  SelectType,
 } from 'payload'
 
 import { APIError } from 'payload'
@@ -16,6 +15,8 @@ import { toWords } from 'payload/shared'
 import { baseLanguageOrDefault } from '@/lib/locales'
 import { isRecord } from '@/lib/utilities/isRecord'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
+import { deletePath, getPath, setPath } from '@/lib/utilities/objectPath'
+import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import {
   isEmptyRichText,
@@ -136,7 +137,6 @@ function withTranslations(collection: CollectionConfig): CollectionConfig {
       ...collection.hooks,
       beforeOperation: [
         writePlainValues(collection.slug, found),
-        repairSelect(found),
         ...(collection.hooks?.beforeOperation ?? []),
       ],
       afterRead: [...(collection.hooks?.afterRead ?? []), withholdRows(found)],
@@ -221,7 +221,16 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
       ...readerField,
       name,
       label,
-      custom,
+      // What `virtualFieldsPlugin` puts back into an include-mode `select`
+      // naming this field alone — at this field's own level, dotted.
+      custom: {
+        ...custom,
+        ...virtualFieldInputs(
+          entry.rowsPath,
+          LANGUAGES,
+          ...(translatableOptions.fallbackInputs ?? []),
+        ),
+      },
       // A row may be empty, but a field its fallback always answers is never
       // absent from a read: the generated type keeps it non-null.
       required,
@@ -235,11 +244,6 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
 
     return [rows, reader]
   })
-}
-
-/** The value at a dotted path, or undefined. */
-function getPath(data: unknown, path: string): unknown {
-  return path.split('.').reduce<unknown>((at, key) => (isRecord(at) ? at[key] : undefined), data)
 }
 
 /** The row a reader of `doc` in `language` sees (`pickTranslation`). */
@@ -346,59 +350,6 @@ function writePlainValues(slug: string, found: Translatable[]): CollectionBefore
   }
 }
 
-function setPath(target: Record<string, unknown>, path: string, value: unknown): void {
-  const keys = path.split('.')
-  const last = keys.pop() as string
-  let at = target
-  for (const key of keys) {
-    if (!isRecord(at[key])) at[key] = {}
-    at = at[key] as Record<string, unknown>
-  }
-  at[last] = value
-}
-
-function deletePath(target: Record<string, unknown>, path: string): void {
-  const keys = path.split('.')
-  const last = keys.pop() as string
-  const parent = getPath(target, keys.join('.'))
-  if (keys.length === 0) delete target[last]
-  else if (isRecord(parent)) delete parent[last]
-}
-
-/**
- * Hand a computed field the rows and the languages it reads, when an
- * include-mode `select` names it alone — what `virtualFieldsPlugin` does for a
- * top-level field, at any depth.
- */
-function repairSelect(found: Translatable[]): CollectionBeforeOperationHook {
-  const inputs = new Map<string, string[]>(
-    found.map((entry) => [
-      entry.path,
-      [entry.rowsPath, LANGUAGES, ...(entry.options.fallbackInputs ?? [])],
-    ]),
-  )
-  inputs.set(FALLBACK, [LANGUAGES, ...found.map((entry) => entry.rowsPath)])
-
-  return ({ operation, args }) => {
-    if (operation !== 'read') return args
-    const select: unknown = args.select
-    if (!isRecord(select) || Object.values(select).some((value) => value === false)) return args
-
-    let patched: Record<string, unknown> | undefined
-    for (const [path, needs] of inputs) {
-      if (!getPath(patched ?? select, path)) continue
-      patched ??= structuredClone(select)
-      for (const input of needs) {
-        const current = getPath(patched, input)
-        if (current === true || isRecord(current)) continue
-        setPath(patched, input, true)
-      }
-    }
-    if (patched) args.select = patched as SelectType
-    return args
-  }
-}
-
 /** API clients get the computed fields, never the rows. */
 function withholdRows(found: Translatable[]): CollectionAfterReadHook {
   return ({ doc, req }) => {
@@ -420,6 +371,7 @@ function fallbackField(found: Translatable[]): Field {
     name: FALLBACK,
     type: 'text',
     virtual: true,
+    custom: virtualFieldInputs(LANGUAGES, ...found.map((entry) => entry.rowsPath)),
     admin: {
       disabled: true,
       description:

@@ -1,5 +1,5 @@
-import { isRecord } from '@/lib/utilities/isRecord'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
+import { isRecord } from '@/lib/utilities/isRecord'
 
 /** One stored translation of a field. */
 export interface TranslationRow<V = unknown> {

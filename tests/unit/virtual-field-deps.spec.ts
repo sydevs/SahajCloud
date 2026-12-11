@@ -63,6 +63,25 @@ describe('ensureVirtualFieldDeps', () => {
     })
   })
 
+  it('patches a nested select where the computed field lives in a group', () => {
+    const nested = ensureVirtualFieldDeps({ 'address.room': ['address.roomTranslations'] })
+    const args = { select: { address: { room: true } } } as Args['args']
+    nested({ operation: 'find', args } as Args)
+
+    expect(args.select).toEqual({ address: { room: true, roomTranslations: true } })
+  })
+
+  it('leaves a parent the caller selected whole alone', () => {
+    // `{ address: true }` already names every field under it, so writing the
+    // leaf would narrow the response to that one key.
+    const nested = ensureVirtualFieldDeps({ room: ['address.roomTranslations'] })
+    const select = { room: true, address: true }
+    const args = { select } as Args['args']
+    nested({ operation: 'find', args } as Args)
+
+    expect(args.select).toEqual(select)
+  })
+
   it('leaves a select naming no computed field untouched', () => {
     const select = { audioFilename: true }
 
