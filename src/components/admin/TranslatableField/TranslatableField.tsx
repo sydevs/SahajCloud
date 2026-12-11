@@ -18,6 +18,8 @@ import { fieldId } from '@/components/admin/helpers/fieldId'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { ToggleGroup } from '@/components/admin/ToggleGroupField'
 
+import styles from './TranslatableField.module.css'
+
 const SEPARATOR = '\u0000'
 
 /**
@@ -81,6 +83,12 @@ const TranslatableField: ArrayFieldClientComponent = ({
       .map((_, index) => String(formFields[`${path}.${index}.language`]?.value ?? ''))
       .join(SEPARATOR),
   )
+  // Which rows hold text, as one string for the same reason.
+  const filledKey = useFormFields(([formFields]) =>
+    rows
+      .map((_, index) => (hasText(formFields[`${path}.${index}.value`]?.value) ? '1' : '0'))
+      .join(''),
+  )
   const offered = useMemo(() => (offeredKey ? offeredKey.split(SEPARATOR) : []), [offeredKey])
   const rowLanguages = useMemo(
     () => (rows.length ? rowLanguagesKey.split(SEPARATOR) : []),
@@ -90,6 +98,9 @@ const TranslatableField: ArrayFieldClientComponent = ({
   const [chosen, setChosen] = useEditingLanguage()
   const language = chosen && offered.includes(chosen) ? chosen : offered[0]
   const rowIndex = language ? rowLanguages.indexOf(language) : -1
+  const filled = (code: string) => filledKey[rowLanguages.indexOf(code)] === '1'
+  // A language is missing this field's text where another language has some.
+  const anyFilled = offered.some(filled)
 
   // One row per listed language, added once each.
   const requested = useRef(new Set<string>())
@@ -118,14 +129,7 @@ const TranslatableField: ArrayFieldClientComponent = ({
 
   return (
     <div className="field-type array" id={fieldId(path)} style={mergeFieldStyles(admin)}>
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'baseline',
-          gap: 'calc(var(--base) * 0.5)',
-        }}
-      >
+      <div className={styles.labelRow}>
         <FieldLabel label={label} />
         {offered.length > 1 && language && (
           <ToggleGroup
@@ -134,6 +138,7 @@ const TranslatableField: ArrayFieldClientComponent = ({
               label: code.toUpperCase(),
               title: ISO6391.getName(code) || code,
               value: code,
+              alert: anyFilled && !filled(code) ? 'not translated' : undefined,
             }))}
             size="small"
             value={language}
@@ -143,15 +148,24 @@ const TranslatableField: ArrayFieldClientComponent = ({
       </div>
       <FieldError path={path} showError={showError} />
       {rowIndex >= 0 ? (
-        <RenderFields
-          key={`${path}.${rowIndex}`}
-          fields={valueFields}
-          parentIndexPath=""
-          parentPath={`${path}.${rowIndex}`}
-          parentSchemaPath={schemaPath}
-          permissions={permissions === true ? permissions : (permissions?.fields ?? true)}
-          readOnly={readOnly}
-        />
+        // Every listed language's input stays mounted and only the chosen one
+        // shows: remounting a rich-text editor on each switch flickers.
+        offered.map((code) => {
+          const index = rowLanguages.indexOf(code)
+          if (index < 0) return null
+          return (
+            <div key={`${path}.${index}`} hidden={code !== language} lang={code}>
+              <RenderFields
+                fields={valueFields}
+                parentIndexPath=""
+                parentPath={`${path}.${index}`}
+                parentSchemaPath={schemaPath}
+                permissions={permissions === true ? permissions : (permissions?.fields ?? true)}
+                readOnly={readOnly}
+              />
+            </div>
+          )
+        })
       ) : (
         <p style={{ color: 'var(--theme-elevation-500)' }}>
           {offered.length ? '' : 'Choose the languages this class is held in first.'}
@@ -160,6 +174,16 @@ const TranslatableField: ArrayFieldClientComponent = ({
       <FieldDescription description={admin?.description} path={path} />
     </div>
   )
+}
+
+/** Whether a row's value holds any text: a string, or a rich-text tree with a text node. */
+function hasText(value: unknown): boolean {
+  if (typeof value === 'string') return value.trim() !== ''
+  if (!value || typeof value !== 'object') return false
+  const node = value as { text?: unknown; root?: unknown; children?: unknown }
+  if (typeof node.text === 'string' && node.text.trim() !== '') return true
+  if (node.root) return hasText(node.root)
+  return Array.isArray(node.children) && node.children.some(hasText)
 }
 
 export default TranslatableField

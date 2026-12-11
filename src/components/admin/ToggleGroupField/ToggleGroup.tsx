@@ -10,6 +10,8 @@ export interface ToggleGroupOption {
   value: string
   /** A fuller name, shown on hover and read out after the label. */
   title?: string
+  /** Marks the choice with a red `!`, and says why on hover and to a screen reader. */
+  alert?: string
 }
 
 interface SingleSelectProps {
@@ -216,8 +218,8 @@ export const ToggleGroup: React.FC<ToggleGroupProps> = (props) => {
               className={styles.option}
               role={isMulti ? 'checkbox' : 'radio'}
               aria-checked={isSelected}
-              aria-label={option.title ? `${option.label}, ${option.title}` : option.label}
-              title={option.title}
+              aria-label={[option.label, option.title, option.alert].filter(Boolean).join(', ')}
+              title={[option.title, option.alert].filter(Boolean).join(' — ') || undefined}
               disabled={isDisabled}
               // A radio group with nothing chosen still needs one tab stop.
               tabIndex={isMulti || isSelected || (!hasValue && index === 0) ? 0 : -1}
@@ -282,6 +284,14 @@ export const ToggleGroup: React.FC<ToggleGroupProps> = (props) => {
               }}
             >
               {option.label}
+              {option.alert && (
+                <span
+                  aria-hidden
+                  style={{ color: 'var(--theme-error-500)', fontWeight: 700, marginLeft: 2 }}
+                >
+                  !
+                </span>
+              )}
             </button>
           )
         })}
