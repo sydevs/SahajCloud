@@ -192,18 +192,17 @@ describe('countingLanguagePages', () => {
     expect(counting.get('en')).toMatchObject({ mount: '/en/map', routing: 'path' })
   })
 
-  it('leaves the setup page counting in its own language until a verified pick', () => {
+  it('gives the setup page’s own language no entry, whatever is picked', () => {
     const same: ClientLanguagePages = {
       'https://sahajayoga.fr/paris': { locale: 'fr', verifiedAt: '2026-11-01' },
-      'https://sahajayoga.fr/lyon': { locale: 'fr', verifiedAt: null },
     }
-    const count = (choices: Record<string, string> | null) =>
-      countingLanguagePages({ pages: same, choices, site: SITE, primaryLanguage: 'fr' }).get('fr')
-
-    expect(count(null)).toBeUndefined()
-    expect(count({ fr: '/carte' })).toBeUndefined()
-    expect(count({ fr: '/lyon' })).toBeUndefined()
-    expect(count({ fr: '/paris' })?.mount).toBe('/paris')
+    const counting = countingLanguagePages({
+      pages: same,
+      choices: { fr: '/paris' },
+      site: SITE,
+      primaryLanguage: 'fr',
+    })
+    expect(counting.has('fr')).toBe(false)
   })
 })
 

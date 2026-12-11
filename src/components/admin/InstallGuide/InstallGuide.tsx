@@ -678,7 +678,15 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
               // A group saved in part keeps its other fields: Payload fills them from the row.
               save({ site: { languagePages: next } })
             }}
+            onPickDefault={(page) => {
+              // The default language's page is the Atlas address: step 2's field follows.
+              const domain = address.host ?? saved?.domain
+              if (!domain) return
+              setAddressInput(`https://${domain}${page}`)
+              saveSite({ domain, page })
+            }}
             pages={languagePages}
+            verification={verification}
             site={{ ...saved, domain: address.host ?? saved?.domain, page: atlasPath }}
           />
         ) : null}

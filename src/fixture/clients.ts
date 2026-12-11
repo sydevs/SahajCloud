@@ -48,10 +48,11 @@ export default fixture('clients', [
       canonical: {
         owned: true,
         nextVerifyAt: at({ days: 1, hour: 3 }),
-        // Pages beside the setup page the nightly check verified (sydevs/SahajAtlasWeb#667). French
-        // has one, so it counts and is the SEO answer's `fr` alternate. German has two, and English
-        // a second beside the setup page, so the Install tab offers a choice in both; until a pick
-        // the first verified counts, and in English the setup page.
+        // Pages beside the setup page the nightly check loaded (sydevs/SahajAtlasWeb#667), one in
+        // each state "Your map pages" reports. English has a second page beside the setup page and
+        // German two, so both offer a choice. French failed its last check but still counts, and
+        // is the SEO answer's `fr` alternate. German's first page is served by query routing only.
+        // Spanish failed three checks and counts no longer.
         pages: {
           'https://classes.fixture-vasanta.example.invalid/harbourton': {
             locale: 'en',
@@ -68,12 +69,21 @@ export default fixture('clients', [
             base: '/fr/cours',
             home: null,
             verifiedAt: at({ days: -2, hour: 3 }),
-            checkedAt: at({ days: -2, hour: 3 }),
-            failureCount: 0,
+            checkedAt: at({ days: -1, hour: 3 }),
+            failureCount: 1,
+          },
+          'https://classes.fixture-vasanta.example.invalid/es/clases': {
+            locale: 'es',
+            routing: 'path',
+            base: '/es/clases',
+            home: null,
+            verifiedAt: null,
+            checkedAt: at({ days: -1, hour: 3 }),
+            failureCount: 3,
           },
           'https://classes.fixture-vasanta.example.invalid/de/kurse': {
             locale: 'de',
-            routing: 'path',
+            routing: 'query',
             base: '/de/kurse',
             home: null,
             verifiedAt: at({ days: -2, hour: 3 }),

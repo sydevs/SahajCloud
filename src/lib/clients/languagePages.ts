@@ -5,9 +5,9 @@
  * region is owned through. Every other page is found, never configured: the widget reports each
  * page it runs on with its language, the VerifyEmbeds job loads each such page and records what
  * the page's own marker attests (`canonical.pages`), and the one that counts for a language is the
- * maintainer's pick (`site.languagePages`) while it is verified. Every language is treated alike,
- * the setup page's own included: there, an unpicked or unverified choice leaves the setup page
- * counting, and elsewhere the first page verified in the language.
+ * maintainer's pick (`site.languagePages`) while it is verified, else the first page verified in
+ * it. Every language lists its pages alike, the setup page's own included, but there the choice
+ * is the setup page itself: picking another page in that language moves `site.page` to it.
  *
  * Pure, and free of server imports: the Install tab shows the same answer the resolvers use.
  */
@@ -80,12 +80,12 @@ export function verifiedLanguagePages(args: {
 }
 
 /**
- * The page that counts for each language, keyed by locale code, where it is not the setup page.
+ * The page that counts for each language other than the setup page's, keyed by locale code.
  *
- * Only a verified page on the service's own domain counts. The maintainer's pick wins while it is
- * still verified. Otherwise the setup page counts for its own language, so that language has an
- * entry only for a pick, and any other language takes the page verified first — so a second page
- * added later, such as one city's, never displaces the main one by itself.
+ * Only a verified page on the service's own domain counts. Where several share a language, the
+ * maintainer's pick wins while it is still verified, and otherwise the page verified first — so
+ * a second page added later, such as one city's, never displaces the main one by itself. The
+ * setup page's own language has no entry: the setup page is its choice.
  */
 export function countingLanguagePages(args: {
   pages: ClientLanguagePages | null | undefined
@@ -97,15 +97,10 @@ export function countingLanguagePages(args: {
   const counting = new Map<string, PageAddress>()
   for (const [language, list] of verifiedLanguagePages(args)) {
     const chosen = args.choices?.[language]
-    const picked =
-      chosen &&
-      list.find((address) => normalizeMountPath(address.mount) === normalizeMountPath(chosen))
-    if (language === primary) {
-      if (picked) counting.set(language, picked)
-      continue
-    }
+    if (language === primary) continue
     const pick =
-      picked ||
+      (chosen &&
+        list.find((address) => normalizeMountPath(address.mount) === normalizeMountPath(chosen))) ||
       [...list].sort(
         (a, b) => a.verifiedAt.localeCompare(b.verifiedAt) || a.key.localeCompare(b.key),
       )[0]

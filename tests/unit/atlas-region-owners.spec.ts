@@ -150,29 +150,6 @@ describe('ownerPageTarget', () => {
     expect(ownerPageTarget(LONDON, 'de', PATHS)).toBeNull()
     expect(ownerPageTarget(undefined, null, PATHS)).toBeNull()
   })
-
-  it("answers a page picked in the owner's own language, for it and for no language", () => {
-    const pages = new Map([
-      [
-        LONDON.language,
-        {
-          key: 'https://sahajayogalondon.co.uk/camden',
-          domain: 'sahajayogalondon.co.uk',
-          mount: '/camden',
-          routing: 'query' as const,
-          home: '/gb',
-          verifiedAt: '2026-12-01T00:00:00.000Z',
-        },
-      ],
-    ])
-    for (const locale of [LONDON.language, null]) {
-      expect(ownerPageTarget({ ...LONDON, pages }, locale, PATHS)).toMatchObject({
-        mount: '/camden',
-        routing: 'query',
-        home: '/gb',
-      })
-    }
-  })
 })
 
 describe('weMeditateTarget', () => {

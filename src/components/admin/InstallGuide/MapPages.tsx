@@ -5,34 +5,46 @@ import React from 'react'
 
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import {
-  countingLanguagePages,
-  languagePageCandidates,
-  verifiedLanguagePages,
-} from '@/lib/clients/languagePages'
-import { normalizeMountPath } from '@/lib/clients/site'
-import { splitMountKey } from '@/lib/clients/verification'
+import { countingLanguagePages, languagePageCandidates } from '@/lib/clients/languagePages'
+import { normalizeMountPath, siteHosts } from '@/lib/clients/site'
+import type { CanonicalVerification } from '@/lib/clients/verification'
+import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
 import { getLocaleLabel, isValidLocale, localeForLanguage } from '@/lib/locales'
 import type { Client, ClientLanguagePageChoices, ClientLanguagePages } from '@/payload-types'
+import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 import styles from './InstallGuide.module.css'
 
-/** One page a language row offers. */
+/**
+ * What the checks know about one page.
+ *
+ * - `live` — the last check found the map, and the page is used.
+ * - `failing` — verified once, but the map was missing at the last check; it is still used until
+ *   {@link CANONICAL_FAILURE_LIMIT} checks in a row fail.
+ * - `stopped` — that many failed, so it is no longer used.
+ * - `unchecked` — reported by the widget, never loaded by a check.
+ */
+type PageHealth = 'live' | 'failing' | 'stopped' | 'unchecked'
+
 interface PageOption {
   key: string
   mount: string
-  note: 'setup' | 'unconfirmed' | null
+  health: PageHealth
+  failureCount: number
+  /** Its own path router's `base` is set, but the host does not serve the paths below it. */
+  queryOnly: boolean
 }
 
 /**
  * "Your map pages" (sydevs/SahajAtlasWeb#667): every page the map runs on, one row per language,
- * and which of a language's pages search engines are sent to.
+ * the page search engines get for it, and what the checks found there.
  *
- * Nothing here is entered: a page is listed once the widget on it reports its language, and is
- * used once the overnight check has loaded it. Every language is alike, the setup page's own
- * included; that is the one with the setup page among its options. A pick stays stored while its
- * page is unconfirmed, and until it counts the setup page, or the first page confirmed, does
- * (`countingLanguagePages`). Renders nothing while the setup page is the only page.
+ * Nothing here is typed in: a page is listed once the widget on it reports its language, and is
+ * used once the overnight check has loaded it. Every language lists its pages alike. In the site's
+ * default language the choice is the setup page itself, so picking another rewrites the Atlas
+ * address (`onPickDefault`); in any other it is stored per language, may name an unchecked page,
+ * and counts once that page is verified (`countingLanguagePages`). Renders nothing while the setup
+ * page is the only page.
  */
 export function MapPages(props: {
   pages: ClientLanguagePages | null | undefined
@@ -40,53 +52,87 @@ export function MapPages(props: {
   site: Client['site'] | null
   language: string | null
   embedMetadata: EmbedMetadata | null
+  verification: CanonicalVerification | null
   onPick: (locale: string, mount: string) => void
+  onPickDefault: (mount: string) => void
 }): React.ReactElement | null {
-  const { pages, choices, site, language, embedMetadata, onPick } = props
-  const verified = verifiedLanguagePages({ pages, site })
-  const counting = countingLanguagePages({ pages, choices, site, primaryLanguage: language })
-  const waiting = languagePageCandidates({ embedMetadata, site }).filter(
-    (key) => !pages?.[key]?.verifiedAt,
-  )
-  if (verified.size === 0 && waiting.length === 0) return null
-
+  const { pages, choices, site, language, embedMetadata, verification, onPick, onPickDefault } =
+    props
+  const hosts = siteHosts(site?.domain)
   const main = localeForLanguage(language)
+  const counting = countingLanguagePages({ pages, choices, site, primaryLanguage: language })
+
   const options = new Map<string, PageOption[]>()
   const offer = (locale: string, option: PageOption) =>
     options.set(locale, [...(options.get(locale) ?? []), option])
   if (site?.domain && site.page) {
-    offer(main, { key: `https://${site.domain}${site.page}`, mount: site.page, note: 'setup' })
+    offer(main, setupOption(site.domain, site.page, verification))
   }
-  for (const [locale, list] of verified) {
-    for (const page of list) offer(locale, { key: page.key, mount: page.mount, note: null })
+  for (const [key, page] of Object.entries(pages ?? {})) {
+    const parts = splitMountKey(key)
+    if (!parts || !page.locale || !hosts.includes(normalizeHost(parts.domain) ?? '')) continue
+    if (site?.page && normalizeMountPath(parts.mount) === normalizeMountPath(site.page)) continue
+    const failureCount = page.failureCount ?? 0
+    offer(page.locale, {
+      key,
+      mount: parts.mount,
+      health: page.verifiedAt ? (failureCount > 0 ? 'failing' : 'live') : 'stopped',
+      failureCount,
+      queryOnly: typeof page.base === 'string' && page.routing === 'query',
+    })
   }
-  for (const key of waiting) {
+  for (const key of languagePageCandidates({ embedMetadata, site })) {
     const locale = embedMetadata?.[key]?.locale
     const parts = splitMountKey(key)
-    if (locale && parts) offer(locale, { key, mount: parts.mount, note: 'unconfirmed' })
+    if (!locale || !parts || pages?.[key]) continue
+    offer(locale, {
+      key,
+      mount: parts.mount,
+      health: 'unchecked',
+      failureCount: 0,
+      queryOnly: false,
+    })
   }
+  if ([...options.values()].flat().length < 2) return null
 
   const name = (code: string) => (isValidLocale(code) ? getLocaleLabel(code) : code)
+  const address = (key: string) => {
+    const parts = splitMountKey(key)
+    return parts ? `${parts.domain}${normalizeMountPath(parts.mount)}` : key
+  }
   const locales = [...options.keys()].sort(
     (a, b) => Number(b === main) - Number(a === main) || name(a).localeCompare(name(b)),
   )
-  /**
-   * The mount the row shows as chosen: the stored pick, else the page counting now, else a lone
-   * unconfirmed page, which counts once it is confirmed.
-   */
-  const chosen = (locale: string) =>
-    choices?.[locale] ??
-    counting.get(locale)?.mount ??
-    (locale === main ? site?.page : undefined) ??
-    (options.get(locale)!.length === 1 ? options.get(locale)![0].mount : undefined)
+  const same = (a: string | null | undefined, b: string) =>
+    a != null && normalizeMountPath(a) === normalizeMountPath(b)
+
+  const rows = locales.map((locale) => {
+    const list = options.get(locale)!
+    const mount =
+      locale === main
+        ? site?.page
+        : (choices?.[locale] ?? counting.get(locale)?.mount ?? list[0].mount)
+    const selected = list.find((option) => same(mount, option.mount)) ?? list[0]
+    // What search engines get while the selected page is not in use.
+    const fallback =
+      locale === main
+        ? 'We Meditate’s map'
+        : (() => {
+            const used = counting.get(locale)
+            return used && !same(used.mount, selected.mount)
+              ? address(used.key)
+              : 'We Meditate’s map'
+          })()
+    return { locale, list, selected, fallback }
+  })
 
   return (
     <section className={styles.section}>
       <h3 className={styles.heading}>Your map pages</h3>
       <p className={styles.intro}>
-        Every page on your site where the map runs, by language. Search engines are sent to the page
-        you choose for each language, and to We Meditate’s map for languages you have no page in. A
-        page shows up here once the map on it has loaded.
+        Pages on your site that show the map, by language. Pick the page search engines use for each
+        language; languages with none use We Meditate’s map. A page appears here once the map loads
+        on it.
       </p>
       <div className={styles.appearanceTable}>
         <StackedTable
@@ -94,103 +140,155 @@ export function MapPages(props: {
           columns={[
             {
               accessor: 'language',
-              cells: locales.map((locale) => (
+              cells: rows.map(({ locale }) => (
                 <span key={locale}>
                   <span className={styles.milestoneLabel}>{name(locale)}</span>
                   {locale === main ? (
-                    <span className={styles.milestoneNote}>Your site’s language</span>
+                    <span className={styles.milestoneNote}>Your site’s default language</span>
                   ) : null}
                 </span>
               )),
               heading: 'Language',
             },
             {
-              accessor: 'pages',
-              cells: locales.map((locale) => (
-                <PageChoice
-                  chosen={chosen(locale)}
+              accessor: 'page',
+              cells: rows.map(({ locale, list, selected }) => (
+                <span className={styles.pageOptions} key={locale} role="radiogroup">
+                  {list.map((option) => {
+                    const id = `map-page-${locale}-${option.key}`
+                    const checked = option.key === selected.key
+                    return (
+                      <span className={styles.pageOption} key={option.key}>
+                        <span
+                          className={['radio-input', checked && 'radio-input--is-selected']
+                            .filter(Boolean)
+                            .join(' ')}
+                        >
+                          <input
+                            checked={checked}
+                            id={id}
+                            name={`map-page-${locale}`}
+                            onChange={() =>
+                              locale === main
+                                ? onPickDefault(option.mount)
+                                : onPick(locale, option.mount)
+                            }
+                            type="radio"
+                          />
+                          <label className="radio-input__styled-radio" htmlFor={id} />
+                        </span>
+                        <span>
+                          <label htmlFor={id}>{address(option.key)}</label>
+                          {/* A key is the URL the widget reported, so only its scheme needs checking. */}
+                          {/^https?:\/\//.test(option.key) ? (
+                            <a
+                              aria-label={`Open ${address(option.key)} in a new tab`}
+                              className={styles.openPage}
+                              href={option.key}
+                              rel="noreferrer"
+                              target="_blank"
+                            >
+                              <ExternalLinkIcon />
+                            </a>
+                          ) : null}
+                        </span>
+                      </span>
+                    )
+                  })}
+                </span>
+              )),
+              heading: 'Page',
+            },
+            {
+              accessor: 'status',
+              cells: rows.map(({ locale, selected, fallback }) => (
+                <PageStatus
+                  fallback={fallback}
+                  isDefault={locale === main}
                   key={locale}
-                  locale={locale}
-                  onPick={onPick}
-                  options={options.get(locale)!}
+                  option={selected}
                 />
               )),
-              heading: 'Page search engines get',
+              heading: 'Status',
             },
           ]}
-          rows={locales.map((locale) => ({ id: locale }))}
+          rows={rows.map(({ locale }) => ({ id: locale }))}
         />
       </div>
     </section>
   )
 }
 
-/** A language's pages as a radio group, a lone page included, so every row reads alike. */
-function PageChoice(props: {
-  locale: string
-  options: PageOption[]
-  chosen: string | null | undefined
-  onPick: (locale: string, mount: string) => void
-}): React.ReactElement {
-  const { locale, options, chosen, onPick } = props
-  const isChosen = (option: PageOption) =>
-    chosen != null && normalizeMountPath(option.mount) === normalizeMountPath(chosen)
-
-  return (
-    <span className={styles.pageOptions} role="radiogroup">
-      {options.map((option) => {
-        const id = `map-page-${locale}-${option.key}`
-        return (
-          <span className={styles.pageOption} key={option.key}>
-            <span
-              className={['radio-input', isChosen(option) && 'radio-input--is-selected']
-                .filter(Boolean)
-                .join(' ')}
-            >
-              <input
-                checked={isChosen(option)}
-                id={id}
-                name={`map-page-${locale}`}
-                onChange={() => onPick(locale, option.mount)}
-                type="radio"
-              />
-              <label className="radio-input__styled-radio" htmlFor={id} />
-            </span>
-            <PageAddress htmlFor={id} option={option} />
-          </span>
-        )
-      })}
-    </span>
-  )
+/** The setup page as an option: its health is the install check's. */
+function setupOption(
+  domain: string,
+  page: string,
+  verification: CanonicalVerification | null,
+): PageOption {
+  const verified = verification?.verified
+  const current =
+    !!verified &&
+    normalizeHost(verified.domain) === normalizeHost(domain) &&
+    normalizeMountPath(verified.mount) === normalizeMountPath(page)
+  const failureCount = current ? (verification?.failureCount ?? 0) : 0
+  return {
+    key: `https://${domain}${page}`,
+    mount: page,
+    health: !current
+      ? 'unchecked'
+      : failureCount >= CANONICAL_FAILURE_LIMIT
+        ? 'stopped'
+        : failureCount > 0
+          ? 'failing'
+          : 'live',
+    failureCount,
+    queryOnly: current && !!verified?.base && verification?.routingProbe?.verdict === 'query',
+  }
 }
 
-/** A page's address, a link to open it, and what is known about it. */
-function PageAddress(props: { option: PageOption; htmlFor?: string }): React.ReactElement {
-  const { option, htmlFor } = props
-  const parts = splitMountKey(option.key)
-  const address = parts ? `${parts.domain}${normalizeMountPath(parts.mount)}` : option.key
+/** The selected page's status, and what search engines get meanwhile where that is not it. */
+function PageStatus(props: {
+  option: PageOption
+  fallback: string
+  isDefault: boolean
+}): React.ReactElement {
+  const { option, fallback, isDefault } = props
+  const [word, tone, note] = ((): [string, string | undefined, string] => {
+    switch (option.health) {
+      case 'live':
+        return [
+          'Live',
+          styles.statusDone,
+          option.queryOnly
+            ? 'Class links here end in ?atlas=…, because your site doesn’t serve the pages below this one.'
+            : 'Search engines get this page.',
+        ]
+      case 'failing':
+        return [
+          `Check failed (${option.failureCount} of ${CANONICAL_FAILURE_LIMIT})`,
+          styles.statusWarning,
+          `The map wasn’t found here at the last check. After ${CANONICAL_FAILURE_LIMIT} failed checks in a row, search engines get ${fallback} instead.`,
+        ]
+      case 'stopped':
+        return [
+          'Not in use',
+          styles.statusFailed,
+          `The map wasn’t found here ${CANONICAL_FAILURE_LIMIT} times in a row, so search engines get ${fallback}.`,
+        ]
+      case 'unchecked':
+        return [
+          'Not checked yet',
+          styles.statusTodo,
+          isDefault
+            ? `Press Check my site, or we’ll check it tonight. Until then search engines get ${fallback}.`
+            : `We’ll check it tonight. Until then search engines get ${fallback}.`,
+        ]
+    }
+  })()
   return (
     <span>
-      <label htmlFor={htmlFor}>{address}</label>
-      {/* A key is the URL the widget reported, so only its scheme needs checking. */}
-      {/^https?:\/\//.test(option.key) ? (
-        <a
-          aria-label={`Open ${address} in a new tab`}
-          className={styles.openPage}
-          href={option.key}
-          rel="noreferrer"
-          target="_blank"
-        >
-          <ExternalLinkIcon />
-        </a>
-      ) : null}
-      {option.note === 'setup' ? (
-        <span className={styles.milestoneNote}>The Atlas address you set up with</span>
-      ) : option.note === 'unconfirmed' ? (
-        <span className={styles.milestoneNote}>
-          Found here. We’ll check it tonight before search engines see it.
-        </span>
-      ) : null}
+      <span className={tone}>{word}</span>
+      <span className={styles.milestoneNote}>{note}</span>
     </span>
   )
 }
