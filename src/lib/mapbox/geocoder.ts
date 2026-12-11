@@ -431,13 +431,12 @@ export async function lookupAddressNames(args: {
   }
   if (first.status !== 'found') return first
 
-  const names: Record<string, PlaceNames> = {}
+  const names: Record<string, PlaceNames> = { en: placeNamesOf(first.feature) }
   const place = first.feature.properties?.context?.place
   for (const language of cityLanguages) {
-    const city = language === 'en' ? place?.name : place?.translations?.[language]?.name
-    names[language] = { street: null, city: city ?? null }
+    if (language === 'en') continue
+    names[language] = { street: null, city: place?.translations?.[language]?.name ?? null }
   }
-  names.en = placeNamesOf(first.feature)
 
   for (const language of new Set(args.streetLanguages)) {
     if (language === 'en') continue
