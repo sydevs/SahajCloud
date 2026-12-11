@@ -189,8 +189,9 @@ async function regionSeo(
       where: { region: { in: regionIds } },
       limit: REGION_EVENT_LIMIT,
       // Stable ordering, so the same region yields a byte-identical body on
-      // every request and the edge cache is worth having.
-      sort: 'title',
+      // every request and the edge cache is worth having. The stored English
+      // `label`: the title itself is computed per reader and cannot sort.
+      sort: 'label',
       depth: 0,
       select: EVENT_CARD_SELECT,
       locale,

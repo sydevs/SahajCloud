@@ -1,4 +1,11 @@
 import { getLocalTimeHHMM } from '@/lib/schedule/scheduleHooks'
+// Deep, not the barrel: this module is the pure half of the folder and the unit
+// lane imports it, while the barrel pulls `payload` in through the plugin.
+import {
+  isEmptyText,
+  pickTranslation,
+  type TranslationRow,
+} from '@/plugins/translatableFields/resolve'
 
 /**
  * Which auto-title template an event gets, from its local start time.
@@ -41,11 +48,45 @@ export function firstAddressSegment(street: unknown): string {
  * The place an auto-title names. The building's own name wins over its street —
  * "Evening Meditation at Broadstairs Friends Meeting House" tells a seeker far
  * more than "at 9 St Peter's Park Rd", and it's the name they'll see on the door.
+ *
+ * Reads either shape an event's address arrives in: a hook sees the venue name
+ * as its translation rows and the street as a `{ locale: street }` map until
+ * Payload resolves them, so `locale` picks from both.
+ *
+ * `offered` is the document's languages, where the caller holds them: the venue
+ * name then falls back as every other translatable field does. Without them the
+ * pick is the first row with text.
  */
-export function addressPlaceName(address: unknown): string {
-  const { venueName, street } = (address ?? {}) as { venueName?: unknown; street?: unknown }
-  if (typeof venueName === 'string' && venueName.trim()) return venueName.trim()
-  return firstAddressSegment(street)
+export function addressPlaceName(
+  address: unknown,
+  locale: string = 'en',
+  offered?: readonly string[],
+): string {
+  const { venueName, venueNameTranslations, street } = (address ?? {}) as {
+    venueName?: unknown
+    venueNameTranslations?: unknown
+    street?: unknown
+  }
+  const venue =
+    typeof venueName === 'string'
+      ? venueName
+      : (pickTranslation({
+          rows: Array.isArray(venueNameTranslations)
+            ? (venueNameTranslations as TranslationRow<string>[])
+            : undefined,
+          offered,
+          language: locale.split('-')[0] ?? locale,
+          isEmpty: isEmptyText,
+        })?.value ?? '')
+  if (venue.trim()) return venue.trim()
+  return firstAddressSegment(localizedValue(street, locale))
+}
+
+/** A localized field's value whether resolved or still a `{ locale: value }` map. */
+function localizedValue(value: unknown, locale: string): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  const map = value as Record<string, unknown>
+  return map[locale] ?? map.en ?? Object.values(map).find((entry) => typeof entry === 'string')
 }
 
 /**
@@ -90,7 +131,7 @@ export function composeEventTitle(template: string, address: unknown): string | 
 /**
  * The same, from a place name resolved however the caller likes — an online
  * event has no address, so its title is built from the region it belongs to
- * (see `eventTitleBeforeChange`). Returns null when there is no place to name.
+ * (`resolveTitlePlace`). Returns null when there is no place to name.
  */
 export function composeEventTitleFromPlace(template: string, place: string): string | null {
   if (!place) return null

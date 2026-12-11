@@ -26,7 +26,7 @@ import type { Event } from '@/payload-types'
 
 type Candidate = Pick<
   Event,
-  'id' | 'title' | 'eventType' | 'schedule' | 'address' | 'onlineUrl' | 'inactive'
+  'id' | 'label' | 'eventType' | 'schedule' | 'address' | 'onlineUrl' | 'inactive'
 >
 
 export const refuseDuplicateClass: CollectionBeforeValidateHook = async ({
@@ -51,7 +51,7 @@ export const refuseDuplicateClass: CollectionBeforeValidateHook = async ({
   const twin = await findDuplicateClass(req, merged, originalDoc?.id as number | undefined)
   if (twin) {
     throw new APIError(
-      `This class repeats #${twin.id} "${twin.title ?? ''}": same type, region, place, start time and schedule.`,
+      `This class repeats #${twin.id} "${twin.label ?? ''}": same type, region, place, start time and schedule.`,
       400,
       { code: 'duplicate_class', eventId: twin.id },
       true,
@@ -68,7 +68,7 @@ export async function findDuplicateClass(
   req: PayloadRequest,
   event: Partial<Event>,
   exceptId?: number,
-): Promise<null | { id: number; title: string }> {
+): Promise<null | { id: number; label: string }> {
   const key = classKey(event)
   const regionId = relationId(event.region)
   if (!key || regionId === null) return null
@@ -90,7 +90,9 @@ export async function findDuplicateClass(
     // every class in the region, on every save — which made a 500-row import
     // quadratic in its own drafts.
     select: {
-      title: true,
+      // `label`, never the computed `title`, whose auto-title reads the
+      // schedule group this select keeps out.
+      label: true,
       eventType: true,
       inactive: true,
       onlineUrl: true,
@@ -110,7 +112,7 @@ export async function findDuplicateClass(
     req,
   })
   const twin = (docs as Candidate[]).find((candidate) => classKey(candidate) === key)
-  return twin ? { id: twin.id, title: twin.title ?? '' } : null
+  return twin ? { id: twin.id, label: twin.label ?? '' } : null
 }
 
 /** Whether two states of a class share the identity `findDuplicateClass` compares. */

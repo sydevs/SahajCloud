@@ -1,6 +1,7 @@
 import type { CheckContext, EventQualityInput, QualityCheck, RedundancyKind } from './types'
 
 import { addressPlaceName, firstAddressSegment } from '@/lib/eventTitle/compose'
+import { getLanguageOptions } from '@/lib/locales'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { createTranslator } from '@/lib/translations/translator'
 
@@ -36,9 +37,11 @@ export const MINIMUM_IMAGES = 3
  * a stale row can only exist if it hasn't been saved since the bump — and the
  * next save fixes it.
  *
- * The bump to 6 is #961: three description checks changed verdict.
+ * The bump to 6 is #961: three description checks changed verdict. The bump to
+ * 7 added `translations.missing`, and judges the copy in the class's first
+ * language.
  */
-export const QUALITY_CHECK_VERSION = 6
+export const QUALITY_CHECK_VERSION = 7
 
 /**
  * The event's description as plain text. Computed once per report and handed to
@@ -62,6 +65,10 @@ export function eventAddressPhrases(event: EventQualityInput): string[] {
   ]
   return candidates.filter((value) => value.trim().length > 0)
 }
+
+const LANGUAGE_NAMES = new Map(getLanguageOptions().map(({ value, label }) => [value, label]))
+
+const languageName = (code: string) => LANGUAGE_NAMES.get(code) ?? code
 
 /** "a", "a and b", "a, b and c" — for naming several things in one sentence. */
 function joinPhrases(phrases: string[]): string {
@@ -119,7 +126,7 @@ function redundantTitleParts(ctx: CheckContext): RedundancyKind[] {
 }
 
 /**
- * The check set — four findings, each one thing a manager can act on.
+ * The check set — five findings, each one thing a manager can act on.
  *
  * Deliberately coarse. An earlier cut had thirteen, which meant a thin listing
  * showed six near-identical rows about its description; folding those into one
@@ -161,6 +168,16 @@ export const EVENT_QUALITY_CHECKS: readonly QualityCheck[] = [
         ? EVENT_QUALITY_COPY['title.quality'].genericDetail
         : redundancyDetail('title.quality', kinds)
     },
+  },
+  {
+    key: 'translations.missing',
+    ...EVENT_QUALITY_COPY['translations.missing'],
+    evaluate: ({ event }) => (event.missingTranslations?.length ?? 0) > 0,
+    detail: ({ event }) =>
+      EVENT_QUALITY_COPY['translations.missing'].detail.replace(
+        '%{languages}',
+        joinPhrases((event.missingTranslations ?? []).map(languageName)),
+      ),
   },
   {
     key: 'images.insufficient',
