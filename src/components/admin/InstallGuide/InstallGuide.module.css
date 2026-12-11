@@ -347,3 +347,10 @@
 .appearanceTable {
   margin-bottom: var(--base);
 }
+
+/* A page not in use: its status word, with the button that puts it in use beneath. */
+.languageStatus {
+  display: grid;
+  gap: calc(var(--base) * 0.25);
+  justify-items: start;
+}
