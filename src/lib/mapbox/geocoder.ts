@@ -420,6 +420,9 @@ export async function lookupAddressNames(args: {
   const mapboxId = args.mapboxId.trim()
   if (!mapboxId) return { status: 'missed' }
 
+  // shortcut: one request while our base languages fit Mapbox's 20 — the slice
+  // truncates in silence, and a truncated locale keeps the English town with
+  // nothing said. Split the town lookup into two requests when a 21st lands.
   let cityLanguages = [...new Set(['en', ...args.cityLanguages])].slice(0, MAX_LANGUAGES)
   let first = await fetchNamedFeature(mapboxId, cityLanguages, token)
   // A language Mapbox does not know refuses the whole list, so the town keeps
