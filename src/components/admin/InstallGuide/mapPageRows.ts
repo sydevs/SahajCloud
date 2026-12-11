@@ -1,0 +1,220 @@
+/**
+ * "Your map pages" (sydevs/SahajAtlasWeb#667), as data: every page the map runs on, one row per
+ * language, the page chosen for it, and what the checks found there. Pure, so the Install tab's
+ * card and the install model read one answer — the card draws it, and the model counts its
+ * problems as search problems like any other step's.
+ *
+ * Nothing is typed in: a page is listed once the widget on it reports its language, and is used
+ * once the overnight check has loaded it. In the site's default language the choice is the setup
+ * page itself, so picking another rewrites the Atlas address; in any other it is stored per
+ * language, may name an unchecked page, and counts once that page is verified
+ * (`countingLanguagePages`).
+ */
+import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
+import { countingLanguagePages, languagePageCandidates } from '@/lib/clients/languagePages'
+import type { SiteFields } from '@/lib/clients/site'
+import { normalizeMountPath, siteHosts } from '@/lib/clients/site'
+import type { CanonicalVerification } from '@/lib/clients/verification'
+import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
+import { getLocaleLabel, isValidLocale, localeForLanguage } from '@/lib/locales'
+import type { ClientLanguagePageChoices, ClientLanguagePages } from '@/payload-types'
+import { normalizeHost } from '@/plugins/usage/originEnforcement'
+
+/**
+ * What the checks know about one page.
+ *
+ * - `live` — the last check found the map, and the page is used.
+ * - `query-only` — live, but its host does not serve the addresses below it, so class links on
+ *   it end in `?atlas=…` — what the setup page's "Give every class its own address" step fails on.
+ * - `failing` — verified once, but the map was missing at the last check. Still used until
+ *   {@link CANONICAL_FAILURE_LIMIT} checks in a row fail.
+ * - `stopped` — that many failed, so it is no longer used.
+ * - `unchecked` — reported by the widget, not yet loaded by a check.
+ */
+export type PageHealth = 'live' | 'query-only' | 'failing' | 'stopped' | 'unchecked'
+
+export interface PageOption {
+  key: string
+  mount: string
+  /** `origin + path` without the scheme, as a volunteer reads it. */
+  address: string
+  health: PageHealth
+  failureCount: number
+}
+
+export interface MapPageRow {
+  locale: string
+  /** The language's name, in English as the admin speaks it. */
+  name: string
+  isDefault: boolean
+  options: PageOption[]
+  selected: PageOption
+  /** What search engines get while the selected page is not in use. */
+  fallback: string
+}
+
+export interface MapPagesInput {
+  pages: ClientLanguagePages | null | undefined
+  choices: ClientLanguagePageChoices | null | undefined
+  site: SiteFields | null | undefined
+  language: string | null | undefined
+  embedMetadata: EmbedMetadata | null | undefined
+  verification: CanonicalVerification | null | undefined
+}
+
+const WE_MEDITATE = 'We Meditate’s map'
+
+const addressOf = (key: string) => {
+  const parts = splitMountKey(key)
+  return parts ? `${parts.domain}${normalizeMountPath(parts.mount)}` : key
+}
+
+const same = (a: string | null | undefined, b: string) =>
+  a != null && normalizeMountPath(a) === normalizeMountPath(b)
+
+/** One row per language, the default first, or none while the setup page is the only page. */
+export function mapPageRows(input: MapPagesInput): MapPageRow[] {
+  const { pages, choices, site, language, embedMetadata, verification } = input
+  const hosts = siteHosts(site?.domain)
+  const main = localeForLanguage(language)
+  const counting = countingLanguagePages({ pages, choices, site, primaryLanguage: language })
+
+  const options = new Map<string, PageOption[]>()
+  const offer = (locale: string, option: Omit<PageOption, 'address'>) =>
+    options.set(locale, [
+      ...(options.get(locale) ?? []),
+      { ...option, address: addressOf(option.key) },
+    ])
+
+  if (site?.domain && site.page) offer(main, setupOption(site.domain, site.page, verification))
+  for (const [key, page] of Object.entries(pages ?? {})) {
+    const parts = splitMountKey(key)
+    if (!parts || !page.locale || !hosts.includes(normalizeHost(parts.domain) ?? '')) continue
+    if (same(site?.page, parts.mount)) continue
+    const failureCount = page.failureCount ?? 0
+    offer(page.locale, {
+      key,
+      mount: parts.mount,
+      health: !page.verifiedAt
+        ? 'stopped'
+        : failureCount > 0
+          ? 'failing'
+          : typeof page.base === 'string' && page.routing === 'query'
+            ? 'query-only'
+            : 'live',
+      failureCount,
+    })
+  }
+  for (const key of languagePageCandidates({ embedMetadata, site })) {
+    const locale = embedMetadata?.[key]?.locale
+    const parts = splitMountKey(key)
+    if (!locale || !parts || pages?.[key]) continue
+    offer(locale, { key, mount: parts.mount, health: 'unchecked', failureCount: 0 })
+  }
+  if ([...options.values()].flat().length < 2) return []
+
+  const name = (code: string) => (isValidLocale(code) ? getLocaleLabel(code) : code)
+  return [...options.keys()]
+    .sort((a, b) => Number(b === main) - Number(a === main) || name(a).localeCompare(name(b)))
+    .map((locale) => {
+      const list = options.get(locale)!
+      const isDefault = locale === main
+      const mount = isDefault
+        ? site?.page
+        : (choices?.[locale] ?? counting.get(locale)?.mount ?? list[0].mount)
+      const selected = list.find((option) => same(mount, option.mount)) ?? list[0]
+      const used = isDefault ? undefined : counting.get(locale)
+      return {
+        locale,
+        name: name(locale),
+        isDefault,
+        options: list,
+        selected,
+        fallback: used && !same(used.mount, selected.mount) ? addressOf(used.key) : WE_MEDITATE,
+      }
+    })
+}
+
+/** The setup page as an option: its health is the install check's. */
+function setupOption(
+  domain: string,
+  page: string,
+  verification: CanonicalVerification | null | undefined,
+): Omit<PageOption, 'address'> {
+  const verified = verification?.verified
+  const current =
+    !!verified &&
+    normalizeHost(verified.domain) === normalizeHost(domain) &&
+    same(verified.mount, page)
+  const failureCount = current ? (verification?.failureCount ?? 0) : 0
+  return {
+    key: `https://${domain}${page}`,
+    mount: page,
+    health: !current
+      ? 'unchecked'
+      : failureCount >= CANONICAL_FAILURE_LIMIT
+        ? 'stopped'
+        : failureCount > 0
+          ? 'failing'
+          : verified?.base && verification?.routingProbe?.verdict === 'query'
+            ? 'query-only'
+            : 'live',
+    failureCount,
+  }
+}
+
+/** What the status column says about a row's selected page: a word, its tone, and a note. */
+export function pageStatus(row: MapPageRow): {
+  word: string
+  tone: 'pass' | 'warning' | 'fail' | 'quiet'
+  note: string
+} {
+  const { selected, fallback, isDefault } = row
+  switch (selected.health) {
+    case 'live':
+      return { word: 'Live', tone: 'pass', note: 'Search engines get this page.' }
+    case 'query-only':
+      return {
+        word: 'Class links not served',
+        tone: 'warning',
+        note: `Class links here end in ?atlas=…, because your site doesn’t serve the addresses below ${normalizeMountPath(selected.mount)}.`,
+      }
+    case 'failing':
+      return {
+        word: `Check failed (${selected.failureCount} of ${CANONICAL_FAILURE_LIMIT})`,
+        tone: 'warning',
+        note: `The map wasn’t found here at the last check. After ${CANONICAL_FAILURE_LIMIT} failed checks in a row, search engines get ${fallback} instead.`,
+      }
+    case 'stopped':
+      return {
+        word: 'Not in use',
+        tone: 'fail',
+        note: `The map wasn’t found here ${CANONICAL_FAILURE_LIMIT} times in a row, so search engines get ${fallback}.`,
+      }
+    case 'unchecked':
+      return {
+        word: 'Not checked yet',
+        tone: 'quiet',
+        note: isDefault
+          ? `Press Check my site, or we’ll check it tonight. Until then search engines get ${fallback}.`
+          : `We’ll check it tonight. Until then search engines get ${fallback}.`,
+      }
+  }
+}
+
+/**
+ * One message per row whose selected page needs the volunteer, in row order — what the card lists
+ * in red and the install counts among its search problems. An unchecked page is not one: tonight's
+ * check answers it without them.
+ */
+export function mapPageProblems(rows: MapPageRow[]): string[] {
+  return rows
+    .filter((row) => ['query-only', 'failing', 'stopped'].includes(row.selected.health))
+    .map((row) => `${row.name}, ${row.selected.address}: ${pageStatus(row).note}`)
+}
+
+/** The card's light: failed while any selected page needs fixing, passed once every one is live. */
+export function mapPagesState(rows: MapPageRow[]): 'pass' | 'fail' | 'unknown' {
+  if (mapPageProblems(rows).length > 0) return 'fail'
+  return rows.every((row) => row.selected.health === 'live') ? 'pass' : 'unknown'
+}

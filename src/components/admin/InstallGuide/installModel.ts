@@ -1,3 +1,4 @@
+import type { MapPageRow, MapPagesInput } from './mapPageRows'
 import type { Step, StepId, Track, TrackMeta } from './steps'
 
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
@@ -17,8 +18,9 @@ import type {
   VerifiedEmbed,
 } from '@/lib/clients/verification'
 import { isAtFailureLimit } from '@/lib/clients/verification'
-import type { Client } from '@/payload-types'
+import type { Client, ClientLanguagePages } from '@/payload-types'
 
+import { mapPageProblems, mapPageRows } from './mapPageRows'
 import { PLATFORM_LABELS, SIZING_HELP, stepForCheck, TRACK_META } from './steps'
 
 /**
@@ -64,6 +66,13 @@ export interface InstallModel {
   stepStatus: Partial<Record<StepId, StepStatus>>
   /** Failures the volunteer has to act on, in step order. */
   failures: SeoCheckResult[]
+  /**
+   * The service's map pages, one row per language (`mapPageRows.ts`), for step 4's card. Empty
+   * while the setup page is the only one, and on a track with no search listings.
+   */
+  mapPages: MapPageRow[]
+  /** What needs fixing on those pages, one line each. Counted among the search problems. */
+  pageProblems: string[]
   /**
    * One line about an embed the widget verified in a box too small to browse in. Empty once
    * there is no such box, which {@link problems} is what to test for.
@@ -124,6 +133,8 @@ export function buildInstallModel(args: {
   busy?: boolean
   /** The service's domain, which narrows the reports to its own site. */
   host?: string | null
+  /** What "Your map pages" reads, beside `embedMetadata` and `verification`. Omitted, it lists none. */
+  mapPages?: Pick<MapPagesInput, 'pages' | 'choices' | 'site' | 'language'>
 }): InstallModel {
   const { embedMetadata, verification, atlasUrl, track, busy = false } = args
 
@@ -132,6 +143,11 @@ export function buildInstallModel(args: {
   // A track with no search listings ignores the checks the CMS runs regardless.
   const results = track?.searchListings === false ? [] : (verification?.seo?.results ?? [])
   const failures = results.filter((result) => result.status === 'fail')
+  const mapPages =
+    args.mapPages && track?.searchListings !== false
+      ? mapPageRows({ ...args.mapPages, embedMetadata, verification })
+      : []
+  const pageProblems = mapPageProblems(mapPages)
 
   const stepStatus: Partial<Record<StepId, StepStatus>> = {}
   const note = (step: StepId, state: StepStatus['state'], message?: string) => {
@@ -201,7 +217,7 @@ export function buildInstallModel(args: {
   const tooSmall = live ? verification?.verified?.tooSmall : undefined
   const standing: Record<InstallProblem, boolean> = {
     room: Boolean(tooSmall),
-    search: failures.length > 0,
+    search: failures.length + pageProblems.length > 0,
   }
   const problems = INSTALL_PROBLEMS.filter((problem) => standing[problem])
 
@@ -222,6 +238,8 @@ export function buildInstallModel(args: {
     reported,
     stepStatus,
     failures,
+    mapPages,
+    pageProblems,
     sizeWarning: tooSmall ? sizeWarningFor(tooSmall) : '',
     languageProblem,
     problems,
@@ -543,7 +561,7 @@ export function buildMilestones(args: {
   const siteKind = track ? PLATFORM_LABELS[track.platform] : undefined
   const [first, ...rest] = model.reported
   const site = verification?.verified?.domain ?? args.host ?? first?.host ?? 'your site'
-  const problems = model.failures.length
+  const problems = model.failures.length + model.pageProblems.length
   const row = (
     id: Milestone['id'],
     label: string,
@@ -655,6 +673,10 @@ export function buildMilestones(args: {
 /** What the record alone says, for a surface that is not the tab. */
 interface RecordArgs {
   site: Client['site'] | null | undefined
+  /** `Clients.language`, which names the setup page's own language among the map pages. */
+  language: string | null | undefined
+  /** `canonical.pages`, what the nightly check found on the other map pages. */
+  pages: ClientLanguagePages | null | undefined
   embedMetadata: EmbedMetadata | null | undefined
   verification: CanonicalVerification | null | undefined
   owned: boolean
@@ -678,12 +700,16 @@ export function installForRecord(args: RecordArgs): {
   milestones: Milestone[]
 } {
   const { site, embedMetadata, verification, owned, regionName } = args
+  const listed = !site?.track || TRACK_META[site.track].searchListings !== false
   const model = buildInstallModel({
     embedMetadata,
     verification,
     atlasUrl: site?.page ?? null,
     track: null,
     host: site?.domain,
+    ...(listed && {
+      mapPages: { pages: args.pages, choices: site?.languagePages, site, language: args.language },
+    }),
   })
   return {
     model,

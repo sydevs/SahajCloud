@@ -1,5 +1,6 @@
 'use client'
 
+import type { MapPageRow } from './mapPageRows'
 import type { Action, Notice, PlatformId, Step, TrackId } from './steps'
 import type { InstallValues } from './templates'
 
@@ -46,6 +47,7 @@ import {
   type StepStatus,
 } from './installModel'
 import { InstallProgress } from './InstallProgress'
+import { mapPagesState } from './mapPageRows'
 import { MapPages } from './MapPages'
 import {
   hostHints,
@@ -255,8 +257,25 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
         track: activeTrack,
         busy,
         host: address.host,
+        mapPages: {
+          pages: languagePages,
+          choices: pageChoices,
+          site: { ...saved, domain: address.host ?? saved?.domain, page: atlasPath },
+          language,
+        },
       }),
-    [embedMetadata, verification, atlasPath, activeTrack, busy, address.host],
+    [
+      embedMetadata,
+      verification,
+      atlasPath,
+      activeTrack,
+      busy,
+      address.host,
+      languagePages,
+      pageChoices,
+      saved,
+      language,
+    ],
   )
 
   const milestones = buildMilestones({
@@ -642,6 +661,25 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
               {activeTrack.more.steps.map((step) =>
                 stepCard(step, null, Boolean(activeTrack.more?.optional)),
               )}
+              {model.mapPages.length > 0 ? (
+                <MapPagesCard
+                  onPick={(locale, mount) => {
+                    const next = { ...pageChoices, [locale]: mount }
+                    setPageChoices(next)
+                    // A group saved in part keeps its other fields: Payload fills them from the row.
+                    save({ site: { languagePages: next } })
+                  }}
+                  onPickDefault={(page) => {
+                    // The default language's page is the Atlas address: step 2's field follows.
+                    const domain = address.host ?? saved?.domain
+                    if (!domain) return
+                    setAddressInput(`https://${domain}${page}`)
+                    saveSite({ domain, page })
+                  }}
+                  problems={model.pageProblems}
+                  rows={model.mapPages}
+                />
+              ) : null}
             </ol>
             {activeTrack.more.optional ||
             sectionConfirmed(activeTrack.more.steps, model.stepStatus) ? null : (
@@ -665,30 +703,6 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
               </Button>
             </div>
           </section>
-        ) : null}
-
-        {ready ? (
-          <MapPages
-            choices={pageChoices}
-            embedMetadata={embedMetadata}
-            language={language}
-            onPick={(locale, mount) => {
-              const next = { ...pageChoices, [locale]: mount }
-              setPageChoices(next)
-              // A group saved in part keeps its other fields: Payload fills them from the row.
-              save({ site: { languagePages: next } })
-            }}
-            onPickDefault={(page) => {
-              // The default language's page is the Atlas address: step 2's field follows.
-              const domain = address.host ?? saved?.domain
-              if (!domain) return
-              setAddressInput(`https://${domain}${page}`)
-              saveSite({ domain, page })
-            }}
-            pages={languagePages}
-            verification={verification}
-            site={{ ...saved, domain: address.host ?? saved?.domain, page: atlasPath }}
-          />
         ) : null}
 
         {/* Last, and only while the widget reported a box too small to browse in: it is a
@@ -924,6 +938,42 @@ function StepCard({
   )
 }
 
+/** Step 4's "Your map pages" card: a step like the others, its state read from the pages picked. */
+function MapPagesCard({
+  rows,
+  problems,
+  onPick,
+  onPickDefault,
+}: {
+  rows: MapPageRow[]
+  problems: string[]
+  onPick: (locale: string, mount: string) => void
+  onPickDefault: (mount: string) => void
+}): React.ReactElement {
+  const status: StepStatus = { state: mapPagesState(rows), messages: problems }
+  const failed = status.state === 'fail'
+  return (
+    <li data-step="map-pages">
+      <Collapsible
+        key={status.state}
+        actions={<StepState status={status} />}
+        collapsibleStyle={failed ? 'error' : 'default'}
+        header={<span className={styles.stepTitle}>Your map pages</span>}
+        initCollapsed={status.state === 'pass'}
+      >
+        <MapPages onPick={onPick} onPickDefault={onPickDefault} rows={rows} />
+        {failed && problems.length > 0 ? (
+          <ul className={styles.stepMessages}>
+            {problems.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        ) : null}
+      </Collapsible>
+    </li>
+  )
+}
+
 /**
  * One instruction, with what it needs right under it: a value to copy, or a file
  * to download.
@@ -1023,7 +1073,7 @@ function StepState({ status, unobservable }: { status?: StepStatus; unobservable
     return (
       <span className={passed ? styles.statePass : styles.stateFail}>
         <StatusIcon passed={passed} />
-        {passed ? 'Confirmed' : 'Redo this step'}
+        {passed ? 'Confirmed' : 'Check this step'}
       </span>
     )
   }

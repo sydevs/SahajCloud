@@ -1016,6 +1016,8 @@ describe('installForRecord — what the stored record alone says', () => {
       verification: null,
       owned: false,
       regionName: 'Ontario',
+      language: 'en',
+      pages: null,
     })
     expect(list.find((m) => m.id === 'seen')?.state).toBe('todo')
     const { done, total } = installProgress(list)
@@ -1032,6 +1034,8 @@ describe('installForRecord — what the stored record alone says', () => {
       }),
       owned: true,
       regionName: 'Ontario',
+      language: 'en',
+      pages: null,
     })
     const { done, total } = installProgress(list)
     expect(done).toBe(total)
@@ -1048,10 +1052,42 @@ describe('installForRecord — what the stored record alone says', () => {
       }),
       owned: true,
       regionName: 'Ontario',
+      language: 'en',
+      pages: null,
     })
     expect(model.situation).toBe('live-no-room')
     expect(milestones.find((m) => m.id === 'room')?.state).toBe('failed')
     expect(installBanners(model)[0].title).toContain('too small')
+  })
+
+  it('counts a map page that needs fixing among the search problems', () => {
+    const complete = {
+      site,
+      embedMetadata: reported,
+      verification: verified({
+        routingProbe: {
+          at: '2026-10-02T00:00:00.000Z',
+          verdict: 'path' as const,
+          failedAttempts: 0,
+        },
+        seo: seo([{ route: '/', check: 'title', status: 'pass' }]),
+      }),
+      owned: true,
+      regionName: 'Ontario',
+      language: 'en',
+    }
+    const { model, milestones } = installForRecord({
+      ...complete,
+      pages: {
+        'https://sahajayoga.ca/fr/cours': {
+          locale: 'fr',
+          verifiedAt: null,
+          failureCount: CANONICAL_FAILURE_LIMIT,
+        },
+      },
+    })
+    expect(model.pageProblems).toHaveLength(1)
+    expect(milestones.find((m) => m.id === 'search')?.state).toBe('failed')
   })
 
   it('reads a reported page on another domain as not this site', () => {
@@ -1061,6 +1097,8 @@ describe('installForRecord — what the stored record alone says', () => {
       verification: null,
       owned: false,
       regionName: 'Ontario',
+      language: 'en',
+      pages: null,
     })
     expect(list.find((m) => m.id === 'seen')?.state).toBe('todo')
   })
