@@ -46,6 +46,15 @@ export function LanguagePages(props: {
     const parts = splitMountKey(key)
     return parts ? `${parts.domain}${normalizeMountPath(parts.mount)}` : key
   }
+  // A key is the URL the widget reported, so only its scheme needs checking before it is an href.
+  const link = (key: string) =>
+    /^https?:\/\//.test(key) ? (
+      <a href={key} rel="noreferrer" target="_blank">
+        {address(key)}
+      </a>
+    ) : (
+      address(key)
+    )
 
   return (
     <section className={styles.section}>
@@ -61,19 +70,22 @@ export function LanguagePages(props: {
             <li key={locale}>
               <strong>{name(locale)}</strong>
               {list.length === 1 ? (
-                <>: {address(list[0].key)}</>
+                <>: {link(list[0].key)}</>
               ) : (
-                <SelectInput
-                  label={`Page that counts for ${name(locale)}`}
-                  name={`languagePages.${locale}`}
-                  onChange={(option) => {
-                    const mount = (option as { value?: string } | null)?.value
-                    if (mount) onPick(locale, mount)
-                  }}
-                  options={list.map((page) => ({ label: address(page.key), value: page.mount }))}
-                  path={`languagePages.${locale}`}
-                  value={current?.mount}
-                />
+                <>
+                  {current ? <>: {link(current.key)}</> : null}
+                  <SelectInput
+                    label={`Page that counts for ${name(locale)}`}
+                    name={`languagePages.${locale}`}
+                    onChange={(option) => {
+                      const mount = (option as { value?: string } | null)?.value
+                      if (mount) onPick(locale, mount)
+                    }}
+                    options={list.map((page) => ({ label: address(page.key), value: page.mount }))}
+                    path={`languagePages.${locale}`}
+                    value={current?.mount}
+                  />
+                </>
               )}
             </li>
           )
@@ -84,7 +96,7 @@ export function LanguagePages(props: {
             <li key={key}>
               {reported ? <strong>{name(reported)}</strong> : null}
               {reported ? ': ' : null}
-              {address(key)}, checked overnight
+              {link(key)} — counts once tonight’s check finds the map on it
             </li>
           )
         })}
