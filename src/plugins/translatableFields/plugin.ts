@@ -12,9 +12,7 @@ import type {
 
 import { APIError } from 'payload'
 import { toWords } from 'payload/shared'
-import { z } from 'zod'
 
-import { jsonField } from '@/fields/jsonField'
 import { baseLanguageOrDefault } from '@/lib/locales'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { isRecord } from '@/lib/utilities/isRecord'
@@ -43,8 +41,8 @@ interface Translatable {
 
 /** The `select` (`hasMany`, ISO 639-1) holding the languages a document is offered in. */
 const LANGUAGES = 'languages'
-/** The virtual field summarizing what a read answered with. */
-const SUMMARY = 'translation'
+/** The virtual field naming the language a read fell back to. */
+const FALLBACK = 'translationFallback'
 
 /**
  * Turn every field declared `translatable()` into rows of `{ language, value }`,
@@ -132,7 +130,7 @@ function withTranslations(collection: CollectionConfig): CollectionConfig {
   return {
     ...collection,
     custom: { ...collection.custom, [CUSTOM_KEY]: found },
-    fields: [...fields, summaryField(found)],
+    fields: [...fields, fallbackField(found)],
     hooks: {
       ...collection.hooks,
       beforeOperation: [
@@ -383,7 +381,7 @@ function repairSelect(found: Translatable[]): CollectionBeforeOperationHook {
       [entry.rowsPath, LANGUAGES, ...(entry.options.fallbackInputs ?? [])],
     ]),
   )
-  inputs.set(SUMMARY, [LANGUAGES, ...found.map((entry) => entry.rowsPath)])
+  inputs.set(FALLBACK, [LANGUAGES, ...found.map((entry) => entry.rowsPath)])
 
   return ({ operation, args }) => {
     if (operation !== 'read') return args
@@ -414,37 +412,37 @@ function withholdRows(found: Translatable[]): CollectionAfterReadHook {
   }
 }
 
-/** Which language each translatable field answered in, and whether the document is offered in the read's. */
-function summaryField(found: Translatable[]): Field {
-  return jsonField({
-    name: SUMMARY,
-    schemaTitle: 'TranslationSummary',
-    schema: z.strictObject({
-      offered: z.boolean().describe('Whether the document is offered in the language read.'),
-      languages: z
-        .record(z.string(), z.string().nullable())
-        .describe(
-          'Each translatable field’s path, and the ISO 639-1 language its value is in: null when it has none.',
-        ),
-    }),
+/**
+ * The language a document's copy comes back in where it is not offered in the
+ * one asked for — its original, as the first offered language with text — and
+ * null where it is. A field with its own fallback (a title's auto-title)
+ * answers in the language asked for, so it is not counted.
+ */
+function fallbackField(found: Translatable[]): Field {
+  const copy = found.filter((entry) => !entry.options.fallback)
+  return {
+    name: FALLBACK,
+    type: 'text',
     virtual: true,
-    admin: { disabled: true },
+    admin: {
+      disabled: true,
+      description:
+        'The ISO 639-1 language the copy is in when the document is not offered in the language read; null when it is.',
+    },
     hooks: {
       afterRead: [
         ({ data, req }) => {
           const doc = (data ?? {}) as Record<string, unknown>
           const language = baseLanguageOrDefault(req.locale)
-          const languages: Record<string, string | null> = {}
-          for (const entry of found) {
-            languages[entry.path] =
-              pickFor(entry, doc, language)?.language ?? (entry.options.fallback ? language : null)
+          const offered = doc[LANGUAGES] as string[] | undefined
+          if (isOfferedIn(offered, language)) return null
+          for (const entry of copy) {
+            const picked = pickFor(entry, doc, language)?.language
+            if (picked) return picked
           }
-          return {
-            offered: isOfferedIn(doc[LANGUAGES] as string[] | undefined, language),
-            languages,
-          }
+          return offered?.[0] ?? null
         },
       ],
     },
-  })
+  }
 }

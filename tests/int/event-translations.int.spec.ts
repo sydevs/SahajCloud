@@ -67,7 +67,7 @@ describe('event copy per language', () => {
     const french = await readIn(event.id, 'fr')
     expect(french.title).not.toBe('Abendruhe')
     expect(french.title).toContain('Lyon')
-    expect(french.translation).toMatchObject({ offered: false, languages: { title: 'fr' } })
+    expect(french.translationFallback).toBe('de')
     // Labelled by the English auto-title, the class having no English title.
     expect(french.label).toBe('Meditation at Lyon')
   })
@@ -83,7 +83,8 @@ describe('event copy per language', () => {
 
     const english = await readIn(event.id, 'en')
     expect(english.website).toBe('https://example.de')
-    expect(english.translation?.languages.website).toBe('de')
+    // Offered in English, so nothing fell back as far as the reader is told.
+    expect(english.translationFallback).toBeNull()
   })
 
   it('pads a manager’s read with a row per listed language, and withholds rows from API clients', async () => {
@@ -122,7 +123,7 @@ describe('event copy per language', () => {
     const preview = await readIn(event.id, 'de', {
       user: client,
       overrideAccess: true,
-      select: { title: true, translation: true },
+      select: { title: true, translationFallback: true },
       data: {
         ...stored,
         title: undefined,
@@ -134,7 +135,6 @@ describe('event copy per language', () => {
     })
 
     expect(preview.title).toBe('Ungespeichert')
-    expect(preview.translation?.languages.title).toBe('de')
     expect(preview).not.toHaveProperty('titleTranslations')
   })
 

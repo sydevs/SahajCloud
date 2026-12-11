@@ -15,7 +15,8 @@ name. The rows are the only storage, so reordering or changing `languages` moves
   class is offered in it, else the first listed language that has one — the original. `title`
   is `onlyWhenOffered`: in a language the class is not offered in, or with no title at all, it
   reads the auto-title composed in the reader's locale (`eventTitleFallback`). A blank title is
-  therefore no row, never a stored auto-title. `translation` says which language each value is in.
+  therefore no row, never a stored auto-title. `translationFallback` names the language the copy came back in where the class is not offered
+  in the one read, and is null where it is.
 - **API clients never get the rows** (`withholdRows`), whatever their `select` names; a manager
   does, padded with an empty row per listed language so the form opens with one to type in.
 - **A plain write lands as a row** (`writePlainValues`): in the request's language where the class

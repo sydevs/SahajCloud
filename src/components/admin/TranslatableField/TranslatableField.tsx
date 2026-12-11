@@ -122,8 +122,7 @@ const TranslatableField: ArrayFieldClientComponent = ({
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
+          alignItems: 'baseline',
           gap: 'calc(var(--base) * 0.5)',
         }}
       >
@@ -131,7 +130,12 @@ const TranslatableField: ArrayFieldClientComponent = ({
         {offered.length > 1 && language && (
           <ToggleGroup
             aria-label="Language"
-            options={offered.map((code) => ({ label: ISO6391.getName(code) || code, value: code }))}
+            options={offered.map((code) => ({
+              label: code.toUpperCase(),
+              title: ISO6391.getName(code) || code,
+              value: code,
+            }))}
+            size="small"
             value={language}
             onChange={setChosen}
           />
