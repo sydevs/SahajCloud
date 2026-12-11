@@ -2,13 +2,13 @@ import type { PayloadRequest, TaskConfig } from 'payload'
 
 import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
 import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'
-import { isValidLocale, type LocaleCode } from '@/lib/locales'
+import { isValidLocale, localeLanguages, type LocaleCode } from '@/lib/locales'
 import { lookupAddressNames, type PlaceNames } from '@/lib/mapbox/geocoder'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import type { Event } from '@/payload-types'
 
-import { localeLanguages, localizedNames } from './localizedNames'
+import { localizedNames } from './localizedNames'
 
 /** A localized field as a `locale: 'all'` read returns it. */
 type AllLocales = Partial<Record<LocaleCode, string | null>> | null | undefined

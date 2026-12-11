@@ -42,8 +42,3 @@ export function localizedNames(args: {
 
   return { street, city }
 }
-
-/** The ISO 639-1 language of every locale, once each: the languages a town is named in. */
-export function localeLanguages(): string[] {
-  return [...new Set(LOCALES.map(({ code }) => baseLanguage(code)))]
-}

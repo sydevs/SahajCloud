@@ -57,6 +57,11 @@ export function baseLanguage(code: LocaleCode): BaseLanguage {
   return code.split('-')[0] as BaseLanguage
 }
 
+/** The ISO 639-1 language of every locale, once each. */
+export function localeLanguages(): BaseLanguage[] {
+  return [...new Set(LOCALES.map(({ code }) => baseLanguage(code)))]
+}
+
 /** Default locale for the application */
 export const DEFAULT_LOCALE: LocaleCode = 'en'
 
