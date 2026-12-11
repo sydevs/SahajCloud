@@ -1921,6 +1921,17 @@ export interface Event {
    * Photos for this event (up to 7).
    */
   images?: (number | Image)[] | null;
+  /**
+   * Optional. Leave blank to name the class after its venue, in each visitor’s language.
+   */
+  titleTranslations?:
+    | {
+        language: string;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  title: string;
   allowContact?: boolean | null;
   /**
    * Who seekers will reach.
@@ -1934,17 +1945,6 @@ export interface Event {
    * A number seekers can call.
    */
   contactPhone?: string | null;
-  /**
-   * Optional. Leave blank to name the class after its venue, in each visitor’s language.
-   */
-  titleTranslations?:
-    | {
-        language: string;
-        value?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  title: string;
   webPath?: string | null;
   webUrl?: string | null;
   appUrl?: string | null;
@@ -5294,10 +5294,6 @@ export interface EventsSelect<T extends boolean = true> {
       };
   website?: T;
   images?: T;
-  allowContact?: T;
-  contactName?: T;
-  contactEmail?: T;
-  contactPhone?: T;
   titleTranslations?:
     | T
     | {
@@ -5306,6 +5302,10 @@ export interface EventsSelect<T extends boolean = true> {
         id?: T;
       };
   title?: T;
+  allowContact?: T;
+  contactName?: T;
+  contactEmail?: T;
+  contactPhone?: T;
   webPath?: T;
   webUrl?: T;
   appUrl?: T;

@@ -286,6 +286,30 @@ export const Events: CollectionConfig = {
               admin: { description: 'Photos for this event (up to 7).' },
             },
             {
+              // One title per language the class is offered in
+              // (`translatableFieldsPlugin`). A language with none reads the
+              // auto-title, composed in the reader's own language
+              // (`eventTitleFallback`), so a blank title is never stored.
+              name: 'title',
+              label: 'Custom Title',
+              type: 'text',
+              required: true,
+              // Matches the address fields' limit. The longest title in the
+              // Atlas data is 94 characters, and nothing exceeds 100.
+              maxLength: 100,
+              validate: eventTitleValidate,
+              custom: translatable({
+                onlyWhenOffered: true,
+                fallback: eventTitleFallback,
+                fallbackInputs: ['address', 'region', 'schedule'],
+              }),
+              admin: {
+                placeholder: 'Meditation at …',
+                description:
+                  'Optional. Leave blank to name the class after its venue, in each visitor’s language.',
+              },
+            },
+            {
               // Who a seeker can reach about this class, as the public listing
               // shows it. Unnamed, so the four columns stay top-level.
               type: 'group',
@@ -407,30 +431,6 @@ export const Events: CollectionConfig = {
                   ],
                 },
               ],
-            },
-            {
-              // One title per language the class is offered in
-              // (`translatableFieldsPlugin`). A language with none reads the
-              // auto-title, composed in the reader's own language
-              // (`eventTitleFallback`), so a blank title is never stored.
-              name: 'title',
-              label: 'Custom Title',
-              type: 'text',
-              required: true,
-              // Matches the address fields' limit. The longest title in the
-              // Atlas data is 94 characters, and nothing exceeds 100.
-              maxLength: 100,
-              validate: eventTitleValidate,
-              custom: translatable({
-                onlyWhenOffered: true,
-                fallback: eventTitleFallback,
-                fallbackInputs: ['address', 'region', 'schedule'],
-              }),
-              admin: {
-                placeholder: 'Meditation at …',
-                description:
-                  'Optional. Leave blank to name the class after its venue, in each visitor’s language.',
-              },
             },
             // Canonical Atlas web path and URL: the event's region path, plus
             // `/<id>` (for example `/belgium/flanders/antwerp/downtown-hall/12345`).

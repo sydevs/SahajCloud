@@ -167,6 +167,7 @@ export const ToggleGroup: React.FC<ToggleGroupProps> = (props) => {
     >
       <div
         ref={containerRef}
+        className={small ? styles.small : undefined}
         role={isMulti ? 'group' : 'radiogroup'}
         aria-label={ariaLabel}
         // A choice never breaks mid-label and never shrinks past it, so a
@@ -179,12 +180,7 @@ export const ToggleGroup: React.FC<ToggleGroupProps> = (props) => {
           width: small ? 'auto' : '100%',
           maxWidth: small ? 'none' : maxGroupWidth,
           ...(small
-            ? {
-                alignItems: 'stretch',
-                border: '1px solid var(--theme-elevation-150)',
-                borderRadius: 'var(--style-radius-s)',
-                overflow: 'hidden',
-              }
+            ? {}
             : isMulti
               ? {
                   gap: GAP,
@@ -227,7 +223,7 @@ export const ToggleGroup: React.FC<ToggleGroupProps> = (props) => {
               onKeyDown={(e) => handleKeyDown(e, option.value, index)}
               style={
                 small
-                  ? smallOptionStyle(isSelected, index < options.length - 1)
+                  ? undefined
                   : {
                       padding: 'calc(var(--base) * 0.25) calc(var(--base) * 0.8)',
                       // The project's own brand colour, painted by `ProjectTheme`.
@@ -271,24 +267,19 @@ export const ToggleGroup: React.FC<ToggleGroupProps> = (props) => {
                     }
               }
               onMouseEnter={(e) => {
-                if (!isDisabled && !isSelected) {
-                  e.currentTarget.style.backgroundColor = small
-                    ? 'var(--theme-elevation-50)'
-                    : 'var(--theme-elevation-100)'
+                if (!small && !isDisabled && !isSelected) {
+                  e.currentTarget.style.backgroundColor = 'var(--theme-elevation-100)'
                 }
               }}
               onMouseLeave={(e) => {
-                if (!isDisabled && !isSelected) {
+                if (!small && !isDisabled && !isSelected) {
                   e.currentTarget.style.backgroundColor = 'transparent'
                 }
               }}
             >
               {option.label}
               {option.alert && (
-                <span
-                  aria-hidden
-                  style={{ color: 'var(--theme-error-500)', fontWeight: 700, marginLeft: 2 }}
-                >
+                <span aria-hidden className={styles.alert}>
                   !
                 </span>
               )}
@@ -323,25 +314,6 @@ export const ToggleGroup: React.FC<ToggleGroupProps> = (props) => {
       )}
     </div>
   )
-}
-
-/** A `small` choice: as wide as its label, chosen by a tint rather than the accent fill. */
-function smallOptionStyle(selected: boolean, divided: boolean): React.CSSProperties {
-  return {
-    padding: '0 calc(var(--base) * 0.35)',
-    border: 'none',
-    borderRight: divided ? '1px solid var(--theme-elevation-150)' : 'none',
-    background: selected ? 'var(--theme-elevation-150)' : 'transparent',
-    color: selected ? 'var(--theme-text)' : 'var(--theme-elevation-500)',
-    fontSize: '11px',
-    lineHeight: '18px',
-    fontWeight: 500,
-    letterSpacing: '0.02em',
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-    flex: 'none',
-    transition: 'background 0.15s ease, color 0.15s ease',
-  }
 }
 
 export default ToggleGroup
