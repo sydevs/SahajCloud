@@ -68,6 +68,13 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
     condition?: (data: Record<string, unknown>, siblingData: Record<string, unknown>) => boolean
   } = hasGeocoding ? { condition: (_data, siblingData) => Boolean(siblingData?.mapboxId) } : {}
 
+  // A localized place name arrives from the job, not from the editor, so the
+  // field says so rather than reading as an empty required box in a locale the
+  // job has not reached yet (#1254).
+  const filledFromMap = localizedPlaceNames
+    ? { description: 'Filled in automatically from the map, in every language.' }
+    : {}
+
   const group: GroupField = {
     name,
     type: 'group',
@@ -122,7 +129,7 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
             label: 'Street Address',
             localized: localizedPlaceNames,
             required: isRequired('street'),
-            admin: { ...revealOnSearch },
+            admin: { ...filledFromMap, ...revealOnSearch },
           },
           ...(hasRoom
             ? [
@@ -176,7 +183,7 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
             type: 'text',
             localized: localizedPlaceNames,
             required: isRequired('city'),
-            admin: { ...revealOnSearch },
+            admin: { ...filledFromMap, ...revealOnSearch },
           },
         ],
       },
