@@ -18,6 +18,7 @@ import React, { useEffect, useState } from 'react'
 
 import { labelText } from '@/components/admin/helpers/labelText'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
+import { baseLanguageOrDefault } from '@/lib/locales'
 import type { MapboxFeature } from '@/lib/mapbox/feature'
 import { isManualMapboxId, makeManualMapboxId } from '@/lib/mapbox/manualLocation'
 
@@ -144,9 +145,9 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
   // A street lands in the editing locale, so it is searched in that locale's
   // language and reads back unchanged once Events names the address in every
   // locale (`queueAddressLocalization`). A field adopting the place's own name
-  // (Regions) keeps English. Mapbox wants ISO 639-1.
-  const editingLanguage = useLocale()?.code?.split('-')[0]
-  const language = (config.populateAddress && editingLanguage) || 'en'
+  // (Regions) keeps English.
+  const locale = useLocale()
+  const language = config.populateAddress ? baseLanguageOrDefault(locale?.code) : 'en'
   const { dispatchFields, getDataByPath } = useForm()
   const theme = usePayloadSearchTheme()
   const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN

@@ -1,6 +1,7 @@
 import type { Payload, PayloadRequest, RequestContext, Where } from 'payload'
 
 import { updateIfUnchanged } from '@/lib/atomicWrites/updateIfUnchanged'
+import type { LocalizedText } from '@/lib/locales'
 import type { Event } from '@/payload-types'
 
 /**
@@ -26,8 +27,8 @@ export type EventBookkeeping = Partial<
    * Only with `locale: 'all'`, which takes each as a locale-keyed object.
    */
   address?: {
-    street?: Record<string, string | null>
-    city?: Record<string, string | null>
+    street?: LocalizedText
+    city?: LocalizedText
   }
 }
 

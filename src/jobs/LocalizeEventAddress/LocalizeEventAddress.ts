@@ -2,16 +2,13 @@ import type { PayloadRequest, TaskConfig } from 'payload'
 
 import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
 import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'
-import { isValidLocale, type LocaleCode } from '@/lib/locales'
+import { isValidLocale, localeLanguages, type LocaleCode, type LocalizedText } from '@/lib/locales'
 import { lookupAddressNames, type PlaceNames } from '@/lib/mapbox/geocoder'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import type { Event } from '@/payload-types'
 
-import { localeLanguages, localizedNames } from './localizedNames'
-
-/** A localized field as a `locale: 'all'` read returns it. */
-type AllLocales = Partial<Record<LocaleCode, string | null>> | null | undefined
+import { localizedNames } from './localizedNames'
 
 /**
  * Name an offline class's street and town in every locale (`localizedNames`).
@@ -78,8 +75,8 @@ export async function localizeEventAddress(args: {
   const mapboxId = address?.mapboxId
   if (!address || !mapboxId) return 'skipped'
 
-  const street = address.street as unknown as AllLocales
-  const city = address.city as unknown as AllLocales
+  const street = address.street as unknown as LocalizedText | null
+  const city = address.city as unknown as LocalizedText | null
   const source: PlaceNames = {
     street: street?.[sourceLocale] || street?.en || null,
     city: city?.[sourceLocale] || city?.en || null,
@@ -88,10 +85,14 @@ export async function localizeEventAddress(args: {
 
   let found: Record<string, PlaceNames> | undefined
   if (!copySource && !isManualMapboxId(mapboxId)) {
+    const named: readonly string[] = localeLanguages()
     const answer = await lookup({
       mapboxId,
-      cityLanguages: localeLanguages(),
-      streetLanguages: offered,
+      cityLanguages: named,
+      // `languages` is the whole ISO 639-1 set, and `localizedNames` reads a
+      // street only under a locale's own language — so an offered language no
+      // locale has buys a permanent geocode (#893) nothing can show.
+      streetLanguages: offered.filter((language) => named.includes(language)),
     })
     if (answer.status === 'found') found = answer.names
     else if (answer.status === 'unconfigured') {

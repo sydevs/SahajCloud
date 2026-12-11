@@ -40,7 +40,7 @@ export const queueAddressLocalization: CollectionAfterChangeHook<Event> = async 
   const placeChanged = after.mapboxId !== before?.mapboxId
   const typedOver =
     !placeChanged && (after.street !== before?.street || after.city !== before?.city)
-  const languagesChanged = !sameSet(data.languages ?? previous?.languages, previous?.languages)
+  const languagesChanged = !!data.languages && asKey(data.languages) !== asKey(previous?.languages)
   const firstPublished = previous?._status !== 'published'
   if (!placeChanged && !typedOver && !languagesChanged && !firstPublished) return doc
 
@@ -70,8 +70,6 @@ export const queueAddressLocalization: CollectionAfterChangeHook<Event> = async 
   return doc
 }
 
-function sameSet(a: readonly string[] | null | undefined, b: readonly string[] | null | undefined) {
-  const left = new Set(a ?? [])
-  const right = new Set(b ?? [])
-  return left.size === right.size && [...left].every((value) => right.has(value))
-}
+/** A language list as a set, so order and repeats are not a change. */
+const asKey = (languages?: readonly string[] | null) =>
+  [...new Set(languages ?? [])].sort().join(',')

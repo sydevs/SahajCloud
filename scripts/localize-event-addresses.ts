@@ -6,27 +6,26 @@
  *
  * Lists the classes it would touch and the Mapbox requests that costs. Classes
  * sharing an address share its lookups, so the count is per distinct address:
- * one request naming the town in every language, plus one per language beyond
- * English the classes there are offered in. A manual address costs none: its
- * typed street and town are copied into every locale.
+ * one request naming the town in every language, plus one per street language
+ * the classes there are offered in. A manual address costs none: its typed
+ * street and town are copied into every locale.
  *
  * **A dry run unless `--apply` is passed**, and the dry run asks Mapbox
- * nothing. `--apply` writes one class at a time, `--delay` milliseconds apart.
- * A class that fails is listed and skipped; re-running is safe, and `--from`
- * resumes at an id.
+ * nothing. A class that fails is listed and skipped; re-running is safe, and
+ * `--from` resumes at an id.
  *
  * Usage:
  *   pnpm tsx scripts/localize-event-addresses.ts              # dry run
  *   pnpm tsx scripts/localize-event-addresses.ts --apply
- *   pnpm tsx scripts/localize-event-addresses.ts --apply --from 1234 --delay 250
+ *   pnpm tsx scripts/localize-event-addresses.ts --apply --from 1234
  *
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
  */
-import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
 import { createLocalReq } from 'payload'
 
+import { localeLanguages } from '@/lib/locales'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { localizeEventAddress } from '../src/jobs/LocalizeEventAddress/LocalizeEventAddress'
@@ -39,14 +38,14 @@ async function main(): Promise<void> {
   const flags = parseArgs({
     options: {
       apply: { type: 'boolean' },
+      // `--force` beside `--apply`, as `scripts/AGENTS.md` asks of any script
+      // that changes state.
       force: { type: 'boolean' },
       from: { type: 'string' },
-      delay: { type: 'string' },
     },
   }).values
   const apply = Boolean(flags.apply || flags.force)
   const from = Number(flags.from ?? 0)
-  const delay = Number(flags.delay ?? 200)
   if (!process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) {
     console.error('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN is not set; nothing can be looked up.')
     exitAfterFlush(1)
@@ -71,12 +70,17 @@ async function main(): Promise<void> {
     select: { languages: true, address: { mapboxId: true } },
   })
 
+  // The union of every class's street languages at one address, which is what
+  // `lookup` below asks for once — so this count is what `--apply` spends.
+  const named: readonly string[] = localeLanguages()
   const languagesByAddress = new Map<string, Set<string>>()
   for (const event of docs) {
     const mapboxId = event.address?.mapboxId
     if (!mapboxId || isManualMapboxId(mapboxId)) continue
     const languages = languagesByAddress.get(mapboxId) ?? new Set<string>()
-    for (const language of event.languages ?? []) if (language !== 'en') languages.add(language)
+    for (const language of event.languages ?? []) {
+      if (language !== 'en' && named.includes(language)) languages.add(language)
+    }
     languagesByAddress.set(mapboxId, languages)
   }
   const requests = [...languagesByAddress.values()].reduce((sum, set) => sum + 1 + set.size, 0)
@@ -89,15 +93,19 @@ async function main(): Promise<void> {
     return
   }
 
-  // Keyed on the id and the languages asked, so classes at one address with
-  // different languages each get the streets they show.
+  // One lookup per address, asking for every street language any class there
+  // shows. `localizedNames` keeps only the languages each class is offered in,
+  // so the extra names cost nothing — while a second key per language set
+  // would repeat the town request and spend more than the count above.
   const memo = new Map<string, ReturnType<typeof lookupAddressNames>>()
   const lookup: typeof lookupAddressNames = (args) => {
-    const key = `${args.mapboxId}|${[...args.streetLanguages].sort().join(',')}`
-    let answer = memo.get(key)
+    let answer = memo.get(args.mapboxId)
     if (!answer) {
-      answer = lookupAddressNames(args)
-      memo.set(key, answer)
+      answer = lookupAddressNames({
+        ...args,
+        streetLanguages: [...(languagesByAddress.get(args.mapboxId) ?? args.streetLanguages)],
+      })
+      memo.set(args.mapboxId, answer)
     }
     return answer
   }
@@ -120,7 +128,6 @@ async function main(): Promise<void> {
       failures.push(`${event.id}: ${error instanceof Error ? error.message : String(error)}`)
       console.error(`${event.id}: failed`)
     }
-    await sleep(delay)
   }
 
   console.log(JSON.stringify(tally))

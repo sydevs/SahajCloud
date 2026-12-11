@@ -93,20 +93,7 @@ empties it.
 ## The street and town are per locale, and a job names them
 
 `address.street` and `address.city` are localized (`localizedPlaceNames` in
-`addressFields`). `queueAddressLocalization` queues `localizeEventAddress` when a
-published offline class is first published, or its place, its typed street or
-town, or its languages change; the job asks Mapbox for the stored `mapboxId` and
-writes every locale at once with `locale: 'all'`. A class offered in a language
-shows the street in it; every other locale shows the English street, and the
-town in its own language wherever Mapbox has one (`localizedNames`). A manual
-address, or a street typed over a Mapbox answer, is copied into every locale.
-
-⚠ **Every locale is written, English copied where it stands in.** The admin
-reads a localized field without fallback, so a locale left empty is an empty
-Street field for whoever edits in it — and a required one, on a published class.
-
-⚠ **A draft is never localized.** The job writes the main row, so naming a
-draft's new address would publish it. Publishing queues the job again.
-
-`scripts/localize-event-addresses.ts` runs the same work over every published
-class, for rows written before the job existed.
+`addressFields`). `queueAddressLocalization` queues `localizeEventAddress`,
+which names every locale from Mapbox; both carry the rule and its ⚠ lines.
+`scripts/localize-event-addresses.ts` runs the same work over the classes that
+predate the job.

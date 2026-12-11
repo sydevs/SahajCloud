@@ -347,22 +347,21 @@ export type PointOutcome =
  * it.** A free-text search over a string that is no known id answers with
  * whatever it resembles, and a point stored from that is a plausible wrong
  * place. So an answer counts only when its first feature's `mapbox_id` is the
- * id asked for; any other is a `missed`. No `types` or `country` narrows the
- * lookup: either could exclude the id's own feature.
+ * id asked for, which `fetchNamedFeature` is the one home for; any other is a
+ * `missed`. No `types` or `country` narrows the lookup: either could exclude
+ * the id's own feature.
  */
 export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome> {
   const token = accessToken()
   if (!token) return { status: 'unconfigured', httpStatus: null }
   if (!mapboxId.trim()) return { status: 'missed' }
 
-  const params = baseParams(null, null, token)
-  params.set('q', mapboxId)
-  const answer = await fetchForwardFeature(`${GEOCODE_URL}?${params.toString()}`)
-  if (answer.status !== 'answered') return answer
+  const answer = await fetchNamedFeature(mapboxId, ['en'], token)
+  if (answer.status !== 'found') return answer
 
   const feature = answer.feature
-  const coordinates = feature?.geometry?.coordinates
-  if (!coordinates || feature?.properties?.mapbox_id !== mapboxId) return { status: 'missed' }
+  const coordinates = feature.geometry?.coordinates
+  if (!coordinates) return { status: 'missed' }
   const [longitude, latitude] = coordinates
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { status: 'missed' }
   return {
@@ -421,6 +420,9 @@ export async function lookupAddressNames(args: {
   const mapboxId = args.mapboxId.trim()
   if (!mapboxId) return { status: 'missed' }
 
+  // shortcut: one request while our base languages fit Mapbox's 20 — the slice
+  // truncates in silence, and a truncated locale keeps the English town with
+  // nothing said. Split the town lookup into two requests when a 21st lands.
   let cityLanguages = [...new Set(['en', ...args.cityLanguages])].slice(0, MAX_LANGUAGES)
   let first = await fetchNamedFeature(mapboxId, cityLanguages, token)
   // A language Mapbox does not know refuses the whole list, so the town keeps
@@ -431,13 +433,12 @@ export async function lookupAddressNames(args: {
   }
   if (first.status !== 'found') return first
 
-  const names: Record<string, PlaceNames> = {}
+  const names: Record<string, PlaceNames> = { en: placeNamesOf(first.feature) }
   const place = first.feature.properties?.context?.place
   for (const language of cityLanguages) {
-    const city = language === 'en' ? place?.name : place?.translations?.[language]?.name
-    names[language] = { street: null, city: city ?? null }
+    if (language === 'en') continue
+    names[language] = { street: null, city: place?.translations?.[language]?.name ?? null }
   }
-  names.en = placeNamesOf(first.feature)
 
   for (const language of new Set(args.streetLanguages)) {
     if (language === 'en') continue
