@@ -94,9 +94,8 @@ export function LanguagePages(props: {
           const reported = embedMetadata?.[key]?.locale
           return (
             <li key={key}>
-              {reported ? <strong>{name(reported)}</strong> : null}
-              {reported ? ': ' : null}
-              {link(key)} — counts once tonight’s check finds the map on it
+              {link(key)}: Map reported{reported ? ` in ${name(reported)}` : ''} on this page. We
+              will confirm overnight before publishing to search engines (Google, etc.).
             </li>
           )
         })}

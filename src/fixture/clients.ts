@@ -48,8 +48,9 @@ export default fixture('clients', [
       canonical: {
         owned: true,
         nextVerifyAt: at({ days: 1, hour: 3 }),
-        // A page in French the nightly check verified, so the Install tab lists it as counting
-        // and the SEO answer's `fr` alternate is this page (sydevs/SahajAtlasWeb#667).
+        // Pages in other languages the nightly check verified (sydevs/SahajAtlasWeb#667). French
+        // has one, so it counts and is the SEO answer's `fr` alternate. German has two, so the
+        // Install tab shows its picker; the first verified counts until a pick.
         pages: {
           'https://classes.fixture-vasanta.example.invalid/fr/cours': {
             locale: 'fr',
@@ -58,6 +59,24 @@ export default fixture('clients', [
             home: null,
             verifiedAt: at({ days: -2, hour: 3 }),
             checkedAt: at({ days: -2, hour: 3 }),
+            failureCount: 0,
+          },
+          'https://classes.fixture-vasanta.example.invalid/de/kurse': {
+            locale: 'de',
+            routing: 'path',
+            base: '/de/kurse',
+            home: null,
+            verifiedAt: at({ days: -2, hour: 3 }),
+            checkedAt: at({ days: -2, hour: 3 }),
+            failureCount: 0,
+          },
+          'https://classes.fixture-vasanta.example.invalid/de/hafenstadt': {
+            locale: 'de',
+            routing: 'path',
+            base: '/de/hafenstadt',
+            home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
+            verifiedAt: at({ days: -1, hour: 3 }),
+            checkedAt: at({ days: -1, hour: 3 }),
             failureCount: 0,
           },
         },
@@ -117,7 +136,6 @@ export default fixture('clients', [
           home: null,
           lastSeen: at({ days: -1, hour: 10 }),
         },
-        // Reported, not yet checked: listed on the Install tab as checked overnight.
         'https://classes.fixture-vasanta.example.invalid/de/kurse': {
           mode: 'inline',
           topLevel: true,
@@ -126,6 +144,29 @@ export default fixture('clients', [
           routing: 'path',
           locale: 'de',
           base: '/de/kurse',
+          home: null,
+          lastSeen: at({ days: -1, hour: 11 }),
+        },
+        'https://classes.fixture-vasanta.example.invalid/de/hafenstadt': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          locale: 'de',
+          base: '/de/hafenstadt',
+          home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
+          lastSeen: at({ days: -1, hour: 12 }),
+        },
+        // Reported, not yet verified: the Install tab lists it as awaiting the overnight check.
+        'https://classes.fixture-vasanta.example.invalid/it/corsi': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          locale: 'it',
+          base: '/it/corsi',
           home: null,
           lastSeen: at({ days: 0, hour: 7 }),
         },
