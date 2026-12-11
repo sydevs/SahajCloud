@@ -4,6 +4,8 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
+import { pageQueryFields } from '@/lib/atlas/pageQuery'
+import { setHomeOverride } from '@/lib/atlas/regionOwners'
 import {
   errorResponse,
   parseQuery,
@@ -12,12 +14,16 @@ import {
 } from '@/lib/endpoints'
 import type { LocaleCode } from '@/lib/locales'
 import { DEFAULT_LOCALE, isValidLocale, LOCALES } from '@/lib/locales'
-import { errorResponseDoc, refResponse, ROOT_ENDPOINT_FORBIDDEN } from '@/lib/openapi/operations'
+import {
+  errorResponseDoc,
+  queryParameters,
+  refResponse,
+  ROOT_ENDPOINT_FORBIDDEN,
+} from '@/lib/openapi/operations'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
 
 import { MAX_ATLAS_ROUTE_LENGTH, parseAtlasRoute } from './atlasRoute'
-import { applyHomeParam, PAGE_QUERY_PARAMETERS, pageQueryFields } from './callerHome'
 import { jsonLdEscape } from './jsonLd'
 import { resolveAtlasSeo } from './resolve'
 
@@ -47,7 +53,8 @@ const openapi = {
     '`null` for them. A route that names no region or event, such as `/search`, ' +
     "returns the atlas root. Send `page`, your page's own address, so `/` is answered " +
     "with the view your page shows bare — the script's `home`, which you send as `home` " +
-    'where you know it, else the region your service claims — and `/world` is the world ' +
+    'where you know it (empty when it names none), else the region your service claims — and ' +
+    '`/world` is the world ' +
     'list. `canonical` and `alternates` are ' +
     "the page for each language: yours where you have one, else We Meditate's.",
   operationId: 'atlasSeo',
@@ -67,7 +74,7 @@ const openapi = {
         'Locale to render, and the language whose page `canonical` names. Defaults to `en`.',
       schema: { type: 'string', enum: LOCALES.map((l) => l.code) },
     },
-    ...PAGE_QUERY_PARAMETERS,
+    ...queryParameters(z.object(pageQueryFields)),
   ],
   responses: {
     '200': refResponse(
@@ -184,7 +191,7 @@ export const atlasSeo: Endpoint = {
     await countClientRead(req)
 
     try {
-      applyHomeParam(req, parsed.data)
+      setHomeOverride(req, parsed.data)
       const seo = await resolveAtlasSeo({ req, target, locale, page: parsed.data.page })
       if (!seo) return errorResponse('That route does not name a region or an event.', 404)
 

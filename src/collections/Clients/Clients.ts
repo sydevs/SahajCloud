@@ -1003,7 +1003,9 @@ export const Clients: CollectionConfig = {
     {
       // Not `locale`: this is the service's own preferred language, not a
       // localization locale, and the old name read as one — `clients` is not a
-      // localized collection (#980). Set from the Install tab.
+      // localized collection (#980). Set from the Install tab. It is a language (`pt`) where a
+      // page's marker names a locale (`pt-BR`), so the two compare only through
+      // `localeForLanguage`, which also reads unset as English.
       name: 'language',
       type: 'select',
       options: getLanguageOptions(),

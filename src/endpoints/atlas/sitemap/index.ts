@@ -4,18 +4,24 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
+import { pageQueryFields } from '@/lib/atlas/pageQuery'
+import { setHomeOverride } from '@/lib/atlas/regionOwners'
 import {
   parseQuery,
   readFailureResponse,
   requireClientAccess,
   requireIntegerClientId,
 } from '@/lib/endpoints'
-import { errorResponseDoc, refResponse, ROOT_ENDPOINT_FORBIDDEN } from '@/lib/openapi/operations'
+import {
+  errorResponseDoc,
+  queryParameters,
+  refResponse,
+  ROOT_ENDPOINT_FORBIDDEN,
+} from '@/lib/openapi/operations'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
 
 import { resolveAtlasSitemap } from './resolve'
-import { applyHomeParam, PAGE_QUERY_PARAMETERS, pageQueryFields } from '../seo/callerHome'
 
 const querySchema = z.object(pageQueryFields)
 
@@ -28,7 +34,7 @@ const openapi = {
     '/api/atlas/seo`. Not paginated. Finished events are excluded. Send the same `page` ' +
     'and `home` you send there, so your home view is listed as your page.',
   operationId: 'atlasSitemap',
-  parameters: PAGE_QUERY_PARAMETERS,
+  parameters: queryParameters(querySchema),
   responses: {
     '200': refResponse('AtlasSitemapResponse', 'Canonical URLs this client owns; empty when none.'),
     '400': errorResponseDoc('`page` or `home` is too long.'),
@@ -118,7 +124,7 @@ export const atlasSitemap: Endpoint = {
     await countClientRead(req)
 
     try {
-      applyHomeParam(req, parsed.data)
+      setHomeOverride(req, parsed.data)
       const body: AtlasSitemapResponse = {
         generated: new Date().toISOString(),
         urls: (await resolveAtlasSitemap({ req, clientId })).urls,

@@ -1,12 +1,14 @@
 import type { AtlasRouteTarget } from './atlasRoute'
 import type { AtlasSeoBreadcrumb, AtlasSeoEventCard } from '../../responseTypes'
-import type { PayloadRequest, SelectType, Where } from 'payload'
+import type { PayloadRequest, SelectType } from 'payload'
 
 import { APIError } from 'payload'
 
 import { WORLD_ROUTE } from '@/lib/atlas/canonicalUrl'
+import type { CanonicalOwner } from '@/lib/atlas/regionOwners'
 import {
   canonicalOwnerForClient,
+  getCanonicalUrl,
   getLocalizedUrlForRegion,
   getLocalizedUrls,
   localizedUrlsFor,
@@ -140,14 +142,10 @@ async function rootSeo(
   page: string | undefined,
 ): Promise<AtlasSeoDocument> {
   const home = await callerHomeRoute(req, page)
-
-  if (home && !world) {
-    const target = parseAtlasRoute(home)
-    // A home view naming nothing that exists leaves the bare page on the world list.
-    const homeSeo =
-      target && target.kind !== 'root' ? await resolveDocument(req, target, locale) : null
-    if (homeSeo) return homeSeo
-  }
+  const homeTarget = home ? parseAtlasRoute(home) : null
+  const homeSeo =
+    homeTarget && homeTarget.kind !== 'root' ? await resolveDocument(req, homeTarget, locale) : null
+  if (homeSeo && !world) return homeSeo
 
   const [strings, locales, owner, { pathById }] = await Promise.all([
     getRootSeoStrings(req, locale),
@@ -156,7 +154,8 @@ async function rootSeo(
     getRegionTree(req),
   ])
   const { canonical, alternates } = localizedUrlsFor({
-    owner,
+    // A home view naming nothing that exists leaves the bare page on the world list.
+    owner: homeSeo ? owner : withoutHomeView(owner),
     pathById,
     webPath: '/',
     locale,
@@ -167,14 +166,23 @@ async function rootSeo(
     canonical,
     alternates,
     locale,
-    ...(home && { route: WORLD_ROUTE }),
+    ...(homeSeo && { route: WORLD_ROUTE }),
   })
+}
+
+/** `owner` with no page showing a home view, so `/` is each bare page and not `{page}/world`. */
+function withoutHomeView(owner: CanonicalOwner | undefined): CanonicalOwner | undefined {
+  if (!owner) return undefined
+  const pages = new Map(
+    [...owner.pages].map(([code, address]) => [code, { ...address, home: null }]),
+  )
+  return { ...owner, home: null, regionId: null, pages }
 }
 
 /** Answer a route that named a region. */
 async function regionSeo(
   req: PayloadRequest,
-  where: Where,
+  slug: string,
   locale: LocaleCode,
 ): Promise<AtlasSeoDocument | null> {
   // A route is looked up by its globally-unique slug: one indexed equality.
@@ -189,7 +197,7 @@ async function regionSeo(
   // denormalization; it is just not a unique key, and the slug already is.
   const { docs } = await req.payload.find({
     collection: 'regions',
-    where,
+    where: { slug: { equals: slug } },
     limit: 1,
     depth: 0,
     select: REGION_SELECT,
@@ -243,14 +251,7 @@ async function regionSeo(
   const events: AtlasSeoEventCard[] = await Promise.all(
     (listing.docs as Event[]).map(async (doc) => {
       const url = doc.webPath
-        ? (
-            await getLocalizedUrls(req, {
-              regionId: relationId(doc.region),
-              webPath: doc.webPath,
-              locale,
-              locales: [],
-            })
-          ).canonical
+        ? await getCanonicalUrl(req, relationId(doc.region), doc.webPath, locale)
         : null
       return eventCard(doc, { route: doc.webPath ?? null, url })
     }),
@@ -362,7 +363,7 @@ function resolveDocument(
   locale: LocaleCode,
 ): Promise<AtlasSeoDocument | null> {
   if (target.kind === 'region') {
-    return regionSeo(req, { slug: { equals: target.slug } }, locale)
+    return regionSeo(req, target.slug, locale)
   }
   return eventSeo(req, target, locale)
 }

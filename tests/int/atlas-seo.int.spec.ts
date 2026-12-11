@@ -911,6 +911,55 @@ describe('atlasSeo endpoint', () => {
       )
     })
 
+    it('reads an empty sent home view as none, over the stored one', async () => {
+      const LONDON = '/united-kingdom/greater-london'
+      const storeHome = (home: string | null) =>
+        payload.update({
+          collection: 'clients',
+          id: owner!.id,
+          data: {
+            canonical: {
+              verification: {
+                verified: {
+                  domain: OWNER_DOMAIN,
+                  mount: OWNER_MOUNT,
+                  widgetVersion: 2,
+                  at: '2026-08-18T00:00:00.000Z',
+                  home,
+                },
+                failureCount: 0,
+                attempts: [],
+                routingProbe: {
+                  at: '2026-08-18T00:00:00.000Z',
+                  verdict: 'path',
+                  failedAttempts: 0,
+                },
+              },
+            },
+          } as never,
+          overrideAccess: true,
+        })
+      await storeHome(LONDON)
+      try {
+        expect((await callSeo({ route: '/' }, owner)).body.id).toBe(region.london)
+        const cleared = await callSeo({ route: '/', home: '' }, owner)
+        expect(cleared.body.id).toBe(region.uk)
+        expect(cleared.body.canonical).toBe(MOUNT)
+        expect((await callSeo({ route: LONDON, home: '' }, owner)).body.canonical).toBe(
+          `${MOUNT}${LONDON}`,
+        )
+      } finally {
+        await storeHome(null)
+      }
+    })
+
+    it('leaves the bare page on the world list when its home view names nothing', async () => {
+      const root = await callSeo({ route: '/', home: '/no-such-place' }, owner)
+      expect(root.body.type).toBe('root')
+      expect(root.body.route).toBe('/')
+      expect(root.body.canonical).toBe(MOUNT)
+    })
+
     it('answers a caller with no home region exactly as before, for `/` and `/world`', async () => {
       const root = await callSeo({ route: '/' })
       const world = await callSeo({ route: '/world' })

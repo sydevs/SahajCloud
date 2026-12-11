@@ -7,12 +7,11 @@ import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import {
   countingLanguagePages,
   languagePageCandidates,
-  primaryLocale,
   verifiedLanguagePages,
 } from '@/lib/clients/languagePages'
 import { normalizeMountPath } from '@/lib/clients/site'
 import { splitMountKey } from '@/lib/clients/verification'
-import { getLocaleLabel, isValidLocale } from '@/lib/locales'
+import { getLocaleLabel, isValidLocale, localeForLanguage } from '@/lib/locales'
 import type { Client, ClientLanguagePageChoices, ClientLanguagePages } from '@/payload-types'
 
 import styles from './InstallGuide.module.css'
@@ -52,8 +51,8 @@ export function LanguagePages(props: {
     <section className={styles.section}>
       <h3 className={styles.heading}>Pages in other languages</h3>
       <p className={styles.intro}>
-        Your main page is in {name(primaryLocale(language))}. Search engines send people who speak
-        another language to your page in it, and to We Meditate’s map where you have none.
+        Your main page is in {name(localeForLanguage(language))}. Search engines send people who
+        speak another language to your page in it, and to We Meditate’s map where you have none.
       </p>
       <ul className={styles.actions}>
         {[...verified].map(([locale, list]) => {

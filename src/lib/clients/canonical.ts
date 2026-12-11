@@ -76,10 +76,17 @@ export const PAGE_BASE_PATTERN = /^(\/[^/?#\s]+)*$/
 /** A home view as the widget reports it: a route to at least one place, with no query. */
 export const HOME_ROUTE_PATTERN = /^(\/[^/?#\s]+)+$/
 
+/** The longest home view read. */
+export const MAX_HOME_ROUTE_LENGTH = 512
+
 export function isPageBase(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 512 && PAGE_BASE_PATTERN.test(value)
 }
 
 export function isHomeRoute(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= 512 && HOME_ROUTE_PATTERN.test(value)
+  return (
+    typeof value === 'string' &&
+    value.length <= MAX_HOME_ROUTE_LENGTH &&
+    HOME_ROUTE_PATTERN.test(value)
+  )
 }

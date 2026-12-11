@@ -485,6 +485,11 @@ describe('atlasSitemap endpoint', () => {
 
       const ignored = await callSitemap(nlClient, { home: 'not a route' })
       expect(ignored.body.urls.find(({ route }) => route === NL_HOME)?.loc).toBe(nlMount)
+
+      // An empty one names no home view, so the region the service claims is the mount page.
+      const none = await callSitemap(nlClient, { home: '' })
+      expect(none.status).toBe(200)
+      expect(none.body.urls.find(({ route }) => route === NL_HOME)?.loc).toBe(nlMount)
     })
   })
 

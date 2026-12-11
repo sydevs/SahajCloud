@@ -97,18 +97,6 @@ export const readinessMarkerSchema: JSONSchema4 = {
   },
 }
 
-/** The marker's page-identity keys, each kept only when well-formed — a stray value says nothing. */
-function parsePageIdentity(
-  marker: Record<string, unknown>,
-): Pick<ReadinessMarker, 'locale' | 'base' | 'home'> {
-  const { locale, base, home } = marker
-  return {
-    ...(typeof locale === 'string' && isValidLocale(locale) && { locale }),
-    ...((base === null || isPageBase(base)) && { base }),
-    ...((home === null || isHomeRoute(home)) && { home }),
-  }
-}
-
 /**
  * The marker's `tooSmall`, keeping only a box whose sides are finite numbers.
  *
@@ -190,6 +178,7 @@ export function parseReadinessMarker(html: string): ReadinessMarker | null {
   }
 
   const tooSmall = parseTooSmall(marker.tooSmall)
+  const { locale, base, home } = marker
 
   return {
     v: typeof marker.v === 'number' ? marker.v : 0,
@@ -198,6 +187,9 @@ export function parseReadinessMarker(html: string): ReadinessMarker | null {
     urlWritable: marker.urlWritable === true,
     // Spread, so an unmeasured box leaves the key off rather than carrying `undefined` into it.
     ...(tooSmall !== undefined && { tooSmall }),
-    ...parsePageIdentity(marker),
+    // The page-identity keys, each kept only when well-formed: a stray value says nothing.
+    ...(typeof locale === 'string' && isValidLocale(locale) && { locale }),
+    ...((base === null || isPageBase(base)) && { base }),
+    ...((home === null || isHomeRoute(home)) && { home }),
   }
 }

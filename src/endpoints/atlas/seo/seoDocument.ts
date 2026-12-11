@@ -233,7 +233,7 @@ export interface RootSeoInput {
   title: string
   /** Operator-written description, already resolved for this locale. */
   description: string | null
-  /** The mount page's own URL, read from the client record — never rebuilt. */
+  /** The world list on the caller's page in `locale`, built by `localizedUrlsFor`. */
   canonical: string | null
   locale: string
   /**
@@ -250,7 +250,7 @@ export interface EventSeoInput {
   event: Event
   /** Normalized atlas route, e.g. `/gb/london/1204`. */
   route: string
-  /** The event's own `webUrl`, read — never rebuilt. */
+  /** This route on its owner's page in `locale`, built by `localizedUrlsFor`. */
   canonical: string | null
   /** Region ancestry, root first, with the event itself as the last rung. */
   breadcrumbs: AtlasSeoBreadcrumb[]
@@ -277,7 +277,7 @@ export interface RegionSeoInput {
   level: string
   /** Normalized atlas route, e.g. `/gb/london`. */
   route: string
-  /** The region's own `webUrl`, read — never rebuilt. */
+  /** This route on its owner's page in `locale`, built by `localizedUrlsFor`. */
   canonical: string | null
   /** Region ancestry, root first, ending at this region. */
   breadcrumbs: AtlasSeoBreadcrumb[]

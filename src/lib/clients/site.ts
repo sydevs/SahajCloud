@@ -149,6 +149,13 @@ export function normalizeMountPath(mount: string): string {
   return query ? `${trimmed}?${query}` : trimmed
 }
 
+/** The host and mount a page's bare address names, or `null` when it names none. */
+export function pageOf(page: string): { host: string; mount: string } | null {
+  const parts = URL.canParse(page) ? splitMountKey(page) : null
+  const host = normalizeHost(parts?.domain)
+  return parts && host ? { host, mount: normalizeMountPath(parts.mount) } : null
+}
+
 /**
  * Whether `host` + `mount` is the site's page: on its domain or www twin, with
  * the path however its trailing slash is spelled. The one comparison for "is

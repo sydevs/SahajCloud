@@ -18,17 +18,8 @@ import { normalizeMountPath, reportedMountsFor, siteHosts } from '@/lib/clients/
 import type { VerificationResult } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
 import { localeForLanguage } from '@/lib/locales'
-import type { LocaleCode } from '@/lib/locales'
 import type { ClientLanguagePageChoices, ClientLanguagePages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
-
-/**
- * The locale the primary page speaks. `Clients.language` is a language (`pt`), and may be unset;
- * a page's marker names a locale (`pt-BR`), so the two compare only through this.
- */
-export function primaryLocale(language: string | null | undefined): LocaleCode {
-  return localeForLanguage(language)
-}
 
 /** One stored page, as `canonical.pages` holds it. */
 export type LanguagePage = ClientLanguagePages[string]
@@ -42,6 +33,7 @@ export interface PageAddress {
   mount: string
   routing: RoutingMode
   home: string | null
+  verifiedAt: string
 }
 
 /**
@@ -67,7 +59,25 @@ function addressOf(
     mount: parts.mount,
     routing: page.routing && ROUTING_MODES.includes(page.routing) ? page.routing : 'query',
     home: isHomeRoute(page.home) ? page.home : null,
+    verifiedAt: page.verifiedAt,
   }
+}
+
+/** Every verified page in a language other than the primary's, grouped by locale code. */
+export function verifiedLanguagePages(args: {
+  pages: ClientLanguagePages | null | undefined
+  site: SiteFields | null | undefined
+  primaryLanguage: string | null | undefined
+}): Map<string, PageAddress[]> {
+  const hosts = siteHosts(args.site?.domain)
+  const primary = localeForLanguage(args.primaryLanguage)
+  const byLanguage = new Map<string, PageAddress[]>()
+  for (const [key, page] of Object.entries(args.pages ?? {})) {
+    const address = addressOf(key, page, hosts)
+    if (!address || page.locale === primary) continue
+    byLanguage.set(page.locale!, [...(byLanguage.get(page.locale!) ?? []), address])
+  }
+  return byLanguage
 }
 
 /**
@@ -83,50 +93,18 @@ export function countingLanguagePages(args: {
   site: SiteFields | null | undefined
   primaryLanguage: string | null | undefined
 }): Map<string, PageAddress> {
-  const { pages, choices, site } = args
-  const primary = primaryLocale(args.primaryLanguage)
-  const hosts = siteHosts(site?.domain)
-  const byLanguage = new Map<string, Array<{ address: PageAddress; since: string }>>()
-
-  for (const [key, page] of Object.entries(pages ?? {})) {
-    const address = addressOf(key, page, hosts)
-    if (!address || page.locale === primary) continue
-    const list = byLanguage.get(page.locale!) ?? []
-    list.push({ address, since: page.verifiedAt! })
-    byLanguage.set(page.locale!, list)
-  }
-
   const counting = new Map<string, PageAddress>()
-  for (const [language, list] of byLanguage) {
-    const chosen = choices?.[language]
+  for (const [language, list] of verifiedLanguagePages(args)) {
+    const chosen = args.choices?.[language]
     const pick =
       (chosen &&
-        list.find(
-          ({ address }) => normalizeMountPath(address.mount) === normalizeMountPath(chosen),
-        )) ||
+        list.find((address) => normalizeMountPath(address.mount) === normalizeMountPath(chosen))) ||
       [...list].sort(
-        (a, b) => a.since.localeCompare(b.since) || a.address.key.localeCompare(b.address.key),
+        (a, b) => a.verifiedAt.localeCompare(b.verifiedAt) || a.key.localeCompare(b.key),
       )[0]
-    counting.set(language, pick.address)
+    counting.set(language, pick)
   }
   return counting
-}
-
-/** Every verified page in a language other than the primary's, grouped for a picker. */
-export function verifiedLanguagePages(args: {
-  pages: ClientLanguagePages | null | undefined
-  site: SiteFields | null | undefined
-  primaryLanguage: string | null | undefined
-}): Map<string, PageAddress[]> {
-  const hosts = siteHosts(args.site?.domain)
-  const primary = primaryLocale(args.primaryLanguage)
-  const byLanguage = new Map<string, PageAddress[]>()
-  for (const [key, page] of Object.entries(args.pages ?? {})) {
-    const address = addressOf(key, page, hosts)
-    if (!address || page.locale === primary) continue
-    byLanguage.set(page.locale!, [...(byLanguage.get(page.locale!) ?? []), address])
-  }
-  return byLanguage
 }
 
 /**
@@ -140,7 +118,7 @@ export function languagePageCandidates(args: {
   primaryLanguage: string | null | undefined
 }): string[] {
   const { embedMetadata, site } = args
-  const primaryLanguage = primaryLocale(args.primaryLanguage)
+  const primaryLanguage = localeForLanguage(args.primaryLanguage)
   if (!embedMetadata || !site?.domain) return []
   const hosts = siteHosts(site.domain)
   const primary = site.page ? normalizeMountPath(site.page) : null
@@ -184,7 +162,7 @@ export function nextLanguagePages(args: {
   now: Date
 }): ClientLanguagePages {
   const { current, checks, now } = args
-  const primaryLanguage = primaryLocale(args.primaryLanguage)
+  const primaryLanguage = localeForLanguage(args.primaryLanguage)
   const at = now.toISOString()
   const next: ClientLanguagePages = {}
 

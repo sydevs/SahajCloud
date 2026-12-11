@@ -136,6 +136,7 @@ describe('ownerPageTarget', () => {
           mount: '/fr/cours',
           routing: 'path' as const,
           home: null,
+          verifiedAt: '2026-12-01T00:00:00.000Z',
         },
       ],
     ])
@@ -172,6 +173,7 @@ describe('localizedUrlsFor', () => {
         mount: '/fr',
         routing: 'query' as const,
         home: null,
+        verifiedAt: '2026-12-01T00:00:00.000Z',
       },
     ],
   ])
