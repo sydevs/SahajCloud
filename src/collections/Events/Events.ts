@@ -63,6 +63,7 @@ import { computeEventQualityReport, stampEventQuality } from './hooks/eventQuali
 import { eventTitleBeforeChange, eventTitleValidate } from './hooks/eventTitle'
 import { excludeFinishedEvents } from './hooks/excludeFinishedEvents'
 import { keepRegionInSubtree } from './hooks/keepRegionInSubtree'
+import { queueAddressLocalization } from './hooks/queueAddressLocalization'
 import { refuseDuplicateClass } from './hooks/refuseDuplicateClass'
 import { requireRegion } from './hooks/requireRegion'
 import { syncEventFullness } from './hooks/syncFullness'
@@ -210,7 +211,7 @@ export const Events: CollectionConfig = {
     beforeChange: [syncVerificationOnSave, syncEventFullness, stampEventQuality],
     // Clear the Atlas manager sidebar cache (event list and region counts)
     // whenever an event changes, or is trashed or restored.
-    afterChange: [revalidateAtlasSidebarHook],
+    afterChange: [revalidateAtlasSidebarHook, queueAddressLocalization],
     afterDelete: [revalidateAtlasSidebarHook],
   },
   endpoints: [verifyEventAction, eventsGeoJson, registrationsCsv, eventCalendarFeed],
@@ -494,6 +495,8 @@ export const Events: CollectionConfig = {
               // The building's name is what a seeker recognizes. The title
               // auto-fill prefers this over the street — see eventTitle.ts.
               hasVenueName: true,
+              // Named in every locale by `queueAddressLocalization`.
+              localizedPlaceNames: true,
               admin: { condition: (data) => data?.eventType === 'offline' },
             }),
           ],

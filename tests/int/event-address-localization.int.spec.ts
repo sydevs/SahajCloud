@@ -1,0 +1,157 @@
+import type { Payload } from 'payload'
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { LocalizeEventAddress } from '@/jobs/LocalizeEventAddress/LocalizeEventAddress'
+import type { Event } from '@/payload-types'
+
+import { runTaskHandler } from '../utils/taskRunner'
+import { testData } from '../utils/testData'
+import { createTestEnvironment } from '../utils/testHelpers'
+
+const MAPBOX_ID = 'dXJuOm1ieGFkcjp0dmVyc2theWE'
+
+/** A Geocoding v6 answer for the address, in whichever language was asked first. */
+function mapboxAnswer(url: string) {
+  const language = new URL(url).searchParams.get('language')
+  const street = language === 'ru' ? 'Тверская улица, 1' : 'Tverskaya Street 1'
+  const city = language === 'ru' ? 'Москва' : 'Moscow'
+  return {
+    features: [
+      {
+        properties: {
+          mapbox_id: MAPBOX_ID,
+          name: street,
+          context: {
+            address: { name: street },
+            place: { name: city, translations: { de: { language: 'de', name: 'Moskau' } } },
+          },
+        },
+        geometry: { coordinates: [37.61, 55.75] },
+      },
+    ],
+  }
+}
+
+const ADDRESS = {
+  mapboxId: MAPBOX_ID,
+  street: 'Tverskaya Street 1',
+  city: 'Moscow',
+  country: 'RU',
+  latitude: 55.75,
+  longitude: 37.61,
+}
+
+describe('event address localization', () => {
+  let payload: Payload
+  let cleanup: () => Promise<void>
+
+  beforeAll(async () => {
+    const env = await createTestEnvironment()
+    payload = env.payload
+    cleanup = env.cleanup
+  })
+  afterAll(async () => cleanup())
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN', 'test-token')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown) => ({
+        ok: true,
+        status: 200,
+        json: async () => mapboxAnswer(String(input)),
+      })),
+    )
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  const offlineEvent = (overrides: Record<string, unknown> = {}) =>
+    testData.createEvent(payload, {
+      eventType: 'offline',
+      languages: ['ru'],
+      address: ADDRESS,
+      _status: 'published',
+      ...overrides,
+    } as never)
+
+  const queuedFor = async (eventId: number) => {
+    const { docs } = await payload.find({
+      collection: 'payload-jobs',
+      where: { taskSlug: { equals: 'localizeEventAddress' } },
+      limit: 100,
+      sort: 'createdAt',
+      depth: 0,
+    })
+    return docs.filter((job) => (job.input as { eventId?: number }).eventId === eventId)
+  }
+
+  const readIn = async (id: number, locale: 'de' | 'en' | 'fr' | 'ru') =>
+    (await payload.findByID({ collection: 'events', id, locale, depth: 0 })) as Event
+
+  it('names a published class in every locale from Mapbox', async () => {
+    const event = await offlineEvent()
+    const [job] = await queuedFor(event.id)
+    expect(job?.input).toMatchObject({ eventId: event.id, sourceLocale: 'en', copySource: false })
+
+    const { outcome } = await runTaskHandler(LocalizeEventAddress, {
+      payload,
+      input: { eventId: event.id, sourceLocale: 'en' },
+    })
+    expect(outcome).toBe('localized')
+
+    const ru = await readIn(event.id, 'ru')
+    expect(ru.address?.street).toBe('Тверская улица, 1')
+    expect(ru.address?.city).toBe('Москва')
+    const de = await readIn(event.id, 'de')
+    expect(de.address?.street).toBe('Tverskaya Street 1')
+    expect(de.address?.city).toBe('Moskau')
+    expect((await readIn(event.id, 'fr')).address?.city).toBe('Moscow')
+  })
+
+  it('leaves a draft alone until it is published', async () => {
+    const event = await offlineEvent({ _status: 'draft' })
+    expect(await queuedFor(event.id)).toHaveLength(0)
+    const { outcome } = await runTaskHandler(LocalizeEventAddress, {
+      payload,
+      input: { eventId: event.id, sourceLocale: 'en' },
+    })
+    expect(outcome).toBe('skipped')
+
+    await payload.update({ collection: 'events', id: event.id, data: { _status: 'published' } })
+    expect(await queuedFor(event.id)).toHaveLength(1)
+  })
+
+  it('copies a street typed over the Mapbox answer into every locale', async () => {
+    const event = await offlineEvent()
+    await runTaskHandler(LocalizeEventAddress, {
+      payload,
+      input: { eventId: event.id, sourceLocale: 'en' },
+    })
+
+    await payload.update({
+      collection: 'events',
+      id: event.id,
+      locale: 'en',
+      data: { address: { ...ADDRESS, street: 'Tverskaya Street 1, flat 4' } },
+    })
+    const jobs = await queuedFor(event.id)
+    expect(jobs.at(-1)?.input).toMatchObject({ copySource: true, sourceLocale: 'en' })
+
+    await runTaskHandler(LocalizeEventAddress, {
+      payload,
+      input: { eventId: event.id, sourceLocale: 'en', copySource: true },
+    })
+    expect((await readIn(event.id, 'ru')).address?.street).toBe('Tverskaya Street 1, flat 4')
+  })
+
+  it('queues nothing for a save that leaves the address and languages alone', async () => {
+    const event = await offlineEvent()
+    const before = (await queuedFor(event.id)).length
+    await payload.update({ collection: 'events', id: event.id, data: { contactName: 'Someone' } })
+    expect(await queuedFor(event.id)).toHaveLength(before)
+  })
+})

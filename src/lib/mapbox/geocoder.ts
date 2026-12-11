@@ -373,3 +373,107 @@ export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome>
     bbox: bboxOf(feature),
   }
 }
+
+/** An address's street and town as Mapbox names them in one language. */
+export interface PlaceNames {
+  street: string | null
+  city: string | null
+}
+
+/**
+ * What `lookupAddressNames` found: the names in each language asked for that
+ * Mapbox answered, keyed by the language code asked with.
+ */
+export type AddressNamesOutcome =
+  { status: 'found'; names: Record<string, PlaceNames> } | LookupFailure
+
+/**
+ * ⚠ **Mapbox refuses a list longer than this** ("options.language should be a
+ * list of no more than 20 languages").
+ */
+const MAX_LANGUAGES = 20
+
+/**
+ * The street and town of the address a stored Geocoding v6 `mapbox_id` names, in
+ * each of `languages` (ISO 639-1, English first).
+ *
+ * ⚠ **Mapbox translates a street only in the first language of a request.** A
+ * list asks for the first language's answer plus `translations` of the town,
+ * state and country, so one request names the town in every language and the
+ * street in English alone. Every other street language costs a request of its
+ * own, which is why `streetLanguages` is separate: a caller asks only for the
+ * languages it will show a street in.
+ *
+ * An answer counts only when its feature is the id asked for, as in
+ * `lookupMapboxPoint`. A language Mapbox refuses in a single request is left
+ * out rather than failing the rest, so the caller falls back for that language
+ * alone.
+ */
+export async function lookupAddressNames(args: {
+  mapboxId: string
+  /** Every language the town is wanted in. English first, or prepended. */
+  cityLanguages: readonly string[]
+  /** The languages beyond English a street is wanted in. */
+  streetLanguages: readonly string[]
+}): Promise<AddressNamesOutcome> {
+  const token = accessToken()
+  if (!token) return { status: 'unconfigured', httpStatus: null }
+  const mapboxId = args.mapboxId.trim()
+  if (!mapboxId) return { status: 'missed' }
+
+  let cityLanguages = [...new Set(['en', ...args.cityLanguages])].slice(0, MAX_LANGUAGES)
+  let first = await fetchNamedFeature(mapboxId, cityLanguages, token)
+  // A language Mapbox does not know refuses the whole list, so the town keeps
+  // its English name everywhere rather than the address going unnamed.
+  if (first.status === 'refused' && cityLanguages.length > 1) {
+    cityLanguages = ['en']
+    first = await fetchNamedFeature(mapboxId, cityLanguages, token)
+  }
+  if (first.status !== 'found') return first
+
+  const names: Record<string, PlaceNames> = {}
+  const place = first.feature.properties?.context?.place
+  for (const language of cityLanguages) {
+    const city = language === 'en' ? place?.name : place?.translations?.[language]?.name
+    names[language] = { street: null, city: city ?? null }
+  }
+  names.en = placeNamesOf(first.feature)
+
+  for (const language of new Set(args.streetLanguages)) {
+    if (language === 'en') continue
+    const answer = await fetchNamedFeature(mapboxId, [language], token)
+    if (answer.status === 'found') {
+      names[language] = placeNamesOf(answer.feature)
+      continue
+    }
+    // Asking again cannot change these, and the other languages still stand.
+    if (answer.status === 'missed' || answer.status === 'refused') continue
+    return answer
+  }
+
+  return { status: 'found', names }
+}
+
+/** The street and town one answer names, read as the admin picker reads them. */
+function placeNamesOf(feature: MapboxFeature): PlaceNames {
+  const properties = feature.properties
+  return {
+    street: properties?.context?.address?.name ?? properties?.name ?? null,
+    city: properties?.context?.place?.name ?? null,
+  }
+}
+
+/** One lookup by stored id in `languages`, kept only when it answers with that id. */
+async function fetchNamedFeature(
+  mapboxId: string,
+  languages: readonly string[],
+  token: string,
+): Promise<{ status: 'found'; feature: MapboxFeature } | LookupFailure> {
+  const params = baseParams(null, null, token)
+  params.set('q', mapboxId)
+  params.set('language', languages.join(','))
+  const answer = await fetchForwardFeature(`${GEOCODE_URL}?${params.toString()}`)
+  if (answer.status !== 'answered') return answer
+  if (answer.feature?.properties?.mapbox_id !== mapboxId) return { status: 'missed' }
+  return { status: 'found', feature: answer.feature }
+}

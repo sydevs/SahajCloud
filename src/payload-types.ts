@@ -1023,6 +1023,7 @@ export interface Config {
       cleanupOrphanedMedia: TaskCleanupOrphanedMedia;
       deliverSubmission: TaskDeliverSubmission;
       expireEvents: TaskExpireEvents;
+      localizeEventAddress: TaskLocalizeEventAddress;
       pruneTranslations: TaskPruneTranslations;
       recoverLostJobs: TaskRecoverLostJobs;
       screenSubmission: TaskScreenSubmission;
@@ -3372,6 +3373,7 @@ export interface PayloadJob {
           | 'cleanupOrphanedMedia'
           | 'deliverSubmission'
           | 'expireEvents'
+          | 'localizeEventAddress'
           | 'pruneTranslations'
           | 'recoverLostJobs'
           | 'screenSubmission'
@@ -3426,6 +3428,7 @@ export interface PayloadJob {
         | 'cleanupOrphanedMedia'
         | 'deliverSubmission'
         | 'expireEvents'
+        | 'localizeEventAddress'
         | 'pruneTranslations'
         | 'recoverLostJobs'
         | 'screenSubmission'
@@ -11422,6 +11425,20 @@ export interface TaskExpireEvents {
     trashed: number;
     remindersSent: number;
     failed: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskLocalizeEventAddress".
+ */
+export interface TaskLocalizeEventAddress {
+  input: {
+    eventId: number;
+    sourceLocale: string;
+    copySource?: boolean | null;
+  };
+  output: {
+    outcome: string;
   };
 }
 /**

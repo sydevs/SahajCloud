@@ -23,6 +23,12 @@ export interface AddressFieldsOptions {
   /** Default true. */
   hasCoordinates?: boolean
   /**
+   * Store `street` and `city` per locale. The owner fills every locale
+   * (Events: `queueAddressLocalization`): the admin reads a localized field
+   * without fallback, so a locale left empty shows an empty field.
+   */
+  localizedPlaceNames?: boolean
+  /**
    * A Mapbox address-search field (`mapboxId`) above the inputs. Default true,
    * and it degrades to manual entry with no Mapbox token configured.
    */
@@ -50,6 +56,7 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
     hasVenueName = false,
     hasCoordinates = true,
     hasGeocoding = true,
+    localizedPlaceNames = false,
     admin = {},
   } = options
 
@@ -113,6 +120,7 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
             name: 'street',
             type: 'text',
             label: 'Street Address',
+            localized: localizedPlaceNames,
             required: isRequired('street'),
             admin: { ...revealOnSearch },
           },
@@ -166,6 +174,7 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
           {
             name: 'city',
             type: 'text',
+            localized: localizedPlaceNames,
             required: isRequired('city'),
             admin: { ...revealOnSearch },
           },

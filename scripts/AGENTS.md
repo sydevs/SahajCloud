@@ -43,6 +43,10 @@ feature branch would migrate production (#1138). Only a local-only script, such 
   is written below them and purges no edge cache. ⚠ The dry run asks Mapbox too, a request per
   Mapbox-identified row, so a first run over every row costs two passes. `--skip <id>` leaves out a region whose
   `mapboxId` names another place, which would otherwise take that place's code.
+- **`localize-event-addresses.ts`** — names every published offline class's street and town in
+  every locale, as `localizeEventAddress` does after a save. ⚠ **A dry run until `--apply`**, and
+  the dry run asks Mapbox nothing: it prints the request count. Run against production only on the
+  owner's go-ahead — each write is a permanent geocode (#893).
 - **`build-region-shapes.ts`** — writes `src/collections/Regions/shapes/`, the outlines the Regions
   `shape` field reads, from Natural Earth admin-0/admin-1 files. Touches no database: commit its
   output. ⚠ A file read off disk at runtime ships only because `next.config.ts` traces that

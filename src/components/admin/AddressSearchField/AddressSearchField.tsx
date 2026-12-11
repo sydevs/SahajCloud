@@ -11,6 +11,7 @@ import {
   type ReactSelectOption,
   useField,
   useForm,
+  useLocale,
 } from '@payloadcms/ui'
 import dynamic from 'next/dynamic'
 import React, { useEffect, useState } from 'react'
@@ -140,6 +141,12 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
   }
 
   const { value, setValue, showError } = useField<string>({ path })
+  // A street lands in the editing locale, so it is searched in that locale's
+  // language and reads back unchanged once Events names the address in every
+  // locale (`queueAddressLocalization`). A field adopting the place's own name
+  // (Regions) keeps English. Mapbox wants ISO 639-1.
+  const editingLanguage = useLocale()?.code?.split('-')[0]
+  const language = (config.populateAddress && editingLanguage) || 'en'
   const { dispatchFields, getDataByPath } = useForm()
   const theme = usePayloadSearchTheme()
   const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
@@ -290,13 +297,13 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
         {token && theme && !readOnly ? (
           <div style={value ? { display: 'none' } : undefined}>
             <Geocoder
-              key={`${theme.variables?.colorText}:${searchTypes}`}
+              key={`${theme.variables?.colorText}:${searchTypes}:${language}`}
               accessToken={token}
               onRetrieve={handleRetrieve}
               value={query}
               onChange={setQuery}
               placeholder={config.placeholder ?? 'Search for your address…'}
-              options={{ types: searchTypes, language: 'en', permanent: true }}
+              options={{ types: searchTypes, language, permanent: true }}
               theme={theme}
             />
           </div>
