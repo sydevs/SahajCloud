@@ -6,9 +6,9 @@
  *
  * Lists the classes it would touch and the Mapbox requests that costs. Classes
  * sharing an address share its lookups, so the count is per distinct address:
- * one request naming the town in every language, plus one per language beyond
- * English the classes there are offered in. A manual address costs none: its
- * typed street and town are copied into every locale.
+ * one request naming the town in every language, plus one per street language
+ * the classes there are offered in. A manual address costs none: its typed
+ * street and town are copied into every locale.
  *
  * **A dry run unless `--apply` is passed**, and the dry run asks Mapbox
  * nothing. A class that fails is listed and skipped; re-running is safe, and
@@ -25,6 +25,7 @@ import { parseArgs } from 'node:util'
 
 import { createLocalReq } from 'payload'
 
+import { localeLanguages } from '@/lib/locales'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { localizeEventAddress } from '../src/jobs/LocalizeEventAddress/LocalizeEventAddress'
@@ -67,12 +68,17 @@ async function main(): Promise<void> {
     select: { languages: true, address: { mapboxId: true } },
   })
 
+  // The union of every class's street languages at one address, which is what
+  // `lookup` below asks for once — so this count is what `--apply` spends.
+  const named: readonly string[] = localeLanguages()
   const languagesByAddress = new Map<string, Set<string>>()
   for (const event of docs) {
     const mapboxId = event.address?.mapboxId
     if (!mapboxId || isManualMapboxId(mapboxId)) continue
     const languages = languagesByAddress.get(mapboxId) ?? new Set<string>()
-    for (const language of event.languages ?? []) if (language !== 'en') languages.add(language)
+    for (const language of event.languages ?? []) {
+      if (language !== 'en' && named.includes(language)) languages.add(language)
+    }
     languagesByAddress.set(mapboxId, languages)
   }
   const requests = [...languagesByAddress.values()].reduce((sum, set) => sum + 1 + set.size, 0)
@@ -85,15 +91,19 @@ async function main(): Promise<void> {
     return
   }
 
-  // Keyed on the id and the languages asked, so classes at one address with
-  // different languages each get the streets they show.
+  // One lookup per address, asking for every street language any class there
+  // shows. `localizedNames` keeps only the languages each class is offered in,
+  // so the extra names cost nothing — while a second key per language set
+  // would repeat the town request and spend more than the count above.
   const memo = new Map<string, ReturnType<typeof lookupAddressNames>>()
   const lookup: typeof lookupAddressNames = (args) => {
-    const key = `${args.mapboxId}|${[...args.streetLanguages].sort().join(',')}`
-    let answer = memo.get(key)
+    let answer = memo.get(args.mapboxId)
     if (!answer) {
-      answer = lookupAddressNames(args)
-      memo.set(key, answer)
+      answer = lookupAddressNames({
+        ...args,
+        streetLanguages: [...(languagesByAddress.get(args.mapboxId) ?? args.streetLanguages)],
+      })
+      memo.set(args.mapboxId, answer)
     }
     return answer
   }
