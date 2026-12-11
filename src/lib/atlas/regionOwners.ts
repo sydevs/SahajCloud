@@ -477,12 +477,14 @@ export function ownerHomeRoute(
  *
  * A page carries its own home view, so `buildCanonicalUrl` answers that route with the bare page
  * and every other route under it as usual. A page whose script names none shows the region the
- * service claims, as the widget does.
+ * service claims, as the widget does. `homeView: false` answers every page with none, which is
+ * what a `home` naming no document leaves behind: the bare page is the world list.
  */
 export function ownerPageTarget(
   owner: CanonicalOwner | undefined,
   locale: string | null | undefined,
   pathById: ReadonlyMap<number, string>,
+  homeView = true,
 ): CanonicalTarget | null {
   if (!owner) return null
   const region = owner.regionId == null ? undefined : pathById.get(owner.regionId)
@@ -491,14 +493,14 @@ export function ownerPageTarget(
     // An owner whose verified host is not a bare host cannot make a canonical URL — see
     // `canonicalTargetForHost` — and reads as no owner, rather than publishing a host nobody chose.
     const primary = canonicalTargetForHost(owner, owner.routing)
-    const home = ownerHomeRoute(owner, pathById)
+    const home = homeView ? ownerHomeRoute(owner, pathById) : undefined
     return primary && home ? { ...primary, home } : primary
   }
 
   const page = owner.pages.get(locale)
   if (!page) return null
   const target = canonicalTargetForHost(page, page.routing)
-  const home = page.home ?? region
+  const home = homeView ? (page.home ?? region) : undefined
   return target && home ? { ...target, home } : target
 }
 
@@ -571,14 +573,19 @@ export function localizedUrlsFor(args: {
   webPath: string
   locale: string
   locales: readonly string[]
+  /** {@link ownerPageTarget}'s, for every page here. */
+  homeView?: boolean
 }): LocalizedUrls {
-  const { owner, pathById, webPath, locale, locales } = args
+  const { owner, pathById, webPath, locale, locales, homeView } = args
   const urlIn = (code: string | null) =>
-    buildCanonicalUrl(ownerPageTarget(owner, code, pathById) ?? weMeditateTarget(code), webPath)
+    buildCanonicalUrl(
+      ownerPageTarget(owner, code, pathById, homeView) ?? weMeditateTarget(code),
+      webPath,
+    )
 
   const canonical = urlIn(locale)
   const xDefault = buildCanonicalUrl(
-    ownerPageTarget(owner, null, pathById) ?? weMeditateTarget(),
+    ownerPageTarget(owner, null, pathById, homeView) ?? weMeditateTarget(),
     webPath,
   )
   if (!canonical || !xDefault) return { canonical, alternates: [] }

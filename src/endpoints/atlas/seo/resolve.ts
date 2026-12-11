@@ -5,7 +5,6 @@ import type { PayloadRequest, SelectType } from 'payload'
 import { APIError } from 'payload'
 
 import { WORLD_ROUTE } from '@/lib/atlas/canonicalUrl'
-import type { CanonicalOwner } from '@/lib/atlas/regionOwners'
 import {
   canonicalOwnerForClient,
   getCanonicalUrl,
@@ -154,12 +153,13 @@ async function rootSeo(
     getRegionTree(req),
   ])
   const { canonical, alternates } = localizedUrlsFor({
-    // A home view naming nothing that exists leaves the bare page on the world list.
-    owner: homeSeo ? owner : withoutHomeView(owner),
+    owner,
     pathById,
     webPath: '/',
     locale,
     locales,
+    // A home view naming nothing that exists leaves the bare page on the world list.
+    homeView: !!homeSeo,
   })
   return buildRootSeo({
     ...strings,
@@ -168,15 +168,6 @@ async function rootSeo(
     locale,
     ...(homeSeo && { route: WORLD_ROUTE }),
   })
-}
-
-/** `owner` with no page showing a home view, so `/` is each bare page and not `{page}/world`. */
-function withoutHomeView(owner: CanonicalOwner | undefined): CanonicalOwner | undefined {
-  if (!owner) return undefined
-  const pages = new Map(
-    [...owner.pages].map(([code, address]) => [code, { ...address, home: null }]),
-  )
-  return { ...owner, home: null, regionId: null, pages }
 }
 
 /** Answer a route that named a region. */
