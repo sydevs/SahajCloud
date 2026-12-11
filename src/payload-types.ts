@@ -1682,18 +1682,6 @@ export interface Event {
   id: number;
   importBatch?: (number | null) | Import;
   /**
-   * Up to 100 characters. Leave blank to fill in from the venue — "Evening Meditation at Broadstairs Friends Meeting House" — which also translates itself into every language.
-   */
-  titleTranslations?:
-    | {
-        language: string;
-        value?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  title: string;
-  label?: string | null;
-  /**
    * Language(s) this event is conducted in.
    */
   languages: (
@@ -1881,6 +1869,7 @@ export interface Event {
     | 'za'
     | 'zu'
   )[];
+  label?: string | null;
   descriptionTranslations?:
     | {
         language: string;
@@ -1945,6 +1934,17 @@ export interface Event {
    * A number seekers can call.
    */
   contactPhone?: string | null;
+  /**
+   * Optional. Leave blank to name the class after its venue, in each visitor’s language.
+   */
+  titleTranslations?:
+    | {
+        language: string;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  title: string;
   webPath?: string | null;
   webUrl?: string | null;
   appUrl?: string | null;
@@ -5275,16 +5275,8 @@ export interface RegionsSelect<T extends boolean = true> {
  */
 export interface EventsSelect<T extends boolean = true> {
   importBatch?: T;
-  titleTranslations?:
-    | T
-    | {
-        language?: T;
-        value?: T;
-        id?: T;
-      };
-  title?: T;
-  label?: T;
   languages?: T;
+  label?: T;
   descriptionTranslations?:
     | T
     | {
@@ -5306,6 +5298,14 @@ export interface EventsSelect<T extends boolean = true> {
   contactName?: T;
   contactEmail?: T;
   contactPhone?: T;
+  titleTranslations?:
+    | T
+    | {
+        language?: T;
+        value?: T;
+        id?: T;
+      };
+  title?: T;
   webPath?: T;
   webUrl?: T;
   appUrl?: T;

@@ -247,27 +247,12 @@ export const Events: CollectionConfig = {
           label: 'Details',
           fields: [
             {
-              // One title per language the class is offered in
-              // (`translatableFieldsPlugin`). A language with none reads the
-              // auto-title, composed in the reader's own language
-              // (`eventTitleFallback`), so a blank title is never stored.
-              name: 'title',
-              type: 'text',
+              name: 'languages',
+              type: 'select',
+              hasMany: true,
               required: true,
-              // Matches the address fields' limit. The longest title in the
-              // Atlas data is 94 characters, and nothing exceeds 100.
-              maxLength: 100,
-              validate: eventTitleValidate,
-              custom: translatable({
-                onlyWhenOffered: true,
-                fallback: eventTitleFallback,
-                fallbackInputs: ['address', 'region', 'schedule'],
-              }),
-              admin: {
-                placeholder: 'Meditation at …',
-                description:
-                  'Up to 100 characters. Leave blank to fill in from the venue — "Evening Meditation at Broadstairs Friends Meeting House" — which also translates itself into every language.',
-              },
+              options: getLanguageOptions(),
+              admin: { description: 'Language(s) this event is conducted in.' },
             },
             {
               // The English title, or the English auto-title: what the admin
@@ -277,14 +262,6 @@ export const Events: CollectionConfig = {
               type: 'text',
               index: true,
               admin: { hidden: true, readOnly: true },
-            },
-            {
-              name: 'languages',
-              type: 'select',
-              hasMany: true,
-              required: true,
-              options: getLanguageOptions(),
-              admin: { description: 'Language(s) this event is conducted in.' },
             },
             {
               name: 'description',
@@ -430,6 +407,30 @@ export const Events: CollectionConfig = {
                   ],
                 },
               ],
+            },
+            {
+              // One title per language the class is offered in
+              // (`translatableFieldsPlugin`). A language with none reads the
+              // auto-title, composed in the reader's own language
+              // (`eventTitleFallback`), so a blank title is never stored.
+              name: 'title',
+              label: 'Custom Title',
+              type: 'text',
+              required: true,
+              // Matches the address fields' limit. The longest title in the
+              // Atlas data is 94 characters, and nothing exceeds 100.
+              maxLength: 100,
+              validate: eventTitleValidate,
+              custom: translatable({
+                onlyWhenOffered: true,
+                fallback: eventTitleFallback,
+                fallbackInputs: ['address', 'region', 'schedule'],
+              }),
+              admin: {
+                placeholder: 'Meditation at …',
+                description:
+                  'Optional. Leave blank to name the class after its venue, in each visitor’s language.',
+              },
             },
             // Canonical Atlas web path and URL: the event's region path, plus
             // `/<id>` (for example `/belgium/flanders/antwerp/downtown-hall/12345`).

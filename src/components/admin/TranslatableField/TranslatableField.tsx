@@ -150,6 +150,8 @@ const TranslatableField: ArrayFieldClientComponent = ({
       {rowIndex >= 0 ? (
         // Every listed language's input stays mounted and only the chosen one
         // shows: remounting a rich-text editor on each switch flickers.
+        // `forceRender`, because `RenderFields` otherwise defers a field until
+        // it scrolls into view, and a hidden row never does until first shown.
         offered.map((code) => {
           const index = rowLanguages.indexOf(code)
           if (index < 0) return null
@@ -157,6 +159,7 @@ const TranslatableField: ArrayFieldClientComponent = ({
             <div key={`${path}.${index}`} hidden={code !== language} lang={code}>
               <RenderFields
                 fields={valueFields}
+                forceRender
                 parentIndexPath=""
                 parentPath={`${path}.${index}`}
                 parentSchemaPath={schemaPath}
