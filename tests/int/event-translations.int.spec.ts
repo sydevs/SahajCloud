@@ -109,6 +109,35 @@ describe('event copy per language', () => {
     expect(asClient).not.toHaveProperty('titleTranslations')
   })
 
+  it('resolves a live-preview populate from the unsaved rows it is posted', async () => {
+    // Payload's live preview posts the admin's form state as `data`, which carries the rows
+    // and no reader value; the widget renders whatever this read answers.
+    const event = await create({ languages: ['de', 'en'], title: 'Saved' })
+    const client = await testData.createClient(payload, manager.id)
+    const stored = await readIn(event.id, 'en', {
+      user: { ...manager, collection: 'managers' },
+      overrideAccess: true,
+    })
+
+    const preview = await readIn(event.id, 'de', {
+      user: client,
+      overrideAccess: true,
+      select: { title: true, translation: true },
+      data: {
+        ...stored,
+        title: undefined,
+        titleTranslations: [
+          { language: 'de', value: 'Ungespeichert' },
+          { language: 'en', value: 'Saved' },
+        ],
+      },
+    })
+
+    expect(preview.title).toBe('Ungespeichert')
+    expect(preview.translation?.languages.title).toBe('de')
+    expect(preview).not.toHaveProperty('titleTranslations')
+  })
+
   it('answers a select naming the computed title alone', async () => {
     const event = await create({ languages: ['en'], title: 'Selected' })
     const doc = await readIn(event.id, 'en', { select: { title: true } })
