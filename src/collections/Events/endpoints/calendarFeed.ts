@@ -238,7 +238,7 @@ export const eventCalendarFeed: Endpoint = {
     if (answer === 'none') return notFound()
 
     const document = buildEventCalendar({
-      title: event.title ?? '',
+      title: event.title,
       schedule: event.schedule ?? {},
       // A stable UID, or ical-generator mints a fresh one per response and the
       // entry is re-created on every refresh.

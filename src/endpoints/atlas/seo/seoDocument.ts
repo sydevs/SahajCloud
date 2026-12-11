@@ -261,7 +261,7 @@ export function eventCard(
     id: event.id,
     route: links.route,
     url: links.url,
-    title: event.title ?? '',
+    title: event.title,
     schedule: scheduleOf(event).oneLine,
     address: address?.oneLine ?? '',
     online: event.eventType === 'online',
@@ -401,7 +401,7 @@ export function buildEventSeo(input: EventSeoInput): AtlasSeoDocument {
   const { event, route, canonical, breadcrumbs, images, locale, locales } = input
   const paragraphs = lexicalToParagraphs(event.description)
   const content: AtlasSeoEventContent = {
-    title: event.title ?? '',
+    title: event.title,
     languages: event.languages ?? [],
     schedule: scheduleOf(event),
     address: addressOf(event),
@@ -423,12 +423,12 @@ export function buildEventSeo(input: EventSeoInput): AtlasSeoDocument {
     id: event.id,
     route,
     locale,
-    title: event.title ?? '',
+    title: event.title,
     description,
     canonical,
     alternates: hreflangAlternates(canonical, locales),
     openGraph: openGraph({
-      title: event.title ?? '',
+      title: event.title,
       description,
       canonical,
       locale,

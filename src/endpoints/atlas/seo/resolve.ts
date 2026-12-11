@@ -289,7 +289,7 @@ async function eventSeo(
     canonical: event.webUrl ?? null,
     // The event is the last rung of its own trail; the rungs above it are its
     // region's ancestry.
-    breadcrumbs: [...breadcrumbs, { name: event.title ?? '', route, url: event.webUrl ?? null }],
+    breadcrumbs: [...breadcrumbs, { name: event.title, route, url: event.webUrl ?? null }],
     images,
     locale,
   })
