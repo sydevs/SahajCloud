@@ -38,6 +38,8 @@ async function main(): Promise<void> {
   const flags = parseArgs({
     options: {
       apply: { type: 'boolean' },
+      // `--force` beside `--apply`, as `scripts/AGENTS.md` asks of any script
+      // that changes state.
       force: { type: 'boolean' },
       from: { type: 'string' },
     },
