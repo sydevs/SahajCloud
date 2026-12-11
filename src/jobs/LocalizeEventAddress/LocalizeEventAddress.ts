@@ -88,10 +88,14 @@ export async function localizeEventAddress(args: {
 
   let found: Record<string, PlaceNames> | undefined
   if (!copySource && !isManualMapboxId(mapboxId)) {
+    const named: readonly string[] = localeLanguages()
     const answer = await lookup({
       mapboxId,
-      cityLanguages: localeLanguages(),
-      streetLanguages: offered,
+      cityLanguages: named,
+      // `languages` is the whole ISO 639-1 set, and `localizedNames` reads a
+      // street only under a locale's own language — so an offered language no
+      // locale has buys a permanent geocode (#893) nothing can show.
+      streetLanguages: offered.filter((language) => named.includes(language)),
     })
     if (answer.status === 'found') found = answer.names
     else if (answer.status === 'unconfigured') {

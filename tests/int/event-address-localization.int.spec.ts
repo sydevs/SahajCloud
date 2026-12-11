@@ -112,6 +112,20 @@ describe('event address localization', () => {
     expect((await readIn(event.id, 'fr')).address?.city).toBe('Moscow')
   })
 
+  it('asks for no street in a language no locale has, each request a permanent geocode', async () => {
+    const event = await offlineEvent({ languages: ['ru', 'hi'] })
+    await runTaskHandler(LocalizeEventAddress, {
+      payload,
+      input: { eventId: event.id, sourceLocale: 'en' },
+    })
+
+    const asked = vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => new URL(String(url)).searchParams.get('language'))
+    expect(asked).toContain('ru')
+    expect(asked.filter((languages) => languages?.includes('hi'))).toEqual([])
+  })
+
   it('leaves a draft alone until it is published', async () => {
     const event = await offlineEvent({ _status: 'draft' })
     expect(await queuedFor(event.id)).toHaveLength(0)
