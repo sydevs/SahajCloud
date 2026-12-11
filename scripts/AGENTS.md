@@ -50,7 +50,10 @@ feature branch would migrate production (#1138). Only a local-only script, such 
 - **`clean-event-auto-titles.ts`** — re-saves every published class after its copy moved into
   translation rows: drops a stored auto-title, restamps `label` and the quality count, and lists
   every class offered in more than one language with the language its copy was filed under. ⚠ **A
-  dry run until `--apply`**; run against production only on the owner's go-ahead.
+  dry run until `--apply`**; run against production only on the owner's go-ahead. ⚠ **It is the
+  only thing that gives a titleless draft a `label`** — the migration leaves a placeholder and
+  `refreshEventLabels` reaches published classes alone — so a draft's label is restamped here
+  through `updateEventBookkeeping`, which keeps the draft.
 - **`build-region-shapes.ts`** — writes `src/collections/Regions/shapes/`, the outlines the Regions
   `shape` field reads, from Natural Earth admin-0/admin-1 files. Touches no database: commit its
   output. ⚠ A file read off disk at runtime ships only because `next.config.ts` traces that

@@ -7,6 +7,14 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
  * listing Kannada first and English too, whose copy is English. The English
  * `label` the admin lists by starts as the stored title; every save restamps it.
  *
+ * A class with no stored title is the documented default, and `label` is
+ * `useAsTitle`, the admin list sort key and `regionSeo`'s sort — so a copied
+ * title alone leaves most classes unnameable. The venue name, else the region
+ * name, stands in for the composed auto-title, which reads templates from a
+ * global no migration can reach: `scripts/clean-event-auto-titles.ts` writes
+ * the real one. Queueing `refreshEventLabels` here instead is not open to this
+ * migration, which adds that task slug to an enum in the same transaction.
+ *
  * The down migration keeps the first row of each field.
  */
 
@@ -165,6 +173,22 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
     FROM "_events_v" v WHERE v."version_address_room" IS NOT NULL AND btrim(v."version_address_room") <> '';
   UPDATE "events" SET "label" = "title";
   UPDATE "_events_v" SET "version_label" = "version_title";
+  UPDATE "events" e SET "label" = v."value"
+    FROM "events_address_venue_name_translations" v
+    WHERE v."_parent_id" = e."id" AND v."value" IS NOT NULL AND btrim(v."value") <> ''
+      AND (e."label" IS NULL OR btrim(e."label") = '');
+  UPDATE "events" e SET "label" = r."name"
+    FROM "regions" r
+    WHERE r."id" = e."region_id" AND r."name" IS NOT NULL AND btrim(r."name") <> ''
+      AND (e."label" IS NULL OR btrim(e."label") = '');
+  UPDATE "_events_v" v SET "version_label" = n."value"
+    FROM "_events_v_version_address_venue_name_translations" n
+    WHERE n."_parent_id" = v."id" AND n."value" IS NOT NULL AND btrim(n."value") <> ''
+      AND (v."version_label" IS NULL OR btrim(v."version_label") = '');
+  UPDATE "_events_v" v SET "version_label" = r."name"
+    FROM "regions" r
+    WHERE r."id" = v."version_region_id" AND r."name" IS NOT NULL AND btrim(r."name") <> ''
+      AND (v."version_label" IS NULL OR btrim(v."version_label") = '');
   ALTER TABLE "events" DROP COLUMN "title";
   ALTER TABLE "events" DROP COLUMN "description";
   ALTER TABLE "events" DROP COLUMN "website";
