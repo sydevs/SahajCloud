@@ -1026,7 +1026,6 @@ export interface Config {
       localizeEventAddress: TaskLocalizeEventAddress;
       pruneTranslations: TaskPruneTranslations;
       recoverLostJobs: TaskRecoverLostJobs;
-      refreshEventLabels: TaskRefreshEventLabels;
       screenSubmission: TaskScreenSubmission;
       sendPostEventFollowUps: TaskSendPostEventFollowUps;
       sendDigests: TaskSendDigests;
@@ -3440,7 +3439,6 @@ export interface PayloadJob {
           | 'localizeEventAddress'
           | 'pruneTranslations'
           | 'recoverLostJobs'
-          | 'refreshEventLabels'
           | 'screenSubmission'
           | 'sendPostEventFollowUps'
           | 'sendDigests'
@@ -3496,7 +3494,6 @@ export interface PayloadJob {
         | 'localizeEventAddress'
         | 'pruneTranslations'
         | 'recoverLostJobs'
-        | 'refreshEventLabels'
         | 'screenSubmission'
         | 'sendPostEventFollowUps'
         | 'sendDigests'
@@ -11563,18 +11560,6 @@ export interface TaskRecoverLostJobs {
   input?: unknown;
   output: {
     cancelled: number;
-  };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskRefreshEventLabels".
- */
-export interface TaskRefreshEventLabels {
-  input: {
-    regionId: number;
-  };
-  output: {
-    refreshed: number;
   };
 }
 /**

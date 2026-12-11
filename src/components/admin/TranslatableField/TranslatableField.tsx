@@ -12,15 +12,38 @@ import {
   useFormFields,
 } from '@payloadcms/ui'
 import ISO6391 from 'iso-639-1'
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 
 import { fieldId } from '@/components/admin/helpers/fieldId'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { ToggleGroup } from '@/components/admin/ToggleGroupField'
 
-import { useEditingLanguage } from './editingLanguage'
-
 const SEPARATOR = '\u0000'
+
+/**
+ * The language being edited, shared by every `TranslatableField` on the page:
+ * switching the title to French switches the description with it.
+ */
+let editing: string | null = null
+const listeners = new Set<() => void>()
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function useEditingLanguage(): [string | null, (language: string) => void] {
+  const language = useSyncExternalStore(
+    subscribe,
+    () => editing,
+    () => null,
+  )
+  const setLanguage = useCallback((next: string) => {
+    if (next === editing) return
+    editing = next
+    for (const listener of listeners) listener()
+  }, [])
+  return [language, setLanguage]
+}
 
 /**
  * One translatable field, edited a language at a time (`translatableFieldsPlugin`).

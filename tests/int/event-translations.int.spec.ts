@@ -2,10 +2,8 @@ import type { Payload } from 'payload'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { RefreshEventLabels } from '@/jobs/RefreshEventLabels/RefreshEventLabels'
 import type { Event, Manager, Region } from '@/payload-types'
 
-import { runTaskHandler } from '../utils/taskRunner'
 import { testData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
@@ -142,20 +140,5 @@ describe('event copy per language', () => {
     const event = await create({ languages: ['en'], title: 'Selected' })
     const doc = await readIn(event.id, 'en', { select: { title: true } })
     expect(doc.title).toBe('Selected')
-  })
-
-  it('restamps a label naming its region when the region is renamed', async () => {
-    const town = await testData.createRegion(payload, { name: 'Lille' })
-    const event = await create({ languages: ['fr'], region: town.id, title: 'Calme' })
-    expect((await readIn(event.id, 'en')).label).toBe('Meditation at Lille')
-
-    await payload.update({ collection: 'regions', id: town.id, data: { name: 'Lille-Centre' } })
-    const { refreshed } = await runTaskHandler(RefreshEventLabels, {
-      payload,
-      input: { regionId: town.id },
-    })
-
-    expect(refreshed).toBe(1)
-    expect((await readIn(event.id, 'en')).label).toBe('Meditation at Lille-Centre')
   })
 })

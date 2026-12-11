@@ -41,12 +41,10 @@ interface Translatable {
   isEmpty: (value: unknown) => boolean
 }
 
-export interface TranslatableFieldsOptions {
-  /** The `select` (`hasMany`, ISO 639-1) holding the languages a document is offered in. */
-  languagesField: string
-  /** The virtual field summarizing what a read answered with. */
-  summaryField: string
-}
+/** The `select` (`hasMany`, ISO 639-1) holding the languages a document is offered in. */
+const LANGUAGES = 'languages'
+/** The virtual field summarizing what a read answered with. */
+const SUMMARY = 'translation'
 
 /**
  * Turn every field declared `translatable()` into rows of `{ language, value }`,
@@ -70,7 +68,7 @@ export interface TranslatableFieldsOptions {
  */
 export const translatableFieldsPlugin: Plugin = (config) => ({
   ...config,
-  collections: config.collections?.map((collection) => withTranslations(collection, OPTIONS)),
+  collections: config.collections?.map(withTranslations),
 })
 
 /** Where a translating collection's config keeps what the plugin found. */
@@ -90,7 +88,7 @@ export function plainValuesAsRows(
   const plain = plainEntries(found, data)
   if (plain.length === 0) return data
   const language = writeLanguage(
-    data[OPTIONS.languagesField] as string[] | undefined,
+    data[LANGUAGES] as string[] | undefined,
     baseLanguageOrDefault(locale),
   )
   return landPlainValues(data, plain, {}, () => language)
@@ -126,29 +124,20 @@ function landPlainValues(
   return next
 }
 
-/** One spelling for every collection: Events is the only one translating today. */
-const OPTIONS: TranslatableFieldsOptions = {
-  languagesField: 'languages',
-  summaryField: 'translation',
-}
-
-function withTranslations(
-  collection: CollectionConfig,
-  options: TranslatableFieldsOptions,
-): CollectionConfig {
+function withTranslations(collection: CollectionConfig): CollectionConfig {
   const found: Translatable[] = []
-  const fields = transformFields(collection.fields, '', found, options)
+  const fields = transformFields(collection.fields, '', found)
   if (found.length === 0) return collection
 
   return {
     ...collection,
     custom: { ...collection.custom, [CUSTOM_KEY]: found },
-    fields: [...fields, summaryField(found, options)],
+    fields: [...fields, summaryField(found)],
     hooks: {
       ...collection.hooks,
       beforeOperation: [
-        writePlainValues(collection.slug, found, options),
-        repairSelect(found, options),
+        writePlainValues(collection.slug, found),
+        repairSelect(found),
         ...(collection.hooks?.beforeOperation ?? []),
       ],
       afterRead: [...(collection.hooks?.afterRead ?? []), withholdRows(found)],
@@ -157,12 +146,7 @@ function withTranslations(
 }
 
 /** The fields at one data level, each translatable one replaced by its rows and its reader. */
-function transformFields(
-  fields: Field[],
-  prefix: string,
-  found: Translatable[],
-  options: TranslatableFieldsOptions,
-): Field[] {
+function transformFields(fields: Field[], prefix: string, found: Translatable[]): Field[] {
   return fields.flatMap((field): Field[] => {
     if (field.type === 'tabs') {
       return [
@@ -172,19 +156,19 @@ function transformFields(
             'name' in tab && tab.name
               ? {
                   ...tab,
-                  fields: transformFields(tab.fields, `${prefix}${tab.name}.`, found, options),
+                  fields: transformFields(tab.fields, `${prefix}${tab.name}.`, found),
                 }
-              : { ...tab, fields: transformFields(tab.fields, prefix, found, options) },
+              : { ...tab, fields: transformFields(tab.fields, prefix, found) },
           ),
         },
       ]
     }
     if (field.type === 'row' || field.type === 'collapsible') {
-      return [{ ...field, fields: transformFields(field.fields, prefix, found, options) }]
+      return [{ ...field, fields: transformFields(field.fields, prefix, found) }]
     }
     if (field.type === 'group') {
       const nested = 'name' in field && field.name ? `${prefix}${field.name}.` : prefix
-      return [{ ...field, fields: transformFields(field.fields, nested, found, options) }]
+      return [{ ...field, fields: transformFields(field.fields, nested, found) }]
     }
 
     const declared = isRecord(field.custom) ? field.custom.translatable : undefined
@@ -212,10 +196,10 @@ function transformFields(
         condition: admin.condition,
         description: admin.description,
         components: { Field: TRANSLATABLE_FIELD },
-        custom: { languagesPath: options.languagesField },
+        custom: { languagesPath: LANGUAGES },
       },
       hooks: {
-        afterRead: [padRows(entry, options)],
+        afterRead: [padRows],
         beforeChange: [dropEmptyRows(entry)],
       },
       fields: [
@@ -244,7 +228,7 @@ function transformFields(
       // write of this name is a real write (`writePlainValues`), and the
       // proposal intake reads read-only as system-written.
       admin: { disabled: true, readOnly: false },
-      hooks: { afterRead: [readTranslation(entry, options)] },
+      hooks: { afterRead: [readTranslation(entry)] },
     } as Field
 
     return [rows, reader]
@@ -261,36 +245,38 @@ function getPath(data: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((at, key) => (isRecord(at) ? at[key] : undefined), data)
 }
 
+/** The row a reader of `doc` in `language` sees (`pickTranslation`). */
+const pickFor = (entry: Translatable, doc: Record<string, unknown>, language: string) =>
+  pickTranslation({
+    rows: getPath(doc, entry.rowsPath) as TranslationRow[] | undefined,
+    offered: doc[LANGUAGES] as string[] | undefined,
+    language,
+    isEmpty: entry.isEmpty,
+    onlyWhenOffered: entry.options.onlyWhenOffered,
+  })
+
 /** What a reader in the request's language sees, by `pickTranslation`. */
-function readTranslation(entry: Translatable, options: TranslatableFieldsOptions): FieldHook {
+function readTranslation(entry: Translatable): FieldHook {
   return async ({ data, req, findMany }) => {
     const doc = (data ?? {}) as Record<string, unknown>
     const language = baseLanguageOrDefault(req.locale)
-    const picked = pickTranslation({
-      rows: getPath(doc, entry.rowsPath) as TranslationRow[] | undefined,
-      offered: doc[options.languagesField] as string[] | undefined,
-      language,
-      isEmpty: entry.isEmpty,
-      onlyWhenOffered: entry.options.onlyWhenOffered,
-    })
+    const picked = pickFor(entry, doc, language)
     if (picked) return picked.value
     return (await entry.options.fallback?.({ data: doc, language, req, findMany })) ?? null
   }
 }
 
 /** A manager's read gets an empty row for every listed language without one. */
-function padRows(entry: Translatable, options: TranslatableFieldsOptions): FieldHook {
-  return ({ value, data, req, findMany }) => {
-    if (findMany || req.user?.collection !== 'managers') return value
-    const rows = Array.isArray(value) ? (value as TranslationRow[]) : []
-    const languages = ((data ?? {}) as Record<string, unknown>)[options.languagesField]
-    if (!Array.isArray(languages)) return value
-    const missing = languages.filter(
-      (language) => typeof language === 'string' && !rows.some((row) => row.language === language),
-    )
-    if (missing.length === 0) return value
-    return [...rows, ...missing.map((language) => ({ id: rowId(), language, value: null }))]
-  }
+const padRows: FieldHook = ({ value, data, req, findMany }) => {
+  if (findMany || req.user?.collection !== 'managers') return value
+  const rows = Array.isArray(value) ? (value as TranslationRow[]) : []
+  const languages = ((data ?? {}) as Record<string, unknown>)[LANGUAGES]
+  if (!Array.isArray(languages)) return value
+  const missing = languages.filter(
+    (language) => typeof language === 'string' && !rows.some((row) => row.language === language),
+  )
+  if (missing.length === 0) return value
+  return [...rows, ...missing.map((language) => ({ id: rowId(), language, value: null }))]
 }
 
 /** A Payload array row id: 24 hex characters, the shape its own rows carry. */
@@ -312,11 +298,7 @@ function dropEmptyRows(entry: Translatable): FieldHook {
  * (`writeLanguage`), before Payload reads the data. A write carrying the rows
  * themselves — the admin form — is left alone.
  */
-function writePlainValues(
-  slug: string,
-  found: Translatable[],
-  options: TranslatableFieldsOptions,
-): CollectionBeforeOperationHook {
+function writePlainValues(slug: string, found: Translatable[]): CollectionBeforeOperationHook {
   return async ({ operation, args, req }) => {
     if (operation !== 'create' && operation !== 'update') return args
     const data = args.data as Record<string, unknown> | undefined
@@ -334,7 +316,7 @@ function writePlainValues(
           400,
         )
       }
-      const select: Record<string, unknown> = { [options.languagesField]: true }
+      const select: Record<string, unknown> = { [LANGUAGES]: true }
       for (const entry of plain) setPath(select, entry.rowsPath, true)
       stored = ((await req.payload.findByID({
         collection: slug as never,
@@ -353,8 +335,7 @@ function writePlainValues(
       })) ?? {}) as unknown as Record<string, unknown>
     }
 
-    const offered = (data[options.languagesField] ?? stored[options.languagesField]) as
-      string[] | undefined
+    const offered = (data[LANGUAGES] ?? stored[LANGUAGES]) as string[] | undefined
     const requested = baseLanguageOrDefault(req.locale)
     const language = writeLanguage(offered, requested)
     const whereRead = req.context?.[LAND_WHERE_READ] === true
@@ -392,20 +373,14 @@ function deletePath(target: Record<string, unknown>, path: string): void {
  * include-mode `select` names it alone — what `virtualFieldsPlugin` does for a
  * top-level field, at any depth.
  */
-function repairSelect(
-  found: Translatable[],
-  options: TranslatableFieldsOptions,
-): CollectionBeforeOperationHook {
+function repairSelect(found: Translatable[]): CollectionBeforeOperationHook {
   const inputs = new Map<string, string[]>(
     found.map((entry) => [
       entry.path,
-      [entry.rowsPath, options.languagesField, ...(entry.options.fallbackInputs ?? [])],
+      [entry.rowsPath, LANGUAGES, ...(entry.options.fallbackInputs ?? [])],
     ]),
   )
-  inputs.set(options.summaryField, [
-    options.languagesField,
-    ...found.map((entry) => entry.rowsPath),
-  ])
+  inputs.set(SUMMARY, [LANGUAGES, ...found.map((entry) => entry.rowsPath)])
 
   return ({ operation, args }) => {
     if (operation !== 'read') return args
@@ -437,9 +412,9 @@ function withholdRows(found: Translatable[]): CollectionAfterReadHook {
 }
 
 /** Which language each translatable field answered in, and whether the document is offered in the read's. */
-function summaryField(found: Translatable[], options: TranslatableFieldsOptions): Field {
+function summaryField(found: Translatable[]): Field {
   return jsonField({
-    name: options.summaryField,
+    name: SUMMARY,
     schemaTitle: 'TranslationSummary',
     schema: z.strictObject({
       offered: z.boolean().describe('Whether the document is offered in the language read.'),
@@ -456,19 +431,15 @@ function summaryField(found: Translatable[], options: TranslatableFieldsOptions)
         ({ data, req }) => {
           const doc = (data ?? {}) as Record<string, unknown>
           const language = baseLanguageOrDefault(req.locale)
-          const offered = (doc[options.languagesField] ?? []) as string[]
           const languages: Record<string, string | null> = {}
           for (const entry of found) {
-            const picked = pickTranslation({
-              rows: getPath(doc, entry.rowsPath) as TranslationRow[] | undefined,
-              offered,
-              language,
-              isEmpty: entry.isEmpty,
-              onlyWhenOffered: entry.options.onlyWhenOffered,
-            })
-            languages[entry.path] = picked?.language ?? (entry.options.fallback ? language : null)
+            languages[entry.path] =
+              pickFor(entry, doc, language)?.language ?? (entry.options.fallback ? language : null)
           }
-          return { offered: isOfferedIn(offered, language), languages }
+          return {
+            offered: isOfferedIn(doc[LANGUAGES] as string[] | undefined, language),
+            languages,
+          }
         },
       ],
     },
