@@ -33,8 +33,7 @@ name. The rows are the only storage, so reordering or changing `languages` moves
 ⚠ **`label` is what the admin lists, sorts and searches by**, never `title`, which is computed and
 cannot be queried or sorted. `stampEventLabel` writes the English title, else the English
 auto-title, else the first language's title, and refuses to publish a class with none of them.
-shortcut: a region rename leaves an auto-titled label naming the old name until the class's next
-save, as the stored auto-title did before; queue a restamp from Regions if editors notice.
+A region rename queues `refreshEventLabels` for the classes auto-titled from it.
 
 ⚠ **The listing-quality checks judge the first language's copy** (`translatedCopy`) and count
 an offered language missing a title or description that another has (`translations.missing`).

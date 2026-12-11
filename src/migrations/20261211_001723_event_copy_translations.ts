@@ -12,7 +12,9 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 
 export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
-   CREATE TABLE "events_title_translations" (
+   ALTER TYPE "public"."enum_payload_jobs_log_task_slug" ADD VALUE 'refreshEventLabels' BEFORE 'screenSubmission';
+  ALTER TYPE "public"."enum_payload_jobs_task_slug" ADD VALUE 'refreshEventLabels' BEFORE 'screenSubmission';
+  CREATE TABLE "events_title_translations" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"id" varchar PRIMARY KEY NOT NULL,
@@ -199,6 +201,8 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   UPDATE "_events_v" v SET "version_address_room" = t."value" FROM "_events_v_version_address_room_translations" t WHERE t."_parent_id" = v."id" AND t."_order" = (SELECT min(m."_order") FROM "_events_v_version_address_room_translations" m WHERE m."_parent_id" = v."id");
   UPDATE "events" SET "title" = "label" WHERE "title" IS NULL;
   UPDATE "_events_v" SET "version_title" = "version_label" WHERE "version_title" IS NULL;
+  DELETE FROM "payload_jobs_log" WHERE "task_slug" = 'refreshEventLabels';
+  DELETE FROM "payload_jobs" WHERE "task_slug" = 'refreshEventLabels';
   ALTER TABLE "events_title_translations" DISABLE ROW LEVEL SECURITY;
   ALTER TABLE "events_description_translations" DISABLE ROW LEVEL SECURITY;
   ALTER TABLE "events_website_translations" DISABLE ROW LEVEL SECURITY;
@@ -219,6 +223,14 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TABLE "_events_v_version_website_translations" CASCADE;
   DROP TABLE "_events_v_version_address_venue_name_translations" CASCADE;
   DROP TABLE "_events_v_version_address_room_translations" CASCADE;
+  ALTER TABLE "payload_jobs_log" ALTER COLUMN "task_slug" SET DATA TYPE text;
+  DROP TYPE "public"."enum_payload_jobs_log_task_slug";
+  CREATE TYPE "public"."enum_payload_jobs_log_task_slug" AS ENUM('inline', 'recordAtlasSnapshot', 'checkCachePurge', 'cleanupOrphanedMedia', 'deliverSubmission', 'expireEvents', 'localizeEventAddress', 'pruneTranslations', 'recoverLostJobs', 'screenSubmission', 'sendPostEventFollowUps', 'sendDigests', 'sendSessionReminders', 'cleanupCollections', 'syncLectureMetadata', 'transcribeMeditation', 'verifyEmbeds', 'importEvents', 'resetUsage', 'sendInvitations', 'schedulePublish');
+  ALTER TABLE "payload_jobs_log" ALTER COLUMN "task_slug" SET DATA TYPE "public"."enum_payload_jobs_log_task_slug" USING "task_slug"::"public"."enum_payload_jobs_log_task_slug";
+  ALTER TABLE "payload_jobs" ALTER COLUMN "task_slug" SET DATA TYPE text;
+  DROP TYPE "public"."enum_payload_jobs_task_slug";
+  CREATE TYPE "public"."enum_payload_jobs_task_slug" AS ENUM('inline', 'recordAtlasSnapshot', 'checkCachePurge', 'cleanupOrphanedMedia', 'deliverSubmission', 'expireEvents', 'localizeEventAddress', 'pruneTranslations', 'recoverLostJobs', 'screenSubmission', 'sendPostEventFollowUps', 'sendDigests', 'sendSessionReminders', 'cleanupCollections', 'syncLectureMetadata', 'transcribeMeditation', 'verifyEmbeds', 'importEvents', 'resetUsage', 'sendInvitations', 'schedulePublish');
+  ALTER TABLE "payload_jobs" ALTER COLUMN "task_slug" SET DATA TYPE "public"."enum_payload_jobs_task_slug" USING "task_slug"::"public"."enum_payload_jobs_task_slug";
   DROP INDEX "events_label_idx";
   DROP INDEX "_events_v_version_version_label_idx";
   ALTER TABLE "events" DROP COLUMN "label";

@@ -8,6 +8,7 @@ import { ExpireEvents } from './ExpireEvents/ExpireEvents'
 import { LocalizeEventAddress } from './LocalizeEventAddress/LocalizeEventAddress'
 import { PruneTranslations } from './PruneTranslations/PruneTranslations'
 import { RecoverLostJobs } from './RecoverLostJobs/RecoverLostJobs'
+import { RefreshEventLabels } from './RefreshEventLabels/RefreshEventLabels'
 import { SendPostEventFollowUps } from './RegistrationNotifications/SendPostEventFollowUps'
 import { SendSessionReminders } from './RegistrationNotifications/SendSessionReminders'
 import { ScreenSubmissions } from './ScreenSubmissions/ScreenSubmissions'
@@ -26,6 +27,7 @@ export const tasks = [
   LocalizeEventAddress,
   PruneTranslations,
   RecoverLostJobs,
+  RefreshEventLabels,
   ScreenSubmissions,
   SendPostEventFollowUps,
   SendDigests,
