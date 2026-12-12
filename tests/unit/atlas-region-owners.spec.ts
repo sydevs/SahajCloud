@@ -126,20 +126,21 @@ describe('ownerPageTarget', () => {
     expect(ownerPageTarget({ ...LONDON, regionId: 3, home: '/gb' }, 'en', PATHS)?.home).toBe('/gb')
   })
 
+  const pages = new Map([
+    [
+      'fr',
+      {
+        key: 'https://sahajayogalondon.co.uk/fr/cours',
+        domain: 'sahajayogalondon.co.uk',
+        mount: '/fr/cours',
+        routing: 'path' as const,
+        home: null,
+        verifiedAt: '2026-12-01T00:00:00.000Z',
+      },
+    ],
+  ])
+
   it('answers the page counting for another language, and none where there is none', () => {
-    const pages = new Map([
-      [
-        'fr',
-        {
-          key: 'https://sahajayogalondon.co.uk/fr/cours',
-          domain: 'sahajayogalondon.co.uk',
-          mount: '/fr/cours',
-          routing: 'path' as const,
-          home: null,
-          verifiedAt: '2026-12-01T00:00:00.000Z',
-        },
-      ],
-    ])
     const target = ownerPageTarget({ ...LONDON, regionId: 3, pages }, 'fr', PATHS)
     expect(target).toEqual({
       origin: 'https://sahajayogalondon.co.uk',
@@ -149,6 +150,12 @@ describe('ownerPageTarget', () => {
     })
     expect(ownerPageTarget(LONDON, 'de', PATHS)).toBeNull()
     expect(ownerPageTarget(undefined, null, PATHS)).toBeNull()
+  })
+
+  it('leaves every page without one when no home view is asked for', () => {
+    const owner = { ...LONDON, regionId: 3, home: '/gb', pages }
+    expect(ownerPageTarget(owner, 'en', PATHS, false)).not.toHaveProperty('home')
+    expect(ownerPageTarget(owner, 'fr', PATHS, false)).not.toHaveProperty('home')
   })
 })
 
