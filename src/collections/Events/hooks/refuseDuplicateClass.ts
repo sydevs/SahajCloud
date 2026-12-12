@@ -20,6 +20,7 @@ import type { CollectionBeforeValidateHook, PayloadRequest } from 'payload'
 
 import { APIError } from 'payload'
 
+import { DEFAULT_LOCALE, type LocalizedText } from '@/lib/locales'
 import { getLocalDateISO, getLocalTimeHHMM } from '@/lib/schedule/scheduleHooks'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Event } from '@/payload-types'
@@ -165,8 +166,15 @@ function cadenceKey(schedule: NonNullable<Candidate['schedule']>, localDate: str
   }
 }
 
-function streetKey(street: string | null | undefined): string {
-  return (street ?? '')
+/**
+ * ⚠ `street` is localized, so a `locale: 'all'` write — `localizeEventAddress`'s
+ * — hands this hook, and the twin query on its request, a locale-keyed object.
+ * The default locale stands for the whole map, as it does for every locale
+ * Payload falls back from.
+ */
+function streetKey(street: LocalizedText | string | null | undefined): string {
+  const text = typeof street === 'object' && street !== null ? street[DEFAULT_LOCALE] : street
+  return (text ?? '')
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')

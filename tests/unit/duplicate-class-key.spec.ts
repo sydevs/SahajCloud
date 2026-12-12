@@ -24,6 +24,14 @@ describe('classKey', () => {
     )
   })
 
+  it('reads a locale-keyed street as its default-locale name', () => {
+    const allLocales = {
+      ...offline('2026-03-02T17:00:00.000Z'),
+      address: { street: { en: 'Hauptstrasse 1', de: 'Hauptstraße 1' } },
+    }
+    expect(classKey(allLocales as never)).toBe(classKey(offline('2026-03-02T17:00:00.000Z')))
+  })
+
   it('tells two one-off classes on different dates apart', () => {
     expect(classKey(offline('2026-03-02T17:00:00.000Z'))).not.toBe(
       classKey(offline('2026-03-09T17:00:00.000Z')),
