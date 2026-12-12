@@ -36,6 +36,11 @@ export interface MapboxContextLayer {
   region_code_full?: string
   /** `country` only: the ISO 3166-1 alpha-2 code. */
   country_code?: string
+  /**
+   * The layer's name in each language a request asked for after its first,
+   * keyed by that language. Only a town, state or country layer carries one.
+   */
+  translations?: Record<string, { language?: string; name?: string }>
 }
 
 /**

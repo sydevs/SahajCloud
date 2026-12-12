@@ -9,10 +9,11 @@
  *
  * **Two things this module deliberately does not do:**
  *
- * - **It never composes prose.** Nothing in the atlas is localized — not an
- *   event title, not a region name, not a description (the widget translates
- *   its own chrome client-side). So a sentence written here would be English
- *   served to a Dutch site's `<head>`, in the one place a visitor cannot skip.
+ * - **It never composes prose.** A region name is one value, and an event's
+ *   copy is the class's own, in the language it is offered in (the widget
+ *   translates its own chrome client-side). So a sentence written here would
+ *   be English served to a Dutch site's `<head>`, in the one place a visitor
+ *   cannot skip.
  *   Titles are the document's own names; a region, which has no description
  *   field at all, gets `description: null` and the host writes its own line in
  *   its own language.

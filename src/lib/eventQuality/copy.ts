@@ -59,6 +59,15 @@ export const EVENT_QUALITY_COPY = {
       'The title says nothing the listing doesn’t already. Leave it blank and it fills in from the venue name instead.',
   },
 
+  'translations.missing': {
+    label: 'Translate the listing',
+    passedLabel: 'Written in every language it is offered in',
+    description:
+      'Seekers reading in another language this class is offered in see the title and description in its first language.',
+    detail:
+      'Add the title and description in %{languages} — seekers reading in it see them in this class’s first language.',
+  },
+
   'images.insufficient': {
     label: 'Add photos',
     passedLabel: 'Has 3+ photos',
