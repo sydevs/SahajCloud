@@ -94,23 +94,6 @@ export function MapPages(props: {
                               <ExternalLinkIcon />
                             </a>
                           ) : null}
-                          {option.removable ? (
-                            <span className={styles.removePage}>
-                              <Button
-                                aria-label={`Remove ${option.address}`}
-                                buttonStyle="secondary"
-                                disabled={removing !== null}
-                                margin={false}
-                                onClick={() => {
-                                  setRemoving(option.key)
-                                  void onRemove(option).finally(() => setRemoving(null))
-                                }}
-                                size="xsmall"
-                              >
-                                {removing === option.key ? 'Removing…' : 'Remove'}
-                              </Button>
-                            </span>
-                          ) : null}
                         </span>
                       </span>
                     )
@@ -127,6 +110,23 @@ export function MapPages(props: {
                   <span key={row.locale}>
                     <span className={TONE[status.tone]}>{status.word}</span>
                     <span className={styles.milestoneNote}>{status.note}</span>
+                    {row.selected.removable ? (
+                      <span className={styles.removePage}>
+                        <Button
+                          aria-label={`Remove ${row.selected.address}`}
+                          buttonStyle="secondary"
+                          disabled={removing !== null}
+                          margin={false}
+                          onClick={() => {
+                            setRemoving(row.selected.key)
+                            void onRemove(row.selected).finally(() => setRemoving(null))
+                          }}
+                          size="xsmall"
+                        >
+                          {removing === row.selected.key ? 'Removing…' : 'Remove'}
+                        </Button>
+                      </span>
+                    ) : null}
                   </span>
                 )
               }),

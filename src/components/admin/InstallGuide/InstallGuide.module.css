@@ -379,10 +379,10 @@
   margin-top: var(--base);
 }
 
-/* Beneath the address: a page taken off the site is dropped from the list here. */
+/* Under the selected page's status: a page taken off the site is dropped from the list here. */
 .removePage {
   display: block;
-  margin-top: calc(var(--base) * 0.25);
+  margin-top: calc(var(--base) * 0.4);
 }
 
 .openPage {

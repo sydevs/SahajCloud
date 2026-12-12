@@ -41,8 +41,9 @@ export interface PageOption {
   health: PageHealth
   failureCount: number
   /**
-   * Whether the volunteer may drop it: a page the check can no longer find, which is what one
-   * taken off the site looks like. Never the setup page, which step 2's address changes.
+   * Whether the volunteer may drop it, from the status of its row while it is selected: a page the
+   * check can no longer find, which is what one taken off the site looks like. Never the setup
+   * page, which step 2's address changes.
    */
   removable: boolean
 }
