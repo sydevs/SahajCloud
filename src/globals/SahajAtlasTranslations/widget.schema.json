@@ -875,6 +875,16 @@
               "default": "About this class",
               "description": "Heading above the class description."
             },
+            "not_offered": {
+              "type": "string",
+              "default": "This class is not offered in English.",
+              "description": "Shown on a class held only in other languages, read in this one. Name the language of this translation in it, never English: in German, \"This class is not offered in German.\""
+            },
+            "generic_description": {
+              "type": "string",
+              "default": "Discover Sahaja Yoga, a simple meditation that brings inner peace and balance. In this free class you will be guided to your Self-Realisation: the gentle awakening of an energy within you, often felt as a cool breeze and a deep inner silence. Everyone is welcome, and no experience is needed.",
+              "description": "Shown under \"About this class\" on a class whose organisers wrote no description of their own."
+            },
             "title_in_place": {
               "type": "string",
               "default": "%{title} in %{place}",
