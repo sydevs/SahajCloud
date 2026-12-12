@@ -8,7 +8,7 @@
 
 import { embedReportBody } from '@/collections/Clients/endpoints/report'
 import { wixRouteResponse, wixSitemapEntry } from '@/endpoints/atlas/wix/contract'
-import { LOCALES } from '@/lib/locales'
+import { LOCALE_CODES } from '@/lib/locales'
 import { fromZod, PAGINATION_PROPERTIES } from '@/lib/openapi/operations'
 
 type OpenAPISchemaObject = Record<string, unknown>
@@ -67,7 +67,7 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         type: 'object',
         description: 'Map of locale code to subtitle URL.',
         propertyNames: {
-          enum: LOCALES.map((l) => l.code),
+          enum: LOCALE_CODES,
         },
         additionalProperties: {
           type: 'string',
@@ -220,7 +220,7 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         // effective list is operator-configured on the `sy-atlas-config`
         // global, so it is runtime data and this statically-built spec cannot
         // name it — read `alternates` to see what a given page actually offers.
-        enum: [...LOCALES.map((l) => l.code), 'x-default'],
+        enum: [...LOCALE_CODES, 'x-default'],
         description:
           'An enabled atlas locale, or `x-default` — which points at the bare, ' +
           'locale-free canonical rather than at English. The enabled set is ' +

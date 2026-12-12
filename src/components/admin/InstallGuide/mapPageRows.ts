@@ -1,49 +1,26 @@
 /**
- * "Your map pages" (sydevs/SahajAtlasWeb#667), as data: every page the map runs on, one row per
- * language, the page chosen for it, and what the checks found there. Pure, so the Install tab's
- * card and the install model read one answer — the card draws it, and the model counts its
- * problems as search problems like any other step's.
+ * "Your map pages" (sydevs/SahajAtlasWeb#667), as data: one row per language of every page the
+ * map runs on (`mapPages`), the page chosen for it, and what the checks found there. Pure, so the
+ * Install tab's card and the install model read one answer — the card draws it, and the model
+ * counts its problems as search problems like any other step's.
  *
  * Nothing is typed in: a page is listed once the widget on it reports its language, and is used
- * once the overnight check has loaded it. In the site's default language the choice is the setup
- * page itself, so picking another rewrites the Atlas address; in any other it is stored per
- * language, may name an unchecked page, and counts once that page is verified
- * (`chosenLanguagePages`).
+ * once a check has loaded it. In the setup page's language the choice is the setup page itself,
+ * so picking another rewrites the Atlas address; in any other it is stored per language
+ * (`chosenPages`).
  */
-import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import { chosenLanguagePages, languagePageCandidates } from '@/lib/clients/languagePages'
-import type { SiteFields } from '@/lib/clients/site'
-import { isPrimaryPage, normalizeMountPath, sameMount, siteHosts } from '@/lib/clients/site'
-import type { CanonicalVerification } from '@/lib/clients/verification'
-import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
-import { getLocaleLabel, isValidLocale, localeForLanguage } from '@/lib/locales'
-import type { ClientLanguagePageChoices, ClientLanguagePages } from '@/payload-types'
-import { normalizeHost } from '@/plugins/usage/originEnforcement'
+import type { MapPage, MapPagesClient } from '@/lib/clients/mapPages'
+import { chosenPages, mapPages } from '@/lib/clients/mapPages'
+import { normalizeMountPath, sameMount } from '@/lib/clients/site'
+import { CANONICAL_FAILURE_LIMIT } from '@/lib/clients/verification'
+import { getLocaleLabel, isValidLocale } from '@/lib/locales'
 
-/**
- * What the checks know about one page.
- *
- * - `live` — the last check found the map, and the page is used.
- * - `query-only` — live, but its host does not serve the addresses below it, so class links on
- *   it end in `?atlas=…` — what the setup page's "Give every class its own address" step fails on.
- * - `failing` — verified once, but the map was missing at the last check. Still used until
- *   {@link CANONICAL_FAILURE_LIMIT} checks in a row fail.
- * - `stopped` — that many failed, so it is no longer used.
- * - `unchecked` — reported by the widget, not yet loaded by a check.
- */
-export type PageHealth = 'live' | 'query-only' | 'failing' | 'stopped' | 'unchecked'
-
-export interface PageOption {
-  key: string
-  mount: string
-  /** `origin + path` without the scheme, as a volunteer reads it. */
+export interface PageOption extends MapPage {
+  /** `host + path` without the scheme, as a volunteer reads it. */
   address: string
-  health: PageHealth
-  failureCount: number
   /**
-   * Whether the volunteer may drop it, from the status of its row while it is selected: a page the
-   * check can no longer find, which is what one taken off the site looks like. Never the setup
-   * page, which step 2's address changes.
+   * Whether the volunteer may drop it: a page the check can no longer find, which is what one
+   * taken off the site looks like. Never the setup page, which step 2's address changes.
    */
   removable: boolean
 }
@@ -57,120 +34,38 @@ export interface MapPageRow {
   selected: PageOption
 }
 
-export interface MapPagesInput {
-  pages: ClientLanguagePages | null | undefined
-  choices: ClientLanguagePageChoices | null | undefined
-  site: SiteFields | null | undefined
-  language: string | null | undefined
-  embedMetadata: EmbedMetadata | null | undefined
-  verification: CanonicalVerification | null | undefined
-}
+/** One row per language, the setup page's first, or none while the setup page is the only page. */
+export function mapPageRows(client: MapPagesClient): MapPageRow[] {
+  const pages = mapPages(client)
+  if (pages.length < 2) return []
+  const chosen = chosenPages(client, pages)
 
-type Offered = Omit<PageOption, 'address' | 'removable'>
-
-const addressOf = (key: string) => {
-  const parts = splitMountKey(key)
-  return parts ? `${parts.domain}${normalizeMountPath(parts.mount)}` : key
-}
-
-/** One row per language, the default first, or none while the setup page is the only page. */
-export function mapPageRows(input: MapPagesInput): MapPageRow[] {
-  const { pages, choices, site, language, embedMetadata, verification } = input
-  const hosts = siteHosts(site?.domain)
-  const main = localeForLanguage(language)
-  const chosen = chosenLanguagePages({ pages, choices, site, primaryLanguage: language })
-
-  const options = new Map<string, PageOption[]>()
-  const offer = (locale: string, option: Offered, setup = false) =>
-    options.set(locale, [
-      ...(options.get(locale) ?? []),
-      {
-        ...option,
-        address: addressOf(option.key),
-        removable: !setup && (option.health === 'failing' || option.health === 'stopped'),
-      },
-    ])
-
-  if (site?.domain && site.page) {
-    // The setup page's own health is the install check's, so it reads `verification` rather than
-    // a stored page record — and only while that check was of this very page.
-    const verified = verification?.verified
-    const checked =
-      !!verified &&
-      normalizeHost(verified.domain) === normalizeHost(site.domain) &&
-      sameMount(verified.mount, site.page)
-    const failureCount = checked ? (verification?.failureCount ?? 0) : 0
-    offer(
-      main,
-      {
-        key: `https://${site.domain}${site.page}`,
-        mount: site.page,
-        failureCount,
-        health: health({
-          verified: checked ? failureCount < CANONICAL_FAILURE_LIMIT : null,
-          failureCount,
-          queryOnly: !!verified?.base && verification?.routingProbe?.verdict === 'query',
-        }),
-      },
-      true,
-    )
+  const byLocale = new Map<string, PageOption[]>()
+  for (const page of pages) {
+    const option: PageOption = {
+      ...page,
+      address: `${page.domain}${normalizeMountPath(page.mount)}`,
+      removable: !page.setup && (page.health === 'failing' || page.health === 'stopped'),
+    }
+    byLocale.set(page.locale, [...(byLocale.get(page.locale) ?? []), option])
   }
-  for (const [key, page] of Object.entries(pages ?? {})) {
-    const parts = splitMountKey(key)
-    if (!parts || !page.locale || !hosts.includes(normalizeHost(parts.domain) ?? '')) continue
-    if (isPrimaryPage(site, parts.domain, parts.mount)) continue
-    const failureCount = page.failureCount ?? 0
-    offer(page.locale, {
-      key,
-      mount: parts.mount,
-      failureCount,
-      health: health({
-        verified: !!page.verifiedAt,
-        failureCount,
-        queryOnly: typeof page.base === 'string' && page.routing === 'query',
-      }),
-    })
-  }
-  for (const key of languagePageCandidates({
-    embedMetadata,
-    pages,
-    choices,
-    site,
-    primaryLanguage: language,
-  })) {
-    const locale = embedMetadata?.[key]?.locale
-    const parts = splitMountKey(key)
-    if (!locale || !parts || pages?.[key]) continue
-    offer(locale, { key, mount: parts.mount, health: 'unchecked', failureCount: 0 })
-  }
-  if ([...options.values()].flat().length < 2) return []
 
   const name = (code: string) => (isValidLocale(code) ? getLocaleLabel(code) : code)
-  return [...options.keys()]
-    .sort((a, b) => Number(b === main) - Number(a === main) || name(a).localeCompare(name(b)))
-    .map((locale) => {
+  return [...byLocale]
+    .map(([locale, options]) => {
       // By address, so a pick that rewrites the setup page moves no option.
-      const list = options.get(locale)!.sort((a, b) => a.address.localeCompare(b.address))
-      const isDefault = locale === main
-      const mount = isDefault ? site?.page : (chosen.get(locale)?.mount ?? list[0].mount)
-      const selected = list.find((option) => sameMount(mount, option.mount)) ?? list[0]
-      return { locale, name: name(locale), isDefault, options: list, selected }
+      options.sort((a, b) => a.address.localeCompare(b.address))
+      const mount = chosen.get(locale)?.mount
+      const selected = options.find((option) => sameMount(mount, option.mount)) ?? options[0]
+      return {
+        locale,
+        name: name(locale),
+        isDefault: options.some((o) => o.setup),
+        options,
+        selected,
+      }
     })
-}
-
-/**
- * The ladder every page climbs, stored or the setup page's own: `verified` is `null` while no
- * check has looked at it yet, and `false` once one has given up on it.
- */
-function health(args: {
-  verified: boolean | null
-  failureCount: number
-  queryOnly: boolean
-}): PageHealth {
-  if (args.verified === null) return 'unchecked'
-  if (!args.verified) return 'stopped'
-  if (args.failureCount > 0) return 'failing'
-  return args.queryOnly ? 'query-only' : 'live'
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name))
 }
 
 /** What the status column says about a row's selected page: a word, its tone, and a note. */

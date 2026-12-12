@@ -4,8 +4,7 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
-import { pageQueryFields } from '@/lib/atlas/pageQuery'
-import { setHomeOverride } from '@/lib/atlas/regionOwners'
+import { requestingPageFrom, requestingPageQuery } from '@/lib/atlas/requestingPage'
 import {
   parseQuery,
   readFailureResponse,
@@ -23,7 +22,7 @@ import { countClientRead } from '@/plugins/usage'
 
 import { resolveAtlasSitemap } from './resolve'
 
-const querySchema = z.object(pageQueryFields)
+const querySchema = z.object(requestingPageQuery)
 
 const openapi = {
   tags: ['Atlas'],
@@ -124,10 +123,15 @@ export const atlasSitemap: Endpoint = {
     await countClientRead(req)
 
     try {
-      setHomeOverride(req, parsed.data)
       const body: AtlasSitemapResponse = {
         generated: new Date().toISOString(),
-        urls: (await resolveAtlasSitemap({ req, clientId })).urls,
+        urls: (
+          await resolveAtlasSitemap({
+            req,
+            clientId,
+            requesting: requestingPageFrom(req, parsed.data),
+          })
+        ).urls,
       }
       return Response.json(body, { headers: publicReadCacheHeaders(req, ['events', 'regions']) })
     } catch (error) {

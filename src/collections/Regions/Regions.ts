@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
-import { getCanonicalUrl } from '@/lib/atlas/regionOwners'
+import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
 import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'

@@ -257,8 +257,12 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
         host: address.host,
         mapPages: {
           pages: languagePages,
-          choices: pageChoices,
-          site: { ...saved, domain: address.host ?? saved?.domain, page: atlasPath },
+          site: {
+            ...saved,
+            domain: address.host ?? saved?.domain,
+            page: atlasPath,
+            languagePages: pageChoices,
+          },
           language,
         },
       }),
@@ -485,15 +489,21 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   // A lone step, and the unordered follow-on steps, carry no number.
   const stepCard = (step: Step, number: number | null, quiet: boolean) => (
     <StepCard
-      embedHeight={embedHeight}
+      id={step.id}
       key={step.id}
-      number={number}
-      onEmbedHeight={setEmbedHeight}
-      onSwitch={switchTo}
       quiet={quiet}
       status={model.stepStatus[step.id]}
-      step={step}
-    />
+      title={number === null ? step.title : `${number}. ${step.title}`}
+      unobservable={step.unobservable}
+    >
+      <StepBody
+        embedHeight={embedHeight}
+        onEmbedHeight={setEmbedHeight}
+        onSwitch={switchTo}
+        status={model.stepStatus[step.id]}
+        step={step}
+      />
+    </StepCard>
   )
 
   return (
@@ -665,25 +675,27 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
                 stepCard(step, null, Boolean(activeTrack.more?.optional)),
               )}
               {model.mapPages.length > 0 ? (
-                <StepShell
+                <StepCard
                   id="map-pages"
                   status={{ messages: [], state: model.mapPagesVerdict.state }}
                   title="Your map pages"
                 >
                   {/* No list of problems under the table: its Status column already names each. */}
                   <MapPages
-                    onPick={(locale, mount) => {
-                      const next = { ...pageChoices, [locale]: mount }
+                    onPick={(row, { mount }) => {
+                      if (row.isDefault) {
+                        // The setup page's language: its page is the Atlas address, and step 2's
+                        // field follows.
+                        const domain = address.host ?? saved?.domain
+                        if (!domain) return
+                        setAddressInput(`https://${domain}${mount}`)
+                        saveSite({ domain, page: mount })
+                        return
+                      }
+                      const next = { ...pageChoices, [row.locale]: mount }
                       setPageChoices(next)
                       // A group saved in part keeps its other fields: Payload fills them from the row.
                       save({ site: { languagePages: next } })
-                    }}
-                    onPickDefault={(page) => {
-                      // The default language's page is the Atlas address: step 2's field follows.
-                      const domain = address.host ?? saved?.domain
-                      if (!domain) return
-                      setAddressInput(`https://${domain}${page}`)
-                      saveSite({ domain, page })
                     }}
                     onRemove={async (option) => {
                       report('saving')
@@ -709,7 +721,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
                     }}
                     rows={model.mapPages}
                   />
-                </StepShell>
+                </StepCard>
               ) : null}
             </ol>
             {activeTrack.more.optional ||
@@ -913,7 +925,7 @@ function NoticeBanner({ notice, onSwitch }: { notice: Notice; onSwitch: (to: Tra
 }
 
 /** One card in a section: its title, its light, and whatever a check says folds or opens it. */
-function StepShell({
+function StepCard({
   id,
   title,
   status,
@@ -945,33 +957,23 @@ function StepShell({
   )
 }
 
-/** One step, its instructions, and what the checks say about it. */
-function StepCard({
-  number,
+/** A step's instructions, and what the checks say is wrong with it. */
+function StepBody({
   step,
   status,
-  quiet,
   embedHeight,
   onEmbedHeight,
   onSwitch,
 }: {
-  number: number | null
   step: Step
   status?: StepStatus
-  quiet: boolean
   embedHeight: EmbedHeight
   onEmbedHeight: (next: EmbedHeight) => void
   onSwitch: (to: TrackId) => void
 }): React.ReactElement {
   const failed = status?.state === 'fail'
   return (
-    <StepShell
-      id={step.id}
-      quiet={quiet}
-      status={status}
-      title={number === null ? step.title : `${number}. ${step.title}`}
-      unobservable={step.unobservable}
-    >
+    <>
       {step.notice ? (
         <div className={styles.stepNotice}>
           <NoticeBanner notice={step.notice} onSwitch={onSwitch} />
@@ -997,7 +999,7 @@ function StepCard({
           ))}
         </ul>
       ) : null}
-    </StepShell>
+    </>
   )
 }
 

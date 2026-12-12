@@ -22,7 +22,6 @@ const owner = (clientId: number, domain: string): CanonicalOwner => ({
   mount: '/map',
   routing: 'path',
   language: 'en',
-  home: null,
   pages: new Map(),
 })
 

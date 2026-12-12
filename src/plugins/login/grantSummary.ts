@@ -4,7 +4,7 @@ import { flattenAllFields } from 'payload'
 
 import { buildInstallModel } from '@/components/admin/InstallGuide/installModel'
 import type { InstallIssue } from '@/emails/ResponsibilityEmail'
-import { getCanonicalUrl } from '@/lib/atlas/regionOwners'
+import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
 import { primaryPageUrl } from '@/lib/clients/site'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'

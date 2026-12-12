@@ -23,12 +23,12 @@ const TONE = {
  */
 export function MapPages(props: {
   rows: MapPageRow[]
-  onPick: (locale: string, mount: string) => void
-  onPickDefault: (mount: string) => void
+  /** Choose `option` for its row's language; in the setup page's language it is the Atlas address. */
+  onPick: (row: MapPageRow, option: PageOption) => void
   /** Drop a page the check can no longer find; resolves once the row is re-read. */
   onRemove: (option: PageOption) => Promise<void>
 }): React.ReactElement {
-  const { rows, onPick, onPickDefault, onRemove } = props
+  const { rows, onPick, onRemove } = props
   const [removing, setRemoving] = React.useState<string | null>(null)
   return (
     <>
@@ -71,11 +71,7 @@ export function MapPages(props: {
                             checked={checked}
                             id={id}
                             name={`map-page-${row.locale}`}
-                            onChange={() =>
-                              row.isDefault
-                                ? onPickDefault(option.mount)
-                                : onPick(row.locale, option.mount)
-                            }
+                            onChange={() => onPick(row, option)}
                             type="radio"
                           />
                           <label className="radio-input__styled-radio" htmlFor={id} />

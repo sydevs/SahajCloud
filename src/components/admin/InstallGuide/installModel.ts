@@ -1,9 +1,10 @@
-import type { MapPageRow, MapPagesInput } from './mapPageRows'
+import type { MapPageRow } from './mapPageRows'
 import type { Step, StepId, Track, TrackMeta } from './steps'
 
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
 import type { InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
+import type { MapPagesClient } from '@/lib/clients/mapPages'
 import type { ReportedMount } from '@/lib/clients/site'
 import {
   hasSearchListings,
@@ -135,7 +136,11 @@ export function buildInstallModel(args: {
   /** The service's domain, which narrows the reports to its own site. */
   host?: string | null
   /** What "Your map pages" reads, beside `embedMetadata` and `verification`. Omitted, it lists none. */
-  mapPages?: Pick<MapPagesInput, 'pages' | 'choices' | 'site' | 'language'>
+  mapPages?: {
+    site: MapPagesClient['site']
+    language: string | null | undefined
+    pages: ClientLanguagePages | null | undefined
+  }
 }): InstallModel {
   const { embedMetadata, verification, atlasUrl, track, busy = false } = args
 
@@ -146,7 +151,12 @@ export function buildInstallModel(args: {
   const failures = results.filter((result) => result.status === 'fail')
   const mapPages =
     args.mapPages && track?.searchListings !== false
-      ? mapPageRows({ ...args.mapPages, embedMetadata, verification })
+      ? mapPageRows({
+          site: args.mapPages.site,
+          language: args.mapPages.language,
+          embedMetadata,
+          canonical: { pages: args.mapPages.pages, verification },
+        })
       : []
   const pages = mapPagesVerdict(mapPages)
 
@@ -709,7 +719,7 @@ export function installForRecord(args: RecordArgs): {
     track: null,
     host: site?.domain,
     ...(listed && {
-      mapPages: { pages: args.pages, choices: site?.languagePages, site, language: args.language },
+      mapPages: { pages: args.pages, site, language: args.language },
     }),
   })
   return {

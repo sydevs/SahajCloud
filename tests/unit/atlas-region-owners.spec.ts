@@ -8,14 +8,11 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { localizedUrlsFor, ownerPageTarget, weMeditateTarget } from '@/lib/atlas/ownerPages'
 import type { CanonicalOwner } from '@/lib/atlas/regionOwners'
-import {
-  localizedUrlsFor,
-  ownerPageTarget,
-  resolveOwnersByRegion,
-  weMeditateTarget,
-} from '@/lib/atlas/regionOwners'
+import { resolveOwnersByRegion } from '@/lib/atlas/regionOwners'
 import { buildRegionPath, descendantRegionIds } from '@/lib/atlas/regionTree'
+import type { MapPage } from '@/lib/clients/mapPages'
 
 /**
  *   1 united-kingdom
@@ -41,8 +38,22 @@ const owner = (clientId: number, domain: string): CanonicalOwner => ({
   mount: '/',
   routing: 'query',
   language: 'en',
-  home: null,
   pages: new Map(),
+})
+
+/** A verified map page on `domain`. */
+const page = (domain: string, mount: string, overrides: Partial<MapPage> = {}): MapPage => ({
+  key: `https://${domain}${mount}`,
+  domain,
+  mount,
+  locale: 'fr',
+  setup: false,
+  routing: 'path',
+  home: null,
+  verifiedAt: '2026-12-01T00:00:00.000Z',
+  failureCount: 0,
+  health: 'live',
+  ...overrides,
 })
 
 const UK = owner(10, 'sahajayoga.org.uk')
@@ -123,22 +134,16 @@ describe('ownerPageTarget', () => {
     expect(ownerPageTarget({ ...LONDON, regionId: 3 }, 'en', PATHS)?.home).toBe(
       '/gb/greater-london',
     )
-    expect(ownerPageTarget({ ...LONDON, regionId: 3, home: '/gb' }, 'en', PATHS)?.home).toBe('/gb')
+    const setup = page('sahajayogalondon.co.uk', '/', {
+      locale: 'en',
+      setup: true,
+      home: '/gb',
+    })
+    const owner = { ...LONDON, regionId: 3, pages: new Map([['en', setup]]) }
+    expect(ownerPageTarget(owner, 'en', PATHS)?.home).toBe('/gb')
   })
 
-  const pages = new Map([
-    [
-      'fr',
-      {
-        key: 'https://sahajayogalondon.co.uk/fr/cours',
-        domain: 'sahajayogalondon.co.uk',
-        mount: '/fr/cours',
-        routing: 'path' as const,
-        home: null,
-        verifiedAt: '2026-12-01T00:00:00.000Z',
-      },
-    ],
-  ])
+  const pages = new Map([['fr', page('sahajayogalondon.co.uk', '/fr/cours')]])
 
   it('answers the page counting for another language, and none where there is none', () => {
     const target = ownerPageTarget({ ...LONDON, regionId: 3, pages }, 'fr', PATHS)
@@ -153,7 +158,7 @@ describe('ownerPageTarget', () => {
   })
 
   it('leaves every page without one when no home view is asked for', () => {
-    const owner = { ...LONDON, regionId: 3, home: '/gb', pages }
+    const owner = { ...LONDON, regionId: 3, pages }
     expect(ownerPageTarget(owner, 'en', PATHS, false)).not.toHaveProperty('home')
     expect(ownerPageTarget(owner, 'fr', PATHS, false)).not.toHaveProperty('home')
   })
@@ -171,19 +176,7 @@ describe('weMeditateTarget', () => {
 
 describe('localizedUrlsFor', () => {
   const PATHS = new Map<number, string>()
-  const FRENCH = new Map([
-    [
-      'fr',
-      {
-        key: 'https://sahajayoga.org.uk/fr',
-        domain: 'sahajayoga.org.uk',
-        mount: '/fr',
-        routing: 'query' as const,
-        home: null,
-        verifiedAt: '2026-12-01T00:00:00.000Z',
-      },
-    ],
-  ])
+  const FRENCH = new Map([['fr', page('sahajayoga.org.uk', '/fr', { routing: 'query' })]])
   const urls = (locale: string) =>
     localizedUrlsFor({
       owner: { ...UK, pages: FRENCH },

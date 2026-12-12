@@ -1,9 +1,9 @@
 import type { PayloadRequest } from 'payload'
 
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import type { LanguagePageCheck } from '@/lib/clients/languagePages'
-import { languagePageCandidates, nextLanguagePages } from '@/lib/clients/languagePages'
+import { languagePageCandidates } from '@/lib/clients/mapPages'
 import type { RoutingProbeResult, VerificationResult } from '@/lib/clients/verification'
+import { CANONICAL_FAILURE_LIMIT } from '@/lib/clients/verification'
 import type { Client, ClientLanguagePages } from '@/payload-types'
 import { getPgPool, quotedDbSchema } from '@/plugins/usage'
 
@@ -29,11 +29,8 @@ export async function verifyLanguagePages(args: {
   const { req, client, now, verify, probe } = args
   const current = client.canonical?.pages ?? null
   const candidates = languagePageCandidates({
+    ...client,
     embedMetadata: client.embedMetadata as EmbedMetadata | null | undefined,
-    pages: current,
-    choices: client.site?.languagePages,
-    site: client.site,
-    primaryLanguage: client.language,
   })
   if (candidates.length === 0 && Object.keys(current ?? {}).length === 0) return null
 
@@ -57,4 +54,75 @@ export async function verifyLanguagePages(args: {
     [JSON.stringify(pages), client.id],
   )
   return pages
+}
+
+/** What one pass learned about one candidate page. */
+export interface LanguagePageCheck {
+  key: string
+  result: VerificationResult
+  /** Whether the host serves the page's subtree: asked only of a page that path-routes, and `undefined` when the probe could not tell. */
+  pathServed?: boolean
+}
+
+/**
+ * Fold one pass over a service's candidate pages into the stored list.
+ *
+ * - **verified** — stored from what the page's marker attests, never from its report. A page
+ *   whose marker names no language (a widget older than #667) cannot be placed, and is dropped. `verifiedAt` is kept across passes, since the first page
+ *   verified in a language is the one that counts until the maintainer picks.
+ * - **failed** — counted; at {@link CANONICAL_FAILURE_LIMIT} the page stops counting.
+ * - **inconclusive** — nothing changes.
+ *
+ * A page that is no longer a candidate is dropped, so the list follows what the site reports.
+ */
+export function nextLanguagePages(args: {
+  current: ClientLanguagePages | null | undefined
+  checks: LanguagePageCheck[]
+  now: Date
+}): ClientLanguagePages {
+  const { current, checks, now } = args
+  const at = now.toISOString()
+  const next: ClientLanguagePages = {}
+
+  for (const { key, result, pathServed } of checks) {
+    const previous = current?.[key]
+
+    if (result.status === 'inconclusive') {
+      if (previous) next[key] = previous
+      continue
+    }
+
+    if (result.status === 'failed') {
+      if (!previous) continue
+      const failureCount = (previous.failureCount ?? 0) + 1
+      next[key] = {
+        ...previous,
+        checkedAt: at,
+        failureCount,
+        ...(failureCount >= CANONICAL_FAILURE_LIMIT && { verifiedAt: null }),
+      }
+      continue
+    }
+
+    const { locale, base, home } = result.embed
+    if (typeof locale !== 'string') continue
+    next[key] = {
+      locale,
+      // An unanswered probe keeps the shape the page already had, as the primary page's ladder does.
+      routing:
+        typeof base !== 'string'
+          ? 'query'
+          : pathServed === undefined
+            ? (previous?.routing ?? 'query')
+            : pathServed
+              ? 'path'
+              : 'query',
+      base: base ?? null,
+      home: home ?? null,
+      verifiedAt: previous?.verifiedAt && previous.locale === locale ? previous.verifiedAt : at,
+      checkedAt: at,
+      failureCount: 0,
+    }
+  }
+  return next
 }

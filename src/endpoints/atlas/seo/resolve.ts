@@ -6,13 +6,15 @@ import { APIError } from 'payload'
 
 import { WORLD_ROUTE } from '@/lib/atlas/canonicalUrl'
 import {
-  canonicalOwnerForClient,
   getCanonicalUrl,
   getLocalizedUrlForRegion,
   getLocalizedUrls,
   localizedUrlsFor,
-} from '@/lib/atlas/regionOwners'
+} from '@/lib/atlas/ownerPages'
+import { canonicalOwnerForClient } from '@/lib/atlas/regionOwners'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
+import type { RequestingPage } from '@/lib/atlas/requestingPage'
+import { withRequestingPage } from '@/lib/atlas/requestingPage'
 import type { LocaleCode } from '@/lib/locales'
 import { EVENT_IMAGE_LIMIT, readEventImages } from '@/lib/utilities/eventImages'
 import { relationId } from '@/lib/utilities/relationId'
@@ -102,6 +104,7 @@ async function regionBreadcrumbs(
   req: PayloadRequest,
   regionId: number,
   locale: LocaleCode,
+  requesting: RequestingPage | undefined,
 ): Promise<AtlasSeoBreadcrumb[]> {
   const { chainById, pathById, nameById } = await getRegionTree(req)
   const chain = chainById.get(regionId) ?? [regionId]
@@ -112,7 +115,7 @@ async function regionBreadcrumbs(
       // built — an empty string would render as a link back to the current
       // page. It goes null in exactly the cases `url` does.
       route: pathById.get(ancestorId) ?? null,
-      url: await getLocalizedUrlForRegion(req, ancestorId, locale),
+      url: await getLocalizedUrlForRegion(req, ancestorId, locale, requesting),
     })),
   )
 }
@@ -138,18 +141,22 @@ async function rootSeo(
   req: PayloadRequest,
   locale: LocaleCode,
   world: boolean,
-  page: string | undefined,
+  requesting: RequestingPage | undefined,
 ): Promise<AtlasSeoDocument> {
-  const home = await callerHomeRoute(req, page)
+  const home = await callerHomeRoute(req, requesting)
   const homeTarget = home ? parseAtlasRoute(home) : null
   const homeSeo =
-    homeTarget && homeTarget.kind !== 'root' ? await resolveDocument(req, homeTarget, locale) : null
+    homeTarget && homeTarget.kind !== 'root'
+      ? await resolveDocument(req, homeTarget, locale, requesting)
+      : null
   if (homeSeo && !world) return homeSeo
 
   const [strings, locales, owner, { pathById }] = await Promise.all([
     getRootSeoStrings(req, locale),
     getAtlasLocales(req),
-    canonicalOwnerForClient(req, req.user?.id),
+    canonicalOwnerForClient(req, req.user?.id).then((found) =>
+      withRequestingPage(found, requesting),
+    ),
     getRegionTree(req),
   ])
   const { canonical, alternates } = localizedUrlsFor({
@@ -175,6 +182,7 @@ async function regionSeo(
   req: PayloadRequest,
   slug: string,
   locale: LocaleCode,
+  requesting: RequestingPage | undefined,
 ): Promise<AtlasSeoDocument | null> {
   // A route is looked up by its globally-unique slug: one indexed equality.
   //
@@ -210,7 +218,7 @@ async function regionSeo(
   const route = region.webPath ?? `/${region.slug}`
 
   const [breadcrumbs, listing, urls] = await Promise.all([
-    regionBreadcrumbs(req, region.id, locale),
+    regionBreadcrumbs(req, region.id, locale, requesting),
     req.payload.find({
       collection: 'events',
       where: { region: { in: regionIds } },
@@ -235,7 +243,7 @@ async function regionSeo(
     // one more independent read, and the first caller in a request pays a real
     // round trip for it.
     getAtlasLocales(req).then((locales) =>
-      getLocalizedUrls(req, { regionId: region.id, webPath: route, locale, locales }),
+      getLocalizedUrls(req, { regionId: region.id, webPath: route, locale, locales, requesting }),
     ),
   ])
 
@@ -243,7 +251,7 @@ async function regionSeo(
   const events: AtlasSeoEventCard[] = await Promise.all(
     (listing.docs as Event[]).map(async (doc) => {
       const url = doc.webPath
-        ? await getCanonicalUrl(req, relationId(doc.region), doc.webPath, locale)
+        ? await getCanonicalUrl(req, relationId(doc.region), doc.webPath, locale, requesting)
         : null
       return eventCard(doc, { route: doc.webPath ?? null, url })
     }),
@@ -269,6 +277,7 @@ async function eventSeo(
   req: PayloadRequest,
   target: Extract<AtlasRouteTarget, { kind: 'event' }>,
   locale: LocaleCode,
+  requesting: RequestingPage | undefined,
 ): Promise<AtlasSeoDocument | null> {
   let event: Event
   try {
@@ -310,9 +319,9 @@ async function eventSeo(
     imageIds.length === 0
       ? Promise.resolve([])
       : readEventImages(imageIds, { payload: req.payload, overrideAccess: false, req }),
-    regionId === null ? Promise.resolve([]) : regionBreadcrumbs(req, regionId, locale),
+    regionId === null ? Promise.resolve([]) : regionBreadcrumbs(req, regionId, locale, requesting),
     getAtlasLocales(req).then((locales) =>
-      getLocalizedUrls(req, { regionId, webPath: route, locale, locales }),
+      getLocalizedUrls(req, { regionId, webPath: route, locale, locales, requesting }),
     ),
   ])
   const images = seoImages(rawImages)
@@ -338,14 +347,14 @@ export async function resolveAtlasSeo(args: {
   req: PayloadRequest
   target: AtlasRouteTarget
   locale: LocaleCode
-  /** The requesting page's own bare address, whose home view `/` means (sydevs/SahajAtlasWeb#667). */
-  page?: string
+  /** What the host said about the page asking, whose home view `/` means (sydevs/SahajAtlasWeb#667). */
+  requesting?: RequestingPage
 }): Promise<AtlasSeoDocument | null> {
-  const { req, target, locale, page } = args
+  const { req, target, locale, requesting } = args
   // ⚠ **The root is the one route whose answer depends on who asked** (#739):
   // a caller resolving it for another client puts that client on `req.user`.
-  if (target.kind === 'root') return rootSeo(req, locale, target.world === true, page)
-  return resolveDocument(req, target, locale)
+  if (target.kind === 'root') return rootSeo(req, locale, target.world === true, requesting)
+  return resolveDocument(req, target, locale, requesting)
 }
 
 /** A route naming a region or an event. */
@@ -353,9 +362,10 @@ function resolveDocument(
   req: PayloadRequest,
   target: Exclude<AtlasRouteTarget, { kind: 'root' }>,
   locale: LocaleCode,
+  requesting: RequestingPage | undefined,
 ): Promise<AtlasSeoDocument | null> {
   if (target.kind === 'region') {
-    return regionSeo(req, target.slug, locale)
+    return regionSeo(req, target.slug, locale, requesting)
   }
-  return eventSeo(req, target, locale)
+  return eventSeo(req, target, locale, requesting)
 }

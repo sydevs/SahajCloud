@@ -11,7 +11,7 @@ import { createTestEnvironment } from '../utils/testHelpers'
 /**
  * The VerifyEmbeds pass over a service's pages in other languages (sydevs/SahajAtlasWeb#667):
  * what reaches `canonical.pages` through its raw write, from the marker and never the report.
- * The fold's matrix is in `tests/unit/language-pages.spec.ts`.
+ * The fold's matrix is in `tests/unit/map-pages.spec.ts`.
  */
 describe('verifyLanguagePages', () => {
   let payload: Payload

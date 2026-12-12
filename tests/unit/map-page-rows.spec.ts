@@ -4,11 +4,11 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import type { MapPagesInput } from '@/components/admin/InstallGuide/mapPageRows'
 import { mapPageRows, mapPagesVerdict } from '@/components/admin/InstallGuide/mapPageRows'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { CanonicalVerification } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, EMPTY_VERIFICATION } from '@/lib/clients/verification'
+import type { ClientLanguagePageChoices, ClientLanguagePages } from '@/payload-types'
 
 const SITE = { domain: 'sahajayoga.ca', page: '/classes' }
 
@@ -27,15 +27,17 @@ const VERIFIED: CanonicalVerification = {
   verified: { domain: 'sahajayoga.ca', mount: '/classes', widgetVersion: 3, at: '2026-12-01' },
 }
 
-const rows = (input: Partial<MapPagesInput>) =>
+const rows = (input: {
+  pages?: ClientLanguagePages
+  choices?: ClientLanguagePageChoices
+  site?: typeof SITE
+  embedMetadata?: EmbedMetadata
+}) =>
   mapPageRows({
-    pages: null,
-    choices: null,
-    site: SITE,
+    site: { ...(input.site ?? SITE), languagePages: input.choices },
     language: 'en',
-    embedMetadata: null,
-    verification: VERIFIED,
-    ...input,
+    embedMetadata: input.embedMetadata,
+    canonical: { pages: input.pages, verification: VERIFIED },
   })
 
 describe('mapPageRows', () => {

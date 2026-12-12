@@ -883,7 +883,7 @@ export const Clients: CollectionConfig = {
                   // Written only by the VerifyEmbeds job and verify-on-demand, from what
                   // the CMS saw on each page itself — never by a report (sydevs/SahajAtlasWeb#667).
                   name: 'pages',
-                  label: 'Pages in other languages',
+                  label: 'Other map pages',
                   schemaTitle: 'ClientLanguagePages',
                   schema: {
                     type: 'object',
@@ -904,7 +904,7 @@ export const Clients: CollectionConfig = {
                   admin: {
                     readOnly: true,
                     description:
-                      'Pages other than the primary one that the CMS loaded and confirmed run the atlas, keyed by address. A page counts for its language once verified.',
+                      'Every map page beside the Atlas address, in any language, that the CMS loaded and confirmed runs the atlas, keyed by address. A page counts for its language once verified.',
                   },
                 }),
                 {
