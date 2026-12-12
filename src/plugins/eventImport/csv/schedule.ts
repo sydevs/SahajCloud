@@ -53,9 +53,8 @@ const MAX_SAFE_MONTH_DAY = 28
 /** The schedule columns that mean nothing on a one-off class. */
 const REPEATING = ['weekdays', 'interval', 'untilDate'] as const
 
-/** A cell left blank, or one `schema` accepts. */
-const blankOr = (schema: z.ZodType, message: string) =>
-  z.string().refine((value) => !value || schema.safeParse(value).success, message)
+/** A cell left blank reads as `''`, so an optional column is that union, with its own message. */
+const BLANK = z.literal('')
 const DATE = 'must be YYYY-MM-DD'
 const TIME = 'must be HH:MM, 24-hour, e.g. 09:30'
 const upper = (value: unknown) => (typeof value === 'string' ? value.toUpperCase() : value)
@@ -69,7 +68,7 @@ const scheduleColumns = z.object({
   ),
   date: z.iso.date({ error: DATE }),
   startTime: z.iso.time({ precision: -1, error: TIME }),
-  endTime: blankOr(z.iso.time({ precision: -1 }), TIME),
+  endTime: z.iso.time({ precision: -1, error: TIME }).or(BLANK),
   weekdays: z.preprocess(
     (value) => [
       ...new Set(
@@ -81,8 +80,8 @@ const scheduleColumns = z.object({
     ],
     z.array(z.enum(WEEKDAY_CODES, { error: `must be codes from ${WEEKDAY_CODES.join(',')}` })),
   ),
-  interval: blankOr(z.string().regex(/^\d+$/), 'must be a whole number'),
-  untilDate: blankOr(z.iso.date(), DATE),
+  interval: z.string().regex(/^\d+$/, 'must be a whole number').or(BLANK),
+  untilDate: z.iso.date({ error: DATE }).or(BLANK),
 })
 
 type ScheduleColumns = z.output<typeof scheduleColumns>
@@ -148,6 +147,7 @@ export function mapCsvSchedule(
   const cells = Object.fromEntries(
     Object.keys(scheduleColumns.shape).map((key) => [key, values[key] ?? '']),
   )
+  // eslint-disable-next-line no-restricted-syntax -- `crossChecks` reads one column against another, which no single-field check can
   const parsed = scheduleColumns.superRefine(crossChecks(today)).safeParse(cells)
   if (!parsed.success) return { ok: false, errors: messagesOf(parsed.error.issues, values) }
   const row = parsed.data

@@ -216,6 +216,7 @@ function valueSchemaFor(
   if (!checkContent) return base.nullish()
 
   if (blockType === 'email') {
+    // eslint-disable-next-line no-restricted-syntax -- an anti-spam verdict carries its code, status and field in `params`, which no built-in check sets
     return base
       .superRefine((value, ctx) => addAntiSpamIssue(ctx, checkEmailAllowed(value.trim(), key)))
       .nullish()
@@ -223,6 +224,7 @@ function valueSchemaFor(
 
   if (URL_EXEMPT_KEYS.has(key)) return base.nullish()
 
+  // eslint-disable-next-line no-restricted-syntax -- an anti-spam verdict carries its code, status and field in `params`, which no built-in check sets
   return base
     .superRefine((value, ctx) => addAntiSpamIssue(ctx, checkNoUrls({ [key]: value })))
     .nullish()
@@ -262,6 +264,7 @@ export function submissionDataSchema(rules: SubmissionDataRules) {
     schemas.set(key, valueSchemaFor(key, blockTypes.get(key), checkContent))
   }
 
+  // eslint-disable-next-line no-restricted-syntax -- the walk below reports every entry at once, where an element schema stops at the first
   return z
     .array(z.unknown(), { error: '`submissionData` must be a list of field/value pairs.' })
     .superRefine((entries, ctx) => {

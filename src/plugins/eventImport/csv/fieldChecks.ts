@@ -61,6 +61,7 @@ export function messagesOf(issues: readonly z.core.$ZodIssue[], values: RawImpor
   return [...new Set(messages)]
 }
 
+// eslint-disable-next-line no-restricted-syntax -- both checks refuse a pattern, and Zod's only pattern check asserts a match
 const cell = z
   .string()
   .refine((value) => !BIDI_CONTROL_RE.test(value), {
@@ -73,6 +74,7 @@ const cell = z
 
 /** A decimal degree within ±`limit`, written with a point: `52,49` is a European comma, not a number. */
 function coordinate(limit: number) {
+  // eslint-disable-next-line no-restricted-syntax -- one message covers the shape and the ±limit, and piping to a number would read 0° as a blank
   return cell.refine(
     (value) => /^[+-]?\d+(?:\.\d+)?$/.test(value) && Math.abs(Number(value)) <= limit,
     { message: `must be a decimal number between -${limit} and ${limit}, written with a point` },
@@ -80,6 +82,7 @@ function coordinate(limit: number) {
 }
 
 const COLUMN_CELLS: Record<string, z.ZodType<string>> = {
+  // eslint-disable-next-line no-restricted-syntax -- refuses a pattern; Zod's only pattern check asserts a match
   contactPhone: cell.refine((value) => !SCIENTIFIC_RE.test(value), {
     message:
       'was turned into scientific notation by the spreadsheet — format the column as text and type the number again',
@@ -98,6 +101,7 @@ const COLUMN_CELLS: Record<string, z.ZodType<string>> = {
  * ⚠ **Blank cells are left out before the cell checks**, which they owe none
  * of; the row rules below decide whether a blank was allowed.
  */
+// eslint-disable-next-line no-restricted-syntax -- the rules below read one column against another, which no single-field check can
 const rowSchema = z
   .object(
     Object.fromEntries(
