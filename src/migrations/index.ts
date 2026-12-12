@@ -60,9 +60,11 @@ import * as migration_20261208_205700_wipe_stored_translations from './20261208_
 import * as migration_20261209_004203_prune_translations_task from './20261209_004203_prune_translations_task';
 import * as migration_20261209_174112_check_cache_purge_task from './20261209_174112_check_cache_purge_task';
 import * as migration_20261209_200048_meditation_primary_node from './20261209_200048_meditation_primary_node';
+import * as migration_20261210_201250_client_language_pages from './20261210_201250_client_language_pages';
 import * as migration_20261210_235530_localize_event_address from './20261210_235530_localize_event_address';
 import * as migration_20261211_001723_event_copy_translations from './20261211_001723_event_copy_translations';
-import * as migration_20261212_033838_merge_snapshot_heal from './20261212_033838_merge_snapshot_heal';
+import * as migration_20261212_004042_merge_snapshot_heal from './20261212_004042_merge_snapshot_heal';
+import * as migration_20261212_191916_merge_snapshot_heal from './20261212_191916_merge_snapshot_heal';
 
 export const migrations = [
   {
@@ -376,6 +378,11 @@ export const migrations = [
     name: '20261209_200048_meditation_primary_node',
   },
   {
+    up: migration_20261210_201250_client_language_pages.up,
+    down: migration_20261210_201250_client_language_pages.down,
+    name: '20261210_201250_client_language_pages',
+  },
+  {
     up: migration_20261210_235530_localize_event_address.up,
     down: migration_20261210_235530_localize_event_address.down,
     name: '20261210_235530_localize_event_address',
@@ -386,8 +393,13 @@ export const migrations = [
     name: '20261211_001723_event_copy_translations',
   },
   {
-    up: migration_20261212_033838_merge_snapshot_heal.up,
-    down: migration_20261212_033838_merge_snapshot_heal.down,
-    name: '20261212_033838_merge_snapshot_heal'
+    up: migration_20261212_004042_merge_snapshot_heal.up,
+    down: migration_20261212_004042_merge_snapshot_heal.down,
+    name: '20261212_004042_merge_snapshot_heal',
+  },
+  {
+    up: migration_20261212_191916_merge_snapshot_heal.up,
+    down: migration_20261212_191916_merge_snapshot_heal.down,
+    name: '20261212_191916_merge_snapshot_heal'
   },
 ];

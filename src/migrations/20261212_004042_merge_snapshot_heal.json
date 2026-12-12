@@ -1422,12 +1422,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "primary_node_id": {
-          "name": "primary_node_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "thumbnail_id": {
           "name": "thumbnail_id",
           "type": "integer",
@@ -1584,21 +1578,6 @@
           "method": "btree",
           "with": {}
         },
-        "meditations_primary_node_idx": {
-          "name": "meditations_primary_node_idx",
-          "columns": [
-            {
-              "expression": "primary_node_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "meditations_thumbnail_idx": {
           "name": "meditations_thumbnail_idx",
           "columns": [
@@ -1717,19 +1696,6 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "meditations_primary_node_id_subtle_system_nodes_id_fk": {
-          "name": "meditations_primary_node_id_subtle_system_nodes_id_fk",
-          "tableFrom": "meditations",
-          "tableTo": "subtle_system_nodes",
-          "columnsFrom": [
-            "primary_node_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "meditations_thumbnail_id_images_id_fk": {
           "name": "meditations_thumbnail_id_images_id_fk",
           "tableFrom": "meditations",
@@ -1800,12 +1766,6 @@
         "version_subtle_system_node_weights": {
           "name": "version_subtle_system_node_weights",
           "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version_primary_node_id": {
-          "name": "version_primary_node_id",
-          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -2001,21 +1961,6 @@
           "columns": [
             {
               "expression": "version_song_tag_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "_meditations_v_version_version_primary_node_idx": {
-          "name": "_meditations_v_version_version_primary_node_idx",
-          "columns": [
-            {
-              "expression": "version_primary_node_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2238,19 +2183,6 @@
           "tableTo": "images",
           "columnsFrom": [
             "version_thumbnail_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "_meditations_v_version_primary_node_id_subtle_syste_40ef8087_fk": {
-          "name": "_meditations_v_version_primary_node_id_subtle_syste_40ef8087_fk",
-          "tableFrom": "_meditations_v",
-          "tableTo": "subtle_system_nodes",
-          "columnsFrom": [
-            "version_primary_node_id"
           ],
           "columnsTo": [
             "id"
@@ -6751,95 +6683,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.subtle_system_nodes_locales": {
-      "name": "subtle_system_nodes_locales",
-      "schema": "",
-      "columns": {
-        "name": {
-          "name": "name",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "_locale": {
-          "name": "_locale",
-          "type": "_locales",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "_parent_id": {
-          "name": "_parent_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "subtle_system_nodes_locales_locale_parent_id_unique": {
-          "name": "subtle_system_nodes_locales_locale_parent_id_unique",
-          "columns": [
-            {
-              "expression": "_locale",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "_parent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "subtle_system_nodes_locales_parent_id_idx": {
-          "name": "subtle_system_nodes_locales_parent_id_idx",
-          "columns": [
-            {
-              "expression": "_parent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "subtle_system_nodes_locales_parent_id_fk": {
-          "name": "subtle_system_nodes_locales_parent_id_fk",
-          "tableFrom": "subtle_system_nodes_locales",
-          "tableTo": "subtle_system_nodes",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.song_tags": {
       "name": "song_tags",
       "schema": "",
@@ -7882,6 +7725,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "canonical_pages": {
+          "name": "canonical_pages",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "canonical_next_verify_at": {
           "name": "canonical_next_verify_at",
           "type": "timestamp(3) with time zone",
@@ -7903,6 +7752,12 @@
         "site_page": {
           "name": "site_page",
           "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "site_language_pages": {
+          "name": "site_language_pages",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -31207,6 +31062,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "d7ac1f73-788e-47d0-b9a1-c1ef484d2dc2",
+  "id": "6501b881-9768-4ee6-8025-7ba04f0da984",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

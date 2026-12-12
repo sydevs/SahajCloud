@@ -5,7 +5,9 @@
  * own theme and elevation scale rather than inventing a second one
  * (`docs/rules/admin-ui.md`). The two columns copy the Edit view's
  * `document-fields` layout: a bordered main column and a sticky sidebar, which
- * stack below Payload's own mid breakpoint.
+ * stack below Payload's own mid breakpoint. Their bottom padding is deeper than
+ * Payload's 24px `--spacing-view-bottom`, so the last step clears the window's
+ * edge at the end of the scroll.
  */
 
 .layout {
@@ -18,7 +20,7 @@
   min-width: 0;
   display: grid;
   gap: calc(var(--base) * 2);
-  padding: calc(var(--base) * 1.5) var(--gutter-h) var(--spacing-view-bottom);
+  padding: calc(var(--base) * 1.5) var(--gutter-h) calc(var(--base) * 4);
   border-right: 1px solid var(--theme-elevation-100);
 }
 
@@ -30,7 +32,7 @@
   display: grid;
   gap: var(--base);
   justify-items: start;
-  padding: calc(var(--base) * 1.5) var(--gutter-h) var(--spacing-view-bottom);
+  padding: calc(var(--base) * 1.5) var(--gutter-h) calc(var(--base) * 4);
 }
 
 @media (max-width: 1024px) {
@@ -274,6 +276,12 @@
   color: var(--theme-error-500);
 }
 
+.statusWarning {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--theme-warning-500);
+}
+
 .statusTodo,
 .statusNa {
   color: var(--theme-elevation-500);
@@ -344,4 +352,42 @@
 
 .appearanceTable {
   margin-bottom: var(--base);
+}
+
+/* "Your map pages": a language's pages, one radio per page, its notes beneath the address. */
+.pageOptions {
+  display: grid;
+  gap: calc(var(--base) * 0.4);
+}
+
+.pageOption {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--base) * 0.5);
+}
+
+.pageOption :global(.radio-input) {
+  margin: 0;
+}
+
+/* An address is one long word: let it break anywhere, so its open link stays beside it. */
+.pageOption label {
+  overflow-wrap: anywhere;
+}
+
+.mapPagesTable {
+  margin-top: var(--base);
+}
+
+/* Under the selected page's status: a page taken off the site is dropped from the list here. */
+.removePage {
+  display: block;
+  margin-top: calc(var(--base) * 0.4);
+}
+
+.openPage {
+  display: inline-flex;
+  margin-left: calc(var(--base) * 0.25);
+  vertical-align: middle;
+  color: var(--theme-elevation-500);
 }

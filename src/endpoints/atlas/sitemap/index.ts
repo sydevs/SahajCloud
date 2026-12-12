@@ -2,12 +2,27 @@ import type { AtlasSitemapResponse } from '../../responseTypes'
 import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
-import { readFailureResponse, requireClientAccess, requireIntegerClientId } from '@/lib/endpoints'
-import { errorResponseDoc, refResponse, ROOT_ENDPOINT_FORBIDDEN } from '@/lib/openapi/operations'
+import { z } from 'zod'
+
+import { requestingPageFrom, requestingPageQuery } from '@/lib/atlas/requestingPage'
+import {
+  parseQuery,
+  readFailureResponse,
+  requireClientAccess,
+  requireIntegerClientId,
+} from '@/lib/endpoints'
+import {
+  errorResponseDoc,
+  queryParameters,
+  refResponse,
+  ROOT_ENDPOINT_FORBIDDEN,
+} from '@/lib/openapi/operations'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
 
 import { resolveAtlasSitemap } from './resolve'
+
+const querySchema = z.object(requestingPageQuery)
 
 const openapi = {
   tags: ['Atlas'],
@@ -15,11 +30,13 @@ const openapi = {
   description:
     "Use this to add the atlas to a host site's sitemap. Returns the canonical URL of " +
     'every atlas page this client owns, the same as `canonical` from `GET ' +
-    '/api/atlas/seo`. Not paginated. Finished events are excluded.',
+    '/api/atlas/seo`. Not paginated. Finished events are excluded. Send the same `page` ' +
+    'and `home` you send there, so your home view is listed as your page.',
   operationId: 'atlasSitemap',
-  parameters: [],
+  parameters: queryParameters(querySchema),
   responses: {
     '200': refResponse('AtlasSitemapResponse', 'Canonical URLs this client owns; empty when none.'),
+    '400': errorResponseDoc('`page` or `home` is too long.'),
     '403': errorResponseDoc(ROOT_ENDPOINT_FORBIDDEN),
     '500': errorResponseDoc('The sitemap could not be built.'),
   },
@@ -95,6 +112,9 @@ export const atlasSitemap: Endpoint = {
     if (!caller.ok) return caller.response
     const { clientId } = caller
 
+    const parsed = parseQuery(req, querySchema)
+    if (!parsed.ok) return parsed.response
+
     // A root endpoint runs no collection `beforeOperation` hook, so it counts
     // itself (#891). The reads below happen to count it too — the region tree is
     // read on every call — so this is the floor rather than the only count, and
@@ -105,7 +125,13 @@ export const atlasSitemap: Endpoint = {
     try {
       const body: AtlasSitemapResponse = {
         generated: new Date().toISOString(),
-        urls: (await resolveAtlasSitemap({ req, clientId })).urls,
+        urls: (
+          await resolveAtlasSitemap({
+            req,
+            clientId,
+            requesting: requestingPageFrom(req, parsed.data),
+          })
+        ).urls,
       }
       return Response.json(body, { headers: publicReadCacheHeaders(req, ['events', 'regions']) })
     } catch (error) {

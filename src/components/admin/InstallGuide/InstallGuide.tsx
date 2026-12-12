@@ -28,9 +28,9 @@ import {
 } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { EmbedHeight } from '@/lib/clients/site'
-import { ownedHost, primaryPageUrl, reportedMountsFor } from '@/lib/clients/site'
+import { ownedHost, primaryPageUrl, reportedMountsFor, sameMount } from '@/lib/clients/site'
 import type { CanonicalVerification } from '@/lib/clients/verification'
-import type { Client } from '@/payload-types'
+import type { Client, ClientLanguagePages } from '@/payload-types'
 
 import { InstallBanners } from './InstallBanners'
 import styles from './InstallGuide.module.css'
@@ -46,6 +46,7 @@ import {
   type StepStatus,
 } from './installModel'
 import { InstallProgress } from './InstallProgress'
+import { MapPages } from './MapPages'
 import {
   hostHints,
   PLATFORM_LABELS,
@@ -103,6 +104,8 @@ interface InstallGuideProps {
   languageOptions: Array<{ label: string; value: string }>
   initialEmbedMetadata: EmbedMetadata | null
   initialVerification: CanonicalVerification | null
+  /** The pages in other languages the nightly check found (`canonical.pages`). */
+  initialLanguagePages: ClientLanguagePages | null
   /** Whether this service's site is the home for its region's links. */
   initialOwned: boolean
   /** The region's name, or `null` for a worldwide map. Set by an admin, read-only here. */
@@ -203,7 +206,9 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const [owned, setOwned] = useState(props.initialOwned)
   const [embedMetadata, setEmbedMetadata] = useState(props.initialEmbedMetadata)
   const [verification, setVerification] = useState(props.initialVerification)
-  const { state: saveState, save } = useSiteSave(clientId)
+  const [languagePages, setLanguagePages] = useState(props.initialLanguagePages)
+  const [pageChoices, setPageChoices] = useState(saved?.languagePages ?? null)
+  const { state: saveState, save, report } = useSiteSave(clientId)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ from: CheckSource; banner: BannerContent } | null>(null)
 
@@ -250,8 +255,29 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
         track: activeTrack,
         busy,
         host: address.host,
+        mapPages: {
+          pages: languagePages,
+          site: {
+            ...saved,
+            domain: address.host ?? saved?.domain,
+            page: atlasPath,
+            languagePages: pageChoices,
+          },
+          language,
+        },
       }),
-    [embedMetadata, verification, atlasPath, activeTrack, busy, address.host],
+    [
+      embedMetadata,
+      verification,
+      atlasPath,
+      activeTrack,
+      busy,
+      address.host,
+      languagePages,
+      pageChoices,
+      saved,
+      language,
+    ],
   )
 
   const milestones = buildMilestones({
@@ -262,9 +288,14 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
     regionName: props.regionName,
     host: address.host,
   })
-  const working = milestones
+  const confirmedNow = milestones
     .filter((milestone) => milestone.id === 'seen' || milestone.id === 'confirmed')
     .every((milestone) => milestone.state === 'done')
+  // A check in flight keeps what it found last: picking another page for the site's own language
+  // re-confirms the install, and step 4 must not vanish and come back around it.
+  const [lastWorking, setLastWorking] = useState(confirmedNow)
+  if (!busy && lastWorking !== confirmedNow) setLastWorking(confirmedNow)
+  const working = confirmedNow || (busy && lastWorking)
 
   const savedDomain = saved?.domain ?? null
   const hasTrack = activeTrack !== null
@@ -343,6 +374,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
         lastRead.current = text
         setEmbedMetadata((body.embedMetadata ?? null) as EmbedMetadata | null)
         setVerification((body.canonical?.verification ?? null) as CanonicalVerification | null)
+        setLanguagePages(body.canonical?.pages ?? null)
         setOwned(ownedHost(body) !== null)
       }
       return body
@@ -457,15 +489,21 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   // A lone step, and the unordered follow-on steps, carry no number.
   const stepCard = (step: Step, number: number | null, quiet: boolean) => (
     <StepCard
-      embedHeight={embedHeight}
+      id={step.id}
       key={step.id}
-      number={number}
-      onEmbedHeight={setEmbedHeight}
-      onSwitch={switchTo}
       quiet={quiet}
       status={model.stepStatus[step.id]}
-      step={step}
-    />
+      title={number === null ? step.title : `${number}. ${step.title}`}
+      unobservable={step.unobservable}
+    >
+      <StepBody
+        embedHeight={embedHeight}
+        onEmbedHeight={setEmbedHeight}
+        onSwitch={switchTo}
+        status={model.stepStatus[step.id]}
+        step={step}
+      />
+    </StepCard>
   )
 
   return (
@@ -636,6 +674,55 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
               {activeTrack.more.steps.map((step) =>
                 stepCard(step, null, Boolean(activeTrack.more?.optional)),
               )}
+              {model.mapPages.length > 0 ? (
+                <StepCard
+                  id="map-pages"
+                  status={{ messages: [], state: model.mapPagesVerdict.state }}
+                  title="Your map pages"
+                >
+                  {/* No list of problems under the table: its Status column already names each. */}
+                  <MapPages
+                    onPick={(row, { mount }) => {
+                      if (row.isDefault) {
+                        // The setup page's language: its page is the Atlas address, and step 2's
+                        // field follows.
+                        const domain = address.host ?? saved?.domain
+                        if (!domain) return
+                        setAddressInput(`https://${domain}${mount}`)
+                        saveSite({ domain, page: mount })
+                        return
+                      }
+                      const next = { ...pageChoices, [row.locale]: mount }
+                      setPageChoices(next)
+                      // A group saved in part keeps its other fields: Payload fills them from the row.
+                      save({ site: { languagePages: next } })
+                    }}
+                    onRemove={async (option) => {
+                      report('saving')
+                      const dropped = await post(`/api/clients/${clientId}/forget-page`, {
+                        page: option.key,
+                      })
+                      if (!dropped) {
+                        report('error')
+                        return
+                      }
+                      report('saved')
+                      // A pick naming the page goes with it, so a page put back later is not
+                      // chosen again unseen.
+                      const kept = Object.entries(pageChoices ?? {}).filter(
+                        ([, mount]) => !sameMount(mount, option.mount),
+                      )
+                      if (kept.length !== Object.keys(pageChoices ?? {}).length) {
+                        const next = Object.fromEntries(kept)
+                        setPageChoices(next)
+                        save({ site: { languagePages: next } })
+                      }
+                      await reread()
+                    }}
+                    rows={model.mapPages}
+                  />
+                </StepCard>
+              ) : null}
             </ol>
             {activeTrack.more.optional ||
             sectionConfirmed(activeTrack.more.steps, model.stepStatus) ? null : (
@@ -698,9 +785,16 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
 }
 
 /** POST to one of this service's endpoints; `null` for anything but a JSON 200. */
-async function post<T>(url: string): Promise<T | null> {
+async function post<T>(url: string, body?: unknown): Promise<T | null> {
   try {
-    const response = await fetch(url, { method: 'POST', credentials: 'include' })
+    const response = await fetch(url, {
+      method: 'POST',
+      credentials: 'include',
+      ...(body !== undefined && {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    })
     return response.ok ? ((await response.json()) as T) : null
   } catch {
     return null
@@ -745,7 +839,9 @@ function useSiteSave(clientId: number) {
     }
     return Object.assign(run, { flush: () => queue.current })
   }, [clientId])
-  return { state, save }
+  // `report` is for a write of the tab's own, such as dropping a map page, so its outcome reaches
+  // the same word every field save does rather than passing in silence.
+  return { state, save, report: setState }
 }
 
 /** A quiet word beside a heading, saying whether the last change was kept. */
@@ -828,70 +924,94 @@ function NoticeBanner({ notice, onSwitch }: { notice: Notice; onSwitch: (to: Tra
   )
 }
 
-/** One step, its instructions, and what the checks say about it. */
+/** One card in a section: its title, its light, and whatever a check says folds or opens it. */
 function StepCard({
-  number,
+  id,
+  title,
+  status,
+  unobservable,
+  quiet = false,
+  children,
+}: {
+  id: string
+  title: string
+  status?: StepStatus
+  unobservable?: boolean
+  /** A card nothing checks, in a section where saying so on each one is noise. */
+  quiet?: boolean
+  children: React.ReactNode
+}): React.ReactElement {
+  const foldKey = useFoldKey(status?.state)
+  return (
+    <li data-step={id}>
+      <Collapsible
+        key={foldKey}
+        actions={quiet ? null : <StepState status={status} unobservable={unobservable} />}
+        collapsibleStyle={status?.state === 'fail' ? 'error' : 'default'}
+        header={<span className={styles.stepTitle}>{title}</span>}
+        initCollapsed={status?.state === 'pass' || status?.state === 'done'}
+      >
+        {children}
+      </Collapsible>
+    </li>
+  )
+}
+
+/** A step's instructions, and what the checks say is wrong with it. */
+function StepBody({
   step,
   status,
-  quiet,
   embedHeight,
   onEmbedHeight,
   onSwitch,
 }: {
-  number: number | null
   step: Step
   status?: StepStatus
-  /** A step nothing checks, in a section where saying so on each one is noise. */
-  quiet: boolean
   embedHeight: EmbedHeight
   onEmbedHeight: (next: EmbedHeight) => void
   onSwitch: (to: TrackId) => void
 }): React.ReactElement {
   const failed = status?.state === 'fail'
-  const finished = status?.state === 'pass' || status?.state === 'done'
   return (
-    <li data-step={step.id}>
-      <Collapsible
-        // `initCollapsed` is read once, at mount. Keyed on the result, a step
-        // folds away when a check confirms it and opens again when one fails.
-        key={status?.state ?? 'none'}
-        actions={quiet ? null : <StepState status={status} unobservable={step.unobservable} />}
-        collapsibleStyle={failed ? 'error' : 'default'}
-        header={
-          <span className={styles.stepTitle}>
-            {number === null ? step.title : `${number}. ${step.title}`}
-          </span>
-        }
-        initCollapsed={finished}
-      >
-        {step.notice ? (
-          <div className={styles.stepNotice}>
-            <NoticeBanner notice={step.notice} onSwitch={onSwitch} />
-          </div>
-        ) : null}
-        <ol className={styles.actions}>
-          {/* By position: a step's actions are a fixed list, and the custom snippet's
-              text changes with the height chosen inside it. */}
-          {step.actions.map((action, index) => (
-            <ActionItem
-              action={action}
-              embedHeight={embedHeight}
-              key={index}
-              onEmbedHeight={onEmbedHeight}
-            />
-          ))}
-        </ol>
+    <>
+      {step.notice ? (
+        <div className={styles.stepNotice}>
+          <NoticeBanner notice={step.notice} onSwitch={onSwitch} />
+        </div>
+      ) : null}
+      <ol className={styles.actions}>
+        {/* By position: a step's actions are a fixed list, and the custom snippet's
+            text changes with the height chosen inside it. */}
+        {step.actions.map((action, index) => (
+          <ActionItem
+            action={action}
+            embedHeight={embedHeight}
+            key={index}
+            onEmbedHeight={onEmbedHeight}
+          />
+        ))}
+      </ol>
 
-        {failed && status.messages.length > 0 ? (
-          <ul className={styles.stepMessages}>
-            {status.messages.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        ) : null}
-      </Collapsible>
-    </li>
+      {failed && status.messages.length > 0 ? (
+        <ul className={styles.stepMessages}>
+          {status.messages.map((message) => (
+            <li key={message}>{message}</li>
+          ))}
+        </ul>
+      ) : null}
+    </>
   )
+}
+
+/**
+ * The key a step card remounts on, which is when `initCollapsed` is read again: a check that
+ * confirms the step folds it, and one that fails it opens it. An edit that only returns it to
+ * unchecked keeps the key, so changing an answer leaves every card as it was.
+ */
+function useFoldKey(state: StepStatus['state'] | undefined): string {
+  const [key, setKey] = useState<string>(state ?? 'none')
+  if (state && state !== 'unknown' && state !== key) setKey(state)
+  return state && state !== 'unknown' ? state : key
 }
 
 /**
@@ -993,7 +1113,7 @@ function StepState({ status, unobservable }: { status?: StepStatus; unobservable
     return (
       <span className={passed ? styles.statePass : styles.stateFail}>
         <StatusIcon passed={passed} />
-        {passed ? 'Confirmed' : 'Redo this step'}
+        {passed ? 'Confirmed' : 'Check this step'}
       </span>
     )
   }

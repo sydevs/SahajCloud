@@ -506,11 +506,19 @@ interface SeoAuditResolvers {
  * The one region page checked, from the client's own sitemap: these run nightly
  * against somebody else's server. A region has a listing to look for, and the
  * shallowest is the most linked and least likely to have been re-slugged.
+ *
+ * Never the mount page: the client's own region is that page (#1384), which the
+ * root check already reads, and which a site lists for reasons of its own.
  */
-export function sampleRegion(urls: readonly AtlasSitemapUrl[]): AtlasSitemapUrl | null {
+export function sampleRegion(
+  urls: readonly AtlasSitemapUrl[],
+  mountUrl: string,
+): AtlasSitemapUrl | null {
   const regions = urls.filter((url) => {
     const segments = url.route.split('/').filter(Boolean)
-    return segments.length > 0 && !/^\d+$/.test(segments[segments.length - 1])
+    return (
+      url.loc !== mountUrl && segments.length > 0 && !/^\d+$/.test(segments[segments.length - 1])
+    )
   })
   if (regions.length === 0) return null
   return regions.reduce((shallowest, candidate) =>
@@ -538,8 +546,9 @@ export async function runSeoChecks(args: {
   const get = args.fetchFn ?? fetchPage
   const signal = AbortSignal.timeout(SEO_PASS_DEADLINE_MS)
 
-  // ⚠ `canonicalMountUrl`, not `buildCanonicalUrl(target, '/')`, which refuses
-  // `/` as a webPath. The domain is re-checked: the job writes it with raw SQL.
+  // ⚠ `canonicalMountUrl`, not `buildCanonicalUrl(target, '/')`, which is the
+  // mount page only for a target with no home view. The domain is
+  // re-checked: the job writes it with raw SQL.
   const mountUrl = isValidCanonicalDomain(verified.domain)
     ? canonicalMountUrl({ origin: `https://${verified.domain}`, mount: verified.mount })
     : null
@@ -557,7 +566,7 @@ export async function runSeoChecks(args: {
   const pages: { route: string; url: string }[] = [{ route: '/', url: mountUrl }]
 
   const sitemap = await resolvers.resolveSitemap()
-  const sample = sampleRegion(sitemap)
+  const sample = sampleRegion(sitemap, mountUrl)
   if (sample) pages.push({ route: sample.route, url: sample.loc })
 
   // Overlapped, and bounded by one deadline — see `SEO_PASS_DEADLINE_MS`.
