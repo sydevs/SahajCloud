@@ -112,6 +112,19 @@ describe('event address localization', () => {
     expect((await readIn(event.id, 'fr')).address?.city).toBe('Moscow')
   })
 
+  it('names a scheduled class, whose duplicate check reads the street every locale writes', async () => {
+    const event = await offlineEvent({
+      inactive: false,
+      schedule: { firstDate: '2030-04-01T18:00:00.000Z', firstDate_tz: 'Europe/Moscow' },
+    })
+    const { outcome } = await runTaskHandler(LocalizeEventAddress, {
+      payload,
+      input: { eventId: event.id, sourceLocale: 'en' },
+    })
+    expect(outcome).toBe('localized')
+    expect((await readIn(event.id, 'ru')).address?.street).toBe('Тверская улица, 1')
+  })
+
   it('asks for no street in a language no locale has, each request a permanent geocode', async () => {
     const event = await offlineEvent({ languages: ['ru', 'hi'] })
     await runTaskHandler(LocalizeEventAddress, {
