@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import {
+  chosenLanguagePages,
   countingLanguagePages,
   languagePageCandidates,
   MAX_LANGUAGE_PAGE_CANDIDATES,
@@ -231,6 +232,20 @@ describe('countingLanguagePages', () => {
       primaryLanguage: 'fr',
     })
     expect(counting.get('en')).toMatchObject({ mount: '/en/map', routing: 'path' })
+  })
+
+  it('falls back to the page verified first while a pick is unconfirmed', () => {
+    const args = {
+      pages,
+      choices: { en: '/en/unchecked', it: '/it/mappa' },
+      site: SITE,
+      primaryLanguage: 'fr',
+    }
+    expect(countingLanguagePages(args).get('en')?.mount).toBe('/en/paris')
+    // The tab shows the pick the maintainer made, confirmed or not.
+    expect(chosenLanguagePages(args).get('en')?.mount).toBe('/en/unchecked')
+    expect(chosenLanguagePages(args).get('it')).toEqual({ mount: '/it/mappa', counting: null })
+    expect(countingLanguagePages(args).has('it')).toBe(false)
   })
 
   it('gives the setup page’s own language no entry, whatever is picked', () => {

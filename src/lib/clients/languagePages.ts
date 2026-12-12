@@ -64,20 +64,31 @@ function addressOf(
   }
 }
 
+/** The page a language has settled on, and the page that counts for it until one is confirmed. */
+export interface LanguagePageChoice {
+  /** The selected page's path: the maintainer's pick, else the page counting below. */
+  mount: string
+  /** The page that counts — the pick once a check has placed it, else the page verified first. */
+  counting: PageAddress | null
+}
+
 /**
- * The page that counts for each language other than the setup page's, keyed by locale code.
+ * The page chosen for each language other than the setup page's, keyed by locale code — the one
+ * rule, read by the resolvers and the Install tab alike.
  *
- * Only a verified page on the service's own domain counts. Where several share a language, the
- * maintainer's pick wins while it is still verified, and otherwise the page verified first — so
- * a second page added later, such as one city's, never displaces the main one by itself. The
- * setup page's own language has no entry: the setup page is its choice.
+ * The maintainer's pick is stored as made, so it may name a page no check has placed yet, and
+ * `mount` is the page the tab shows selected either way. Only a verified page on the service's
+ * own domain can `counting`: the pick while a check has placed it, and otherwise the page
+ * verified first in that language — so a second page added later, such as one city's, never
+ * displaces the main one by itself. The setup page's own language has no entry: the setup page
+ * is its choice.
  */
-export function countingLanguagePages(args: {
+export function chosenLanguagePages(args: {
   pages: ClientLanguagePages | null | undefined
   choices: ClientLanguagePageChoices | null | undefined
   site: SiteFields | null | undefined
   primaryLanguage: string | null | undefined
-}): Map<string, PageAddress> {
+}): Map<string, LanguagePageChoice> {
   const hosts = siteHosts(args.site?.domain)
   const primary = localeForLanguage(args.primaryLanguage)
 
@@ -88,17 +99,36 @@ export function countingLanguagePages(args: {
     verified.set(page.locale!, [...(verified.get(page.locale!) ?? []), address])
   }
 
-  const counting = new Map<string, PageAddress>()
-  for (const [language, list] of verified) {
-    const chosen = args.choices?.[language]
-    const pick =
-      (chosen && list.find((address) => sameMount(address.mount, chosen))) ||
+  const chosen = new Map<string, LanguagePageChoice>()
+  for (const language of new Set([...verified.keys(), ...Object.keys(args.choices ?? {})])) {
+    if (language === primary) continue
+    const pick = args.choices?.[language]
+    const list = verified.get(language) ?? []
+    const counting =
+      (pick && list.find((address) => sameMount(address.mount, pick))) ||
       [...list].sort(
         (a, b) => a.verifiedAt.localeCompare(b.verifiedAt) || a.key.localeCompare(b.key),
-      )[0]
-    counting.set(language, pick)
+      )[0] ||
+      null
+    const mount = pick ?? counting?.mount
+    if (mount == null) continue
+    chosen.set(language, { mount, counting })
   }
-  return counting
+  return chosen
+}
+
+/** Only the pages that count: {@link chosenLanguagePages}, confirmed by a check. */
+export function countingLanguagePages(args: {
+  pages: ClientLanguagePages | null | undefined
+  choices: ClientLanguagePageChoices | null | undefined
+  site: SiteFields | null | undefined
+  primaryLanguage: string | null | undefined
+}): Map<string, PageAddress> {
+  return new Map(
+    [...chosenLanguagePages(args)].flatMap(([language, choice]) =>
+      choice.counting ? [[language, choice.counting] as const] : [],
+    ),
+  )
 }
 
 /**

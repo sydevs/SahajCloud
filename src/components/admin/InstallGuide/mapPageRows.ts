@@ -8,10 +8,10 @@
  * once the overnight check has loaded it. In the site's default language the choice is the setup
  * page itself, so picking another rewrites the Atlas address; in any other it is stored per
  * language, may name an unchecked page, and counts once that page is verified
- * (`countingLanguagePages`).
+ * (`chosenLanguagePages`).
  */
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import { countingLanguagePages, languagePageCandidates } from '@/lib/clients/languagePages'
+import { chosenLanguagePages, languagePageCandidates } from '@/lib/clients/languagePages'
 import type { SiteFields } from '@/lib/clients/site'
 import { isPrimaryPage, normalizeMountPath, sameMount, siteHosts } from '@/lib/clients/site'
 import type { CanonicalVerification } from '@/lib/clients/verification'
@@ -78,7 +78,7 @@ export function mapPageRows(input: MapPagesInput): MapPageRow[] {
   const { pages, choices, site, language, embedMetadata, verification } = input
   const hosts = siteHosts(site?.domain)
   const main = localeForLanguage(language)
-  const counting = countingLanguagePages({ pages, choices, site, primaryLanguage: language })
+  const chosen = chosenLanguagePages({ pages, choices, site, primaryLanguage: language })
 
   const options = new Map<string, PageOption[]>()
   const offer = (locale: string, option: Offered, setup = false) =>
@@ -152,9 +152,7 @@ export function mapPageRows(input: MapPagesInput): MapPageRow[] {
       // By address, so a pick that rewrites the setup page moves no option.
       const list = options.get(locale)!.sort((a, b) => a.address.localeCompare(b.address))
       const isDefault = locale === main
-      const mount = isDefault
-        ? site?.page
-        : (choices?.[locale] ?? counting.get(locale)?.mount ?? list[0].mount)
+      const mount = isDefault ? site?.page : (chosen.get(locale)?.mount ?? list[0].mount)
       const selected = list.find((option) => sameMount(mount, option.mount)) ?? list[0]
       return { locale, name: name(locale), isDefault, options: list, selected }
     })
