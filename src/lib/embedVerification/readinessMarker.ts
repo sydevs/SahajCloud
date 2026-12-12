@@ -1,7 +1,8 @@
 import type { JSONSchema4 } from 'json-schema'
 
 import type { RoutingMode } from '@/lib/clients/canonical'
-import { ROUTING_MODES } from '@/lib/clients/canonical'
+import { isHomeRoute, isPageBase, ROUTING_MODES } from '@/lib/clients/canonical'
+import { isValidLocale } from '@/lib/locales'
 import type { ReadinessMarker } from '@/payload-types'
 
 import { firstAttribute } from './htmlRead'
@@ -77,6 +78,21 @@ export const readinessMarkerSchema: JSONSchema4 = {
         },
         { type: 'null' },
       ],
+    },
+    locale: {
+      type: 'string',
+      description:
+        'The language the widget runs in, as a SahajCloud locale code (`pt-BR`). Absent from a widget older than sydevs/SahajAtlasWeb#667.',
+    },
+    base: {
+      type: ['string', 'null'],
+      description:
+        "The prefix the path router uses, with no trailing slash (`''` at the site root); `null` when the widget is not path-routing.",
+    },
+    home: {
+      type: ['string', 'null'],
+      description:
+        "The embed's home view as its script names it (`home`, or the old `atlas`); `null` when the script names none.",
     },
   },
 }
@@ -162,6 +178,7 @@ export function parseReadinessMarker(html: string): ReadinessMarker | null {
   }
 
   const tooSmall = parseTooSmall(marker.tooSmall)
+  const { locale, base, home } = marker
 
   return {
     v: typeof marker.v === 'number' ? marker.v : 0,
@@ -170,5 +187,9 @@ export function parseReadinessMarker(html: string): ReadinessMarker | null {
     urlWritable: marker.urlWritable === true,
     // Spread, so an unmeasured box leaves the key off rather than carrying `undefined` into it.
     ...(tooSmall !== undefined && { tooSmall }),
+    // The page-identity keys, each kept only when well-formed: a stray value says nothing.
+    ...(typeof locale === 'string' && isValidLocale(locale) && { locale }),
+    ...((base === null || isPageBase(base)) && { base }),
+    ...((home === null || isHomeRoute(home)) && { home }),
   }
 }

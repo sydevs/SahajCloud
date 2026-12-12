@@ -13,40 +13,7 @@
  * Pure and env-free: the endpoint does the reads, this decides what to read.
  */
 
-/**
- * Words that never name a region, dropped wherever they appear.
- *
- * `search` / `calendar` / `week` / `filters` / `register` / `share` / `online` /
- * `add` / `correct` are the widget's own routed views, and `preview` is its
- * live-preview boot route: each is a *view of* the entity beside it, so dropping it
- * leaves the entity the page is actually about (`/gb/london/1204/register` → event
- * 1204, `/gb/london/add` → london, `/gb/london/1204/correct` → event 1204). `week` is
- * the calendar's second view, so `/calendar/week` is the root exactly as `/calendar`
- * is (sydevs/SahajAtlasWeb#576). `events` /
- * `areas` / `regions` / `venues` are legacy Atlas URL prefixes that carry no
- * view of their own, so dropping them makes an old inbound link resolve to the
- * same document its modern route does.
- *
- * The same set as `RESERVED_SLUGS` in the widget, matched case-insensitively.
- * A region slug can never silently shadow one of these — that is the guarantee
- * the list exists for, on both sides.
- */
-const RESERVED_SEGMENTS: ReadonlySet<string> = new Set([
-  'search',
-  'calendar',
-  'week',
-  'filters',
-  'register',
-  'share',
-  'online',
-  'add',
-  'correct',
-  'preview',
-  'events',
-  'areas',
-  'regions',
-  'venues',
-])
+import { RESERVED_SEGMENTS, WORLD_SEGMENT } from '@/lib/atlas/reservedSegments'
 
 /**
  * Longest route we will parse. A public endpoint reading a caller-supplied
@@ -82,7 +49,13 @@ const MAX_EVENT_ID = 2147483647
  * Refusing it would 404 every link into a restructured subtree instead.
  */
 export type AtlasRouteTarget =
-  { kind: 'root' } | { kind: 'region'; slug: string } | { kind: 'event'; id: number }
+  | {
+      kind: 'root'
+      /** `/world`: the world list, which a client with a home region answers apart from `/` (#1384). */
+      world?: boolean
+    }
+  | { kind: 'region'; slug: string }
+  | { kind: 'event'; id: number }
 
 /**
  * Decode one segment and compose it to NFC, tolerating a malformed `%` escape.
@@ -136,7 +109,11 @@ export function parseAtlasRoute(route: string): AtlasRouteTarget | null {
 
   const segments = raw.filter((segment) => !RESERVED_SEGMENTS.has(segment.toLowerCase()))
   // Nothing left is the atlas root: `/` itself, and every bare view route.
-  if (segments.length === 0) return { kind: 'root' }
+  if (segments.length === 0) {
+    return raw.some((segment) => segment.toLowerCase() === WORLD_SEGMENT)
+      ? { kind: 'root', world: true }
+      : { kind: 'root' }
+  }
 
   const terminal = segments[segments.length - 1]
   if (/^\d+$/.test(terminal)) {

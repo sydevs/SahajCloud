@@ -200,7 +200,10 @@ export const Pages: CollectionConfig = {
       // late bind is what lets a spec stub the base with `vi.stubEnv`. The
       // guard already degrades to `null` rather than interpolating `undefined`,
       // which is the failure mode `serverEnv` exists to prevent elsewhere.
-      web: () => (process.env.WEMEDITATE_WEB_URL ? `${process.env.WEMEDITATE_WEB_URL}/` : null),
+      web: (_ctx, path) =>
+        process.env.WEMEDITATE_WEB_URL
+          ? `${process.env.WEMEDITATE_WEB_URL}/${encodeURI(path)}`
+          : null,
       app: 'wemeditate://',
       // All three deep links read `slug`, and an include-mode `select` strips
       // it before the afterRead field hooks run — so `?select[webUrl]=true`

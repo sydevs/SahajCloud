@@ -5,7 +5,8 @@ import { z } from 'zod'
 
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
-import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
+import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
+import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'
 import { serverEnv } from '@/lib/env/server'
@@ -480,8 +481,9 @@ export const Regions: CollectionConfig = {
     slugField({
       useAsSlug: 'name',
       collectionSlug: 'regions',
+      reservedSlugs: RESERVED_SEGMENTS,
       description:
-        "Stable identifier for Atlas routing (auto-generated from {sourceField}). Picking a country fills it with that country's code.",
+        'Stable identifier for Atlas routing (auto-generated from {sourceField}). Picking a country fills it with that country\'s code. Cannot be a route word such as "world", "search" or "calendar".',
       overrides: (field) => {
         // generateSlug defaults OFF for regions. The slugField default keeps
         // native letters (Москва → "москва"), so this is not about empty
@@ -527,8 +529,9 @@ export const Regions: CollectionConfig = {
       // Per-region base (#634): the client that owns this region, or its
       // nearest owning ancestor, on its own domain, falling back to the We
       // Meditate surface. Not `SAHAJATLAS_URL`, which is `noindex` by policy.
-      web: ({ data, req }) =>
-        getCanonicalUrlBase(req, typeof data?.id === 'number' ? data.id : null),
+      // The region a client claims is its mount page itself (#1384).
+      web: ({ data, req }, path) =>
+        getCanonicalUrl(req, typeof data?.id === 'number' ? data.id : null, path),
       // Shared with the live-preview panel through `buildRegionWebPath`, so
       // the published URL and the previewed one cannot drift.
       buildPath: buildRegionWebPath,

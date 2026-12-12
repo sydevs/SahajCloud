@@ -37,6 +37,9 @@ export const LOCALES = [
 /** TypeScript type for locale codes */
 export type LocaleCode = (typeof LOCALES)[number]['code']
 
+/** Every locale code, as `z.enum` and an OpenAPI `enum` take them. */
+export const LOCALE_CODES = LOCALES.map(({ code }) => code) as [LocaleCode, ...LocaleCode[]]
+
 /**
  * A locale's language without its region: `en-AU` → `en`, `pt-BR` → `pt`.
  *

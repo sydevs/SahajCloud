@@ -1,15 +1,18 @@
+import type { MapPageRow } from './mapPageRows'
 import type { Step, StepId, Track, TrackMeta } from './steps'
 
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
 import type { InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
+import type { MapPagesClient } from '@/lib/clients/mapPages'
 import type { ReportedMount } from '@/lib/clients/site'
 import {
+  hasSearchListings,
   isPrimaryPage,
   MIN_EMBED_HEIGHT_PX,
   MIN_EMBED_WIDTH_PX,
-  normalizeMountPath,
   reportedMountsFor,
+  sameMount,
 } from '@/lib/clients/site'
 import type {
   CanonicalVerification,
@@ -17,8 +20,9 @@ import type {
   VerifiedEmbed,
 } from '@/lib/clients/verification'
 import { isAtFailureLimit } from '@/lib/clients/verification'
-import type { Client } from '@/payload-types'
+import type { Client, ClientLanguagePages } from '@/payload-types'
 
+import { mapPageRows, mapPagesVerdict } from './mapPageRows'
 import { PLATFORM_LABELS, SIZING_HELP, stepForCheck, TRACK_META } from './steps'
 
 /**
@@ -64,6 +68,13 @@ export interface InstallModel {
   stepStatus: Partial<Record<StepId, StepStatus>>
   /** Failures the volunteer has to act on, in step order. */
   failures: SeoCheckResult[]
+  /**
+   * The service's map pages, one row per language (`mapPageRows.ts`), for step 4's card. Empty
+   * while the setup page is the only one, and on a track with no search listings.
+   */
+  mapPages: MapPageRow[]
+  /** The card's light, and what needs fixing on those pages. Counted among the search problems. */
+  mapPagesVerdict: { state: 'pass' | 'fail' | 'unknown'; problems: string[] }
   /**
    * One line about an embed the widget verified in a box too small to browse in. Empty once
    * there is no such box, which {@link problems} is what to test for.
@@ -124,6 +135,12 @@ export function buildInstallModel(args: {
   busy?: boolean
   /** The service's domain, which narrows the reports to its own site. */
   host?: string | null
+  /** What "Your map pages" reads, beside `embedMetadata` and `verification`. Omitted, it lists none. */
+  mapPages?: {
+    site: MapPagesClient['site']
+    language: string | null | undefined
+    pages: ClientLanguagePages | null | undefined
+  }
 }): InstallModel {
   const { embedMetadata, verification, atlasUrl, track, busy = false } = args
 
@@ -132,6 +149,16 @@ export function buildInstallModel(args: {
   // A track with no search listings ignores the checks the CMS runs regardless.
   const results = track?.searchListings === false ? [] : (verification?.seo?.results ?? [])
   const failures = results.filter((result) => result.status === 'fail')
+  const mapPages =
+    args.mapPages && track?.searchListings !== false
+      ? mapPageRows({
+          site: args.mapPages.site,
+          language: args.mapPages.language,
+          embedMetadata,
+          canonical: { pages: args.mapPages.pages, verification },
+        })
+      : []
+  const pages = mapPagesVerdict(mapPages)
 
   const stepStatus: Partial<Record<StepId, StepStatus>> = {}
   const note = (step: StepId, state: StepStatus['state'], message?: string) => {
@@ -201,7 +228,7 @@ export function buildInstallModel(args: {
   const tooSmall = live ? verification?.verified?.tooSmall : undefined
   const standing: Record<InstallProblem, boolean> = {
     room: Boolean(tooSmall),
-    search: failures.length > 0,
+    search: failures.length + pages.problems.length > 0,
   }
   const problems = INSTALL_PROBLEMS.filter((problem) => standing[problem])
 
@@ -222,6 +249,8 @@ export function buildInstallModel(args: {
     reported,
     stepStatus,
     failures,
+    mapPages,
+    mapPagesVerdict: pages,
     sizeWarning: tooSmall ? sizeWarningFor(tooSmall) : '',
     languageProblem,
     problems,
@@ -250,7 +279,7 @@ function routingOutcome(args: {
   const probe = verification?.routingProbe
   const verifiedMount = verification?.verified?.mount
   if (asked !== 'path' || !probe || verifiedMount === undefined) return 'unknown'
-  if (normalizeMountPath(verifiedMount) !== normalizeMountPath(candidate.mount)) return 'unknown'
+  if (!sameMount(verifiedMount, candidate.mount)) return 'unknown'
   if (probe.verdict === 'path') return 'pass'
   const probedSince = candidate.lastSeen === undefined || probe.at > candidate.lastSeen
   return probe.failedAttempts > 0 && probedSince ? 'fail' : 'unknown'
@@ -543,7 +572,7 @@ export function buildMilestones(args: {
   const siteKind = track ? PLATFORM_LABELS[track.platform] : undefined
   const [first, ...rest] = model.reported
   const site = verification?.verified?.domain ?? args.host ?? first?.host ?? 'your site'
-  const problems = model.failures.length
+  const problems = model.failures.length + model.mapPagesVerdict.problems.length
   const row = (
     id: Milestone['id'],
     label: string,
@@ -655,6 +684,10 @@ export function buildMilestones(args: {
 /** What the record alone says, for a surface that is not the tab. */
 interface RecordArgs {
   site: Client['site'] | null | undefined
+  /** `Clients.language`, which names the setup page's own language among the map pages. */
+  language: string | null | undefined
+  /** `canonical.pages`, what the nightly check found on the other map pages. */
+  pages: ClientLanguagePages | null | undefined
   embedMetadata: EmbedMetadata | null | undefined
   verification: CanonicalVerification | null | undefined
   owned: boolean
@@ -678,12 +711,16 @@ export function installForRecord(args: RecordArgs): {
   milestones: Milestone[]
 } {
   const { site, embedMetadata, verification, owned, regionName } = args
+  const listed = hasSearchListings(site?.track)
   const model = buildInstallModel({
     embedMetadata,
     verification,
     atlasUrl: site?.page ?? null,
     track: null,
     host: site?.domain,
+    ...(listed && {
+      mapPages: { pages: args.pages, site, language: args.language },
+    }),
   })
   return {
     model,

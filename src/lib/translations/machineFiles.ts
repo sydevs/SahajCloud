@@ -10,7 +10,7 @@
  * writes them: `pnpm translations:machine` does (`src/lib/translations/AGENTS.md`).
  */
 
-import { baseLanguage, LOCALES, type LocaleCode } from '@/lib/locales'
+import { baseLanguage, LOCALE_CODES, type LocaleCode } from '@/lib/locales'
 
 import { type PluralCategory } from './pluralCategories'
 
@@ -35,5 +35,5 @@ export function isEnglish(locale: string): boolean {
 
 /** Every locale a machine file is written for: each one that is not English. */
 export function machineLocales(): LocaleCode[] {
-  return LOCALES.map(({ code }) => code).filter((code) => baseLanguage(code) !== 'en')
+  return LOCALE_CODES.filter((code) => baseLanguage(code) !== 'en')
 }

@@ -124,6 +124,7 @@ export default async function InstallView(
         })}
         initialEmbedMetadata={(client.embedMetadata ?? null) as EmbedMetadata | null}
         initialLanguage={client.language ?? null}
+        initialLanguagePages={client.canonical?.pages ?? null}
         initialOwned={ownedHost(client) !== null}
         initialSite={client.site ?? null}
         initialVerification={

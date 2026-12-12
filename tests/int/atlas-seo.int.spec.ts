@@ -59,6 +59,8 @@ describe('atlasSeo endpoint', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
   let client: TestUser
+  /** The client that owns the United Kingdom, so `/` is its home region. */
+  let owner: TestUser
   let managerId: number
 
   const region: Record<string, number> = {}
@@ -185,7 +187,7 @@ describe('atlasSeo endpoint', () => {
     // `canonical.verification.verified` — job-written from what the CMS observed
     // on the live page — so both halves have to be set for a client to own
     // anything (#633's trust boundary, consumed by #640).
-    await testData.createClient(payload, managerId, {
+    const ownerDoc = await testData.createClient(payload, managerId, {
       label: 'UK Atlas Client',
       roles: ['sahaj-atlas-client'],
       region: region.uk,
@@ -207,6 +209,12 @@ describe('atlasSeo endpoint', () => {
       },
       enabled: true,
     } as never)
+    owner = {
+      id: ownerDoc.id,
+      collection: 'clients',
+      enabled: true,
+      roles: ['sahaj-atlas-client'],
+    }
 
     const clientDoc = await testData.createClient(payload, managerId, {
       label: 'Atlas SEO Reader',
@@ -380,6 +388,15 @@ describe('atlasSeo endpoint', () => {
       expect(decomposed.status).toBe(200)
       expect(decomposed.body.id).toBe(region.trier)
       expect(decomposed.body.canonical).toBe(composed.body.canonical)
+    })
+
+    // A breadcrumb rung is built from the region's id rather than read off it,
+    // and must still be the URL the region's own canonical is: percent-encoded.
+    it('links a native-letter breadcrumb rung at its encoded canonical', async () => {
+      const { body } = await callSeo({ route: '/france/sandbox-city/universität-trier' })
+
+      expect(body.canonical).toContain('universit%C3%A4t-trier')
+      expect(body.breadcrumbs.at(-1)?.url).toBe(body.canonical)
     })
 
     // The read side composing is only half of it. `generateSlug` is off for
@@ -576,8 +593,11 @@ describe('atlasSeo endpoint', () => {
     it('emits English plus an x-default pointing at the canonical, unconfigured', async () => {
       const { body } = await callSeo({ route: '/united-kingdom' })
       expect(body.alternates.map((row) => row.hreflang)).toEqual(['en', 'x-default'])
-      expect(body.alternates.at(-1)).toEqual({ hreflang: 'x-default', href: body.canonical })
-      expect(body.alternates[0]?.href).toBe(`${body.canonical}?locale=en`)
+      // The owner's primary page speaks English, so both rows are that page.
+      expect(body.alternates).toEqual([
+        { hreflang: 'en', href: body.canonical },
+        { hreflang: 'x-default', href: body.canonical },
+      ])
     })
 
     // Isolated: these mutate a global every other case reads, so the set is
@@ -625,10 +645,12 @@ describe('atlasSeo endpoint', () => {
       })
     })
 
-    it('keeps the canonical locale-free whatever locale was asked for', async () => {
-      const en = await callSeo({ route: '/united-kingdom' })
-      const fr = await callSeo({ route: '/united-kingdom', locale: 'fr' })
-      expect(fr.body.canonical).toBe(en.body.canonical)
+    // sydevs/SahajAtlasWeb#667: a language the owner has no page in links to We Meditate's.
+    it("names the page in the language asked for, We Meditate's where the owner has none", async () => {
+      const fr = await callSeo({ route: '/united-kingdom/greater-london', locale: 'fr' })
+      expect(fr.body.canonical).toBe(
+        `${serverEnv.WEMEDITATE_WEB_URL}/fr${serverEnv.WEMEDITATE_ATLAS_BASE_PATH}/united-kingdom/greater-london`,
+      )
       expect(fr.body.locale).toBe('fr')
       expect(fr.body.openGraph['og:locale']).toBe('fr')
     })
@@ -806,13 +828,10 @@ describe('atlasSeo endpoint', () => {
       expect(body.description).toBe(machine('nl', 'root_description'))
     })
 
-    it('carries the same hreflang cluster shape a region gets, locale-free', async () => {
+    it('carries the same hreflang cluster a region gets, with no `?locale=` copies', async () => {
       const { body } = await callSeo({ route: '/' })
       expect(body.alternates.at(-1)).toEqual({ hreflang: 'x-default', href: body.canonical })
-      expect(body.canonical).not.toContain('locale=')
-      for (const row of body.alternates.slice(0, -1)) {
-        expect(row.href).toBe(`${body.canonical}?locale=${row.hreflang}`)
-      }
+      for (const row of body.alternates) expect(row.href).not.toContain('locale=')
     })
 
     it('publishes JSON-LD that parses and needs no second escape', async () => {
@@ -826,21 +845,7 @@ describe('atlasSeo endpoint', () => {
     // The canonical is the caller's own verified embed page, read off the
     // `clients` row rather than off whatever auth attached to the request.
     it('publishes the calling client’s own mount page, with no route appended', async () => {
-      const owner = await payload.find({
-        collection: 'clients',
-        where: { label: { equals: 'UK Atlas Client' } },
-        limit: 1,
-        depth: 0,
-        overrideAccess: true,
-      })
-      const ownerUser = {
-        id: owner.docs[0].id,
-        collection: 'clients',
-        enabled: true,
-        roles: ['sahaj-atlas-client'],
-      } as TestUser
-
-      const { body } = await callSeo({ route: '/' }, ownerUser)
+      const { body } = await callSeo({ route: '/' }, owner)
       expect(body.canonical).toBe(`https://${OWNER_DOMAIN}${OWNER_MOUNT}`)
     })
 
@@ -855,9 +860,305 @@ describe('atlasSeo endpoint', () => {
     })
   })
 
+  // #1384
+  describe('the home view', () => {
+    const MOUNT = `https://${OWNER_DOMAIN}${OWNER_MOUNT}`
+
+    it('answers `/` as the home region, canonical the mount page', async () => {
+      const { body } = await callSeo({ route: '/' }, owner)
+      expect(body.type).toBe('region')
+      expect(body.id).toBe(region.uk)
+      expect(body.canonical).toBe(MOUNT)
+    })
+
+    it('gives `/{home}` the same canonical', async () => {
+      const { body } = await callSeo({ route: '/united-kingdom' }, owner)
+      expect(body.id).toBe(region.uk)
+      expect(body.canonical).toBe(MOUNT)
+    })
+
+    it('keeps a child under the mount, and the home rung of its trail at the mount', async () => {
+      const { body } = await callSeo({ route: '/united-kingdom/greater-london' }, owner)
+      expect(body.canonical).toBe(`${MOUNT}/united-kingdom/greater-london`)
+      expect(body.breadcrumbs[0].url).toBe(MOUNT)
+    })
+
+    it('answers `/world` as the root document, canonical `{mount}/world`', async () => {
+      const { body } = await callSeo({ route: '/world' }, owner)
+      expect(body.type).toBe('root')
+      expect(body.route).toBe('/world')
+      expect(body.canonical).toBe(`${MOUNT}/world`)
+    })
+
+    // sydevs/SahajAtlasWordpress#117
+    it('answers the home view the host sends as the page, ahead of the stored one', async () => {
+      const LONDON = '/united-kingdom/greater-london'
+      const root = await callSeo({ route: '/', home: LONDON }, owner)
+      expect(root.body.id).toBe(region.london)
+      expect(root.body.canonical).toBe(MOUNT)
+      expect((await callSeo({ route: LONDON, home: LONDON }, owner)).body.canonical).toBe(MOUNT)
+      expect(
+        (await callSeo({ route: '/united-kingdom', home: LONDON }, owner)).body.canonical,
+      ).toBe(`${MOUNT}/united-kingdom`)
+      expect((await callSeo({ route: '/world', home: LONDON }, owner)).body.type).toBe('root')
+    })
+
+    it("ignores a sent home view that is not a route, and another service's", async () => {
+      expect((await callSeo({ route: '/', home: 'london' }, owner)).body.id).toBe(region.uk)
+      const LONDON = '/united-kingdom/greater-london'
+      expect((await callSeo({ route: LONDON, home: LONDON })).body.canonical).toBe(
+        `${MOUNT}${LONDON}`,
+      )
+    })
+
+    it('reads an empty sent home view as none, over the stored one', async () => {
+      const LONDON = '/united-kingdom/greater-london'
+      const storeHome = (home: string | null) =>
+        payload.update({
+          collection: 'clients',
+          id: owner!.id,
+          data: {
+            canonical: {
+              verification: {
+                verified: {
+                  domain: OWNER_DOMAIN,
+                  mount: OWNER_MOUNT,
+                  widgetVersion: 2,
+                  at: '2026-08-18T00:00:00.000Z',
+                  home,
+                },
+                failureCount: 0,
+                attempts: [],
+                routingProbe: {
+                  at: '2026-08-18T00:00:00.000Z',
+                  verdict: 'path',
+                  failedAttempts: 0,
+                },
+              },
+            },
+          } as never,
+          overrideAccess: true,
+        })
+      await storeHome(LONDON)
+      try {
+        expect((await callSeo({ route: '/' }, owner)).body.id).toBe(region.london)
+        const cleared = await callSeo({ route: '/', home: '' }, owner)
+        expect(cleared.body.id).toBe(region.uk)
+        expect(cleared.body.canonical).toBe(MOUNT)
+        expect((await callSeo({ route: LONDON, home: '' }, owner)).body.canonical).toBe(
+          `${MOUNT}${LONDON}`,
+        )
+      } finally {
+        await storeHome(null)
+      }
+    })
+
+    it('leaves the bare page on the world list when its home view names nothing', async () => {
+      const root = await callSeo({ route: '/', home: '/no-such-place' }, owner)
+      expect(root.body.type).toBe('root')
+      expect(root.body.route).toBe('/')
+      expect(root.body.canonical).toBe(MOUNT)
+    })
+
+    it('answers a caller with no home region exactly as before, for `/` and `/world`', async () => {
+      const root = await callSeo({ route: '/' })
+      const world = await callSeo({ route: '/world' })
+      expect(root.body.type).toBe('root')
+      expect(world.body).toEqual(root.body)
+    })
+
+    it('answers the fallback client as the root, and speaks for a region nobody claims', async () => {
+      // This one owns the remainder and no region of its own, so it has no
+      // home view to answer. Nothing exempts the fallback from the home rule:
+      // one that does claim a region gets the mount page like any other client,
+      // which `atlas-sitemap.int.spec.ts` covers. A worldwide service may own
+      // only once the config names it, so it is created, named, then verified.
+      const DOMAIN = 'atlas-fallback.example.org'
+      const doc = await testData.createClient(payload, managerId, {
+        label: 'Fallback Atlas Client',
+        roles: ['sahaj-atlas-client'],
+        site: { domain: DOMAIN, page: '/atlas' },
+        enabled: true,
+      } as never)
+      const fallback = {
+        id: doc.id,
+        collection: 'clients',
+        enabled: true,
+        roles: ['sahaj-atlas-client'],
+      }
+      const setFallback = (id: number | null) =>
+        payload.updateGlobal({
+          slug: 'sy-atlas-config',
+          // `availableLocales` is required, so a partial update must carry it.
+          data: { canonicalFallbackClient: id, availableLocales: ['en'] } as never,
+          overrideAccess: true,
+        })
+
+      await setFallback(doc.id)
+      try {
+        await payload.update({
+          collection: 'clients',
+          id: doc.id,
+          data: {
+            canonical: {
+              owned: true,
+              verification: {
+                verified: {
+                  domain: DOMAIN,
+                  mount: '/atlas',
+                  widgetVersion: 2,
+                  at: '2026-08-18T00:00:00.000Z',
+                },
+                failureCount: 0,
+                attempts: [],
+                routingProbe: {
+                  at: '2026-08-18T00:00:00.000Z',
+                  verdict: 'path',
+                  failedAttempts: 0,
+                },
+              },
+            },
+          } as never,
+          overrideAccess: true,
+        })
+
+        const root = await callSeo({ route: '/' }, fallback)
+        expect(root.body.type).toBe('root')
+        expect(root.body.canonical).toBe(`https://${DOMAIN}/atlas`)
+        expect((await callSeo({ route: '/world' }, fallback)).body).toEqual(root.body)
+        expect((await callSeo({ route: '/france' }, fallback)).body.canonical).toBe(
+          `https://${DOMAIN}/atlas/france`,
+        )
+        // A home view it sends moves its page too, on a region it speaks for as the fallback.
+        expect(
+          (await callSeo({ route: '/france', home: '/france' }, fallback)).body.canonical,
+        ).toBe(`https://${DOMAIN}/atlas`)
+      } finally {
+        await setFallback(null)
+      }
+    })
+
+    it('refuses a reserved route word as a region slug, `world` among them', async () => {
+      for (const slug of ['world', 'online', 'World']) {
+        await expect(createRegion({ name: 'Taken', slug, level: 'country' })).rejects.toThrow()
+      }
+    })
+
+    it('leaves a region whose stored slug predates the word saveable, until its slug changes', async () => {
+      const old = await payload.db.create({
+        collection: 'regions',
+        data: {
+          name: 'Old Preview',
+          slug: 'preview',
+          level: 'country',
+          mapboxId: 'seo-old',
+        } as never,
+      })
+      await expect(
+        payload.update({ collection: 'regions', id: old.id, data: { name: 'Renamed' } }),
+      ).resolves.toMatchObject({ name: 'Renamed' })
+      await expect(
+        payload.update({ collection: 'regions', id: old.id, data: { slug: 'events' } }),
+      ).rejects.toThrow()
+      await payload.delete({ collection: 'regions', id: old.id })
+    })
+  })
+
   // End-to-end version of the unit escaping tests: the value comes out of the
   // database and through the whole handler, since that is the path a hostile
   // string would actually take into somebody else's page.
+  // sydevs/SahajAtlasWeb#667
+  describe('pages in other languages', () => {
+    const FR_PAGE = `https://${OWNER_DOMAIN}/fr/carte`
+    const LONDON = '/united-kingdom/greater-london'
+
+    const setOwnerPages = (pages: Record<string, unknown> | null) =>
+      payload.update({
+        collection: 'clients',
+        id: owner!.id,
+        data: { canonical: { pages } } as never,
+        overrideAccess: true,
+      })
+    const setLocales = (locales: string[]) =>
+      payload.updateGlobal({
+        slug: 'sy-atlas-config',
+        data: { availableLocales: locales } as never,
+        overrideAccess: true,
+      })
+
+    beforeAll(async () => {
+      await setLocales(['en', 'fr', 'de'])
+      await setOwnerPages({
+        [FR_PAGE]: {
+          locale: 'fr',
+          routing: 'path',
+          base: '/fr/carte',
+          home: LONDON,
+          verifiedAt: '2026-12-01T00:00:00.000Z',
+          checkedAt: '2026-12-01T00:00:00.000Z',
+          failureCount: 0,
+        },
+      })
+    })
+
+    afterAll(async () => {
+      await setOwnerPages(null)
+      await setLocales(['en'])
+    })
+
+    it("puts each language on the owner's page in it, else We Meditate's", async () => {
+      const route = '/united-kingdom/greater-london/meeting-hall'
+      const { body } = await callSeo({ route, locale: 'fr' })
+      const primary = `https://${OWNER_DOMAIN}${OWNER_MOUNT}${route}`
+      expect(body.canonical).toBe(`${FR_PAGE}${route}`)
+      expect(body.alternates).toEqual([
+        { hreflang: 'en', href: primary },
+        { hreflang: 'fr', href: `${FR_PAGE}${route}` },
+        {
+          hreflang: 'de',
+          href: `${serverEnv.WEMEDITATE_WEB_URL}/de${serverEnv.WEMEDITATE_ATLAS_BASE_PATH}${route}`,
+        },
+        { hreflang: 'x-default', href: primary },
+      ])
+    })
+
+    it("answers the language page's own home view with the bare page", async () => {
+      const { body } = await callSeo({ route: LONDON, locale: 'fr' })
+      expect(body.canonical).toBe(FR_PAGE)
+    })
+
+    it('answers `/` with the home view of the page that asked', async () => {
+      const fr = await callSeo({ route: '/', locale: 'fr', page: FR_PAGE }, owner)
+      expect(fr.body.id).toBe(region.london)
+      const primary = await callSeo(
+        { route: '/', page: `https://${OWNER_DOMAIN}${OWNER_MOUNT}/` },
+        owner,
+      )
+      expect(primary.body.id).toBe(region.uk)
+    })
+
+    it('moves only the page that sent a home view', async () => {
+      const UK = '/united-kingdom'
+      const fr = await callSeo({ route: UK, locale: 'fr', page: FR_PAGE, home: UK }, owner)
+      expect(fr.body.canonical).toBe(FR_PAGE)
+      expect(fr.body.alternates[0]).toEqual({
+        hreflang: 'en',
+        href: `https://${OWNER_DOMAIN}${OWNER_MOUNT}`,
+      })
+      const london = await callSeo({ route: LONDON, locale: 'fr', page: FR_PAGE, home: UK }, owner)
+      expect(london.body.canonical).toBe(`${FR_PAGE}${LONDON}`)
+    })
+
+    it('reads a page it has no record of as none, never as an error', async () => {
+      const { status, body } = await callSeo(
+        { route: '/', page: `https://${OWNER_DOMAIN}/nowhere` },
+        owner,
+      )
+      expect(status).toBe(200)
+      expect(body.id).toBe(region.uk)
+    })
+  })
+
   describe('script-breakout safety', () => {
     it('leaves no `</script` in the JSON-LD for a class titled with one', async () => {
       const id = await createEvent({
