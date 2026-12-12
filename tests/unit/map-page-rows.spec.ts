@@ -59,6 +59,12 @@ describe('mapPageRows', () => {
       ['fr', false],
     ])
     expect(list[0].options.map((option) => option.mount)).toEqual(['/classes', '/en/other'])
+    // Ordered by address, not by which one is the setup page.
+    const moved = rows({
+      site: { ...SITE, page: '/en/other' },
+      pages: { 'https://sahajayoga.ca/classes': { locale: 'en', verifiedAt: '2026-12-01' } },
+    })
+    expect(moved[0].options.map((option) => option.mount)).toEqual(['/classes', '/en/other'])
     expect(list[0].selected).toMatchObject({ mount: '/classes', health: 'live' })
     expect(list[1].selected).toMatchObject({ mount: '/fr/cours', health: 'live' })
   })
@@ -69,7 +75,6 @@ describe('mapPageRows', () => {
       choices: { fr: '/fr/cours' },
     })
     expect(fr.selected.health).toBe('unchecked')
-    expect(fr.fallback).toBe('We Meditate’s map')
   })
 
   it('reads each stored state, and counts what needs the volunteer as problems', () => {

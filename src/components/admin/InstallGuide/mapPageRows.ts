@@ -49,8 +49,6 @@ export interface MapPageRow {
   isDefault: boolean
   options: PageOption[]
   selected: PageOption
-  /** What search engines get while the selected page is not in use. */
-  fallback: string
 }
 
 export interface MapPagesInput {
@@ -61,8 +59,6 @@ export interface MapPagesInput {
   embedMetadata: EmbedMetadata | null | undefined
   verification: CanonicalVerification | null | undefined
 }
-
-const WE_MEDITATE = 'We Meditate’s map'
 
 const addressOf = (key: string) => {
   const parts = splitMountKey(key)
@@ -117,21 +113,14 @@ export function mapPageRows(input: MapPagesInput): MapPageRow[] {
   return [...options.keys()]
     .sort((a, b) => Number(b === main) - Number(a === main) || name(a).localeCompare(name(b)))
     .map((locale) => {
-      const list = options.get(locale)!
+      // By address, so a pick that rewrites the setup page moves no option.
+      const list = options.get(locale)!.sort((a, b) => a.address.localeCompare(b.address))
       const isDefault = locale === main
       const mount = isDefault
         ? site?.page
         : (choices?.[locale] ?? counting.get(locale)?.mount ?? list[0].mount)
       const selected = list.find((option) => same(mount, option.mount)) ?? list[0]
-      const used = isDefault ? undefined : counting.get(locale)
-      return {
-        locale,
-        name: name(locale),
-        isDefault,
-        options: list,
-        selected,
-        fallback: used && !same(used.mount, selected.mount) ? addressOf(used.key) : WE_MEDITATE,
-      }
+      return { locale, name: name(locale), isDefault, options: list, selected }
     })
 }
 
@@ -169,7 +158,7 @@ export function pageStatus(row: MapPageRow): {
   tone: 'pass' | 'warning' | 'fail' | 'quiet'
   note: string
 } {
-  const { selected, fallback, isDefault } = row
+  const { selected, isDefault } = row
   switch (selected.health) {
     case 'live':
       return { word: 'Live', tone: 'pass', note: 'Search engines get this page.' }
@@ -183,21 +172,21 @@ export function pageStatus(row: MapPageRow): {
       return {
         word: `Check failed (${selected.failureCount} of ${CANONICAL_FAILURE_LIMIT})`,
         tone: 'warning',
-        note: `The map wasn’t found here at the last check. After ${CANONICAL_FAILURE_LIMIT} failed checks in a row, search engines get ${fallback} instead.`,
+        note: 'The map wasn’t found here at the last check.',
       }
     case 'stopped':
       return {
         word: 'Not in use',
         tone: 'fail',
-        note: `The map wasn’t found here ${CANONICAL_FAILURE_LIMIT} times in a row, so search engines get ${fallback}.`,
+        note: `After ${CANONICAL_FAILURE_LIMIT} attempts we cannot find the map here.`,
       }
     case 'unchecked':
       return {
-        word: 'Not checked yet',
+        word: 'Pending',
         tone: 'quiet',
         note: isDefault
-          ? `Press Check my site, or we’ll check it tonight. Until then search engines get ${fallback}.`
-          : `We’ll check it tonight. Until then search engines get ${fallback}.`,
+          ? 'We’ll automatically check it tonight — press “Check my site” to check it now.'
+          : 'We’ll automatically check it tonight.',
       }
   }
 }

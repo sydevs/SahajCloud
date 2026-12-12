@@ -286,9 +286,14 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
     regionName: props.regionName,
     host: address.host,
   })
-  const working = milestones
+  const confirmedNow = milestones
     .filter((milestone) => milestone.id === 'seen' || milestone.id === 'confirmed')
     .every((milestone) => milestone.state === 'done')
+  // A check in flight keeps what it found last: picking another page for the site's own language
+  // re-confirms the install, and step 4 must not vanish and come back around it.
+  const [lastWorking, setLastWorking] = useState(confirmedNow)
+  if (!busy && lastWorking !== confirmedNow) setLastWorking(confirmedNow)
+  const working = confirmedNow || (busy && lastWorking)
 
   const savedDomain = saved?.domain ?? null
   const hasTrack = activeTrack !== null
@@ -676,7 +681,6 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
                     setAddressInput(`https://${domain}${page}`)
                     saveSite({ domain, page })
                   }}
-                  problems={model.pageProblems}
                   rows={model.mapPages}
                 />
               ) : null}
@@ -893,12 +897,11 @@ function StepCard({
 }): React.ReactElement {
   const failed = status?.state === 'fail'
   const finished = status?.state === 'pass' || status?.state === 'done'
+  const foldKey = useFoldKey(status?.state)
   return (
     <li data-step={step.id}>
       <Collapsible
-        // `initCollapsed` is read once, at mount. Keyed on the result, a step
-        // folds away when a check confirms it and opens again when one fails.
-        key={status?.state ?? 'none'}
+        key={foldKey}
         actions={quiet ? null : <StepState status={status} unobservable={step.unobservable} />}
         collapsibleStyle={failed ? 'error' : 'default'}
         header={
@@ -938,37 +941,40 @@ function StepCard({
   )
 }
 
+/**
+ * The key a step card remounts on, which is when `initCollapsed` is read again: a check that
+ * confirms the step folds it, and one that fails it opens it. An edit that only returns it to
+ * unchecked keeps the key, so changing an answer leaves every card as it was.
+ */
+function useFoldKey(state: StepStatus['state'] | undefined): string {
+  const [key, setKey] = useState<string>(state ?? 'none')
+  if (state && state !== 'unknown' && state !== key) setKey(state)
+  return state && state !== 'unknown' ? state : key
+}
+
 /** Step 4's "Your map pages" card: a step like the others, its state read from the pages picked. */
 function MapPagesCard({
   rows,
-  problems,
   onPick,
   onPickDefault,
 }: {
   rows: MapPageRow[]
-  problems: string[]
   onPick: (locale: string, mount: string) => void
   onPickDefault: (mount: string) => void
 }): React.ReactElement {
-  const status: StepStatus = { state: mapPagesState(rows), messages: problems }
-  const failed = status.state === 'fail'
+  const state = mapPagesState(rows)
+  const foldKey = useFoldKey(state)
   return (
     <li data-step="map-pages">
       <Collapsible
-        key={status.state}
-        actions={<StepState status={status} />}
-        collapsibleStyle={failed ? 'error' : 'default'}
+        key={foldKey}
+        actions={<StepState status={{ state, messages: [] }} />}
+        collapsibleStyle={state === 'fail' ? 'error' : 'default'}
         header={<span className={styles.stepTitle}>Your map pages</span>}
-        initCollapsed={status.state === 'pass'}
+        initCollapsed={state === 'pass'}
       >
+        {/* No list of problems under the table: its Status column already names each one. */}
         <MapPages onPick={onPick} onPickDefault={onPickDefault} rows={rows} />
-        {failed && problems.length > 0 ? (
-          <ul className={styles.stepMessages}>
-            {problems.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        ) : null}
       </Collapsible>
     </li>
   )
