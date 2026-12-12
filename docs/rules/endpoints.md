@@ -142,6 +142,8 @@ handler: async (req) => {
 
 **An endpoint gated on a collection permission takes `requireManagerPermission`, or `requireCollectionPermission` when an API client is a legitimate caller too** — both from `@/lib/endpoints`, differing only in whether `requireActiveManager` runs first. ⚠ **Neither replaces `requireActiveClient`**: a client-facing endpoint still calls that first, or it loses the rejected-credential signal above and, as a root endpoint, the origin and usage calls anchored to it. Never spell the permission check out at the handler — the scope it passes is `roleScopeFromLocale(req.locale)`, and `tests/unit/endpoint-permission-gate.spec.ts` fails a call written out under `src/collections/**` or `src/endpoints/**` (#701, #969).
 
+**A `/clients/:id` manager endpoint takes `requireManagedClient`** (`@/lib/endpoints`), which is `requireActiveManager` plus the row read that decides the rest: `findByID` at `overrideAccess: false` with the caller's own `req`, so the document-manager path answers, and a manager who does not manage the service gets the 404. It answers `{ ok: true, client }` or `{ ok: false, response }`. `verify-embed`, `email-preview` and `forget-page` share it — do not re-spell those twenty lines at a fourth handler.
+
 ### 2. Document it with `custom.openapi`
 
 `payload-oapi` documents a custom endpoint only when it carries an OpenAPI operation, so a new one stays invisible in `/api/docs` until it has one. For every client-facing endpoint:
