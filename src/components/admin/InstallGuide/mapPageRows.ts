@@ -92,7 +92,28 @@ export function mapPageRows(input: MapPagesInput): MapPageRow[] {
     ])
 
   if (site?.domain && site.page) {
-    offer(main, setupOption(site.domain, site.page, verification), true)
+    // The setup page's own health is the install check's, so it reads `verification` rather than
+    // a stored page record — and only while that check was of this very page.
+    const verified = verification?.verified
+    const checked =
+      !!verified &&
+      normalizeHost(verified.domain) === normalizeHost(site.domain) &&
+      sameMount(verified.mount, site.page)
+    const failureCount = checked ? (verification?.failureCount ?? 0) : 0
+    offer(
+      main,
+      {
+        key: `https://${site.domain}${site.page}`,
+        mount: site.page,
+        failureCount,
+        health: health({
+          verified: checked ? failureCount < CANONICAL_FAILURE_LIMIT : null,
+          failureCount,
+          queryOnly: !!verified?.base && verification?.routingProbe?.verdict === 'query',
+        }),
+      },
+      true,
+    )
   }
   for (const [key, page] of Object.entries(pages ?? {})) {
     const parts = splitMountKey(key)
@@ -102,14 +123,12 @@ export function mapPageRows(input: MapPagesInput): MapPageRow[] {
     offer(page.locale, {
       key,
       mount: parts.mount,
-      health: !page.verifiedAt
-        ? 'stopped'
-        : failureCount > 0
-          ? 'failing'
-          : typeof page.base === 'string' && page.routing === 'query'
-            ? 'query-only'
-            : 'live',
       failureCount,
+      health: health({
+        verified: !!page.verifiedAt,
+        failureCount,
+        queryOnly: typeof page.base === 'string' && page.routing === 'query',
+      }),
     })
   }
   for (const key of languagePageCandidates({
@@ -141,32 +160,19 @@ export function mapPageRows(input: MapPagesInput): MapPageRow[] {
     })
 }
 
-/** The setup page as an option: its health is the install check's. */
-function setupOption(
-  domain: string,
-  page: string,
-  verification: CanonicalVerification | null | undefined,
-): Offered {
-  const verified = verification?.verified
-  const current =
-    !!verified &&
-    normalizeHost(verified.domain) === normalizeHost(domain) &&
-    sameMount(verified.mount, page)
-  const failureCount = current ? (verification?.failureCount ?? 0) : 0
-  return {
-    key: `https://${domain}${page}`,
-    mount: page,
-    health: !current
-      ? 'unchecked'
-      : failureCount >= CANONICAL_FAILURE_LIMIT
-        ? 'stopped'
-        : failureCount > 0
-          ? 'failing'
-          : verified?.base && verification?.routingProbe?.verdict === 'query'
-            ? 'query-only'
-            : 'live',
-    failureCount,
-  }
+/**
+ * The ladder every page climbs, stored or the setup page's own: `verified` is `null` while no
+ * check has looked at it yet, and `false` once one has given up on it.
+ */
+function health(args: {
+  verified: boolean | null
+  failureCount: number
+  queryOnly: boolean
+}): PageHealth {
+  if (args.verified === null) return 'unchecked'
+  if (!args.verified) return 'stopped'
+  if (args.failureCount > 0) return 'failing'
+  return args.queryOnly ? 'query-only' : 'live'
 }
 
 /** What the status column says about a row's selected page: a word, its tone, and a note. */
