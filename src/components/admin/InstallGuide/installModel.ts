@@ -6,6 +6,7 @@ import type { InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { ReportedMount } from '@/lib/clients/site'
 import {
+  hasSearchListings,
   isPrimaryPage,
   MIN_EMBED_HEIGHT_PX,
   MIN_EMBED_WIDTH_PX,
@@ -700,7 +701,7 @@ export function installForRecord(args: RecordArgs): {
   milestones: Milestone[]
 } {
   const { site, embedMetadata, verification, owned, regionName } = args
-  const listed = !site?.track || TRACK_META[site.track].searchListings !== false
+  const listed = hasSearchListings(site?.track)
   const model = buildInstallModel({
     embedMetadata,
     verification,
