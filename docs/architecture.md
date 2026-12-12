@@ -62,7 +62,7 @@ It checks `NODE_ENV`, deliberately, so a Railway preview (which also runs `NODE_
 
 `src/payload.config.ts` configures the pool and query depth.
 
-- **Pool** — `pool.max` (`DATABASE_POOL_MAX`, default `20`). Measured 2026-07: `max_connections` is 100 (97 usable), with 1 production replica. Peak load is `pool.max × replicas`, plus deploy overlap (the new container runs migrations while the old one drains), plus ~5-10 Postgres internals. That is about 50 at `max=20`, comfortable under 97. **Before adding a 2nd replica**, drop `max` to ~30-35 or raise `max_connections`: steady load alone would then reach 40, and overlap can approach 80.
+- **Pool** — `pool.max` (`DATABASE_POOL_MAX`, default `20`). Measured 2026-07: `max_connections` is 100 (97 usable), with 1 production replica. Peak load is `pool.max × replicas`, plus deploy overlap (the new container runs migrations while the old one drains), plus ~5-10 Postgres internals and whatever an operator's own `psql` holds open. That is about 50 at `max=20`, comfortable under 97. **Before adding a 2nd replica**, lower `max` or raise `max_connections`: at today's `max`, two replicas reach 40 steady and can approach 80 in deploy overlap, leaving almost nothing for the internals and an operator's session.
 - **Depth caps** — `defaultDepth: 2`, `maxDepth: 3` (Payload's default is 10). `maxDepth` clamps any caller-requested `depth`, and is surfaced as the OpenAPI `depth` parameter's `maximum`.
 
 ## `next.config.ts`
