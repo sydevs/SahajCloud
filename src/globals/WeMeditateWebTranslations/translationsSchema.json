@@ -255,6 +255,11 @@
               "type": "string",
               "default": "Technique",
               "description": "Name of the \"Technique\" article category, shown as a filter chip and on article cards."
+            },
+            "tag_subtle_system": {
+              "type": "string",
+              "default": "Subtle System",
+              "description": "Name of the \"Subtle System\" article category, shown as a filter chip and on article cards."
             }
           },
           "additionalProperties": false
