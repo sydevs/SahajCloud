@@ -22,14 +22,16 @@ export default defineConfig([
       // Console warnings (good for production code)
       'no-console': 'warn',
 
-      // Zod ships a parser for most of what a `.refine` predicate spells, and one
-      // inside a `jsonField` schema is dropped from the emitted JSON Schema, so the
-      // check never runs on a save. ⚠ Flat config replaces a rule's options per
+      // Zod ships a parser for most of what a `.refine` predicate spells, and
+      // `z.toJSONSchema` drops a refinement silently, so one inside a `jsonField`
+      // schema never runs on a save. ⚠ Flat config replaces a rule's options per
       // block: a later block listing this rule must carry this selector too.
       'no-restricted-syntax': [
         'error',
         {
           selector: 'CallExpression[callee.property.name=/^(refine|superRefine)$/]',
+          // shortcut: only review enforces the reason after `--`; wire
+          // `eslint-comments/require-description` once a bare disable lands.
           message:
             'Try a built-in Zod check first: .regex(), .min(), z.email(), z.url(), z.iso.date(). Keep .refine only behind an eslint-disable-next-line saying why none fits.',
         },

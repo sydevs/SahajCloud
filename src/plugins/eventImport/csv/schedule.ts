@@ -147,7 +147,7 @@ export function mapCsvSchedule(
   const cells = Object.fromEntries(
     Object.keys(scheduleColumns.shape).map((key) => [key, values[key] ?? '']),
   )
-  // eslint-disable-next-line no-restricted-syntax -- `crossChecks` reads one column against another, which no single-field check can
+  // eslint-disable-next-line no-restricted-syntax -- `crossChecks` reads one column against another
   const parsed = scheduleColumns.superRefine(crossChecks(today)).safeParse(cells)
   if (!parsed.success) return { ok: false, errors: messagesOf(parsed.error.issues, values) }
   const row = parsed.data
