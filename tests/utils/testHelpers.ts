@@ -23,6 +23,7 @@ import { eventImportPlugin } from '@/plugins/eventImport'
 import { formsPlugin } from '@/plugins/formBuilder'
 import { loginPlugin } from '@/plugins/login'
 import { managersLoginHere } from '@/plugins/previewAdmin'
+import { translatableFieldsPlugin } from '@/plugins/translatableFields'
 import { usagePlugin } from '@/plugins/usage'
 import { virtualFieldsPlugin } from '@/plugins/virtualFields'
 import { writeGuardPlugin } from '@/plugins/writeGuard'
@@ -150,6 +151,8 @@ function createBaseTestConfig(emailConfig: any, schemaName: string, debug = fals
       enableConcurrencyControl: true,
     },
     plugins: [
+      // First, as in payload.config.ts.
+      translatableFieldsPlugin,
       // Form builder: creates `forms` and the unified `user-submissions`
       // intake. Configured in one place, shared with the real config — a
       // plugin configured in only one of the two behaves differently under

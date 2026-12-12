@@ -89,11 +89,10 @@ const openapi = {
       name: 'locale',
       in: 'query',
       required: false,
-      // `all` is deliberately absent: `events` has no localized field, so a
-      // cross-locale read of this endpoint resolves to the same feature
-      // collection. The `locale` parameter on the collection reads documents it
-      // (`clientReadParametersDocs.ts`), which is where a consumer looks.
-      description: 'Locale for localized fields.',
+      // `all` is deliberately absent: a map draws one language, and every
+      // locale of the address is on `GET /api/events` for a consumer that
+      // wants them (`clientReadParametersDocs.ts`).
+      description: 'Locale for localized fields: the street and town of each class.',
       schema: { type: 'string', enum: LOCALES.map((l) => l.code) },
     },
   ],

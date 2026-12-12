@@ -44,6 +44,7 @@ import {
   storagePlugin,
 } from '@/plugins/storage'
 import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
+import { translatableFieldsPlugin } from '@/plugins/translatableFields'
 import { uploadErrorPlugin } from '@/plugins/uploadErrors'
 import { usagePlugin } from '@/plugins/usage'
 import { virtualFieldsPlugin } from '@/plugins/virtualFields'
@@ -312,6 +313,9 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     // Plugins configuration
     // All plugins use `enabled` attribute for conditional loading based on environment
     plugins: [
+      // First, so every plugin below sees a translatable field as the rows and
+      // the computed field it becomes (`src/plugins/translatableFields`).
+      translatableFieldsPlugin,
       // OpenAPI spec generation (disabled in E2E tests)
       openapi({
         ...openapiOptions,

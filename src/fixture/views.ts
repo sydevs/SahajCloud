@@ -107,6 +107,7 @@ export const VIEWS: ViewRegistry = {
     doc('regions', REGION_CITY),
   ),
   '@/components/admin/StringSelectField#default': links(doc('events', EVENT_THURSDAY)),
+  '@/components/admin/TranslatableField#default': links(doc('events', EVENT_THURSDAY)),
   '@/components/admin/FlatArrayField#default': links(
     doc('events', EVENT_THURSDAY),
     doc('app-cards', 1_021_004),
