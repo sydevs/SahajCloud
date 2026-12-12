@@ -1,6 +1,6 @@
 'use client'
 
-import type { MapPageRow } from './mapPageRows'
+import type { MapPageRow, PageOption } from './mapPageRows'
 import type { Action, Notice, PlatformId, Step, TrackId } from './steps'
 import type { InstallValues } from './templates'
 
@@ -29,7 +29,12 @@ import {
 } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { EmbedHeight } from '@/lib/clients/site'
-import { ownedHost, primaryPageUrl, reportedMountsFor } from '@/lib/clients/site'
+import {
+  normalizeMountPath,
+  ownedHost,
+  primaryPageUrl,
+  reportedMountsFor,
+} from '@/lib/clients/site'
 import type { CanonicalVerification } from '@/lib/clients/verification'
 import type { Client, ClientLanguagePages } from '@/payload-types'
 
@@ -681,6 +686,25 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
                     setAddressInput(`https://${domain}${page}`)
                     saveSite({ domain, page })
                   }}
+                  onRemove={async (option) => {
+                    await fetch(`/api/clients/${clientId}/forget-page`, {
+                      method: 'POST',
+                      credentials: 'include',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ page: option.key }),
+                    }).catch(() => null)
+                    // A pick naming the page goes with it, so a page put back later is not
+                    // chosen again unseen.
+                    const kept = Object.entries(pageChoices ?? {}).filter(
+                      ([, mount]) => normalizeMountPath(mount) !== normalizeMountPath(option.mount),
+                    )
+                    if (kept.length !== Object.keys(pageChoices ?? {}).length) {
+                      const next = Object.fromEntries(kept)
+                      setPageChoices(next)
+                      save({ site: { languagePages: next } })
+                    }
+                    await reread()
+                  }}
                   rows={model.mapPages}
                 />
               ) : null}
@@ -957,10 +981,12 @@ function MapPagesCard({
   rows,
   onPick,
   onPickDefault,
+  onRemove,
 }: {
   rows: MapPageRow[]
   onPick: (locale: string, mount: string) => void
   onPickDefault: (mount: string) => void
+  onRemove: (option: PageOption) => Promise<void>
 }): React.ReactElement {
   const state = mapPagesState(rows)
   const foldKey = useFoldKey(state)
@@ -974,7 +1000,7 @@ function MapPagesCard({
         initCollapsed={state === 'pass'}
       >
         {/* No list of problems under the table: its Status column already names each one. */}
-        <MapPages onPick={onPick} onPickDefault={onPickDefault} rows={rows} />
+        <MapPages onPick={onPick} onPickDefault={onPickDefault} onRemove={onRemove} rows={rows} />
       </Collapsible>
     </li>
   )

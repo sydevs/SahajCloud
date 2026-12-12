@@ -40,6 +40,11 @@ export interface PageOption {
   address: string
   health: PageHealth
   failureCount: number
+  /**
+   * Whether the volunteer may drop it: a page the check can no longer find, which is what one
+   * taken off the site looks like. Never the setup page, which step 2's address changes.
+   */
+  removable: boolean
 }
 
 export interface MapPageRow {
@@ -60,6 +65,8 @@ export interface MapPagesInput {
   verification: CanonicalVerification | null | undefined
 }
 
+type Offered = Omit<PageOption, 'address' | 'removable'>
+
 const addressOf = (key: string) => {
   const parts = splitMountKey(key)
   return parts ? `${parts.domain}${normalizeMountPath(parts.mount)}` : key
@@ -76,13 +83,19 @@ export function mapPageRows(input: MapPagesInput): MapPageRow[] {
   const counting = countingLanguagePages({ pages, choices, site, primaryLanguage: language })
 
   const options = new Map<string, PageOption[]>()
-  const offer = (locale: string, option: Omit<PageOption, 'address'>) =>
+  const offer = (locale: string, option: Offered, setup = false) =>
     options.set(locale, [
       ...(options.get(locale) ?? []),
-      { ...option, address: addressOf(option.key) },
+      {
+        ...option,
+        address: addressOf(option.key),
+        removable: !setup && (option.health === 'failing' || option.health === 'stopped'),
+      },
     ])
 
-  if (site?.domain && site.page) offer(main, setupOption(site.domain, site.page, verification))
+  if (site?.domain && site.page) {
+    offer(main, setupOption(site.domain, site.page, verification), true)
+  }
   for (const [key, page] of Object.entries(pages ?? {})) {
     const parts = splitMountKey(key)
     if (!parts || !page.locale || !hosts.includes(normalizeHost(parts.domain) ?? '')) continue
@@ -129,7 +142,7 @@ function setupOption(
   domain: string,
   page: string,
   verification: CanonicalVerification | null | undefined,
-): Omit<PageOption, 'address'> {
+): Offered {
   const verified = verification?.verified
   const current =
     !!verified &&

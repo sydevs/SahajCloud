@@ -1,8 +1,8 @@
 'use client'
 
-import type { MapPageRow } from './mapPageRows'
+import type { MapPageRow, PageOption } from './mapPageRows'
 
-import { ExternalLinkIcon } from '@payloadcms/ui'
+import { Button, ExternalLinkIcon } from '@payloadcms/ui'
 import React from 'react'
 
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
@@ -25,8 +25,11 @@ export function MapPages(props: {
   rows: MapPageRow[]
   onPick: (locale: string, mount: string) => void
   onPickDefault: (mount: string) => void
+  /** Drop a page the check can no longer find; resolves once the row is re-read. */
+  onRemove: (option: PageOption) => Promise<void>
 }): React.ReactElement {
-  const { rows, onPick, onPickDefault } = props
+  const { rows, onPick, onPickDefault, onRemove } = props
+  const [removing, setRemoving] = React.useState<string | null>(null)
   return (
     <>
       <p className={styles.intro}>
@@ -34,7 +37,7 @@ export function MapPages(props: {
         you have multiple pages for a single language, you can select which is the official page
         below. This feature is used to improve your Google search ranking.
       </p>
-      <div className={styles.appearanceTable}>
+      <div className={`${styles.appearanceTable} ${styles.mapPagesTable}`}>
         <StackedTable
           appearance="condensed"
           columns={[
@@ -90,6 +93,23 @@ export function MapPages(props: {
                             >
                               <ExternalLinkIcon />
                             </a>
+                          ) : null}
+                          {option.removable ? (
+                            <span className={styles.removePage}>
+                              <Button
+                                aria-label={`Remove ${option.address}`}
+                                buttonStyle="secondary"
+                                disabled={removing !== null}
+                                margin={false}
+                                onClick={() => {
+                                  setRemoving(option.key)
+                                  void onRemove(option).finally(() => setRemoving(null))
+                                }}
+                                size="xsmall"
+                              >
+                                {removing === option.key ? 'Removing…' : 'Remove'}
+                              </Button>
+                            </span>
                           ) : null}
                         </span>
                       </span>

@@ -105,6 +105,10 @@ describe('mapPageRows', () => {
       es: 'stopped',
     })
     expect(mapPageProblems(list)).toHaveLength(3)
+    // Only a page the check can no longer find may be removed.
+    expect(
+      list.flatMap((row) => row.options.filter((o) => o.removable).map((o) => o.mount)),
+    ).toEqual(['/fr/cours', '/es/clases'])
     expect(mapPagesState(list)).toBe('fail')
   })
 

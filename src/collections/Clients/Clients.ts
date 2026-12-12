@@ -42,6 +42,7 @@ import { abuseScoreSchema, calculateAbuseScore } from '@/plugins/usage'
 import { atlasWrites, isAtlasClient } from './access'
 import { atlasPreviewTarget } from './atlasPreviewTarget'
 import { clientEmailPreview } from './endpoints/emailPreview'
+import { forgetMapPage } from './endpoints/forgetPage'
 import { clientEmbedReport } from './endpoints/report'
 import { verifyEmbedOnDemand } from './endpoints/verifyEmbed'
 import { ensureClientId } from './hooks/ensureClientId'
@@ -1053,6 +1054,7 @@ export const Clients: CollectionConfig = {
     clientEmailPreview,
     clientEmbedReport,
     verifyEmbedOnDemand,
+    forgetMapPage,
     ...secretFieldEndpoints('clients'),
   ],
   hooks: {

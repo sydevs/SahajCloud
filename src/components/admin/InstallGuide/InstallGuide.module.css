@@ -375,6 +375,16 @@
   overflow-wrap: anywhere;
 }
 
+.mapPagesTable {
+  margin-top: var(--base);
+}
+
+/* Beneath the address: a page taken off the site is dropped from the list here. */
+.removePage {
+  display: block;
+  margin-top: calc(var(--base) * 0.25);
+}
+
 .openPage {
   display: inline-flex;
   margin-left: calc(var(--base) * 0.25);
