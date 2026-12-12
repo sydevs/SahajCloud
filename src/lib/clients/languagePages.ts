@@ -64,21 +64,6 @@ function addressOf(
   }
 }
 
-/** Every verified page beside the setup page, grouped by locale code. */
-export function verifiedLanguagePages(args: {
-  pages: ClientLanguagePages | null | undefined
-  site: SiteFields | null | undefined
-}): Map<string, PageAddress[]> {
-  const hosts = siteHosts(args.site?.domain)
-  const byLanguage = new Map<string, PageAddress[]>()
-  for (const [key, page] of Object.entries(args.pages ?? {})) {
-    const address = addressOf(key, page, hosts)
-    if (!address) continue
-    byLanguage.set(page.locale!, [...(byLanguage.get(page.locale!) ?? []), address])
-  }
-  return byLanguage
-}
-
 /**
  * The page that counts for each language other than the setup page's, keyed by locale code.
  *
@@ -93,14 +78,21 @@ export function countingLanguagePages(args: {
   site: SiteFields | null | undefined
   primaryLanguage: string | null | undefined
 }): Map<string, PageAddress> {
+  const hosts = siteHosts(args.site?.domain)
   const primary = localeForLanguage(args.primaryLanguage)
+
+  const verified = new Map<string, PageAddress[]>()
+  for (const [key, page] of Object.entries(args.pages ?? {})) {
+    const address = addressOf(key, page, hosts)
+    if (!address || page.locale === primary) continue
+    verified.set(page.locale!, [...(verified.get(page.locale!) ?? []), address])
+  }
+
   const counting = new Map<string, PageAddress>()
-  for (const [language, list] of verifiedLanguagePages(args)) {
+  for (const [language, list] of verified) {
     const chosen = args.choices?.[language]
-    if (language === primary) continue
     const pick =
-      (chosen &&
-        list.find((address) => sameMount(address.mount, chosen))) ||
+      (chosen && list.find((address) => sameMount(address.mount, chosen))) ||
       [...list].sort(
         (a, b) => a.verifiedAt.localeCompare(b.verifiedAt) || a.key.localeCompare(b.key),
       )[0]
