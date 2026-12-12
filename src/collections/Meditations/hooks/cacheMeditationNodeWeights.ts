@@ -7,11 +7,11 @@ import {
   normalizeMeditationFrames,
   reportMeditationNodeWeightsCacheError,
 } from '@/lib/meditations/frames'
-import { recomputeWeightsForMeditation } from '@/lib/meditations/nodeWeights'
+import { recomputeNodeCacheForMeditation } from '@/lib/meditations/nodeWeights'
 
 /**
  * beforeChange hook: compute the derived `subtleSystemNodeWeights` cache and
- * hand it to the save already in flight.
+ * its `primaryNode`, and hand both to the save already in flight.
  *
  * Riding the save is what makes the cache correct rather than merely fresh.
  * Payload writes the main row and the `latest: true` version row from one
@@ -24,7 +24,7 @@ import { recomputeWeightsForMeditation } from '@/lib/meditations/nodeWeights'
  * that row. Recomputing unconditionally is what keeps the stale value from
  * landing — it is the reason no version-row write is needed anywhere (#843).
  *
- * Never throws (#390). A compute failure clears the column and reports.
+ * Never throws (#390). A compute failure clears both columns and reports.
  *
  * `context.skipRecomputeNodeWeights` still opts a write out, for a caller
  * setting the column deliberately.
@@ -49,6 +49,7 @@ export const cacheMeditationNodeWeights: CollectionBeforeChangeHook = async ({
 
   if (normalized.frames.length === 0) {
     data.subtleSystemNodeWeights = null
+    data.primaryNode = null
     return data
   }
 
@@ -67,13 +68,13 @@ export const cacheMeditationNodeWeights: CollectionBeforeChangeHook = async ({
     },
     async () => {
       try {
-        data.subtleSystemNodeWeights = await recomputeWeightsForMeditation(
-          req.payload,
-          { duration, frames },
-          req,
+        Object.assign(
+          data,
+          await recomputeNodeCacheForMeditation(req.payload, { duration, frames }, req),
         )
       } catch (error) {
         data.subtleSystemNodeWeights = null
+        data.primaryNode = null
 
         reportMeditationNodeWeightsCacheError({
           diagnostics: {

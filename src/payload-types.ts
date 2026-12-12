@@ -3181,6 +3181,10 @@ export interface Meditation {
    */
   title?: string | null;
   /**
+   * The subtle-system node this meditation spends the most on-screen time on, derived from its frames. A front-end names the meditation from this node's localized name. Public Title is the English wording of the same node.
+   */
+  primaryNode?: (number | null) | SubtleSystemNode;
+  /**
    * Choose an image tagged “meditation”.
    */
   thumbnail?: (number | null) | Image;
@@ -3554,74 +3558,46 @@ export interface PayloadJob {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "lessons".
+ * via the `definition` "subtle-system-nodes".
  */
-export interface Lesson {
+export interface SubtleSystemNode {
   id: number;
-  title?: string | null;
   /**
-   * Story panels to introduce this lesson.
+   * Identifier for this chakra or nadi. Closed enum of 12 values.
    */
-  panels?:
-    | {
-        title?: string | null;
-        text?: string | null;
-        /**
-         * Image or video for this panel.
-         */
-        media?: (number | null) | File;
-        id?: string | null;
-      }[]
-    | null;
+  slug:
+    | 'mooladhara'
+    | 'swadhistan'
+    | 'nabhi'
+    | 'void'
+    | 'anahat'
+    | 'vishuddhi'
+    | 'agnya'
+    | 'sahasrara'
+    | 'kundalini'
+    | 'pingala'
+    | 'ida'
+    | 'sushumna';
   /**
-   * Link to a related guided meditation or video that complements this lesson content.
+   * What this node is called in the current language, e.g. "Anahat" or "Right Channel". Sites name a meditation from it ("Meditation for Anahat").
    */
-  meditation?:
-    | ({
-        relationTo: 'meditations';
-        value: number | Meditation;
-      } | null)
-    | ({
-        relationTo: 'videos';
-        value: number | Video;
-      } | null)
-    | ({
-        relationTo: 'lectures';
-        value: number | Lecture;
-      } | null);
+  name?: string | null;
   /**
-   * Overrides the default pre-meditation lines for this step. Leave blank to use the translation default.
+   * Page describing this node. Used by app/web clients to render details.
    */
-  preMeditationLines?: string | null;
-  /**
-   * Audio introduction to this lesson, narrated in the language you are editing. MP3 only. It is transcribed automatically, and the transcript is its subtitles.
-   */
-  introAudio?: (number | null) | File;
-  introSubtitles?: Subtitles;
-  article?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  unit: 'Unit 1' | 'Unit 2' | 'Unit 3' | 'Unit 4' | 'Unit 5' | 'Unit 6' | 'Unit 7';
-  /**
-   * This will determine the order of the path steps
-   */
-  step: number;
-  icon: number | Image;
+  page: number | Page;
+  lectures?: {
+    docs?: (number | Lecture)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  frames?: {
+    docs?: (number | Frame)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   updatedAt: string;
   createdAt: string;
-  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4340,45 +4316,6 @@ export interface UserChoice {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "subtle-system-nodes".
- */
-export interface SubtleSystemNode {
-  id: number;
-  /**
-   * Identifier for this chakra or nadi. Closed enum of 12 values.
-   */
-  slug:
-    | 'mooladhara'
-    | 'swadhistan'
-    | 'nabhi'
-    | 'void'
-    | 'anahat'
-    | 'vishuddhi'
-    | 'agnya'
-    | 'sahasrara'
-    | 'kundalini'
-    | 'pingala'
-    | 'ida'
-    | 'sushumna';
-  /**
-   * Page describing this node. Used by app/web clients to render details.
-   */
-  page: number | Page;
-  lectures?: {
-    docs?: (number | Lecture)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  frames?: {
-    docs?: (number | Frame)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "frames".
  */
 export interface Frame {
@@ -4441,6 +4378,77 @@ export interface Frame {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "lessons".
+ */
+export interface Lesson {
+  id: number;
+  title?: string | null;
+  /**
+   * Story panels to introduce this lesson.
+   */
+  panels?:
+    | {
+        title?: string | null;
+        text?: string | null;
+        /**
+         * Image or video for this panel.
+         */
+        media?: (number | null) | File;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Link to a related guided meditation or video that complements this lesson content.
+   */
+  meditation?:
+    | ({
+        relationTo: 'meditations';
+        value: number | Meditation;
+      } | null)
+    | ({
+        relationTo: 'videos';
+        value: number | Video;
+      } | null)
+    | ({
+        relationTo: 'lectures';
+        value: number | Lecture;
+      } | null);
+  /**
+   * Overrides the default pre-meditation lines for this step. Leave blank to use the translation default.
+   */
+  preMeditationLines?: string | null;
+  /**
+   * Audio introduction to this lesson, narrated in the language you are editing. MP3 only. It is transcribed automatically, and the transcript is its subtitles.
+   */
+  introAudio?: (number | null) | File;
+  introSubtitles?: Subtitles;
+  article?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  unit: 'Unit 1' | 'Unit 2' | 'Unit 3' | 'Unit 4' | 'Unit 5' | 'Unit 6' | 'Unit 7';
+  /**
+   * This will determine the order of the path steps
+   */
+  step: number;
+  icon: number | Image;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4662,6 +4670,7 @@ export interface MeditationsSelect<T extends boolean = true> {
   durationMinutes?: T;
   transcript?: T;
   title?: T;
+  primaryNode?: T;
   thumbnail?: T;
   type?: T;
   tagAssignments?:
@@ -5012,6 +5021,7 @@ export interface UserChoicesSelect<T extends boolean = true> {
  */
 export interface SubtleSystemNodesSelect<T extends boolean = true> {
   slug?: T;
+  name?: T;
   page?: T;
   lectures?: T;
   frames?: T;

@@ -394,6 +394,21 @@ export const Meditations: CollectionConfig = {
                 afterRead: [fallbackTitleAfterRead],
               },
             },
+            {
+              // Written with `subtleSystemNodeWeights`, from the same frame read,
+              // by `cacheMeditationNodeWeights` and the Frames cascade. Stored
+              // rather than virtual so a client can filter and sort on it.
+              name: 'primaryNode',
+              type: 'relationship',
+              relationTo: 'subtle-system-nodes',
+              hasMany: false,
+              index: true,
+              admin: {
+                readOnly: true,
+                description:
+                  "The subtle-system node this meditation spends the most on-screen time on, derived from its frames. A front-end names the meditation from this node's localized name. Public Title is the English wording of the same node.",
+              },
+            },
             mediaField({
               name: 'thumbnail',
               // Required from the second save on: a false condition makes
