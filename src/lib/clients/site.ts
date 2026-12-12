@@ -172,9 +172,7 @@ export function isPrimaryPage(
   host: string | null | undefined,
   mount: string | null | undefined,
 ): boolean {
-  return (
-    siteHosts(site?.domain).includes(normalizeHost(host) ?? '') && sameMount(site?.page, mount)
-  )
+  return siteHosts(site?.domain).includes(normalizeHost(host) ?? '') && sameMount(site?.page, mount)
 }
 
 /** The fields region ownership reads off a `clients` row. */
