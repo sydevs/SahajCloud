@@ -41,6 +41,13 @@ const verified = (embed: { locale?: string; base?: string | null; home?: string 
     },
   }) as VerificationResult
 
+const NO_PAGES = {
+  pages: null,
+  choices: null,
+  site: SITE,
+  primaryLanguage: 'fr',
+} as const
+
 describe('languagePageCandidates', () => {
   it('takes pages on the site reporting a language, newest first, never the setup page', () => {
     const embedMetadata: EmbedMetadata = {
@@ -51,7 +58,7 @@ describe('languagePageCandidates', () => {
       'https://elsewhere.org/en/map': report('2026-12-09', { locale: 'en' }),
       'https://sahajayoga.fr/old': report('2026-12-09'),
     }
-    expect(languagePageCandidates({ embedMetadata, site: SITE })).toEqual([
+    expect(languagePageCandidates({ ...NO_PAGES, embedMetadata })).toEqual([
       'https://sahajayoga.fr/fr/autre',
       'https://www.sahajayoga.fr/de/karte',
       'https://sahajayoga.fr/en/map',
@@ -65,8 +72,42 @@ describe('languagePageCandidates', () => {
         report(`2026-12-0${(i % 9) + 1}`, { locale: 'en' }),
       ]),
     )
-    expect(languagePageCandidates({ embedMetadata, site: SITE })).toHaveLength(
+    expect(languagePageCandidates({ ...NO_PAGES, embedMetadata })).toHaveLength(
       MAX_LANGUAGE_PAGE_CANDIDATES,
+    )
+  })
+
+  it('checks the page a language rests on before that language’s busier siblings', () => {
+    const resting = 'https://sahajayoga.fr/de/karte'
+    const embedMetadata: EmbedMetadata = {
+      [resting]: report('2026-10-01', { locale: 'de' }),
+      ...Object.fromEntries(
+        Array.from({ length: MAX_LANGUAGE_PAGE_CANDIDATES }, (_, i) => [
+          `https://sahajayoga.fr/de/p${i}`,
+          report(`2026-12-0${i + 1}`, { locale: 'de' }),
+        ]),
+      ),
+    }
+    const candidates = languagePageCandidates({
+      ...NO_PAGES,
+      embedMetadata,
+      pages: { [resting]: { locale: 'de', verifiedAt: '2026-10-01' } },
+    })
+    expect(candidates).toContain(resting)
+  })
+
+  it('gives every language a turn before any language a second page', () => {
+    const embedMetadata: EmbedMetadata = {
+      'https://sahajayoga.fr/de/karte': report('2026-10-01', { locale: 'de' }),
+      ...Object.fromEntries(
+        Array.from({ length: MAX_LANGUAGE_PAGE_CANDIDATES }, (_, i) => [
+          `https://sahajayoga.fr/en/p${i}`,
+          report(`2026-12-0${i + 1}`, { locale: 'en' }),
+        ]),
+      ),
+    }
+    expect(languagePageCandidates({ ...NO_PAGES, embedMetadata })).toContain(
+      'https://sahajayoga.fr/de/karte',
     )
   })
 })

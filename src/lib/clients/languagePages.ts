@@ -38,7 +38,7 @@ export interface PageAddress {
 }
 
 /**
- * At most this many pages in other languages are checked per service and pass — each costs a
+ * At most this many pages beside the setup page are checked per service and pass — each costs a
  * browser render, two more when it path-routes. A site has one page per language it publishes in;
  * the bound only stops a site reporting dozens of pages from spending a night's renders.
  */
@@ -111,26 +111,59 @@ export function countingLanguagePages(args: {
 
 /**
  * The reported pages worth loading: on the service's domain, not the setup page, and reporting a
- * language. Newest report first, so a page still live is checked before one last seen months ago.
+ * language.
+ *
+ * ⚠ **The page a language rests on is checked first, and the languages then take turns.**
+ * {@link nextLanguagePages} keeps only the keys a pass checked, so a page crowded out of the
+ * window loses its stored record — and its language loses the canonical and the alternate built
+ * on it. Report order alone let one busy language spend the whole window on its own pages.
+ *
+ * shortcut: a site reporting pages in more than {@link MAX_LANGUAGE_PAGE_CANDIDATES} languages
+ * still drops the last ones. Carry an unchecked stored page through the fold once one does.
  */
 export function languagePageCandidates(args: {
   embedMetadata: EmbedMetadata | null | undefined
+  pages: ClientLanguagePages | null | undefined
+  choices: ClientLanguagePageChoices | null | undefined
   site: SiteFields | null | undefined
+  primaryLanguage: string | null | undefined
 }): string[] {
   const { embedMetadata, site } = args
   if (!embedMetadata || !site?.domain) return []
   const hosts = siteHosts(site.domain)
+  const counting = countingLanguagePages(args)
 
-  return Object.entries(embedMetadata)
-    .filter(([key, record]) => {
+  const reported = Object.entries(embedMetadata)
+    .flatMap(([key, record]) => {
       const parts = splitMountKey(key)
-      if (!parts || !hosts.includes(normalizeHost(parts.domain) ?? '')) return false
-      if (isPrimaryPage(site, parts.domain, parts.mount)) return false
-      return typeof record.locale === 'string'
+      if (!parts || typeof record.locale !== 'string') return []
+      if (!hosts.includes(normalizeHost(parts.domain) ?? '')) return []
+      if (isPrimaryPage(site, parts.domain, parts.mount)) return []
+      // The maintainer's pick, then the page counting today: one serves the canonical now, the
+      // other is what a check would promote to it.
+      const resting = [args.choices?.[record.locale], counting.get(record.locale)?.mount]
+      const rank = resting.findIndex((mount) => sameMount(mount, parts.mount))
+      return [
+        {
+          key,
+          locale: record.locale,
+          lastSeen: record.lastSeen,
+          rank: rank < 0 ? resting.length : rank,
+        },
+      ]
     })
-    .sort(([, a], [, b]) => b.lastSeen.localeCompare(a.lastSeen))
+    .sort((a, b) => a.rank - b.rank || b.lastSeen.localeCompare(a.lastSeen))
+
+  const taken = new Map<string, number>()
+  return reported
+    .map((entry) => {
+      const turn = taken.get(entry.locale) ?? 0
+      taken.set(entry.locale, turn + 1)
+      return { key: entry.key, turn }
+    })
+    .sort((a, b) => a.turn - b.turn)
     .slice(0, MAX_LANGUAGE_PAGE_CANDIDATES)
-    .map(([key]) => key)
+    .map(({ key }) => key)
 }
 
 /** What one pass learned about one candidate page. */

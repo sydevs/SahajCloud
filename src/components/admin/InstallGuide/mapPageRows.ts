@@ -112,7 +112,13 @@ export function mapPageRows(input: MapPagesInput): MapPageRow[] {
       failureCount,
     })
   }
-  for (const key of languagePageCandidates({ embedMetadata, site })) {
+  for (const key of languagePageCandidates({
+    embedMetadata,
+    pages,
+    choices,
+    site,
+    primaryLanguage: language,
+  })) {
     const locale = embedMetadata?.[key]?.locale
     const parts = splitMountKey(key)
     if (!locale || !parts || pages?.[key]) continue

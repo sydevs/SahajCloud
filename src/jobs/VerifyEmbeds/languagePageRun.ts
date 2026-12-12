@@ -30,7 +30,10 @@ export async function verifyLanguagePages(args: {
   const current = client.canonical?.pages ?? null
   const candidates = languagePageCandidates({
     embedMetadata: client.embedMetadata as EmbedMetadata | null | undefined,
+    pages: current,
+    choices: client.site?.languagePages,
     site: client.site,
+    primaryLanguage: client.language,
   })
   if (candidates.length === 0 && Object.keys(current ?? {}).length === 0) return null
 
