@@ -209,7 +209,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const [verification, setVerification] = useState(props.initialVerification)
   const [languagePages, setLanguagePages] = useState(props.initialLanguagePages)
   const [pageChoices, setPageChoices] = useState(saved?.languagePages ?? null)
-  const { state: saveState, save } = useSiteSave(clientId)
+  const { state: saveState, save, report } = useSiteSave(clientId)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ from: CheckSource; banner: BannerContent } | null>(null)
 
@@ -681,12 +681,15 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
                     saveSite({ domain, page })
                   }}
                   onRemove={async (option) => {
-                    await fetch(`/api/clients/${clientId}/forget-page`, {
-                      method: 'POST',
-                      credentials: 'include',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ page: option.key }),
-                    }).catch(() => null)
+                    report('saving')
+                    const dropped = await post(`/api/clients/${clientId}/forget-page`, {
+                      page: option.key,
+                    })
+                    if (!dropped) {
+                      report('error')
+                      return
+                    }
+                    report('saved')
                     // A pick naming the page goes with it, so a page put back later is not
                     // chosen again unseen.
                     const kept = Object.entries(pageChoices ?? {}).filter(
@@ -765,9 +768,16 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
 }
 
 /** POST to one of this service's endpoints; `null` for anything but a JSON 200. */
-async function post<T>(url: string): Promise<T | null> {
+async function post<T>(url: string, body?: unknown): Promise<T | null> {
   try {
-    const response = await fetch(url, { method: 'POST', credentials: 'include' })
+    const response = await fetch(url, {
+      method: 'POST',
+      credentials: 'include',
+      ...(body !== undefined && {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    })
     return response.ok ? ((await response.json()) as T) : null
   } catch {
     return null
@@ -812,7 +822,9 @@ function useSiteSave(clientId: number) {
     }
     return Object.assign(run, { flush: () => queue.current })
   }, [clientId])
-  return { state, save }
+  // `report` is for a write of the tab's own, such as dropping a map page, so its outcome reaches
+  // the same word every field save does rather than passing in silence.
+  return { state, save, report: setState }
 }
 
 /** A quiet word beside a heading, saying whether the last change was kept. */
