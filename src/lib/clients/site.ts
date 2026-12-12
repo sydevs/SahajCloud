@@ -64,6 +64,17 @@ export function asksInSiteLanguage(track: SiteTrack | null | undefined): boolean
 export const MIN_EMBED_WIDTH_PX = 280
 export const MIN_EMBED_HEIGHT_PX = 360
 
+/** A box as every sentence about one spells it: width, a multiplication sign, height. */
+export function formatEmbedBox(box: { height: number; width: number }): string {
+  return `${box.width}×${box.height}`
+}
+
+/** The floors above, spelled by the one function, so no sentence quotes them by hand. */
+export const MIN_EMBED_BOX = formatEmbedBox({
+  height: MIN_EMBED_HEIGHT_PX,
+  width: MIN_EMBED_WIDTH_PX,
+})
+
 /**
  * How tall a pasted `<sahaj-atlas>` is, as `site.embedHeight` stores it: a
  * definite height, or none at all.

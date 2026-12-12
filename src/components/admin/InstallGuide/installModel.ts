@@ -7,10 +7,10 @@ import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { MapPagesClient } from '@/lib/clients/mapPages'
 import type { ReportedMount } from '@/lib/clients/site'
 import {
+  formatEmbedBox,
   hasSearchListings,
   isPrimaryPage,
-  MIN_EMBED_HEIGHT_PX,
-  MIN_EMBED_WIDTH_PX,
+  MIN_EMBED_BOX,
   reportedMountsFor,
   sameMount,
 } from '@/lib/clients/site'
@@ -108,9 +108,9 @@ export interface InstallModel {
  */
 function sizeWarningFor(box: NonNullable<VerifiedEmbed['tooSmall']>): string {
   return (
-    `Your atlas is ${box.width}×${box.height} pixels on your page — too small for the map, so ` +
+    `Your atlas is ${formatEmbedBox(box)} pixels on your page — too small for the map, so ` +
     `visitors get its heading and an Expand map button instead. It needs at least ` +
-    `${MIN_EMBED_WIDTH_PX}×${MIN_EMBED_HEIGHT_PX} pixels.`
+    `${MIN_EMBED_BOX} pixels.`
   )
 }
 
@@ -610,7 +610,7 @@ export function buildMilestones(args: {
         'room',
         'Enough room',
         'failed',
-        box ? `${box.width}×${box.height} pixels — too small for the map` : undefined,
+        box ? `${formatEmbedBox(box)} pixels — too small for the map` : undefined,
       )
     : ['verified', 'warnings'].includes(model.stage)
       ? row('room', 'Enough room', 'done', `The map has room where you put it on ${site}`)
