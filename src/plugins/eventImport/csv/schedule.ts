@@ -126,7 +126,13 @@ function crossChecks(today: Temporal.PlainDate) {
   }
 }
 
-/** The date a cell holds, or null for a blank or malformed one (refused above). */
+/**
+ * The date a cell holds, or null for a blank or malformed one.
+ *
+ * ⚠ **The re-parse is not redundant.** Zod runs an object check even when a
+ * field check has failed, handing it the raw cell, so `Temporal.PlainDate.from`
+ * would throw on `6/10/2026` here and lose the row's whole error list.
+ */
 function dateOf(value: string): null | Temporal.PlainDate {
   return value && z.iso.date().safeParse(value).success ? Temporal.PlainDate.from(value) : null
 }
