@@ -172,7 +172,9 @@ export function isPrimaryPage(
   host: string | null | undefined,
   mount: string | null | undefined,
 ): boolean {
-  return siteHosts(site?.domain).includes(normalizeHost(host) ?? '') && sameMount(site?.page, mount)
+  // A blank page is no page, where `normalizeMountPath` would read it as the root.
+  if (!site?.page) return false
+  return siteHosts(site.domain).includes(normalizeHost(host) ?? '') && sameMount(site.page, mount)
 }
 
 /** The fields region ownership reads off a `clients` row. */
