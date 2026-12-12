@@ -5,11 +5,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MapPagesInput } from '@/components/admin/InstallGuide/mapPageRows'
-import {
-  mapPageProblems,
-  mapPageRows,
-  mapPagesState,
-} from '@/components/admin/InstallGuide/mapPageRows'
+import { mapPageRows, mapPagesVerdict } from '@/components/admin/InstallGuide/mapPageRows'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { CanonicalVerification } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, EMPTY_VERIFICATION } from '@/lib/clients/verification'
@@ -104,19 +100,19 @@ describe('mapPageRows', () => {
       fr: 'failing',
       es: 'stopped',
     })
-    expect(mapPageProblems(list)).toHaveLength(3)
+    expect(mapPagesVerdict(list).problems).toHaveLength(3)
     // Only a page the check can no longer find may be removed.
     expect(
       list.flatMap((row) => row.options.filter((o) => o.removable).map((o) => o.mount)),
     ).toEqual(['/fr/cours', '/es/clases'])
-    expect(mapPagesState(list)).toBe('fail')
+    expect(mapPagesVerdict(list).state).toBe('fail')
   })
 
   it('is unchecked, not failed, while a pick waits on tonight’s check', () => {
     const list = rows({
       embedMetadata: { 'https://sahajayoga.ca/fr/cours': report('fr') },
     })
-    expect(mapPageProblems(list)).toEqual([])
-    expect(mapPagesState(list)).toBe('unknown')
+    expect(mapPagesVerdict(list).problems).toEqual([])
+    expect(mapPagesVerdict(list).state).toBe('unknown')
   })
 })

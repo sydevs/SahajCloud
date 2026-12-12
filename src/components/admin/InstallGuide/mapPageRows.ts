@@ -215,18 +215,20 @@ export function pageStatus(row: MapPageRow): {
 }
 
 /**
- * One message per row whose selected page needs the volunteer, in row order — what the card lists
- * in red and the install counts among its search problems. An unchecked page is not one: tonight's
- * check answers it without them.
+ * The card's light, and one message per row whose selected page needs the volunteer, in row
+ * order — both keyed on the status column's own tone, so the light and the lines the install
+ * counts among its search problems cannot disagree with the word beside each row. A pending page
+ * is neither a problem nor a pass: tonight's check answers it without the volunteer.
  */
-export function mapPageProblems(rows: MapPageRow[]): string[] {
-  return rows
-    .filter((row) => ['query-only', 'failing', 'stopped'].includes(row.selected.health))
-    .map((row) => `${row.name}, ${row.selected.address}: ${pageStatus(row).note}`)
-}
-
-/** The card's light: failed while any selected page needs fixing, passed once every one is live. */
-export function mapPagesState(rows: MapPageRow[]): 'pass' | 'fail' | 'unknown' {
-  if (mapPageProblems(rows).length > 0) return 'fail'
-  return rows.every((row) => row.selected.health === 'live') ? 'pass' : 'unknown'
+export function mapPagesVerdict(rows: MapPageRow[]): {
+  state: 'pass' | 'fail' | 'unknown'
+  problems: string[]
+} {
+  const statuses = rows.map((row) => ({ row, ...pageStatus(row) }))
+  const problems = statuses
+    .filter(({ tone }) => tone === 'warning' || tone === 'fail')
+    .map(({ note, row }) => `${row.name}, ${row.selected.address}: ${note}`)
+  if (problems.length > 0) return { state: 'fail', problems }
+  const every = statuses.every(({ tone }) => tone === 'pass')
+  return { state: every ? 'pass' : 'unknown', problems }
 }

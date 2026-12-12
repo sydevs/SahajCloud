@@ -47,7 +47,6 @@ import {
   type StepStatus,
 } from './installModel'
 import { InstallProgress } from './InstallProgress'
-import { mapPagesState } from './mapPageRows'
 import { MapPages } from './MapPages'
 import {
   hostHints,
@@ -701,6 +700,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
                     await reread()
                   }}
                   rows={model.mapPages}
+                  state={model.mapPagesVerdict.state}
                 />
               ) : null}
             </ol>
@@ -974,16 +974,17 @@ function useFoldKey(state: StepStatus['state'] | undefined): string {
 /** Step 4's "Your map pages" card: a step like the others, its state read from the pages picked. */
 function MapPagesCard({
   rows,
+  state,
   onPick,
   onPickDefault,
   onRemove,
 }: {
   rows: MapPageRow[]
+  state: 'pass' | 'fail' | 'unknown'
   onPick: (locale: string, mount: string) => void
   onPickDefault: (mount: string) => void
   onRemove: (option: PageOption) => Promise<void>
 }): React.ReactElement {
-  const state = mapPagesState(rows)
   const foldKey = useFoldKey(state)
   return (
     <li data-step="map-pages">

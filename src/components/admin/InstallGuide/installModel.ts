@@ -20,7 +20,7 @@ import type {
 import { isAtFailureLimit } from '@/lib/clients/verification'
 import type { Client, ClientLanguagePages } from '@/payload-types'
 
-import { mapPageProblems, mapPageRows } from './mapPageRows'
+import { mapPageRows, mapPagesVerdict } from './mapPageRows'
 import { PLATFORM_LABELS, SIZING_HELP, stepForCheck, TRACK_META } from './steps'
 
 /**
@@ -71,8 +71,8 @@ export interface InstallModel {
    * while the setup page is the only one, and on a track with no search listings.
    */
   mapPages: MapPageRow[]
-  /** What needs fixing on those pages, one line each. Counted among the search problems. */
-  pageProblems: string[]
+  /** The card's light, and what needs fixing on those pages. Counted among the search problems. */
+  mapPagesVerdict: { state: 'pass' | 'fail' | 'unknown'; problems: string[] }
   /**
    * One line about an embed the widget verified in a box too small to browse in. Empty once
    * there is no such box, which {@link problems} is what to test for.
@@ -147,7 +147,7 @@ export function buildInstallModel(args: {
     args.mapPages && track?.searchListings !== false
       ? mapPageRows({ ...args.mapPages, embedMetadata, verification })
       : []
-  const pageProblems = mapPageProblems(mapPages)
+  const pages = mapPagesVerdict(mapPages)
 
   const stepStatus: Partial<Record<StepId, StepStatus>> = {}
   const note = (step: StepId, state: StepStatus['state'], message?: string) => {
@@ -217,7 +217,7 @@ export function buildInstallModel(args: {
   const tooSmall = live ? verification?.verified?.tooSmall : undefined
   const standing: Record<InstallProblem, boolean> = {
     room: Boolean(tooSmall),
-    search: failures.length + pageProblems.length > 0,
+    search: failures.length + pages.problems.length > 0,
   }
   const problems = INSTALL_PROBLEMS.filter((problem) => standing[problem])
 
@@ -239,7 +239,7 @@ export function buildInstallModel(args: {
     stepStatus,
     failures,
     mapPages,
-    pageProblems,
+    mapPagesVerdict: pages,
     sizeWarning: tooSmall ? sizeWarningFor(tooSmall) : '',
     languageProblem,
     problems,
@@ -561,7 +561,7 @@ export function buildMilestones(args: {
   const siteKind = track ? PLATFORM_LABELS[track.platform] : undefined
   const [first, ...rest] = model.reported
   const site = verification?.verified?.domain ?? args.host ?? first?.host ?? 'your site'
-  const problems = model.failures.length + model.pageProblems.length
+  const problems = model.failures.length + model.mapPagesVerdict.problems.length
   const row = (
     id: Milestone['id'],
     label: string,

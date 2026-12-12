@@ -1086,7 +1086,7 @@ describe('installForRecord — what the stored record alone says', () => {
         },
       },
     })
-    expect(model.pageProblems).toHaveLength(1)
+    expect(model.mapPagesVerdict.problems).toHaveLength(1)
     expect(milestones.find((m) => m.id === 'search')?.state).toBe('failed')
   })
 
