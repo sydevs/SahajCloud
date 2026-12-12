@@ -1,6 +1,5 @@
 'use client'
 
-import type { MapPageRow, PageOption } from './mapPageRows'
 import type { Action, Notice, PlatformId, Step, TrackId } from './steps'
 import type { InstallValues } from './templates'
 
@@ -666,45 +665,51 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
                 stepCard(step, null, Boolean(activeTrack.more?.optional)),
               )}
               {model.mapPages.length > 0 ? (
-                <MapPagesCard
-                  onPick={(locale, mount) => {
-                    const next = { ...pageChoices, [locale]: mount }
-                    setPageChoices(next)
-                    // A group saved in part keeps its other fields: Payload fills them from the row.
-                    save({ site: { languagePages: next } })
-                  }}
-                  onPickDefault={(page) => {
-                    // The default language's page is the Atlas address: step 2's field follows.
-                    const domain = address.host ?? saved?.domain
-                    if (!domain) return
-                    setAddressInput(`https://${domain}${page}`)
-                    saveSite({ domain, page })
-                  }}
-                  onRemove={async (option) => {
-                    report('saving')
-                    const dropped = await post(`/api/clients/${clientId}/forget-page`, {
-                      page: option.key,
-                    })
-                    if (!dropped) {
-                      report('error')
-                      return
-                    }
-                    report('saved')
-                    // A pick naming the page goes with it, so a page put back later is not
-                    // chosen again unseen.
-                    const kept = Object.entries(pageChoices ?? {}).filter(
-                      ([, mount]) => !sameMount(mount, option.mount),
-                    )
-                    if (kept.length !== Object.keys(pageChoices ?? {}).length) {
-                      const next = Object.fromEntries(kept)
+                <StepShell
+                  id="map-pages"
+                  status={{ messages: [], state: model.mapPagesVerdict.state }}
+                  title="Your map pages"
+                >
+                  {/* No list of problems under the table: its Status column already names each. */}
+                  <MapPages
+                    onPick={(locale, mount) => {
+                      const next = { ...pageChoices, [locale]: mount }
                       setPageChoices(next)
+                      // A group saved in part keeps its other fields: Payload fills them from the row.
                       save({ site: { languagePages: next } })
-                    }
-                    await reread()
-                  }}
-                  rows={model.mapPages}
-                  state={model.mapPagesVerdict.state}
-                />
+                    }}
+                    onPickDefault={(page) => {
+                      // The default language's page is the Atlas address: step 2's field follows.
+                      const domain = address.host ?? saved?.domain
+                      if (!domain) return
+                      setAddressInput(`https://${domain}${page}`)
+                      saveSite({ domain, page })
+                    }}
+                    onRemove={async (option) => {
+                      report('saving')
+                      const dropped = await post(`/api/clients/${clientId}/forget-page`, {
+                        page: option.key,
+                      })
+                      if (!dropped) {
+                        report('error')
+                        return
+                      }
+                      report('saved')
+                      // A pick naming the page goes with it, so a page put back later is not
+                      // chosen again unseen.
+                      const kept = Object.entries(pageChoices ?? {}).filter(
+                        ([, mount]) => !sameMount(mount, option.mount),
+                      )
+                      if (kept.length !== Object.keys(pageChoices ?? {}).length) {
+                        const next = Object.fromEntries(kept)
+                        setPageChoices(next)
+                        save({ site: { languagePages: next } })
+                      }
+                      await reread()
+                    }}
+                    rows={model.mapPages}
+                  />
+                </StepShell>
               ) : null}
             </ol>
             {activeTrack.more.optional ||
@@ -907,6 +912,39 @@ function NoticeBanner({ notice, onSwitch }: { notice: Notice; onSwitch: (to: Tra
   )
 }
 
+/** One card in a section: its title, its light, and whatever a check says folds or opens it. */
+function StepShell({
+  id,
+  title,
+  status,
+  unobservable,
+  quiet = false,
+  children,
+}: {
+  id: string
+  title: string
+  status?: StepStatus
+  unobservable?: boolean
+  /** A card nothing checks, in a section where saying so on each one is noise. */
+  quiet?: boolean
+  children: React.ReactNode
+}): React.ReactElement {
+  const foldKey = useFoldKey(status?.state)
+  return (
+    <li data-step={id}>
+      <Collapsible
+        key={foldKey}
+        actions={quiet ? null : <StepState status={status} unobservable={unobservable} />}
+        collapsibleStyle={status?.state === 'fail' ? 'error' : 'default'}
+        header={<span className={styles.stepTitle}>{title}</span>}
+        initCollapsed={status?.state === 'pass' || status?.state === 'done'}
+      >
+        {children}
+      </Collapsible>
+    </li>
+  )
+}
+
 /** One step, its instructions, and what the checks say about it. */
 function StepCard({
   number,
@@ -920,55 +958,46 @@ function StepCard({
   number: number | null
   step: Step
   status?: StepStatus
-  /** A step nothing checks, in a section where saying so on each one is noise. */
   quiet: boolean
   embedHeight: EmbedHeight
   onEmbedHeight: (next: EmbedHeight) => void
   onSwitch: (to: TrackId) => void
 }): React.ReactElement {
   const failed = status?.state === 'fail'
-  const finished = status?.state === 'pass' || status?.state === 'done'
-  const foldKey = useFoldKey(status?.state)
   return (
-    <li data-step={step.id}>
-      <Collapsible
-        key={foldKey}
-        actions={quiet ? null : <StepState status={status} unobservable={step.unobservable} />}
-        collapsibleStyle={failed ? 'error' : 'default'}
-        header={
-          <span className={styles.stepTitle}>
-            {number === null ? step.title : `${number}. ${step.title}`}
-          </span>
-        }
-        initCollapsed={finished}
-      >
-        {step.notice ? (
-          <div className={styles.stepNotice}>
-            <NoticeBanner notice={step.notice} onSwitch={onSwitch} />
-          </div>
-        ) : null}
-        <ol className={styles.actions}>
-          {/* By position: a step's actions are a fixed list, and the custom snippet's
-              text changes with the height chosen inside it. */}
-          {step.actions.map((action, index) => (
-            <ActionItem
-              action={action}
-              embedHeight={embedHeight}
-              key={index}
-              onEmbedHeight={onEmbedHeight}
-            />
-          ))}
-        </ol>
+    <StepShell
+      id={step.id}
+      quiet={quiet}
+      status={status}
+      title={number === null ? step.title : `${number}. ${step.title}`}
+      unobservable={step.unobservable}
+    >
+      {step.notice ? (
+        <div className={styles.stepNotice}>
+          <NoticeBanner notice={step.notice} onSwitch={onSwitch} />
+        </div>
+      ) : null}
+      <ol className={styles.actions}>
+        {/* By position: a step's actions are a fixed list, and the custom snippet's
+            text changes with the height chosen inside it. */}
+        {step.actions.map((action, index) => (
+          <ActionItem
+            action={action}
+            embedHeight={embedHeight}
+            key={index}
+            onEmbedHeight={onEmbedHeight}
+          />
+        ))}
+      </ol>
 
-        {failed && status.messages.length > 0 ? (
-          <ul className={styles.stepMessages}>
-            {status.messages.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        ) : null}
-      </Collapsible>
-    </li>
+      {failed && status.messages.length > 0 ? (
+        <ul className={styles.stepMessages}>
+          {status.messages.map((message) => (
+            <li key={message}>{message}</li>
+          ))}
+        </ul>
+      ) : null}
+    </StepShell>
   )
 }
 
@@ -981,37 +1010,6 @@ function useFoldKey(state: StepStatus['state'] | undefined): string {
   const [key, setKey] = useState<string>(state ?? 'none')
   if (state && state !== 'unknown' && state !== key) setKey(state)
   return state && state !== 'unknown' ? state : key
-}
-
-/** Step 4's "Your map pages" card: a step like the others, its state read from the pages picked. */
-function MapPagesCard({
-  rows,
-  state,
-  onPick,
-  onPickDefault,
-  onRemove,
-}: {
-  rows: MapPageRow[]
-  state: 'pass' | 'fail' | 'unknown'
-  onPick: (locale: string, mount: string) => void
-  onPickDefault: (mount: string) => void
-  onRemove: (option: PageOption) => Promise<void>
-}): React.ReactElement {
-  const foldKey = useFoldKey(state)
-  return (
-    <li data-step="map-pages">
-      <Collapsible
-        key={foldKey}
-        actions={<StepState status={{ state, messages: [] }} />}
-        collapsibleStyle={state === 'fail' ? 'error' : 'default'}
-        header={<span className={styles.stepTitle}>Your map pages</span>}
-        initCollapsed={state === 'pass'}
-      >
-        {/* No list of problems under the table: its Status column already names each one. */}
-        <MapPages onPick={onPick} onPickDefault={onPickDefault} onRemove={onRemove} rows={rows} />
-      </Collapsible>
-    </li>
-  )
 }
 
 /**
