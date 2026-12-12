@@ -2,7 +2,7 @@ import type { Endpoint } from 'payload'
 
 import { z } from 'zod'
 
-import { normalizeMountPath, siteHosts } from '@/lib/clients/site'
+import { isPrimaryPage, sameMount, siteHosts } from '@/lib/clients/site'
 import { splitMountKey } from '@/lib/clients/verification'
 import { errorResponse, parseBody, requireActiveManager } from '@/lib/endpoints'
 import type { Client } from '@/payload-types'
@@ -29,14 +29,13 @@ export function keysForPage(
   const target = splitMountKey(page)
   const hosts = siteHosts(site?.domain)
   if (!target || !hosts.includes(normalizeHost(target.domain) ?? '')) return []
-  const mount = normalizeMountPath(target.mount)
-  if (site?.page && normalizeMountPath(site.page) === mount) return []
+  if (isPrimaryPage(site, target.domain, target.mount)) return []
   return Object.keys(record ?? {}).filter((key) => {
     const parts = splitMountKey(key)
     return (
       !!parts &&
       hosts.includes(normalizeHost(parts.domain) ?? '') &&
-      normalizeMountPath(parts.mount) === mount
+      sameMount(parts.mount, target.mount)
     )
   })
 }

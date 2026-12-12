@@ -15,7 +15,7 @@ import type { RoutingMode } from '@/lib/clients/canonical'
 import { isHomeRoute, isValidCanonicalDomain, ROUTING_MODES } from '@/lib/clients/canonical'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { SiteFields } from '@/lib/clients/site'
-import { normalizeMountPath, reportedMountsFor, siteHosts } from '@/lib/clients/site'
+import { isPrimaryPage, reportedMountsFor, sameMount, siteHosts } from '@/lib/clients/site'
 import type { VerificationResult } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
 import { localeForLanguage } from '@/lib/locales'
@@ -100,7 +100,7 @@ export function countingLanguagePages(args: {
     if (language === primary) continue
     const pick =
       (chosen &&
-        list.find((address) => normalizeMountPath(address.mount) === normalizeMountPath(chosen))) ||
+        list.find((address) => sameMount(address.mount, chosen))) ||
       [...list].sort(
         (a, b) => a.verifiedAt.localeCompare(b.verifiedAt) || a.key.localeCompare(b.key),
       )[0]
@@ -120,13 +120,12 @@ export function languagePageCandidates(args: {
   const { embedMetadata, site } = args
   if (!embedMetadata || !site?.domain) return []
   const hosts = siteHosts(site.domain)
-  const primary = site.page ? normalizeMountPath(site.page) : null
 
   return Object.entries(embedMetadata)
     .filter(([key, record]) => {
       const parts = splitMountKey(key)
       if (!parts || !hosts.includes(normalizeHost(parts.domain) ?? '')) return false
-      if (normalizeMountPath(parts.mount) === primary) return false
+      if (isPrimaryPage(site, parts.domain, parts.mount)) return false
       return typeof record.locale === 'string'
     })
     .sort(([, a], [, b]) => b.lastSeen.localeCompare(a.lastSeen))

@@ -9,8 +9,8 @@ import {
   isPrimaryPage,
   MIN_EMBED_HEIGHT_PX,
   MIN_EMBED_WIDTH_PX,
-  normalizeMountPath,
   reportedMountsFor,
+  sameMount,
 } from '@/lib/clients/site'
 import type {
   CanonicalVerification,
@@ -268,7 +268,7 @@ function routingOutcome(args: {
   const probe = verification?.routingProbe
   const verifiedMount = verification?.verified?.mount
   if (asked !== 'path' || !probe || verifiedMount === undefined) return 'unknown'
-  if (normalizeMountPath(verifiedMount) !== normalizeMountPath(candidate.mount)) return 'unknown'
+  if (!sameMount(verifiedMount, candidate.mount)) return 'unknown'
   if (probe.verdict === 'path') return 'pass'
   const probedSince = candidate.lastSeen === undefined || probe.at > candidate.lastSeen
   return probe.failedAttempts > 0 && probedSince ? 'fail' : 'unknown'

@@ -13,7 +13,7 @@
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { countingLanguagePages, languagePageCandidates } from '@/lib/clients/languagePages'
 import type { SiteFields } from '@/lib/clients/site'
-import { normalizeMountPath, siteHosts } from '@/lib/clients/site'
+import { isPrimaryPage, normalizeMountPath, sameMount, siteHosts } from '@/lib/clients/site'
 import type { CanonicalVerification } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
 import { getLocaleLabel, isValidLocale, localeForLanguage } from '@/lib/locales'
@@ -73,9 +73,6 @@ const addressOf = (key: string) => {
   return parts ? `${parts.domain}${normalizeMountPath(parts.mount)}` : key
 }
 
-const same = (a: string | null | undefined, b: string) =>
-  a != null && normalizeMountPath(a) === normalizeMountPath(b)
-
 /** One row per language, the default first, or none while the setup page is the only page. */
 export function mapPageRows(input: MapPagesInput): MapPageRow[] {
   const { pages, choices, site, language, embedMetadata, verification } = input
@@ -100,7 +97,7 @@ export function mapPageRows(input: MapPagesInput): MapPageRow[] {
   for (const [key, page] of Object.entries(pages ?? {})) {
     const parts = splitMountKey(key)
     if (!parts || !page.locale || !hosts.includes(normalizeHost(parts.domain) ?? '')) continue
-    if (same(site?.page, parts.mount)) continue
+    if (isPrimaryPage(site, parts.domain, parts.mount)) continue
     const failureCount = page.failureCount ?? 0
     offer(page.locale, {
       key,
@@ -133,7 +130,7 @@ export function mapPageRows(input: MapPagesInput): MapPageRow[] {
       const mount = isDefault
         ? site?.page
         : (choices?.[locale] ?? counting.get(locale)?.mount ?? list[0].mount)
-      const selected = list.find((option) => same(mount, option.mount)) ?? list[0]
+      const selected = list.find((option) => sameMount(mount, option.mount)) ?? list[0]
       return { locale, name: name(locale), isDefault, options: list, selected }
     })
 }
@@ -148,7 +145,7 @@ function setupOption(
   const current =
     !!verified &&
     normalizeHost(verified.domain) === normalizeHost(domain) &&
-    same(verified.mount, page)
+    sameMount(verified.mount, page)
   const failureCount = current ? (verification?.failureCount ?? 0) : 0
   return {
     key: `https://${domain}${page}`,

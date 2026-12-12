@@ -149,6 +149,11 @@ export function normalizeMountPath(mount: string): string {
   return query ? `${trimmed}?${query}` : trimmed
 }
 
+/** Whether two paths name the same page, however each spells its trailing slash. */
+export function sameMount(a: string | null | undefined, b: string | null | undefined): boolean {
+  return a != null && b != null && normalizeMountPath(a) === normalizeMountPath(b)
+}
+
 /** The host and mount a page's bare address names, or `null` when it names none. */
 export function pageOf(page: string): { host: string; mount: string } | null {
   const parts = URL.canParse(page) ? splitMountKey(page) : null
@@ -167,10 +172,8 @@ export function isPrimaryPage(
   host: string | null | undefined,
   mount: string | null | undefined,
 ): boolean {
-  if (!site?.page || mount == null) return false
   return (
-    siteHosts(site.domain).includes(normalizeHost(host) ?? '') &&
-    normalizeMountPath(mount) === normalizeMountPath(site.page)
+    siteHosts(site?.domain).includes(normalizeHost(host) ?? '') && sameMount(site?.page, mount)
   )
 }
 

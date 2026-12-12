@@ -29,12 +29,7 @@ import {
 } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { EmbedHeight } from '@/lib/clients/site'
-import {
-  normalizeMountPath,
-  ownedHost,
-  primaryPageUrl,
-  reportedMountsFor,
-} from '@/lib/clients/site'
+import { ownedHost, primaryPageUrl, reportedMountsFor, sameMount } from '@/lib/clients/site'
 import type { CanonicalVerification } from '@/lib/clients/verification'
 import type { Client, ClientLanguagePages } from '@/payload-types'
 
@@ -696,7 +691,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
                     // A pick naming the page goes with it, so a page put back later is not
                     // chosen again unseen.
                     const kept = Object.entries(pageChoices ?? {}).filter(
-                      ([, mount]) => normalizeMountPath(mount) !== normalizeMountPath(option.mount),
+                      ([, mount]) => !sameMount(mount, option.mount),
                     )
                     if (kept.length !== Object.keys(pageChoices ?? {}).length) {
                       const next = Object.fromEntries(kept)
