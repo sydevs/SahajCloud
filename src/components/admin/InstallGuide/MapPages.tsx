@@ -30,9 +30,9 @@ export function MapPages(props: {
   return (
     <>
       <p className={styles.intro}>
-        Pages on your site that show the map, by language. Pick the page search engines use for each
-        language; languages with none use We Meditate’s map. A page appears here once the map loads
-        on it.
+        Add the atlas to any page on your website. Once we’ve detected it, it will appear below. If
+        you have multiple pages for a single language, you can select which is the official page
+        below. This feature is used to improve your Google search ranking.
       </p>
       <div className={styles.appearanceTable}>
         <StackedTable
