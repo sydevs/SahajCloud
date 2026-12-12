@@ -2,18 +2,19 @@
  * `applyGlossary` — the one pass that decides how a Sahaja Yoga word is
  * spelled in a transcript (#897, success lines 7 and 8).
  *
- * Fixture pre-mortem: the cases below assume `glossary.json` is a flat array
- * of `{ heard, written, language }` whose `language` is a list of base
+ * Fixture pre-mortem: the cases below assume `glossary.json`'s `spellings` is
+ * an array of `{ heard, written, language }` whose `language` is a list of base
  * languages — `en`, never `en-AU` — and that every entry names `en` and none
  * names `ru`. The prompt cases assume one more: every entry names `pt` as well
  * as `en`, so the two languages' prompts are the same string. Verified against
- * `src/collections/Transcripts/glossary.json` and
+ * `src/lib/glossary/glossary.json` and
  * `src/lib/locales/index.ts`. The `glossary.json` `describe` asserts the shape
  * rather than trusting it.
  */
 import { describe, expect, it } from 'vitest'
 
-import { applyGlossary, GLOSSARY, glossaryPrompt } from '@/collections/Transcripts/glossary'
+import { applyGlossary, glossaryPrompt } from '@/collections/Transcripts/glossary'
+import { GLOSSARY } from '@/lib/glossary/spellings'
 import { baseLanguage, LOCALES } from '@/lib/locales'
 
 describe('applyGlossary', () => {

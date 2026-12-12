@@ -166,6 +166,7 @@ describe('SendDigests job', () => {
         expect(html).toContain(text)
       }
       expect(html).toContain('A friend recommended it')
+      expect(String(sent[0]!.text)).toContain('See the full registration list (2)')
       expect(html).toContain('Open your dashboard')
       expect(html).toContain('Manage notifications')
 

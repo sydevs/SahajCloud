@@ -1,5 +1,6 @@
 import type { PayloadRequest } from 'payload'
 
+import { type EmailBounceState, hasBouncedEmail } from '@/lib/notifications/emailBounced'
 import { formatShortDate, humanDurationSince } from '@/lib/notifications/eventDetails'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { mayReadManagerContacts } from '@/plugins/access'
@@ -11,6 +12,11 @@ export type ManagerContactRow = {
   id: number
   name: string
   email: string
+  /**
+   * `Email bounced 1 Dec 2026`, or `null`: no bounce, or a sign-in since, which
+   * only a link delivered to the address can give.
+   */
+  bounced: null | string
   /** `10 Nov 2026 - 3 weeks ago`, formatted against the server's "now". */
   lastSignIn: { text: string; stale: boolean } | null
 }
@@ -77,6 +83,11 @@ function lastSignIn(iso: null | string | undefined, now: Date): ManagerContactRo
   }
 }
 
+function bounced(state: EmailBounceState): ManagerContactRow['bounced'] {
+  if (!hasBouncedEmail(state)) return null
+  return `Email bounced ${formatShortDate(state.emailBouncedAt)}`
+}
+
 /**
  * The managers named on a region or an event, with how to reach them — or
  * `null` when the caller may not see them.
@@ -108,7 +119,7 @@ export async function loadManagerContacts(
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { name: true, email: true, lastLoginAt: true },
+    select: { name: true, email: true, emailBouncedAt: true, lastLoginAt: true },
     req: localeIsolatedReq(req),
   })
   const byId = new Map(docs.map((doc) => [doc.id, doc]))
@@ -121,6 +132,7 @@ export async function loadManagerContacts(
         id: manager.id,
         name: manager.name,
         email: manager.email,
+        bounced: bounced(manager),
         lastSignIn: lastSignIn(manager.lastLoginAt, now),
       },
     ]

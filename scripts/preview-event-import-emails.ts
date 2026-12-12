@@ -13,14 +13,14 @@
 
 import type { PayloadRequest } from 'payload'
 
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import type { ImportRun, SkippedRow } from '@/plugins/eventImport/run'
 
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
-dotenv.config({ path: ['.env.local', '.env'] })
+loadEnvFiles()
 
 // Absolute icon URLs must resolve for the reviewer. Default to production,
 // since the Mailpit viewer cannot reach a localhost URL.
@@ -57,20 +57,13 @@ const SCENARIOS: {
 
 async function main() {
   const { sendImportSummary } = await import('@/plugins/eventImport/summaryEmail')
-  const { transport, messageUrl } = createCaptureTransport()
-  const previews: { label: string; note: string; url: false | string }[] = []
+  const { capture, report } = createCaptureTransport()
 
   for (const scenario of SCENARIOS) {
     const req = {
       payload: {
-        sendEmail: async (message: { html: string; subject: string; from: string; to: string }) => {
-          const info = await transport.sendMail({
-            ...message,
-            // Label the inbox row; the real subject follows it.
-            subject: `[${scenario.label}] ${message.subject}`,
-          })
-          previews.push({ label: scenario.label, note: scenario.note, url: messageUrl(info) })
-        },
+        sendEmail: async (message: { html: string; subject: string; from: string; to: string }) =>
+          capture({ label: scenario.label, note: scenario.note }, message),
         logger: console,
       },
     } as unknown as PayloadRequest
@@ -94,16 +87,7 @@ async function main() {
     if (!(await sendImportSummary({ req, run }))) throw new Error(`${scenario.label}: not sent`)
   }
 
-  console.log('\n━━━ Class import email previews ━━━\n')
-  console.log(`Mailpit inbox (all messages): ${process.env.MAILPIT_URL ?? '(set MAILPIT_URL)'}`)
-  console.log('  credentials: MAILPIT_UI_AUTH in .env.claude.local — messages kept 7 days')
-  console.log(`\nLinks resolve against: ${process.env.SAHAJCLOUD_URL}`)
-  console.log(`\nDirect preview links:\n`)
-  for (const { label, note, url } of previews) {
-    console.log(`  ${label}`)
-    console.log(`    ${url}`)
-    console.log(`    ${note}\n`)
-  }
+  report('Class import email previews', [`\nLinks resolve against: ${process.env.SAHAJCLOUD_URL}`])
 }
 
 main().catch((error) => {

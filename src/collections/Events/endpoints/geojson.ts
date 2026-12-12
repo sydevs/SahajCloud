@@ -1,9 +1,13 @@
 import type { EventFeature, GeoJsonPoint } from './responseTypes'
 import type { Endpoint, PopulateType, SelectType, Sort, Where } from 'payload'
+import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { INVALID_TEXT_REPRESENTATION, mapPostgresCastError } from '@/lib/databaseErrors'
 import { readFailureResponse, requireActiveClient } from '@/lib/endpoints'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
+import { LOCALE_CODES } from '@/lib/locales'
+import { CLIENT_READ_PARAMETERS, LIST_PARAMETERS } from '@/lib/openapi/clientReadParametersDocs'
+import { CLIENT_FORBIDDEN, errorResponseDoc, refResponse } from '@/lib/openapi/operations'
 import type { Event } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 
@@ -49,6 +53,55 @@ const toBoolean = (value: unknown): boolean | undefined => {
   if (value === false || value === 'false') return false
   return undefined
 }
+
+const openapi = {
+  tags: ['Events'],
+  summary: 'Retrieve events as GeoJSON',
+  description:
+    'Use this to plot classes on a map. Returns published events as a GeoJSON ' +
+    'FeatureCollection and takes the same query parameters and rules as `GET ' +
+    '/api/events`. Select `address.latitude` and `address.longitude` to get a `Point` ' +
+    'geometry; events without them have `geometry: null`. Finished events, drafts and ' +
+    'events with no region are always excluded. `GET /api/events` hides finished events ' +
+    'too, unless its `where` names `schedule.lastDate`.',
+  operationId: 'eventsGeoJson',
+  parameters: [
+    // The standard client read params, forwarded straight into the events read, so the same
+    // `select`/`populate` rules apply.
+    ...LIST_PARAMETERS.filter((name) => name !== 'locale').map(
+      (name) => CLIENT_READ_PARAMETERS[name],
+    ),
+    {
+      name: 'where',
+      in: 'query',
+      required: false,
+      description: 'Payload `where` filter, e.g. `where[eventType][equals]=offline`.',
+      schema: { type: 'object', additionalProperties: true },
+    },
+    {
+      name: 'sort',
+      in: 'query',
+      required: false,
+      description: 'Field to sort by; prefix `-` for descending, e.g. `-createdAt`.',
+      schema: { type: 'string' },
+    },
+    {
+      name: 'locale',
+      in: 'query',
+      required: false,
+      // `all` is deliberately absent: a map draws one language, and every
+      // locale of the address is on `GET /api/events` for a consumer that
+      // wants them (`clientReadParametersDocs.ts`).
+      description: 'Locale for localized fields: the street and town of each class.',
+      schema: { type: 'string', enum: LOCALE_CODES },
+    },
+  ],
+  responses: {
+    '200': refResponse('EventFeatureCollection', 'A GeoJSON FeatureCollection of events.'),
+    '400': errorResponseDoc('`select` missing, or `populate` missing at `depth > 1`.'),
+    '403': errorResponseDoc(CLIENT_FORBIDDEN),
+  },
+} satisfies CustomEndpointDocumentation
 
 /**
  * GET /api/events/geojson
@@ -104,6 +157,7 @@ const toBoolean = (value: unknown): boolean | undefined => {
 export const eventsGeoJson: Endpoint = {
   path: '/geojson',
   method: 'get',
+  custom: { openapi },
   handler: async (req) => {
     const denied = requireActiveClient(req)
     if (denied) return denied

@@ -1,10 +1,14 @@
 import { RecordAtlasSnapshot } from './AtlasSnapshot/RecordAtlasSnapshot'
+import { CheckCachePurge } from './CheckCachePurge/CheckCachePurge'
 import { CleanupCollections } from './CleanupCollections/CleanupCollections'
 import { CleanupOrphanedMedia } from './CleanupOrphanedMedia/CleanupOrphanedMedia'
 import { DeliverSubmissions } from './DeliverSubmissions/DeliverSubmissions'
 import { SendDigests } from './Digests/SendDigests'
 import { ExpireEvents } from './ExpireEvents/ExpireEvents'
+import { LocalizeEventAddress } from './LocalizeEventAddress/LocalizeEventAddress'
+import { PruneTranslations } from './PruneTranslations/PruneTranslations'
 import { RecoverLostJobs } from './RecoverLostJobs/RecoverLostJobs'
+import { RefreshEventLabels } from './RefreshEventLabels/RefreshEventLabels'
 import { SendPostEventFollowUps } from './RegistrationNotifications/SendPostEventFollowUps'
 import { SendSessionReminders } from './RegistrationNotifications/SendSessionReminders'
 import { ScreenSubmissions } from './ScreenSubmissions/ScreenSubmissions'
@@ -16,10 +20,14 @@ import { VerifyEmbeds } from './VerifyEmbeds/VerifyEmbeds'
 // Note: TrackUsage and ResetUsage tasks are auto-registered by the usagePlugin
 export const tasks = [
   RecordAtlasSnapshot,
+  CheckCachePurge,
   CleanupOrphanedMedia,
   DeliverSubmissions,
   ExpireEvents,
+  LocalizeEventAddress,
+  PruneTranslations,
   RecoverLostJobs,
+  RefreshEventLabels,
   ScreenSubmissions,
   SendPostEventFollowUps,
   SendDigests,

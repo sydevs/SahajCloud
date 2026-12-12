@@ -15,8 +15,8 @@ export {
   type OpenAPISpec,
 } from './specFilter'
 
-// Custom endpoint shim (payload-oapi doesn't generate these yet)
-export { CUSTOM_ENDPOINT_PATHS, CUSTOM_ENDPOINT_SCHEMAS } from './customEndpoints'
+// What both spec routes generate with, custom-endpoint schemas included
+export { openapiOptions } from './openapiOptions'
 
 // Custom Scalar plugin
 export { scalarPlugin, type ScalarPluginOptions } from './scalarPlugin'

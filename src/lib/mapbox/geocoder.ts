@@ -11,11 +11,19 @@
  * with Mapbox — so a column written from one may not be kept (#893).
  */
 
-import type { MapboxContextLayer, MapboxFeature, MapboxMatchCode } from './feature'
-
 import pRetry from 'p-retry'
 
+import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { isRecord } from '@/lib/utilities/isRecord'
+import type { RegionBbox } from '@/payload-types'
+
+import {
+  bboxOf,
+  type MapboxContextLayer,
+  type MapboxFeature,
+  type MapboxMatchCode,
+  ownIsoCode,
+} from './feature'
 
 /**
  * Geocoding v6, which every lookup in this file runs against.
@@ -157,7 +165,10 @@ function baseParams(
  * it sits in. The town is what picks the city region a class is filed under.
  */
 export interface GeocodedLocation {
-  /** The matched feature's own id, for a later `retrieve` or an address's `mapboxId`. */
+  /**
+   * The matched feature's own id, for a later `retrieve` or an address's `mapboxId` —
+   * or a `manual-` id for a point the caller supplied rather than Mapbox matched.
+   */
   mapboxId: string | null
   /** Mapbox's `feature_type`: `address`, `street`, `postcode`, `place`, `locality`… */
   featureType: string | null
@@ -301,7 +312,7 @@ export function isDoubtfulAddress(matchCode: MapboxMatchCode): boolean {
 /**
  * The id Mapbox matched, but only where it matched an `address` feature — a
  * single street number — that v6 does not doubt, and null for every coarser
- * `feature_type`.
+ * `feature_type`. A hand-entered point's `manual-` id passes through.
  *
  * ⚠ **A feature id names what Mapbox matched, not what was asked for.** A
  * lookup that reaches only the street or the town answers with that street's
@@ -309,12 +320,24 @@ export function isDoubtfulAddress(matchCode: MapboxMatchCode): boolean {
  * Every caller that writes an address's id reads it through here.
  */
 export function addressFeatureMapboxId(location: GeocodedLocation): string | null {
+  if (isManualMapboxId(location.mapboxId)) return location.mapboxId
   if (location.featureType !== 'address') return null
   return location.matchCode && isDoubtfulAddress(location.matchCode) ? null : location.mapboxId
 }
 
-/** One stored Mapbox id's own point, or why it has none. */
-export type PointOutcome = { status: 'found'; latitude: number; longitude: number } | LookupFailure
+/**
+ * One stored Mapbox id's own point, or why it has none. `isoCode` is a country's or state's own
+ * ISO code (`ownIsoCode`), and null for any other kind of place or one Mapbox gives none.
+ */
+export type PointOutcome =
+  | {
+      status: 'found'
+      latitude: number
+      longitude: number
+      isoCode: string | null
+      bbox: RegionBbox
+    }
+  | LookupFailure
 
 /**
  * The point of the place a stored Geocoding v6 `mapbox_id` names — a region's
@@ -324,23 +347,134 @@ export type PointOutcome = { status: 'found'; latitude: number; longitude: numbe
  * it.** A free-text search over a string that is no known id answers with
  * whatever it resembles, and a point stored from that is a plausible wrong
  * place. So an answer counts only when its first feature's `mapbox_id` is the
- * id asked for; any other is a `missed`. No `types` or `country` narrows the
- * lookup: either could exclude the id's own feature.
+ * id asked for, which `fetchNamedFeature` is the one home for; any other is a
+ * `missed`. No `types` or `country` narrows the lookup: either could exclude
+ * the id's own feature.
  */
 export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome> {
   const token = accessToken()
   if (!token) return { status: 'unconfigured', httpStatus: null }
   if (!mapboxId.trim()) return { status: 'missed' }
 
-  const params = baseParams(null, null, token)
-  params.set('q', mapboxId)
-  const answer = await fetchForwardFeature(`${GEOCODE_URL}?${params.toString()}`)
-  if (answer.status !== 'answered') return answer
+  const answer = await fetchNamedFeature(mapboxId, ['en'], token)
+  if (answer.status !== 'found') return answer
 
   const feature = answer.feature
-  const coordinates = feature?.geometry?.coordinates
-  if (!coordinates || feature?.properties?.mapbox_id !== mapboxId) return { status: 'missed' }
+  const coordinates = feature.geometry?.coordinates
+  if (!coordinates) return { status: 'missed' }
   const [longitude, latitude] = coordinates
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { status: 'missed' }
-  return { status: 'found', latitude, longitude }
+  return {
+    status: 'found',
+    latitude,
+    longitude,
+    isoCode: ownIsoCode(feature) ?? null,
+    bbox: bboxOf(feature),
+  }
+}
+
+/** An address's street and town as Mapbox names them in one language. */
+export interface PlaceNames {
+  street: string | null
+  city: string | null
+}
+
+/**
+ * What `lookupAddressNames` found: the names in each language asked for that
+ * Mapbox answered, keyed by the language code asked with.
+ */
+export type AddressNamesOutcome =
+  { status: 'found'; names: Record<string, PlaceNames> } | LookupFailure
+
+/**
+ * ⚠ **Mapbox refuses a list longer than this** ("options.language should be a
+ * list of no more than 20 languages").
+ */
+const MAX_LANGUAGES = 20
+
+/**
+ * The street and town of the address a stored Geocoding v6 `mapbox_id` names, in
+ * each of `languages` (ISO 639-1, English first).
+ *
+ * ⚠ **Mapbox translates a street only in the first language of a request.** A
+ * list asks for the first language's answer plus `translations` of the town,
+ * state and country, so one request names the town in every language and the
+ * street in English alone. Every other street language costs a request of its
+ * own, which is why `streetLanguages` is separate: a caller asks only for the
+ * languages it will show a street in.
+ *
+ * An answer counts only when its feature is the id asked for, as in
+ * `lookupMapboxPoint`. A language Mapbox refuses in a single request is left
+ * out rather than failing the rest, so the caller falls back for that language
+ * alone.
+ */
+export async function lookupAddressNames(args: {
+  mapboxId: string
+  /** Every language the town is wanted in. English first, or prepended. */
+  cityLanguages: readonly string[]
+  /** The languages beyond English a street is wanted in. */
+  streetLanguages: readonly string[]
+}): Promise<AddressNamesOutcome> {
+  const token = accessToken()
+  if (!token) return { status: 'unconfigured', httpStatus: null }
+  const mapboxId = args.mapboxId.trim()
+  if (!mapboxId) return { status: 'missed' }
+
+  // shortcut: one request while our base languages fit Mapbox's 20 — the slice
+  // truncates in silence, and a truncated locale keeps the English town with
+  // nothing said. Split the town lookup into two requests when a 21st lands.
+  let cityLanguages = [...new Set(['en', ...args.cityLanguages])].slice(0, MAX_LANGUAGES)
+  let first = await fetchNamedFeature(mapboxId, cityLanguages, token)
+  // A language Mapbox does not know refuses the whole list, so the town keeps
+  // its English name everywhere rather than the address going unnamed.
+  if (first.status === 'refused' && cityLanguages.length > 1) {
+    cityLanguages = ['en']
+    first = await fetchNamedFeature(mapboxId, cityLanguages, token)
+  }
+  if (first.status !== 'found') return first
+
+  const names: Record<string, PlaceNames> = { en: placeNamesOf(first.feature) }
+  const place = first.feature.properties?.context?.place
+  for (const language of cityLanguages) {
+    if (language === 'en') continue
+    names[language] = { street: null, city: place?.translations?.[language]?.name ?? null }
+  }
+
+  for (const language of new Set(args.streetLanguages)) {
+    if (language === 'en') continue
+    const answer = await fetchNamedFeature(mapboxId, [language], token)
+    if (answer.status === 'found') {
+      names[language] = placeNamesOf(answer.feature)
+      continue
+    }
+    // Asking again cannot change these, and the other languages still stand.
+    if (answer.status === 'missed' || answer.status === 'refused') continue
+    return answer
+  }
+
+  return { status: 'found', names }
+}
+
+/** The street and town one answer names, read as the admin picker reads them. */
+function placeNamesOf(feature: MapboxFeature): PlaceNames {
+  const properties = feature.properties
+  return {
+    street: properties?.context?.address?.name ?? properties?.name ?? null,
+    city: properties?.context?.place?.name ?? null,
+  }
+}
+
+/** One lookup by stored id in `languages`, kept only when it answers with that id. */
+async function fetchNamedFeature(
+  mapboxId: string,
+  languages: readonly string[],
+  token: string,
+): Promise<{ status: 'found'; feature: MapboxFeature } | LookupFailure> {
+  const params = baseParams(null, null, token)
+  params.set('q', mapboxId)
+  params.set('language', languages.join(','))
+  const answer = await fetchForwardFeature(`${GEOCODE_URL}?${params.toString()}`)
+  if (answer.status !== 'answered') return answer
+  if (answer.feature?.properties?.mapbox_id !== mapboxId) return { status: 'missed' }
+  return { status: 'found', feature: answer.feature }
 }

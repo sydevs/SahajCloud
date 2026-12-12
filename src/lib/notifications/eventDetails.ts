@@ -34,6 +34,23 @@ function ordinal(n: number): string {
   return `${n}${suffixes[(v - 20) % 10] || suffixes[v] || suffixes[0]}`
 }
 
+/**
+ * What a seeker can reach on the listing — name, phone and email, one line
+ * each — or none when it shows no phone or email: contact turned off, or
+ * neither filled in. Every manager email's "Seekers can reach" row, so the
+ * welcome and the monthly check say the same thing.
+ */
+export function seekerContactLines(
+  event: Pick<Event, 'allowContact' | 'contactEmail' | 'contactName' | 'contactPhone'>,
+): string[] {
+  if (!event.allowContact || !(event.contactPhone?.trim() || event.contactEmail?.trim())) {
+    return []
+  }
+  return [event.contactName, event.contactPhone, event.contactEmail]
+    .map((part) => part?.trim() ?? '')
+    .filter(Boolean)
+}
+
 /** One-line address: street, room, city, region, "country postCode". */
 export function addressOneLine(address: Address): string {
   const countryLine = [address.country, address.postCode].filter(Boolean).join(' ')
@@ -198,9 +215,6 @@ export async function buildEventEmailDetails(args: {
     recentRegistrations = undefined
   }
 
-  const contact = [event.contactName?.trim(), event.contactPhone?.trim()]
-    .filter(Boolean)
-    .join(' · ')
   const breaks = formatBreaks(event.schedule)
   const verifiedAt = asNotificationLog(event.activityLog).find(
     (entry) => entry.kind === 'verification',
@@ -211,7 +225,7 @@ export async function buildEventEmailDetails(args: {
     locationLabel: isOnline ? 'Online' : 'Address',
     location: isOnline ? (event.onlineUrl ?? '') : addressOneLine(event.address ?? {}),
     schedule: scheduleOneLine(event.schedule),
-    contact: contact || undefined,
+    contact: seekerContactLines(event),
     breaks: breaks.length > 0 ? breaks : undefined,
     lastVerified: verifiedAt ? formatLongDate(verifiedAt) : 'Never',
     recentRegistrations,

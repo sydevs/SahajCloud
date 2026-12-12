@@ -1,15 +1,18 @@
+import type { MapPageRow } from './mapPageRows'
 import type { Step, StepId, Track, TrackMeta } from './steps'
 
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
 import type { InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
+import type { MapPagesClient } from '@/lib/clients/mapPages'
 import type { ReportedMount } from '@/lib/clients/site'
 import {
   formatEmbedBox,
+  hasSearchListings,
   isPrimaryPage,
   MIN_EMBED_BOX,
-  normalizeMountPath,
   reportedMountsFor,
+  sameMount,
 } from '@/lib/clients/site'
 import type {
   CanonicalVerification,
@@ -17,8 +20,9 @@ import type {
   VerifiedEmbed,
 } from '@/lib/clients/verification'
 import { isAtFailureLimit } from '@/lib/clients/verification'
-import type { Client } from '@/payload-types'
+import type { Client, ClientLanguagePages } from '@/payload-types'
 
+import { mapPageRows, mapPagesVerdict } from './mapPageRows'
 import { PLATFORM_LABELS, SIZING_HELP, stepForCheck, TRACK_META } from './steps'
 
 /**
@@ -65,6 +69,13 @@ export interface InstallModel {
   /** Failures the volunteer has to act on, in step order. */
   failures: SeoCheckResult[]
   /**
+   * The service's map pages, one row per language (`mapPageRows.ts`), for step 4's card. Empty
+   * while the setup page is the only one, and on a track with no search listings.
+   */
+  mapPages: MapPageRow[]
+  /** The card's light, and what needs fixing on those pages. Counted among the search problems. */
+  mapPagesVerdict: { state: 'pass' | 'fail' | 'unknown'; problems: string[] }
+  /**
    * One line about an embed the widget verified in a box too small to browse in. Empty once
    * there is no such box, which {@link problems} is what to test for.
    *
@@ -77,6 +88,11 @@ export interface InstallModel {
    * table.
    */
   sizeWarning: string
+  /**
+   * Why the site's pages and its language setting disagree, shown on the setting. Empty when they
+   * agree: no step answers it, since the setting is what the router asks the CMS in.
+   */
+  languageProblem: string
   /** What is standing, in the order the banners name it. Empty once nothing is. */
   problems: InstallProblem[]
 }
@@ -119,6 +135,12 @@ export function buildInstallModel(args: {
   busy?: boolean
   /** The service's domain, which narrows the reports to its own site. */
   host?: string | null
+  /** What "Your map pages" reads, beside `embedMetadata` and `verification`. Omitted, it lists none. */
+  mapPages?: {
+    site: MapPagesClient['site']
+    language: string | null | undefined
+    pages: ClientLanguagePages | null | undefined
+  }
 }): InstallModel {
   const { embedMetadata, verification, atlasUrl, track, busy = false } = args
 
@@ -127,6 +149,16 @@ export function buildInstallModel(args: {
   // A track with no search listings ignores the checks the CMS runs regardless.
   const results = track?.searchListings === false ? [] : (verification?.seo?.results ?? [])
   const failures = results.filter((result) => result.status === 'fail')
+  const mapPages =
+    args.mapPages && track?.searchListings !== false
+      ? mapPageRows({
+          site: args.mapPages.site,
+          language: args.mapPages.language,
+          embedMetadata,
+          canonical: { pages: args.mapPages.pages, verification },
+        })
+      : []
+  const pages = mapPagesVerdict(mapPages)
 
   const stepStatus: Partial<Record<StepId, StepStatus>> = {}
   const note = (step: StepId, state: StepStatus['state'], message?: string) => {
@@ -145,8 +177,13 @@ export function buildInstallModel(args: {
   // waiting note would show up there in red beside a real failure.
   if (track) note(track.checks.noReport, candidate === null ? 'unknown' : 'pass')
 
+  let languageProblem = ''
   for (const result of results) {
     if (!track || result.status === 'skipped') continue
+    if (result.check === 'language') {
+      if (result.status === 'fail') languageProblem = result.detail ?? ''
+      continue
+    }
     const step = stepForCheck(track, result.check)
     const where = result.route === '/' ? 'your atlas page' : `the page for ${result.route}`
     note(
@@ -191,7 +228,7 @@ export function buildInstallModel(args: {
   const tooSmall = live ? verification?.verified?.tooSmall : undefined
   const standing: Record<InstallProblem, boolean> = {
     room: Boolean(tooSmall),
-    search: failures.length > 0,
+    search: failures.length + pages.problems.length > 0,
   }
   const problems = INSTALL_PROBLEMS.filter((problem) => standing[problem])
 
@@ -212,7 +249,10 @@ export function buildInstallModel(args: {
     reported,
     stepStatus,
     failures,
+    mapPages,
+    mapPagesVerdict: pages,
     sizeWarning: tooSmall ? sizeWarningFor(tooSmall) : '',
+    languageProblem,
     problems,
   }
 }
@@ -239,7 +279,7 @@ function routingOutcome(args: {
   const probe = verification?.routingProbe
   const verifiedMount = verification?.verified?.mount
   if (asked !== 'path' || !probe || verifiedMount === undefined) return 'unknown'
-  if (normalizeMountPath(verifiedMount) !== normalizeMountPath(candidate.mount)) return 'unknown'
+  if (!sameMount(verifiedMount, candidate.mount)) return 'unknown'
   if (probe.verdict === 'path') return 'pass'
   const probedSince = candidate.lastSeen === undefined || probe.at > candidate.lastSeen
   return probe.failedAttempts > 0 && probedSince ? 'fail' : 'unknown'
@@ -437,7 +477,7 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
     {
       type: 'warning',
       title: 'Live, with search problems',
-      text: 'Your atlas works for visitors, but search engines cannot read part of it. Redo the steps marked in red.',
+      text: 'Your atlas works for visitors, but search engines cannot read part of it. Fix what is marked in red.',
     },
   ],
   // Alone, the size is one piece of news, so the headline is the notice: a summary above it would
@@ -532,7 +572,7 @@ export function buildMilestones(args: {
   const siteKind = track ? PLATFORM_LABELS[track.platform] : undefined
   const [first, ...rest] = model.reported
   const site = verification?.verified?.domain ?? args.host ?? first?.host ?? 'your site'
-  const problems = model.failures.length
+  const problems = model.failures.length + model.mapPagesVerdict.problems.length
   const row = (
     id: Milestone['id'],
     label: string,
@@ -630,7 +670,7 @@ export function buildMilestones(args: {
               'search',
               'Search listings',
               'failed',
-              `${problems} problem${problems === 1 ? '' : 's'}, marked in the steps`,
+              `${problems} problem${problems === 1 ? '' : 's'}, marked in red`,
             )
           : row(
               'search',
@@ -644,6 +684,10 @@ export function buildMilestones(args: {
 /** What the record alone says, for a surface that is not the tab. */
 interface RecordArgs {
   site: Client['site'] | null | undefined
+  /** `Clients.language`, which names the setup page's own language among the map pages. */
+  language: string | null | undefined
+  /** `canonical.pages`, what the nightly check found on the other map pages. */
+  pages: ClientLanguagePages | null | undefined
   embedMetadata: EmbedMetadata | null | undefined
   verification: CanonicalVerification | null | undefined
   owned: boolean
@@ -667,12 +711,16 @@ export function installForRecord(args: RecordArgs): {
   milestones: Milestone[]
 } {
   const { site, embedMetadata, verification, owned, regionName } = args
+  const listed = hasSearchListings(site?.track)
   const model = buildInstallModel({
     embedMetadata,
     verification,
     atlasUrl: site?.page ?? null,
     track: null,
     host: site?.domain,
+    ...(listed && {
+      mapPages: { pages: args.pages, site, language: args.language },
+    }),
   })
   return {
     model,
@@ -756,7 +804,7 @@ export function checkOutcome(args: {
       ? {
           type: 'warning',
           title: `Live, with ${problems} search problem${problems === 1 ? '' : 's'}`,
-          text: 'Visitors are not affected. Redo the steps marked in red, then check again.',
+          text: 'Visitors are not affected. Fix what is marked in red, then check again.',
         }
       : {
           type: 'success',

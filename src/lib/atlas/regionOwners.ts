@@ -1,13 +1,14 @@
-import type { CanonicalTarget } from './canonicalUrl'
 import type { PayloadRequest, Where } from 'payload'
 
 import type { RoutingMode } from '@/lib/clients/canonical'
+import type { MapPage, MapPagesClient } from '@/lib/clients/mapPages'
+import { countingPages } from '@/lib/clients/mapPages'
 import { verifiedHomeHost } from '@/lib/clients/site'
-import { serverEnv } from '@/lib/env'
+import { localeForLanguage } from '@/lib/locales'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
-import { canonicalTargetForHost, canonicalUrlBase } from './canonicalUrl'
+import { canonicalTargetForHost } from './canonicalUrl'
 import { getRegionTree } from './regionTree'
 
 /**
@@ -45,26 +46,24 @@ export interface CanonicalOwner {
   /** The page the widget is mounted on. May carry a query string. */
   mount: string
   routing: RoutingMode
+  /**
+   * The region this client claims itself (`clients.region`) — its home region.
+   * Its own page, the mount, **is** that region: its home view (#1384).
+   * Descendants of it carry the same owner but a different region id.
+   */
+  regionId: number | null
+  /** The locale the primary page speaks (`Clients.language`, `en` when unset), which its own canonical speaks. */
+  language: string
+  /** The page that counts for each language, the primary page's own included (`mapPages.ts`). */
+  pages: ReadonlyMap<string, MapPage>
 }
 
-/** The `clients` row shape these resolvers read. */
-export interface ClientRow {
+/** The `clients` row shape these resolvers read: its map pages, plus what ownership reads. */
+export interface ClientRow extends MapPagesClient {
   id: number
   region?: unknown
   enabled?: boolean | null
-  /** The address the service is at now, which the verified page must still be. */
-  site?: { domain?: string | null; page?: string | null } | null
-  canonical?: {
-    owned?: boolean | null
-    verification?: {
-      verified?: {
-        domain?: string | null
-        mount?: string | null
-      } | null
-      /** What the CMS observed about the host's own server — the routing verdict. */
-      routingProbe?: { verdict?: RoutingMode | null } | null
-    } | null
-  } | null
+  canonical?: MapPagesClient['canonical'] & { owned?: boolean | null }
 }
 
 /** `req.context` key for the per-request ownership memo. */
@@ -121,7 +120,7 @@ export async function loadRegionClaims<Owner>(
     // stable across requests, instead of depending on row order.
     sort: 'id',
     where: { and: [...eligible, { region: { exists: true } }] },
-    select: { region: true, canonical: true, enabled: true, site: true },
+    select: { region: true, canonical: true, enabled: true, site: true, language: true },
   })
 
   const owners = new Map<number, Owner>()
@@ -174,11 +173,14 @@ function canonicalOwnerFrom(row: ClientRow): CanonicalOwner | undefined {
   return {
     clientId: row.id,
     domain,
+    regionId: relationId(row.region),
     mount: row.canonical?.verification?.verified?.mount ?? '/',
     // Derived, not reported (#644): the probe is what the host's server
     // actually does. The resolver reads the row with its own `select`, which
     // does not run the `canonical.routing` hook, so the default is applied here.
     routing: row.canonical?.verification?.routingProbe?.verdict ?? 'query',
+    language: localeForLanguage(row.language),
+    pages: countingPages(row),
   }
 }
 
@@ -202,8 +204,7 @@ function canonicalOwnerFrom(row: ClientRow): CanonicalOwner | undefined {
  * ⚠ **Read lazily**, only where the answer can change one thing.
  * `sy-atlas-config` backs no other read on the `webUrl` path, and `webUrl`
  * resolves on the afterRead of every region and every event.
- * {@link getCanonicalUrlBase} asks only when the region has no owner of
- * its own.
+ * {@link ownerForRegion} asks only when the region has no owner of its own.
  *
  * The reasoning behind both points is in `src/endpoints/atlas/AGENTS.md`.
  */
@@ -260,7 +261,7 @@ export async function canonicalOwnerForClient(
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { canonical: true, site: true },
+    select: { canonical: true, site: true, region: true, language: true },
     req,
   })
 
@@ -338,83 +339,18 @@ export function getRegionOwners(req: PayloadRequest): Promise<Map<number, Canoni
 }
 
 /**
- * The canonical target for an owner: its own, or the env-var We Meditate
- * surface when it has none it can publish.
+ * The owner whose pages a URL under `regionId` is built on: the region's own, or the #652
+ * fallback's, or `undefined` for the We Meditate surface.
  *
- * That last rung routes by `path`. We Meditate mounts the widget on a real
- * page of its own (`/map`), rather than embedding it in someone else's.
- * That is also why `SAHAJATLAS_URL` is no longer a canonical base anywhere:
- * the Atlas host is `noindex` on three layers.
- *
- * **The #652 fallback client is passed here as the owner**, not alongside
- * one. It is the same `CanonicalOwner` shape a subtree owner has, and it
- * takes the same host check, so the two cannot disagree about what a
- * publishable canonical looks like. Precedence is the caller's business.
- * {@link getCanonicalUrlBase} settles it by not resolving the fallback at
- * all when the region has an owner.
+ * **The fallback read is deliberately after the early return.** An owned region resolves on
+ * exactly the two queries it did before #652. Only a region nothing claims pays for the
+ * `sy-atlas-config` lookup, and then only once per request.
  */
-export function canonicalTargetFor(owner: CanonicalOwner | undefined): CanonicalTarget {
-  // An owner whose verified host is not a bare host cannot make a
-  // canonical URL — see `canonicalTargetForHost`. (A port survives
-  // the origin check, which compares port-stripped hostnames.) Treat this
-  // as no owner, rather than publishing a host nobody chose.
-  const owned = owner ? canonicalTargetForHost(owner, owner.routing) : null
-  if (owned) return owned
-
-  return {
-    origin: serverEnv.WEMEDITATE_WEB_URL,
-    mount: serverEnv.WEMEDITATE_ATLAS_BASE_PATH,
-    routing: 'path',
-  }
-}
-
-/**
- * Resolve the `webUrl` base for a region: everything before the region path.
- *
- * Both collections' `publicUrlFields({ web })` use this single entry
- * point, so an event and its region cannot resolve to different owners.
- * This returns `null` when the owner's record cannot make a valid URL,
- * which reads the field as `null`, rather than emitting a broken one.
- *
- * **The fallback read is deliberately after the early return.** An owned
- * region resolves on exactly the two queries it did before #652. Only a
- * region nothing claims pays for the `sy-atlas-config` lookup, and then
- * only once per request.
- */
-export async function getCanonicalUrlBase(
+export async function ownerForRegion(
   req: PayloadRequest,
   regionId: number | null,
-): Promise<string | null> {
+): Promise<CanonicalOwner | undefined> {
   const owner = regionId == null ? undefined : (await getRegionOwners(req)).get(regionId)
-  const owned = owner ? canonicalTargetForHost(owner, owner.routing) : null
-  if (owned) return canonicalUrlBase(owned)
-
-  return canonicalUrlBase(canonicalTargetFor(await getCanonicalFallbackOwner(req)))
-}
-
-/**
- * A region's full canonical URL: its owner's base plus its own web path, or
- * `null` when either half is missing.
- *
- * This is the same composition that {@link getCanonicalUrlBase}'s callers
- * perform inside `publicUrlFields`, hoisted here so a caller that needs the
- * URL of a region it did **not** read (an ancestor named only by id, for
- * example a breadcrumb rung) does not have to re-derive it. Resolving per
- * region, rather than reusing the terminal document's base, is the whole
- * point: ownership is per-subtree, so `/gb` and `/gb/greater-london`
- * legitimately live on different domains, and a breadcrumb that assumed
- * one base would link the ancestor to a page that does not exist.
- *
- * This costs no extra query. Both halves are per-request memoized maps.
- */
-export async function getCanonicalUrlForRegion(
-  req: PayloadRequest,
-  regionId: number,
-): Promise<string | null> {
-  const [base, { pathById }] = await Promise.all([
-    getCanonicalUrlBase(req, regionId),
-    getRegionTree(req),
-  ])
-  const path = pathById.get(regionId)
-  return base === null || path === undefined ? null : `${base}${path}`
+  if (owner && canonicalTargetForHost(owner, owner.routing)) return owner
+  return getCanonicalFallbackOwner(req)
 }

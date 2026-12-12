@@ -22,7 +22,7 @@ import {
 import { jsonField } from '@/fields/jsonField'
 import { stateMachineField } from '@/fields/stateMachineField'
 import { mailingListClientFor } from '@/lib/atlas/mailingListOwners'
-import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
+import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { serverEnv } from '@/lib/env/server'
@@ -47,6 +47,7 @@ import {
   ownedRegionFilterOptions,
 } from '@/plugins/access'
 import { relationId } from '@/plugins/access/documentManagers'
+import { translatable } from '@/plugins/translatableFields'
 import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { signEventCalendarToken } from './calendarToken'
@@ -60,9 +61,10 @@ import {
   VERIFICATION_STAGE_LABELS,
 } from './eventOptions'
 import { computeEventQualityReport, stampEventQuality } from './hooks/eventQuality'
-import { eventTitleBeforeChange, eventTitleValidate } from './hooks/eventTitle'
+import { eventTitleFallback, eventTitleValidate, stampEventLabel } from './hooks/eventTitle'
 import { excludeFinishedEvents } from './hooks/excludeFinishedEvents'
 import { keepRegionInSubtree } from './hooks/keepRegionInSubtree'
+import { queueAddressLocalization } from './hooks/queueAddressLocalization'
 import { refuseDuplicateClass } from './hooks/refuseDuplicateClass'
 import { requireRegion } from './hooks/requireRegion'
 import { syncEventFullness } from './hooks/syncFullness'
@@ -140,8 +142,8 @@ export const Events: CollectionConfig = {
   defaultPopulate: { qualityReport: false, offersMailingList: false, calendarFeedUrl: false },
   admin: {
     group: 'Classes',
-    useAsTitle: 'title',
-    defaultColumns: ['title', 'region', 'manager', 'verificationStage', '_status'],
+    useAsTitle: 'label',
+    defaultColumns: ['label', 'region', 'manager', 'verificationStage', '_status'],
     components: {
       views: {
         edit: {
@@ -168,8 +170,7 @@ export const Events: CollectionConfig = {
     // header, which unlocks drafts (see @/lib/utilities/previewSecret) and
     // must clear the CORS preflight (see `cors` in payload.config.ts). `locale`
     // rides along too, so the widget renders its own chrome in the edited
-    // locale. The event's title is one non-localized value, and the widget
-    // translates it client-side.
+    // locale, and the widget reads the event back in it.
     livePreview: {
       // An unsaved document has nothing to fetch yet. Returning null disables the panel.
       // The event's own map path, shared with `webPath` through
@@ -207,10 +208,10 @@ export const Events: CollectionConfig = {
     // names the writer the stage column's own guard then judges. Both stamping
     // hooks must run after it. `syncEventFullness` writes `registrationsFull`,
     // and `stampEventQuality`'s skip rules read `verificationStage`.
-    beforeChange: [syncVerificationOnSave, syncEventFullness, stampEventQuality],
+    beforeChange: [syncVerificationOnSave, syncEventFullness, stampEventLabel, stampEventQuality],
     // Clear the Atlas manager sidebar cache (event list and region counts)
     // whenever an event changes, or is trashed or restored.
-    afterChange: [revalidateAtlasSidebarHook],
+    afterChange: [revalidateAtlasSidebarHook, queueAddressLocalization],
     afterDelete: [revalidateAtlasSidebarHook],
   },
   endpoints: [verifyEventAction, eventsGeoJson, registrationsCsv, eventCalendarFeed],
@@ -246,29 +247,6 @@ export const Events: CollectionConfig = {
           label: 'Details',
           fields: [
             {
-              // The primary event name, and `useAsTitle`. **Not localized.**
-              // The Atlas widget translates the title client-side, so one
-              // stored value in the default locale is the whole story here. A
-              // beforeChange hook fills an empty title from the venue name
-              // (see ./hooks/eventTitle).
-              name: 'title',
-              type: 'text',
-              required: true,
-              // Matches the address fields' limit. The longest title in the
-              // Atlas data is 94 characters, and nothing exceeds 100. So this
-              // bounds new writing, without locking anyone out of a listing
-              // they already have. `maxLength` is Payload validation, not a
-              // column width, so it needs no migration.
-              maxLength: 100,
-              validate: eventTitleValidate,
-              hooks: { beforeChange: [eventTitleBeforeChange] },
-              admin: {
-                placeholder: 'Meditation at …',
-                description:
-                  'Up to 100 characters. Leave blank to fill in from the venue — "Evening Meditation at Broadstairs Friends Meeting House" — which also translates itself into every language.',
-              },
-            },
-            {
               name: 'languages',
               type: 'select',
               hasMany: true,
@@ -277,13 +255,24 @@ export const Events: CollectionConfig = {
               admin: { description: 'Language(s) this event is conducted in.' },
             },
             {
+              // The English title, or the English auto-title: what the admin
+              // lists and searches by, since the title itself is computed per
+              // reader (`stampEventLabel`).
+              name: 'label',
+              type: 'text',
+              index: true,
+              admin: { hidden: true, readOnly: true },
+            },
+            {
               name: 'description',
               type: 'richText',
               editor: eventDescriptionEditor,
+              custom: translatable(),
             },
             urlField({
               name: 'website',
               label: 'Website',
+              custom: translatable(),
               admin: {
                 description: 'Link to a page with more information about this class.',
               },
@@ -295,6 +284,30 @@ export const Events: CollectionConfig = {
               hasMany: true,
               maxRows: 7,
               admin: { description: 'Photos for this event (up to 7).' },
+            },
+            {
+              // One title per language the class is offered in
+              // (`translatableFieldsPlugin`). A language with none reads the
+              // auto-title, composed in the reader's own language
+              // (`eventTitleFallback`), so a blank title is never stored.
+              name: 'title',
+              label: 'Custom Title',
+              type: 'text',
+              required: true,
+              // Matches the address fields' limit. The longest title in the
+              // Atlas data is 94 characters, and nothing exceeds 100.
+              maxLength: 100,
+              validate: eventTitleValidate,
+              custom: translatable({
+                onlyWhenOffered: true,
+                fallback: eventTitleFallback,
+                fallbackInputs: ['address', 'region', 'schedule'],
+              }),
+              admin: {
+                placeholder: 'Meditation at …',
+                description:
+                  'Optional. Leave blank to name the class after its venue, in each visitor’s language.',
+              },
             },
             {
               // Who a seeker can reach about this class, as the public listing
@@ -436,7 +449,7 @@ export const Events: CollectionConfig = {
             // domain, falling back to the We Meditate surface. Not
             // `SAHAJATLAS_URL`, which is `noindex` by policy.
             ...publicUrlFields({
-              web: ({ data, req }) => getCanonicalUrlBase(req, relationId(data?.region)),
+              web: ({ data, req }, path) => getCanonicalUrl(req, relationId(data?.region), path),
               // Shared with the live-preview panel through `buildEventWebPath`,
               // so the published URL and the previewed one cannot drift.
               buildPath: buildEventWebPath,
@@ -494,6 +507,9 @@ export const Events: CollectionConfig = {
               // The building's name is what a seeker recognizes. The title
               // auto-fill prefers this over the street — see eventTitle.ts.
               hasVenueName: true,
+              // Named in every locale by `queueAddressLocalization`.
+              localizedPlaceNames: true,
+              translatableCopy: true,
               admin: { condition: (data) => data?.eventType === 'offline' },
             }),
           ],

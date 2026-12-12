@@ -42,6 +42,17 @@ export function hasSearchListings(track: SiteTrack | null | undefined): boolean 
 }
 
 /**
+ * Whether the host asks the CMS in `Clients.language` rather than in its page's
+ * own language: the Wix router answers before Wix renders the page, and Wix
+ * Multilingual leaves the main language out of the address it hands over. The
+ * search checks then compare in the setting and check the setting against the
+ * page. Every such track asks for the language (`TrackMeta.languageHelp`).
+ */
+export function asksInSiteLanguage(track: SiteTrack | null | undefined): boolean {
+  return track === 'wix'
+}
+
+/**
  * The smallest element the atlas can be browsed in, quoted from the widget.
  *
  * ⚠ **Quoted, never decided here.** `src/views/InlineEmbedView/fit.ts` in SahajAtlasWeb measures
@@ -149,6 +160,18 @@ export function normalizeMountPath(mount: string): string {
   return query ? `${trimmed}?${query}` : trimmed
 }
 
+/** Whether two paths name the same page, however each spells its trailing slash. */
+export function sameMount(a: string | null | undefined, b: string | null | undefined): boolean {
+  return a != null && b != null && normalizeMountPath(a) === normalizeMountPath(b)
+}
+
+/** The host and mount a page's bare address names, or `null` when it names none. */
+export function pageOf(page: string): { host: string; mount: string } | null {
+  const parts = URL.canParse(page) ? splitMountKey(page) : null
+  const host = normalizeHost(parts?.domain)
+  return parts && host ? { host, mount: normalizeMountPath(parts.mount) } : null
+}
+
 /**
  * Whether `host` + `mount` is the site's page: on its domain or www twin, with
  * the path however its trailing slash is spelled. The one comparison for "is
@@ -160,11 +183,9 @@ export function isPrimaryPage(
   host: string | null | undefined,
   mount: string | null | undefined,
 ): boolean {
-  if (!site?.page || mount == null) return false
-  return (
-    siteHosts(site.domain).includes(normalizeHost(host) ?? '') &&
-    normalizeMountPath(mount) === normalizeMountPath(site.page)
-  )
+  // A blank page is no page, where `normalizeMountPath` would read it as the root.
+  if (!site?.page) return false
+  return siteHosts(site.domain).includes(normalizeHost(host) ?? '') && sameMount(site.page, mount)
 }
 
 /** The fields region ownership reads off a `clients` row. */

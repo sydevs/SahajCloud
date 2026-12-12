@@ -22,7 +22,7 @@ Manager roles are **per-locale**: a manager can hold `meditations-editor` in Eng
 This is why they replaced a stored `atlas-manager`: who manages a region was already a fact of the listing beside it, and a second record of the same fact could disagree with it. A program manager held no role at all.
 
 - **`getRoleOptions` refuses one**, at config build, so no select can offer a value nothing reads and nothing removes. `getRoleLabel` is what the admin UI names a held one with: `RolesField` shows it in the `roles` select as a chip with no remove button, and ⚠ `storedRoles` strips every derived chip from each change, which is the guarantee — Backspace and the clear button remove a chip whatever the button shows.
-- ⚠ **A derived role is held in every configured locale, and in no other scope.** The listing is not localized, so the grant applies wherever the scope resolves — but `?locale=all`, and any locale outside `LOCALES`, still resolve nothing, which is what #665 left the `undefined` scope meaning. `'union'` does resolve, because that is admin-UI nav visibility. ⚠ **The admin locale selector deliberately does not follow.** `filterAvailableLocales` offers a manager whose only role is derived English alone, because nothing either Atlas role grants carries a localized field — `regions` and `events` declare none, and an event's `title` is one non-localized value — so a second language would open no content the first does not. A localized field on either collection makes that answer wrong, which is why `role-based-access.int.spec.ts` reads it off the booted config. `page-editor` lands on English too, though `pages` is localized — a deliberate choice, not the same argument: a page assignment names no language, so another one comes from a stored role.
+- ⚠ **A derived role is held in every configured locale, and in no other scope.** The listing is not localized, so the grant applies wherever the scope resolves — but `?locale=all`, and any locale outside `LOCALES`, still resolve nothing, which is what #665 left the `undefined` scope meaning. `'union'` does resolve, because that is admin-UI nav visibility. ⚠ **The admin locale selector deliberately does not follow.** `filterAvailableLocales` offers a manager whose only role is derived English alone, because neither Atlas role grants a localized field they author. `regions` declares none; `events` declares `address.street` and `address.city`, and those are `localizeEventAddress`'s to write — a street a manager types over is copied into every locale anyway (`queueAddressLocalization`), so an admin locale of their own would only overwrite the job's naming. An event's per-language copy is translation rows the edit form switches between in any admin locale, not a localized field, so it opens nothing either. A localized field a manager **authors** per locale makes that answer wrong, which is why `role-based-access.int.spec.ts` reads the set off the booted config, as an allowlist. ⚠ That walk must descend into a group: a collection's `flattenedFields` does not carry a group's own fields, so the two address names were invisible to it. `page-editor` lands on English too, though `pages` is localized — a deliberate choice, not the same argument: a page assignment names no language, so another one comes from a stored role.
 
 `atlas-service-manager` (#1055) declares `virtual: { join: 'managedClients', opens: 'clients' }`, the inverse of `Clients.managers`, and holds no grant at all: `clients` is restricted, and a manager's own services already reach them through document-level access. The role adds the `sahaj-atlas` project and the "Your websites" digest (`managerRoles`). ⚠ **`opens` is what lets them open a service at all.** `createHidden` hides a collection from a role with no write grant there, and Payload answers a hidden collection's document route with a 404, so without it the Install tab is closed to the managers it is for. It decides visibility only: the row's own access still decides what they read and write. ⚠ **The join carries a `where`** (`roles contains sahaj-atlas-client`), so a manager listed on an app's key derives nothing — and `readManaged` (`src/plugins/login/grantSummary.ts`) applies the same `where`, so an invitation never names one either. `clients` sits in no project, so an invitation for a service takes its brand from this role (`getJoinProject`).
 
@@ -72,7 +72,7 @@ This only works because the authenticated user loads **four times**, not once. `
 | `TranscriptPanel/transcriptModel.ts` → `/api/files`                           | **Yes**           | The collection read gate does                                                                      |
 | `ProjectSelector.tsx`, `ProjectContext.tsx` → `/api/managers/set-project`     | No                | Gated on `requireActiveManager`, then reads with `overrideAccess: true` — no per-locale check runs |
 | `ManagerPicker/ManagerPickerField.tsx` → `POST /api/managers/invite-by-email` | No                | Gated on `requireActiveManager`, then `mayAssignManagers` — no per-locale check runs               |
-| `TranslationsRow/useEnglishTranslation.ts` → `?locale=en`                     | Pinned to `en`    | It wants the English **text** for translators, not the caller's roles. Admin-only today            |
+| `TranslationsRow/useReview.ts` → `translation-reference`                      | Manager only      | It wants the English and the code text for translators, not the caller's roles. Admin-only today   |
 
 Submission review was a **Yes** row of its own until #909 put it on Payload's own document form. `DocumentInfo` builds the form `action` with `qs.stringify({ depth: 0, 'fallback-locale': 'null', locale, … })`, so a review that submits the form carries the locale without anything here arranging it — which is the cheapest way to satisfy this rule: don't hand-roll the call.
 
@@ -90,6 +90,8 @@ The `-client` suffix disambiguates a client role from a project slug. Client rol
 
 ⚠ **"and globals" is load-bearing, and was false until it was fixed.** The published-only clause asks `entityHasDrafts` whether the entity carries drafts. That used to resolve the slug through `req.payload.collections[...]` alone — a map a global is not in — so it answered `false` for every global, the clause never fired on one, and an ordinary client API key plus `?draft=true` read unpublished copy out of all three translations globals with no live-preview credential at all. It now checks `req.payload.config.globals` too. `globals-client-reads.int.spec.ts` reproduces the leak and fails if that branch is removed.
 
+⚠ **The three translations globals skip that clause on purpose** (`custom.resolvesPublishState`). It answers `{}` for a locale nobody published, before any hook runs, and such a locale still has machine text to serve. Their read hook rebuilds every answer but a manager's or the server's own from published layers instead, and gives a read naming no single locale (`?locale=all`) no copy at all (`src/lib/translations/AGENTS.md`). `translations-resolve.int.spec.ts` holds that neither `?draft=true` nor `?locale=all` serves a draft.
+
 ## Permission flow
 
 1. Block null users.
@@ -106,7 +108,41 @@ A bypass function returns `'allow'`, `'deny'`, or `'continue'`.
 
 ### Project-based implicit read
 
-Managers and API clients both read their role's project plus every shared collection.
+Managers and API clients both read their role's project. A collection in no project fails closed (see below).
+
+### Which pages a client reads
+
+A client reads only the pages **its service's configuration places**: a page that any page field
+of that configuration names (`wm-web-config`'s home page and menu lists, `wm-app-config`'s slots,
+today), or one carrying a tag listed in its **Page tags**. `servicePagesClause`
+(`src/plugins/access/servicePages.ts`) ANDs that onto the published-only clause, and
+`src/lib/pageServices` derives each set — reading the page fields off the global's built config,
+so a page field added there places its pages with no other change. There is no publish control on
+the page itself; its sidebar carries a row per service saying where it is available and which
+field or tag places it there (`src/components/admin/PageAvailability`).
+
+- **Each project reads its services' pages** (`PAGE_SERVICES_BY_PROJECT`): a website key the
+  website's, an app key the app's **and the website's**. The app opens a page it does not carry in
+  its in-app browser at the page's `webUrl`, so it must still learn that address; `appUrl`, set only
+  for a page the app places, is what tells the two apart. The website never falls back to the app.
+  A key in several projects reads the union.
+- **Every surface, because it is upstream.** A `find` returns fewer docs, a `findByID` answers
+  404, and a populated relationship or a content-index fetch hands the page back as its **bare
+  id** — the shape WeMeditateWeb's `partitionPublishedPages` already discards. The page's
+  `webPath`/`webUrl` and `appUrl` go null by the same rule.
+- **Fails closed.** An unconfigured configuration places nothing.
+  `20261122_213300_place_service_pages` seeds both configurations' Page tags, and tags every
+  subtle-system node's page `subtle-system`, so the deploy that ships the clause keeps the tagged
+  pages; a page neither named nor tagged leaves both services on that deploy.
+- ⚠ **A project listing `pages` must be in `PAGE_SERVICES_BY_PROJECT`**, or its clients read every
+  published page. `tests/unit/service-pages-clause.spec.ts` derives the list from `PROJECTS` and
+  fails on one that is missing.
+- **Keyed on the project, not on a client role**, as implicit read is, so a second key is narrowed
+  with no change.
+- **Exempt:** managers, every `overrideAccess` read, and live preview — as with the published-only
+  clause.
+- ⚠ **The edge cache must purge `pages` when either configuration changes**, since a page's place
+  moves with no page row written. `GLOBAL_DEPENDENT_TAGS` (`src/plugins/cache/policy.ts`) does.
 
 ### Document-level manager access
 
@@ -177,7 +213,7 @@ It wraps the **merged** access config in `accessPlugin.ts`, after `...collection
 
 A global has no `unlock` — its access keys are `read`, `update`, `readVersions` — so the globals call site asks for that one key. Nothing else about the pass differs.
 
-⚠ **Both derivations fail closed when there is no `update` to delegate to.** They write `() => false` rather than returning the config untouched — an _unset_ key is refilled with the permissive `Boolean(user)` (from Payload's collection defaults for `unlock`, from `executeAccess`'s fallback for `readVersions`), which is exactly how #719 and #748 shipped. `createAccessConfig` always assigns `update` and every `access:` under `src/collections` is field-level, so the branch is unreachable through `accessPlugin` today. `tests/unit/access-derived-grants.spec.ts` reaches it directly, so the direction is asserted rather than assumed.
+⚠ **Both derivations fail closed when there is no `update` to delegate to.** They write `() => false` rather than returning the config untouched — an _unset_ key is refilled with the permissive `Boolean(user)` (from Payload's collection defaults for `unlock` up to 3.93, from `executeAccess`'s fallback for `readVersions`), which is exactly how #719 and #748 shipped. Since 3.94 the `unlock` default is `defaultUnlockAccess`, any `config.admin.user` caller — narrower, and still wider than whoever may edit the account. `createAccessConfig` always assigns `update` and every `access:` under `src/collections` is field-level, so the branch is unreachable through `accessPlugin` today. `tests/unit/access-derived-grants.spec.ts` reaches it directly, so the direction is asserted rather than assumed.
 
 ⚠ **`args.id` is dropped before delegating, and must be.** `findVersionByID` calls access with the _version row's_ primary key, not the document's — two independent sequences that happen to overlap. Forwarded to `update`, every id-sensitive branch answers about the wrong document: the self-access bypass hands a manager row `N` of `_managers_v` because their own id is `N`, and `userManagesDocument` grants any row whose number matches a page the caller manages. Dropping it makes `update` answer at the list level, which `findVersionByID` then ANDs with `{ id: { equals: <row> } }` itself. `unlockOperation` passes no `id` at all today; dropping it keeps that true if a future Payload passes one.
 
@@ -208,7 +244,7 @@ Two consequences worth knowing:
 
 Whoever may edit an account may clear its login lockout. Nobody else.
 
-Payload fills an _omitted_ `unlock` from its collection defaults (`collections/config/defaults.js`) with `defaultAccess` — `Boolean(user)` — which a published client's API key satisfies. `unlockOperation` is the only reader, and `POST /:collection/unlock` is registered for every auth collection, so any client key could reset a locked manager's failed-attempt counter and defeat the brute-force lockout (`maxLoginAttempts: 5`, `lockTime: 10 min`). `clients` was already denied structurally by `disableLocalStrategy: true`, which throws `Forbidden` before the access check; `managers` was the live target.
+Up to Payload 3.93, an _omitted_ `unlock` was filled from its collection defaults (`collections/config/defaults.js`) with `defaultAccess` — `Boolean(user)` — which a published client's API key satisfies. `unlockOperation` is the only reader, and `POST /:collection/unlock` is registered for every auth collection, so any client key could reset a locked manager's failed-attempt counter and defeat the brute-force lockout (`maxLoginAttempts: 5`, `lockTime: 10 min`). `clients` was already denied structurally by `disableLocalStrategy: true`, which throws `Forbidden` before the access check; `managers` was the live target.
 
 ⚠ **Nothing else needs the grant.** A lockout expires by itself once `lockUntil` passes, and a successful login then calls `resetLoginAttempts` with no access check. `unlock` is only the administrative shortcut that clears a lockout early, so denying it costs a non-admin nothing.
 
@@ -222,7 +258,7 @@ Document locking is unrelated: that is the `payload-locked-documents` collection
 
 A user can always read their own document in their auth collection. **Update is for `managers` alone** (#827).
 
-A manager row is a person's profile, so the person must edit their own name, email and password — `type` and `roles` carry admin-only field locks for the parts that are not theirs to change. A `clients` row is operator configuration end to end: `roles`, `site`, `region`, `canonical` and the `usage` counters. There is no half of it a service may edit, so the grant is withdrawn whole rather than locked field by field, and the next field added to `Clients` is closed by default.
+A manager row is a person's profile, so the person must edit their own row — `type` and `roles` carry admin-only field locks for the parts that are not theirs to change. A `clients` row is operator configuration end to end: `roles`, `site`, `region`, `canonical` and the `usage` counters. There is no half of it a service may edit, so the grant is withdrawn whole rather than locked field by field, and the next field added to `Clients` is closed by default.
 
 ⚠ **Read is what boots the atlas widget**, over `GET /api/clients/me`, and nothing else answers it. Narrowing the update half is safe only because no `clients` write depends on the client's own grant: every `payload.update({ collection: 'clients' })` runs with `overrideAccess: true` or in a job with no user, and `POST /api/clients/report` writes `embedMetadata` through the pg pool rather than through Payload. `disableLocalStrategy: true` means no login, logout or refresh writes the row either.
 
@@ -234,7 +270,7 @@ Withdrawing the bypass is the whole close: no client role names `clients` at all
 
 Implicit read (step 4a) asks one question: does the role's project name this collection? `isImplicitlyReadable` (`config/projects.ts`) is that test. A collection in no project is therefore reachable by an explicit `read` grant, the admin bypass, or self-access, and nothing else — `users`, `user-submissions`, `managers`, `clients` and `imports` today, each held there for a reason its docblock names. A new collection starts closed; putting one in a project is what opens it to that project's roles.
 
-⚠ **It used to be the opposite.** For read, "no project" meant shared, readable by every role, and an opt-out list, `RESTRICTED_COLLECTIONS`, was all that kept personal data and credentials out of that rule. It named every project-less collection, so it was complete — and would have failed open on the next one. The history below is why each entry was added.
+⚠ **Closed by default, because an opt-out list fails open on the next collection.**
 
 ⚠ **Admin-nav visibility is a separate rule** and keeps "no project means everywhere" (`isCollectionVisibleInProject`): it decides where a collection is listed, never who reads it.
 
@@ -250,7 +286,7 @@ Implicit read (step 4a) asks one question: does the role's project name this col
 
 ⚠ **And a field lock reaches no read that passes `overrideAccess: true`, so a projection built from one owes a `select`.** `UserSubmissions.previewEvent` and `proposedChanges` resolve the assigned manager that way — to name them rather than print a row number — and both are readable by every manager, `atlas-region-manager` included. Unselected, that handed a colleague's whole row over through a copy: the same exposure #908 closes one collection away. The read takes `select: { name: true }`, and `user-submissions-review-lifecycle.int.spec.ts` asserts the projected shape **exactly**, so a column added to `Managers` cannot ride along. **Whenever you resolve a restricted row with `overrideAccess: true` into something another role reads, select the columns you render.**
 
-⚠ **And nowhere else — a `select` added to a read whose own gate reads the row fails open.** Four reads here are correct precisely because they are unselected: `verify.ts` and `eventImport/task.ts` both refuse a deactivated manager on `manager.type`, so narrowing either would make every revoked verification link work again, and `syncVerificationOnSave` plus `SendRegistrationDigests` read `notificationPreferences` — the silent 30-days-to-90 fallback recorded above. The rule is about a row that is **copied into a surface**, never about one a gate interrogates and discards.
+⚠ **And nowhere else — a `select` added to a read whose own gate reads the row fails open.** Four reads here are correct precisely because they are unselected: `verify.ts` and `eventImport/task.ts` both refuse a deactivated manager on `manager.type`, so narrowing either would make every revoked verification link work again, and `syncVerificationOnSave` plus `SendDigests` read `notificationPreferences` — the silent 30-days-to-90 fallback recorded below. The rule is about a row that is **copied into a surface**, never about one a gate interrogates and discards.
 
 ⚠ **It does not cover the caller's own row.** Self-access read answers at step 2, before the check, so a published client still reads its whole `clients` document over `GET /api/clients/me` — deliberately, because the atlas widget suspends on that read at every boot. Keeping `clients` out of every project is what stops a key reading _other_ services (#822); the field lock below is what keeps `apiKey` out of its own answer. Neither layer does the other's job.
 
@@ -258,7 +294,7 @@ Implicit read (step 4a) asks one question: does the role's project name this col
 
 ### Payload's own `payload-*` entities
 
-⚠ **`accessPlugin` never sees them.** `sanitizeConfig` appends `payload-jobs`, `payload-jobs-stats`, `payload-locked-documents`, `payload-preferences`, `payload-migrations` and `payload-kv` after every plugin has run, mostly with `Boolean(user)` access — which a published client key satisfies. Any client key could queue or rewrite jobs, call `/api/payload-jobs/run`, overwrite the job-stats global, create locks, and PATCH another user's preference row into its own.
+⚠ **`accessPlugin` never sees them.** `sanitizeConfig` appends `payload-jobs`, `payload-jobs-stats`, `payload-locked-documents`, `payload-preferences`, `payload-migrations` and `payload-kv` after every plugin has run. Up to Payload 3.93 most carried `Boolean(user)` access — which a published client key satisfies. Any client key could queue or rewrite jobs, call `/api/payload-jobs/run`, overwrite the job-stats global, create locks, and PATCH another user's preference row into its own. 3.94 narrows jobs, the job-stats global and locks to `config.admin.user` (`defaultAdminPanelUserAccess`), which still admits every manager, an inactive one included, so the override below stays.
 
 `restrictPayloadSystemEntities` (`systemEntities.ts`) sets their access on the **sanitized** config, so every `buildConfig` call site applies it — `src/payload.config.ts` and `tests/utils/testHelpers.ts`. ⚠ Nothing enforces that coupling but prose, so count the call sites when you add one. Not `onInit`: dev hot reload swaps in a freshly sanitized config without re-running it.
 

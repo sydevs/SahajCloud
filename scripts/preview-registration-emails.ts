@@ -40,14 +40,14 @@ import type { LocaleCode } from '@/lib/locales'
 import type { Event } from '@/payload-types'
 
 import { Temporal } from '@js-temporal/polyfill'
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { ownedHost } from '@/lib/clients/site'
 import { isValidLocale } from '@/lib/locales'
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
-dotenv.config({ path: ['.env.local', '.env'] })
+loadEnvFiles()
 
 // Absolute icon URLs must resolve for the reviewer's mail client.
 // Default to production, since the Mailpit viewer cannot reach a localhost URL.
@@ -456,13 +456,9 @@ async function main() {
     realFindGlobal = (args) => real.findGlobal(args as never)
   }
 
-  const { transport, messageUrl } = createCaptureTransport()
-
-  const previews: { label: string; note: string; url: string | false; ics: boolean }[] = []
+  const { capture, report } = createCaptureTransport()
 
   for (const scenario of scenarios) {
-    let hadAttachment = false
-
     // Stub only what sendRegistrationConfirmation actually touches, so the real
     // composition (subject, From, Reply-To, HTML, text, .ics) runs unchanged.
     const payload = {
@@ -475,19 +471,13 @@ async function main() {
       logger: { debug() {}, error() {}, info() {}, warn() {} },
       sendEmail: async (message: Record<string, unknown>) => {
         const attachments = message.attachments as { filename?: string }[] | undefined
-        hadAttachment = Boolean(attachments?.length)
-        const info = await transport.sendMail({
-          ...message,
-          // Label the inbox row so scenarios are distinguishable at a glance.
-          // The real subject still appears inside the message.
-          subject: `[${scenario.label}] ${String(message.subject)}`,
-        } as never)
-        previews.push({
-          label: scenario.label,
-          note: scenario.note,
-          url: messageUrl(info),
-          ics: hadAttachment,
-        })
+        // Whether the calendar invite rode along is half of what this preview
+        // is for, so it leads the note rather than needing the message opened.
+        const ics = attachments?.length ? '📎 invite.ics' : '(no calendar)'
+        return capture(
+          { label: scenario.label, note: `${ics} — ${scenario.note}` },
+          message as never,
+        )
       },
     }
 
@@ -503,24 +493,12 @@ async function main() {
     })
   }
 
-  console.log('\n━━━ Registration confirmation email previews ━━━\n')
-  console.log(
+  report('Registration confirmation email previews', [
     fromDb
-      ? 'Source: real services + events from the local database (read-only)'
-      : 'Source: in-memory fixtures (set FROM_DB=1 for real data)',
-  )
-  console.log(
-    `
-Mailpit inbox (all messages): ${process.env.MAILPIT_URL ?? '(set MAILPIT_URL)'}`,
-  )
-  console.log('  credentials: MAILPIT_UI_AUTH in .env.claude.local — messages kept 7 days')
-  console.log(`\nIcons resolve against: ${process.env.SAHAJCLOUD_URL}`)
-  console.log(`\nDirect preview links:\n`)
-  for (const { label, note, url, ics } of previews) {
-    console.log(`  ${label}`)
-    console.log(`    ${url}`)
-    console.log(`    ${ics ? '📎 invite.ics' : '(no calendar)'} — ${note}\n`)
-  }
+      ? '\nSource: real services + events from the local database (read-only)'
+      : '\nSource: in-memory fixtures (set FROM_DB=1 for real data)',
+    `Icons resolve against: ${process.env.SAHAJCLOUD_URL}`,
+  ])
   console.log(
     'Download invite.ics from any message and import it into Google Calendar and\n' +
       'Apple Calendar to verify the recurrence, timezone, and excluded dates.\n',

@@ -11,12 +11,14 @@ import {
   type ReactSelectOption,
   useField,
   useForm,
+  useLocale,
 } from '@payloadcms/ui'
 import dynamic from 'next/dynamic'
 import React, { useEffect, useState } from 'react'
 
 import { labelText } from '@/components/admin/helpers/labelText'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
+import { baseLanguageOrDefault } from '@/lib/locales'
 import type { MapboxFeature } from '@/lib/mapbox/feature'
 import { isManualMapboxId, makeManualMapboxId } from '@/lib/mapbox/manualLocation'
 
@@ -109,10 +111,13 @@ function usePayloadSearchTheme(): GeocoderProps['theme'] {
  *  - `populateName` — when set, fills the sibling `name` field from the result
  *    (used by Regions to name a node after the place picked).
  *  - `populateCountrySlug` — when set, writes a picked country's ISO code to the
- *    sibling `slug`, over any value there (Regions; see `requireCountryCodeSlug`).
+ *    sibling `slug`, over any value there (Regions), so a new country's address
+ *    reads like every other's (`/gb`). The atlas reads the code from `isoCode`.
+ *  - `populateIsoCode` — when set, writes a picked country's or state's ISO code
+ *    to the sibling `isoCode`, over any value there (Regions).
  *
- * Every sibling write but `populateCountrySlug` is skip-if-already-populated, so
- * a selection never clobbers values already entered.
+ * Every sibling write but those last two is skip-if-already-populated, so a
+ * selection never clobbers values already entered.
  *
  * Dependent fields reveal off this field's value (the address siblings in
  * `addressFields`; the manual-coordinates row in Regions), so writing it via
@@ -128,6 +133,7 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
     populateAddress?: boolean
     populateName?: boolean
     populateCountrySlug?: boolean
+    populateIsoCode?: boolean
     searchTypesField?: string
     searchTypesByValue?: Record<string, string>
     placeholder?: string
@@ -136,6 +142,12 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
   }
 
   const { value, setValue, showError } = useField<string>({ path })
+  // A street lands in the editing locale, so it is searched in that locale's
+  // language and reads back unchanged once Events names the address in every
+  // locale (`queueAddressLocalization`). A field adopting the place's own name
+  // (Regions) keeps English.
+  const locale = useLocale()
+  const language = config.populateAddress ? baseLanguageOrDefault(locale?.code) : 'en'
   const { dispatchFields, getDataByPath } = useForm()
   const theme = usePayloadSearchTheme()
   const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
@@ -191,12 +203,31 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
       setSibling('name', picked.name)
     }
     // Overwritten, not skip-if-populated: a re-picked country must not keep the
-    // previous country's code.
-    if (config.populateCountrySlug && picked.countryCode) {
+    // previous country's code. A state's code carries a hyphen, so only a bare
+    // alpha-2 is a country's own.
+    if (config.populateCountrySlug && picked.isoCode && !picked.isoCode.includes('-')) {
       dispatchFields({
         type: 'UPDATE',
         path: toSiblingPath(path, 'slug'),
-        value: picked.countryCode.toLowerCase(),
+        value: picked.isoCode.toLowerCase(),
+      })
+    }
+    // Overwritten for the same reason. The field's own hook upper-cases and
+    // judges the shape, so the code goes over as Mapbox spelled it.
+    if (config.populateIsoCode && picked.isoCode) {
+      dispatchFields({
+        type: 'UPDATE',
+        path: toSiblingPath(path, 'isoCode'),
+        value: picked.isoCode,
+      })
+    }
+    // Overwritten for the same reason. The field's own hook upper-cases and
+    // judges the shape, so the code goes over as Mapbox spelled it.
+    if (config.populateIsoCode && picked.isoCode) {
+      dispatchFields({
+        type: 'UPDATE',
+        path: toSiblingPath(path, 'isoCode'),
+        value: picked.isoCode,
       })
     }
     // Set our own value last: this triggers the form's condition recompute, which
@@ -267,13 +298,13 @@ export const AddressSearchField: TextFieldClientComponent = ({ field, path, read
         {token && theme && !readOnly ? (
           <div style={value ? { display: 'none' } : undefined}>
             <Geocoder
-              key={`${theme.variables?.colorText}:${searchTypes}`}
+              key={`${theme.variables?.colorText}:${searchTypes}:${language}`}
               accessToken={token}
               onRetrieve={handleRetrieve}
               value={query}
               onChange={setQuery}
               placeholder={config.placeholder ?? 'Search for your address…'}
-              options={{ types: searchTypes, language: 'en', permanent: true }}
+              options={{ types: searchTypes, language, permanent: true }}
               theme={theme}
             />
           </div>

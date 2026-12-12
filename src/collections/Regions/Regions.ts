@@ -1,9 +1,12 @@
 import type { CollectionConfig } from 'payload'
 
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
+import { z } from 'zod'
 
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
-import { getCanonicalUrlBase } from '@/lib/atlas/regionOwners'
+import { jsonField } from '@/fields/jsonField'
+import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
+import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'
 import { serverEnv } from '@/lib/env/server'
@@ -11,12 +14,16 @@ import { livePreviewUrl } from '@/lib/livePreview/url'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
+import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { fillRegionPoint } from './hooks/fillRegionPoint'
+import { queueEventLabelRefresh } from './hooks/queueEventLabelRefresh'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
-import { requireCountryCodeSlug } from './hooks/requireCountryCodeSlug'
+import { requireCountryIsoCode } from './hooks/requireCountryIsoCode'
+import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
 import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
+import { regionShapeSchema, shapeOf } from './shapeOf'
 import { buildRegionWebPath } from './webPath'
 
 /**
@@ -122,9 +129,12 @@ export const Regions: CollectionConfig = {
     childrenRegions: false,
     childrenCities: false,
     childrenVenues: false,
+    // An outline runs to tens of kilobytes. Only a read that names it gets it.
+    shape: false,
+    bbox: false,
   },
   hooks: {
-    beforeChange: [fillRegionPoint],
+    beforeChange: [fillRegionPoint, requireCountryIsoCode],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [
@@ -133,7 +143,7 @@ export const Regions: CollectionConfig = {
     ],
     // Clear the Atlas manager sidebar cache (region tree and counts) on any
     // region write.
-    afterChange: [revalidateAtlasSidebarHook],
+    afterChange: [revalidateAtlasSidebarHook, queueEventLabelRefresh],
     afterDelete: [revalidateAtlasSidebarHook],
   },
   fields: [
@@ -269,6 +279,7 @@ export const Regions: CollectionConfig = {
                   searchTypes: 'country,region,place,address', // fallback if level unset
                   populateName: true,
                   populateCountrySlug: true,
+                  populateIsoCode: true,
                   allowManual: true,
                   // A country must be geocoded (no hand-entered coordinates).
                   allowManualByValue: { country: false },
@@ -276,6 +287,18 @@ export const Regions: CollectionConfig = {
                 },
                 description:
                   'Search for this place (country, region, city, or venue) to set its geographic identity, or "Enter manually" to provide your own coordinates.',
+              },
+            },
+            {
+              name: 'isoCode',
+              type: 'text',
+              label: 'ISO code',
+              unique: true,
+              hooks: { beforeValidate: [requireIsoCodeShape] },
+              admin: {
+                condition: (data) => data?.level === 'country' || data?.level === 'region',
+                description:
+                  "A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. A country must have one. Leave a state's empty where no code names it, such as a grouping of counties.",
               },
             },
             {
@@ -327,6 +350,29 @@ export const Regions: CollectionConfig = {
                 },
               ],
             },
+            jsonField({
+              name: 'shape',
+              schemaTitle: 'RegionShape',
+              schema: regionShapeSchema,
+              // Computed from Natural Earth files kept in the repo (`./shapeOf.ts`), so nobody
+              // edits it and no row stores it.
+              virtual: true,
+              custom: virtualFieldInputs('level', 'isoCode'),
+              hooks: { afterRead: [({ siblingData }) => shapeOf(siblingData)] },
+              admin: { disabled: true },
+            }),
+            // Filled by `fillRegionPoint`, so nobody edits it (docs/rules/api-clients.md).
+            jsonField({
+              name: 'bbox',
+              schemaTitle: 'RegionBbox',
+              schema: z
+                .tuple([z.number(), z.number(), z.number(), z.number()])
+                .nullable()
+                .describe(
+                  '`[west, south, east, north]`, WGS84: Mapbox’s own box for the place, or the box round a manual location’s circle, grown about its centre to at least 1 km a side. ⚠ West exceeds east where the box crosses the antimeridian. Null for a venue, and where Mapbox gives none.',
+                ),
+              admin: { disabled: true },
+            }),
           ],
         },
         {
@@ -435,8 +481,9 @@ export const Regions: CollectionConfig = {
     slugField({
       useAsSlug: 'name',
       collectionSlug: 'regions',
+      reservedSlugs: RESERVED_SEGMENTS,
       description:
-        'Stable identifier for Atlas routing (auto-generated from {sourceField}). A country must use its two-letter ISO code.',
+        'Stable identifier for Atlas routing (auto-generated from {sourceField}). Picking a country fills it with that country\'s code. Cannot be a route word such as "world", "search" or "calendar".',
       overrides: (field) => {
         // generateSlug defaults OFF for regions. The slugField default keeps
         // native letters (Москва → "москва"), so this is not about empty
@@ -452,11 +499,6 @@ export const Regions: CollectionConfig = {
         // stays cascade-safe.
         if (field.fields[0].type === 'checkbox') {
           field.fields[0].defaultValue = false
-          // Last on the chain, so it judges the slug `generateSlug` leaves.
-          field.fields[0].hooks = {
-            ...field.fields[0].hooks,
-            beforeChange: [...(field.fields[0].hooks?.beforeChange ?? []), requireCountryCodeSlug],
-          }
         }
         return field
       },
@@ -487,8 +529,9 @@ export const Regions: CollectionConfig = {
       // Per-region base (#634): the client that owns this region, or its
       // nearest owning ancestor, on its own domain, falling back to the We
       // Meditate surface. Not `SAHAJATLAS_URL`, which is `noindex` by policy.
-      web: ({ data, req }) =>
-        getCanonicalUrlBase(req, typeof data?.id === 'number' ? data.id : null),
+      // The region a client claims is its mount page itself (#1384).
+      web: ({ data, req }, path) =>
+        getCanonicalUrl(req, typeof data?.id === 'number' ? data.id : null, path),
       // Shared with the live-preview panel through `buildRegionWebPath`, so
       // the published URL and the previewed one cannot drift.
       buildPath: buildRegionWebPath,

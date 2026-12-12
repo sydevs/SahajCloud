@@ -9,7 +9,13 @@ import { requestSignInLinkAction } from './actions'
 import styles from './SignIn.module.css'
 
 /** A refused link, stated above the form that fixes it — see `NOTICES`. */
-export type SignInNotice = { tone: 'error' | 'warning'; title: string; message: string }
+export type SignInNotice = {
+  tone: 'error' | 'warning'
+  title: string
+  message: string
+  /** An expired link's own token, which "Send me a fresh link" renews. */
+  renew?: string
+}
 
 /**
  * The request form, and the message that replaces it once an address is
@@ -43,6 +49,10 @@ export function SignInForm({
     )
   }
 
+  // An expired link names whose link to renew, so the reader types nothing: the
+  // token goes back as it arrived and the address comes off the account.
+  const renew = outcome ? null : notice?.renew
+
   return (
     <form action={formAction} className={styles.stack}>
       {returnTo ? <input name="redirect" type="hidden" value={returnTo} /> : null}
@@ -51,24 +61,30 @@ export function SignInForm({
           <strong>{notice.title}</strong> {notice.message}
         </Banner>
       ) : null}
-      <p>
-        Enter your email address and we will send you a link that signs you in.
-        <br />
-        No password needed.
-      </p>
-      <TextInput
-        htmlAttributes={{ autoComplete: 'email' }}
-        label="Email"
-        onChange={(event: ChangeEvent<HTMLInputElement>) => setEmail(event.target.value)}
-        path="email"
-        placeholder="you@example.org"
-        required
-        showError={outcome?.tone === 'error'}
-        value={email}
-      />
+      {renew ? (
+        <input name="token" type="hidden" value={renew} />
+      ) : (
+        <>
+          <p>
+            Enter your email address and we will send you a link that signs you in.
+            <br />
+            No password needed.
+          </p>
+          <TextInput
+            htmlAttributes={{ autoComplete: 'email' }}
+            label="Email"
+            onChange={(event: ChangeEvent<HTMLInputElement>) => setEmail(event.target.value)}
+            path="email"
+            placeholder="you@example.org"
+            required
+            showError={outcome?.tone === 'error'}
+            value={email}
+          />
+        </>
+      )}
       {outcome ? <Banner type="error">{outcome.message}</Banner> : null}
       <Button buttonStyle="primary" disabled={pending} size="large" type="submit">
-        {pending ? 'Sending…' : 'Email me a sign-in link'}
+        {pending ? 'Sending…' : renew ? 'Send me a fresh link' : 'Email me a sign-in link'}
       </Button>
     </form>
   )

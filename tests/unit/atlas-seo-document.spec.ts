@@ -11,7 +11,6 @@ import {
   buildRegionSeo,
   buildRootSeo,
   eventCard,
-  hreflangAlternates,
   truncateAtWord,
 } from '@/endpoints/atlas/seo/seoDocument'
 import type { AtlasSeoBreadcrumb, AtlasSeoEventCard } from '@/endpoints/responseTypes'
@@ -26,7 +25,6 @@ import type { Event } from '@/payload-types'
  */
 
 const PATH_CANONICAL = 'https://wemeditate.com/map/gb/london'
-const QUERY_CANONICAL = 'https://sahajayoga.nl/locatelessons/?atlas=/nl/amsterdam'
 
 /** 9:26 AM in Asia/Calcutta (UTC+5:30). */
 const FIRST_DATE = '2026-06-13T03:56:00.000Z'
@@ -37,6 +35,12 @@ const FIRST_DATE = '2026-06-13T03:56:00.000Z'
  * specific ten would be asserting a default nobody has to keep.
  */
 const ENABLED = ['cs', 'de', 'en', 'fr', 'nl'] as const
+
+/** What `localizedUrlsFor` resolved; the builders only carry it (`atlas-region-owners.spec.ts`). */
+const ALTERNATES = [
+  ...ENABLED.map((code) => ({ hreflang: code, href: `https://wemeditate.com/${code}/map/gb` })),
+  { hreflang: 'x-default', href: 'https://wemeditate.com/map/gb' },
+]
 
 const breadcrumbs: AtlasSeoBreadcrumb[] = [
   { name: 'United Kingdom', route: '/gb', url: 'https://wemeditate.com/map/gb' },
@@ -157,48 +161,6 @@ describe('jsonLdGraph', () => {
   })
 })
 
-describe('hreflangAlternates', () => {
-  it('emits one row per widget locale plus x-default', () => {
-    const alternates = hreflangAlternates(PATH_CANONICAL, ENABLED)
-    expect(alternates).toHaveLength(ENABLED.length + 1)
-    expect(alternates.at(-1)).toEqual({ hreflang: 'x-default', href: PATH_CANONICAL })
-  })
-
-  // x-default is the bare canonical, not the English alternate: that URL really
-  // does serve every visitor — the widget picks a language from the page, the
-  // browser, or its own `?locale`.
-  it('points x-default at the unmodified canonical, not at the `en` row', () => {
-    const alternates = hreflangAlternates(PATH_CANONICAL, ENABLED)
-    const english = alternates.find((row) => row.hreflang === 'en')
-    expect(english?.href).toBe(`${PATH_CANONICAL}?locale=en`)
-    expect(alternates.at(-1)?.href).toBe(PATH_CANONICAL)
-  })
-
-  it('joins with `&` when the canonical already carries a query — the `query` routing shape', () => {
-    const alternates = hreflangAlternates(QUERY_CANONICAL, ENABLED)
-    expect(alternates.find((row) => row.hreflang === 'fr')?.href).toBe(
-      `${QUERY_CANONICAL}&locale=fr`,
-    )
-  })
-
-  it('emits nothing without a canonical — a cluster of guesses is worse than none', () => {
-    expect(hreflangAlternates(null, ENABLED)).toEqual([])
-  })
-
-  // The point of moving this to the global: turning a language off has to stop
-  // us telling crawlers that language still has a page.
-  it('emits exactly the locales it is given, in order', () => {
-    const alternates = hreflangAlternates(PATH_CANONICAL, ['fr', 'nl'])
-    expect(alternates.map((row) => row.hreflang)).toEqual(['fr', 'nl', 'x-default'])
-  })
-
-  it('emits nothing when no locale is enabled, rather than a lone x-default', () => {
-    // An x-default with no alternates is a cluster of one, which says nothing a
-    // canonical does not already say.
-    expect(hreflangAlternates(PATH_CANONICAL, [])).toEqual([])
-  })
-})
-
 describe('truncateAtWord', () => {
   it('leaves text that already fits untouched, ellipsis included', () => {
     expect(truncateAtWord('short enough', 40)).toBe('short enough')
@@ -226,7 +188,7 @@ describe('buildEventSeo', () => {
     // Resolved by the endpoint, not read off the event — see `EventSeoInput`.
     images: [],
     locale: 'en' as const,
-    locales: ENABLED,
+    alternates: ALTERNATES,
   }
 
   it('passes the canonical through verbatim rather than composing one', () => {
@@ -348,7 +310,7 @@ describe('buildRegionSeo', () => {
     events: [card],
     eventCount: 1,
     locale: 'en' as const,
-    locales: ENABLED,
+    alternates: ALTERNATES,
   }
 
   // Region names collide across the tree — Georgia the country and Georgia the
@@ -416,7 +378,7 @@ describe('buildRootSeo', () => {
     description: 'Find a free weekly meditation class near you, taught by local volunteers.',
     canonical: 'https://sahajayoga.nl/locatelessons/',
     locale: 'en' as const,
-    locales: ENABLED,
+    alternates: ALTERNATES,
   }
 
   // `/search` and `/` describe one page, so both must answer with one
@@ -475,16 +437,12 @@ describe('buildRootSeo', () => {
     expect(seo.content.paragraphs).toEqual([long])
   })
 
-  it('publishes the same hreflang cluster a region gets', () => {
-    const seo = buildRootSeo(base)
-    expect(seo.alternates.map((row) => row.hreflang)).toEqual([...ENABLED, 'x-default'])
-    // The canonical is locale-free, so x-default is it, unchanged.
-    expect(seo.alternates.at(-1)?.href).toBe(base.canonical)
+  it('publishes the alternates it is handed, as they are', () => {
+    expect(buildRootSeo(base).alternates).toEqual(ALTERNATES)
   })
 
-  it('drops the hreflang cluster when no canonical could be published', () => {
-    const seo = buildRootSeo({ ...base, canonical: null })
-    expect(seo.alternates).toEqual([])
+  it('publishes no og:url or JSON-LD url when no canonical could be published', () => {
+    const seo = buildRootSeo({ ...base, canonical: null, alternates: [] })
     expect(seo.openGraph['og:url']).toBeUndefined()
     const graph = seo.jsonLdGraph['@graph'] as Record<string, never>[]
     expect(graph[0].url).toBeUndefined()

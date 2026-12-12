@@ -14,39 +14,5 @@
  * `BaseImporter` and, through it, the whole Payload config.
  */
 import type { ScriptName } from './expectedCounts'
-import type { LocaleCode } from '../../src/lib/locales'
 
-export const WM_APP_TRANSLATIONS_DATA_FILE = 'seeds/wm-app-translations/data.en.json'
-export const WM_WEB_TRANSLATIONS_DATA_FILE = 'seeds/wm-web-translations/data.en.json'
-
-/**
- * The locales `sy-atlas-translations` carries a seed file for. Each is
- * published on its own, and `sy-atlas-config.availableLocales` refuses a
- * locale whose translations are unpublished (#705) — so this list bounds the
- * languages the widget can offer.
- */
-export const ATLAS_TRANSLATION_LOCALES = [
-  'cs',
-  'de',
-  'en',
-  'es',
-  'fr',
-  'hu',
-  'nl',
-  'pt-BR',
-  'ru',
-  'uk',
-] as const satisfies readonly LocaleCode[]
-
-export type AtlasTranslationLocale = (typeof ATLAS_TRANSLATION_LOCALES)[number]
-
-export const atlasTranslationsDataFile = (locale: AtlasTranslationLocale): string =>
-  `seeds/sy-atlas-translations/data.${locale}.json`
-
-export const SCRIPT_DATA_FILES: Partial<Record<ScriptName, string[]>> = {
-  translations: [
-    WM_APP_TRANSLATIONS_DATA_FILE,
-    WM_WEB_TRANSLATIONS_DATA_FILE,
-    ...ATLAS_TRANSLATION_LOCALES.map(atlasTranslationsDataFile),
-  ],
-}
+export const SCRIPT_DATA_FILES: Partial<Record<ScriptName, string[]>> = {}

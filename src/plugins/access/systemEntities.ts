@@ -22,12 +22,15 @@ import { isAdminManager } from './adminOnly'
  *
  * ⚠ **`accessPlugin` never sees them.** `sanitizeConfig` appends `payload-jobs`,
  * `payload-jobs-stats`, `payload-locked-documents`, `payload-preferences`,
- * `payload-migrations` and `payload-kv` after every plugin has run, most with
- * `Boolean(user)` access — which a published client's API key satisfies. Any
- * client key could queue a job with arbitrary input, rewrite a queued job's
- * input, trigger `/api/payload-jobs/run`, overwrite the job-stats global,
- * create document locks, and PATCH another user's preference row into its own.
- * `jobs.access` (`run`/`queue`/`cancel`) had the same default.
+ * `payload-migrations` and `payload-kv` after every plugin has run. Up to
+ * Payload 3.93 most carried `Boolean(user)` access — which a published client's
+ * API key satisfies. Any client key could queue a job with arbitrary input,
+ * rewrite a queued job's input, trigger `/api/payload-jobs/run`, overwrite the
+ * job-stats global, create document locks, and PATCH another user's preference
+ * row into its own. `jobs.access` (`run`/`queue`/`cancel`) had the same default.
+ * 3.94 narrows `jobs.access`, the job-stats global and document locks to
+ * `config.admin.user` (`defaultAdminPanelUserAccess`), which still admits every
+ * manager, an inactive one included; `payload-migrations` keeps `Boolean(user)`.
  *
  * ⚠ **This runs on the sanitized config, so every `buildConfig` call site must
  * apply it** — `src/payload.config.ts` and `tests/utils/testHelpers.ts`.

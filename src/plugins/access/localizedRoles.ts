@@ -8,7 +8,7 @@
  * this plugin is written against.
  *
  * That mismatch is the whole of #665, and it fails in both directions: English
- * roles are applied in all 19 locales (over-grant), while a manager with no
+ * roles are applied in every locale (over-grant), while a manager with no
  * English roles gets an empty array and is locked out (under-grant). Nothing in
  * `src/` performed the `locale: 'all'` read that produces the record, so the
  * per-locale model documented in `docs/rules/access.md` was inert at runtime.
@@ -22,7 +22,7 @@
 import type { Payload, PayloadRequest } from 'payload'
 
 import type { LocaleCode } from '@/lib/locales'
-import { LOCALES } from '@/lib/locales'
+import { LOCALE_CODES } from '@/lib/locales'
 import type { Manager, RoleSlug } from '@/payload-types'
 
 /**
@@ -39,7 +39,7 @@ import type { Manager, RoleSlug } from '@/payload-types'
  */
 export type LocalizedRoles = Partial<Record<LocaleCode, NonNullable<Manager['roles']>>>
 
-const LOCALE_ORDER: readonly string[] = LOCALES.map((l) => l.code)
+const LOCALE_ORDER: readonly string[] = LOCALE_CODES
 
 /**
  * The one translation from a request's `locale` to the scope a permission check

@@ -9,26 +9,25 @@
 import { describe, expect, it } from 'vitest'
 
 import { managersLogin } from '@/collections/Managers/login'
-import { emailFrom, generateEmailSubject } from '@/plugins/login/mail'
-import type { LoginMailArgs } from '@/plugins/login/types'
-
-const args = (project: LoginMailArgs['project']): LoginMailArgs => ({
-  doc: { email: 'a@example.test', id: 1, name: 'A' },
-  project,
-  signInUrl: 'https://example.test/admin/login?token=t',
-  validFor: '15 minutes',
-})
+import { emailFrom, SIGNIN_SUBJECT } from '@/plugins/login/mail'
 
 describe('the sign-in mail', () => {
-  it('brands the subject and the sender from the project it is given', () => {
-    expect(generateEmailSubject(args('sahaj-atlas'))).toContain('Sahaj Atlas')
-    expect(emailFrom('sahaj-atlas')).toContain('Sahaj Atlas')
+  it('brands the sender from the project it is given', () => {
+    expect(emailFrom('sahaj-atlas')).toMatch(/^Sahaj Atlas </)
+    // The subject names what the link opens, so it carries no project.
+    expect(SIGNIN_SUBJECT).toContain('SahajCloud')
   })
 
   it('falls back to the default brand when no project is resolved', () => {
     // `currentProject` is null for the admin "All Content" view, so this is the
     // live path, not a defensive branch.
-    expect(generateEmailSubject(args(undefined))).toContain('WeMeditate Web')
+    expect(emailFrom(undefined)).toMatch(/^WeMeditate Web </)
+  })
+
+  it('sends as the person who asked, on our own sender', () => {
+    expect(emailFrom('sahaj-atlas', 'Anna Schmidt')).toBe(
+      'Anna Schmidt via Sahaj Atlas <contact@sydevelopers.com>',
+    )
   })
 
   it('sends the envelope From at the manager address, not the public one', () => {

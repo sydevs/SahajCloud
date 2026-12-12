@@ -107,6 +107,7 @@ export const VIEWS: ViewRegistry = {
     doc('regions', REGION_CITY),
   ),
   '@/components/admin/StringSelectField#default': links(doc('events', EVENT_THURSDAY)),
+  '@/components/admin/TranslatableField#default': links(doc('events', EVENT_THURSDAY)),
   '@/components/admin/FlatArrayField#default': links(
     doc('events', EVENT_THURSDAY),
     doc('app-cards', 1_021_004),
@@ -264,6 +265,13 @@ export const VIEWS: ViewRegistry = {
 
   // Content.
   '@/components/admin/TableOfContentsField#default': links(doc('pages', 1_014_001)),
+  // Three tables, from the configurations the fixture seeds: a page both
+  // services place, one each places by a different tag, and one neither places.
+  '@/components/admin/PageAvailability/PageAvailability#default': links(
+    doc('pages', 1_014_004),
+    doc('pages', 1_014_101),
+    doc('pages', 1_014_003),
+  ),
   '@/components/admin/AudioUpload#default': links(
     doc('meditations', 1_015_001),
     doc('songs', 1_018_001),
@@ -391,6 +399,16 @@ export const VIEWS: ViewRegistry = {
     globalDoc('sy-atlas-translations'),
   ),
   '@/components/admin/TranslationsRow#TranslationsRichTextField': links(
+    globalDoc('wm-web-translations'),
+    globalDoc('wm-app-translations'),
+    globalDoc('sy-atlas-translations'),
+  ),
+  '@/components/admin/TranslationsRow#TranslationsReviewBar': links(
+    globalDoc('wm-web-translations'),
+    globalDoc('wm-app-translations'),
+    globalDoc('sy-atlas-translations'),
+  ),
+  '@/components/admin/TranslationsRow#TranslationsProgress': links(
     globalDoc('wm-web-translations'),
     globalDoc('wm-app-translations'),
     globalDoc('sy-atlas-translations'),

@@ -1,5 +1,5 @@
 import type { JSONSchema4 } from 'json-schema'
-import type { AdminViewConfig, Block, Field, SanitizedCollectionConfig } from 'payload'
+import type { AdminViewConfig, Block, Field, Payload, SanitizedCollectionConfig } from 'payload'
 
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -9,11 +9,17 @@ import { generateImportMap } from 'payload'
 import { flattenTopLevelFields, parsePayloadComponent } from 'payload/shared'
 import { describe, expect, it } from 'vitest'
 
+import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
 import { readJobStageConfig } from '@/components/admin/JobStageView/stages'
+import { rootEndpoints } from '@/endpoints'
+import { mountedLifecycle } from '@/fields/stateMachineField'
+import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
+import { depthParameter } from '@/lib/openapi/clientReadParametersDocs'
 import { isRecord } from '@/lib/utilities/isRecord'
+import type { ProjectSlug } from '@/payload-types'
 import config from '@/payload.config'
-import { depthParameter } from '@/plugins/openapi/clientReadParametersDocs'
-import { CUSTOM_ENDPOINT_PATHS, CUSTOM_ENDPOINT_SCHEMAS } from '@/plugins/openapi/customEndpoints'
+import { getProjectSlugs } from '@/plugins/access'
+import { generateFilteredSpec, generateSpec } from '@/plugins/openapi/filteredSpec'
 import { filterSpec, rootEndpointPathsFrom, type OpenAPISpec } from '@/plugins/openapi/specFilter'
 
 import { entryAndDirectImports, resolveSpec, sourceOf, SRC } from '../utils/importGraph'
@@ -379,45 +385,39 @@ describe('the readiness marker reaches payload-types', { timeout: TIMEOUT }, () 
 })
 
 /**
- * The hand-written OpenAPI document for custom endpoints, held to the sanitized config. These live
- * here rather than in `openapi-custom-endpoints.spec.ts` so that only one spec pays the config
- * import; the rest of the OpenAPI rules stay there with no Payload config at all.
+ * The OpenAPI document, generated from the sanitized config as `/api/openapi.json` generates it.
  */
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const
 
 /**
- * Payload spells a route parameter `:id`, OpenAPI `{id}`. A `.ics`-style suffix
- * after the OpenAPI parameter has no Payload spelling, so it is dropped too.
+ * payload-oapi reads only config-derived members off `req.payload`, so the sanitized config
+ * stands in for a booted instance and no database is opened.
  */
-const normalisePath = (path: string): string => path.replace(/\{[^}]+\}(\.\w+)?|:\w+/g, '{}')
-
-/** `METHOD /api/path` for every custom endpoint the sanitized config registers. */
-const registeredEndpoints = async (): Promise<Set<string>> => {
+const specRequest = async () => {
   const sanitized = await config
-  const api = sanitized.routes.api
-  const keys = new Set<string>()
-  const add = (prefix: string, endpoints: false | readonly { method: string; path: string }[]) => {
-    for (const endpoint of endpoints || []) {
-      keys.add(`${endpoint.method} ${normalisePath(`${api}${prefix}${endpoint.path}`)}`)
-    }
+  const payload = {
+    config: sanitized,
+    collections: Object.fromEntries(sanitized.collections.map((c) => [c.slug, { config: c }])),
+    globals: { config: sanitized.globals },
+    blocks: Object.fromEntries((sanitized.blocks ?? []).map((block) => [block.slug, block])),
   }
-  add('', sanitized.endpoints)
-  for (const collection of sanitized.collections) {
-    add(`/${collection.slug}`, collection.endpoints)
+  return {
+    payload: payload as unknown as Payload,
+    protocol: 'https:',
+    headers: new Headers({ host: 'cloud.test' }),
   }
-  return keys
 }
 
-/** `payload-oapi` names a collection's generated schema by its PascalCased slug. */
-const generatedSchemaNames = async (): Promise<Set<string>> =>
-  new Set(
-    (await config).collections.map((collection) =>
-      collection.slug
-        .split('-')
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(''),
-    ),
-  )
+// One generation per project for the whole file: each one costs about 0.2 s.
+const filteredSpecs = new Map<ProjectSlug | null, Promise<OpenAPISpec>>()
+const filteredSpecFor = (project: ProjectSlug | null): Promise<OpenAPISpec> => {
+  let spec = filteredSpecs.get(project)
+  if (!spec) {
+    spec = specRequest().then((req) => generateFilteredSpec(req, project))
+    filteredSpecs.set(project, spec)
+  }
+  return spec
+}
 
 const collectRefs = (node: unknown, refs: Set<string> = new Set()): Set<string> => {
   if (Array.isArray(node)) {
@@ -431,52 +431,64 @@ const collectRefs = (node: unknown, refs: Set<string> = new Set()): Set<string> 
   return refs
 }
 
-/** A fresh copy, so one case's filtering cannot leak into the next. */
-const customSpec = (): OpenAPISpec =>
-  JSON.parse(
-    JSON.stringify({
-      openapi: '3.1.0',
-      info: { title: 't', version: '1' },
-      paths: { ...CUSTOM_ENDPOINT_PATHS },
-      components: { schemas: { ...CUSTOM_ENDPOINT_SCHEMAS } },
-    }),
-  ) as unknown as OpenAPISpec
-
-describe('custom endpoint document structure (OpenAPI)', () => {
-  // `payload-oapi` generates nothing for a custom endpoint, so the document is
-  // hand-written. A path left behind after its endpoint is renamed or deleted
-  // sends an integrator to a 404. This holds documented ⊆ registered only; the
-  // other direction is `openapi-endpoint-coverage.spec.ts`, which cannot live
-  // here because sanitization mutates the raw collection configs it reads.
-  it(
-    'documents only endpoints the config registers',
-    async () => {
-      const registered = await registeredEndpoints()
-      const documented = Object.entries(CUSTOM_ENDPOINT_PATHS).flatMap(([path, item]) =>
-        HTTP_METHODS.filter((method) => item[method]).map(
-          (method) => `${method} ${normalisePath(path)}`,
-        ),
-      )
-      expect(documented.length).toBeGreaterThan(0)
-      expect(documented.filter((key) => !registered.has(key))).toEqual([])
-    },
-    TIMEOUT,
+const operationsIn = (spec: OpenAPISpec): [string, Record<string, unknown>][] =>
+  Object.entries(spec.paths ?? {}).flatMap(([path, item]) =>
+    HTTP_METHODS.filter((method) => item[method]).map(
+      (method): [string, Record<string, unknown>] => [
+        `${method} ${path}`,
+        item[method] as Record<string, unknown>,
+      ],
+    ),
   )
 
-  it(
-    'resolves every $ref to a component that exists',
-    async () => {
-      const generated = await generatedSchemaNames()
-      const unresolved = [...collectRefs([CUSTOM_ENDPOINT_PATHS, CUSTOM_ENDPOINT_SCHEMAS])].filter(
-        (ref) => {
-          const name = /^#\/components\/schemas\/(.+)$/.exec(ref)?.[1]
-          return !name || !(name in CUSTOM_ENDPOINT_SCHEMAS || generated.has(name))
-        },
+describe('the generated document (OpenAPI)', { timeout: TIMEOUT }, () => {
+  // Component names derive from collection labels, so a `$ref` written by hand
+  // into a `custom.openapi` can name nothing. Two did, for as long as a guessed
+  // naming rule stood in for the generator.
+  it('resolves every $ref to a component that exists', async () => {
+    const spec = await filteredSpecFor(null)
+    const components = spec.components as Record<string, Record<string, unknown>>
+    const unresolved = [...collectRefs(spec)].filter((ref) => {
+      const [, kind, name] = /^#\/components\/(\w+)\/(.+)$/.exec(ref) ?? []
+      return !kind || !(name in (components[kind] ?? {}))
+    })
+    expect(unresolved).toEqual([])
+  })
+
+  it('requires only security schemes the document defines', async () => {
+    const spec = await filteredSpecFor(null)
+    const schemes = Object.keys(spec.components?.securitySchemes ?? {})
+    const undefinedSchemes = operationsIn(spec).flatMap(([key, operation]) =>
+      ((operation.security ?? []) as Record<string, string[]>[]).flatMap((requirement) =>
+        Object.keys(requirement)
+          .filter((name) => !schemes.includes(name))
+          .map((name) => `${key}: ${name}`),
+      ),
+    )
+    expect(undefinedSchemes).toEqual([])
+  })
+
+  // `restoreFindByIdResponses` — payload-oapi 0.3 documents the read with the
+  // `{ message, doc }` envelope a write returns.
+  it('documents a by-id read as the bare document it returns', async () => {
+    const spec = await filteredSpecFor(null)
+    const envelopes = operationsIn(spec)
+      .filter(([key]) => key.startsWith('get ') && key.endsWith('/{id}'))
+      .filter(([, operation]) =>
+        JSON.stringify((operation.responses as Record<string, unknown>)['200']).includes('Mutate'),
       )
-      expect(unresolved).toEqual([])
-    },
-    TIMEOUT,
-  )
+      .map(([key]) => key)
+    expect(envelopes).toEqual([])
+  })
+
+  // Payload's own root routes sit on the sanitized `config.endpoints`, which is
+  // why the exemption reads the repo's `rootEndpoints` instead.
+  it("keeps Payload's /api/access out of every project", async () => {
+    for (const project of [...getProjectSlugs(), null]) {
+      const spec = await filteredSpecFor(project)
+      expect(spec.paths?.['/api/access']?.get?.['x-internal'], String(project)).toBe(true)
+    }
+  })
 })
 
 describe('depth parameter (OpenAPI)', () => {
@@ -492,11 +504,9 @@ describe('depth parameter (OpenAPI)', () => {
   )
 })
 
-describe('root endpoints in the filtered spec (OpenAPI)', () => {
-  // Read from the config, so a documented root endpoint added later is held to
-  // the same rule without another case.
-  const documentedRootPaths = async (): Promise<string[]> =>
-    rootEndpointPathsFrom((await config).endpoints).filter((path) => path in CUSTOM_ENDPOINT_PATHS)
+describe('root endpoints in the filtered spec (OpenAPI)', { timeout: TIMEOUT }, () => {
+  const documentedRootPaths = (spec: OpenAPISpec): string[] =>
+    rootEndpointPathsFrom(rootEndpoints).filter((path) => spec.paths?.[path])
 
   const operationsOf = (spec: OpenAPISpec, path: string): Record<string, unknown>[] => {
     const item = spec.paths?.[path] as Record<string, Record<string, unknown>> | undefined
@@ -504,39 +514,33 @@ describe('root endpoints in the filtered spec (OpenAPI)', () => {
     return HTTP_METHODS.filter((method) => item![method]).map((method) => item![method]!)
   }
 
-  it(
-    'stays visible in every project spec despite owning no collection',
-    async () => {
-      // A root endpoint names no collection, so without the root-path exemption
-      // the project tier reads it as "not in this project" and hides it everywhere.
-      const paths = await documentedRootPaths()
+  it('stays visible in every project spec despite owning no collection', async () => {
+    // A root endpoint names no collection, so without the root-path exemption
+    // the project tier reads it as "not in this project" and hides it everywhere.
+    for (const project of getProjectSlugs()) {
+      const filtered = await filteredSpecFor(project)
+      const paths = documentedRootPaths(filtered)
       expect(paths).toContain('/api/atlas/seo')
       expect(paths).toContain('/api/atlas/sitemap')
-      const rootEndpointPaths = paths
-      for (const project of ['sahaj-atlas', 'wemeditate-web', 'wemeditate-app'] as const) {
-        const filtered = filterSpec(customSpec(), { project, rootEndpointPaths })
-        for (const path of paths) {
-          for (const operation of operationsOf(filtered, path)) {
-            expect(operation['x-internal'], `${path} hidden for ${project}`).toBeFalsy()
-          }
-        }
-      }
-    },
-    TIMEOUT,
-  )
-
-  it(
-    'is hidden when the caller does not declare it as a root path',
-    async () => {
-      const filtered = filterSpec(customSpec(), { project: 'sahaj-atlas' })
-      for (const path of await documentedRootPaths()) {
+      for (const path of paths) {
         for (const operation of operationsOf(filtered, path)) {
-          expect(operation['x-internal'], `${path} published without the exemption`).toBe(true)
+          expect(operation['x-internal'], `${path} hidden for ${project}`).toBeFalsy()
         }
       }
-    },
-    TIMEOUT,
-  )
+    }
+  })
+
+  it('is hidden when the caller does not declare it as a root path', async () => {
+    const raw = await generateSpec(await specRequest())
+    const filtered = filterSpec(raw, { project: 'sahaj-atlas' })
+    const paths = documentedRootPaths(filtered)
+    expect(paths.length).toBeGreaterThan(0)
+    for (const path of paths) {
+      for (const operation of operationsOf(filtered, path)) {
+        expect(operation['x-internal'], `${path} published without the exemption`).toBe(true)
+      }
+    }
+  })
 })
 
 /**
@@ -579,5 +583,23 @@ describe('every default column names a field the list can render', { timeout: TI
 
     expect(declaring.length).toBeGreaterThan(0)
     expect(declaring.flatMap(unresolvedDefaultColumns)).toEqual([])
+  })
+})
+
+describe('a lifecycle column is discovered from its own guard', { timeout: TIMEOUT }, () => {
+  it('answers for the collections that mount one, and for no other', async () => {
+    const governed = (await config).collections
+      .map((collection) => [collection.slug, mountedLifecycle(collection)?.field] as const)
+      .filter(([, field]) => field !== undefined)
+      .map(([slug, field]) => `${slug}.${field}`)
+      .sort()
+
+    // ⚠ `imports` and `clients` each carry a `status` of their own, which no
+    // machine governs — so a reader matching the column's name would answer for
+    // them too, and the fixture loader would hold their rows to a state test
+    // nobody declared (#1370).
+    expect(governed).toEqual(
+      [`events.${EVENT_MACHINE.field}`, `user-submissions.${SUBMISSION_MACHINE.field}`].sort(),
+    )
   })
 })

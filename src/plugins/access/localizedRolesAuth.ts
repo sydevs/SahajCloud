@@ -155,7 +155,7 @@ export async function authenticateJWT(
  * `executeAuthStrategies` SWALLOWS a thrown error and moves on to the next
  * strategy, leaving the request unauthenticated with no diagnosis. An empty
  * record shows the "No Projects Available" banner — visible and recoverable,
- * where silently handing out default-locale roles in all 19 locales is #665
+ * where silently handing out default-locale roles in every locale is #665
  * again.
  */
 export async function hydrateAuthUser<T extends AuthUser>(payload: Payload, user: T): Promise<T> {

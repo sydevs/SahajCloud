@@ -79,8 +79,9 @@ const EVENT_ROLES: readonly ManagerRole[] = ['program', 'region', 'admin']
 export const NOTIFICATION_TYPES = [
   {
     key: 'invitation',
-    title: 'Invitations',
-    description: "Sent when you're invited to look after a new role, region, event or page",
+    title: 'New responsibilities',
+    description:
+      "Sent when you're made the contact person for a class, or given a region, website, page or role",
     frequencyOptions: ['Immediate', NEVER_FREQUENCY],
     defaultFrequency: 'Immediate',
     roles: EVERYONE,
@@ -88,9 +89,10 @@ export const NOTIFICATION_TYPES = [
   {
     key: 'event_verification',
     title: 'Re-verification period',
-    description: 'How often we ask you to confirm the details of the events you run',
-    frequencyOptions: ['Monthly', '3 Months', '6 Months'],
-    defaultFrequency: 'Monthly',
+    description:
+      "How often we ask you to confirm the details of the classes you're the contact person for",
+    frequencyOptions: ['Monthly', '3 Months', '6 Months', '9 Months'],
+    defaultFrequency: '3 Months',
     roles: ['program'],
   },
   {
@@ -105,7 +107,7 @@ export const NOTIFICATION_TYPES = [
     key: 'new_proposals',
     title: 'New proposals',
     description: 'Sent when a visitor proposes a new event, or a change to one',
-    frequencyOptions: ['Immediate', 'Daily', 'Weekly', 'Monthly'],
+    frequencyOptions: ['Immediate', 'Daily', 'Weekly', 'Monthly', NEVER_FREQUENCY],
     defaultFrequency: 'Daily',
     roles: EVENT_ROLES,
   },

@@ -12,6 +12,7 @@ Copy `.env.example` and configure it.
 - `DATABASE_URL` — PostgreSQL connection string: `postgres://user:password@host:5432/dbname`.
 - `NEXT_PUBLIC_LOG_LEVEL` — `silent` | `error` | `warn` | `info` | `debug`, for the server Pino logger and the client logger.
 - `RESEND_API_KEY` — Resend API key. Falls back to a mock in dev.
+- `RESEND_WEBHOOK_SECRET` — the `whsec_…` signing secret of the Resend webhook subscribed to `email.bounced` at `/api/webhooks/resend` (production only; `docs/rules/email.md`). Unset, the route answers 503 and reports it.
 - `TURNSTILE_SECRET_KEY`, `TURNSTILE_SITE_KEY` — the Cloudflare Turnstile pair, both held here: the secret verifies every public write, and the site key renders the Atlas widget's challenge page (`GET /api/atlas/challenge`). `.env` carries Cloudflare's always-passes test pair. Production sets both — see `DEPLOYMENT.md` → Captcha.
 - `LEMONFOX_API_KEY` — Lemonfox speech-to-text key, for meditation transcripts. Optional, and an empty value counts as unset. Without it transcription is unavailable: a request writes a failed transcript row saying so, queues no job, and nothing stands in for the real text.
 
@@ -22,10 +23,13 @@ R2 is used in both dev and prod. Local file storage applies automatically when c
 - `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` — bucket and credentials, under R2 → Buckets.
 - `CLOUDFLARE_ACCOUNT_ID` (Account Home) — derives the S3 endpoint: `https://{CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com`, region `auto`.
 - `CLOUDFLARE_R2_DELIVERY_URL`, `CLOUDFLARE_IMAGES_DELIVERY_URL`, `CLOUDFLARE_STREAM_DELIVERY_URL` — public delivery base URLs (copy the base from any existing delivery or player URL, drop the id).
-- `CLOUDFLARE_API_KEY` — token with Images + Stream edit scope, plus Workers KV Storage:Edit,
-  Workers Scripts:Edit, Zone:Read and the zone's Workers Routes:Edit for the per-PR preview address. ⚠ Too narrow, and
-  Cloudflare answers the KV write `401 10000: Authentication error` — a shape that reads as a
-  wrong token rather than a narrow one.
+- `CLOUDFLARE_API_KEY` — an account-owned token (Manage Account → Account API Tokens), so it
+  outlives any one person's access. The app needs exactly: Account Cloudflare Images:Edit,
+  Stream:Edit and Browser Rendering:Edit (`VerifyEmbeds`), and the `sydevelopers.com` zone's
+  Cache Purge (purge-on-write, with `CLOUDFLARE_ZONE_ID`). CI's org secret `CLOUDFLARE_API_TOKEN`
+  is a different token with its own, wider scope (`DEPLOYMENT.md` → Previews,
+  `docs/rules/storage.md` → Cleanup). ⚠ Too narrow, and Cloudflare answers
+  `10000: Authentication error`, a shape that reads as a wrong token rather than a narrow one.
 - `CLOUDFLARE_STREAM_WEBHOOK_SECRET` — HMAC secret for the Stream webhook (production only).
 
 ### Claude-usable credentials (`.env.claude.local`)
@@ -59,7 +63,7 @@ The "Admin Access" section in `AGENTS.md` covers each environment's way in; none
 
   ⚠ **This is `https://sahajatlas.com`, the replacement.** `atlas.sydevelopers.com` is the legacy service: it serves none of the document paths the Live Preview panel points at, so preview aimed there 404s. Production carried the legacy value (visible in the admin's own CSP `frame-src`), which is why atlas live preview did not work. Changing it moves the preview target, the CSP `frame-src` and the `csrf` allowlist together.
 
-  ⚠ `next.config.ts` falls back to a literal when this is unset at **build** time, which is any local or CI build. That fallback must stay equal to the production value above — it was left pointing at the legacy host, so such a build emitted a `frame-src` admitting the old atlas and blocking the real one.
+  `frame-src` admits `https://sahajatlas.com` whatever this says, because the admin's Public Map (`/admin/map`) always frames the live atlas — never this variable, which locally names a dev build.
 
 - `WEMEDITATE_ATLAS_BASE_PATH` — optional, default `/map`. Feeds the fallback `webUrl` for a region no client owns: `WEMEDITATE_WEB_URL + WEMEDITATE_ATLAS_BASE_PATH + webPath`.
 
@@ -94,6 +98,8 @@ Two guards stand between a credential and this public repository, and neither co
 ```bash
 gitleaks git --no-banner --redact --log-opts="origin/main..HEAD"
 ```
+
+A generated file whose values are hashes by construction is the one exception: a single entry joins its path to the value's exact shape and the one rule it trips, with `condition = "AND"`, so the path never stands alone. The machine translations' `sources` hashes (`textHash`, 14 hex digits) are that entry — a key named `auth.login.password_label` beside one reads to `generic-api-key` as a credential.
 
 `gitleaks dir . --no-banner --redact` sweeps the working tree instead, which is the check for a fresh clone. ⚠ It reads **gitignored** files too, `.env.local` and `.env.claude.local` among them, so on a configured checkout it reports the real credentials there. Rotate or move one of those; never allowlist it.
 

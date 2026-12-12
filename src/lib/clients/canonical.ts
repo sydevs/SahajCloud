@@ -9,7 +9,7 @@
  *
  * Shared by the `Clients` field definitions, the observed-mount metadata
  * (`./embedMetadata`), the verification state (`./verification`), and the
- * OpenAPI shim (which sources the `routing` enum from here so it can't drift
+ * OpenAPI schemas (which source the `routing` enum from here so it can't drift
  * from the handler).
  */
 
@@ -18,6 +18,8 @@
 // the pg-pool seam — which drags `pg` into the browser bundle and fails the
 // Next.js build. `originEnforcement` is pure and type-only at its edges.
 // See the barrel note in `src/AGENTS.md`.
+import { z } from 'zod'
+
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /**
@@ -64,4 +66,33 @@ export function isValidCanonicalDomain(value: string | null | undefined): value 
 export function normalizeCanonicalDomain(raw: string | null | undefined): string | null {
   const host = normalizeHost(raw)
   return host && isValidCanonicalDomain(host) ? host : null
+}
+
+/**
+ * A path-routed page's `base` as the widget reports it: the prefix its routes sit under,
+ * with no trailing slash — so a page at the site root is `''` — and no query or fragment.
+ * A script's `base` is the host's own declaration (sydevs/SahajAtlasWeb#667).
+ */
+export const pageBaseSchema = z
+  .string()
+  .max(512)
+  .regex(/^(\/[^/?#\s]+)*$/)
+
+/** The longest home view read. */
+export const MAX_HOME_ROUTE_LENGTH = 512
+
+/** A home view as the widget reports it: a route to at least one place, with no query. */
+export const homeRouteSchema = z
+  .string()
+  .max(MAX_HOME_ROUTE_LENGTH)
+  .regex(/^(\/[^/?#\s]+)+$/)
+
+/** {@link pageBaseSchema} as a guard, for a value read back from stored JSON. */
+export function isPageBase(value: unknown): value is string {
+  return pageBaseSchema.safeParse(value).success
+}
+
+/** {@link homeRouteSchema} as a guard, for a value read back from stored JSON. */
+export function isHomeRoute(value: unknown): value is string {
+  return homeRouteSchema.safeParse(value).success
 }

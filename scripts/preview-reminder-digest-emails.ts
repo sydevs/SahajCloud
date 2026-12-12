@@ -26,7 +26,7 @@ import type { LocaleCode } from '@/lib/locales'
 import type { Event, Manager } from '@/payload-types'
 
 import { Temporal } from '@js-temporal/polyfill'
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { SPAM_SIGNUPS_PATH } from '@/lib/atlasOverview/refusals'
 import { openItem, type OpenItemEvent, type OpenItemRow } from '@/lib/atlasOverview/status'
@@ -34,7 +34,7 @@ import { openItem, type OpenItemEvent, type OpenItemRow } from '@/lib/atlasOverv
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
-dotenv.config({ path: ['.env.local', '.env'] })
+loadEnvFiles()
 
 process.env.SAHAJCLOUD_URL ||= 'https://cloud.sydevelopers.com'
 
@@ -264,8 +264,9 @@ function buildStressGroups(
   ] // ~35 registrations across 7 events
   let person = 0
   return events.map(({ count, title }, e) => ({
+    allTime: count * 4 + e,
     allUrl: `${ADMIN}/${2000 + e}/registrations`,
-    heading: `${title} · ${count} new`,
+    title,
     rows: Array.from({ length: count }, (_, r) => {
       const name = NAMES[person % NAMES.length]!
       const answers = QA[person % QA.length]!
@@ -367,6 +368,7 @@ function digestScenarios(
       props: {
         ...SHELL,
         heading: 'Your events',
+        reason: 'you’re the contact person for classes on Sahaj Atlas',
         openItems: { rows: [overdue, changed, draft] },
         recipientName: 'Priya Deshmukh',
         registrations: buildStressGroups(shape).slice(0, 2),
@@ -390,6 +392,7 @@ function digestScenarios(
       props: {
         ...SHELL,
         heading: 'Your regions',
+        reason: 'you’re a region manager on Sahaj Atlas',
         openItems: { rows: [overdue, changed, noManager, proposed] },
         recipientName: 'Sam Okafor',
         statistics: [
@@ -432,6 +435,7 @@ function digestScenarios(
           },
         ],
         heading: 'Sahaj Atlas',
+        reason: 'you’re a Sahaj Atlas administrator',
         openItems: { rows: [unmanaged, proposed, refused] },
         recipientName: 'Rosa Delgado',
         summary: '3 open items',
@@ -444,6 +448,7 @@ function digestScenarios(
       props: {
         ...SHELL,
         heading: 'Your events',
+        reason: 'you’re the contact person for classes on Sahaj Atlas',
         recipientName: 'Lena Novak',
         registrations: buildStressGroups(shape),
         summary: '35 new registrations',
@@ -451,8 +456,6 @@ function digestScenarios(
     },
   ]
 }
-
-type Preview = { label: string; note: string; url: string | false }
 
 async function main() {
   const nodemailer = (await import('nodemailer')).default
@@ -467,30 +470,25 @@ async function main() {
     buildRegistrationAnswers,
   )
 
-  const { transport, messageUrl } = createCaptureTransport()
-
-  const previews: Preview[] = []
+  const { capture, report } = createCaptureTransport()
 
   /** Stub only what the send paths touch, so the real composition runs unchanged. */
-  const stubPayload = (label: string, translations?: Record<string, unknown>) =>
+  const stubPayload = (
+    scenario: { label: string; note: string },
+    translations?: Record<string, unknown>,
+  ) =>
     ({
       secret: 'preview-secret-for-unsubscribe-token',
       findGlobal: async () =>
         translations ? { emails: translations, event: { recurrence: GERMAN_RECURRENCE } } : {},
       logger: { debug() {}, error() {}, info() {}, warn() {} },
-      sendEmail: async (message: Record<string, unknown>) => {
-        const info = await transport.sendMail({
-          ...message,
-          subject: `[${label}] ${String(message.subject)}`,
-        } as never)
-        previews.push({ label, note: '', url: messageUrl(info) })
-      },
+      sendEmail: async (message: Record<string, unknown>) => capture(scenario, message as never),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     }) as any
 
   for (const s of REMINDER_SCENARIOS) {
     await sendSessionReminder({
-      payload: stubPayload(s.label, s.translations),
+      payload: stubPayload(s, s.translations),
       event: s.event,
       client: s.client,
       registrantName: s.registrantName ?? 'Jo Smith',
@@ -500,28 +498,19 @@ async function main() {
       // The single occurrence to remind about: the class's next session.
       occurrenceIso: (s.event.schedule as { firstDate: string }).firstDate,
     })
-    previews[previews.length - 1].note = s.note
   }
 
   for (const s of DIGEST_SCENARIOS) {
     await sendDigest({
       manager: s.manager,
-      payload: stubPayload(s.label),
+      payload: stubPayload(s),
       props: s.props,
     })
-    previews[previews.length - 1].note = s.note
   }
 
-  console.log('\n━━━ Session reminder + manager digest email previews ━━━\n')
-  console.log(`Mailpit inbox (all messages): ${process.env.MAILPIT_URL ?? '(set MAILPIT_URL)'}`)
-  console.log('  credentials: MAILPIT_UI_AUTH in .env.claude.local — messages kept 7 days')
-  console.log(`\nIcons + unsubscribe origin resolve against: ${process.env.SAHAJCLOUD_URL}`)
-  console.log(`\nDirect preview links:\n`)
-  for (const { label, note, url } of previews) {
-    console.log(`  ${label}`)
-    console.log(`    ${url}`)
-    console.log(`    ${note}\n`)
-  }
+  report('Session reminder + manager digest email previews', [
+    `\nIcons + unsubscribe origin resolve against: ${process.env.SAHAJCLOUD_URL}`,
+  ])
 
   process.exit(0)
 }

@@ -26,7 +26,7 @@
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, and SAHAJCLOUD_URL for the
  * host the link addresses.
  */
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { managersLogin } from '../src/collections/Managers/login'
 import { loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
@@ -38,7 +38,7 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
-  dotenv.config({ path: ['.env.local', '.env'] })
+  loadEnvFiles()
   // Never a plain `getPayload`: under `NODE_ENV=production` it applies every pending migration,
   // so break-glass run from a feature branch would migrate production on the way to a link.
   const payload = await loadPayloadWithoutSchemaChanges()
@@ -52,7 +52,7 @@ async function main(): Promise<void> {
     limit: 1,
     depth: 0,
     overrideAccess: true,
-    select: { _verified: true, email: true, type: true },
+    select: { email: true, type: true },
   })
 
   const account = docs[0]
@@ -61,18 +61,11 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
-  // Both refusals the request path applies, restated here because this one
-  // skips `issueMagicLink` — a link for an account the JWT strategy yields no
-  // user for authenticates nobody, one request later, and printing it would
-  // read as a working break-glass that is not one.
+  // The refusal the request path applies, restated here because this one skips
+  // `issueMagicLink`. An unconfirmed address needs none: spending the link
+  // confirms it (`recordReached`).
   if (!managersLogin.isEligible?.(account)) {
     console.error(`${account.email} is inactive. Reactivate the manager first.`)
-    process.exit(1)
-  }
-  if (account._verified !== true) {
-    console.error(
-      `${account.email} has never accepted an invitation, so a sign-in link is refused.`,
-    )
     process.exit(1)
   }
 

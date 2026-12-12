@@ -1,9 +1,12 @@
 import type { GlobalConfig } from 'payload'
 
-import { buildTranslationTabs, type TranslationsSchema } from '@/fields/translationsField'
-import { clientEnglishFallback } from '@/lib/translations/clientEnglishFallback'
+import type { TranslationsSchema } from '@/lib/translations/catalog'
+import { translationsGlobalParts } from '@/lib/translations/globalParts'
 
 import translationsSchema from './translationsSchema.json' with { type: 'json' }
+
+export const wmAppTranslationsSchema = translationsSchema as unknown as TranslationsSchema
+const parts = translationsGlobalParts('wm-app-translations', wmAppTranslationsSchema)
 
 export const WeMeditateAppTranslations: GlobalConfig = {
   slug: 'wm-app-translations',
@@ -19,14 +22,11 @@ export const WeMeditateAppTranslations: GlobalConfig = {
       localizeStatus: true,
     },
   },
-  hooks: {
-    afterRead: [clientEnglishFallback(translationsSchema as TranslationsSchema)],
-  },
-  label: 'Translations',
-  fields: [
-    {
-      type: 'tabs',
-      tabs: buildTranslationTabs(translationsSchema as TranslationsSchema, 'wm-app-translations'),
-    },
-  ],
+  custom: parts.custom,
+  endpoints: parts.endpoints,
+  hooks: parts.hooks,
+  // ⚠ Distinct across the three projects: payload-oapi names a global's components after its
+  // label, and a shared name fails the whole OpenAPI document (docs/rules/openapi.md).
+  label: 'App Translations',
+  fields: parts.fields,
 }

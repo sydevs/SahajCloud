@@ -1,5 +1,6 @@
 import type { UIField } from 'payload'
 
+import type { AdminPreviewPage } from '@/lib/livePreview/adminPages'
 import type { PanelComposedReason } from '@/lib/livePreview/unavailable'
 
 /**
@@ -42,6 +43,16 @@ export interface PreviewTarget {
    * own origin. `composeTargetUrl` still refuses every cross-origin path.
    */
   unavailable?: PanelComposedReason
+  /**
+   * Point the panel at a page this admin hosts (`ADMIN_PREVIEW_PAGES`), for a
+   * tab whose words no consumer site renders.
+   *
+   * ⚠ **Changes the origin, like `unavailable`, and safe for the same reason**:
+   * it names a page rather than giving a URL, and lands on the admin's own
+   * origin. Unlike `unavailable` it outranks the document's own refusal, since
+   * the page needs neither the consumer site nor its signing key.
+   */
+  adminPage?: AdminPreviewPage
 }
 
 /**

@@ -10,7 +10,7 @@ import { managesThroughAncestor, selfOrAdminFieldAccess } from '@/plugins/access
 import { capture } from '@/plugins/sentry/capture'
 
 import { MANAGERS_COLLECTION } from './grantSummary'
-import { composeInvitations } from './invite'
+import { composeResponsibilityEmails } from './invite'
 
 /**
  * The invitation queue: a manager is invited when they are **assigned
@@ -128,6 +128,10 @@ async function enqueue(
   const queued = (manager.pendingInvitation ?? {}) as PendingInvitation
   const managed = { ...queued.managed }
   const released = { ...queued.released }
+  const created = { ...queued.created }
+  for (const [collection, ids] of Object.entries(change.created ?? {})) {
+    created[collection] = union(created[collection], ids)
+  }
   for (const [collection, ids] of Object.entries(change.managed ?? {})) {
     const putBack = (released[collection] ?? []).map(String)
     released[collection] = without(released[collection], ids)
@@ -136,6 +140,7 @@ async function enqueue(
   for (const [collection, ids] of Object.entries(change.released ?? {})) {
     const newlyNamed = (managed[collection] ?? []).map(String)
     managed[collection] = without(managed[collection], ids)
+    created[collection] = without(created[collection], ids)
     released[collection] = union(released[collection], without(ids, newlyNamed))
   }
   const roles = { ...queued.roles }
@@ -151,7 +156,7 @@ async function enqueue(
     collection: MANAGERS_COLLECTION,
     id: managerId,
     data: {
-      pendingInvitation: { managed, released, roles, by } satisfies PendingInvitation,
+      pendingInvitation: { managed, released, created, roles, by } satisfies PendingInvitation,
       invitationDueAt: new Date(Date.now() + INVITATION_DELAY_MS).toISOString(),
     },
     req,
@@ -166,13 +171,17 @@ async function enqueue(
  * off.
  */
 export function queueOnManagerField(collection: string, on: string): CollectionAfterChangeHook {
-  return async ({ doc, previousDoc, req }) => {
+  return async ({ doc, operation, previousDoc, req }) => {
     const before = idsOf(previousDoc?.[on])
     const after = idsOf(doc[on])
     for (const managerId of without(after, before)) {
       if (isUnannounced(req, managerId)) continue
       if (await managesThroughAncestor(req, collection, doc, managerId)) continue
-      await enqueue(req, managerId, { managed: { [collection]: [doc.id] } })
+      await enqueue(req, managerId, {
+        managed: { [collection]: [doc.id] },
+        // "has added a class" rather than "has listed you on this class".
+        ...(operation === 'create' ? { created: { [collection]: [doc.id] } } : {}),
+      })
     }
     for (const managerId of without(before, after)) {
       await enqueue(req, managerId, { released: { [collection]: [doc.id] } })
@@ -312,12 +321,15 @@ async function sendOne({
             depth: 0,
             overrideAccess: true,
             req,
-            select: { name: true },
+            // The `From` name and the `Reply-To`, so a reply reaches whoever asked.
+            select: { email: true, name: true },
           })
           .catch(() => null)
 
-  const invitations = await composeInvitations({
-    assignedBy: assigner?.name || undefined,
+  const emails = await composeResponsibilityEmails({
+    assigner: assigner
+      ? { email: assigner.email, id: assigner.id, name: assigner.name }
+      : undefined,
     config,
     doc,
     now,
@@ -326,6 +338,6 @@ async function sendOne({
     req,
   })
   // One per project — the queue may hold an Atlas event and a We Meditate page.
-  for (const invitation of invitations) await payload.sendEmail({ to: doc.email, ...invitation })
-  return invitations.length > 0
+  for (const email of emails) await payload.sendEmail({ to: doc.email, ...email })
+  return emails.length > 0
 }

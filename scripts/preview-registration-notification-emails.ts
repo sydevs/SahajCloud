@@ -22,11 +22,11 @@
 import type { RegistrationRecipient } from '@/lib/notifications'
 import type { Event } from '@/payload-types'
 
-import dotenv from 'dotenv'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
-dotenv.config({ path: ['.env.local', '.env'] })
+loadEnvFiles()
 
 // Absolute icon and admin-link URLs must resolve for the reviewer.
 // Default to production, since the Mailpit viewer cannot reach a localhost URL.
@@ -45,6 +45,7 @@ const managerRecipient: RegistrationRecipient = {
   destination: 'anna.manager@example.com',
   name: 'Anna Kightley',
   channel: 'email',
+  managerId: 42,
 }
 
 interface Scenario {
@@ -119,28 +120,15 @@ async function main() {
   // Shape raw answers exactly as the endpoint does, so the preview cannot drift.
   const { buildRegistrationAnswers } = await import('@/lib/registrations/questions')
 
-  const { transport, messageUrl } = createCaptureTransport()
-
-  const previews: { label: string; note: string; url: string | false }[] = []
+  const { capture, report } = createCaptureTransport()
 
   for (const scenario of SCENARIOS) {
     // Stub only what sendRegistrationNotification touches: sendEmail and
     // logger. This keeps the real composition (Subject, From, HTML) unchanged.
     const payload = {
       logger: { debug() {}, error() {}, info() {}, warn() {} },
-      sendEmail: async (message: Record<string, unknown>) => {
-        const info = await transport.sendMail({
-          ...message,
-          // Label the inbox row so scenarios are distinguishable at a glance.
-          // The real subject still appears inside the message.
-          subject: `[${scenario.label}] ${String(message.subject)}`,
-        } as never)
-        previews.push({
-          label: scenario.label,
-          note: scenario.note,
-          url: messageUrl(info),
-        })
-      },
+      sendEmail: async (message: Record<string, unknown>) =>
+        capture({ label: scenario.label, note: scenario.note }, message as never),
     }
 
     await sendRegistrationNotification({
@@ -156,20 +144,10 @@ async function main() {
     })
   }
 
-  console.log('\n━━━ Manager registration-notification email previews ━━━\n')
-  console.log('Source: in-memory fixtures')
-  console.log(
-    `
-Mailpit inbox (all messages): ${process.env.MAILPIT_URL ?? '(set MAILPIT_URL)'}`,
-  )
-  console.log('  credentials: MAILPIT_UI_AUTH in .env.claude.local — messages kept 7 days')
-  console.log(`\nIcons + "View event" link resolve against: ${process.env.SAHAJCLOUD_URL}`)
-  console.log(`\nDirect preview links:\n`)
-  for (const { label, note, url } of previews) {
-    console.log(`  ${label}`)
-    console.log(`    ${url}`)
-    console.log(`    ${note}\n`)
-  }
+  report('Manager registration-notification email previews', [
+    '\nSource: in-memory fixtures',
+    `Icons + "View event" link resolve against: ${process.env.SAHAJCLOUD_URL}`,
+  ])
 
   process.exit(0)
 }

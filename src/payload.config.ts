@@ -17,7 +17,6 @@ import { serverEnv, weMeditatePreviewUrl } from '@/lib/env'
 import { buildPayloadLocales, DEFAULT_LOCALE } from '@/lib/locales'
 import { createWorkerSafeLogger } from '@/lib/logger/workerSafeLogger'
 import { SUPPORTED_TIMEZONES } from '@/lib/timezones'
-import { reconcileEnglishDefaults } from '@/lib/translations/englishDefaults'
 import { TURNSTILE_TOKEN_HEADER } from '@/lib/turnstile/header'
 import { PREVIEW_SECRET_HEADER } from '@/lib/utilities/previewSecret'
 import { getServerUrl, ownOrigins } from '@/lib/utilities/serverUrl'
@@ -33,7 +32,7 @@ import { buildSmtpTransportOptions, resendAdapter, warnEmailDisabled } from '@/p
 import { eventImportPlugin } from '@/plugins/eventImport'
 import { formsPlugin } from '@/plugins/formBuilder'
 import { loginPlugin } from '@/plugins/login'
-import { openapiEndpointAuth, scalarPlugin } from '@/plugins/openapi'
+import { openapiEndpointAuth, openapiOptions, scalarPlugin } from '@/plugins/openapi'
 import { retryWhilePostgresWakes } from '@/plugins/postgresWake'
 import { managersLoginHere, seedPreviewAdmin } from '@/plugins/previewAdmin'
 import { previewNoticePlugin } from '@/plugins/previewNotice'
@@ -45,6 +44,7 @@ import {
   storagePlugin,
 } from '@/plugins/storage'
 import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
+import { translatableFieldsPlugin } from '@/plugins/translatableFields'
 import { uploadErrorPlugin } from '@/plugins/uploadErrors'
 import { usagePlugin } from '@/plugins/usage'
 import { virtualFieldsPlugin } from '@/plugins/virtualFields'
@@ -53,7 +53,7 @@ import { writeGuardPlugin } from '@/plugins/writeGuard'
 import { collections, Managers } from './collections'
 import { payloadJobsOverrides } from './collections/PayloadJobs/PayloadJobs'
 import { rootEndpoints } from './endpoints'
-import { globals, TRANSLATIONS_TARGETS } from './globals'
+import { globals } from './globals'
 import { tasks } from './jobs'
 import { jobAutoRun } from './jobs/queues'
 import { migrations } from './migrations'
@@ -85,7 +85,7 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     // for — a guard against runaway edit-view / API over-fetching. The app's
     // own queries never request beyond depth 2, so 3 leaves one level of
     // client headroom. Documented to REST clients as the `depth` param's
-    // `maximum` in `@/plugins/openapi/clientReadParametersDocs`. See issue #529.
+    // `maximum` in `@/lib/openapi/clientReadParametersDocs`. See issue #529.
     defaultDepth: 2,
     maxDepth: 3,
     localization: {
@@ -194,13 +194,13 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     // Root-level custom endpoints — for resources that belong to no collection.
     // Everything else is colocated on its owning collection; see
     // `docs/rules/endpoints.md`. The OpenAPI spec derives its root-path
-    // exemption from this array (`rootEndpointPathsFrom`), so registering here
-    // is all it takes to keep `/api/docs` honest.
+    // exemption from `rootEndpoints` (`rootEndpointPathsFrom`), so registering
+    // there is all it takes to keep `/api/docs` honest.
     // ⚠ The copy is load-bearing. `sanitizeConfig` pushes Payload's own auth
     // root endpoints onto this array in place, so passing `rootEndpoints`
     // itself would grow the exported constant at boot — and that constant is
-    // what `openapi-endpoint-coverage.spec.ts` reads as the list this repo
-    // declares.
+    // the list this repo declares, to `openapi-endpoint-coverage.spec.ts` and
+    // to the exemption, which would then publish `/api/access` everywhere.
     endpoints: [...rootEndpoints],
     editor: lexicalEditor(),
     // GraphQL is disabled — this project exposes a REST-only API (see
@@ -261,21 +261,10 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     // two conditions is there, and why production is detected by Railway's
     // environment name rather than NODE_ENV.
     //
-    // Then put each translations global's declared English into a database that
-    // predates the key — the step that replaced one hand-written data migration
-    // per key (`@/lib/translations/englishDefaults`). It never throws: a
-    // database missing a word is a far better outcome than a CMS that will not
-    // boot.
-    //
     // Then start the preview fixture's load, unawaited: `/api/health` reports
     // its progress, and CI waits for `loaded` (`src/fixture/AGENTS.md`).
     onInit: async (payload) => {
       await seedPreviewAdmin(payload)
-      try {
-        await reconcileEnglishDefaults(payload, TRANSLATIONS_TARGETS)
-      } catch (error) {
-        payload.logger.error({ err: error }, 'English translation defaults not reconciled')
-      }
       startFixtureLoad(payload)
     },
     jobs: {
@@ -324,15 +313,13 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     // Plugins configuration
     // All plugins use `enabled` attribute for conditional loading based on environment
     plugins: [
+      // First, so every plugin below sees a translatable field as the rows and
+      // the computed field it becomes (`src/plugins/translatableFields`).
+      translatableFieldsPlugin,
       // OpenAPI spec generation (disabled in E2E tests)
       openapi({
-        openapiVersion: '3.1',
+        ...openapiOptions,
         specEndpoint: '/openapi-raw.json', // Raw spec, filtered version at /openapi.json
-        metadata: {
-          title: 'Sahaj Cloud API',
-          version: '1.0.0',
-          description: `REST API for Sahaj Cloud CMS - We Meditate content management.`,
-        },
         enabled: !isE2ETest, // Skip in E2E tests
       }),
       openapiEndpointAuth({
@@ -399,9 +386,9 @@ const payloadConfig = (overrides?: Partial<Config>) => {
       nestedDocsPlugin(REGION_NESTED_DOCS_CONFIG),
       // Edge cache (#555): the unified cachePlugin. This registration attaches
       // the best-effort Cloudflare purge-on-write hooks for the collections that
-      // back cached reads (no-op unless CLOUDFLARE_ZONE_ID +
-      // CLOUDFLARE_CACHE_PURGE_TOKEN are set — safe to ship ahead of the Cache
-      // Rule). Read-header emission lives in `src/middleware.ts` (built-in REST
+      // back cached reads (no-op off production, or unless CLOUDFLARE_ZONE_ID +
+      // CLOUDFLARE_API_KEY are set — safe to ship ahead of the Cache Rule).
+      // Read-header emission lives in `src/middleware.ts` (built-in REST
       // reads) + the `publicReadCacheHeaders` decorator (custom endpoints).
       cachePlugin,
       // Put a computed field's stored inputs back into an include-mode

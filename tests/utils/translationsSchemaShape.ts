@@ -7,13 +7,13 @@
  */
 
 import {
-  collectLeafLookups,
+  collectTranslationLeaves,
   isObjectNode,
-  type LeafProp,
-  type SchemaNode,
-} from '@/lib/translations/schemaWalker'
+  type LeafPropertySchema,
+  type GroupSchema,
+} from '@/lib/translations/catalog'
 
-export type SchemaRoot = { properties?: Record<string, LeafProp | SchemaNode> }
+export type SchemaRoot = { properties?: Record<string, LeafPropertySchema | GroupSchema> }
 
 interface SchemaShape {
   tabs: number
@@ -26,18 +26,20 @@ interface SchemaShape {
  * A leaf group is a node whose children are all keys: one jsonb column. A tab
  * with no sub-groups is therefore its own leaf group.
  */
-function leafGroups(node: SchemaNode): number {
+function leafGroups(node: GroupSchema): number {
   const groups = Object.values(node.properties ?? {}).filter(isObjectNode)
   return groups.length > 0 ? groups.reduce((total, child) => total + leafGroups(child), 0) : 1
 }
 
 /**
- * Counted through `collectLeafLookups`, the walker the English merge uses, so
+ * Counted through `collectTranslationLeaves`, the walker every reader uses, so
  * this answer cannot disagree with the one production reaches. `innerKey` is
  * null for a richText leaf, which no key count includes.
  */
-function declaredKeys(tabSlug: string, tabNode: SchemaNode): number {
-  return collectLeafLookups(tabSlug, tabNode).filter((lookup) => lookup.innerKey !== null).length
+function declaredKeys(tabSlug: string, tabNode: GroupSchema): number {
+  return collectTranslationLeaves({ properties: { [tabSlug]: tabNode } }).filter(
+    (leaf) => leaf.innerKey !== null,
+  ).length
 }
 
 /**
@@ -47,7 +49,7 @@ function declaredKeys(tabSlug: string, tabNode: SchemaNode): number {
  */
 export function schemaShape(schema: SchemaRoot): SchemaShape {
   const tabs = Object.entries(schema.properties ?? {}).filter(
-    (entry): entry is [string, SchemaNode] => entry[0].trim().length > 0 && isObjectNode(entry[1]),
+    (entry): entry is [string, GroupSchema] => entry[0].trim().length > 0 && isObjectNode(entry[1]),
   )
   // A walker that found nothing would let any floor placed under it pass.
   if (tabs.length === 0) throw new Error('schemaShape walked a schema with no tabs')

@@ -75,6 +75,19 @@ describe('checkRowFields — the columns no Events field checks', () => {
     ])
   })
 
+  it('takes a coordinate pair in decimal degrees, written with a point', () => {
+    expect(check({ latitude: '52.4993', longitude: '-13.4189' })).toEqual([])
+    expect(check({ latitude: '52,4993', longitude: '13.4189' })).toEqual([
+      'latitude must be a decimal number between -90 and 90, written with a point (got "52,4993")',
+    ])
+    expect(check({ latitude: '52.4993', longitude: '181' })).toEqual([
+      'longitude must be a decimal number between -180 and 180, written with a point (got "181")',
+    ])
+    expect(check({ latitude: '52.4993' })).toEqual([
+      'longitude is required when the other coordinate is filled in',
+    ])
+  })
+
   it('takes a registrationLimit of one place or more', () => {
     expect(check({ registrationLimit: '20' })).toEqual([])
     for (const value of ['0', '1.5', 'ten']) {

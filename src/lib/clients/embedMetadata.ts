@@ -49,6 +49,12 @@ export interface EmbedMountObservation {
   paramPersisted: boolean
   /** How the widget encodes its state into that URL. */
   routing: RoutingMode
+  /** The locale the widget runs in on this page, a SahajCloud locale code (sydevs/SahajAtlasWeb#667). */
+  locale?: string
+  /** The path router's prefix, `''` at the site root; `null` when not path-routing. */
+  base?: string | null
+  /** The home view the page's script names; `null` when it names none. */
+  home?: string | null
 }
 
 /** One stored mount record — an observation plus when it was last reported. */
@@ -107,6 +113,9 @@ export const embedMetadataJsonSchema: JSONSchema4 = {
       urlWritable: { type: 'boolean' },
       paramPersisted: { type: 'boolean' },
       routing: { enum: [...ROUTING_MODES] },
+      locale: { type: 'string' },
+      base: { type: ['string', 'null'] },
+      home: { type: ['string', 'null'] },
       lastSeen: { type: 'string' },
     },
   },
@@ -179,7 +188,10 @@ function isEmbedMountRecord(value: unknown): value is EmbedMountRecord {
     // here means the corrupt record is dropped and repaired on the next write,
     // which is what this layer already promises for every other field.
     typeof record.lastSeen === 'string' &&
-    !Number.isNaN(Date.parse(record.lastSeen))
+    !Number.isNaN(Date.parse(record.lastSeen)) &&
+    (record.locale === undefined || typeof record.locale === 'string') &&
+    (record.base === undefined || record.base === null || typeof record.base === 'string') &&
+    (record.home === undefined || record.home === null || typeof record.home === 'string')
   )
 }
 
@@ -219,7 +231,10 @@ function sameObservation(record: EmbedMountRecord, observation: EmbedMountObserv
     record.topLevel === observation.topLevel &&
     record.urlWritable === observation.urlWritable &&
     record.paramPersisted === observation.paramPersisted &&
-    record.routing === observation.routing
+    record.routing === observation.routing &&
+    record.locale === observation.locale &&
+    (record.base ?? null) === (observation.base ?? null) &&
+    (record.home ?? null) === (observation.home ?? null)
   )
 }
 

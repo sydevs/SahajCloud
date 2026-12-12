@@ -8,9 +8,14 @@ import * as migration_20261119_044129_tidy_event_form from './20261119_044129_ti
 import * as migration_20261119_223756_merge_snapshot_heal from './20261119_223756_merge_snapshot_heal';
 import * as migration_20261121_035055_wm_web_drop_a11y_groups from './20261121_035055_wm_web_drop_a11y_groups';
 import * as migration_20261121_035100_atlas_drop_a11y_keys from './20261121_035100_atlas_drop_a11y_keys';
+import * as migration_20261122_213242_add_service_page_tags from './20261122_213242_add_service_page_tags';
+import * as migration_20261122_213300_place_service_pages from './20261122_213300_place_service_pages';
+import * as migration_20261123_001950_add_app_live_reminder_page from './20261123_001950_add_app_live_reminder_page';
+import * as migration_20261123_002000_fill_app_live_reminder_page from './20261123_002000_fill_app_live_reminder_page';
 import * as migration_20261123_185218_pages_parent_index_pages from './20261123_185218_pages_parent_index_pages';
 import * as migration_20261124_042718_import_created_regions from './20261124_042718_import_created_regions';
 import * as migration_20261125_152923_atlas_drop_compact_tab from './20261125_152923_atlas_drop_compact_tab';
+import * as migration_20261125_191100_require_app_live_reminder_page from './20261125_191100_require_app_live_reminder_page';
 import * as migration_20261125_191844_merge_snapshot_heal from './20261125_191844_merge_snapshot_heal';
 import * as migration_20261125_213000_atlas_common_copied from './20261125_213000_atlas_common_copied';
 import * as migration_20261125_230000_atlas_drop_captcha_blocked from './20261125_230000_atlas_drop_captcha_blocked';
@@ -38,6 +43,26 @@ import * as migration_20261202_165243_merge_snapshot_heal from './20261202_16524
 import * as migration_20261202_194718_atlas_drop_common_report_errors from './20261202_194718_atlas_drop_common_report_errors';
 import * as migration_20261204_011111_atlas_sync_592 from './20261204_011111_atlas_sync_592';
 import * as migration_20261204_015320_atlas_drop_retired_592_groups from './20261204_015320_atlas_drop_retired_592_groups';
+import * as migration_20261204_174751_import_trust_coordinates from './20261204_174751_import_trust_coordinates';
+import * as migration_20261204_210516_payload_3_94 from './20261204_210516_payload_3_94';
+import * as migration_20261205_060324_email_bounced_at from './20261205_060324_email_bounced_at';
+import * as migration_20261205_154729_verification_three_months from './20261205_154729_verification_three_months';
+import * as migration_20261205_154730_verification_three_months_data from './20261205_154730_verification_three_months_data';
+import * as migration_20261205_155245_region_iso_code from './20261205_155245_region_iso_code';
+import * as migration_20261205_170005_atlas_sync_629 from './20261205_170005_atlas_sync_629';
+import * as migration_20261207_210531_region_iso_code_snapshot from './20261207_210531_region_iso_code_snapshot';
+import * as migration_20261208_002411_atlas_submit_duplicate from './20261208_002411_atlas_submit_duplicate';
+import * as migration_20261208_040500_merge_snapshot_heal from './20261208_040500_merge_snapshot_heal';
+import * as migration_20261208_155154_atlas_drop_retired from './20261208_155154_atlas_drop_retired';
+import * as migration_20261208_200600_region_bbox from './20261208_200600_region_bbox';
+import * as migration_20261208_205647_machine_translations from './20261208_205647_machine_translations';
+import * as migration_20261208_205700_wipe_stored_translations from './20261208_205700_wipe_stored_translations';
+import * as migration_20261209_004203_prune_translations_task from './20261209_004203_prune_translations_task';
+import * as migration_20261209_174112_check_cache_purge_task from './20261209_174112_check_cache_purge_task';
+import * as migration_20261210_201250_client_language_pages from './20261210_201250_client_language_pages';
+import * as migration_20261210_235530_localize_event_address from './20261210_235530_localize_event_address';
+import * as migration_20261211_001723_event_copy_translations from './20261211_001723_event_copy_translations';
+import * as migration_20261212_004042_merge_snapshot_heal from './20261212_004042_merge_snapshot_heal';
 
 export const migrations = [
   {
@@ -91,6 +116,26 @@ export const migrations = [
     name: '20261121_035100_atlas_drop_a11y_keys',
   },
   {
+    up: migration_20261122_213242_add_service_page_tags.up,
+    down: migration_20261122_213242_add_service_page_tags.down,
+    name: '20261122_213242_add_service_page_tags',
+  },
+  {
+    up: migration_20261122_213300_place_service_pages.up,
+    down: migration_20261122_213300_place_service_pages.down,
+    name: '20261122_213300_place_service_pages',
+  },
+  {
+    up: migration_20261123_001950_add_app_live_reminder_page.up,
+    down: migration_20261123_001950_add_app_live_reminder_page.down,
+    name: '20261123_001950_add_app_live_reminder_page',
+  },
+  {
+    up: migration_20261123_002000_fill_app_live_reminder_page.up,
+    down: migration_20261123_002000_fill_app_live_reminder_page.down,
+    name: '20261123_002000_fill_app_live_reminder_page',
+  },
+  {
     up: migration_20261123_185218_pages_parent_index_pages.up,
     down: migration_20261123_185218_pages_parent_index_pages.down,
     name: '20261123_185218_pages_parent_index_pages',
@@ -104,6 +149,11 @@ export const migrations = [
     up: migration_20261125_152923_atlas_drop_compact_tab.up,
     down: migration_20261125_152923_atlas_drop_compact_tab.down,
     name: '20261125_152923_atlas_drop_compact_tab',
+  },
+  {
+    up: migration_20261125_191100_require_app_live_reminder_page.up,
+    down: migration_20261125_191100_require_app_live_reminder_page.down,
+    name: '20261125_191100_require_app_live_reminder_page',
   },
   {
     up: migration_20261125_191844_merge_snapshot_heal.up,
@@ -238,6 +288,106 @@ export const migrations = [
   {
     up: migration_20261204_015320_atlas_drop_retired_592_groups.up,
     down: migration_20261204_015320_atlas_drop_retired_592_groups.down,
-    name: '20261204_015320_atlas_drop_retired_592_groups'
+    name: '20261204_015320_atlas_drop_retired_592_groups',
+  },
+  {
+    up: migration_20261204_174751_import_trust_coordinates.up,
+    down: migration_20261204_174751_import_trust_coordinates.down,
+    name: '20261204_174751_import_trust_coordinates',
+  },
+  {
+    up: migration_20261204_210516_payload_3_94.up,
+    down: migration_20261204_210516_payload_3_94.down,
+    name: '20261204_210516_payload_3_94',
+  },
+  {
+    up: migration_20261205_060324_email_bounced_at.up,
+    down: migration_20261205_060324_email_bounced_at.down,
+    name: '20261205_060324_email_bounced_at',
+  },
+  {
+    up: migration_20261205_154729_verification_three_months.up,
+    down: migration_20261205_154729_verification_three_months.down,
+    name: '20261205_154729_verification_three_months',
+  },
+  {
+    up: migration_20261205_154730_verification_three_months_data.up,
+    down: migration_20261205_154730_verification_three_months_data.down,
+    name: '20261205_154730_verification_three_months_data',
+  },
+  {
+    up: migration_20261205_155245_region_iso_code.up,
+    down: migration_20261205_155245_region_iso_code.down,
+    name: '20261205_155245_region_iso_code',
+  },
+  {
+    up: migration_20261205_170005_atlas_sync_629.up,
+    down: migration_20261205_170005_atlas_sync_629.down,
+    name: '20261205_170005_atlas_sync_629',
+  },
+  {
+    up: migration_20261207_210531_region_iso_code_snapshot.up,
+    down: migration_20261207_210531_region_iso_code_snapshot.down,
+    name: '20261207_210531_region_iso_code_snapshot',
+  },
+  {
+    up: migration_20261208_002411_atlas_submit_duplicate.up,
+    down: migration_20261208_002411_atlas_submit_duplicate.down,
+    name: '20261208_002411_atlas_submit_duplicate',
+  },
+  {
+    up: migration_20261208_040500_merge_snapshot_heal.up,
+    down: migration_20261208_040500_merge_snapshot_heal.down,
+    name: '20261208_040500_merge_snapshot_heal',
+  },
+  {
+    up: migration_20261208_155154_atlas_drop_retired.up,
+    down: migration_20261208_155154_atlas_drop_retired.down,
+    name: '20261208_155154_atlas_drop_retired',
+  },
+  {
+    up: migration_20261208_200600_region_bbox.up,
+    down: migration_20261208_200600_region_bbox.down,
+    name: '20261208_200600_region_bbox',
+  },
+  {
+    up: migration_20261208_205647_machine_translations.up,
+    down: migration_20261208_205647_machine_translations.down,
+    name: '20261208_205647_machine_translations',
+  },
+  {
+    up: migration_20261208_205700_wipe_stored_translations.up,
+    down: migration_20261208_205700_wipe_stored_translations.down,
+    name: '20261208_205700_wipe_stored_translations',
+  },
+  {
+    up: migration_20261209_004203_prune_translations_task.up,
+    down: migration_20261209_004203_prune_translations_task.down,
+    name: '20261209_004203_prune_translations_task',
+  },
+  {
+    up: migration_20261209_174112_check_cache_purge_task.up,
+    down: migration_20261209_174112_check_cache_purge_task.down,
+    name: '20261209_174112_check_cache_purge_task',
+  },
+  {
+    up: migration_20261210_201250_client_language_pages.up,
+    down: migration_20261210_201250_client_language_pages.down,
+    name: '20261210_201250_client_language_pages',
+  },
+  {
+    up: migration_20261210_235530_localize_event_address.up,
+    down: migration_20261210_235530_localize_event_address.down,
+    name: '20261210_235530_localize_event_address',
+  },
+  {
+    up: migration_20261211_001723_event_copy_translations.up,
+    down: migration_20261211_001723_event_copy_translations.down,
+    name: '20261211_001723_event_copy_translations',
+  },
+  {
+    up: migration_20261212_004042_merge_snapshot_heal.up,
+    down: migration_20261212_004042_merge_snapshot_heal.down,
+    name: '20261212_004042_merge_snapshot_heal'
   },
 ];

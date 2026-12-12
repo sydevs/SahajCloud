@@ -1,8 +1,11 @@
 import type { JSONSchema4 } from 'json-schema'
 
 import type { RoutingMode } from '@/lib/clients/canonical'
-import { ROUTING_MODES } from '@/lib/clients/canonical'
+import { isHomeRoute, isPageBase, ROUTING_MODES } from '@/lib/clients/canonical'
+import { isValidLocale } from '@/lib/locales'
 import type { ReadinessMarker } from '@/payload-types'
+
+import { firstAttribute } from './htmlRead'
 
 /**
  * Reading the widget's readiness marker out of a rendered page.
@@ -76,6 +79,21 @@ export const readinessMarkerSchema: JSONSchema4 = {
         { type: 'null' },
       ],
     },
+    locale: {
+      type: 'string',
+      description:
+        'The language the widget runs in, as a SahajCloud locale code (`pt-BR`). Absent from a widget older than sydevs/SahajAtlasWeb#667.',
+    },
+    base: {
+      type: ['string', 'null'],
+      description:
+        "The prefix the path router uses, with no trailing slash (`''` at the site root); `null` when the widget is not path-routing.",
+    },
+    home: {
+      type: ['string', 'null'],
+      description:
+        "The embed's home view as its script names it (`home`, or the old `atlas`); `null` when the script names none.",
+    },
   },
 }
 
@@ -95,16 +113,6 @@ function parseTooSmall(value: unknown): ReadinessMarker['tooSmall'] | undefined 
   if (typeof height !== 'number' || !Number.isFinite(height)) return undefined
   return { width, height }
 }
-
-/**
- * Match the opening `<html …>` tag and pull the attribute out of it.
- *
- * A regex rather than a DOM parse because exactly one attribute on one known element is wanted, and
- * pulling in an HTML parser to read it would be the larger risk. Bounded deliberately: only the
- * document's first `<html` tag is considered, so markup later in the page cannot introduce one.
- */
-const HTML_TAG_RE = /<html\b[^>]*>/i
-const ATTR_RE = new RegExp(`${READY_ATTR}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i')
 
 /** The named entities an HTML serializer writes. `&amp;` is applied last — see below. */
 const NAMED_ENTITIES: Record<string, string> = {
@@ -150,11 +158,8 @@ export function decodeEntities(raw: string): string {
  * widget booted, and treating a malformed one as success would let a broken deploy verify itself.
  */
 export function parseReadinessMarker(html: string): ReadinessMarker | null {
-  const tag = HTML_TAG_RE.exec(html)?.[0]
-  if (!tag) return null
-
-  const match = ATTR_RE.exec(tag)
-  const raw = match?.[1] ?? match?.[2]
+  // Only the document's first `<html` tag, so markup later in the page cannot introduce one.
+  const raw = firstAttribute(html, 'html', READY_ATTR)
   if (!raw) return null
 
   let parsed: unknown
@@ -173,6 +178,7 @@ export function parseReadinessMarker(html: string): ReadinessMarker | null {
   }
 
   const tooSmall = parseTooSmall(marker.tooSmall)
+  const { locale, base, home } = marker
 
   return {
     v: typeof marker.v === 'number' ? marker.v : 0,
@@ -181,5 +187,9 @@ export function parseReadinessMarker(html: string): ReadinessMarker | null {
     urlWritable: marker.urlWritable === true,
     // Spread, so an unmeasured box leaves the key off rather than carrying `undefined` into it.
     ...(tooSmall !== undefined && { tooSmall }),
+    // The page-identity keys, each kept only when well-formed: a stray value says nothing.
+    ...(typeof locale === 'string' && isValidLocale(locale) && { locale }),
+    ...((base === null || isPageBase(base)) && { base }),
+    ...((home === null || isHomeRoute(home)) && { home }),
   }
 }

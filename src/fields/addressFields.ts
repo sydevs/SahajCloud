@@ -1,5 +1,7 @@
 import type { Field, GroupField } from 'payload'
 
+import { translatable } from '@/plugins/translatableFields/declare'
+
 /** Text-backed searchable dropdown, so `country` and `region` need no Postgres enum. */
 const STRING_SELECT_FIELD = '@/components/admin/StringSelectField'
 /** Bound to the `mapboxId` field. */
@@ -22,6 +24,18 @@ export interface AddressFieldsOptions {
   hasVenueName?: boolean
   /** Default true. */
   hasCoordinates?: boolean
+  /**
+   * Store `street` and `city` per locale. The owner fills every locale
+   * (Events: `queueAddressLocalization`): the admin reads a localized field
+   * without fallback, so a locale left empty shows an empty field.
+   */
+  localizedPlaceNames?: boolean
+  /**
+   * Store `venueName` and `room` once per language the document is offered in
+   * (`translatableFieldsPlugin`): both are words a manager writes, not names a
+   * geocoder returns.
+   */
+  translatableCopy?: boolean
   /**
    * A Mapbox address-search field (`mapboxId`) above the inputs. Default true,
    * and it degrades to manual entry with no Mapbox token configured.
@@ -50,16 +64,26 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
     hasVenueName = false,
     hasCoordinates = true,
     hasGeocoding = true,
+    localizedPlaceNames = false,
+    translatableCopy = false,
     admin = {},
   } = options
 
   const isRequired = (fieldName: string) => required.includes(fieldName)
+  const copy = translatableCopy ? { custom: translatable() } : {}
 
   // With geocoding on, every other field waits for `mapboxId` — set by a chosen
   // result, or by the search field's "Enter manually".
   const revealOnSearch: {
     condition?: (data: Record<string, unknown>, siblingData: Record<string, unknown>) => boolean
   } = hasGeocoding ? { condition: (_data, siblingData) => Boolean(siblingData?.mapboxId) } : {}
+
+  // A localized place name arrives from the job, not from the editor, so the
+  // field says so rather than reading as an empty required box in a locale the
+  // job has not reached yet (#1254).
+  const filledFromMap = localizedPlaceNames
+    ? { description: 'Filled in automatically from the map, in every language.' }
+    : {}
 
   const group: GroupField = {
     name,
@@ -79,7 +103,7 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
                   // Nothing coarser than a street: `populateAddress` writes the
                   // picked feature into the sibling `street`, and the CSV
                   // importer stores this same column only for an `address`
-                  // match (`addressFeatureMapboxId`,
+                  // match or a point the file supplied (`addressFeatureMapboxId`,
                   // `src/plugins/eventImport/eventData.ts`).
                   searchTypes: 'address,street',
                   populateAddress: true,
@@ -97,6 +121,7 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
               label: 'Venue Name',
               maxLength: 100,
               required: isRequired('venueName'),
+              ...copy,
               admin: {
                 placeholder: 'e.g. Broadstairs Friends Meeting House (optional)',
                 description:
@@ -113,8 +138,9 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
             name: 'street',
             type: 'text',
             label: 'Street Address',
+            localized: localizedPlaceNames,
             required: isRequired('street'),
-            admin: { ...revealOnSearch },
+            admin: { ...filledFromMap, ...revealOnSearch },
           },
           ...(hasRoom
             ? [
@@ -123,6 +149,7 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
                   type: 'text' as const,
                   maxLength: 100,
                   required: isRequired('room'),
+                  ...copy,
                   admin: {
                     placeholder: 'Which room do seekers go to? (optional)',
                     ...revealOnSearch,
@@ -166,8 +193,9 @@ export function addressFields(options: AddressFieldsOptions = {}): Field {
           {
             name: 'city',
             type: 'text',
+            localized: localizedPlaceNames,
             required: isRequired('city'),
-            admin: { ...revealOnSearch },
+            admin: { ...filledFromMap, ...revealOnSearch },
           },
         ],
       },

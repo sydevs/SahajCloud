@@ -7,15 +7,17 @@ export const SahajAtlasConfig: GlobalConfig = {
   admin: {
     group: 'Sahaj Atlas',
   },
-  label: 'Configuration',
+  // ⚠ Distinct across the three projects: payload-oapi names a global's components after its
+  // label, and a shared name fails the whole OpenAPI document (docs/rules/openapi.md).
+  label: 'Atlas Configuration',
   fields: [
     availableLocalesField({
       translationsSlug: 'sy-atlas-translations',
       description:
         'Languages the atlas is offered in. Drives the widget\u2019s language picker and the ' +
-        'hreflang links on every atlas page. A language can only be selected once the Sahaj ' +
-        'Atlas translations are published in it. Adding one also needs a matching translation ' +
-        'bundle in the widget \u2014 check with a developer first.',
+        'hreflang links on every atlas page. A language can only be selected once code carries ' +
+        'machine translations for it. Adding one also needs a matching translation bundle in ' +
+        'the widget \u2014 check with a developer first.',
     }),
     {
       name: 'canonicalFallbackClient',

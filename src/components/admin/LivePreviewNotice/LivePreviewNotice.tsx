@@ -5,8 +5,11 @@ import type { LivePreviewURLType } from 'payload'
 import { useLivePreviewContext } from '@payloadcms/ui'
 import { useEffect, useRef } from 'react'
 
-import { composePanelNotice } from '@/components/admin/helpers/panelUrl'
-import { isLivePreviewUnavailableUrl } from '@/lib/livePreview/unavailable'
+import { composePanelPath } from '@/components/admin/helpers/panelUrl'
+import {
+  isLivePreviewUnavailableUrl,
+  livePreviewUnavailableUrl,
+} from '@/lib/livePreview/unavailable'
 
 /**
  * How long the panel waits to hear from the page before it says so.
@@ -75,7 +78,7 @@ export function LivePreviewNotice() {
     const wait = () => {
       clearTimeout(timer)
       timer = setTimeout(
-        () => composePanelNotice(setURL, 'preview-unreachable'),
+        () => composePanelPath(setURL, livePreviewUnavailableUrl('preview-unreachable')),
         PREVIEW_SILENCE_MS,
       )
     }

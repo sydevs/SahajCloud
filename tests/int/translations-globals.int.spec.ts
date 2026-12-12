@@ -8,11 +8,11 @@
  * - Nested tabs (all three globals) are wrapped in a Payload group named after
  *   the tab slug so the API response is namespaced: `{ onboarding: { welcome:
  *   {…} } }` instead of `{ onboarding_welcome: {…} }`.
- * - Sy-atlas and wm-web both mix leaf tabs with nested ones. Sy-atlas's leaf
- *   tabs are Countries, Online, Calendar, Share, Seo and Emails;
- *   Common, Search, Filters, Event and Registration nest (#706). Every nested
- *   wm-web tab declares a `general` sub-group, so its field names repeat
- *   across tabs and only the `<group>.<field>` PAIR identifies a leaf group.
+ * - Sy-atlas and wm-web both mix leaf tabs with nested ones (#706). Which
+ *   sy-atlas tab is which is read off its declaration rather than listed here,
+ *   because SahajAtlasWeb owns those tabs. Every nested wm-web tab declares a
+ *   `general` sub-group, so its field names repeat across tabs and only the
+ *   `<group>.<field>` PAIR identifies a leaf group.
  * - richText fields inside nested tabs keep the sub-slug prefix (the group
  *   wrapper supplies the tab namespace), so the field name is
  *   `welcome_legal_disclaimer` and the API path is
@@ -89,6 +89,13 @@ describe('Translations Globals Configuration', () => {
     return out
   }
 
+  /** The global's tabs, which sit below its review progress. */
+  function tabsOf(slug: Slug): TabsField {
+    const tabs = findGlobal(slug).fields.find((f): f is TabsField => f.type === 'tabs')
+    if (!tabs) throw new Error(`No tabs on ${slug}`)
+    return tabs
+  }
+
   /**
    * Every leaf group's JSON field, keyed by its API path: `<group>.<field>`
    * inside a nested tab, `<field>` in a flat one. That path is also the column
@@ -96,7 +103,7 @@ describe('Translations Globals Configuration', () => {
    * everywhere it matters.
    */
   function jsonFields(slug: Slug): Array<{ field: JSONField; path: string }> {
-    const tabsField = findGlobal(slug).fields[0] as TabsField
+    const tabsField = tabsOf(slug)
     const out: Array<{ field: JSONField; path: string }> = []
     for (const tab of tabsField.tabs) {
       for (const field of tab.fields) {
@@ -127,7 +134,7 @@ describe('Translations Globals Configuration', () => {
 
   /** Every sub-group collapsible, across every nested tab. */
   function collapsibles(slug: Slug) {
-    const tabsField = findGlobal(slug).fields[0] as TabsField
+    const tabsField = tabsOf(slug)
     return tabsField.tabs.flatMap((tab) =>
       tab.fields.flatMap((field) =>
         field.type === 'group' ? field.fields.filter((f) => f.type === 'collapsible') : [],
@@ -135,16 +142,16 @@ describe('Translations Globals Configuration', () => {
     ) as Array<{ admin?: { initCollapsed?: boolean }; label: unknown }>
   }
 
-  it.each(TRANSLATION_GLOBAL_SLUGS)('%s has the tabs field as the only top-level field', (slug) => {
+  it.each(TRANSLATION_GLOBAL_SLUGS)('%s has its review progress above its tabs', (slug) => {
     const global = findGlobal(slug)
-    expect(global.fields[0]?.type).toBe('tabs')
+    expect(global.fields.slice(0, 2).map((f) => f.type)).toEqual(['ui', 'tabs'])
   })
 
   describe('Tab structure', () => {
     // The order is the reading order of the site, not an accident of the
     // schema file — a translator works down the page, not down a data model.
     it('wm-web-translations has the #707 tabs plus Discover, in order', () => {
-      const tabsField = findGlobal('wm-web-translations').fields[0] as TabsField
+      const tabsField = tabsOf('wm-web-translations')
       const labels = tabsField.tabs.map((t) => t.label)
       expect(labels).toEqual([
         'Common',
@@ -173,7 +180,7 @@ describe('Translations Globals Configuration', () => {
     // to the builder. What this holds is that every declared tab becomes one,
     // labelled by its slug in title case, in the composed order.
     it('sy-atlas-translations has one tab per declared group, in order', () => {
-      const tabsField = findGlobal('sy-atlas-translations').fields[0] as TabsField
+      const tabsField = tabsOf('sy-atlas-translations')
       const titleCase = (slug: string) =>
         slug
           .split('_')
@@ -215,7 +222,7 @@ describe('Translations Globals Configuration', () => {
     // directions — a dropped sub-group and a field with no declaration each
     // fail it — without naming a key SahajAtlasWeb owns.
     it('sy-atlas-translations emits a JSON field named after each leaf slug', () => {
-      const tabsField = findGlobal('sy-atlas-translations').fields[0] as TabsField
+      const tabsField = tabsOf('sy-atlas-translations')
       const fields = tabsField.tabs.flatMap((t) =>
         collectFieldsByPredicate(t.fields, (f) => f.type === 'json'),
       ) as Array<{ name: string }>
@@ -232,7 +239,7 @@ describe('Translations Globals Configuration', () => {
     })
 
     it('wm-app-translations uses namespaced sub-group field names (no tab prefix, no `strings` sub-field)', () => {
-      const tabsField = findGlobal('wm-app-translations').fields[0] as TabsField
+      const tabsField = tabsOf('wm-app-translations')
       const fields = tabsField.tabs.flatMap((t) =>
         collectFieldsByPredicate(t.fields, (f) => f.type === 'json'),
       ) as Array<{ name: string }>
@@ -244,7 +251,7 @@ describe('Translations Globals Configuration', () => {
     })
 
     it('wm-app-translations names richText fields <subSlug>_<key> inside the onboarding group', () => {
-      const tabsField = findGlobal('wm-app-translations').fields[0] as TabsField
+      const tabsField = tabsOf('wm-app-translations')
       const richText = tabsField.tabs.flatMap((t) =>
         collectFieldsByPredicate(t.fields, (f) => f.type === 'richText'),
       ) as Array<{ name: string }>
@@ -257,7 +264,7 @@ describe('Translations Globals Configuration', () => {
     })
 
     it('wm-web wraps each nested tab in one group of collapsibles, and leaves the flat two alone', () => {
-      const tabsField = findGlobal('wm-web-translations').fields[0] as TabsField
+      const tabsField = tabsOf('wm-web-translations')
       const flatTabs = new Set(['Navigation', 'Footer'])
       for (const tab of tabsField.tabs) {
         const label = String(tab.label)
@@ -293,7 +300,7 @@ describe('Translations Globals Configuration', () => {
     })
 
     it('wm-app-translations wraps each nested-tab in a single group of collapsibles', () => {
-      const tabsField = findGlobal('wm-app-translations').fields[0] as TabsField
+      const tabsField = tabsOf('wm-app-translations')
       for (const tab of tabsField.tabs) {
         const groups = tab.fields.filter((f) => f.type === 'group') as Array<{
           type: 'group'
@@ -308,27 +315,34 @@ describe('Translations Globals Configuration', () => {
       }
     })
 
+    // Which tabs nest is read off the declaration, by the same rule the
+    // builder follows, so a sync commit that moves a group between the two
+    // shapes reds nothing here. Both directions still hold: a nested tab
+    // missing its wrapper, and a leaf tab that grew one, each fail.
     it('sy-atlas-translations wraps every nested tab in a single group of collapsibles', () => {
-      const tabsField = findGlobal('sy-atlas-translations').fields[0] as TabsField
-      const nestedTabs = new Set(['Common', 'Search', 'Filters', 'Event', 'Registration', 'Submit'])
-      for (const tab of tabsField.tabs) {
-        const label = String(tab.label)
+      const tabsField = tabsOf('sy-atlas-translations')
+      const declared = Object.entries(atlasSchema.properties ?? {}) as Array<
+        [string, { properties?: Record<string, { type?: string }> }]
+      >
+      expect(tabsField.tabs).toHaveLength(declared.length)
+
+      for (const [index, tab] of tabsField.tabs.entries()) {
+        const [slug, node] = declared[index]!
         const groups = tab.fields.filter((f) => f.type === 'group') as Array<{
           type: 'group'
           fields: Field[]
         }>
-        if (nestedTabs.has(label)) {
-          // Nested tabs wrap their sub-groups in exactly one group, whose
+        const nested = Object.values(node.properties ?? {}).some((child) => child.type === 'object')
+        if (nested) {
+          // A nested tab wraps its sub-groups in exactly one group, whose
           // fields are one collapsible each (#705 — no inner tabs row).
-          expect(groups, label).toHaveLength(1)
+          expect(groups, slug).toHaveLength(1)
           expect(
             groups[0]!.fields.every((f) => f.type === 'collapsible'),
-            label,
+            slug,
           ).toBe(true)
         } else {
-          // Leaf tabs (Countries, Online, Calendar, Share, Seo, Emails)
-          // have no group wrapper.
-          expect(groups, label).toHaveLength(0)
+          expect(groups, slug).toHaveLength(0)
         }
       }
     })
@@ -436,16 +450,21 @@ describe('Translations Globals Configuration', () => {
       })
 
     it('accepts a key the schema does not declare', async () => {
-      await expect(write({ online: { mystery: 'nope' } })).resolves.toBeTruthy()
+      await expect(write({ common: { chrome: { mystery: 'nope' } } })).resolves.toBeTruthy()
     })
 
-    it('rejects a non-string value for a declared key', async () => {
-      await expect(write({ online: { title: 42 } })).rejects.toThrow()
+    // The save hook keeps only filled strings for declared keys, and it runs
+    // before field validation, so a wrong shape is dropped rather than refused.
+    it('drops a non-string value for a declared key instead of storing it', async () => {
+      const saved = await write({ common: { chrome: { widget_label: 42 } } })
+      expect(saved.common?.chrome).not.toHaveProperty('widget_label')
     })
 
     it('accepts a partial object, and null', async () => {
-      await expect(write({ online: { title: 'Online classes' } })).resolves.toBeDefined()
-      await expect(write({ online: null })).resolves.toBeDefined()
+      await expect(
+        write({ common: { chrome: { widget_label: 'Free meditation classes' } } }),
+      ).resolves.toBeDefined()
+      await expect(write({ common: { chrome: null } })).resolves.toBeDefined()
     })
 
     // #706 turned the advisory budgets strict, so the limit is emitted into
@@ -457,12 +476,9 @@ describe('Translations Globals Configuration', () => {
       await expect(write({ event: { display: { chip_today: 'Today' } } })).resolves.toBeDefined()
     })
 
-    // Payload's built-in validator short-circuits on an "empty" value and
-    // counts `[]` as empty, so the schema never sees it. The composed check
-    // ahead of the delegation is what refuses it.
-    it('rejects an array, which the built-in validator alone lets through', async () => {
-      await expect(write({ online: [] })).rejects.toThrow()
-      await expect(write({ online: ['a'] })).rejects.toThrow()
+    it('drops an array where a key group is expected', async () => {
+      const saved = await write({ common: { chrome: ['a'] } })
+      expect(saved.common?.chrome).toEqual({})
     })
   })
   /**
@@ -486,14 +502,24 @@ describe('Translations Globals Configuration', () => {
       return (await url({ locale: { code } } as never)) as string
     }
 
-    /** Every `preview` a global's schema declares, by the field that carries it. */
+    /**
+     * Every `preview` a global's schema declares that names a view, by the
+     * field that carries it.
+     *
+     * A declaration naming neither a path nor a parameter — `autoOpen` alone,
+     * or a key this server does not read — is one `composeTargetUrl` answers
+     * by leaving the panel where it is, so it reaches no origin and composes
+     * no URL for the cases below to judge.
+     */
     const declaredTargets = (slug: Slug): [string, PreviewTarget][] => {
-      const tabsField = findGlobal(slug).fields[0] as TabsField
+      const tabsField = tabsOf(slug)
       return tabsField.tabs.flatMap((tab) => {
         const first = tab.fields[0]
         if (!first || first.type !== 'ui') return []
         const custom = first.admin?.custom as { previewTarget?: PreviewTarget } | undefined
-        return custom?.previewTarget ? [[first.name, custom.previewTarget] as const] : []
+        const target = custom?.previewTarget
+        if (!target || (target.path === undefined && target.params === undefined)) return []
+        return [[first.name, target] as const]
       })
     }
 

@@ -11,12 +11,13 @@ import { describe, expect, it } from 'vitest'
 import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmationEmail'
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import type { EmailStrings } from '@/lib/translations/emailStrings'
-import { EMAIL_STRING_DEFAULTS } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import { getClientEmailBrand, getEmailBrand, renderEmail } from '@/plugins/email'
 
+import { ENGLISH_EMAIL_STRINGS } from '../utils/emailStrings'
+
 const ONLINE_URL = 'https://meet.example/abc-def'
-const englishT = createTranslator(EMAIL_STRING_DEFAULTS)
+const englishT = createTranslator(ENGLISH_EMAIL_STRINGS)
 
 const baseDetails: RegistrationEmailDetails = {
   eventTitle: 'Tuesday Evening Meditation',
@@ -38,7 +39,7 @@ const offlineDetails: RegistrationEmailDetails = {
 
 /** A German locale's strings, as the resolver would return them. */
 const germanStrings: EmailStrings = {
-  ...EMAIL_STRING_DEFAULTS,
+  ...ENGLISH_EMAIL_STRINGS,
   confirmation_heading: 'Du bist angemeldet',
   confirmation_intro: 'Hallo %{name}, dein Platz ist bestätigt.',
   when_label: 'Wann',
@@ -69,7 +70,7 @@ async function render(props: Partial<Parameters<typeof RegistrationConfirmationE
     createElement(RegistrationConfirmationEmail, {
       name: 'Jo',
       brand: getEmailBrand('sahaj-atlas'),
-      strings: EMAIL_STRING_DEFAULTS,
+      strings: ENGLISH_EMAIL_STRINGS,
       details: baseDetails,
       ...props,
     }),
@@ -84,8 +85,8 @@ describe('RegistrationConfirmationEmail — online', () => {
     // Button-stripping clients are common, so the URL must survive twice.
     const occurrences = html.split(ONLINE_URL).length - 1
     expect(occurrences).toBeGreaterThanOrEqual(2)
-    expect(html).toContain(EMAIL_STRING_DEFAULTS.online_cta)
-    expect(html).toContain(EMAIL_STRING_DEFAULTS.online_link_hint)
+    expect(html).toContain(ENGLISH_EMAIL_STRINGS.online_cta)
+    expect(html).toContain(ENGLISH_EMAIL_STRINGS.online_link_hint)
   })
 
   it('renders the registrant name, event title, and schedule', async () => {
@@ -102,14 +103,14 @@ describe('RegistrationConfirmationEmail — online', () => {
 
     expect(html).toContain('Ana')
     expect(html).toContain('Bring a cushion')
-    expect(html).toContain(EMAIL_STRING_DEFAULTS.contact_label)
+    expect(html).toContain(ENGLISH_EMAIL_STRINGS.contact_label)
   })
 
   it('shows no address or directions button for an online event', async () => {
     const html = await render()
 
     expect(html).not.toContain('Example Street')
-    expect(html).not.toContain(EMAIL_STRING_DEFAULTS.directions_cta)
+    expect(html).not.toContain(ENGLISH_EMAIL_STRINGS.directions_cta)
   })
 })
 
@@ -119,7 +120,7 @@ describe('RegistrationConfirmationEmail — offline', () => {
 
     expect(html).toContain('12 Example Street')
     expect(html).toContain('SW1A 1AA')
-    expect(html).toContain(EMAIL_STRING_DEFAULTS.directions_cta)
+    expect(html).toContain(ENGLISH_EMAIL_STRINGS.directions_cta)
     expect(html).toContain('maps/search')
   })
 
@@ -131,8 +132,8 @@ describe('RegistrationConfirmationEmail — offline', () => {
     const buttonStyle = (html: string, label: string) =>
       html.slice(0, html.indexOf(label)).lastIndexOf('background-image:linear-gradient')
 
-    expect(buttonStyle(offline, EMAIL_STRING_DEFAULTS.directions_cta)).toBeGreaterThan(-1)
-    expect(buttonStyle(online, EMAIL_STRING_DEFAULTS.online_cta)).toBeGreaterThan(-1)
+    expect(buttonStyle(offline, ENGLISH_EMAIL_STRINGS.directions_cta)).toBeGreaterThan(-1)
+    expect(buttonStyle(online, ENGLISH_EMAIL_STRINGS.online_cta)).toBeGreaterThan(-1)
     expect(offline).toContain('padding:14px 30px')
     expect(online).toContain('padding:14px 30px')
   })
@@ -141,7 +142,7 @@ describe('RegistrationConfirmationEmail — offline', () => {
     const html = await render({ details: offlineDetails })
 
     expect(html).not.toContain(ONLINE_URL)
-    expect(html).not.toContain(EMAIL_STRING_DEFAULTS.online_cta)
+    expect(html).not.toContain(ENGLISH_EMAIL_STRINGS.online_cta)
   })
 
   it('omits the directions button when the venue could not be located', async () => {
@@ -153,7 +154,7 @@ describe('RegistrationConfirmationEmail — offline', () => {
     })
 
     expect(html).toContain('Somewhere')
-    expect(html).not.toContain(EMAIL_STRING_DEFAULTS.directions_cta)
+    expect(html).not.toContain(ENGLISH_EMAIL_STRINGS.directions_cta)
   })
 })
 
@@ -175,7 +176,7 @@ describe('RegistrationConfirmationEmail — localization', () => {
 
   it('still renders English for keys the locale left untranslated', async () => {
     const html = await render({ strings: germanStrings })
-    expect(html).toContain(EMAIL_STRING_DEFAULTS.contact_label)
+    expect(html).toContain(ENGLISH_EMAIL_STRINGS.contact_label)
   })
 
   it('selects the locale-correct plural form for the session count', async () => {
@@ -183,7 +184,7 @@ describe('RegistrationConfirmationEmail — localization', () => {
     // An unthreaded locale would fall back to English rules (giving `other`),
     // so this pins that the registrant `locale` actually reaches the plural selection.
     const ruStrings: EmailStrings = {
-      ...EMAIL_STRING_DEFAULTS,
+      ...ENGLISH_EMAIL_STRINGS,
       sessions_count_one: '%{count} занятие',
       sessions_count_few: '%{count} занятия',
       sessions_count_many: '%{count} занятий',
@@ -265,7 +266,7 @@ describe('RegistrationConfirmationEmail — event title', () => {
     // Search from the card onward: the title also appears in <title> and the
     // hidden preview text, both of which precede the body.
     const titleAt = html.indexOf(baseDetails.eventTitle, cardAt)
-    const whenAt = html.indexOf(EMAIL_STRING_DEFAULTS.when_label, cardAt)
+    const whenAt = html.indexOf(ENGLISH_EMAIL_STRINGS.when_label, cardAt)
 
     expect(cardAt).toBeGreaterThan(-1)
     // Inside the card and ahead of the first label — asserting order rather
@@ -285,7 +286,7 @@ describe('the plain-text part', () => {
   const props: Parameters<typeof RegistrationConfirmationEmail>[0] = {
     name: 'Jo',
     brand: getEmailBrand('sahaj-atlas'),
-    strings: EMAIL_STRING_DEFAULTS,
+    strings: ENGLISH_EMAIL_STRINGS,
     details: baseDetails,
   }
   const textOf = async (overrides: Partial<typeof props> = {}) =>
