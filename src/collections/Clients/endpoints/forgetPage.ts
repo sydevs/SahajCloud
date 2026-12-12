@@ -8,13 +8,6 @@ import { parseBody, requireManagedClient } from '@/lib/endpoints'
 import type { Client } from '@/payload-types'
 import { getPgPool, normalizeHost, quotedDbSchema } from '@/plugins/usage'
 
-/** `POST /api/clients/:id/forget-page` response. */
-export interface ForgetPageResponse {
-  /** The keys dropped from `canonical.pages` and from `embedMetadata`. */
-  pages: string[]
-  reports: string[]
-}
-
 const body = z.object({ page: z.string().max(2048) })
 
 /**
@@ -83,6 +76,6 @@ export const forgetMapPage: Endpoint = {
         [pages, reports, client.id],
       )
     }
-    return Response.json({ pages, reports } satisfies ForgetPageResponse)
+    return Response.json({ pages, reports })
   },
 }
