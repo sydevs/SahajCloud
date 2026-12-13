@@ -372,6 +372,7 @@ describe('Job schedules', () => {
 
     expect(declaring).toEqual([
       'jobs/AtlasSnapshot/RecordAtlasSnapshot.ts',
+      'jobs/CheckCachePurge/CheckCachePurge.ts',
       'jobs/CleanupCollections/CleanupCollections.ts',
       'jobs/CleanupOrphanedMedia/CleanupOrphanedMedia.ts',
       'jobs/Digests/SendDigests.ts',

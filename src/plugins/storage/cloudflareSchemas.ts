@@ -1,9 +1,9 @@
 /**
  * Zod Schemas for Cloudflare API Responses
  *
- * Provides runtime validation for Cloudflare Images and Stream API responses.
- * Ensures type safety and provides detailed error messages when API responses
- * don't match the expected structure.
+ * Provides runtime validation for Cloudflare Images, Stream and cache-purge
+ * API responses. Ensures type safety and provides detailed error messages when
+ * API responses don't match the expected structure.
  *
  * @see https://developers.cloudflare.com/images/api-reference/
  * @see https://developers.cloudflare.com/stream/api-reference/
@@ -14,6 +14,21 @@ import { z } from 'zod'
 export const CloudflareErrorSchema = z.object({
   code: z.number().optional(),
   message: z.string(),
+})
+
+/**
+ * The envelope alone, read leniently, for a caller that wants a refusal as a
+ * value rather than a thrown parse error.
+ *
+ * ⚠ **A strict read can hide the refusal it is asked about.** One malformed
+ * entry in `errors` fails the whole parse, taking the `success: false` beside
+ * it — and Cloudflare answers some refusals `200`, so that field is the only
+ * thing saying the request failed. The response schemas below stay strict:
+ * their callers want an API contract change to throw.
+ */
+export const CloudflareEnvelopeSchema = z.object({
+  success: z.boolean().optional(),
+  errors: z.array(CloudflareErrorSchema.partial()).catch([]),
 })
 
 /** Base Cloudflare API response structure */

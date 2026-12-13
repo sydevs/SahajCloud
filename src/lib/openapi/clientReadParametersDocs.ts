@@ -14,7 +14,7 @@
  * a 400. See `docs/rules/api-clients.md` for the format contract.
  */
 
-import { LOCALES } from '@/lib/locales'
+import { LOCALE_CODES } from '@/lib/locales'
 import type { Parameter, Schema } from '@/lib/openapi/operations'
 // Deep import, not the `@/plugins/usage` barrel, which pulls the pg-pool seam.
 import { MAX_CLIENT_LIMIT, MAX_CLIENT_PAGE } from '@/plugins/usage/constants'
@@ -125,7 +125,7 @@ export const pageParameter = {
 export const localeParameter = {
   ...PARAMETER_BASE,
   name: 'locale',
-  schema: { type: 'string', enum: [...LOCALES.map((l) => l.code), 'all'] },
+  schema: { type: 'string', enum: [...LOCALE_CODES, 'all'] },
   description: `Locale for localized fields. \`all\` returns each localized field as a \`{ locale: value }\` map, with no fallback. On \`pages\` and \`app-cards\`, \`locale=all&select[_status]=true\` shows which locales are published; an untranslated locale is absent. A client limited to published documents reads only \`id\` and \`_status\` at \`locale=all\`.`,
 } satisfies Parameter
 

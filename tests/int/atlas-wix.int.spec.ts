@@ -350,6 +350,55 @@ describe('atlas Wix endpoints', () => {
     })
   })
 
+  // #1384
+  describe('the client’s own region is its mount page', () => {
+    it('answers `/` as that region, self-canonical', async () => {
+      const { body } = await callRoute({ path: '/', lang: 'en' })
+      expect(body.status).toBe(200)
+      expect(body.data?.bodyHtml).toContain('<h1>Canada</h1>')
+      expect(body.head.links).toEqual([])
+    })
+
+    it('keeps `/` self-canonical on a site that is not its canonical host', async () => {
+      // Trap 15: the root may never canonicalise to another domain, and the
+      // root's answer is now a region's document.
+      const elsewhere = { ...owner!, site: { ...owner!.site, domain: 'elsewhere.example' } }
+      const { body } = await callRoute({ path: '/', lang: 'en' }, elsewhere)
+      expect(body.data?.bodyHtml).toContain('<h1>Canada</h1>')
+      expect(body.head.links).toEqual([])
+    })
+
+    it('moves the region’s own route to the prefix alone', async () => {
+      const { body } = await callRoute({ path: '/canada', lang: 'en' })
+      expect(body).toMatchObject({ status: 301, redirect: '' })
+    })
+
+    it('leaves a region another client owns where it is', async () => {
+      const { body } = await callRoute({ path: '/canada', lang: 'en' }, stranger)
+      expect(body.status).toBe(200)
+    })
+
+    // The root answers the region, whose route is not `/`, so a bare view route
+    // must be measured against the root it is a view of — or it reads as moved,
+    // 301s to `/canada`, and that 301s again to the prefix.
+    it('renders a bare view route of the root, without redirecting it', async () => {
+      const { body } = await callRoute({ path: '/search', lang: 'en' })
+      expect(body).toMatchObject({ status: 200, redirect: null })
+      expect(body.data?.bodyHtml).toContain('<h1>Canada</h1>')
+
+      const world = await callRoute({ path: '/world/search', lang: 'en' })
+      expect(world.body).toMatchObject({ status: 200, redirect: null })
+      expect(world.body.data?.bodyHtml).not.toContain('<h1>Canada</h1>')
+    })
+
+    it('answers `/world` as the world list, not as the region', async () => {
+      const { body } = await callRoute({ path: '/world', lang: 'en' })
+      expect(body.status).toBe(200)
+      expect(body.data?.bodyHtml).not.toContain('<h1>Canada</h1>')
+      expect(body.head.links).toEqual([])
+    })
+  })
+
   describe('a second language', () => {
     it('noindexes a sub-route in a language the site does not path-route', async () => {
       const { body } = await callRoute({ path: '/canada/ontario', lang: 'fr' })
@@ -375,7 +424,17 @@ describe('atlas Wix endpoints', () => {
     it('lists this client own pages, relative and prefixed', async () => {
       const { body } = await callSitemap({ prefix: 'free-classes' })
       expect(body.map((entry) => entry.url)).toContain('/free-classes/canada/ontario')
-      expect(body.every((entry) => entry.url.startsWith('/free-classes/'))).toBe(true)
+      expect(
+        body.every(
+          (entry) => entry.url === '/free-classes' || entry.url.startsWith('/free-classes/'),
+        ),
+      ).toBe(true)
+    })
+
+    it('lists the client’s own region as the prefix alone, not as the route that moves', async () => {
+      const urls = (await callSitemap({ prefix: 'free-classes' })).body.map((entry) => entry.url)
+      expect(urls).toContain('/free-classes')
+      expect(urls).not.toContain('/free-classes/canada')
     })
 
     it('names each page, so Wix own sitemap is not a list of blanks', async () => {

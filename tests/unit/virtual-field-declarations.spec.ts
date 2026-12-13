@@ -61,15 +61,21 @@ describe('collectVirtualFieldInputs', () => {
     })
   })
 
-  it('does not reach a field inside a named level', () => {
+  it('keys a field inside a named level by its own path', () => {
     // `select` nests the way data does, so this field's inputs belong to
-    // `usage`'s own select — not to the one the hook patches. Collecting it
-    // would write a key the caller never asked about into the top level.
+    // `usage`'s own select, and the hook patches it there.
     const fields: Field[] = [
-      { name: 'usage', type: 'group', fields: [computed('abuseScore', 'requests')] },
+      { name: 'usage', type: 'group', fields: [computed('abuseScore', 'usage.requests')] },
+      {
+        type: 'tabs',
+        tabs: [{ name: 'address', label: 'Where', fields: [computed('room', 'address.rows')] }],
+      },
     ]
 
-    expect(collectVirtualFieldInputs(fields)).toEqual({})
+    expect(collectVirtualFieldInputs(fields)).toEqual({
+      'usage.abuseScore': ['usage.requests'],
+      'address.room': ['address.rows'],
+    })
   })
 })
 

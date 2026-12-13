@@ -6,3 +6,47 @@
   outline: none;
   box-shadow: inset 0 0 0 2px var(--theme-text);
 }
+
+/* `size="small"`: a quiet segmented control as wide as its labels, chosen by a
+   tint rather than the accent fill. */
+.small {
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-s);
+  overflow: hidden;
+}
+
+.small .option {
+  flex: none;
+  padding: 0 calc(var(--base) * 0.35);
+  border: none;
+  background: transparent;
+  color: var(--theme-elevation-500);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.small .option + .option {
+  border-left: 1px solid var(--theme-elevation-150);
+}
+
+.small .option:hover {
+  background: var(--theme-elevation-50);
+}
+
+.small .option[aria-checked='true'] {
+  background: var(--theme-elevation-150);
+  color: var(--theme-text);
+}
+
+.alert {
+  margin-left: 2px;
+  color: var(--theme-error-500);
+  font-weight: 700;
+}

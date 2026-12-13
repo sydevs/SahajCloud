@@ -15,6 +15,7 @@ import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
 
 import { parseAtlasRoute } from '../../seo/atlasRoute'
+import { callerHomeRoute } from '../../seo/callerHome'
 import { resolveAtlasSeo } from '../../seo/resolve'
 import { type AtlasWixRouteResponse, wixRouteQuery } from '../contract'
 import {
@@ -60,6 +61,8 @@ const openapi = {
  *   does not own it. ⚠ That second case is the WordPress plugin's trap 15: the
  *   root is the one page that may not canonicalise to another domain. A view of
  *   the root on its own site links its canonical, as `/api/atlas/seo` does.
+ * - **A client's own region is its mount page** (#1384): `/` answers it, and its
+ *   own route is a `301` with `redirect: ''`, the prefix alone.
  * - ⚠ **Self-canonical assumes the router is installed at `site.page`**, since
  *   only the router knows the URL Wix serves and this compares hosts. The
  *   Install tab validates the prefix against that page; the two change together.
@@ -110,7 +113,22 @@ export const atlasWixRoute: Endpoint = {
 
       // A probe's path is a token, which would always compare as `moved`.
       const requestedRoute = probe ? seo.route : normalizeAtlasPath(parsed.data.path)
-      const relation = routeRelation(requestedRoute, seo.route)
+      let relation = routeRelation(requestedRoute, seo.route)
+      let toMount = false
+
+      // The page's home view is the page itself (#1384, sydevs/SahajAtlasWeb#667): `/`
+      // answers it, and the home view's own route moves to the prefix.
+      if (!probe && target.kind === 'root' && !target.world) {
+        relation = routeRelation(requestedRoute, '/')
+      } else if (
+        !probe &&
+        relation === 'exact' &&
+        seo.type !== 'root' &&
+        (await callerHomeRoute(req)) === seo.route
+      ) {
+        relation = 'moved'
+        toMount = true
+      }
 
       // The service's own primary page, not the request: a Wix router calls us
       // server-to-server and sends no `Origin` at all.
@@ -121,9 +139,11 @@ export const atlasWixRoute: Endpoint = {
       const body: AtlasWixRouteResponse = wixRouteAnswer({
         seo,
         relation,
-        noindex: probe || (offLanguage && seo.type !== 'root'),
+        // The root page is exempt even where it answers a region.
+        noindex: probe || (offLanguage && target.kind !== 'root'),
         // A `view` publishes the document's canonical, so it is never self-canonical.
-        selfCanonical: onOwnSite ? relation === 'exact' : seo.type === 'root',
+        selfCanonical: onOwnSite ? relation === 'exact' : target.kind === 'root',
+        toMount,
       })
       return Response.json(body, { headers })
     } catch (error) {

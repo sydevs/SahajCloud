@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { checkEmailAllowed, checkNoUrls } from '@/lib/antiSpam/antiSpamGuard'
 import type { AntiSpamCode, AntiSpamResult } from '@/lib/antiSpam/antiSpamGuard'
+import { DEFAULT_LOCALE, type LocaleCode, matchLocale } from '@/lib/locales'
 import type { RegistrationAnswer } from '@/lib/registrations/questions'
 import {
   buildRegistrationAnswers,
@@ -360,6 +361,14 @@ export function readSubmissionValue(entries: unknown, key: string): string | und
   if (!Array.isArray(entries)) return undefined
   const found = (entries as SubmissionDataEntry[]).find((entry) => entry?.field === key)
   return typeof found?.value === 'string' ? found.value : undefined
+}
+
+/**
+ * The locale the sender read the widget in, which is the language a proposal's
+ * copy is written in: the default where the row names none we serve.
+ */
+export function submissionLocale(entries: unknown): LocaleCode {
+  return matchLocale(readSubmissionValue(entries, 'locale')) ?? DEFAULT_LOCALE
 }
 
 /**

@@ -79,6 +79,7 @@ describe('registry integrity', () => {
       'description.missing',
       'description.quality',
       'title.quality',
+      'translations.missing',
       'images.insufficient',
     ])
   })

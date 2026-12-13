@@ -15,7 +15,7 @@ import { z } from 'zod'
 
 import { buildTranslationTabs, translationsProgressField } from '@/fields/translationsField'
 import { errorResponse, parseQuery, requireActiveManager } from '@/lib/endpoints'
-import { DEFAULT_LOCALE, isValidLocale } from '@/lib/locales'
+import { DEFAULT_LOCALE, LOCALE_CODES } from '@/lib/locales'
 import { managersOnlyFieldAccess } from '@/plugins/access'
 
 import { machineFileFor } from './availableLocales'
@@ -27,7 +27,7 @@ import { REVIEW_FIELD } from './review'
 import { codeValueFor, storeTranslationDeltas } from './save'
 
 const querySchema = z.object({
-  locale: z.string().refine(isValidLocale, 'Unknown locale.'),
+  locale: z.enum(LOCALE_CODES),
 })
 
 /**

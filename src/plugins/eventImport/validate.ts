@@ -19,6 +19,8 @@ import type { JsonObject, PayloadRequest, RequestContext, ValidationFieldError }
 
 import { beforeChangeTraverseFields } from 'payload'
 
+import { plainValuesAsRows } from '@/plugins/translatableFields'
+
 import { IMPORT_COLUMNS } from './csv/columns'
 
 /** The CSV column a field path is reported under, by its longest matching prefix. */
@@ -26,7 +28,9 @@ const COLUMN_OF = new Map(
   IMPORT_COLUMNS.flatMap(({ field, name }) => (field ? [[field, name]] : [])),
 )
 
-function columnOf(path: string): string {
+function columnOf(rawPath: string): string {
+  // A translatable field is checked on its row: `titleTranslations.0.value`.
+  const path = rawPath.replace(/([A-Za-z]+)Translations\.\d+\.value$/, '$1')
   if (path === 'schedule.firstDate') return 'date/startTime'
   for (let prefix = path; prefix; prefix = prefix.slice(0, Math.max(prefix.lastIndexOf('.'), 0))) {
     const column = COLUMN_OF.get(prefix)
@@ -43,7 +47,9 @@ export async function fieldErrors(
   context: RequestContext,
 ): Promise<string[]> {
   const collection = req.payload.collections.events.config
-  const copy = structuredClone(data)
+  // Payload's field pass checks the stored shape, so a plain title lands as
+  // its row first, as the create's own operation hook will land it.
+  const copy = plainValuesAsRows(collection, structuredClone(data), req.locale) as JsonObject
   const errors: ValidationFieldError[] = []
   await beforeChangeTraverseFields({
     collection,

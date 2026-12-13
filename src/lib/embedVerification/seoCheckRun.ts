@@ -3,7 +3,7 @@ import type { PayloadRequest } from 'payload'
 import { parseAtlasRoute } from '@/endpoints/atlas/seo/atlasRoute'
 import { resolveAtlasSeo } from '@/endpoints/atlas/seo/resolve'
 import { resolveAtlasSitemap } from '@/endpoints/atlas/sitemap/resolve'
-import { hasSearchListings, isPrimaryPage } from '@/lib/clients/site'
+import { asksInSiteLanguage, hasSearchListings, isPrimaryPage } from '@/lib/clients/site'
 import type {
   CanonicalVerification,
   RoutingProbeResult,
@@ -16,7 +16,6 @@ import {
   nextSeoCheckState,
   nextVerificationState,
 } from '@/lib/clients/verification'
-import { localeForLanguage } from '@/lib/locales'
 import type { Client } from '@/payload-types'
 
 import { runSeoChecks } from './seoChecks'
@@ -34,7 +33,7 @@ import { probeForOutcome } from './verifyEmbed'
  */
 
 /**
- * Resolve and run the SEO checks, as one client, in one locale.
+ * Resolve and run the SEO checks, as one client.
  *
  * ⚠ **The resolvers are driven on a request authenticated as the client being
  * checked, not as whoever started the run.** The atlas root's answer depends on
@@ -51,8 +50,10 @@ async function runSeoChecksForClient(args: {
   req: PayloadRequest
   clientId: number
   verified: VerifiedEmbed
-  /** The service's own language, from `Clients.language`. */
+  /** `Clients.language`, for a page that declares no language of its own. */
   language?: string | null
+  /** The host asks the CMS in `language` whatever its page says (`asksInSiteLanguage`). */
+  asksInLanguage: boolean
 }): Promise<SeoCheckResult[]> {
   const { req, clientId, verified, language } = args
 
@@ -76,15 +77,12 @@ async function runSeoChecksForClient(args: {
     user: { ...client, collection: 'clients' },
   } as unknown as PayloadRequest
 
-  // `Clients.language` is a bare ISO 639-1 subtag, so it is matched against the
-  // locales the way the Wix route matches it: `pt` is checked in `pt-BR`, and
-  // a language with no locale in English, what its pages fall back to.
-  const locale = localeForLanguage(language)
-
   return runSeoChecks({
     verified,
+    siteLanguage: language,
+    asksInSiteLanguage: args.asksInLanguage,
     resolvers: {
-      resolveSeo: async (route) => {
+      resolveSeo: async (route, locale) => {
         const target = parseAtlasRoute(route)
         return target ? resolveAtlasSeo({ req: auditReq, target, locale }) : null
       },
@@ -143,6 +141,7 @@ export async function verifyMount(args: {
           clientId: client.id,
           verified,
           language: client.language,
+          asksInLanguage: asksInSiteLanguage(client.site?.track),
         }).catch((error: unknown) => {
           req.payload.logger.error({
             msg: 'verifyMount: the SEO checks failed; keeping the previous snapshot',

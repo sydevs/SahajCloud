@@ -1,5 +1,6 @@
 import type { FieldHook, PayloadRequest } from 'payload'
 
+import type { LocaleCode } from '@/lib/locales'
 import { readEventImages, type EventImage } from '@/lib/utilities/eventImages'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
@@ -7,6 +8,7 @@ import type { Event } from '@/payload-types'
 
 import { mergeProposal, submissionRegionId } from '../lifecycle/mergeProposal'
 import { buildProposedChanges } from '../lifecycle/proposedChanges'
+import { submissionLocale } from '../submissionData'
 
 /**
  * The two read-only projections a reviewer works from:
@@ -44,12 +46,18 @@ import { buildProposedChanges } from '../lifecycle/proposedChanges'
  * needs the event's committed state, so its own connection is the correct one.
  * `req` is still the memo key: one load per request either way.
  */
-function loadTargetEvent(req: PayloadRequest, targetId: number): Promise<Event | null> {
-  return memoizeOnRequest(req, `submissionTargetEvent:${targetId}`, async () => {
+function loadTargetEvent(
+  req: PayloadRequest,
+  targetId: number,
+  locale: LocaleCode,
+): Promise<Event | null> {
+  return memoizeOnRequest(req, `submissionTargetEvent:${targetId}:${locale}`, async () => {
     return (await req.payload
       .findByID({
         collection: 'events',
         id: targetId,
+        // The copy the sender corrected is the copy they read.
+        locale,
         depth: 0,
         // A proposal can target a trashed or draft-only event; showing the
         // reviewer "no current value" for every field would misrepresent it.
@@ -140,7 +148,10 @@ export const computePreviewEvent: FieldHook = async ({ data, findMany, req }) =>
     return regionId == null ? merged : { ...merged, region: regionId }
   }
 
-  const merged = mergeProposal({ proposed, target: await loadTargetEvent(req, targetId) })
+  const merged = mergeProposal({
+    proposed,
+    target: await loadTargetEvent(req, targetId, submissionLocale(data?.submissionData)),
+  })
   const imageIds = (Array.isArray(merged.images) ? merged.images : [])
     .map(relationId)
     .filter((id): id is number => id != null)
@@ -154,7 +165,10 @@ export const computeProposedChanges: FieldHook = async ({ data, findMany, req })
 
   const proposed = data?.proposed as Record<string, unknown> | null | undefined
   const targetId = relationId(data?.event)
-  const target = targetId == null ? null : await loadTargetEvent(req, targetId)
+  const target =
+    targetId == null
+      ? null
+      : await loadTargetEvent(req, targetId, submissionLocale(data?.submissionData))
 
   // With no target, `before` is the new-event baseline, so every proposed field
   // reads as an addition — which is exactly what creating a listing is.

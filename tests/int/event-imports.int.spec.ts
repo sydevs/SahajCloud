@@ -185,6 +185,8 @@ describe('class imports', () => {
   const read = (id: number) =>
     payload.findByID({ collection: 'imports', id, depth: 0 }) as Promise<Import>
 
+  // Read in German, the language these classes are offered in: in any other a
+  // class reads its auto-title.
   const importedClasses = (importId: number) =>
     payload.find({
       collection: 'events',
@@ -192,6 +194,7 @@ describe('class imports', () => {
       depth: 0,
       pagination: false,
       draft: true,
+      locale: 'de',
     })
 
   const fieldErrorMessage = async (write: Promise<unknown>, path: string): Promise<string> => {
@@ -403,7 +406,8 @@ describe('class imports', () => {
       expect(after.results).toHaveLength(1)
       expect(after.results?.[0]).toMatchObject({
         outcome: 'duplicate',
-        duplicateOf: { eventId: original!.id, title: 'Once' },
+        // The class's English label: offered in German alone, it is the auto-title.
+        duplicateOf: { eventId: original!.id, title: 'Morning Meditation at Oranienstraße 25' },
       })
       expect((await importedClasses(again.id)).totalDocs).toBe(0)
     })
@@ -651,6 +655,7 @@ describe('class imports', () => {
         Hubballi: inKarnataka,
         Hampi: inKarnataka,
         Bidar: inKarnataka,
+        Preview: inKarnataka,
         Gokarna: inKarnataka,
         Kochi: { stateId: 'state.kl', countryId: 'country.in' },
         Panaji: { stateId: 'state.ga', countryId: 'country.in' },
@@ -766,6 +771,16 @@ describe('class imports', () => {
       await run(created.id)
       expect(await cityHolding('place.hampi')).toMatchObject({ slug: 'hampi-karnataka' })
       expect((await read(created.id)).results?.[0]?.outcome).toBe('created')
+    })
+
+    it('qualifies the slug of a town named like a route word', async () => {
+      const created = await createImport(
+        [indianLine({ title: 'Preview class', city: 'Preview', startTime: nextTime() })],
+        admin,
+        { targetRegion: karnataka },
+      )
+      await run(created.id)
+      expect(await cityHolding('place.preview')).toMatchObject({ slug: 'preview-karnataka' })
     })
 
     it('rolls back the city and manager a row opened when its class is refused', async () => {

@@ -13,7 +13,10 @@ import { installForRecord, type InstallModel, type Milestone } from './installMo
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
 
 interface InstallRecord {
-  client: Pick<Client, 'roles' | 'enabled' | 'site' | 'region' | 'canonical' | 'embedMetadata'>
+  client: Pick<
+    Client,
+    'roles' | 'enabled' | 'site' | 'region' | 'canonical' | 'embedMetadata' | 'language'
+  >
   /** Whether the service has the atlas role, and so an install at all. */
   atlas: boolean
   /** Whether its site is the home for its region's links right now (`ownedHost`). */
@@ -58,6 +61,7 @@ export const loadInstallRecord = cache(
         region: true,
         canonical: true,
         embedMetadata: true,
+        language: true,
       },
       populate: { regions: { name: true } },
       overrideAccess: true,
@@ -80,6 +84,8 @@ export const loadInstallRecord = cache(
       regionName,
       ...installForRecord({
         site: client.site,
+        language: client.language,
+        pages: client.canonical?.pages,
         embedMetadata: (client.embedMetadata ?? null) as EmbedMetadata | null,
         verification: (client.canonical?.verification ?? null) as CanonicalVerification | null,
         owned,

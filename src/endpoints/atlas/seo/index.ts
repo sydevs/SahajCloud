@@ -4,6 +4,7 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
+import { requestingPageFrom, requestingPageQuery } from '@/lib/atlas/requestingPage'
 import {
   errorResponse,
   parseQuery,
@@ -11,8 +12,13 @@ import {
   requireClientAccess,
 } from '@/lib/endpoints'
 import type { LocaleCode } from '@/lib/locales'
-import { DEFAULT_LOCALE, isValidLocale, LOCALES } from '@/lib/locales'
-import { errorResponseDoc, refResponse, ROOT_ENDPOINT_FORBIDDEN } from '@/lib/openapi/operations'
+import { DEFAULT_LOCALE, LOCALE_CODES } from '@/lib/locales'
+import {
+  errorResponseDoc,
+  queryParameters,
+  refResponse,
+  ROOT_ENDPOINT_FORBIDDEN,
+} from '@/lib/openapi/operations'
 import { publicReadCacheHeaders } from '@/plugins/cache'
 import { countClientRead } from '@/plugins/usage'
 
@@ -20,18 +26,10 @@ import { MAX_ATLAS_ROUTE_LENGTH, parseAtlasRoute } from './atlasRoute'
 import { jsonLdEscape } from './jsonLd'
 import { resolveAtlasSeo } from './resolve'
 
-/** Pre-computed for the schema validation message (static, immutable). */
-const VALID_LOCALES_LIST = LOCALES.map((locale) => locale.code).join(', ')
-
 const querySchema = z.object({
   route: z.string().min(1).max(MAX_ATLAS_ROUTE_LENGTH),
-  locale: z
-    .string()
-    .max(20)
-    .optional()
-    .refine((value) => value === undefined || isValidLocale(value), {
-      message: `Unknown locale. Expected one of: ${VALID_LOCALES_LIST}.`,
-    }),
+  locale: z.enum(LOCALE_CODES).optional(),
+  ...requestingPageQuery,
 })
 
 const openapi = {
@@ -43,7 +41,12 @@ const openapi = {
     'metadata and page content. Redirect to `canonical` when it differs from your ' +
     'URL, and emit `jsonLd` as is. Regions have no description, so `description` is ' +
     '`null` for them. A route that names no region or event, such as `/search`, ' +
-    'returns the atlas root.',
+    "returns the atlas root. Send `page`, your page's own address, so `/` is answered " +
+    "with the view your page shows bare — the script's `home`, which you send as `home` " +
+    'where you know it (empty when it names none), else the region your service claims — and ' +
+    '`/world` is the world ' +
+    'list. `canonical` and `alternates` are ' +
+    "the page for each language: yours where you have one, else We Meditate's.",
   operationId: 'atlasSeo',
   parameters: [
     {
@@ -57,9 +60,11 @@ const openapi = {
       name: 'locale',
       in: 'query',
       required: false,
-      description: 'Locale to render. Defaults to `en`. Does not change `canonical`.',
-      schema: { type: 'string', enum: LOCALES.map((l) => l.code) },
+      description:
+        'Locale to render, and the language whose page `canonical` names. Defaults to `en`.',
+      schema: { type: 'string', enum: LOCALE_CODES },
     },
+    ...queryParameters(z.object(requestingPageQuery)),
   ],
   responses: {
     '200': refResponse(
@@ -103,11 +108,10 @@ const openapi = {
  *
  * **Contract notes a consumer must not guess at:**
  *
- * - `canonical` is the document's own `webUrl`, **read, never recomputed**, so
- *   it is byte-identical to what every other surface publishes.
- * - `canonical` is **locale-free**, and so is the `x-default` alternate. Nothing
- *   in the atlas is localized; locales differ only in the widget's UI language,
- *   which the `alternates` carry as `?locale=`.
+ * - `canonical` is the route on **the owner's page in `locale`**, else We
+ *   Meditate's page in it (sydevs/SahajAtlasWeb#667). In the owner's primary
+ *   language it equals the document's `webUrl`. Each `alternates` row is the
+ *   same rule for another language, and `x-default` is the owner's setup page.
  * - `jsonLd` is **already serialized and escaped** for a
  *   `<script type="application/ld+json">`. Emit it verbatim; do not
  *   re-serialize it and do not HTML-escape it again.
@@ -177,7 +181,8 @@ export const atlasSeo: Endpoint = {
     await countClientRead(req)
 
     try {
-      const seo = await resolveAtlasSeo({ req, target, locale })
+      const requesting = requestingPageFrom(req, parsed.data)
+      const seo = await resolveAtlasSeo({ req, target, locale, requesting })
       if (!seo) return errorResponse('That route does not name a region or an event.', 404)
 
       // ⚠ **The one place the graph is serialized** (#1055), so no other reader

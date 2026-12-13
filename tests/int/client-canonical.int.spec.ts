@@ -3,6 +3,7 @@ import type { FieldAccess, Payload, PayloadRequest } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { Clients } from '@/collections/Clients/Clients'
+import { forgetMapPage } from '@/collections/Clients/endpoints/forgetPage'
 import { clientEmbedReport } from '@/collections/Clients/endpoints/report'
 import { verifyEmbedOnDemand } from '@/collections/Clients/endpoints/verifyEmbed'
 import { runVerifyEmbeds } from '@/jobs/VerifyEmbeds/VerifyEmbeds'
@@ -1322,6 +1323,72 @@ describe('client canonical ownership + embed metadata', () => {
           overrideAccess: true,
         }),
       ).resolves.toBeTruthy()
+    })
+  })
+
+  // ── POST /api/clients/:id/forget-page ───────────────────────────────────────
+
+  describe('forget-page', () => {
+    it('drops a map page from both columns and keeps every other one', async () => {
+      const client = await createClient('Forget Page', {
+        site: { domain: 'forget.example', page: '/classes' },
+      })
+      const report = {
+        mode: 'inline' as const,
+        topLevel: true,
+        urlWritable: true,
+        paramPersisted: true,
+        routing: 'path' as const,
+      }
+      await payload.update({
+        collection: 'clients',
+        id: client.id,
+        data: {
+          canonical: {
+            pages: {
+              'https://forget.example/fr/cours': {
+                locale: 'fr',
+                verifiedAt: null,
+                failureCount: 3,
+              },
+              'https://forget.example/de/kurse': { locale: 'de', verifiedAt: '2026-12-01' },
+            },
+          },
+          embedMetadata: {
+            'https://forget.example/classes': { ...report, lastSeen: '2026-12-01' },
+            'https://www.forget.example/fr/cours/': { ...report, lastSeen: '2026-12-01' },
+            'https://forget.example/de/kurse': { ...report, lastSeen: '2026-12-01' },
+          },
+        },
+        overrideAccess: true,
+      })
+
+      const forget = (page: string) =>
+        (forgetMapPage.handler as (r: PayloadRequest) => Promise<Response>)({
+          payload,
+          routeParams: { id: String(client.id) },
+          user: { id: managerId, collection: 'managers', type: 'admin' },
+          json: async () => ({ page }),
+        } as unknown as PayloadRequest)
+
+      expect((await forget('https://forget.example/fr/cours')).status).toBe(200)
+      // The setup page is the Atlas address, and is never dropped here.
+      expect(await (await forget('https://forget.example/classes')).json()).toEqual({
+        pages: [],
+        reports: [],
+      })
+
+      const doc = await payload.findByID({
+        collection: 'clients',
+        id: client.id,
+        depth: 0,
+        overrideAccess: true,
+      })
+      expect(Object.keys(doc.canonical?.pages ?? {})).toEqual(['https://forget.example/de/kurse'])
+      expect(Object.keys(doc.embedMetadata ?? {}).sort()).toEqual([
+        'https://forget.example/classes',
+        'https://forget.example/de/kurse',
+      ])
     })
   })
 

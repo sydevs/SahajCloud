@@ -1,12 +1,14 @@
 import { serverEnv } from '@/lib/env'
-import { railwayEnvironmentName } from '@/lib/env/deploymentEnvironment'
+import { CloudflareEnvelopeSchema } from '@/plugins/storage/cloudflareSchemas'
+import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
 
 /**
- * Best-effort Cloudflare edge-cache purge.
+ * Cloudflare edge-cache purge: the best-effort write-path purge, and the weekly
+ * check that a purge would still be accepted.
  *
- * Purges by `Cache-Tag` or by exact `files` URL. It never throws: a failed
- * purge must not fail the content write that triggered it (the edge TTL is
- * the backstop invalidation).
+ * The write-path purge never throws: a failed purge must not fail the content
+ * write that triggered it (the edge TTL is the backstop invalidation). The
+ * check throws, because it exists to be reported.
  *
  * ⚠ **Production only, by environment name.** PR previews fork production's
  * variables, so they carry the same key and zone, but the zone's cache is
@@ -43,13 +45,59 @@ export interface PurgeDeps {
   logger?: PurgeLogger
 }
 
+type PurgeTarget =
+  | { kind: 'off' }
+  | { kind: 'unset'; missing: string[] }
+  | { kind: 'ready'; zoneId: string; token: string }
+
+function purgeTarget(): PurgeTarget {
+  if (!isProductionDeployment()) return { kind: 'off' }
+  const zoneId = serverEnv.CLOUDFLARE_ZONE_ID
+  const token = serverEnv.CLOUDFLARE_API_KEY
+  if (zoneId && token) return { kind: 'ready', zoneId, token }
+  return {
+    kind: 'unset',
+    missing: [!zoneId && 'CLOUDFLARE_ZONE_ID', !token && 'CLOUDFLARE_API_KEY'].filter(
+      (name): name is string => Boolean(name),
+    ),
+  }
+}
+
+/**
+ * Sends the purge and reads its one answer: `null` when Cloudflare accepted it,
+ * else a reason naming the status and Cloudflare's error codes, never the key.
+ *
+ * ⚠ **Cloudflare answers some refusals `200` with `success: false`**, so a
+ * status test alone accepts them silently. Reading the answer here is what
+ * gives both callers that rule.
+ */
+async function postPurge(
+  fetchFn: typeof fetch,
+  { zoneId, token }: { zoneId: string; token: string },
+  body: CachePurgeInput,
+): Promise<string | null> {
+  const res = await fetchFn(`${CF_API_BASE}/zones/${zoneId}/purge_cache`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(PURGE_TIMEOUT_MS),
+  })
+
+  const envelope = CloudflareEnvelopeSchema.safeParse(await res.json().catch(() => null)).data
+  if (res.ok && envelope?.success !== false) return null
+
+  const codes = (envelope?.errors ?? [])
+    .map(({ code, message }) => [code, message].filter(Boolean).join(' '))
+    .filter(Boolean)
+  return `HTTP ${res.status}${codes.length ? ` (${codes.join('; ')})` : ''}`
+}
+
 export async function purgeCloudflareCache(
   input: CachePurgeInput,
   { fetchFn = fetch, logger = NOOP_LOGGER }: PurgeDeps = {},
 ): Promise<boolean> {
-  const zoneId = serverEnv.CLOUDFLARE_ZONE_ID
-  const token = serverEnv.CLOUDFLARE_API_KEY
-  if (railwayEnvironmentName() !== 'production' || !zoneId || !token) return false
+  const target = purgeTarget()
+  if (target.kind !== 'ready') return false
 
   const body = input.tags?.length
     ? { tags: input.tags }
@@ -59,14 +107,9 @@ export async function purgeCloudflareCache(
   if (!body) return false
 
   try {
-    const res = await fetchFn(`${CF_API_BASE}/zones/${zoneId}/purge_cache`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(PURGE_TIMEOUT_MS),
-    })
-    if (!res.ok) {
-      logger.warn({ msg: 'Cloudflare cache purge failed', status: res.status, purge: body })
+    const failure = await postPurge(fetchFn, target, body)
+    if (failure) {
+      logger.warn({ msg: 'Cloudflare cache purge failed', reason: failure, purge: body })
       return false
     }
     return true
@@ -77,4 +120,28 @@ export async function purgeCloudflareCache(
     })
     return false
   }
+}
+
+/** A tag no response carries, so purging it clears nothing but still needs the permission. */
+export const PURGE_CHECK_TAG = 'sahajcloud-purge-permission-check'
+
+/**
+ * Throws unless Cloudflare would accept a purge, by purging `PURGE_CHECK_TAG`.
+ *
+ * A missing permission answers 403 with code 10000. Outside production it
+ * returns without a request.
+ */
+export async function checkCloudflarePurge({
+  fetchFn = fetch,
+}: Pick<PurgeDeps, 'fetchFn'> = {}): Promise<void> {
+  const target = purgeTarget()
+  if (target.kind === 'off') return
+  if (target.kind === 'unset') {
+    throw new Error(
+      `${target.missing.join(' and ')} unset in production, so no content write purges the edge cache`,
+    )
+  }
+
+  const failure = await postPurge(fetchFn, target, { tags: [PURGE_CHECK_TAG] })
+  if (failure) throw new Error(`Cloudflare refused the purge check with ${failure}`)
 }

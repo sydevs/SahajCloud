@@ -12,6 +12,7 @@ import type { EventQualityReport } from '@/payload-types'
 import { isAutoFilledTitle } from './autoTitle'
 import { eventAddressPhrases, eventDescriptionText, EVENT_QUALITY_CHECKS } from './checks'
 import { shouldSkipQualityChecks } from './skip'
+import { translatedCopy } from './translatedCopy'
 
 export type BuildReportOptions = {
   /** Auto-title templates, for recognising a title the auto-fill wrote. */
@@ -68,9 +69,10 @@ function impliedPrerequisites(results: QualityCheckResult[]): Set<string> {
  * passed has been superseded by it.
  */
 export function buildEventQualityReport(
-  event: EventQualityInput,
+  stored: EventQualityInput,
   options: BuildReportOptions = {},
 ): EventQualityReport {
+  const event = translatedCopy(stored)
   const reason = shouldSkipQualityChecks(event)
   if (reason) return { skipped: true, reason }
 

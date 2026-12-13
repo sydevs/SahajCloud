@@ -64,6 +64,10 @@ export function resultFromRender(mountKey: string, render: RenderResult): Verifi
       at: new Date().toISOString(),
       // Only a box the widget refused, so the key's presence is the whole verdict (`Clients.ts`).
       ...(marker.tooSmall && { tooSmall: marker.tooSmall }),
+      // The page's identity as the widget attests it, which a language page is stored from.
+      ...(marker.locale !== undefined && { locale: marker.locale }),
+      ...(marker.base !== undefined && { base: marker.base }),
+      ...(marker.home !== undefined && { home: marker.home }),
     },
   }
 }

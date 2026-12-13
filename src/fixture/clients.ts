@@ -48,12 +48,67 @@ export default fixture('clients', [
       canonical: {
         owned: true,
         nextVerifyAt: at({ days: 1, hour: 3 }),
+        // Pages beside the setup page the nightly check loaded (sydevs/SahajAtlasWeb#667), one in
+        // each state "Your map pages" reports. English has a second page beside the setup page and
+        // German two, so both offer a choice. French failed its last check but still counts, and
+        // is the SEO answer's `fr` alternate. German's first page is served by query routing only.
+        // Spanish failed three checks and counts no longer.
+        pages: {
+          'https://classes.fixture-vasanta.example.invalid/harbourton': {
+            locale: 'en',
+            routing: 'path',
+            base: '/harbourton',
+            home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
+            verifiedAt: at({ days: -2, hour: 3 }),
+            checkedAt: at({ days: -2, hour: 3 }),
+            failureCount: 0,
+          },
+          'https://classes.fixture-vasanta.example.invalid/fr/cours': {
+            locale: 'fr',
+            routing: 'path',
+            base: '/fr/cours',
+            home: null,
+            verifiedAt: at({ days: -2, hour: 3 }),
+            checkedAt: at({ days: -1, hour: 3 }),
+            failureCount: 1,
+          },
+          'https://classes.fixture-vasanta.example.invalid/es/clases': {
+            locale: 'es',
+            routing: 'path',
+            base: '/es/clases',
+            home: null,
+            verifiedAt: null,
+            checkedAt: at({ days: -1, hour: 3 }),
+            failureCount: 3,
+          },
+          'https://classes.fixture-vasanta.example.invalid/de/kurse': {
+            locale: 'de',
+            routing: 'query',
+            base: '/de/kurse',
+            home: null,
+            verifiedAt: at({ days: -2, hour: 3 }),
+            checkedAt: at({ days: -2, hour: 3 }),
+            failureCount: 0,
+          },
+          'https://classes.fixture-vasanta.example.invalid/de/hafenstadt': {
+            locale: 'de',
+            routing: 'path',
+            base: '/de/hafenstadt',
+            home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
+            verifiedAt: at({ days: -1, hour: 3 }),
+            checkedAt: at({ days: -1, hour: 3 }),
+            failureCount: 0,
+          },
+        },
         verification: {
           verified: {
             domain: 'classes.fixture-vasanta.example.invalid',
             mount: '/classes',
             widgetVersion: 12,
             at: at({ days: -2, hour: 3 }),
+            locale: 'en',
+            base: '/classes',
+            home: null,
           },
           failureCount: 0,
           attempts: [
@@ -85,7 +140,66 @@ export default fixture('clients', [
           urlWritable: true,
           paramPersisted: false,
           routing: 'path',
+          locale: 'en',
+          base: '/classes',
+          home: null,
           lastSeen: at({ days: -1, hour: 9 }),
+        },
+        'https://classes.fixture-vasanta.example.invalid/fr/cours': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          locale: 'fr',
+          base: '/fr/cours',
+          home: null,
+          lastSeen: at({ days: -1, hour: 10 }),
+        },
+        'https://classes.fixture-vasanta.example.invalid/harbourton': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          locale: 'en',
+          base: '/harbourton',
+          home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
+          lastSeen: at({ days: -1, hour: 8 }),
+        },
+        'https://classes.fixture-vasanta.example.invalid/de/kurse': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          locale: 'de',
+          base: '/de/kurse',
+          home: null,
+          lastSeen: at({ days: -1, hour: 11 }),
+        },
+        'https://classes.fixture-vasanta.example.invalid/de/hafenstadt': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          locale: 'de',
+          base: '/de/hafenstadt',
+          home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
+          lastSeen: at({ days: -1, hour: 12 }),
+        },
+        // Reported, not yet verified: the Install tab lists it as awaiting the overnight check.
+        'https://classes.fixture-vasanta.example.invalid/it/corsi': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          locale: 'it',
+          base: '/it/corsi',
+          home: null,
+          lastSeen: at({ days: 0, hour: 7 }),
         },
         'https://classes.fixture-vasanta.example.invalid/events': {
           mode: 'iframe',
@@ -169,16 +283,50 @@ export default fixture('clients', [
         listId: 'fixture-list-3',
         apiKey: 'fixture-not-a-real-key-3',
       },
+      // A live Wix site whose pages are English while its setting says German: the
+      // Install tab marks the language picker, not a router step.
       canonical: {
         owned: false,
         nextVerifyAt: at({ days: 2, hour: 3 }),
         verification: {
-          verified: null,
+          verified: {
+            domain: 'saltmere-meditation.example.invalid',
+            mount: '/map',
+            widgetVersion: 12,
+            at: at({ days: -1, hour: 3 }),
+          },
           failureCount: 0,
           attempts: [
-            { at: at({ days: -1, hour: 3 }), status: 'inconclusive', reason: 'bot-challenge' },
+            { at: at({ days: -2, hour: 3 }), status: 'inconclusive', reason: 'bot-challenge' },
+            { at: at({ days: -1, hour: 3 }), status: 'verified' },
           ],
           routingProbe: { at: at({ days: -1, hour: 3 }), verdict: 'query', failedAttempts: 1 },
+          seo: {
+            at: at({ days: -1, hour: 3 }),
+            results: [
+              { route: '/', check: 'title', status: 'pass' },
+              { route: '/', check: 'canonical', status: 'pass' },
+              { route: '/', check: 'json-ld', status: 'pass' },
+              { route: '/', check: 'body', status: 'pass' },
+              {
+                route: '/',
+                check: 'language',
+                status: 'fail',
+                detail:
+                  'Your site is in English, but “Language of your site” says German, so search engines get German class pages.',
+              },
+            ],
+          },
+        },
+      },
+      embedMetadata: {
+        'https://saltmere-meditation.example.invalid/map': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'query',
+          lastSeen: at({ days: -1, hour: 3 }),
         },
       },
     },

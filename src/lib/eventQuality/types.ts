@@ -54,6 +54,12 @@ export type EventQualityInput = {
   schedule?: unknown
   languages?: unknown
   title?: string | null
+  /**
+   * The offered languages lacking a title or a description that another
+   * language has, as ISO 639-1 codes. The caller derives it from the
+   * translation rows, which nothing else here reads.
+   */
+  missingTranslations?: string[]
 }
 
 /** What a check's `evaluate` is handed. */

@@ -62,7 +62,8 @@ export const wixRouteResponse = z.object({
     .describe(
       'On a `301`, the **atlas route** to redirect to — never a URL, never prefixed. The ' +
         'router composes `/${prefix}${redirect}`; a URL from us would send a visitor ' +
-        'off-site whenever the canonical names another client’s domain.',
+        'off-site whenever the canonical names another client’s domain. Empty when ' +
+        'the destination is the router’s own page, the client’s mount.',
     ),
   head: z
     .object({

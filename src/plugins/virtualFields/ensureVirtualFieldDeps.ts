@@ -1,6 +1,7 @@
 import type { CollectionBeforeOperationHook, SelectType } from 'payload'
 
 import { isRecord } from '@/lib/utilities/isRecord'
+import { getPath, isWholeSelected, setPath } from '@/lib/utilities/objectPath'
 
 /**
  * Keep a computed field resolvable when an include-mode `select` names it
@@ -20,7 +21,7 @@ import { isRecord } from '@/lib/utilities/isRecord'
  * from the declarations its own fields carry (`declare.ts`), so a computed
  * field cannot be mounted without saying what it reads.
  *
- * @param deps computed field name → the stored fields its hook reads
+ * @param deps the computed field's dotted path → the stored fields its hook reads
  */
 export function ensureVirtualFieldDeps(
   deps: Record<string, readonly string[]>,
@@ -36,14 +37,17 @@ export function ensureVirtualFieldDeps(
     // Copied only once something is added, so a read naming no computed field
     // keeps the caller's own object.
     let patched: Record<string, unknown> | undefined
-    for (const [field, inputs] of declared) {
-      if (!select[field]) continue
+    for (const [path, inputs] of declared) {
+      if (!getPath(patched ?? select, path)) continue
       for (const input of inputs) {
         // Against the growing object: an input two computed fields share, and
-        // one the caller decided for itself, are both left as they are.
-        if (input in (patched ?? select)) continue
-        patched ??= { ...select }
-        patched[input] = true
+        // one the caller named for itself — `false` included — are both left as
+        // they are. An exclude-mode `select` therefore needs no guard of its
+        // own: it names no computed field, so nothing is ever added to it.
+        if (getPath(patched ?? select, input) !== undefined) continue
+        if (isWholeSelected(patched ?? select, input)) continue
+        patched ??= structuredClone(select)
+        setPath(patched, input, true)
       }
     }
 

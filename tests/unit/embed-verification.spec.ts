@@ -78,6 +78,12 @@ describe('parseReadinessMarker', () => {
     const html = `<!doctype html><html><body><div ${READY_ATTR}="${MARKER}"></div></body></html>`
     expect(parseReadinessMarker(html)).toBeNull()
   })
+
+  // The attribute name has to start where the name starts: a host's own attribute ending in ours
+  // attests nothing about our widget.
+  it('ignores an attribute whose name merely ends with the marker’s', () => {
+    expect(parseReadinessMarker(`<html data-vendor-${READY_ATTR}="${MARKER}">`)).toBeNull()
+  })
 })
 
 describe('parseReadinessMarker — the measured box (#1264)', () => {
