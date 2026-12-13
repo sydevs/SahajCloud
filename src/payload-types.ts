@@ -6045,6 +6045,10 @@ export interface WmWebTranslationsArticleGeneralStrings {
    * Name of the "Technique" article category, shown as a filter chip and on article cards.
    */
   tag_technique?: string;
+  /**
+   * Name of the "Subtle System" article category, shown as a filter chip and on article cards.
+   */
+  tag_subtle_system?: string;
   [k: string]: unknown;
 }
 export interface WmWebTranslationsMeditationGeneralStrings {
@@ -9126,6 +9130,7 @@ export interface SyAtlasTranslation {
   filters?: {
     chrome?: SyAtlasTranslationsFiltersChromeStrings;
     when?: SyAtlasTranslationsFiltersWhenStrings;
+    place?: SyAtlasTranslationsFiltersPlaceStrings;
     format?: SyAtlasTranslationsFiltersFormatStrings;
     days?: SyAtlasTranslationsFiltersDaysStrings;
     time?: SyAtlasTranslationsFiltersTimeStrings;
@@ -9369,9 +9374,13 @@ export interface SyAtlasTranslationsSearchChromeStrings {
    */
   searching?: string;
   /**
-   * Shown above the search suggestions on a place’s page, when nothing typed matched inside that place and the suggestions come from everywhere instead. %{place} = the place’s name, e.g. “Liguria”.
+   * Heads the search suggestions on a place’s page, when nothing typed matched inside that place and the suggestions come from everywhere instead. %{place} = the place’s name, e.g. “Liguria”.
    */
   not_in_place?: string;
+  /**
+   * Heads the second part of the search suggestions on a place’s page: the first part matched inside that place, and these come from everywhere else. Keep it short. %{place} = the place’s name, e.g. “Toscana”.
+   */
+  outside_place?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSearchResultsStrings {
@@ -9493,21 +9502,16 @@ export interface SyAtlasTranslationsFiltersWhenStrings {
    */
   label?: string;
   /**
-   * The When button once several answers are picked. %{count} = how many.
+   * The When button once several answers are picked. %{number} = how many.
    */
-  count_one?: string;
+  count?: string;
+  [k: string]: unknown;
+}
+export interface SyAtlasTranslationsFiltersPlaceStrings {
   /**
-   * The When button once several answers are picked. %{count} = how many.
+   * Heading of the place question in the filters. It is also the screen-reader prefix before the place name on the filter button that shows the place — the button itself reads as the place's own name.
    */
-  count_few?: string;
-  /**
-   * The When button once several answers are picked. %{count} = how many.
-   */
-  count_many?: string;
-  /**
-   * The When button once several answers are picked. %{count} = how many.
-   */
-  count_other?: string;
+  label?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersFormatStrings {
@@ -9561,21 +9565,9 @@ export interface SyAtlasTranslationsFiltersLanguageStrings {
    */
   all?: string;
   /**
-   * The Language button once several languages are picked. %{count} = how many.
+   * The Language button once several languages are picked. %{number} = how many.
    */
-  count_one?: string;
-  /**
-   * The Language button once several languages are picked. %{count} = how many.
-   */
-  count_few?: string;
-  /**
-   * The Language button once several languages are picked. %{count} = how many.
-   */
-  count_many?: string;
-  /**
-   * The Language button once several languages are picked. %{count} = how many.
-   */
-  count_other?: string;
+  count?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersMoreStrings {
@@ -9716,7 +9708,7 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    */
   free_meditation_class?: string;
   /**
-   * Heading of the notice on a class not yet checked by a local organiser.
+   * Heading of the notice on a class not yet checked by a local coordinator.
    */
   unverified_title?: string;
   /**
@@ -9792,11 +9784,7 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    */
   contact_for_timing?: string;
   /**
-   * The room inside the building. %{room} = room name.
-   */
-  room?: string;
-  /**
-   * Where an online class is run from. %{city} = the host’s city.
+   * Where an online class is run from. %{city} = the host’s city, often followed by its country (“London, United Kingdom”).
    */
   hosted_from?: string;
   /**
@@ -9855,6 +9843,14 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    * Heading above the class description.
    */
   about?: string;
+  /**
+   * Shown on a class held only in other languages, read in this one. Name the language of this translation in it, never English: in German, "This class is not offered in German."
+   */
+  not_offered?: string;
+  /**
+   * Shown under "About this class" on a class whose organisers wrote no description of their own.
+   */
+  generic_description?: string;
   /**
    * Page heading when the atlas is embedded in a website page. %{title} = class name, %{place} = its town.
    */
@@ -11397,6 +11393,7 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
     | {
         chrome?: T;
         when?: T;
+        place?: T;
         format?: T;
         days?: T;
         time?: T;
