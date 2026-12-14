@@ -71,6 +71,8 @@ panel still shows it. ⚠ The declaration arrives by contract sync, so a name th
 fall through to that refusal rather than leave the panel where it was. The panel degrades; CI does
 not — `tests/int/translations-globals.int.spec.ts` fails on such a name, because the page is this
 repo's to ship and a panel quietly showing the consumer site instead is the defect.
+`tests/unit/preview-targets.spec.ts` holds the other end: a sync that drops the last `adminPage`
+declaration reds too, so the pages this admin hosts cannot go quietly unused.
 
 **Focusing a translation row tells the preview which key to outline.** `useTranslationFocus`
 (beside `TranslationsRow`) posts `TRANSLATION_FOCUS_MESSAGE` to the frame's own origin, and a

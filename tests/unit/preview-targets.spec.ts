@@ -25,9 +25,6 @@ const targets = (schema: Schema): [string, PreviewTarget][] =>
     .filter(([, group]) => !!group.preview)
     .map(([slug, group]) => [slug, group.preview!])
 
-const withPath = (schema: Schema) =>
-  targets(schema).filter(([, target]) => target.path !== undefined)
-
 /**
  * The declarations this file judges: one naming a path, one naming a page this
  * admin hosts.
@@ -47,10 +44,16 @@ const declared = [
 
 describe('declared preview targets', () => {
   // Without this, deleting every declaration would leave the case below
-  // passing over an empty list.
-  it('both schemas declare at least one path', () => {
-    expect(withPath(atlasSchema as unknown as Schema).length).toBeGreaterThan(0)
-    expect(withPath(webSchema as unknown as Schema).length).toBeGreaterThan(0)
+  // passing over an empty list. The `adminPage` arm takes its own floor:
+  // only the atlas schema declares one, and that branch sat unreachable
+  // and unnoticed until #1362.
+  it('both schemas declare a path, and the atlas schema an admin page', () => {
+    const atlas = targets(atlasSchema as unknown as Schema)
+    const web = targets(webSchema as unknown as Schema)
+
+    expect(atlas.some(([, target]) => target.path !== undefined)).toBe(true)
+    expect(web.some(([, target]) => target.path !== undefined)).toBe(true)
+    expect(atlas.some(([, target]) => target.adminPage !== undefined)).toBe(true)
   })
 
   it.each(declared)(
