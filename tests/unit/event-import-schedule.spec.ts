@@ -98,6 +98,12 @@ describe('mapCsvSchedule — strict formats', () => {
     ])
   })
 
+  it('refuses an interval that is not a whole number, and names the column', () => {
+    expect(errors(map({ interval: 'every other' }))).toEqual([
+      'interval must be a whole number (got "every other")',
+    ])
+  })
+
   it('keeps an end time, an interval and an until date', () => {
     expect(
       schedule(map({ endTime: '20:00', interval: '2', untilDate: '2027-01-01' })),
