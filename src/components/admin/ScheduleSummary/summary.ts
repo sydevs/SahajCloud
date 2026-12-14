@@ -2,6 +2,7 @@ import type { FormState } from 'payload'
 
 import { toText } from 'rrule-temporal/totext'
 
+import { formatTimeOfDay } from '@/lib/datetime'
 import { buildRRuleTemporal } from '@/lib/schedule/scheduleHooks'
 import type { EventSchedule } from '@/types/schedule'
 
@@ -53,14 +54,7 @@ function formatDate(date: Date, timeZone: string): string {
   }).format(date)
 }
 
-function formatTime(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  }).format(date)
-}
+const formatTime = (date: Date, timeZone: string): string => formatTimeOfDay(date, timeZone)
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 

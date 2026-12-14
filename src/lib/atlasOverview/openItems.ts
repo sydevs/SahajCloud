@@ -9,6 +9,7 @@ import { OPEN_REVIEW_STATUSES, VERDICT_LABELS } from '@/collections/UserSubmissi
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import { getRegionManagers, getRegionTree, type RegionTree } from '@/lib/atlas/regionTree'
 import { hasSearchListings, ownedHost, primaryPageUrl, reportedMountsFor } from '@/lib/clients/site'
+import { formatTimeOfDay } from '@/lib/datetime'
 import { buildEventQualityReport } from '@/lib/eventQuality'
 import { resolveTitleTemplates } from '@/lib/eventTitle/autoTitle'
 import { listingProgressFromReport } from '@/lib/notifications/listingProgress'
@@ -134,9 +135,7 @@ function eventSubtitle(schedule: Event['schedule'], place: null | string): strin
   const when =
     start && !Number.isNaN(start.getTime())
       ? [
-          new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone })
-            .format(start)
-            .replace(/\u202F/g, ' '),
+          formatTimeOfDay(start, zone),
           cadence(schedule!, start, zone),
         ]
       : []

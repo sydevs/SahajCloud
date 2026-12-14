@@ -7,6 +7,7 @@ import { toWords } from 'payload/shared'
 import React, { useState } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
+import { formatDateTime } from '@/lib/datetime'
 import type { LogCell, LogColumn, LogEntry } from '@/fields/logField'
 import { asLog } from '@/fields/logField'
 
@@ -182,12 +183,8 @@ function CellView({ cell }: { cell: LogCell | undefined }) {
   )
 }
 
-/** `21 Jul 2026, 14:30` — compact, unambiguous, and stable across deploys. */
-function formatLogDate(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
-}
+/** `21 Jul 2026, 14:30`, in the reader's own zone; the raw value when it parses as no date. */
+const formatLogDate = (iso: string): string => formatDateTime(iso) || iso
 
 /** The keyboard entry point; the focus ring is the browser's own. */
 const focusableStyle: React.CSSProperties = { display: 'inline-block' }

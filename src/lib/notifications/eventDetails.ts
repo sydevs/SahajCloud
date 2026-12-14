@@ -1,6 +1,7 @@
 import type { Payload, PayloadRequest } from 'payload'
 
 import type { EventDetails } from '@/emails/EventVerificationEmail'
+import { formatDayMonth, formatLongDate, formatShortDate, formatTimeOfDay } from '@/lib/datetime'
 import { asNotificationLog } from '@/lib/eventVerification/log'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import type { Event } from '@/payload-types'
@@ -60,30 +61,6 @@ export function addressOneLine(address: Address): string {
     .join(', ')
 }
 
-function formatDate(value: unknown, withYear = true, timeZone = 'UTC'): string {
-  if (!value) return ''
-  const date = new Date(String(value))
-  if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    day: 'numeric',
-    month: 'short',
-    ...(withYear ? { year: 'numeric' } : {}),
-  }).format(date)
-}
-
-/** Start time in the event's timezone, e.g. "9:26 AM" (no seconds). */
-function startTime(firstDate: string, tz: string): string {
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  })
-    .format(new Date(firstDate))
-    .replace(/ /g, ' ') // ICU emits a narrow no-break space before AM/PM
-}
-
 /** Concise recurrence phrase, e.g. "Every week on Saturday". */
 export function recurrencePhrase(schedule: Schedule): string {
   const interval = schedule.interval && schedule.interval > 1 ? schedule.interval : 1
@@ -119,16 +96,10 @@ export function scheduleOneLine(schedule: Schedule | null | undefined): string {
   if (!schedule?.firstDate) return ''
   // `firstDate_tz` is a curated enum (no UTC); widen to string for the fallback.
   const tz: string = schedule.firstDate_tz || 'UTC'
-  const time = startTime(schedule.firstDate, tz)
+  const time = formatTimeOfDay(schedule.firstDate, tz)
 
   if (!schedule.recurrenceType) {
-    const date = new Intl.DateTimeFormat('en-GB', {
-      timeZone: tz,
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date(schedule.firstDate))
+    const date = formatLongDate(schedule.firstDate, tz)
     return time ? `${date} at ${time}` : date
   }
 
@@ -140,34 +111,13 @@ export function scheduleOneLine(schedule: Schedule | null | undefined): string {
 function formatBreaks(schedule: Schedule | null | undefined): string[] {
   return (schedule?.exclusions ?? [])
     .map((exclusion) => {
-      const start = formatDate(exclusion?.startDate, false)
-      const end = formatDate(exclusion?.endDate)
+      const start = formatDayMonth(exclusion?.startDate)
+      const end = formatShortDate(exclusion?.endDate)
       if (!start && !end) return ''
       const range = end && end !== start ? `${start} – ${end}` : start || end
       return exclusion?.reason ? `${exclusion.reason}: ${range}` : range
     })
     .filter(Boolean)
-}
-
-/**
- * A full date, e.g. "Saturday, 19 July 2026". UTC unless `timeZone` names one —
- * which a session's start needs, or 19:00 in New York reads as the next day.
- */
-export function formatLongDate(iso: string, timeZone = 'UTC'): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(date)
-}
-
-/** Compact date for dense lists (the digest), e.g. "5 Aug 2025". `timeZone` as above. */
-export function formatShortDate(iso: string, timeZone?: string): string {
-  return formatDate(iso, true, timeZone)
 }
 
 /** Coarse human duration since `fromIso`, e.g. "3 months" / "5 weeks". */

@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  formatLongDate,
-  formatShortDate,
-  humanDurationSince,
-  scheduleOneLine,
-} from '@/lib/notifications/eventDetails'
+import { formatLongDate, formatShortDate } from '@/lib/datetime'
+import { humanDurationSince, scheduleOneLine } from '@/lib/notifications/eventDetails'
 
 type Schedule = Parameters<typeof scheduleOneLine>[0]
 

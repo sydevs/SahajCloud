@@ -6,6 +6,7 @@ import { Temporal } from '@js-temporal/polyfill'
 import { useAllFormFields } from '@payloadcms/ui'
 import React, { useMemo } from 'react'
 
+import { formatTimeOfDay } from '@/lib/datetime'
 import { minutesOfDay } from '@/lib/schedule/time'
 
 interface ViewWindow {
@@ -14,14 +15,8 @@ interface ViewWindow {
   timezone?: string
 }
 
-function formatZonedTime(zdt: Temporal.ZonedDateTime): string {
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: zdt.timeZoneId,
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  }).format(new Date(zdt.epochMilliseconds))
-}
+const formatZonedTime = (zdt: Temporal.ZonedDateTime): string =>
+  formatTimeOfDay(zdt.epochMilliseconds, zdt.timeZoneId)
 
 function computeWindows(formState: FormState): ViewWindow[] | null {
   const get = (key: string) => formState[key]?.value

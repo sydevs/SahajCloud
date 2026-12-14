@@ -13,7 +13,7 @@ import { SPAM_SIGNUPS_PATH, spamSignups } from '@/lib/atlasOverview/refusals'
 import type { OverviewScope } from '@/lib/atlasOverview/scope'
 import { loadStatistics, type StatTile } from '@/lib/atlasOverview/statistics'
 import { actionPrompt, type OpenItem, type OpenItemStatus } from '@/lib/atlasOverview/status'
-import { formatLongDate } from '@/lib/notifications'
+import { formatLongDate } from '@/lib/datetime'
 import type { ManagerRole } from '@/lib/notifications/managerRoles'
 import {
   isSummaryFrequency,
