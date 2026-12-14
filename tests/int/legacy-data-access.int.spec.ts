@@ -147,7 +147,8 @@ describe('legacyData access (#1231)', () => {
         payload.findByID({ collection: 'regions', id: region.id, overrideAccess: true }),
         payload.findByID({ collection: 'users', id: registrant.id, overrideAccess: true }),
       ])
-      for (const row of rows) expect(row.legacyData).toMatchObject({ contact_email: IMPORTED_EMAIL })
+      for (const row of rows)
+        expect(row.legacyData).toMatchObject({ contact_email: IMPORTED_EMAIL })
     })
 
     it('answer "no" to a non-admin manager and "yes" to an admin, on every one', async () => {
