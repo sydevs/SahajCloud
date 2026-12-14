@@ -51,9 +51,12 @@ const NO_TIMEZONE_OFFSET = {
 // subject wraps.
 const OWNED = [
   {
-    name: 'jose',
-    message:
-      'Sign and verify with signToken and verifyToken from @/lib/utilities/signedToken (docs/stack.md).',
+    rule: 'imports',
+    entry: {
+      name: 'jose',
+      message:
+        'Sign and verify with signToken and verifyToken from @/lib/utilities/signedToken (docs/stack.md).',
+    },
     owners: [
       'src/lib/utilities/signedToken.ts',
       'src/lib/livePreview/token.ts',
@@ -61,53 +64,81 @@ const OWNED = [
     ],
   },
   {
-    name: '@vvo/tzdb',
-    message: 'Timezones come from @/lib/timezones (docs/stack.md).',
+    rule: 'imports',
+    entry: {
+      name: '@vvo/tzdb',
+      message: 'Timezones come from @/lib/timezones (docs/stack.md).',
+    },
     owners: ['src/lib/timezones/index.ts'],
   },
   {
-    group: ['country-region-data', 'country-region-data/*'],
-    message: 'Countries and their regions come from @/lib/geography (docs/stack.md).',
+    rule: 'imports',
+    entry: {
+      group: ['country-region-data', 'country-region-data/*'],
+      message: 'Countries and their regions come from @/lib/geography (docs/stack.md).',
+    },
     owners: ['src/lib/geography/index.ts'],
   },
   {
-    name: 'music-metadata',
-    message: 'Read a duration with extractAudioDuration from @/lib/audio/duration (docs/stack.md).',
+    rule: 'imports',
+    entry: {
+      name: 'music-metadata',
+      message:
+        'Read a duration with extractAudioDuration from @/lib/audio/duration (docs/stack.md).',
+    },
     owners: ['src/lib/audio/duration.ts'],
   },
   {
-    name: 'sharp',
-    message:
-      'sharp draws the email icon PNG in src/plugins/email/iconPng.ts, and nothing else. An uploaded image is sized by a Cloudflare Images variant (docs/rules/storage.md).',
+    rule: 'imports',
+    entry: {
+      name: 'sharp',
+      message:
+        'sharp draws the email icon PNG in src/plugins/email/iconPng.ts, and nothing else. An uploaded image is sized by a Cloudflare Images variant (docs/rules/storage.md).',
+    },
     owners: ['src/plugins/email/iconPng.ts'],
   },
   {
-    group: ['@aws-sdk/*'],
-    message: 'Object storage goes through src/plugins/storage (docs/stack.md).',
+    rule: 'imports',
+    entry: {
+      group: ['@aws-sdk/*'],
+      message: 'Object storage goes through src/plugins/storage (docs/stack.md).',
+    },
     owners: ['src/plugins/storage/**'],
   },
   {
-    name: 'slugify',
-    message:
-      'This package spells an ASCII storage key only. A document slug or an anchor is slugify from @/fields/slugify (docs/stack.md).',
+    rule: 'imports',
+    entry: {
+      name: 'slugify',
+      message:
+        'This package spells an ASCII storage key only. A document slug or an anchor is slugify from @/fields/slugify (docs/stack.md).',
+    },
     owners: ['src/plugins/storage/filenameUtils.ts'],
   },
   {
-    name: 'rrule',
-    message:
-      'rrule 2.8.1 applies the timezone offset twice (jkbrzt/rrule#355), so its results depend on the server zone. Use rrule-temporal (docs/stack.md).',
+    rule: 'imports',
+    entry: {
+      name: 'rrule',
+      message:
+        'rrule 2.8.1 applies the timezone offset twice (jkbrzt/rrule#355), so its results depend on the server zone. Use rrule-temporal (docs/stack.md).',
+    },
     owners: [],
   },
   {
-    name: '@sentry/react',
-    message:
-      'Import Sentry from @sentry/nextjs. It pins its own @sentry/react, and Sentry keys its client by SDK version, so a capture through a second copy is dropped without error.',
+    rule: 'imports',
+    entry: {
+      name: '@sentry/react',
+      message:
+        'Import Sentry from @sentry/nextjs. It pins its own @sentry/react, and Sentry keys its client by SDK version, so a capture through a second copy is dropped without error.',
+    },
     owners: [],
   },
   {
-    group: ['@/jobs/*/*'],
-    message:
-      "A job's supporting code stays inside its folder. Code two owners need moves to src/lib (src/AGENTS.md).",
+    rule: 'imports',
+    entry: {
+      group: ['@/jobs/*/*'],
+      message:
+        "A job's supporting code stays inside its folder. Code two owners need moves to src/lib (src/AGENTS.md).",
+    },
     owners: ['src/jobs/**'],
   },
 ]
@@ -119,32 +150,41 @@ const NO_SVG_ICONS_IN_EMAIL = {
     'An email shows an emoji or a hosted PNG through <Img>, never an SVG icon component (docs/rules/email.md).',
 }
 
+// Kept alike by hand in SahajAtlasWeb, WeMeditateWeb and SahajCloud: change all three.
 const owns = (owner, file) =>
   owner === file || (owner.endsWith('/**') && file?.startsWith(owner.slice(0, -2)))
 
-// ⚠ Flat config replaces a rule's options per block, so an owner's block
-// restates every ban it does not own. `file` is undefined for the block every
-// shipped file starts from.
-const ownedImports = (file, ...more) => {
-  const live = OWNED.filter(({ owners }) => !owners.some((owner) => owns(owner, file)))
-
-  return [
-    'error',
-    {
-      paths: live.filter((o) => o.name).map(({ name, message }) => ({ name, message })),
-      patterns: [
-        ...live.filter((o) => o.group).map(({ group, message }) => ({ group, message })),
-        ...more,
-      ],
-    },
+// ⚠ Flat config REPLACES a rule's options per block, so every block restates each ban on its
+// files: `base`, then the `OWNED` rows `file` does not own. A severity with no options KEEPS
+// the earlier block's, hence `off` for an empty list.
+// ⚠ `no-restricted-imports` does not see `import()`.
+const ownedRules = (file, base = {}) => {
+  const live = (rule) => [
+    ...(base[rule] ?? []),
+    ...OWNED.filter((o) => o.rule === rule && !o.owners.some((glob) => owns(glob, file))).map(
+      ({ entry }) => entry,
+    ),
   ]
+  const list = (entries) => (entries.length ? ['error', ...entries] : 'off')
+  const imports = live('imports')
+  const split = { paths: imports.filter((e) => e.name), patterns: imports.filter((e) => e.group) }
+
+  return {
+    'no-restricted-imports': list(imports.length ? [split] : []),
+    'no-restricted-globals': list(live('globals')),
+    'no-restricted-properties': list(live('properties')),
+  }
 }
+
+// The global block's property ban is restated, or `off` here would drop it.
+const shipped = (file, ...imports) =>
+  ownedRules(file, { imports, properties: [NO_TIMEZONE_OFFSET] })
 
 // A directory's block comes before a file's, so a file inside an owning
 // directory keeps both.
 const OWNER_BLOCKS = [...new Set(OWNED.flatMap(({ owners }) => owners))]
   .sort((a, b) => b.endsWith('/**') - a.endsWith('/**'))
-  .map((owner) => ({ files: [owner], rules: { 'no-restricted-imports': ownedImports(owner) } }))
+  .map((owner) => ({ files: [owner], rules: shipped(owner) }))
 
 export default defineConfig([
   // ⚠ eslint-plugin-import 2.32 calls `sourceCode.getTokenOrCommentAfter`, which ESLint 10
@@ -231,14 +271,14 @@ export default defineConfig([
   {
     files: ['src/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': ownedImports(),
+      ...shipped(),
       'no-restricted-syntax': ['error', ...ZOD, NO_JSON_SCHEMA_LITERAL],
     },
   },
   ...OWNER_BLOCKS,
   {
     files: ['src/emails/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-imports': ownedImports(undefined, NO_SVG_ICONS_IN_EMAIL) },
+    rules: shipped(undefined, NO_SVG_ICONS_IN_EMAIL),
   },
   {
     files: ['src/fields/jsonField.ts'],
