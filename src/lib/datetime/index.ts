@@ -91,6 +91,13 @@ export function formatDateTime(value: Instant, timeZone?: string): string {
   }).format(date)
 }
 
+/** A month's name alone, e.g. `November` — a heading, or a subject line. */
+export function formatMonth(value: Instant, timeZone = 'UTC'): string {
+  const date = asDate(value)
+  if (!date) return ''
+  return new Intl.DateTimeFormat('en-GB', { timeZone, month: 'long' }).format(date)
+}
+
 /** Wall-clock time in `timeZone`, e.g. `7:00 PM`. */
 export function formatTimeOfDay(value: Instant, timeZone: string): string {
   const date = asDate(value)

@@ -1,5 +1,7 @@
 import type { Payload } from 'payload'
 
+import { serverEnv } from '@/lib/env'
+
 /**
  * How long to wait when the caller queued its job row inside a transaction.
  *
@@ -39,7 +41,7 @@ export function runQueueSoon(args: {
    */
   afterCommit?: boolean
 }): void {
-  if (process.env.NODE_ENV === 'test') return
+  if (serverEnv.NODE_ENV === 'test') return
 
   const { payload, queue, label, context, afterCommit = false } = args
   setTimeout(

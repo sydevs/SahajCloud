@@ -18,6 +18,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 
+import { serverEnv } from '@/lib/env'
 import type { ProjectSlug } from '@/payload-types'
 import { isValidProject } from '@/plugins/access'
 import { checkBasicAuth } from '@/plugins/openapi/basicAuth'
@@ -29,7 +30,7 @@ const CACHE_TTL = 300 // 5 minutes
 
 export async function GET(request: NextRequest) {
   try {
-    const docsPassword = process.env.DOCS_PASSWORD
+    const docsPassword = serverEnv.DOCS_PASSWORD
     if (docsPassword) {
       const authHeader = request.headers.get('authorization') ?? ''
       if (!checkBasicAuth(authHeader, docsPassword)) {
@@ -70,7 +71,6 @@ export async function GET(request: NextRequest) {
 
     return response
   } catch (error) {
-    // eslint-disable-next-line no-console
     console.error('[OpenAPI] Error generating spec:', error)
 
     return NextResponse.json(

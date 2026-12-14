@@ -209,11 +209,9 @@ export async function POST(
   // Helper to send SSE events
   const DEBUG = process.env.DEBUG_IMPORT === 'true'
   const sendEvent = async (data: Record<string, unknown>) => {
-    // eslint-disable-next-line no-console
     if (DEBUG) console.log(`[API_SSE] Sending: ${data.type}`)
     const message = `data: ${JSON.stringify(data)}\n\n`
     await writer.write(encoder.encode(message))
-    // eslint-disable-next-line no-console
     if (DEBUG) console.log(`[API_SSE] Sent: ${data.type}`)
   }
 

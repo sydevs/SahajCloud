@@ -134,10 +134,7 @@ function eventSubtitle(schedule: Event['schedule'], place: null | string): strin
   const start = schedule?.firstDate ? new Date(schedule.firstDate) : null
   const when =
     start && !Number.isNaN(start.getTime())
-      ? [
-          formatTimeOfDay(start, zone),
-          cadence(schedule!, start, zone),
-        ]
+      ? [formatTimeOfDay(start, zone), cadence(schedule!, start, zone)]
       : []
   return [...when, place].filter(Boolean).join(', ')
 }

@@ -1,10 +1,16 @@
 /**
- * Which deployment this process is — the name error reporting tags events with.
+ * What this process knows about its own deployment — which environment it is,
+ * which build is serving, and the host it answers on. Every value is injected
+ * by the platform (Railway, Next, npm), so none is declared in `.env.example`
+ * and none belongs in `ServerEnvSchema`.
  *
- * Deliberately NOT exported from `@/lib/env`'s barrel: that barrel pulls in the
- * validated `serverEnv` parse, and both Sentry call sites below run during
- * Next.js `instrumentation.register()`, before that parse is safe to depend on.
- * Read `process.env` directly and import this module by its deep path.
+ * ⚠ **This is the one module that reads raw `process.env` for a platform
+ * value**, and `eslint.config.mjs` lists it as such. Deliberately NOT exported
+ * from `@/lib/env`'s barrel: that barrel pulls in the validated `serverEnv`
+ * parse, and both Sentry call sites below run during Next.js
+ * `instrumentation.register()`, before that parse is safe to depend on — as
+ * does the health route, which has to answer even when the parse would throw.
+ * Import this module by its deep path.
  */
 
 /**
@@ -60,3 +66,24 @@ export const deploymentEnvironment = (): string | undefined =>
  */
 export const clientDeploymentEnvironment = (): string | undefined =>
   process.env.NEXT_PUBLIC_DEPLOYMENT_ENVIRONMENT ?? process.env.NODE_ENV
+
+/**
+ * The Railway domain this deployment is actually served on, or `undefined`
+ * off-Railway. Not the app's own public URL — a preview is reached through the
+ * Worker at a fixed address, and both are needed (`@/lib/utilities/serverUrl`).
+ */
+export const railwayPublicDomain = (): string | undefined =>
+  process.env.RAILWAY_PUBLIC_DOMAIN?.trim() || undefined
+
+/**
+ * Which commit is serving, as Railway injects it, or `undefined` off-Railway.
+ *
+ * ⚠ **The only value that says WHICH commit.** The package version is
+ * identical on every commit, so CI could confirm a preview was up and never
+ * that it had caught up with the push — it then filled and tested the deploy
+ * before (`scripts/get-railway-preview-url.ts`, #1124).
+ */
+export const servingCommitSha = (): string | undefined => process.env.RAILWAY_GIT_COMMIT_SHA
+
+/** The package version npm started this process with, or `undefined` outside npm. */
+export const servingVersion = (): string | undefined => process.env.npm_package_version

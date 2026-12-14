@@ -42,7 +42,6 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
     } else {
       // Nothing is listening — development, or a deploy with no DSN. Console,
       // not `clientLogger`, to keep the error path free of side effects.
-      // eslint-disable-next-line no-console
       console.error('Admin interface error caught by boundary:', error, {
         componentStack: errorInfo.componentStack,
       })

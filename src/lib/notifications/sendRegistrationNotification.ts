@@ -15,13 +15,12 @@ import { createElement } from 'react'
 
 import { managersLogin } from '@/collections/Managers/login'
 import { EventRegistrationEmail } from '@/emails/EventRegistrationEmail'
+import { formatLongDate } from '@/lib/datetime'
 import { adminDocPath } from '@/lib/utilities/adminUrl'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { Event } from '@/payload-types'
 import { getEmailBrand, MANAGER_EMAIL_FROM, renderEmail } from '@/plugins/email'
 import { pageLinkUrl } from '@/plugins/login'
-
-import { formatLongDate } from '@/lib/datetime'
 
 export async function sendRegistrationNotification(args: {
   payload: Payload

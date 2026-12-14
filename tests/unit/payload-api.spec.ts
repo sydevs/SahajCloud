@@ -9,11 +9,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  type PayloadList,
-  payloadFetcher,
-  sendJson,
-} from '@/components/admin/helpers/payloadApi'
+import { type PayloadList, payloadFetcher, sendJson } from '@/components/admin/helpers/payloadApi'
 
 type Doc = { id: number }
 
@@ -37,7 +33,9 @@ describe('payloadFetcher', () => {
   it('hands back the list a success answers', async () => {
     answering(json({ docs: [{ id: 1 }, { id: 2 }] }))
 
-    expect(await payloadFetcher<PayloadList<Doc>>('/api/images')).toEqual({ docs: [{ id: 1 }, { id: 2 }] })
+    expect(await payloadFetcher<PayloadList<Doc>>('/api/images')).toEqual({
+      docs: [{ id: 1 }, { id: 2 }],
+    })
   })
 
   it('sends the admin cookie', async () => {

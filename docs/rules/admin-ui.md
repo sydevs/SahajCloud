@@ -121,7 +121,9 @@ Two mechanics bound what such a gate can be:
 
 ## Performance — direct Payload access
 
-A server component has direct DB access via `getPayload()`. Don't fetch internal data over HTTP from a client component. Reserve `fetch()` for external APIs.
+A server component has direct DB access via `getPayload()`. Don't read internal data over HTTP from a server component.
+
+⚠ **A client component has no such access, and reads this app's own REST API** — a list, a document, or a write. It does so through `payloadFetcher`, `sendJson` or `postAndReload` (`src/components/admin/helpers/payloadApi.ts`), which carry the admin cookie, the server's own `errors[0].message` and the network-failure case; `no-restricted-globals` refuses a bare `fetch` anywhere under `src/components/admin/`. Reserve a direct `fetch` for a server-side call to another service.
 
 ⚠ **When a client component calls an `/api/*` path whose gate is per-locale, it sends `useLocale().code`.** A request naming no locale resolves to the default locale, and role gates are per-locale — so a manager with no English roles is denied (#701). Not every hand-rolled fetch qualifies: `docs/rules/access.md`, "What a check with no locale means", names the condition and lists the call sites on each side of it.
 

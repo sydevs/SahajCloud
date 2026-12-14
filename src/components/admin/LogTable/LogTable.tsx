@@ -7,9 +7,9 @@ import { toWords } from 'payload/shared'
 import React, { useState } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
-import { formatDateTime } from '@/lib/datetime'
 import type { LogCell, LogColumn, LogEntry } from '@/fields/logField'
 import { asLog } from '@/fields/logField'
+import { formatDateTime } from '@/lib/datetime'
 
 import { StackedTable } from '../helpers/stackedTable'
 import { useLogValue } from '../helpers/useLogValue'
