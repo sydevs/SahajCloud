@@ -22,6 +22,15 @@ export default fixture('clients', [
       enabled: true,
       enableAPIKey: true,
       notes: 'Install complete: embed verified, owns the country atlas links.',
+      // The import row behind this service, so a preview shows the Legacy section an admin
+      // sees and a listed manager does not (#1231).
+      legacyId: 3041,
+      legacyData: {
+        site_id: 3041,
+        contact_name: 'Rafael Quintero',
+        contact_email: 'rafael.import@fixture-vasanta.invalid',
+        contact_phone: '+000 555 0188',
+      },
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager, ID.managers.admin],
       primaryContact: ID.managers.regionManager,
