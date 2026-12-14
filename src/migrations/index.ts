@@ -63,7 +63,7 @@ import * as migration_20261210_201250_client_language_pages from './20261210_201
 import * as migration_20261210_235530_localize_event_address from './20261210_235530_localize_event_address';
 import * as migration_20261211_001723_event_copy_translations from './20261211_001723_event_copy_translations';
 import * as migration_20261212_004042_merge_snapshot_heal from './20261212_004042_merge_snapshot_heal';
-import * as migration_20261214_183550_tzdb_6_212 from './20261214_183550_tzdb_6_212';
+import * as migration_20261213_165524_atlas_filters_place from './20261213_165524_atlas_filters_place';
 
 export const migrations = [
   {
@@ -392,8 +392,8 @@ export const migrations = [
     name: '20261212_004042_merge_snapshot_heal',
   },
   {
-    up: migration_20261214_183550_tzdb_6_212.up,
-    down: migration_20261214_183550_tzdb_6_212.down,
-    name: '20261214_183550_tzdb_6_212'
+    up: migration_20261213_165524_atlas_filters_place.up,
+    down: migration_20261213_165524_atlas_filters_place.down,
+    name: '20261213_165524_atlas_filters_place'
   },
 ];
