@@ -5,7 +5,7 @@ import { MigrateUpArgs, MigrateDownArgs } from '@payloadcms/db-postgres'
  *
  * Every statement the generator emitted here is already shipped by this branch's
  * 20261209_200048, which creates subtle_system_nodes_locales and adds
- * meditations.primary_node_id with its version twin. Main's 20261212_004042 carries a
+ * meditations.primary_node_id with its version twin. Main's 20261213_165524 carries a
  * later timestamp and never saw either, so the newest snapshot on disk described a
  * schema without them and the next migrate:create would have re-emitted that DDL —
  * which fails on replay and aborts the boot migration on any database that already ran

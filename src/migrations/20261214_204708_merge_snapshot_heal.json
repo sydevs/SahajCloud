@@ -24469,6 +24469,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "filters_place": {
+          "name": "filters_place",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "filters_format": {
           "name": "filters_format",
           "type": "jsonb",
@@ -25011,6 +25017,12 @@
         },
         "version_filters_when": {
           "name": "version_filters_when",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_filters_place": {
+          "name": "version_filters_place",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -31219,6 +31231,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "a163746a-d48a-4b50-9580-6b4401e1af32",
+  "id": "819c5020-b7d8-4d16-a66e-ce81f04a7e32",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

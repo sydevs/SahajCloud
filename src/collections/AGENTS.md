@@ -805,5 +805,5 @@ read as a translation, and no locale list can be forgotten.
 
 `scheduleFields()` (`src/fields/scheduleFields.ts`) is shared by **Events**
 and **AppCards**, so a change lands on both and on their version tables.
-Its stored `lastDate` column, the partial-update trap `computeLastDate`
-avoids, and why it uses `rrule-temporal`: `src/fields/AGENTS.md`.
+Its stored `lastDate` column and the partial-update trap `computeLastDate`
+avoids: `src/fields/AGENTS.md`.

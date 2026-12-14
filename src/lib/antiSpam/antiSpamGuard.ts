@@ -51,7 +51,7 @@ export interface AntiSpamFailure {
 
 export type AntiSpamResult = { ok: true } | AntiSpamFailure
 
-const emailSchema = z.string().email()
+const emailSchema = z.email()
 
 /**
  * Verify a Turnstile token. Cloudflare's verdict (forged / expired / replayed) is a 403 the sender can
