@@ -8,6 +8,7 @@ import { getCanonicalFallbackOwner, getRegionOwners } from '@/lib/atlas/regionOw
 import { getRegionTree } from '@/lib/atlas/regionTree'
 import type { RequestingPage } from '@/lib/atlas/requestingPage'
 import { relationId } from '@/lib/utilities/relationId'
+import { localeFreeReq } from '@/lib/utilities/requestLocale'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
 import { fallbackRegionIds, ownedRegionIds, sitemapUrls } from './sitemapUrls'
@@ -60,6 +61,12 @@ const EVENT_SELECT: SelectType = {
  * because the corpus bound above is this endpoint's judgement rather than the
  * caller's (#889).
  *
+ * ⚠ **And locale-free** (#1391). `webUrl` follows an explicit `?locale=` to the owner's page in
+ * that language, so a sitemap read naming one would publish a different `loc` for every route —
+ * while `route`, the key every consumer joins on, stayed put. Crawlers reach the other languages
+ * through `/api/atlas/seo`'s alternates, so this answer names one page per route whatever it is
+ * asked in.
+ *
  * ⚠ **That bypass is why the events read ANDs `notFinishedWhere` itself.**
  * `excludeFinishedEvents` stands down for a trusted req, so leaving the filter
  * to the hook would publish finished classes. A finished class stays reachable
@@ -80,7 +87,7 @@ async function ownedDocuments(
   req: PayloadRequest,
   regionIds: number[],
 ): Promise<(SitemapCandidate & { regionId: number | null })[]> {
-  const trustedReq = asTrustedReq(req)
+  const trustedReq = localeFreeReq(asTrustedReq(req))
   const [regions, events] = await Promise.all([
     req.payload.find({
       collection: 'regions',

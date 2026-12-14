@@ -54,8 +54,9 @@ import {
 const REGION_EVENT_LIMIT = 50
 
 /**
- * Fields a region's own read needs. `webPath` / `webUrl` are virtual and derive
- * from the document id alone, so nothing extra has to be co-selected for them.
+ * Fields a region's own read needs. `webPath` is virtual and derives from the document id alone,
+ * so nothing extra has to be co-selected for it. Not `webUrl`: every URL here is resolved in the
+ * asked-for `locale` below, and the document's own is the setup page's (#1386, #1391).
  */
 const REGION_SELECT: SelectType = {
   name: true,
@@ -63,13 +64,11 @@ const REGION_SELECT: SelectType = {
   subtitle: true,
   level: true,
   webPath: true,
-  webUrl: true,
 }
 
 /**
- * Fields a listing card needs. `region` and `_status` back `webPath` /
- * `webUrl`; those fields declare both, so `virtualFieldsPlugin` keeps them
- * present even when a caller selects the URL fields without them.
+ * Fields a listing card needs. `region` and `_status` back `webPath`; that field declares both, so
+ * `virtualFieldsPlugin` keeps them present even when a caller selects it without them.
  */
 const EVENT_CARD_SELECT: SelectType = {
   title: true,
@@ -79,7 +78,6 @@ const EVENT_CARD_SELECT: SelectType = {
   schedule: true,
   region: true,
   webPath: true,
-  webUrl: true,
 }
 
 /** An event's own page: the card plus what only that page renders. */

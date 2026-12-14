@@ -1,10 +1,13 @@
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
 import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { atlasSeo } from '@/endpoints/atlas/seo'
+import type { AtlasSeoResponse } from '@/endpoints/responseTypes'
 import { serverEnv } from '@/lib/env'
 
+import { createRestClient, type RestClient } from '../utils/restRequest'
 import { testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
@@ -34,12 +37,18 @@ describe('per-region canonical webUrl', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
   let managerId: number
+  let rest: RestClient
+  let belgiumClientId: number
 
   const region: Record<string, number> = {}
   const event: Record<string, number> = {}
 
   const UK_DOMAIN = 'sahajayoga.org.uk'
   const LONDON_DOMAIN = 'sahajayogalondon.co.uk'
+  const BE_DOMAIN = 'sahajayoga.be'
+  /** Its setup page, in its own language, and the page it publishes Dutch on. */
+  const BE_FR_MOUNT = '/cours'
+  const BE_NL_MOUNT = '/nl/lessen'
   const FALLBACK_DOMAIN = 'wemeditate.test'
   const WEMEDITATE_BASE = `${serverEnv.WEMEDITATE_WEB_URL}${serverEnv.WEMEDITATE_ATLAS_BASE_PATH}`
 
@@ -66,15 +75,32 @@ describe('per-region canonical webUrl', () => {
     mount: string
     routing: 'query' | 'path'
     enabled?: boolean
+    /** The service's own language, which its setup page is in. Default English. */
+    language?: string
+    /** Verified pages beside the setup page, one per language (sydevs/SahajAtlasWeb#667). */
+    pages?: Record<string, { locale: string; routing: 'query' | 'path'; base: string }>
   }): Promise<number> => {
-    const { name, region: regionId, domain, mount, routing, enabled = true } = args
+    const { name, region: regionId, domain, mount, routing, enabled = true, language, pages } = args
     const doc = await testData.createClient(payload, managerId, {
       label: name,
       roles: ['sahaj-atlas-client'],
       region: regionId,
+      ...(language ? { language } : {}),
       site: { domain, page: mount },
       canonical: {
         owned: enabled,
+        pages: Object.fromEntries(
+          Object.entries(pages ?? {}).map(([key, page]) => [
+            key,
+            {
+              ...page,
+              home: null,
+              verifiedAt: '2026-08-18T00:00:00.000Z',
+              checkedAt: '2026-08-18T00:00:00.000Z',
+              failureCount: 0,
+            },
+          ]),
+        ),
         verification: {
           verified: { domain, mount, widgetVersion: 2, at: '2026-08-18T00:00:00.000Z' },
           failureCount: 0,
@@ -93,10 +119,31 @@ describe('per-region canonical webUrl', () => {
   const readRegion = (id: number) =>
     payload.findByID({ collection: 'regions', id, depth: 0, overrideAccess: true })
 
+  /** What `GET /api/atlas/seo` publishes as the canonical of `route` in `locale`. */
+  const seoCanonical = async (route: string, locale: string): Promise<string | null> => {
+    const req = {
+      payload,
+      query: { route, locale },
+      headers: new Headers(),
+      routeParams: {},
+      context: {},
+      user: {
+        id: belgiumClientId,
+        collection: 'clients',
+        enabled: true,
+        roles: ['sahaj-atlas-client'],
+      },
+    } as unknown as PayloadRequest
+    const response = (await atlasSeo.handler(req)) as Response
+    expect(response.status).toBe(200)
+    return ((await response.json()) as AtlasSeoResponse).canonical
+  }
+
   beforeAll(async () => {
     const env = await createTestEnvironment()
     payload = env.payload
     cleanup = env.cleanup
+    rest = await createRestClient(env)
 
     const manager = await testData.createManager(payload, {
       name: 'Canonical URL Manager',
@@ -109,6 +156,10 @@ describe('per-region canonical webUrl', () => {
     region.london = await createRegion('greater-london', 'city', region.england)
     region.camden = await createRegion('camden', 'venue', region.london)
     region.yorkshire = await createRegion('yorkshire', 'city', region.england)
+    // A French-speaking owner, so a read naming no locale and one naming `en`
+    // cannot answer alike (#1391).
+    region.belgium = await createRegion('belgium', 'country')
+    region.ghent = await createRegion('ghent', 'city', region.belgium)
     region.france = await createRegion('france', 'country')
     // A city, not a region: Events accept only `city` / `venue` levels.
     region.paris = await createRegion('paris', 'city', region.france)
@@ -117,6 +168,7 @@ describe('per-region canonical webUrl', () => {
       camden: region.camden,
       yorkshire: region.yorkshire,
       paris: region.paris,
+      ghent: region.ghent,
     })) {
       const created = await testData.createEvent(payload, {
         title: `Event in ${key}`,
@@ -146,6 +198,24 @@ describe('per-region canonical webUrl', () => {
       routing: 'path',
     })
 
+    // Belgium's service speaks French and publishes Dutch on a second page. It
+    // has no English page, so `?locale=en` falls through to We Meditate.
+    belgiumClientId = await createOwner({
+      name: 'Sahaja Yoga Belgium',
+      region: region.belgium,
+      domain: BE_DOMAIN,
+      mount: BE_FR_MOUNT,
+      routing: 'path',
+      language: 'fr',
+      pages: {
+        [`https://${BE_DOMAIN}${BE_NL_MOUNT}`]: {
+          locale: 'nl',
+          routing: 'path',
+          base: BE_NL_MOUNT,
+        },
+      },
+    })
+
     // France has a client with a fully verified embed, but it has not been
     // opted in — so it must own nothing.
     await createOwner({
@@ -160,6 +230,83 @@ describe('per-region canonical webUrl', () => {
 
   afterAll(async () => {
     await cleanup()
+  })
+
+  // ── An explicit ?locale= moves webUrl onto that language's page (#1391) ───
+
+  /**
+   * These read through the REAL REST pipeline on purpose. Which locale a request
+   * named, as opposed to which one Payload resolved for it, exists only in
+   * `createPayloadRequest`: it reads `?locale=`, then `sanitizeLocales` turns an
+   * absent, empty or unknown value into the default locale. A hand-built `req`
+   * setting both halves itself would assert the pair this code reads rather than
+   * the derivation it depends on.
+   *
+   * They run on the Belgian service, whose own language is not the default one:
+   * under an English-speaking owner a locale-free read and `?locale=en` resolve
+   * to the same page, so neither could fail.
+   *
+   * ⚠ Ahead of the ownership cases below, which leave London's verification
+   * unusable on purpose and never put it back.
+   */
+  describe('an explicit ?locale=', () => {
+    const GHENT = '/belgium/ghent'
+    const SETUP_PAGE = `https://${BE_DOMAIN}${BE_FR_MOUNT}`
+
+    const read = async (path: string, query = '') => {
+      const { status, body } = await rest(`/api/${path}${query}`)
+      expect(status).toBe(200)
+      return { webUrl: body.webUrl as string | null, webPath: body.webPath as string | null }
+    }
+
+    const ghentRegion = (query = '') => read(`regions/${region.ghent}`, query)
+
+    it('answers on the owner’s page in that language', async () => {
+      expect((await ghentRegion('?locale=nl')).webUrl).toBe(
+        `https://${BE_DOMAIN}${BE_NL_MOUNT}${GHENT}`,
+      )
+      expect((await read(`events/${event.ghent}`, '?locale=nl')).webUrl).toBe(
+        `https://${BE_DOMAIN}${BE_NL_MOUNT}${GHENT}/${event.ghent}`,
+      )
+    })
+
+    it('falls through to We Meditate’s page in a language the owner has none for', async () => {
+      const base = `${serverEnv.WEMEDITATE_WEB_URL}`
+      const atlas = `${serverEnv.WEMEDITATE_ATLAS_BASE_PATH}`
+      expect((await ghentRegion('?locale=de')).webUrl).toBe(`${base}/de${atlas}${GHENT}`)
+      // English is the one language We Meditate leaves unprefixed.
+      expect((await ghentRegion('?locale=en')).webUrl).toBe(`${base}${atlas}${GHENT}`)
+    })
+
+    it('agrees with the canonical GET /api/atlas/seo publishes for the same locale', async () => {
+      for (const locale of ['nl', 'de', 'en'] as const) {
+        expect((await ghentRegion(`?locale=${locale}`)).webUrl).toBe(
+          await seoCanonical(GHENT, locale),
+        )
+      }
+    })
+
+    it('keeps the owner’s setup page for a read naming no locale', async () => {
+      expect((await ghentRegion()).webUrl).toBe(`${SETUP_PAGE}${GHENT}`)
+      // No single language is named, so neither spelling of "all" moves it.
+      expect((await ghentRegion('?locale=all')).webUrl).toBe(`${SETUP_PAGE}${GHENT}`)
+      expect((await ghentRegion('?locale=*')).webUrl).toBe(`${SETUP_PAGE}${GHENT}`)
+    })
+
+    it('reads an unknown code as the locale Payload resolved it to', async () => {
+      // `?locale=zz` is the default locale by the time a hook sees it, so it
+      // answers as `?locale=en` does — never as a `/zz/` page nobody publishes.
+      expect((await ghentRegion('?locale=zz')).webUrl).toBe(
+        (await ghentRegion('?locale=en')).webUrl,
+      )
+    })
+
+    it('never moves webPath', async () => {
+      for (const query of ['', '?locale=nl', '?locale=de', '?locale=all']) {
+        expect((await ghentRegion(query)).webPath).toBe(GHENT)
+        expect((await read(`events/${event.ghent}`, query)).webPath).toBe(`${GHENT}/${event.ghent}`)
+      }
+    })
   })
 
   // ── Ownership resolution ──────────────────────────────────────────────────

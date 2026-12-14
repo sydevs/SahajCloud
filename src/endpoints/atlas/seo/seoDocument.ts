@@ -17,9 +17,8 @@
  *   Titles are the document's own names; a region, which has no description
  *   field at all, gets `description: null` and the host writes its own line in
  *   its own language.
- * - **It never recomputes a canonical.** `canonical` is the `webUrl` the caller
- *   read off the document. If this module could derive one, that would be a
- *   second implementation of #640 free to disagree with the first.
+ * - **It never derives a canonical.** `canonical` arrives resolved, from the one resolver that
+ *   builds every atlas URL. A second derivation here would be free to disagree with #640's.
  */
 
 import type { JsonLdGraph, JsonLdNode } from './jsonLd'

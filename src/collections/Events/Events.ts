@@ -38,6 +38,7 @@ import { isPreAdoptionStage, isUnmanagedStage } from '@/lib/eventVerification/st
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { getLanguageOptions } from '@/lib/locales'
 import { EVENT_REGISTRATION_QUESTIONS } from '@/lib/registrations/questions'
+import { requestedLocale } from '@/lib/utilities/requestLocale'
 import { getServerUrl } from '@/lib/utilities/serverUrl'
 import type { Region } from '@/payload-types'
 import {
@@ -449,7 +450,8 @@ export const Events: CollectionConfig = {
             // domain, falling back to the We Meditate surface. Not
             // `SAHAJATLAS_URL`, which is `noindex` by policy.
             ...publicUrlFields({
-              web: ({ data, req }, path) => getCanonicalUrl(req, relationId(data?.region), path),
+              web: ({ data, req }, path) =>
+                getCanonicalUrl(req, relationId(data?.region), path, requestedLocale(req)),
               // Shared with the live-preview panel through `buildEventWebPath`,
               // so the published URL and the previewed one cannot drift.
               buildPath: buildEventWebPath,

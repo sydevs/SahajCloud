@@ -487,7 +487,7 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       canonical: {
         type: ['string', 'null'],
         description:
-          'The document’s own `webUrl`, read and never recomputed, and locale-free. ' +
+          'The document’s own `webUrl` read in `locale`, never recomputed. ' +
           'On a root route it is your own verified embed page, with no route ' +
           'appended, or `{page}/world` (`?atlas=/world` under query routing) when you ' +
           'own a home region, whose own canonical is your embed page. `null` when no owning client can publish one.',
@@ -542,8 +542,10 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         type: 'string',
         description:
           'The canonical URL to publish — byte-identical to the `canonical` that ' +
-          '`GET /api/atlas/seo` returns for the `route` beside it, because both are ' +
-          'the document’s own `webUrl`, read rather than recomputed.',
+          '`GET /api/atlas/seo` returns for the `route` beside it in your own language, ' +
+          'because both are the document’s own `webUrl`, read rather than recomputed. ' +
+          'Unaffected by any `locale` you send: crawlers reach the other languages ' +
+          'through that answer’s `alternates`.',
       },
       lastmod: {
         type: 'string',

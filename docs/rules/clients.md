@@ -196,6 +196,7 @@ query:  https://{domain}{mount}{?|&}atlas={webPath}
 
 - **`webPath` never changes** — the bare ancestor slug chain. Ownership only decides what it's joined to, and a `webPath`-only read never touches ownership: the two extra queries are memoized on the `PayloadRequest` and loaded lazily.
 - **Never a fragment.** Hash routing is gone from the widget with no back-compat.
+- **`webUrl` follows an explicit `?locale=`** (#1391): the owner's page in that language, else We Meditate's `/{locale}/map` — the same URL `GET /api/atlas/seo` answers as `canonical` for that route and locale. A read naming no locale, or `locale=all`, gets the owner's setup page, which is what the sitemap and the manager emails always get. `webPath` never moves.
 - **The verified host is re-checked at read time, not trusted** — `VerifyEmbeds` writes via raw SQL, bypassing the JSON schema's domain pattern. `loadDirectOwners` re-validates before the ancestor walk, so an unusable client is skipped rather than collapsing its whole subtree to the fallback.
 - **`webPath` is raw, `webUrl` is percent-encoded.** A region slug keeps its native letters (`/bg/софия`), so `webUrl` and the contract builder pass the path through `encodeURI`, and every parser decodes a segment before matching it against `slugPattern` (`src/lib/atlas/atlas-url-contract.json`, version 2).
 - **Region paths are queryable** via `where[breadcrumbs.url][equals]='/nl/amsterdam'`, but this matches descendants too — add `slug` to resolve exactly one.

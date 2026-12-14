@@ -12,6 +12,7 @@ import { deleteChildren } from '@/lib/cascadeDeletion'
 import { serverEnv } from '@/lib/env/server'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
+import { requestedLocale } from '@/lib/utilities/requestLocale'
 import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
 import { virtualFieldInputs } from '@/plugins/virtualFields'
@@ -530,8 +531,15 @@ export const Regions: CollectionConfig = {
       // nearest owning ancestor, on its own domain, falling back to the We
       // Meditate surface. Not `SAHAJATLAS_URL`, which is `noindex` by policy.
       // The region a client claims is its mount page itself (#1384).
+      // On the page the read asked for in its own `?locale=`, else the owner's
+      // setup page (#1391).
       web: ({ data, req }, path) =>
-        getCanonicalUrl(req, typeof data?.id === 'number' ? data.id : null, path),
+        getCanonicalUrl(
+          req,
+          typeof data?.id === 'number' ? data.id : null,
+          path,
+          requestedLocale(req),
+        ),
       // Shared with the live-preview panel through `buildRegionWebPath`, so
       // the published URL and the previewed one cannot drift.
       buildPath: buildRegionWebPath,

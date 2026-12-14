@@ -109,8 +109,8 @@ const openapi = {
  * **Contract notes a consumer must not guess at:**
  *
  * - `canonical` is the route on **the owner's page in `locale`**, else We
- *   Meditate's page in it (sydevs/SahajAtlasWeb#667). In the owner's primary
- *   language it equals the document's `webUrl`. Each `alternates` row is the
+ *   Meditate's page in it (sydevs/SahajAtlasWeb#667). It equals the document's `webUrl` read in
+ *   the same `locale` (#1391). Each `alternates` row is the
  *   same rule for another language, and `x-default` is the owner's setup page.
  * - `jsonLd` is **already serialized and escaped** for a
  *   `<script type="application/ld+json">`. Emit it verbatim; do not
