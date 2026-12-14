@@ -1,6 +1,6 @@
 import type { Config, Payload } from 'payload'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/env', () => ({
   serverEnv: {
@@ -14,7 +14,13 @@ import { serverEnv } from '@/lib/env'
 import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'
 import { cachePlugin } from '@/plugins/cache'
 import { CACHEABLE_GLOBALS } from '@/plugins/cache/policy'
-import { checkCloudflarePurge, PURGE_CHECK_TAG, purgeCloudflareCache } from '@/plugins/cache/purge'
+import {
+  checkCloudflarePurge,
+  flushCachePurges,
+  PURGE_CHECK_TAG,
+  purgeCloudflareCache,
+  queueCachePurge,
+} from '@/plugins/cache/purge'
 
 import { runTaskHandler } from '../utils/taskRunner'
 
@@ -32,6 +38,34 @@ function configure() {
 
 const response = (status: number, body?: unknown): Response =>
   new Response(body === undefined ? null : JSON.stringify(body), { status })
+
+/** One answer, built per attempt: a `Response` body reads only once. */
+type Answer = () => Response
+
+const accepted: Answer = () => response(200, { success: true })
+/** Cloudflare's purge rate limit, which it answers both above and below a 429. */
+const rateLimited =
+  (status = 429): Answer =>
+  () =>
+    response(status, { success: false, errors: [{ code: 1134, message: 'rate limit reached' }] })
+
+/** Answers each attempt in turn, repeating the last once the list runs out. */
+function answering(...answers: Answer[]) {
+  let attempt = 0
+  return vi.fn((_url: RequestInfo | URL, _init?: RequestInit) =>
+    Promise.resolve(answers[Math.min(attempt++, answers.length - 1)]!()),
+  )
+}
+
+/** Each purge body sent, in order. */
+const sent = (fetchFn: ReturnType<typeof answering>): unknown[] =>
+  fetchFn.mock.calls.map(([, init]) => JSON.parse(init!.body as string))
+
+/** Run the queue to its end: the coalescing window, then the request and its backoff. */
+async function settle(): Promise<void> {
+  await vi.runAllTimersAsync()
+  await flushCachePurges()
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -122,6 +156,136 @@ describe('purgeCloudflareCache', () => {
     const fetchFn = vi.fn().mockResolvedValue(new Response('not json', { status: 200 }))
     expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(true)
     expect(logger.warn).not.toHaveBeenCalled()
+  })
+
+  // The refusal a burst earns, and the one the TTL would otherwise have to
+  // cover: asking again is what makes the purge after a burst land (#1394).
+  describe('the rate limit', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    /** Run the call to its end with the backoff skipped. */
+    const settled = async <T>(promise: Promise<T>): Promise<T> => {
+      await vi.runAllTimersAsync()
+      return promise
+    }
+
+    it.each([
+      ['a 429', rateLimited()],
+      ['a 200 carrying code 1134', rateLimited(200)],
+    ])('retries %s and takes the answer after it, warning about neither', async (_, refused) => {
+      configure()
+      const fetchFn = answering(refused, accepted)
+      expect(await settled(purgeCloudflareCache({ tags: ['events'] }, { fetchFn, logger }))).toBe(
+        true,
+      )
+      expect(fetchFn).toHaveBeenCalledTimes(2)
+      expect(logger.warn).not.toHaveBeenCalled()
+    })
+
+    it('warns once, naming the code, when the limit outlasts the attempts', async () => {
+      configure()
+      const fetchFn = answering(rateLimited())
+      expect(await settled(purgeCloudflareCache({ tags: ['events'] }, { fetchFn, logger }))).toBe(
+        false,
+      )
+      expect(fetchFn).toHaveBeenCalledTimes(3)
+      expect(logger.warn).toHaveBeenCalledTimes(1)
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: expect.stringContaining('1134') as string }),
+      )
+    })
+
+    // A missing permission or a wrong zone answers the same however often it is asked.
+    it('does not retry a refusal that is not the rate limit', async () => {
+      configure()
+      const fetchFn = answering(() => response(403, { success: false }))
+      expect(await settled(purgeCloudflareCache({ tags: ['events'] }, { fetchFn, logger }))).toBe(
+        false,
+      )
+      expect(fetchFn).toHaveBeenCalledTimes(1)
+    })
+  })
+})
+
+/**
+ * The coalescing queue (#1394): one purge carries every tag dirtied around it,
+ * so a bulk write cannot spend the zone's rate limit one row at a time.
+ */
+describe('queueCachePurge', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(async () => {
+    await settle()
+    vi.useRealTimers()
+  })
+
+  it('sends one purge for 50 writes inside the window, not 50', async () => {
+    configure()
+    const fetchFn = answering(accepted)
+    for (let i = 0; i < 50; i++) queueCachePurge(['events'], { fetchFn, logger })
+    await settle()
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+    expect(sent(fetchFn)).toEqual([{ tags: ['events'] }])
+  })
+
+  it('carries every tag dirtied in the window in one request', async () => {
+    configure()
+    const fetchFn = answering(accepted)
+    queueCachePurge(['events'], { fetchFn, logger })
+    queueCachePurge(['wm-web-config', 'pages'], { fetchFn, logger })
+    queueCachePurge(['events'], { fetchFn, logger })
+    await settle()
+    expect(sent(fetchFn)).toEqual([{ tags: ['events', 'wm-web-config', 'pages'] }])
+  })
+
+  // Otherwise a write landing mid-request would be answered by the batch that
+  // was composed before it, and its own change would never be purged.
+  it('opens a fresh window for a write that arrives while the request is in flight', async () => {
+    configure()
+    const fetchFn = vi.fn(async () => {
+      if (fetchFn.mock.calls.length === 1) queueCachePurge(['pages'], { fetchFn, logger })
+      return response(200, { success: true })
+    })
+    queueCachePurge(['events'], { fetchFn, logger })
+    await settle()
+    expect(sent(fetchFn)).toEqual([{ tags: ['events'] }, { tags: ['pages'] }])
+  })
+
+  it('queues nothing, and starts no timer, outside production', () => {
+    configure()
+    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'pr-1234')
+    const fetchFn = answering(accepted)
+    queueCachePurge(['events'], { fetchFn, logger })
+    expect(vi.getTimerCount()).toBe(0)
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
+  // What `exitAfterFlush` buys an operator script: without it the process ends
+  // on top of a purge it never sent.
+  it('resolves the flush only once the pending request has answered', async () => {
+    configure()
+    let answer = () => {}
+    const fetchFn = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = () => resolve(response(200, { success: true }))
+        }),
+    )
+    let flushed = false
+    queueCachePurge(['events'], { fetchFn, logger })
+    void flushCachePurges().then(() => (flushed = true))
+
+    await vi.runAllTimersAsync()
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+    expect(flushed).toBe(false)
+
+    answer()
+    await vi.runAllTimersAsync()
+    expect(flushed).toBe(true)
+  })
+
+  it('resolves at once when nothing is queued', async () => {
+    await expect(flushCachePurges()).resolves.toBeUndefined()
   })
 })
 
@@ -228,45 +392,44 @@ describe('cachePlugin global hook attachment (#710)', () => {
     expect(hookedSlugs().sort()).toEqual([...CACHEABLE_GLOBALS].sort())
   })
 
-  // A page's place in a service is read off these two globals, so saving one
-  // changes cached page reads with no page row written.
-  it('purges the pages tag beside its own when a configuration global changes', async () => {
-    configure()
-    const fetchFn = vi.fn(async () => new Response('{"success":true}', { status: 200 }))
-    vi.stubGlobal('fetch', fetchFn)
-    try {
-      const [web] = cachePlugin({
-        globals: [{ slug: 'wm-web-config', fields: [] }],
-      } as unknown as Config).globals!
-      const hook = web!.hooks!.afterChange!.at(-1)!
-      await hook({ doc: {}, req: { context: {}, payload: { logger } } } as never)
-      await vi.waitFor(() => expect(fetchFn).toHaveBeenCalled())
+  /** Fire the global's own purge hook, as a save of it does. */
+  async function saveGlobal(context: Record<string, unknown>): Promise<void> {
+    const [web] = cachePlugin({
+      globals: [{ slug: 'wm-web-config', fields: [] }],
+    } as unknown as Config).globals!
+    const hook = web!.hooks!.afterChange!.at(-1)!
+    await hook({ doc: {}, req: { context, payload: { logger } } } as never)
+  }
 
-      const body = JSON.parse(
-        (fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
-      )
-      expect(body.tags).toEqual(['wm-web-config', 'pages'])
-    } finally {
+  describe('what a save sends', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(async () => {
+      await settle()
+      vi.useRealTimers()
       vi.unstubAllGlobals()
-    }
-  })
+    })
 
-  // The preview fixture seeds both configuration globals, and the zone it would
-  // purge is production's.
-  it('purges nothing for a preview fixture write', async () => {
-    configure()
-    const fetchFn = vi.fn(async () => new Response('{"success":true}', { status: 200 }))
-    vi.stubGlobal('fetch', fetchFn)
-    try {
-      const [web] = cachePlugin({
-        globals: [{ slug: 'wm-web-config', fields: [] }],
-      } as unknown as Config).globals!
-      const hook = web!.hooks!.afterChange!.at(-1)!
-      await hook({ doc: {}, req: { context: { fixture: true }, payload: { logger } } } as never)
+    // A page's place in a service is read off these two globals, so saving one
+    // changes cached page reads with no page row written.
+    it('purges the pages tag beside its own when a configuration global changes', async () => {
+      configure()
+      const fetchFn = answering(accepted)
+      vi.stubGlobal('fetch', fetchFn)
+      await saveGlobal({})
+      await settle()
+      expect(sent(fetchFn)).toEqual([{ tags: ['wm-web-config', 'pages'] }])
+    })
+
+    // The preview fixture seeds both configuration globals, and the zone it
+    // would purge is production's.
+    it('purges nothing for a preview fixture write', async () => {
+      configure()
+      const fetchFn = answering(accepted)
+      vi.stubGlobal('fetch', fetchFn)
+      await saveGlobal({ fixture: true })
+      await settle()
       expect(fetchFn).not.toHaveBeenCalled()
-    } finally {
-      vi.unstubAllGlobals()
-    }
+    })
   })
 
   it('leaves a non-cacheable global untouched', () => {

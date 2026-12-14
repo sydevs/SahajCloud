@@ -189,6 +189,7 @@ export async function purgeCloudflareCache(
 
 const dirtyTags = new Set<string>()
 let draining: Promise<void> | null = null
+/** The latest queuer's, since every write in a server passes the same logger. */
 let drainDeps: PurgeDeps = {}
 
 /**
@@ -199,7 +200,7 @@ let drainDeps: PurgeDeps = {}
  * opens a fresh window rather than joining the batch already sent.
  */
 export function queueCachePurge(tags: string[], deps: PurgeDeps = {}): void {
-  // Nothing to send outside production, and a timer here would outlive a spec.
+  // Outside production there is nothing to send, so start no window either.
   if (!tags.length || purgeTarget().kind !== 'ready') return
   for (const tag of tags) dirtyTags.add(tag)
   drainDeps = deps
@@ -221,9 +222,9 @@ async function drain(): Promise<void> {
 /**
  * Resolves once every queued purge has been sent and answered.
  *
- * A process that exits rather than serving — an operator script, a seed import
- * — awaits this first, or the trailing purge its last writes queued is dropped
- * and the edge serves the pre-write data until the tag's TTL runs out.
+ * An operator script awaits this before it exits, or the trailing purge its
+ * last writes queued is dropped and the edge serves the pre-write data until
+ * the tag's TTL runs out.
  */
 export function flushCachePurges(): Promise<void> {
   return draining ?? Promise.resolve()
