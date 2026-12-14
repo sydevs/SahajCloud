@@ -142,13 +142,17 @@ describe('legacyData access (#1231)', () => {
       // wide open carries a lock and leaks anyway (#908). This is the only case
       // covering `users`, whose collection a non-admin manager cannot read at
       // all — `managers-access.int.spec.ts` pins that refusal.
+      // ⚠ Each lock is handed the row it is about. `managers` locked the column
+      // with `selfOrAdminFieldAccess` before, which answers "no" for a row the
+      // caller does not hold — so a doc-less call could not tell the two apart.
       const evaluate = async (slug: string, req: PayloadRequest) => {
         const field = payload.collections[
           slug as keyof typeof payload.collections
         ].config.flattenedFields.find((candidate) => candidate.name === 'legacyData')
         const lock = readLockOf(field!)
         if (!lock) return true
-        return lock({ id: undefined, data: {}, doc: {} as never, siblingData: {}, req })
+        const id = rows[slug]
+        return lock({ id, data: {}, doc: { id } as never, siblingData: {}, req })
       }
 
       for (const slug of Object.keys(rows)) {
