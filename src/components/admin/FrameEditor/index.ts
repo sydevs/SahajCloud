@@ -1,6 +1,4 @@
 // Components
-export { FrameListManager } from './FrameListManager'
-export { FrameInserter } from './FrameInserter'
 export { FrameThumbnail } from './FrameThumbnail'
 
 // Utilities

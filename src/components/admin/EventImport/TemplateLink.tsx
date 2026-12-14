@@ -5,7 +5,7 @@ import './styles.css'
  * Event Imports list's description and at the top of the upload form, which
  * is also what the Events list's Import menu opens.
  */
-export const TemplateLink: React.FC = () => (
+const TemplateLink: React.FC = () => (
   <p className="event-import__note">
     Upload a CSV to add many classes at once. Each row becomes a draft class, which you review and
     publish from the import&rsquo;s page.{' '}

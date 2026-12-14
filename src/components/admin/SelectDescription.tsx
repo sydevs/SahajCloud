@@ -34,10 +34,7 @@ import React from 'react'
  * }
  * ```
  */
-export const SelectDescription: FieldDescriptionClientComponent<SelectFieldClient> = ({
-  field,
-  path,
-}) => {
+const SelectDescription: FieldDescriptionClientComponent<SelectFieldClient> = ({ field, path }) => {
   const { value } = useField<string>({ path })
 
   const descriptions = field.admin?.custom?.descriptions as Record<string, string> | undefined

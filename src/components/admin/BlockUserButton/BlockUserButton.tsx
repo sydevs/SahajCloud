@@ -45,7 +45,7 @@ const MODAL_SLUG = 'block-user'
  * after a change, because a block also moves this sender's open submissions to
  * spam — the row on screen among them.
  */
-export const BlockUserButton: React.FC<BlockUserButtonProps> = ({ source }) => {
+const BlockUserButton: React.FC<BlockUserButtonProps> = ({ source }) => {
   const { user: me } = useAuth()
   const { id } = useDocumentInfo()
   const {

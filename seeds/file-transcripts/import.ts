@@ -95,5 +95,3 @@ export class FileTranscriptsImporter extends BaseImporter<BaseImportOptions> {
     }
   }
 }
-
-export default FileTranscriptsImporter

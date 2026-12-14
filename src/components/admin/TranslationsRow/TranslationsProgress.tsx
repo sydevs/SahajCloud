@@ -79,5 +79,3 @@ export const TranslationsProgress: UIFieldClientComponent = ({ field }) => {
     </div>
   )
 }
-
-export default TranslationsProgress

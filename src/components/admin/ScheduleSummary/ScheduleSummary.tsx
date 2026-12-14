@@ -3,7 +3,7 @@
 import { CalendarIcon, useAllFormFields } from '@payloadcms/ui'
 import React, { useMemo } from 'react'
 
-import { InfoBanner } from '@/components/admin/InfoBanner'
+import InfoBanner from '@/components/admin/InfoBanner'
 
 import { summarizeSchedule } from './summary'
 
@@ -14,7 +14,7 @@ import { summarizeSchedule } from './summary'
  * `scheduleFields` registers it as the group's `beforeInput`, which hands it the
  * group's `path`. A caller rendering its own recurrence control places it itself.
  */
-export function ScheduleSummary({
+function ScheduleSummary({
   path,
 }: {
   /** The schedule group's own path in the form. */

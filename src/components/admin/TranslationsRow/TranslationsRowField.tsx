@@ -29,7 +29,7 @@ const rowKey = (target: EventTarget | null) =>
     ? target.closest<HTMLElement>('[data-translation-key]')?.dataset.translationKey
     : null) ?? null
 
-export const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly }) => {
+const TranslationsRowField: JSONFieldClientComponent = ({ field, readOnly }) => {
   const { name, label, localized, required, admin: { custom } = {} } = field
 
   const schemaEntries = useMemo<SchemaEntry[]>(

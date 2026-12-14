@@ -20,7 +20,7 @@ import { readAsRequestUser } from '../helpers/readAsRequestUser'
  * ⚠ The stored `events` join still answers `on: 'region'` for every API reader.
  * This widening is the admin table's alone.
  */
-export const RegionEvents: JoinFieldServerComponent = async ({ clientField, id, path, req }) => {
+const RegionEvents: JoinFieldServerComponent = async ({ clientField, id, path, req }) => {
   const regionId = Number(id)
   if (!Number.isInteger(regionId)) return null
 

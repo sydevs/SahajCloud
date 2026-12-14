@@ -60,7 +60,8 @@ beforeEach(async () => {
   document.body.appendChild(container)
   root = createRoot(container)
 
-  const { EmailPreviewField } = await import('@/components/admin/AtlasPreview/EmailPreviewField')
+  const { default: EmailPreviewField } =
+    await import('@/components/admin/AtlasPreview/EmailPreviewField')
   await act(async () => {
     root.render(
       createElement(EmailPreviewField, { field: { name: 'preview', type: 'ui' } } as never),

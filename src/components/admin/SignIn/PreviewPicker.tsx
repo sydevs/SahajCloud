@@ -153,5 +153,3 @@ function reach(summaries: GrantSummary[]): string {
   ]
   return roles.length > 0 ? roles.join(', ') : 'No roles'
 }
-
-export default PreviewPicker

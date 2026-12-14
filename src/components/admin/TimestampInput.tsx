@@ -21,7 +21,7 @@ function hhmmssToSeconds(time: string): number | null {
   return parseInt(match[1], 10) * 3600 + parseInt(match[2], 10) * 60 + parseInt(match[3], 10)
 }
 
-export const TimestampInput: NumberFieldClientComponent = ({ field, readOnly }) => {
+const TimestampInput: NumberFieldClientComponent = ({ field, readOnly }) => {
   const { name, label, localized, required, admin: { description, className } = {} } = field
 
   const { value, setValue, showError } = useField<number | null>()
