@@ -1,5 +1,6 @@
 import type { EmbedMetadata } from '../../src/lib/clients/embedMetadata'
-import type { CanonicalVerification, SeoCheckResult } from '../../src/lib/clients/verification'
+import type { MapPageRecord, SeoCheckResult } from '../../src/lib/clients/verification'
+import type { ClientMapPages } from '../../src/payload-types'
 
 import { describe, expect, it } from 'vitest'
 
@@ -20,7 +21,7 @@ import {
 } from '../../src/components/admin/InstallGuide/installModel'
 import { SIZING_HELP, TRACK_META, tracksFor } from '../../src/components/admin/InstallGuide/steps'
 import { reportedMountsFor } from '../../src/lib/clients/site'
-import { CANONICAL_FAILURE_LIMIT, EMPTY_VERIFICATION } from '../../src/lib/clients/verification'
+import { CANONICAL_FAILURE_LIMIT, EMPTY_PAGE_RECORD } from '../../src/lib/clients/verification'
 
 /**
  * What the Install tab shows, for every state the record can be in.
@@ -33,7 +34,7 @@ import { CANONICAL_FAILURE_LIMIT, EMPTY_VERIFICATION } from '../../src/lib/clien
  * ⚠ **Fixture pre-mortem.** `EmbedMetadata` is keyed on `origin + pathname` with
  * a per-mount record carrying `lastSeen` — verified against
  * `src/lib/clients/embedMetadata.ts`, whose `splitMountKey` counterpart in
- * `verification.ts` is what this model parses the keys with. `CanonicalVerification`
+ * `verification.ts` is what this model parses the keys with. `MapPageRecord`
  * is the generated type, so its `seo.results` rows are the real
  * `{ route, check, status, detail? }`.
  */
@@ -62,15 +63,15 @@ const VERIFIED_EMBED = {
   mount: '/free-classes',
   widgetVersion: 3,
   at: '2026-10-01T00:00:00.000Z',
-} satisfies NonNullable<CanonicalVerification['verified']>
+} satisfies NonNullable<MapPageRecord['verified']>
 
-const verified = (overrides: Partial<CanonicalVerification> = {}): CanonicalVerification => ({
-  ...EMPTY_VERIFICATION,
+const verified = (overrides: Partial<MapPageRecord> = {}): MapPageRecord => ({
+  ...EMPTY_PAGE_RECORD,
   verified: VERIFIED_EMBED,
   ...overrides,
 })
 
-const seo = (results: SeoCheckResult[]): CanonicalVerification['seo'] => ({
+const seo = (results: SeoCheckResult[]): MapPageRecord['seo'] => ({
   at: '2026-10-01T00:00:00.000Z',
   results,
 })
@@ -151,7 +152,7 @@ describe('alreadyVerified', () => {
 describe('buildInstallModel — the stage', () => {
   const build = (args: {
     embedMetadata?: EmbedMetadata | null
-    verification?: CanonicalVerification | null
+    verification?: MapPageRecord | null
     busy?: boolean
   }) =>
     buildInstallModel({
@@ -198,7 +199,7 @@ describe('buildInstallModel — the stage', () => {
       build({
         embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
         verification: {
-          ...EMPTY_VERIFICATION,
+          ...EMPTY_PAGE_RECORD,
           attempts: [{ at: '2026-10-01T00:00:00.000Z', status: 'failed', reason: 'marker-absent' }],
         },
       }).stage,
@@ -217,7 +218,7 @@ describe('buildInstallModel — the stage', () => {
       build({
         embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
         verification: {
-          ...EMPTY_VERIFICATION,
+          ...EMPTY_PAGE_RECORD,
           attempts: [
             { at: '2026-10-02T00:00:00.000Z', status: 'inconclusive', reason: 'quota' },
             { at: '2026-10-01T00:00:00.000Z', status: 'inconclusive', reason: 'bot-challenge' },
@@ -244,7 +245,7 @@ describe('buildInstallModel — the stage', () => {
 })
 
 describe('buildInstallModel — what each step says', () => {
-  const build = (verification: CanonicalVerification | null, reported = true) =>
+  const build = (verification: MapPageRecord | null, reported = true) =>
     buildInstallModel({
       atlasUrl: '/free-classes',
       track: TRACK,
@@ -368,7 +369,7 @@ describe('buildInstallModel — before the volunteer has chosen', () => {
 describe('buildMilestones', () => {
   const embedMetadata = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
   const milestones = (args: {
-    verification?: CanonicalVerification | null
+    verification?: MapPageRecord | null
     reported?: boolean
     owned?: boolean
     /** A worldwide map: no region. */
@@ -675,7 +676,7 @@ describe('checkOutcome', () => {
 
 describe('buildInstallModel — steps a later confirmation implies', () => {
   const embedMetadata = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
-  const status = (verification: CanonicalVerification | null, reported = true) =>
+  const status = (verification: MapPageRecord | null, reported = true) =>
     buildInstallModel({
       atlasUrl: '/free-classes',
       track: TRACK,
@@ -717,7 +718,7 @@ describe('buildInstallModel — class addresses on a custom site', () => {
   })
   const probe = (verdict: 'path' | 'query', at = '2026-10-02T00:00:00.000Z') =>
     verified({ routingProbe: { at, verdict, failedAttempts: verdict === 'path' ? 0 : 1 } })
-  const catchAll = (embedMetadata: EmbedMetadata, verification: CanonicalVerification) =>
+  const catchAll = (embedMetadata: EmbedMetadata, verification: MapPageRecord) =>
     buildInstallModel({ atlasUrl: '/free-classes', track: CUSTOM, embedMetadata, verification })
       .stepStatus['catch-all']
 
@@ -806,7 +807,7 @@ describe('a track with no search listings', () => {
 
 describe('sectionConfirmed — when a section stops offering Check my site', () => {
   const embedMetadata = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
-  const model = (verification: CanonicalVerification | null, reported = true) =>
+  const model = (verification: MapPageRecord | null, reported = true) =>
     buildInstallModel({
       atlasUrl: '/free-classes',
       track: TRACK,
@@ -850,7 +851,7 @@ describe('sectionConfirmed — when a section stops offering Check my site', () 
 describe('buildInstallModel — an embed too small to browse in', () => {
   const BOX = { width: 220, height: 640 }
 
-  const build = (verification: CanonicalVerification) =>
+  const build = (verification: MapPageRecord) =>
     buildInstallModel({
       atlasUrl: '/free-classes',
       track: TRACK,
@@ -858,7 +859,7 @@ describe('buildInstallModel — an embed too small to browse in', () => {
       verification,
     })
 
-  const narrow = (overrides: Partial<CanonicalVerification> = {}) =>
+  const narrow = (overrides: Partial<MapPageRecord> = {}) =>
     verified({ verified: { ...VERIFIED_EMBED, tooSmall: BOX }, ...overrides })
 
   it('raises warnings with no search problem to redo', () => {
@@ -978,7 +979,7 @@ describe('INSTALL_PROBLEMS — the banner order is the progress order', () => {
 })
 
 describe('installNeedsAttention — what a surface outside the tab raises', () => {
-  const build = (verification: CanonicalVerification | null) =>
+  const build = (verification: MapPageRecord | null) =>
     buildInstallModel({
       atlasUrl: '/free-classes',
       track: TRACK,
@@ -1008,12 +1009,16 @@ describe('installNeedsAttention — what a surface outside the tab raises', () =
 describe('installForRecord — what the stored record alone says', () => {
   const site = { domain: 'sahajayoga.ca', page: '/free-classes', track: 'custom' as const }
   const reported = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
+  /** The atlas address's record, in the one store every page's sits in. */
+  const stored = (record: MapPageRecord, rest: ClientMapPages = {}): ClientMapPages => ({
+    'https://sahajayoga.ca/free-classes': record,
+    ...rest,
+  })
 
   it('counts nothing done for a service with no page yet', () => {
     const { milestones: list } = installForRecord({
       site: null,
       embedMetadata: null,
-      verification: null,
       owned: false,
       regionName: 'Ontario',
       language: 'en',
@@ -1028,14 +1033,15 @@ describe('installForRecord — what the stored record alone says', () => {
     const { milestones: list } = installForRecord({
       site,
       embedMetadata: reported,
-      verification: verified({
-        routingProbe: { at: '2026-10-02T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
-        seo: seo([{ route: '/', check: 'title', status: 'pass' }]),
-      }),
       owned: true,
       regionName: 'Ontario',
       language: 'en',
-      pages: null,
+      pages: stored(
+        verified({
+          routingProbe: { at: '2026-10-02T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
+          seo: seo([{ route: '/', check: 'title', status: 'pass' }]),
+        }),
+      ),
     })
     const { done, total } = installProgress(list)
     expect(done).toBe(total)
@@ -1047,13 +1053,12 @@ describe('installForRecord — what the stored record alone says', () => {
     const { model, milestones } = installForRecord({
       site,
       embedMetadata: reported,
-      verification: verified({
-        verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } },
-      }),
       owned: true,
       regionName: 'Ontario',
       language: 'en',
-      pages: null,
+      pages: stored(
+        verified({ verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } } }),
+      ),
     })
     expect(model.situation).toBe('live-no-room')
     expect(milestones.find((m) => m.id === 'room')?.state).toBe('failed')
@@ -1061,30 +1066,33 @@ describe('installForRecord — what the stored record alone says', () => {
   })
 
   it('counts a map page that needs fixing among the search problems', () => {
-    const complete = {
+    const { model, milestones } = installForRecord({
       site,
       embedMetadata: reported,
-      verification: verified({
-        routingProbe: {
-          at: '2026-10-02T00:00:00.000Z',
-          verdict: 'path' as const,
-          failedAttempts: 0,
-        },
-        seo: seo([{ route: '/', check: 'title', status: 'pass' }]),
-      }),
       owned: true,
       regionName: 'Ontario',
       language: 'en',
-    }
-    const { model, milestones } = installForRecord({
-      ...complete,
-      pages: {
-        'https://sahajayoga.ca/fr/cours': {
-          locale: 'fr',
-          verifiedAt: null,
-          failureCount: CANONICAL_FAILURE_LIMIT,
+      pages: stored(
+        verified({
+          routingProbe: {
+            at: '2026-10-02T00:00:00.000Z',
+            verdict: 'path' as const,
+            failedAttempts: 0,
+          },
+          seo: seo([{ route: '/', check: 'title', status: 'pass' }]),
+        }),
+        {
+          'https://sahajayoga.ca/fr/cours': verified({
+            verified: {
+              domain: 'sahajayoga.ca',
+              mount: '/fr/cours',
+              at: '2026-10-01T00:00:00.000Z',
+              locale: 'fr',
+            },
+            failureCount: CANONICAL_FAILURE_LIMIT,
+          }),
         },
-      },
+      ),
     })
     expect(model.mapPagesVerdict.problems).toHaveLength(1)
     expect(milestones.find((m) => m.id === 'search')?.state).toBe('failed')

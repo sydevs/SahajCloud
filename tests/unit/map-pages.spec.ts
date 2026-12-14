@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { nextLanguagePages } from '@/jobs/VerifyEmbeds/languagePageRun'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { MapPagesClient } from '@/lib/clients/mapPages'
 import {
@@ -15,9 +14,8 @@ import {
   mapPages,
   MAX_LANGUAGE_PAGE_CANDIDATES,
 } from '@/lib/clients/mapPages'
-import type { VerificationResult } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT } from '@/lib/clients/verification'
-import type { ClientLanguagePages } from '@/payload-types'
+import type { ClientMapPages } from '@/payload-types'
 
 const SITE = { domain: 'sahajayoga.fr', page: '/carte' }
 const NOW = new Date('2026-12-10T00:00:00.000Z')
@@ -32,17 +30,36 @@ const report = (lastSeen: string, extra: Partial<EmbedMetadata[string]> = {}) =>
   ...extra,
 })
 
-const verified = (embed: { locale?: string; base?: string | null; home?: string | null }) =>
-  ({
-    status: 'verified',
-    embed: {
-      domain: 'sahajayoga.fr',
-      mount: '/x',
-      widgetVersion: 3,
-      at: NOW.toISOString(),
-      ...embed,
-    },
-  }) as VerificationResult
+/**
+ * One page's stored record, as a check writes it. `at: null` is a page that spent its failure
+ * budget, which keeps its last-good snapshot and stops counting.
+ */
+const page = (
+  mount: string,
+  at: null | string,
+  extra: {
+    locale?: string
+    base?: null | string
+    home?: null | string
+    routing?: 'path' | 'query'
+    failureCount?: number
+  } = {},
+) => ({
+  verified: {
+    domain: 'sahajayoga.fr',
+    mount,
+    widgetVersion: 3,
+    at: at ?? '2026-10-01T00:00:00.000Z',
+    locale: extra.locale,
+    base: extra.base ?? null,
+    home: extra.home ?? null,
+  },
+  failureCount: at === null ? CANONICAL_FAILURE_LIMIT : (extra.failureCount ?? 0),
+  attempts: [],
+  ...(extra.routing
+    ? { routingProbe: { at: at ?? '', verdict: extra.routing, failedAttempts: 0 } }
+    : {}),
+})
 
 const NO_PAGES = { site: SITE, language: 'fr' } satisfies MapPagesClient
 
@@ -89,7 +106,7 @@ describe('languagePageCandidates', () => {
     const candidates = languagePageCandidates({
       ...NO_PAGES,
       embedMetadata,
-      canonical: { pages: { [resting]: { locale: 'de', verifiedAt: '2026-10-01' } } },
+      canonical: { pages: { [resting]: page('/de/karte', '2026-10-01', { locale: 'de' }) } },
     })
     expect(candidates).toContain(resting)
   })
@@ -110,104 +127,18 @@ describe('languagePageCandidates', () => {
   })
 })
 
-describe('nextLanguagePages', () => {
-  const KEY = 'https://sahajayoga.fr/en/map'
-
-  it('stores what the marker attests, and routes by path only when the probe says so', () => {
-    const next = nextLanguagePages({
-      current: null,
-      checks: [{ key: KEY, result: verified({ locale: 'en', base: '/en/map' }), pathServed: true }],
-      now: NOW,
-    })
-    expect(next[KEY]).toMatchObject({
-      locale: 'en',
-      routing: 'path',
-      base: '/en/map',
-      home: null,
-      verifiedAt: NOW.toISOString(),
-      failureCount: 0,
-    })
-  })
-
-  it('keeps the earlier routing when the probe could not tell, and query with no base', () => {
-    const current: ClientLanguagePages = {
-      [KEY]: { locale: 'en', routing: 'path', verifiedAt: '2026-11-01T00:00:00.000Z' },
-    }
-    const unanswered = nextLanguagePages({
-      current,
-      checks: [{ key: KEY, result: verified({ locale: 'en', base: '/en/map' }) }],
-      now: NOW,
-    })
-    expect(unanswered[KEY]).toMatchObject({
-      routing: 'path',
-      verifiedAt: '2026-11-01T00:00:00.000Z',
-    })
-
-    const noBase = nextLanguagePages({
-      current,
-      checks: [{ key: KEY, result: verified({ locale: 'en', base: null }), pathServed: true }],
-      now: NOW,
-    })
-    expect(noBase[KEY]?.routing).toBe('query')
-  })
-
-  it('drops a page whose marker names no language, and keeps one in the setup page’s', () => {
-    const unnamed = nextLanguagePages({
-      current: null,
-      checks: [{ key: KEY, result: verified({}) }],
-      now: NOW,
-    })
-    expect(unnamed).toEqual({})
-
-    const sameLanguage = nextLanguagePages({
-      current: null,
-      checks: [{ key: KEY, result: verified({ locale: 'fr' }) }],
-      now: NOW,
-    })
-    expect(sameLanguage[KEY]?.locale).toBe('fr')
-  })
-
-  it('stops counting a page at the failure limit, and leaves an inconclusive one alone', () => {
-    const current: ClientLanguagePages = {
-      [KEY]: {
-        locale: 'en',
-        verifiedAt: '2026-11-01',
-        failureCount: CANONICAL_FAILURE_LIMIT - 1,
-      },
-    }
-    const failed = nextLanguagePages({
-      current,
-      checks: [
-        { key: KEY, result: { status: 'failed', reason: 'marker-absent' } as VerificationResult },
-      ],
-      now: NOW,
-    })
-    expect(failed[KEY]).toMatchObject({ verifiedAt: null, failureCount: CANONICAL_FAILURE_LIMIT })
-
-    const unsure = nextLanguagePages({
-      current,
-      checks: [
-        {
-          key: KEY,
-          result: { status: 'inconclusive', reason: 'provider-error' } as VerificationResult,
-        },
-      ],
-      now: NOW,
-    })
-    expect(unsure[KEY]).toBe(current[KEY])
-  })
-})
-
 describe('countingPages', () => {
-  const pages: ClientLanguagePages = {
-    'https://sahajayoga.fr/en/map': { locale: 'en', verifiedAt: '2026-11-02', routing: 'path' },
-    'https://sahajayoga.fr/en/paris': {
+  const pages: ClientMapPages = {
+    'https://sahajayoga.fr/en/map': page('/en/map', '2026-11-02', {
       locale: 'en',
-      verifiedAt: '2026-11-01',
+      routing: 'path',
+    }),
+    'https://sahajayoga.fr/en/paris': page('/en/paris', '2026-11-01', {
+      locale: 'en',
       routing: 'query',
-    },
-    'https://sahajayoga.fr/de': { locale: 'de', verifiedAt: null },
-    'https://other.org/es': { locale: 'es', verifiedAt: '2026-11-01' },
+    }),
+    'https://sahajayoga.fr/de': page('/de', null, { locale: 'de' }),
+    'https://other.org/es': page('/es', '2026-11-01', { locale: 'es' }),
   }
 
   it('counts the first page verified in a language until the maintainer picks', () => {
@@ -238,62 +169,84 @@ describe('countingPages', () => {
     expect(countingPages(args).has('it')).toBe(false)
   })
 
-  it('chooses the setup page in its own language, whatever is picked, and counts it once verified', () => {
+  it('chooses the atlas address in the service’s own language, whatever is picked', () => {
     const args = {
       site: { ...SITE, languagePages: { fr: '/paris' } },
       language: 'fr',
-      canonical: {
-        pages: { 'https://sahajayoga.fr/paris': { locale: 'fr', verifiedAt: '2026-11-01' } },
-      },
+      canonical: { pages: { 'https://sahajayoga.fr/paris': page('/paris', '2026-11-01') } },
     }
     expect(chosenPages(args).get('fr')).toEqual({ mount: '/carte', counting: null })
     const verified = {
       ...args,
       canonical: {
-        ...args.canonical,
-        verification: { verified: { domain: 'sahajayoga.fr', mount: '/carte', at: '2026-11-03' } },
+        pages: {
+          ...args.canonical.pages,
+          'https://sahajayoga.fr/carte': page('/carte', '2026-11-03'),
+        },
       },
     }
     expect(countingPages(verified).get('fr')).toMatchObject({ mount: '/carte', setup: true })
   })
+
+  it('reads a page’s language from the choice that names it, never from its own marker', () => {
+    const args = {
+      site: { ...SITE, languagePages: { nl: '/en/map' } },
+      language: 'fr',
+      canonical: { pages },
+    }
+    expect(countingPages(args).get('nl')?.mount).toBe('/en/map')
+    expect(countingPages(args).get('en')?.mount).toBe('/en/paris')
+  })
 })
 
 describe('mapPages', () => {
-  it('lists the setup page, the checked pages and the unchecked reports alike', () => {
-    const pages = mapPages({
-      ...NO_PAGES,
-      embedMetadata: {
-        'https://sahajayoga.fr/en/map': report('2026-12-09', { locale: 'en', home: '/fr/paris' }),
-        'https://sahajayoga.fr/de': report('2026-12-09', { locale: 'de', home: null }),
-        'https://sahajayoga.fr/carte': report('2026-12-09', { locale: 'fr', home: '/fr/lyon' }),
+  const client = {
+    ...NO_PAGES,
+    embedMetadata: {
+      'https://sahajayoga.fr/en/map': report('2026-12-09', { locale: 'en', home: '/fr/paris' }),
+      'https://sahajayoga.fr/de': report('2026-12-09', { locale: 'de', home: null }),
+      'https://sahajayoga.fr/carte': report('2026-12-09', { locale: 'fr', home: '/fr/lyon' }),
+    },
+    canonical: {
+      pages: {
+        'https://sahajayoga.fr/de': page('/de', '2026-12-01', { locale: 'de', home: '/de' }),
       },
-      canonical: {
-        pages: {
-          'https://sahajayoga.fr/de': { locale: 'de', verifiedAt: '2026-12-01', home: '/de' },
-        },
-      },
-    })
-    expect(pages.map(({ mount, locale, health }) => [mount, locale, health])).toEqual([
+    },
+  }
+
+  it('lists the atlas address, the checked pages and the unchecked reports alike', () => {
+    expect(mapPages(client).map(({ mount, locale, health }) => [mount, locale, health])).toEqual([
       ['/carte', 'fr', 'unchecked'],
       ['/de', 'de', 'live'],
       ['/en/map', 'en', 'unchecked'],
     ])
   })
 
-  it("reads a page's home view from its marker once checked, else from its newest report", () => {
-    const pages = mapPages({
-      ...NO_PAGES,
-      embedMetadata: {
-        'https://sahajayoga.fr/en/map': report('2026-12-09', { locale: 'en', home: '/fr/paris' }),
-        'https://sahajayoga.fr/de': report('2026-12-09', { locale: 'de', home: null }),
-        'https://sahajayoga.fr/carte': report('2026-12-09', { locale: 'fr', home: '/fr/lyon' }),
-      },
+  it('reads the atlas address from the one store, with no branch of its own', () => {
+    const checked = mapPages({
+      ...client,
       canonical: {
         pages: {
-          'https://sahajayoga.fr/de': { locale: 'de', verifiedAt: '2026-12-01', home: '/de' },
+          ...client.canonical.pages,
+          'https://sahajayoga.fr/carte': page('/carte', '2026-12-02', {
+            base: '/carte',
+            routing: 'query',
+            failureCount: 1,
+          }),
         },
       },
     })
+    expect(findMapPage(checked, { host: 'sahajayoga.fr', mount: '/carte' })).toMatchObject({
+      setup: true,
+      locale: 'fr',
+      health: 'failing',
+      failureCount: 1,
+      routing: 'query',
+    })
+  })
+
+  it("reads a page's home view from its marker once checked, else from its newest report", () => {
+    const pages = mapPages(client)
     const homeAt = (mount: string) => findMapPage(pages, { host: 'www.sahajayoga.fr', mount })?.home
     expect(homeAt('/en/map/')).toBe('/fr/paris')
     expect(homeAt('/de')).toBe('/de')

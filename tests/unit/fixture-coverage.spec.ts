@@ -90,10 +90,11 @@ describe('preview fixture coverage', () => {
    */
   it('stores every verified mount as a path, as the verifier writes it', () => {
     const clients = FIXTURES.find((fixture) => fixture.slug === 'clients')
-    const mounts = (clients?.entries ?? []).flatMap((entry) => {
-      const mount = (entry.data as Client).canonical?.verification?.verified?.mount
-      return mount ? [mount] : []
-    })
+    const mounts = (clients?.entries ?? []).flatMap((entry) =>
+      Object.values((entry.data as Client).canonical?.pages ?? {}).flatMap((page) =>
+        page.verified?.mount ? [page.verified.mount] : [],
+      ),
+    )
     expect(mounts.length).toBeGreaterThan(0)
     expect(mounts.filter((mount) => !mount.startsWith('/'))).toEqual([])
   })
