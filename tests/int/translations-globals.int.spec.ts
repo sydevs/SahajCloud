@@ -31,6 +31,7 @@ import { composeTargetUrl } from '@/components/admin/PreviewTarget/composeTarget
 import type { PreviewTarget } from '@/fields/previewTargetField'
 import type { SchemaEntry } from '@/fields/translationsField'
 import atlasSchemaJson from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
+import { isAdminPreviewPage } from '@/lib/livePreview/adminPages'
 import { PLURAL_CATEGORIES } from '@/lib/translations/pluralCategories'
 
 import { createTestEnvironment } from '../utils/testHelpers'
@@ -502,26 +503,28 @@ describe('Translations Globals Configuration', () => {
       return (await url({ locale: { code } } as never)) as string
     }
 
-    /**
-     * Every `preview` a global's schema declares that names a view, by the
-     * field that carries it.
-     *
-     * A declaration naming neither a path nor a parameter — `autoOpen` alone,
-     * or a key this server does not read — is one `composeTargetUrl` answers
-     * by leaving the panel where it is, so it reaches no origin and composes
-     * no URL for the cases below to judge.
-     */
+    /** Every `preview` a global's schema declares, by the field that carries it. */
     const declaredTargets = (slug: Slug): [string, PreviewTarget][] => {
       const tabsField = tabsOf(slug)
       return tabsField.tabs.flatMap((tab) => {
         const first = tab.fields[0]
         if (!first || first.type !== 'ui') return []
         const custom = first.admin?.custom as { previewTarget?: PreviewTarget } | undefined
-        const target = custom?.previewTarget
-        if (!target || (target.path === undefined && target.params === undefined)) return []
-        return [[first.name, target] as const]
+        return custom?.previewTarget ? [[first.name, custom.previewTarget] as const] : []
       })
     }
+
+    /**
+     * The declarations the two cases below judge: those naming a path or a
+     * parameter.
+     *
+     * One naming neither changes the panel's origin instead, which
+     * `composeTargetUrl` answers with `null` by design.
+     */
+    const composingTargets = (slug: Slug): [string, PreviewTarget][] =>
+      declaredTargets(slug).filter(
+        ([, target]) => target.path !== undefined || target.params !== undefined,
+      )
 
     it.each(TARGETED)('%s resolves its URL from the locale alone', async (slug) => {
       const [fr, de] = await Promise.all([previewUrl(slug, 'fr'), previewUrl(slug, 'de')])
@@ -583,7 +586,7 @@ describe('Translations Globals Configuration', () => {
 
     it.each(TARGETED)('%s declares targets that compose onto its own origin', async (slug) => {
       const base = await previewUrl(slug)
-      const targets = declaredTargets(slug)
+      const targets = composingTargets(slug)
       expect(targets.length).toBeGreaterThan(0)
 
       for (const [name, target] of targets) {
@@ -602,11 +605,37 @@ describe('Translations Globals Configuration', () => {
       const base = await previewUrl('sy-atlas-translations', 'de')
       expect(new URL(base).searchParams.get('locale')).toBe('de')
 
-      const targets = declaredTargets('sy-atlas-translations')
+      const targets = composingTargets('sy-atlas-translations')
       expect(targets.length).toBeGreaterThan(0)
 
       for (const [name, target] of targets)
         expect(new URL(composeTargetUrl(base, target)!).searchParams.get('locale'), name).toBe('de')
+    })
+
+    // Narrowing the two cases above to what composes a URL is what lets an
+    // origin-changing tab declare one at all. Without this, a declaration
+    // nothing here acts on — a typo, or a key only a newer build reads — would
+    // drop out of every case in this file unnoticed.
+    //
+    // An `adminPage` this build lacks is a failure rather than the fall-through
+    // `PreviewTarget` performs: the page is this repo's to ship, and the panel
+    // quietly showing the consumer site instead is the defect.
+    it.each(TARGETED)('%s declares nothing this server cannot act on', (slug) => {
+      const composing = new Set(composingTargets(slug).map(([name]) => name))
+
+      for (const [name, target] of declaredTargets(slug)) {
+        if (composing.has(name)) continue
+
+        if (target.adminPage !== undefined) {
+          expect(isAdminPreviewPage(target.adminPage), name).toBe(true)
+          continue
+        }
+
+        expect(
+          target.unavailable !== undefined || !!target.autoOpen || !!target.autoClose,
+          `${name} composes no URL and names nothing else this server acts on`,
+        ).toBe(true)
+      }
     })
 
     // The mobile app has no web surface to preview, so it gains neither.
