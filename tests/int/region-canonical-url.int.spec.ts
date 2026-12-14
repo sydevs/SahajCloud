@@ -268,6 +268,8 @@ describe('per-region canonical webUrl', () => {
       expect((await read(`events/${event.ghent}`, '?locale=nl')).webUrl).toBe(
         `https://${BE_DOMAIN}${BE_NL_MOUNT}${GHENT}/${event.ghent}`,
       )
+      // Its own language is the setup page, which publishes it.
+      expect((await ghentRegion('?locale=fr')).webUrl).toBe(`${SETUP_PAGE}${GHENT}`)
     })
 
     it('falls through to We Meditate’s page in a language the owner has none for', async () => {
