@@ -43,7 +43,7 @@ export function keysForPage(
  * Manager-only, gated like `verify-embed`, through `requireManagedClient`: the row's own access
  * decides — on `clients` the document-manager path grants read and update together.
  *
- * ⚠ **Raw SQL, because both columns are the system's** (`persistVerification`, the report
+ * ⚠ **Raw SQL, because both columns are the system’s** (`persistMapPage`, the report
  * endpoint): they sit on the admin-locked Diagnostics tab, so no PATCH a manager sends reaches
  * them. `jsonb - text[]` deletes keys only, so a report or a nightly write landing meanwhile keeps
  * every other page.

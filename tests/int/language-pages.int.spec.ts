@@ -64,9 +64,8 @@ describe('the nightly pass over a service’s map pages', () => {
   const probe = async (): Promise<RoutingProbeResult> => ({ status: 'positive' })
 
   const pagesOf = async (id: number) =>
-    (
-      await payload.findByID({ collection: 'clients', id, depth: 0, overrideAccess: true })
-    ).canonical?.pages
+    (await payload.findByID({ collection: 'clients', id, depth: 0, overrideAccess: true }))
+      .canonical?.pages
 
   beforeAll(async () => {
     const env = await createTestEnvironment()

@@ -35,7 +35,6 @@ import {
   sameMount,
   setupPageRecord,
 } from '@/lib/clients/site'
-import type { MapPageRecord } from '@/lib/clients/verification'
 import type { Client, ClientMapPages } from '@/payload-types'
 
 import { InstallBanners } from './InstallBanners'

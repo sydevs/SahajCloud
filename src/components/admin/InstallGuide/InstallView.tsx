@@ -8,7 +8,6 @@ import React from 'react'
 
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { ownedHost } from '@/lib/clients/site'
-import type { MapPageRecord } from '@/lib/clients/verification'
 import { serverEnv } from '@/lib/env/server'
 import { getLanguageOptions } from '@/lib/locales'
 import { MAILING_LIST_PROVIDER_LABELS } from '@/lib/mailingList/types'

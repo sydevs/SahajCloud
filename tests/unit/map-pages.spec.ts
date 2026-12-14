@@ -18,7 +18,6 @@ import { CANONICAL_FAILURE_LIMIT } from '@/lib/clients/verification'
 import type { ClientMapPages } from '@/payload-types'
 
 const SITE = { domain: 'sahajayoga.fr', page: '/carte' }
-const NOW = new Date('2026-12-10T00:00:00.000Z')
 
 const report = (lastSeen: string, extra: Partial<EmbedMetadata[string]> = {}) => ({
   mode: 'inline' as const,
