@@ -9,7 +9,7 @@ import React, { useState } from 'react'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import type { LogCell, LogColumn, LogEntry } from '@/fields/logField'
 import { asLog } from '@/fields/logField'
-import { formatDateTime } from '@/lib/datetime'
+import { formatDateTime, readerZone } from '@/lib/datetime'
 
 import { StackedTable } from '../helpers/stackedTable'
 import { useLogValue } from '../helpers/useLogValue'
@@ -184,7 +184,7 @@ function CellView({ cell }: { cell: LogCell | undefined }) {
 }
 
 /** `21 Jul 2026, 14:30`, in the reader's own zone; the raw value when it parses as no date. */
-const formatLogDate = (iso: string): string => formatDateTime(iso) || iso
+const formatLogDate = (iso: string): string => formatDateTime(iso, readerZone()) || iso
 
 /** The keyboard entry point; the focus ring is the browser's own. */
 const focusableStyle: React.CSSProperties = { display: 'inline-block' }

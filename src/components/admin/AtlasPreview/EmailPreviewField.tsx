@@ -9,6 +9,7 @@ import './AtlasPreview.scss'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { sendJson } from '@/components/admin/helpers/payloadApi'
+import { isRecord } from '@/lib/utilities/isRecord'
 
 /** How long typing must pause before the sample is re-rendered. */
 const SETTLE_MS = 500
@@ -48,14 +49,22 @@ export const EmailPreviewField: UIFieldClientComponent = ({ field }) => {
     // there is nowhere to hang the abort, and a stale render wins the race.
     const abort = new AbortController()
     const timer = setTimeout(async () => {
-      const { body: answer, ok } = await sendJson(`/api/clients/${id}/email-preview`, {
+      const {
+        body: answer,
+        ok,
+        status,
+      } = await sendJson(`/api/clients/${id}/email-preview`, {
         body: JSON.parse(body) as unknown,
         signal: abort.signal,
       })
       // An abort answers `status: 0`, like a network failure, and both leave
       // the last rendering on screen rather than an empty frame.
-      if (abort.signal.aborted) return
-      if (ok) setHtml((answer as { html: string }).html)
+      if (abort.signal.aborted || (!ok && status === 0)) return
+      // ⚠ A 200 whose body did not parse answers `null`, so the rendering is
+      // read off the answer rather than asserted: a proxy's HTML error page
+      // would otherwise throw out of this timer with nobody catching it.
+      const html = isRecord(answer) && typeof answer.html === 'string' ? answer.html : null
+      setHtml(ok ? html : null)
     }, SETTLE_MS)
 
     return () => {

@@ -14,6 +14,12 @@
  * Every function answers `''` for an unparseable instant, because each one
  * renders into a sentence a reader sees, and `Invalid Date` is worse there than
  * a gap. A caller wanting its own fallback writes `format…(iso) || fallback`.
+ *
+ * ⚠ **Every function reads UTC unless its caller names a zone, and a caller
+ * that wants the reader's own names {@link readerZone}.** There is no spelling
+ * that means "whatever zone this process is in": that is the container's zone
+ * on the server — UTC on Railway, `Asia/Tokyo` in the test lanes — so a date
+ * taking it renders differently from one place to the next (#1158).
  */
 
 /**
@@ -77,19 +83,25 @@ function dayMonth(value: Instant, timeZone: string, withYear: boolean): string {
  *
  * ⚠ **The clock is 24-hour here**, unlike {@link formatTimeOfDay}: a row
  * carrying a full date is read as a record rather than as an appointment, and
- * `14:30` sorts and scans where `2:30 PM` does not. With no `timeZone` the
- * reader's own applies — pass `'UTC'` where the stored instant is what the
- * line means to state.
+ * `14:30` sorts and scans where `2:30 PM` does not.
  */
-export function formatDateTime(value: Instant, timeZone?: string): string {
+export function formatDateTime(value: Instant, timeZone = 'UTC'): string {
   const date = asDate(value)
   if (!date) return ''
   return new Intl.DateTimeFormat('en-GB', {
-    ...(timeZone ? { timeZone } : {}),
+    timeZone,
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date)
 }
+
+/**
+ * The zone the reader's own browser is in.
+ *
+ * ⚠ **A client surface only.** Everywhere else this is the container's zone,
+ * which is the whole reason the functions below default to UTC instead.
+ */
+export const readerZone = (): string => new Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /** A month's name alone, e.g. `November` — a heading, or a subject line. */
 export function formatMonth(value: Instant, timeZone = 'UTC'): string {

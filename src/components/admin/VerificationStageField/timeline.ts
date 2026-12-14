@@ -1,4 +1,4 @@
-import { formatShortDate } from '@/lib/datetime'
+import { formatShortDate, readerZone } from '@/lib/datetime'
 import { asNotificationLog } from '@/lib/eventVerification/log'
 import {
   isPreAdoptionStage,
@@ -330,7 +330,7 @@ function stepDate(args: {
   }
 }
 
-/** Compact, words date for a step, e.g. `13 Jun 2026`. */
+/** Compact, words date for a step, e.g. `13 Jun 2026`, in the reader's own zone. */
 export function formatStageDate(iso: string | null): string | null {
-  return formatShortDate(iso) || null
+  return formatShortDate(iso, readerZone()) || null
 }

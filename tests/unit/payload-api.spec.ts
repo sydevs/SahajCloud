@@ -161,6 +161,20 @@ describe('sendJson', () => {
     })
   })
 
+  /**
+   * What the email preview reads off before it renders: a proxy's HTML error
+   * page carrying a 200 answers `ok` with no body at all.
+   */
+  it('hands back a success whose body is not JSON with no body', async () => {
+    answering(new Response('<html>ok</html>', { status: 200 }))
+
+    expect(await sendJson('/api/clients/4/email-preview', { body: {} })).toEqual({
+      ok: true,
+      status: 200,
+      body: null,
+    })
+  })
+
   it('leaves a refusal whose body is not JSON with no body, not a throw', async () => {
     answering(new Response('<html>502 Bad Gateway</html>', { status: 502 }))
 

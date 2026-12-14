@@ -15,6 +15,7 @@ import {
   formatMonth,
   formatShortDate,
   formatTimeOfDay,
+  readerZone,
 } from '@/lib/datetime'
 
 /** 19:00 in New York on Tue 3 Nov is already 4 Nov in UTC. */
@@ -73,9 +74,19 @@ describe('a date and clock together', () => {
     expect(formatDateTime(SESSION, NEW_YORK)).toBe('3 Nov 2026, 19:00')
   })
 
-  /** A log line is read where the reader is, so this one takes the host's zone. */
-  it("takes the reader's own zone when none is given", () => {
-    expect(formatDateTime(SESSION)).toBe('4 Nov 2026, 09:00')
+  /**
+   * ⚠ UTC, like every other format here. The reader's own zone is what
+   * `readerZone()` spells, and only a client surface may ask for it — the
+   * default must not be the container's zone (#1158).
+   */
+  it('reads UTC when no zone is given', () => {
+    expect(formatDateTime(SESSION)).toBe('4 Nov 2026, 00:00')
+  })
+
+  it("renders in the reader's own zone when asked", () => {
+    // The lane pins Asia/Tokyo, so this is a zone and not a tautology.
+    expect(readerZone()).toBe('Asia/Tokyo')
+    expect(formatDateTime(SESSION, readerZone())).toBe('4 Nov 2026, 09:00')
   })
 })
 

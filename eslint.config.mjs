@@ -54,19 +54,17 @@ const NO_PROCESS_ENV = {
     'A server value is serverEnv from @/lib/env (docs/stack.md). A platform value is @/lib/env/deploymentEnvironment. A browser value stays a literal process.env.NEXT_PUBLIC_X, in a file listed as an owner here (src/AGENTS.md).',
 }
 
-// ⚠ `toLocaleString` is the second spelling and is banned beside it: its owners
-// are the two call sites that format a number and a Temporal date, neither of
-// which @/lib/datetime takes.
 const NO_INTL_DATE_FORMAT = {
   object: 'Intl',
   property: 'DateTimeFormat',
   message:
     'A date or time shown to a person comes from @/lib/datetime, which holds the house en-GB date and en-US clock (docs/stack.md).',
 }
-const NO_TO_LOCALE_STRING = {
-  property: 'toLocaleString',
-  message: NO_INTL_DATE_FORMAT.message,
-}
+
+// ⚠ All three spellings, because a ban on one is a ban on the way it is
+// usually written and not on the thing. No file is refused this ban's owners
+// on a spelling it does not use, so they share one list.
+const LOCALE_FORMAT_METHODS = ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']
 
 // The admin panel reads and writes its own REST API, so the ban is scoped to
 // that folder rather than carried in OWNED, which applies to all of `src/`.
@@ -222,9 +220,9 @@ const OWNED = [
       'src/components/admin/ScheduleSummary/summary.ts',
     ],
   },
-  {
+  ...LOCALE_FORMAT_METHODS.map((property) => ({
     rule: 'properties',
-    entry: NO_TO_LOCALE_STRING,
+    entry: { property, message: NO_INTL_DATE_FORMAT.message },
     owners: [
       'src/lib/datetime/**',
       // A distance in kilometres, not a date.
@@ -235,7 +233,7 @@ const OWNED = [
       // would too.
       'src/components/admin/EventImport/scheduleSummary.ts',
     ],
-  },
+  })),
 ]
 
 // Gmail strips an inline `<svg>` and Outlook cannot draw one.

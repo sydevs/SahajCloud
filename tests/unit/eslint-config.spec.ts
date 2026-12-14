@@ -194,6 +194,16 @@ describe('a date or time shown to a person', () => {
   const INTL = "export const when = (d: Date) => new Intl.DateTimeFormat('en-GB').format(d)\n"
   const LOCALE = "export const when = (d: Date) => d.toLocaleString('en-GB')\n"
 
+  /** All three spellings, or the ban is on the wording and not on the thing. */
+  it.each(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])(
+    'refuses d.%s() at a call site',
+    async (method) => {
+      const code = `export const when = (d: Date) => d.${method}('en-GB')\n`
+
+      expect(await reports(PROPERTIES, code, 'src/lib/probe/probe.ts')).toHaveLength(1)
+    },
+  )
+
   it.each([
     [INTL, 'src/components/admin/Probe/Probe.tsx'],
     [LOCALE, 'src/lib/probe/probe.ts'],
