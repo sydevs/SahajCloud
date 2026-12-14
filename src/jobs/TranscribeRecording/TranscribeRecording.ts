@@ -32,6 +32,13 @@ const configGap = (message: string): Error =>
 /** How long a Stream video's MP4 download may take to appear before the run gives up. */
 const VIDEO_READY_ATTEMPTS = 6
 const VIDEO_READY_INTERVAL_MS = 20 * 1000
+/**
+ * ⚠ **The probe is bounded, or the whole wait is.** Without it a Stream host
+ * that accepts the connection and never answers holds this job's worker for as
+ * long as it cares to, and the six-attempt bound below counts for nothing — a
+ * `HEAD` that hangs is the one outcome no number of attempts escapes.
+ */
+const VIDEO_READY_TIMEOUT_MS = 10 * 1000
 
 /** The recording a run fetches, and the language it states, if it states one. */
 type Recording = {
@@ -185,7 +192,10 @@ function sourceOf(input: { meditationId?: number | null; fileId?: number | null 
  */
 async function waitForVideoDownload(url: string): Promise<void> {
   for (let attempt = 1; attempt <= VIDEO_READY_ATTEMPTS; attempt += 1) {
-    const response = await fetch(url, { method: 'HEAD' }).catch(() => null)
+    const response = await fetch(url, {
+      method: 'HEAD',
+      signal: AbortSignal.timeout(VIDEO_READY_TIMEOUT_MS),
+    }).catch(() => null)
     if (response?.ok) return
     if (attempt < VIDEO_READY_ATTEMPTS) {
       await new Promise((resolve) => setTimeout(resolve, VIDEO_READY_INTERVAL_MS))
