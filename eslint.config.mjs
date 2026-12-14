@@ -4,6 +4,134 @@ import coreWebVitals from 'eslint-config-next/core-web-vitals'
 import typescript from 'eslint-config-next/typescript'
 import unusedImports from 'eslint-plugin-unused-imports'
 
+// Zod ships a parser for most of what a `.refine` predicate spells, and
+// `z.toJSONSchema` drops a refinement silently, so one inside a `jsonField`
+// schema never runs on a save.
+const NO_ZOD_REFINE = {
+  selector: 'CallExpression[callee.property.name=/^(refine|superRefine)$/]',
+  // shortcut: only review enforces the reason after `--`; wire
+  // `eslint-comments/require-description` once a bare disable lands.
+  message:
+    'Try a built-in Zod check first: .regex(), .min(), z.email(), z.url(), z.iso.date(). Keep .refine only behind an eslint-disable-next-line saying why none fits.',
+}
+
+// `ObjectExpression >` leaves a destructured `({ jsonSchema }) =>` alone: that
+// is Payload's `typescript.schema` hook reading one, not a column declaring one.
+const NO_JSON_SCHEMA_LITERAL = {
+  selector: 'ObjectExpression > Property[key.name="jsonSchema"]',
+  message:
+    'Declare a JSON column with jsonField (@/fields/jsonField): it derives the uri, $id and title a hand-built jsonSchema has to repeat (src/collections/AGENTS.md).',
+}
+
+const NO_TIMEZONE_OFFSET = {
+  property: 'getTimezoneOffset',
+  message:
+    'Offset arithmetic on a Date reads the server zone. Use Temporal (@js-temporal/polyfill) with the event timezone (docs/stack.md).',
+}
+
+// One owner per package: shipped code imports the owner, never what it wraps.
+// `docs/stack.md` lists the jobs. An owner is a file, or a directory as
+// `dir/**`; with no owner the package is refused everywhere. `name` matches a
+// specifier exactly, where a `group` pattern would also match `@/fields/slugify`.
+// Specs, seeds and scripts are outside this: a spec may import what its
+// subject wraps.
+const OWNED = [
+  {
+    name: 'jose',
+    message:
+      'Sign and verify with signToken and verifyToken from @/lib/utilities/signedToken (docs/stack.md).',
+    owners: [
+      'src/lib/utilities/signedToken.ts',
+      'src/lib/livePreview/token.ts',
+      'src/plugins/login/token.ts',
+    ],
+  },
+  {
+    name: '@vvo/tzdb',
+    message: 'Timezones come from @/lib/timezones (docs/stack.md).',
+    owners: ['src/lib/timezones/index.ts'],
+  },
+  {
+    group: ['country-region-data', 'country-region-data/*'],
+    message: 'Countries and their regions come from @/lib/geography (docs/stack.md).',
+    owners: ['src/lib/geography/index.ts'],
+  },
+  {
+    name: 'music-metadata',
+    message: 'Read a duration with extractAudioDuration from @/lib/audio/duration (docs/stack.md).',
+    owners: ['src/lib/audio/duration.ts'],
+  },
+  {
+    name: 'sharp',
+    message:
+      'sharp draws the email icon PNG in src/plugins/email/iconPng.ts, and nothing else. An uploaded image is sized by a Cloudflare Images variant (docs/rules/storage.md).',
+    owners: ['src/plugins/email/iconPng.ts'],
+  },
+  {
+    group: ['@aws-sdk/*'],
+    message: 'Object storage goes through src/plugins/storage (docs/stack.md).',
+    owners: ['src/plugins/storage/**'],
+  },
+  {
+    name: 'slugify',
+    message:
+      'This package spells an ASCII storage key only. A document slug or an anchor is slugify from @/fields/slugify (docs/stack.md).',
+    owners: ['src/plugins/storage/filenameUtils.ts'],
+  },
+  {
+    name: 'rrule',
+    message:
+      'rrule 2.8.1 applies the timezone offset twice (jkbrzt/rrule#355), so its results depend on the server zone. Use rrule-temporal (docs/stack.md).',
+    owners: [],
+  },
+  {
+    name: '@sentry/react',
+    message:
+      'Import Sentry from @sentry/nextjs. It pins its own @sentry/react, and Sentry keys its client by SDK version, so a capture through a second copy is dropped without error.',
+    owners: [],
+  },
+  {
+    group: ['@/jobs/*/*'],
+    message:
+      "A job's supporting code stays inside its folder. Code two owners need moves to src/lib (src/AGENTS.md).",
+    owners: ['src/jobs/**'],
+  },
+]
+
+// Gmail strips an inline `<svg>` and Outlook cannot draw one.
+const NO_SVG_ICONS_IN_EMAIL = {
+  group: ['lucide-react', '@payloadcms/ui', '@payloadcms/ui/*'],
+  message:
+    'An email shows an emoji or a hosted PNG through <Img>, never an SVG icon component (docs/rules/email.md).',
+}
+
+const owns = (owner, file) =>
+  owner === file || (owner.endsWith('/**') && file?.startsWith(owner.slice(0, -2)))
+
+// ⚠ Flat config replaces a rule's options per block, so an owner's block
+// restates every ban it does not own. `file` is undefined for the block every
+// shipped file starts from.
+const ownedImports = (file, ...more) => {
+  const live = OWNED.filter(({ owners }) => !owners.some((owner) => owns(owner, file)))
+
+  return [
+    'error',
+    {
+      paths: live.filter((o) => o.name).map(({ name, message }) => ({ name, message })),
+      patterns: [
+        ...live.filter((o) => o.group).map(({ group, message }) => ({ group, message })),
+        ...more,
+      ],
+    },
+  ]
+}
+
+// A directory's block comes before a file's, so a file inside an owning
+// directory keeps both.
+const OWNER_BLOCKS = [...new Set(OWNED.flatMap(({ owners }) => owners))]
+  .sort((a, b) => b.endsWith('/**') - a.endsWith('/**'))
+  .map((owner) => ({ files: [owner], rules: { 'no-restricted-imports': ownedImports(owner) } }))
+
 export default defineConfig([
   // ⚠ eslint-plugin-import 2.32 calls `sourceCode.getTokenOrCommentAfter`, which ESLint 10
   // removed, so `import/order` crashes on its first report. `fixupConfigRules` restores the
@@ -22,20 +150,10 @@ export default defineConfig([
       // Console warnings (good for production code)
       'no-console': 'warn',
 
-      // Zod ships a parser for most of what a `.refine` predicate spells, and
-      // `z.toJSONSchema` drops a refinement silently, so one inside a `jsonField`
-      // schema never runs on a save. ⚠ Flat config replaces a rule's options per
-      // block: a later block listing this rule must carry this selector too.
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'CallExpression[callee.property.name=/^(refine|superRefine)$/]',
-          // shortcut: only review enforces the reason after `--`; wire
-          // `eslint-comments/require-description` once a bare disable lands.
-          message:
-            'Try a built-in Zod check first: .regex(), .min(), z.email(), z.url(), z.iso.date(). Keep .refine only behind an eslint-disable-next-line saying why none fits.',
-        },
-      ],
+      // ⚠ Flat config replaces a rule's options per block: a later block listing
+      // either rule must carry these entries too.
+      'no-restricted-syntax': ['error', NO_ZOD_REFINE],
+      'no-restricted-properties': ['error', NO_TIMEZONE_OFFSET],
 
       // TypeScript rules
       '@typescript-eslint/ban-ts-comment': 'warn',
@@ -95,6 +213,24 @@ export default defineConfig([
     },
   },
 
+  // Shipped code: one owner per package, and one way to declare a JSON column.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ownedImports(),
+      'no-restricted-syntax': ['error', NO_ZOD_REFINE, NO_JSON_SCHEMA_LITERAL],
+    },
+  },
+  ...OWNER_BLOCKS,
+  {
+    files: ['src/emails/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ownedImports(undefined, NO_SVG_ICONS_IN_EMAIL) },
+  },
+  {
+    files: ['src/fields/jsonField.ts'],
+    rules: { 'no-restricted-syntax': ['error', NO_ZOD_REFINE] },
+  },
+
   // Admin component overrides (Payload CMS admin UI)
   {
     files: ['src/components/admin/**/*.{ts,tsx}', 'src/app/(payload)/**/*.{ts,tsx}'],
@@ -132,6 +268,16 @@ export default defineConfig([
     rules: {
       'no-console': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
+      'no-restricted-properties': [
+        'error',
+        NO_TIMEZONE_OFFSET,
+        {
+          object: 'payload',
+          property: 'login',
+          message:
+            'A manager has no password, so this answers Forbidden. Authenticate a suite with createSession from @/plugins/login (tests/AGENTS.md).',
+        },
+      ],
     },
   },
 
