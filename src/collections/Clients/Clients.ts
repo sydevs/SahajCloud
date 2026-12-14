@@ -867,8 +867,10 @@ export const Clients: CollectionConfig = {
                         const pages = (siblingData as { pages?: ClientMapPages | null } | null)
                           ?.pages
                         const site = await siteOf(req, data)
-                        return setupPageRecord({ site, canonical: { pages } })?.routingProbe
-                          ?.verdict ?? 'query'
+                        return (
+                          setupPageRecord({ site, canonical: { pages } })?.routingProbe?.verdict ??
+                          'query'
+                        )
                       },
                     ],
                   },

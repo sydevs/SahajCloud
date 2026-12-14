@@ -18,7 +18,7 @@ import type { RoutingMode } from '@/lib/clients/canonical'
 import { isHomeRoute, isValidCanonicalDomain } from '@/lib/clients/canonical'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { SiteFields } from '@/lib/clients/site'
-import { isPrimaryPage, normalizeMountPath, primaryPageUrl, sameMount, siteHosts } from '@/lib/clients/site'
+import { isPrimaryPage, normalizeMountPath, sameMount, siteHosts } from '@/lib/clients/site'
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
 import { localeForLanguage } from '@/lib/locales'
@@ -142,7 +142,11 @@ function pageFrom(
     locale,
     setup: isPrimaryPage(client.site, parts.domain, parts.mount),
     routing,
-    home: checked ? (isHomeRoute(verified.home) ? verified.home : null) : reportedHome(client, parts.mount),
+    home: checked
+      ? isHomeRoute(verified.home)
+        ? verified.home
+        : null
+      : reportedHome(client, parts.mount),
     verifiedAt: checked && failureCount < CANONICAL_FAILURE_LIMIT ? (verified.at ?? '') : null,
     failureCount,
     health: healthOf({

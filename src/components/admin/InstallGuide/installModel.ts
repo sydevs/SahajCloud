@@ -15,11 +15,7 @@ import {
   sameMount,
   setupPageRecord,
 } from '@/lib/clients/site'
-import type {
-  MapPageRecord,
-  SeoCheckResult,
-  VerifiedEmbed,
-} from '@/lib/clients/verification'
+import type { MapPageRecord, SeoCheckResult, VerifiedEmbed } from '@/lib/clients/verification'
 import { isAtFailureLimit } from '@/lib/clients/verification'
 import type { Client, ClientMapPages } from '@/payload-types'
 
