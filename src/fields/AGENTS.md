@@ -48,15 +48,6 @@ save. The caller places `ScheduleSummary` itself. `RECURRENCE_OPTIONS` lives in
 `@/lib/schedule/recurrence`, free of Payload and zod, so such a control can draw
 its choices from it in the browser.
 
-## Why rrule-temporal (not rrule)
-
-Legacy `rrule` (v2.8.1) has a [double-timezone-conversion
-bug](https://github.com/jkbrzt/rrule/issues/355): its `dateInTimeZone()`
-treats `dtstart`'s UTC slot values as real UTC and applies the timezone
-offset again, producing environment-dependent results. `rrule-temporal`
-handles timezones natively via `Temporal.ZonedDateTime`, eliminating this
-class of bugs entirely.
-
 ## State machine field
 
 `stateMachineField(machine, …)` mounts a lifecycle's state column with the guard that holds it.

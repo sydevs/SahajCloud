@@ -216,16 +216,22 @@ function valueSchemaFor(
   if (!checkContent) return base.nullish()
 
   if (blockType === 'email') {
-    return base
-      .superRefine((value, ctx) => addAntiSpamIssue(ctx, checkEmailAllowed(value.trim(), key)))
-      .nullish()
+    return (
+      base
+        // eslint-disable-next-line no-restricted-syntax -- the verdict carries its code and status in `params`
+        .superRefine((value, ctx) => addAntiSpamIssue(ctx, checkEmailAllowed(value.trim(), key)))
+        .nullish()
+    )
   }
 
   if (URL_EXEMPT_KEYS.has(key)) return base.nullish()
 
-  return base
-    .superRefine((value, ctx) => addAntiSpamIssue(ctx, checkNoUrls({ [key]: value })))
-    .nullish()
+  return (
+    base
+      // eslint-disable-next-line no-restricted-syntax -- the verdict carries its code and status in `params`
+      .superRefine((value, ctx) => addAntiSpamIssue(ctx, checkNoUrls({ [key]: value })))
+      .nullish()
+  )
 }
 
 /** Carry an anti-spam verdict into the parse, code and field intact. */
@@ -262,8 +268,9 @@ export function submissionDataSchema(rules: SubmissionDataRules) {
     schemas.set(key, valueSchemaFor(key, blockTypes.get(key), checkContent))
   }
 
-  return z
+  const entriesSchema = z
     .array(z.unknown(), { error: '`submissionData` must be a list of field/value pairs.' })
+    // eslint-disable-next-line no-restricted-syntax -- the walk reports every entry at once; an element schema stops at the first
     .superRefine((entries, ctx) => {
       if (entries.length > MAX_SUBMISSION_DATA_ENTRIES) {
         ctx.addIssue({
@@ -321,6 +328,8 @@ export function submissionDataSchema(rules: SubmissionDataRules) {
         }
       }
     })
+
+  return entriesSchema
 }
 
 /**
