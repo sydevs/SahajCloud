@@ -382,17 +382,17 @@ async function readServiceRows(
     // of an embed nobody sees — and `missingOn` is already saying so. Not the
     // Install tab's `isAtFailureLimit`: that one decides whether to call the
     // atlas live, and any miss is enough to stop measuring its box.
-    const tooSmall = missingOn ? null : (verification?.verified?.tooSmall ?? null)
+    const verified = verification?.verified
+    const tooSmall =
+      !missingOn && verified?.tooSmall
+        ? { ...verified.tooSmall, page: `https://${verified.domain}${verified.mount}` }
+        : null
     if (!missingOn && !searchProblem && !tooSmall) return []
     // ⚠ One date, so it is the one behind the status that will place the row —
     // the push order in `serviceStatuses`. A skipped SEO run keeps its previous
     // `seo.at` (`nextSeoCheckState` is not called), so a box measured tonight
     // on an iframe or Squarespace site would otherwise be dated months back.
-    const checkedAt = missingOn
-      ? verification?.attempts[0]?.at
-      : tooSmall
-        ? verification?.verified?.at
-        : seo?.at
+    const checkedAt = missingOn ? verification?.attempts[0]?.at : tooSmall ? verified?.at : seo?.at
     return [
       {
         ...head,

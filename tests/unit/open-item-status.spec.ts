@@ -320,8 +320,8 @@ describe('openItem', () => {
 
   describe('a service with a problem on its site (#1055)', () => {
     const PAGE = 'https://yogaessonne.fr/carte'
-    /** Under the widget's 280×360 floors, which the lines quote (#1264). */
-    const BOX = { width: 220, height: 640 }
+    /** Under the widget's 280×360 floors, which the lines and the prompt quote (#1264). */
+    const BOX = { width: 220, height: 640, page: PAGE }
     const service = (
       overrides: Partial<Extract<OpenItemRow, { kind: 'service'; notInstalled: null }>> = {},
     ): OpenItemRow => ({
@@ -381,11 +381,16 @@ describe('openItem', () => {
       expect(item.filters).toEqual([])
     })
 
-    it('leaves the size to the lines, which the digest draws beside the sentence', () => {
-      expect(promptOf(service({ searchProblem: false, tooSmall: BOX }))).toEqual({
-        after: ' on your page.',
-        link: 'Give the map more room',
+    it('says the size in the sentence alone, and links the page it was measured on', () => {
+      const { placing } = openItem(service({ searchProblem: false, tooSmall: BOX }), NOW)
+      expect(actionPrompt(placing)).toEqual({
+        after: '.',
+        before:
+          'Your atlas embed is too small. It’s currently 220×640 pixels, but it needs to be at least 280×360 pixels. Check ',
+        href: PAGE,
+        link: 'your site',
       })
+      expect(placing.promptLines).toEqual(['Checked 4 Nov 2026'])
     })
 
     it('shows both when the box and a search check are wrong, the box first', () => {

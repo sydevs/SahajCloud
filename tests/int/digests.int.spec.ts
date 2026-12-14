@@ -470,6 +470,25 @@ describe('SendDigests job', () => {
         site: { domain: 'missing-digest.example', page: '/carte', track: 'custom' },
       })
 
+      // Confirmed, in a box too small to browse in.
+      await testData.createClient(payload, managerId, {
+        canonical: {
+          verification: {
+            ...EMPTY_VERIFICATION,
+            verified: {
+              at: '2026-11-08T07:00:00.000Z',
+              domain: 'narrow-digest.example',
+              mount: '/carte',
+              tooSmall: { height: 640, width: 220 },
+              widgetVersion: 3,
+            },
+          },
+        },
+        label: 'Narrow Digest Site',
+        roles: ['sahaj-atlas-client'],
+        site: { domain: 'narrow-digest.example', page: '/carte', track: 'custom' },
+      })
+
       // Never confirmed and never missed: the admin's to follow up, and not the service's.
       await testData.createClient(payload, managerId, {
         label: 'Uninstalled Digest Site',
@@ -498,7 +517,7 @@ describe('SendDigests job', () => {
 
       const sent = emailsTo('websites@example.com')
       expect(sent).toHaveLength(1)
-      expect(String(sent[0]!.subject)).toBe('Your websites: 2 open items')
+      expect(String(sent[0]!.subject)).toBe('Your websites: 3 open items')
       const html = String(sent[0]!.html)
       expect(html).toContain('Essonne Digest Site')
       expect(html).toContain('Search problem')
@@ -511,6 +530,9 @@ describe('SendDigests job', () => {
       expect(html).toContain('href="https://missing-digest.example/carte"')
       expect(html).toContain('we cannot send people from Google to your website')
       expect(html).toContain(`/admin/collections/clients/${missing.id}/install`)
+      // The sentence says the size and links the page, so the column beside it does not.
+      expect(html).toContain('href="https://narrow-digest.example/carte"')
+      expect(html.split('220×640')).toHaveLength(2)
       expect((await watermarksOf(managerId)).service?.open_items).toBeTruthy()
 
       const admin = emailsTo('websites-admin@example.com')

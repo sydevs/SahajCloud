@@ -81,6 +81,8 @@ export interface OpenItemStatus {
   action: { label: string; target: OpenItemTarget } | null
   /** The email's sentence for this row, where it depends on the row rather than the status. */
   prompt?: ActionPrompt
+  /** `lines` as the email draws them, where `prompt` already says one of them. */
+  promptLines?: string[]
   /** When this status comes due, for the within-rank order. */
   deadline?: string | null
 }
@@ -130,8 +132,8 @@ export type OpenItemRow =
           checkedAt: string
           /** The page the map belongs on, while the nightly check cannot find it there. */
           missingOn: null | string
-          /** The element's box, where the last check found it too small to browse in. */
-          tooSmall: null | NonNullable<VerifiedEmbed['tooSmall']>
+          /** The element's box and its page, where the last check found it too small to browse in. */
+          tooSmall: null | (NonNullable<VerifiedEmbed['tooSmall']> & { page: string })
           /**
            * Whether a search check the site can pass is failing.
            *
@@ -272,7 +274,7 @@ export type OpenItemStatusKey = keyof typeof STATUS_TABLE
 function status(
   key: OpenItemStatusKey,
   own: Pick<OpenItemStatus, 'action' | 'lines'> &
-    Partial<Pick<OpenItemStatus, 'deadline' | 'label' | 'prompt' | 'rank'>>,
+    Partial<Pick<OpenItemStatus, 'deadline' | 'label' | 'prompt' | 'promptLines' | 'rank'>>,
 ): OpenItemStatus {
   return { key, ...STATUS_TABLE[key], ...own }
 }
@@ -449,14 +451,20 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
   // agreement across the two files; reordering either is a decision.
   const statuses: OpenItemStatus[] = []
   if (row.tooSmall) {
+    const box = formatEmbedBox(row.tooSmall)
     statuses.push(
       status('embed-too-small', {
-        lines: [
-          `${formatEmbedBox(row.tooSmall)} pixels — needs at least ${MIN_EMBED_BOX}`,
-          ...lines,
-        ],
+        lines: [`${box} pixels — needs at least ${MIN_EMBED_BOX}`, ...lines],
         action,
-        prompt: { link: 'Give the map more room', after: ' on your page.' },
+        prompt: {
+          before:
+            `Your atlas embed is too small. It’s currently ${box} pixels, but it needs to be ` +
+            `at least ${MIN_EMBED_BOX} pixels. Check `,
+          link: 'your site',
+          href: row.tooSmall.page,
+          after: '.',
+        },
+        promptLines: lines,
       }),
     )
   }
@@ -483,17 +491,19 @@ export function rowTarget(row: OpenItemRow): OpenItemTarget {
 }
 
 /**
- * A next step said as a sentence, for a surface with room for one: the link, then the rest.
+ * A next step said as a sentence, for a surface with room for one.
  *
- * ⚠ **It never restates the pill or `lines`**: the digest draws all three side by side, so a
- * sentence that says what is wrong says it twice.
+ * ⚠ **The digest draws it beside the status's lines**, so a fact goes in one or the other: a
+ * sentence that says a line's fact leaves it out of `promptLines`.
  */
 export interface ActionPrompt {
   /** A clause opening the sentence with a link of its own, to somewhere other than the CMS. */
   lead?: { href: string; link: string; text: string }
-  /** Words joining the lead to the link. */
+  /** Words ahead of the link: what is wrong, or what joins the lead to it. */
   before?: string
   link: string
+  /** Where the link goes, when that is not the status's own target. */
+  href?: string
   after: string
 }
 
