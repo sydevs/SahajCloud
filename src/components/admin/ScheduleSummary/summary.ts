@@ -2,7 +2,7 @@ import type { FormState } from 'payload'
 
 import { toText } from 'rrule-temporal/totext'
 
-import { formatTimeOfDay } from '@/lib/datetime'
+import { formatShortDate, formatTimeOfDay } from '@/lib/datetime'
 import { buildRRuleTemporal } from '@/lib/schedule/scheduleHooks'
 import type { EventSchedule } from '@/types/schedule'
 
@@ -45,17 +45,6 @@ function extractScheduleValues(
   }
 }
 
-function formatDate(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date)
-}
-
-const formatTime = (date: Date, timeZone: string): string => formatTimeOfDay(date, timeZone)
-
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 /**
@@ -75,7 +64,7 @@ export function summarizeSchedule(formState: FormState, groupPath: string): Summ
   try {
     if (!values.recurrenceType) {
       return {
-        title: `Once, on ${formatDate(first, timeZone)} at ${formatTime(first, timeZone)}`,
+        title: `Once, on ${formatShortDate(first, timeZone)} at ${formatTimeOfDay(first, timeZone)}`,
         detail: `Times are in ${timeZone}.`,
       }
     }
@@ -86,7 +75,7 @@ export function summarizeSchedule(formState: FormState, groupPath: string): Summ
     const breaks = values.breaks ? `, with ${plural(values.breaks, 'scheduled break')}` : ''
     return {
       title: toText(rule.toString()).replace(/^./, (char) => char.toUpperCase()),
-      detail: `Starting ${formatDate(first, timeZone)}${breaks}.`,
+      detail: `Starting ${formatShortDate(first, timeZone)}${breaks}.`,
     }
   } catch {
     return null

@@ -20,7 +20,7 @@ import { formatDate } from '@payloadcms/ui/shared'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 
-import { sendJson } from '../helpers/payloadApi'
+import { refusalMessages, sendJson } from '../helpers/payloadApi'
 import { StackedTable } from '../helpers/stackedTable'
 
 import './styles.css'
@@ -176,18 +176,14 @@ export const ImportResultsTable: React.FC<{
         ...(publishing ? { body: { _status: 'published' } } : {}),
       },
     )
-    const body = (response.body ?? {}) as {
-      docs?: unknown[]
-      errors?: { message?: string }[]
-    }
-    const done = body.docs?.length ?? 0
+    const errors = refusalMessages(response.body)
+    const done = ((response.body as { docs?: unknown[] } | null)?.docs ?? []).length
     if (done)
       toast.success(
         `${done} ${done === 1 ? 'class' : 'classes'} ${publishing ? 'published' : 'deleted'}.`,
       )
-    for (const error of body.errors ?? [])
-      toast.error(error.message ?? 'A class could not be changed.')
-    if (!response.ok && !body.errors?.length) toast.error('The change could not be made.')
+    for (const error of errors) toast.error(error)
+    if (!response.ok && errors.length === 0) toast.error('The change could not be made.')
     refresh()
   }
 

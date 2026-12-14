@@ -132,11 +132,9 @@ async function attemptForward(url: string): Promise<ForwardAnswer | null> {
 }
 
 /**
- * ⚠ **The literal `process.env.NEXT_PUBLIC_*` read, not `serverEnv`.** The
- * admin's own address picker reads this same key in the browser, where a
- * literal member expression is the only form Next substitutes (#760) — so both
- * readers spell it one way and cannot come to disagree about which token is in
- * use. `eslint.config.mjs` lists this file as an owner for that reason.
+ * ⚠ **The literal read, not `serverEnv`.** The admin's address picker reads
+ * this key in the browser, where a literal member expression is the only form
+ * Next substitutes (#760), so both readers spell it one way.
  */
 function accessToken(): string | null {
   return process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN || null

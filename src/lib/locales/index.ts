@@ -176,3 +176,25 @@ export function buildPayloadLocales(): Locale[] {
     return locale
   })
 }
+
+/** A Monday, so index 0–6 walks `MO`…`SU` in order. */
+const WEEK_START = Date.UTC(2024, 0, 1)
+
+/**
+ * The seven weekday names in `code`, Monday first — locale data, not a date
+ * shown to anyone (that is `@/lib/datetime`).
+ *
+ * Read off the platform rather than hand-listed: ICU already owns the data,
+ * and a table would go stale the day a locale joins `LOCALES`. ⚠ **A code ICU
+ * refuses answers `[]`** — it rejects a few well-formed tags outright, and a
+ * caller walking every locale must not die on one of them.
+ */
+export function weekdayNames(code: string): string[] {
+  let format: Intl.DateTimeFormat
+  try {
+    format = new Intl.DateTimeFormat(code, { weekday: 'long', timeZone: 'UTC' })
+  } catch {
+    return []
+  }
+  return Array.from({ length: 7 }, (_, day) => format.format(WEEK_START + day * 86_400_000))
+}

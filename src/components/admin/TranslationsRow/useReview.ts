@@ -44,8 +44,7 @@ export function ownValue(key: Omit<ReviewedKey, 'path'>, fieldValue: unknown): u
   return isRecord(fieldValue) ? fieldValue[key.innerKey] : undefined
 }
 
-const readReference = (url: string): Promise<TranslationReference> =>
-  payloadFetcher<TranslationReference>(url)
+const readReference = payloadFetcher<TranslationReference>
 
 /**
  * Everything a translations surface reads before it draws a row: the English

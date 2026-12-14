@@ -21,10 +21,6 @@ import { sendSessionReminder } from './sendSessionReminder'
 /** `type` slug for reminder entries in the registration's `activityLog`. */
 export const REMINDER_LOG_EVENT = 'session-reminder'
 
-/** Short, unambiguous date for the log's one-line summary. */
-const formatOccurrenceLabel = (occurrenceIso: string): string =>
-  formatDateTime(occurrenceIso, 'UTC')
-
 const PAGINATION_LIMIT = 200
 
 const CLIENT_BRAND_SELECT = {
@@ -248,7 +244,7 @@ async function remindForEvent(args: {
           type: REMINDER_LOG_EVENT,
           key: occurrence,
           cells: {
-            activity: `Session reminder for ${formatOccurrenceLabel(occurrence)}`,
+            activity: `Session reminder for ${formatDateTime(occurrence, 'UTC')}`,
             sentTo: { label: 'email', text: registrantEmail },
           },
         },

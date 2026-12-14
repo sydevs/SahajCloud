@@ -9,7 +9,7 @@ import { OPEN_REVIEW_STATUSES, VERDICT_LABELS } from '@/collections/UserSubmissi
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import { getRegionManagers, getRegionTree, type RegionTree } from '@/lib/atlas/regionTree'
 import { hasSearchListings, ownedHost, primaryPageUrl, reportedMountsFor } from '@/lib/clients/site'
-import { formatTimeOfDay } from '@/lib/datetime'
+import { formatTimeOfDay, formatWeekdayDate } from '@/lib/datetime'
 import { buildEventQualityReport } from '@/lib/eventQuality'
 import { resolveTitleTemplates } from '@/lib/eventTitle/autoTitle'
 import { listingProgressFromReport } from '@/lib/notifications/listingProgress'
@@ -116,12 +116,7 @@ function cadence(schedule: NonNullable<Event['schedule']>, start: Date, zone: st
       }
       return schedule.monthDay ? `Day ${schedule.monthDay} monthly` : 'Monthly'
     default:
-      return new Intl.DateTimeFormat('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        timeZone: zone,
-        weekday: 'short',
-      }).format(start)
+      return formatWeekdayDate(start, zone)
   }
 }
 

@@ -54,12 +54,15 @@ export const EmailPreviewField: UIFieldClientComponent = ({ field }) => {
         ok,
         status,
       } = await sendJson(`/api/clients/${id}/email-preview`, {
+        // ⚠ Parsed back from the dependency rather than read off `values`,
+        // which is a fresh object on every render and would re-run this effect
+        // on each one. The serialized form is what can be compared.
         body: JSON.parse(body) as unknown,
         signal: abort.signal,
       })
-      // An abort answers `status: 0`, like a network failure, and both leave
+      // An abort answers `status: 0`, as a network failure does, and both leave
       // the last rendering on screen rather than an empty frame.
-      if (abort.signal.aborted || (!ok && status === 0)) return
+      if (status === 0) return
       // ⚠ A 200 whose body did not parse answers `null`, so the rendering is
       // read off the answer rather than asserted: a proxy's HTML error page
       // would otherwise throw out of this timer with nobody catching it.

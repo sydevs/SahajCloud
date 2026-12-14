@@ -7,25 +7,18 @@ export type PayloadList<T> = { docs?: T[] }
  * One admin read: `GET` a Payload REST path, or throw.
  *
  * Every refusal throws, carrying the server's **own** `errors[0].message` where
- * one is sent — a component telling the reader why it is empty has nothing else
- * to say, and a status code alone names the wrong layer. A caller that would
- * rather render a placeholder catches it; one that would rather explain itself
- * shows the message.
+ * one is sent: a component telling the reader why it is empty has nothing else
+ * to say, and a status code alone names the wrong layer. A caller preferring a
+ * placeholder catches it.
  *
- * `!response.ok` is the whole refusal test. A list `GET` never answers 201, so
- * the `status > 201` one caller used agrees with this on every real response.
- *
- * An unparsable success body throws too, rather than resolving to nothing: a
- * caller waiting on `docs` cannot tell "no list" from "not yet" and would keep
- * its spinner up for good.
- *
- * A list read spells its own shape — `payloadFetcher<PayloadList<Transcript>>`
- * — because a list and a document differ only in the type a caller wants back.
+ * An unparsable success throws too: a caller waiting on `docs` cannot tell
+ * "no list" from "not yet", and keeps its spinner up for good.
  */
 export async function payloadFetcher<T>(url: string): Promise<T> {
-  // `credentials: 'include'` is how `@payloadcms/ui`'s own `requests.get`
-  // spells it. Not called here: it sits on no public entry point, only the
-  // deep `@payloadcms/ui/utilities/api`.
+  // ⚠ `@payloadcms/ui/utilities/api`'s `requests` composes the same credential
+  // and is deliberately not used: it is one function per method, so
+  // {@link sendJson}, which takes the method as a value, cannot reach it — and
+  // half this module on `requests` would be two transports in one.
   const response = await fetch(url, { credentials: 'include' })
   const body: unknown = await response.json().catch(() => null)
 
@@ -38,18 +31,25 @@ export async function payloadFetcher<T>(url: string): Promise<T> {
 }
 
 /**
- * The first message off Payload's error envelope, where it sent one.
+ * Every message off Payload's error envelope, where it sent any.
  *
  * Exported because the envelope is the server's, not this module's: an admin
- * control that POSTs rather than reading a list wants the same sentence, and
+ * control that writes rather than reading a list wants the same sentences, and
  * every caller that re-typed `{ errors?: { message?: string }[] }` by hand was
- * a third spelling of it.
+ * another spelling of it. A bulk write reports them all; everything else shows
+ * {@link refusalMessage}, the first.
  */
-export function refusalMessage(body: unknown): string | undefined {
-  if (!isRecord(body) || !Array.isArray(body.errors)) return undefined
-  const first: unknown = body.errors[0]
+export function refusalMessages(body: unknown): string[] {
+  if (!isRecord(body) || !Array.isArray(body.errors)) return []
 
-  return isRecord(first) && typeof first.message === 'string' ? first.message : undefined
+  return body.errors.flatMap((entry: unknown) =>
+    isRecord(entry) && typeof entry.message === 'string' ? [entry.message] : [],
+  )
+}
+
+/** The first message off Payload's error envelope, where it sent one. */
+export function refusalMessage(body: unknown): string | undefined {
+  return refusalMessages(body)[0]
 }
 
 /** What a write answered. `status` is 0 when the request never reached the server. */
@@ -62,21 +62,14 @@ export interface PostResult {
 /**
  * One admin write: send JSON to a Payload path, and hand back the answer.
  *
- * Every caller composes the admin cookie, the JSON headers and the parse of a
- * body that may not be JSON at all; three did so by copy, and each told a
- * network failure from a refusal differently or not at all. `status: 0` is the
- * one that never got an answer, so a caller with its own words for that case
- * can still say them.
+ * Several callers composed the cookie, the headers and the parse of a body
+ * that may not be JSON by copy, and each told a network failure from a refusal
+ * differently or not at all. `status: 0` is the one that never got an answer.
+ * It throws nothing and reads nothing: a success body is each endpoint's own
+ * shape, and a refusal is {@link refusalMessage}'s.
  *
- * It throws nothing and reads nothing: the body is handed over raw, because a
- * success body is each endpoint's own shape and a refusal is
- * {@link refusalMessage}'s. `method` is at the call site because a `PATCH` to
- * `/api/clients/:id` and a `POST` to an endpoint of its own are read very
- * differently by whoever opens the file.
- *
- * ⚠ **A request with no `body` sends no `Content-Type` either**, so a `POST` to
- * an endpoint taking no arguments is the request it was before this helper
- * existed.
+ * ⚠ **No `body` means no `Content-Type` either**, so a `POST` to an endpoint
+ * taking no arguments is the request it was before this helper existed.
  */
 export async function sendJson(
   url: string,

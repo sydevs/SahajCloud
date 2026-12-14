@@ -1,16 +1,13 @@
 /**
- * What this process knows about its own deployment — which environment it is,
- * which build is serving, and the host it answers on. Every value is injected
- * by the platform (Railway, Next, npm), so none is declared in `.env.example`
- * and none belongs in `ServerEnvSchema`.
+ * Which deployment this is, and which build is serving it. Railway and npm
+ * inject every value, so none is declared in `.env.example` or in
+ * `ServerEnvSchema`. Which runtime or phase the process is **in** is a
+ * different question, and its readers hold it themselves.
  *
- * ⚠ **This is the one module that reads raw `process.env` for a platform
- * value**, and `eslint.config.mjs` lists it as such. Deliberately NOT exported
- * from `@/lib/env`'s barrel: that barrel pulls in the validated `serverEnv`
- * parse, and both Sentry call sites below run during Next.js
- * `instrumentation.register()`, before that parse is safe to depend on — as
- * does the health route, which has to answer even when the parse would throw.
- * Import this module by its deep path.
+ * ⚠ **Deliberately NOT in `@/lib/env`'s barrel**, which pulls in the
+ * `serverEnv` parse: the Sentry call sites run during
+ * `instrumentation.register()` and the health route must answer even where
+ * that parse would throw. Import it by its deep path.
  */
 
 /**

@@ -64,9 +64,8 @@ export function useRetryTranscript({
     }
     setRequesting(true)
     try {
-      const response = await sendJson(transcribeUrl)
-      const { body } = response
-      if (response.ok) {
+      const { body, ok, status } = await sendJson(transcribeUrl)
+      if (ok) {
         toast.success('Transcribing the recording again.')
       } else {
         toast.error(refusalMessage(body) ?? REQUEST_FAILED)
@@ -75,7 +74,7 @@ export function useRetryTranscript({
         // on the server — and nothing polls a phase that offers a retry, so
         // without a re-read the panel keeps a notice the server disagrees
         // with. A 429 is the one refusal that leaves the row as it is here.
-        if (response.status === 429) return
+        if (status === 429) return
       }
       reread()
     } catch {

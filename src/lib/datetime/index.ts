@@ -1,35 +1,26 @@
 /**
- * Every date and time this app shows a reader whose language is English —
- * the admin panel, manager mail, and the digests (`docs/stack.md`).
+ * Every date and time shown to an English reader (`docs/stack.md`). One whose
+ * language this is not is served per recipient by
+ * `@/lib/notifications/registrationDetails`.
  *
- * ⚠ **House style is a date in `en-GB` and a clock time in `en-US`**, so
- * `21 Jul 2026` and `7:00 PM`. The split is not a locale decision: it is the
- * wording these surfaces have always used, and `en-GB` renders a 24-hour clock
- * while `en-US` renders a day-month-year date the other way round.
+ * ⚠ **House style is an `en-GB` date and an `en-US` clock** — the wording
+ * these surfaces have always used, not a locale decision.
  *
- * A reader whose language this is **not** is served by
- * `@/lib/notifications/registrationDetails`, which resolves the locale and the
- * event's zone per recipient. Nothing here takes a locale.
- *
- * Every function answers `''` for an unparseable instant, because each one
- * renders into a sentence a reader sees, and `Invalid Date` is worse there than
- * a gap. A caller wanting its own fallback writes `format…(iso) || fallback`.
- *
- * ⚠ **Every function reads UTC unless its caller names a zone, and a caller
- * that wants the reader's own names {@link readerZone}.** There is no spelling
- * that means "whatever zone this process is in": that is the container's zone
- * on the server — UTC on Railway, `Asia/Tokyo` in the test lanes — so a date
- * taking it renders differently from one place to the next (#1158).
+ * ⚠ **UTC unless the caller names a zone**, {@link readerZone} for the
+ * reader's own. Nothing here means "this process's zone", which on the server
+ * is the container's: the same instant would read two ways (#1158).
  */
 
 /**
- * A `Date`, an ISO string, or epoch milliseconds. A stored column's own
- * `null` is included so a caller renders an empty field without guarding it
- * first.
+ * A `Date`, an ISO string, or epoch milliseconds. A stored column's own `null`
+ * is included so a caller renders an empty field without guarding it first.
  */
 export type Instant = Date | number | string | null | undefined
 
-/** ⚠ `new Date(null)` is the epoch, not an invalid date, so null is refused first. */
+/**
+ * ⚠ `new Date(null)` is the epoch, not an invalid date, so null is refused
+ * first. Every format answers `''` from here, where `Invalid Date` would read.
+ */
 const asDate = (value: Instant): Date | null => {
   if (value === null || value === undefined || value === '') return null
   const date = value instanceof Date ? value : new Date(value)
@@ -37,17 +28,35 @@ const asDate = (value: Instant): Date | null => {
 }
 
 /**
- * ICU emits U+202F (narrow no-break space) before AM/PM, which copies out of
- * the admin panel and into an email as a character nothing else in the line
- * uses.
+ * ⚠ ICU emits U+202F (narrow no-break space) before AM/PM, which copies out of
+ * a rendered time as a character nothing else in the line uses. Exported for
+ * `@/lib/notifications/registrationDetails`, which renders one per locale.
  */
-const normalizeSpaces = (text: string): string => text.replace(/ /g, ' ')
+export const normalizeSpaces = (text: string): string => text.replace(/ /g, ' ')
+
+const FORMATTERS = new Map<string, Intl.DateTimeFormat>()
+
+/**
+ * ⚠ **Constructing an `Intl.DateTimeFormat` is ~97% of a format's cost** —
+ * 43.5 µs against 0.7 µs to format, on Node 22. The registrations CSV formats
+ * twice per unpaginated row, so a thousand registrants rebuilt one formatter
+ * for 87 ms. Two locales and the option sets below bound the key.
+ */
+function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`
+  const held = FORMATTERS.get(key)
+  if (held) return held
+
+  const made = new Intl.DateTimeFormat(locale, options)
+  FORMATTERS.set(key, made)
+  return made
+}
 
 /** A full date, e.g. `Saturday, 19 July 2026`. UTC unless `timeZone` names one. */
 export function formatLongDate(value: Instant, timeZone = 'UTC'): string {
   const date = asDate(value)
   if (!date) return ''
-  return new Intl.DateTimeFormat('en-GB', {
+  return formatter('en-GB', {
     timeZone,
     weekday: 'long',
     day: 'numeric',
@@ -58,22 +67,29 @@ export function formatLongDate(value: Instant, timeZone = 'UTC'): string {
 
 /** Compact date for a dense list, e.g. `5 Aug 2026`. UTC unless `timeZone` names one. */
 export function formatShortDate(value: Instant, timeZone = 'UTC'): string {
-  return dayMonth(value, timeZone, true)
+  const date = asDate(value)
+  if (!date) return ''
+  return formatter('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric' }).format(
+    date,
+  )
 }
 
 /** The same date without its year, e.g. `5 Aug` — for a range that ends in one. */
 export function formatDayMonth(value: Instant, timeZone = 'UTC'): string {
-  return dayMonth(value, timeZone, false)
-}
-
-function dayMonth(value: Instant, timeZone: string, withYear: boolean): string {
   const date = asDate(value)
   if (!date) return ''
-  return new Intl.DateTimeFormat('en-GB', {
+  return formatter('en-GB', { timeZone, day: 'numeric', month: 'short' }).format(date)
+}
+
+/** The same date with the day it falls on, e.g. `Tue, 5 Aug` — one occurrence. */
+export function formatWeekdayDate(value: Instant, timeZone = 'UTC'): string {
+  const date = asDate(value)
+  if (!date) return ''
+  return formatter('en-GB', {
     timeZone,
+    weekday: 'short',
     day: 'numeric',
     month: 'short',
-    ...(withYear ? { year: 'numeric' } : {}),
   }).format(date)
 }
 
@@ -88,26 +104,28 @@ function dayMonth(value: Instant, timeZone: string, withYear: boolean): string {
 export function formatDateTime(value: Instant, timeZone = 'UTC'): string {
   const date = asDate(value)
   if (!date) return ''
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date)
+  return formatter('en-GB', { timeZone, dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
+let resolvedReaderZone: string | undefined
+
 /**
- * The zone the reader's own browser is in.
+ * The zone the reader's own browser is in, resolved once — a row calling this
+ * per line paid a whole formatter construction to read one string.
  *
  * ⚠ **A client surface only.** Everywhere else this is the container's zone,
- * which is the whole reason the functions below default to UTC instead.
+ * which is the whole reason the formats here default to UTC instead.
  */
-export const readerZone = (): string => new Intl.DateTimeFormat().resolvedOptions().timeZone
+export function readerZone(): string {
+  resolvedReaderZone ??= new Intl.DateTimeFormat().resolvedOptions().timeZone
+  return resolvedReaderZone
+}
 
 /** A month's name alone, e.g. `November` — a heading, or a subject line. */
 export function formatMonth(value: Instant, timeZone = 'UTC'): string {
   const date = asDate(value)
   if (!date) return ''
-  return new Intl.DateTimeFormat('en-GB', { timeZone, month: 'long' }).format(date)
+  return formatter('en-GB', { timeZone, month: 'long' }).format(date)
 }
 
 /** Wall-clock time in `timeZone`, e.g. `7:00 PM`. */
@@ -115,11 +133,6 @@ export function formatTimeOfDay(value: Instant, timeZone: string): string {
   const date = asDate(value)
   if (!date) return ''
   return normalizeSpaces(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    }).format(date),
+    formatter('en-US', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }).format(date),
   )
 }

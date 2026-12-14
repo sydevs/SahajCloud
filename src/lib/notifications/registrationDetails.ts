@@ -11,7 +11,8 @@
  * from the same `event.recurrence` keys the Atlas widget uses.
  */
 
-import type { LocaleCode } from '@/lib/locales'
+import { normalizeSpaces } from '@/lib/datetime'
+import { type LocaleCode, weekdayNames } from '@/lib/locales'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { getLocalTimeHHMM } from '@/lib/schedule/scheduleHooks'
 import { minutesOfDay } from '@/lib/schedule/time'
@@ -33,16 +34,13 @@ export interface ScheduleText {
 const dateLocale = (locale?: LocaleCode | null) => (!locale || locale === 'en' ? 'en-GB' : locale)
 const timeLocale = (locale?: LocaleCode | null) => (!locale || locale === 'en' ? 'en-US' : locale)
 
-/** A Monday, so `MO`…`SU` map onto consecutive days for a localized weekday name. */
-const WEEK_START = Date.UTC(2024, 0, 1)
+/** `weekdayNames` answers Monday first, which is the order these codes are in. */
 const WEEKDAY_CODES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']
 
 function weekdayName(code: string, locale?: LocaleCode | null): string {
   const index = WEEKDAY_CODES.indexOf(code)
   if (index < 0) return code
-  return new Intl.DateTimeFormat(dateLocale(locale), { weekday: 'long', timeZone: 'UTC' }).format(
-    new Date(WEEK_START + index * 86_400_000),
-  )
+  return weekdayNames(dateLocale(locale))[index] ?? code
 }
 
 const MONTHLY_WEEK_KEYS = {
@@ -87,14 +85,6 @@ function recurrenceLine(schedule: Schedule, { locale, strings }: ScheduleText): 
     default:
       return ''
   }
-}
-
-/**
- * ICU emits a narrow no-break space (U+202F) before AM/PM, which survives into
- * the email as a stray glyph in some clients. Normalize to a plain space.
- */
-function normalizeSpaces(value: string): string {
-  return value.replace(/ /g, ' ')
 }
 
 /** Wall-clock time in the event's timezone, e.g. `7:00 PM`, or `19:00` in German. */

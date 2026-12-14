@@ -5,7 +5,7 @@
  * 511 legacy Atlas listings. That pass was a migration; these are the same
  * judgements made permanent.
  */
-import { LOCALES } from '@/lib/locales'
+import { LOCALES, weekdayNames } from '@/lib/locales'
 import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
 
 /** A link anywhere in the text. Bare `www.` counts — it renders as dead text too. */
@@ -45,33 +45,16 @@ const NON_DATE_YEARS = new Set(['1970'])
 /**
  * Weekday names in every locale the CMS runs in, lowercased.
  *
- * Derived from `Intl.DateTimeFormat` rather than hand-listed: the platform
- * already owns this data, and a table would go stale the moment a locale is
- * added. Only `long` forms are used, and only those of 4+ characters —
- * abbreviations like Turkish "Cum" collide with ordinary words often enough to
- * make the check useless.
- *
- * 2024-01-01 is a Monday, so adding 0–6 days walks a full week.
+ * ⚠ Only names of 4+ characters: an abbreviation like Turkish "Cum" collides
+ * with ordinary words often enough to make the check useless.
  */
-const WEEKDAY_NAMES: string[] = (() => {
-  const names = new Set<string>()
-  for (const { code } of LOCALES) {
-    let format: Intl.DateTimeFormat
-    try {
-      format = new Intl.DateTimeFormat(code, { weekday: 'long', timeZone: 'UTC' })
-    } catch {
-      continue
-    }
-    for (let day = 0; day < 7; day++) {
-      const name = format
-        .format(Date.UTC(2024, 0, 1 + day))
-        .toLowerCase()
-        .trim()
-      if (name.length >= 4) names.add(name)
-    }
-  }
-  return [...names]
-})()
+const WEEKDAY_NAMES: string[] = [
+  ...new Set(
+    LOCALES.flatMap(({ code }) => weekdayNames(code))
+      .map((name) => name.toLowerCase().trim())
+      .filter((name) => name.length >= 4),
+  ),
+]
 
 /**
  * `\b` is ASCII-only in JavaScript, so it won't anchor a Cyrillic or Greek

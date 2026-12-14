@@ -212,12 +212,8 @@ const OWNED = [
       // Per-recipient locale and the event's own zone, which @/lib/datetime
       // deliberately does not take.
       'src/lib/notifications/registrationDetails.ts',
-      // Weekday NAMES per locale code, to read a schedule — not a date shown.
-      'src/lib/eventQuality/heuristics.ts',
-      // A weekday-and-month line with no year, read once.
-      'src/lib/atlasOverview/openItems.ts',
-      // The one surface spelling a date en-US; see docs/stack.md.
-      'src/components/admin/ScheduleSummary/summary.ts',
+      // Weekday NAMES per locale code: locale data, not a date shown.
+      'src/lib/locales/index.ts',
     ],
   },
   ...LOCALE_FORMAT_METHODS.map((property) => ({
@@ -387,25 +383,20 @@ export default defineConfig([
     },
   },
 
-  // ⚠ This block restates `no-restricted-globals` and nothing else. Restating
-  // the whole of `shipped()` here would land AFTER `OWNER_BLOCKS` and so
-  // cancel the ownership of any admin file that owns another ban —
-  // `ScheduleSummary/summary.ts` owns one. `no-restricted-globals` is `off`
-  // everywhere else, so this is the only block that sets it.
+  // ⚠ Restates `no-restricted-globals` and nothing else. The whole of
+  // `shipped()` here would land AFTER `OWNER_BLOCKS` and cancel the ownership
+  // of any admin file owning another ban — `EventImport/scheduleSummary.ts`
+  // and `AddressSearchField` both do.
   {
     files: ['src/components/admin/**/*.{ts,tsx}'],
+    ignores: ['src/components/admin/helpers/payloadApi.ts'],
     rules: { 'no-restricted-globals': ['error', NO_ADMIN_FETCH] },
   },
-  {
-    files: ['src/components/admin/helpers/payloadApi.ts'],
-    rules: { 'no-restricted-globals': 'off' },
-  },
 
-  // The files that log through `console` because they cannot reach a logger,
-  // or must not. ⚠ A row here is an owner exactly as `OWNED` means it — the
-  // list may shrink, and nothing joins it without a reason of its own. It is a
-  // block rather than an `OWNED` row because `no-console` bans a global's
-  // methods, a shape no other ban here needs.
+  // ⚠ A row here is an owner exactly as `OWNED` means it: the list may shrink,
+  // and nothing joins it without a reason of its own. A block rather than an
+  // `OWNED` row because `no-console` bans a global's METHODS, a shape no other
+  // ban needs.
   {
     files: [
       // The loggers themselves.

@@ -9,9 +9,10 @@ owner here that a builder could write a second time.
 
 ## Held by lint
 
-`OWNED` in `eslint.config.mjs` refuses the import, the global or the property outside its owner;
-`no-console` and the admin's `fetch` are blocks beside it. Each ban's owners are listed there, with
-the reason each one cannot use the owner — a list that may shrink and never grows without one.
+`OWNED` in `eslint.config.mjs` refuses the import, the global or the property outside its owner.
+Two bans are blocks beside it, because each is scoped to one folder rather than to all of `src/`:
+`no-console` and the admin panel's own `fetch`. Every ban's owners are listed there with the reason
+each cannot use the owner — a list that may shrink and never grows without one.
 
 | Job                                           | Use                                                                                   | Not                                                                                                              | Example                                      |
 | --------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |

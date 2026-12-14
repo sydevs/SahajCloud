@@ -266,16 +266,11 @@ describe("an admin component's own API call", () => {
    * both — restating `shipped()` here would cancel the one below.
    */
   it('still refuses fetch in an admin file that owns a different ban', async () => {
-    const path = 'src/components/admin/ScheduleSummary/summary.ts'
+    const path = 'src/components/admin/EventImport/scheduleSummary.ts'
+    const locale = "export const when = (d: Date) => d.toLocaleString('en-GB')\n"
 
     expect(await reports(GLOBALS, FETCH, path)).toHaveLength(1)
-    expect(
-      await reports(
-        'no-restricted-properties',
-        "export const w = new Intl.DateTimeFormat('en-GB')\n",
-        path,
-      ),
-    ).toEqual([])
+    expect(await reports('no-restricted-properties', locale, path)).toEqual([])
   })
 })
 
