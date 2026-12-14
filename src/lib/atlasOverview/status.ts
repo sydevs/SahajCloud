@@ -425,35 +425,22 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
           `Added ${shortDate(row.addedAt)}`,
         ],
         action,
-        prompt: {
-          before: detected
-            ? 'The atlas was found on this site but has not been confirmed. '
-            : 'This service has not installed the atlas yet. ',
-          link: 'Review the install',
-          after: ' and follow up with the service.',
-        },
+        prompt: { link: 'Review the install', after: ' and follow up with the service.' },
       }),
     ]
   }
   const lines = [`Checked ${shortDate(row.checkedAt)}`]
-  const link = 'Review it'
   if (row.missingOn) {
-    const lead = { text: 'The map was not detected on ', link: 'your site', href: row.missingOn }
-    const prompt: ActionPrompt = row.releasedAt
-      ? {
-          lead,
-          before: ', so we can no longer send search engines (Google) to your website. ',
-          link,
-          after: ', and contact us if you need help.',
-        }
-      : {
-          lead,
-          before: '. ',
-          link,
-          after: row.owned
-            ? ' so that we can continue to send search engines (Google) to your website.'
-            : '',
-        }
+    const prompt: ActionPrompt = {
+      lead: { text: 'Check ', link: 'your site', href: row.missingOn },
+      before: ', then ',
+      link: 'review the install',
+      after: row.releasedAt
+        ? '. Until the map is back, we cannot send people from Google to your website. Contact us if you need help.'
+        : row.owned
+          ? ' so that we can keep sending people from Google to your website.'
+          : '.',
+    }
     return [status('map-not-found', { lines, action, prompt })]
   }
   // Both can stand at once. The box is pushed first because the two share a
@@ -462,16 +449,14 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
   // agreement across the two files; reordering either is a decision.
   const statuses: OpenItemStatus[] = []
   if (row.tooSmall) {
-    const box = formatEmbedBox(row.tooSmall)
     statuses.push(
       status('embed-too-small', {
-        lines: [`${box} pixels — needs at least ${MIN_EMBED_BOX}`, ...lines],
+        lines: [
+          `${formatEmbedBox(row.tooSmall)} pixels — needs at least ${MIN_EMBED_BOX}`,
+          ...lines,
+        ],
         action,
-        prompt: {
-          before: `Your atlas is ${box} pixels on your page, too small for the map. `,
-          link,
-          after: ` and give it at least ${MIN_EMBED_BOX} pixels.`,
-        },
+        prompt: { link: 'Give the map more room', after: ' on your page.' },
       }),
     )
   }
@@ -480,7 +465,7 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
       status('search-problem', {
         lines,
         action,
-        prompt: { before: 'Google is unable to read your map embed. ', link, after: '' },
+        prompt: { link: 'Review the install', after: ' so that Google can read your map.' },
       }),
     )
   }
@@ -497,11 +482,16 @@ export function rowTarget(row: OpenItemRow): OpenItemTarget {
   return { collection: 'user-submissions', id: row.id }
 }
 
-/** A next step said as a sentence, for a surface with room for one: the link, then the rest. */
+/**
+ * A next step said as a sentence, for a surface with room for one: the link, then the rest.
+ *
+ * ⚠ **It never restates the pill or `lines`**: the digest draws all three side by side, so a
+ * sentence that says what is wrong says it twice.
+ */
 export interface ActionPrompt {
   /** A clause opening the sentence with a link of its own, to somewhere other than the CMS. */
   lead?: { href: string; link: string; text: string }
-  /** Words ahead of the link, for a sentence that says what is wrong first. */
+  /** Words joining the lead to the link. */
   before?: string
   link: string
   after: string

@@ -502,15 +502,14 @@ describe('SendDigests job', () => {
       const html = String(sent[0]!.html)
       expect(html).toContain('Essonne Digest Site')
       expect(html).toContain('Search problem')
-      expect(html).toContain('Google is unable to read your map embed')
+      expect(html).toContain('so that Google can read your map')
       expect(html).not.toContain('Classes')
       expect(html).toContain(`/admin/collections/clients/${client.id}/install`)
       // The missing map first: visitors see nothing at all.
       expect(html.indexOf('Missing Digest Site')).toBeLessThan(html.indexOf('Essonne Digest Site'))
       expect(html).toContain('Map not found')
-      expect(html).toContain('The map was not detected on')
       expect(html).toContain('href="https://missing-digest.example/carte"')
-      expect(html).toContain('so we can no longer send search engines (Google) to your website')
+      expect(html).toContain('we cannot send people from Google to your website')
       expect(html).toContain(`/admin/collections/clients/${missing.id}/install`)
       expect((await watermarksOf(managerId)).service?.open_items).toBeTruthy()
 

@@ -602,19 +602,18 @@ export function buildMilestones(args: {
           ...(model.stage === 'verifying' ? { status: 'Checking…' } : {}),
         }
 
-  // The element's own box, which only a confirmed install has an answer about. An absent box on a
-  // live install is room — the same reading `problems` takes, so the row and the banner agree.
-  const box = verification?.verified?.tooSmall
+  // Only a confirmed install has an answer about its size. Read off `problems`, so the row and the
+  // banner agree; the banner is what quotes the measured box.
   const room: Milestone = model.problems.includes('room')
     ? row(
         'room',
-        'Enough room',
+        'Map size',
         'failed',
-        box ? `${formatEmbedBox(box)} pixels — too small for the map` : undefined,
+        `Embed size must be increased to at least ${MIN_EMBED_BOX} pixels.`,
       )
     : ['verified', 'warnings'].includes(model.stage)
-      ? row('room', 'Enough room', 'done', `The map has room where you put it on ${site}`)
-      : row('room', 'Enough room', 'todo')
+      ? row('room', 'Map size', 'done', `The map has room where you put it on ${site}`)
+      : row('room', 'Map size', 'todo')
 
   const probe = verification?.routingProbe?.verdict
   return [
