@@ -71,7 +71,7 @@ async function main(): Promise<void> {
 }
 
 // ⚠ `exitAfterFlush` only from here: it is asynchronous, so a call inside
-// `main` would schedule the exit and carry on running.
+// `main` has to be awaited or it schedules the exit and carries on running.
 main().then(
   () => exitAfterFlush(0),
   (error) => {

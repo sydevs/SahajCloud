@@ -266,16 +266,18 @@ is a **silent no-op** and the `s-maxage` TTL is the only invalidation.
 > or a refused purge, to Sentry at `error`.
 
 ⚠ **A write queues its tags; it does not send a request.** One purge carries every tag dirtied in
-the second after the first write of a burst, and is retried twice when Cloudflare answers `429` or
-code `1134`. Re-saving 566 classes one at a time is what exhausted the rate limit before this:
-134 purges were refused, the run's last among them, and `events` stayed stale until it was purged
-by hand (#1394). The queue bounds a burst at one request a second against a 100-tags-per-call
-ceiling, and the whole tag vocabulary is the 17 slugs in `CACHE_TTLS`, so one request carries every
-dirty tag.
+a window, so a bulk write cannot spend the rate limit one row at a time: re-saving 566 classes did
+exactly that, and 134 purges were refused with the run's last among them, leaving `events` stale
+until it was purged by hand (#1394). `src/plugins/cache/purge.ts` owns the window and what is
+asked again — a batch is one call against a 100-tags-per-call ceiling, and `CACHE_TTLS` is the
+whole tag vocabulary, so every dirty tag fits in one.
 
 ⚠ **A process that exits rather than serving must call `flushCachePurges` first**, or the trailing
 purge its last writes queued is dropped. `exitAfterFlush` (`scripts/lib/payloadBoot.ts`) does it
-for every operator script, which is why a writing script exits only through it.
+for every operator script. **`pnpm payload jobs:run` is the one writing exit it does not reach** —
+Payload's own CLI ends the process, so an `ExpireEvents` sweep run that way leaves its last purge
+unsent and the `events` TTL to invalidate. It was already racing the request before the queue
+existed; queue it through a server, or purge the tag by hand after.
 
 ### Globals are cacheable reads too (#710)
 

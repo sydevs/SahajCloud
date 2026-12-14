@@ -18,7 +18,6 @@ import {
   checkCloudflarePurge,
   flushCachePurges,
   PURGE_CHECK_TAG,
-  purgeCloudflareCache,
   queueCachePurge,
 } from '@/plugins/cache/purge'
 
@@ -74,149 +73,48 @@ beforeEach(() => {
   vi.unstubAllEnvs()
 })
 
-describe('purgeCloudflareCache', () => {
-  it('is a no-op (returns false, no request) when zone/token are unset', async () => {
-    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'production')
-    const fetchFn = vi.fn()
-    expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(false)
-    expect(fetchFn).not.toHaveBeenCalled()
-  })
-
-  it("is a no-op on a PR preview, which carries production's key and zone", async () => {
-    configure()
-    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'pr-1234')
-    const fetchFn = vi.fn()
-    expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(false)
-    expect(fetchFn).not.toHaveBeenCalled()
-  })
-
-  it('POSTs a tag purge to the configured zone', async () => {
-    configure()
-    const fetchFn = vi.fn().mockResolvedValue(response(200, { success: true }))
-    const ok = await purgeCloudflareCache(
-      { tags: ['meditations', 'lectures'] },
-      { fetchFn, logger },
-    )
-    expect(ok).toBe(true)
-    expect(fetchFn).toHaveBeenCalledTimes(1)
-    const [url, init] = fetchFn.mock.calls[0] as [
-      string,
-      RequestInit & { headers: Record<string, string> },
-    ]
-    expect(url).toBe('https://api.cloudflare.com/client/v4/zones/zone123/purge_cache')
-    expect(init.method).toBe('POST')
-    expect(init.headers.Authorization).toBe('Bearer token-abc')
-    expect(JSON.parse(init.body as string)).toEqual({ tags: ['meditations', 'lectures'] })
-  })
-
-  it('falls back to files when no tags are given', async () => {
-    configure()
-    const fetchFn = vi.fn().mockResolvedValue(response(200, { success: true }))
-    await purgeCloudflareCache({ files: ['https://cloud.example/x'] }, { fetchFn, logger })
-    const init = fetchFn.mock.calls[0][1] as RequestInit
-    expect(JSON.parse(init.body as string)).toEqual({ files: ['https://cloud.example/x'] })
-  })
-
-  it('returns false without a request when neither tags nor files are given', async () => {
-    configure()
-    const fetchFn = vi.fn()
-    expect(await purgeCloudflareCache({}, { fetchFn, logger })).toBe(false)
-    expect(fetchFn).not.toHaveBeenCalled()
-  })
-
-  it('is best-effort: returns false (never throws) when the request rejects', async () => {
-    configure()
-    const fetchFn = vi.fn().mockRejectedValue(new Error('network'))
-    expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(false)
-    expect(logger.warn).toHaveBeenCalled()
-  })
-
-  it('returns false on a non-OK response', async () => {
-    configure()
-    const fetchFn = vi.fn().mockResolvedValue(response(403, { success: false }))
-    expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(false)
-    expect(logger.warn).toHaveBeenCalled()
-  })
-
-  // The silence this plugin's check exists to break: a refusal Cloudflare
-  // answers 200 is still a refusal, and every caller discards the boolean.
-  it('returns false on a 200 that says success: false, warning with the codes', async () => {
-    configure()
-    const fetchFn = vi
-      .fn()
-      .mockResolvedValue(response(200, { success: false, errors: [{ code: 10000, message: 'x' }] }))
-    expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(false)
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ reason: 'HTTP 200 (10000 x)' }),
-    )
-  })
-
-  it('treats an OK response with an unreadable body as accepted', async () => {
-    configure()
-    const fetchFn = vi.fn().mockResolvedValue(new Response('not json', { status: 200 }))
-    expect(await purgeCloudflareCache({ tags: ['meditations'] }, { fetchFn, logger })).toBe(true)
-    expect(logger.warn).not.toHaveBeenCalled()
-  })
-
-  // The refusal a burst earns, and the one the TTL would otherwise have to
-  // cover: asking again is what makes the purge after a burst land (#1394).
-  describe('the rate limit', () => {
-    beforeEach(() => vi.useFakeTimers())
-    afterEach(() => vi.useRealTimers())
-
-    /** Run the call to its end with the backoff skipped. */
-    const settled = async <T>(promise: Promise<T>): Promise<T> => {
-      await vi.runAllTimersAsync()
-      return promise
-    }
-
-    it.each([
-      ['a 429', rateLimited()],
-      ['a 200 carrying code 1134', rateLimited(200)],
-    ])('retries %s and takes the answer after it, warning about neither', async (_, refused) => {
-      configure()
-      const fetchFn = answering(refused, accepted)
-      expect(await settled(purgeCloudflareCache({ tags: ['events'] }, { fetchFn, logger }))).toBe(
-        true,
-      )
-      expect(fetchFn).toHaveBeenCalledTimes(2)
-      expect(logger.warn).not.toHaveBeenCalled()
-    })
-
-    it('warns once, naming the code, when the limit outlasts the attempts', async () => {
-      configure()
-      const fetchFn = answering(rateLimited())
-      expect(await settled(purgeCloudflareCache({ tags: ['events'] }, { fetchFn, logger }))).toBe(
-        false,
-      )
-      expect(fetchFn).toHaveBeenCalledTimes(3)
-      expect(logger.warn).toHaveBeenCalledTimes(1)
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.objectContaining({ reason: expect.stringContaining('1134') as string }),
-      )
-    })
-
-    // A missing permission or a wrong zone answers the same however often it is asked.
-    it('does not retry a refusal that is not the rate limit', async () => {
-      configure()
-      const fetchFn = answering(() => response(403, { success: false }))
-      expect(await settled(purgeCloudflareCache({ tags: ['events'] }, { fetchFn, logger }))).toBe(
-        false,
-      )
-      expect(fetchFn).toHaveBeenCalledTimes(1)
-    })
-  })
-})
-
 /**
- * The coalescing queue (#1394): one purge carries every tag dirtied around it,
- * so a bulk write cannot spend the zone's rate limit one row at a time.
+ * The write path, through its only entry point. Every case drives the queue
+ * rather than a sender beneath it: a direct send is what #1394 removed.
  */
 describe('queueCachePurge', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(async () => {
     await settle()
     vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('queues nothing, and starts no timer, when zone and token are unset', async () => {
+    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'production')
+    const fetchFn = answering(accepted)
+    queueCachePurge(['meditations'], { fetchFn, logger })
+    expect(vi.getTimerCount()).toBe(0)
+    await settle()
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
+  it("queues nothing on a PR preview, which carries production's key and zone", async () => {
+    configure()
+    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'pr-1234')
+    const fetchFn = answering(accepted)
+    queueCachePurge(['meditations'], { fetchFn, logger })
+    expect(vi.getTimerCount()).toBe(0)
+    await settle()
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
+  it('POSTs a tag purge to the configured zone', async () => {
+    configure()
+    const fetchFn = answering(accepted)
+    queueCachePurge(['meditations', 'lectures'], { fetchFn, logger })
+    await settle()
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchFn.mock.calls[0]!
+    expect(url).toBe('https://api.cloudflare.com/client/v4/zones/zone123/purge_cache')
+    expect(init!.method).toBe('POST')
+    expect((init!.headers as Record<string, string>).Authorization).toBe('Bearer token-abc')
+    expect(sent(fetchFn)).toEqual([{ tags: ['meditations', 'lectures'] }])
   })
 
   it('sends one purge for 50 writes inside the window, not 50', async () => {
@@ -242,50 +140,118 @@ describe('queueCachePurge', () => {
   // was composed before it, and its own change would never be purged.
   it('opens a fresh window for a write that arrives while the request is in flight', async () => {
     configure()
-    const fetchFn = vi.fn(async () => {
+    const fetchFn = vi.fn((_url: RequestInfo | URL, _init?: RequestInit) => {
       if (fetchFn.mock.calls.length === 1) queueCachePurge(['pages'], { fetchFn, logger })
-      return response(200, { success: true })
+      return Promise.resolve(response(200, { success: true }))
     })
     queueCachePurge(['events'], { fetchFn, logger })
     await settle()
     expect(sent(fetchFn)).toEqual([{ tags: ['events'] }, { tags: ['pages'] }])
   })
 
-  it('queues nothing, and starts no timer, outside production', () => {
+  it('is best-effort: warns, and never rejects, when the request rejects', async () => {
     configure()
-    vi.stubEnv('RAILWAY_ENVIRONMENT_NAME', 'pr-1234')
-    const fetchFn = answering(accepted)
-    queueCachePurge(['events'], { fetchFn, logger })
-    expect(vi.getTimerCount()).toBe(0)
-    expect(fetchFn).not.toHaveBeenCalled()
+    const fetchFn = vi.fn(() => Promise.reject(new Error('network')))
+    queueCachePurge(['meditations'], { fetchFn, logger })
+    await expect(settle()).resolves.toBeUndefined()
+    expect(logger.warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('warns on a non-OK response', async () => {
+    configure()
+    const fetchFn = answering(() => response(403, { success: false }))
+    queueCachePurge(['meditations'], { fetchFn, logger })
+    await settle()
+    expect(logger.warn).toHaveBeenCalledTimes(1)
+  })
+
+  // The silence this plugin's check exists to break: a refusal Cloudflare
+  // answers 200 is still a refusal, and no caller reads a return value.
+  it('warns with the codes on a 200 that says success: false', async () => {
+    configure()
+    const fetchFn = answering(() =>
+      response(200, { success: false, errors: [{ code: 10000, message: 'x' }] }),
+    )
+    queueCachePurge(['meditations'], { fetchFn, logger })
+    await settle()
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'HTTP 200 (10000 x)' }),
+    )
+  })
+
+  it('treats an OK response with an unreadable body as accepted', async () => {
+    configure()
+    const fetchFn = answering(() => new Response('not json', { status: 200 }))
+    queueCachePurge(['meditations'], { fetchFn, logger })
+    await settle()
+    expect(logger.warn).not.toHaveBeenCalled()
+  })
+
+  // The refusal a burst earns, and the one the TTL would otherwise have to
+  // cover: asking again is what makes the purge after a burst land (#1394).
+  describe('the rate limit', () => {
+    it.each([
+      ['a 429', rateLimited()],
+      ['a 200 carrying code 1134', rateLimited(200)],
+    ])('asks again after %s and takes the answer, warning about neither', async (_, refused) => {
+      configure()
+      const fetchFn = answering(refused, accepted)
+      queueCachePurge(['events'], { fetchFn, logger })
+      await settle()
+      expect(fetchFn).toHaveBeenCalledTimes(2)
+      expect(logger.warn).not.toHaveBeenCalled()
+    })
+
+    it('warns once, naming the code, when the limit outlasts the attempts', async () => {
+      configure()
+      const fetchFn = answering(rateLimited())
+      queueCachePurge(['events'], { fetchFn, logger })
+      await settle()
+      expect(fetchFn).toHaveBeenCalledTimes(3)
+      expect(logger.warn).toHaveBeenCalledTimes(1)
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: expect.stringContaining('1134') as string }),
+      )
+    })
+
+    // A missing permission or a wrong zone answers the same however often it is asked.
+    it('does not ask again after a refusal that is not the rate limit', async () => {
+      configure()
+      const fetchFn = answering(() => response(403, { success: false }))
+      queueCachePurge(['events'], { fetchFn, logger })
+      await settle()
+      expect(fetchFn).toHaveBeenCalledTimes(1)
+    })
   })
 
   // What `exitAfterFlush` buys an operator script: without it the process ends
   // on top of a purge it never sent.
-  it('resolves the flush only once the pending request has answered', async () => {
-    configure()
-    let answer = () => {}
-    const fetchFn = vi.fn(
-      () =>
-        new Promise<Response>((resolve) => {
-          answer = () => resolve(response(200, { success: true }))
-        }),
-    )
-    let flushed = false
-    queueCachePurge(['events'], { fetchFn, logger })
-    void flushCachePurges().then(() => (flushed = true))
+  describe('flushCachePurges', () => {
+    it('resolves only once the pending request has answered', async () => {
+      configure()
+      let answer = () => {}
+      const fetchFn = vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = () => resolve(response(200, { success: true }))
+          }),
+      )
+      let flushed = false
+      queueCachePurge(['events'], { fetchFn, logger })
+      void flushCachePurges().then(() => (flushed = true))
 
-    await vi.runAllTimersAsync()
-    expect(fetchFn).toHaveBeenCalledTimes(1)
-    expect(flushed).toBe(false)
+      await vi.runAllTimersAsync()
+      expect(fetchFn).toHaveBeenCalledTimes(1)
+      expect(flushed).toBe(false)
 
-    answer()
-    await vi.runAllTimersAsync()
-    expect(flushed).toBe(true)
-  })
+      answer()
+      await vi.runAllTimersAsync()
+      expect(flushed).toBe(true)
+    })
 
-  it('resolves at once when nothing is queued', async () => {
-    await expect(flushCachePurges()).resolves.toBeUndefined()
+    it('resolves at once when nothing is queued', async () => {
+      await expect(flushCachePurges()).resolves.toBeUndefined()
+    })
   })
 })
 

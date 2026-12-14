@@ -24,9 +24,8 @@ import { queueCachePurge } from './purge'
  * - **Purge-on-write** — the Payload plugin below (folded in from the former
  *   `cachePurge` plugin), best-effort Cloudflare purge for the collections and
  *   globals that back the cached reads. The Cloudflare edge is the only cache
- *   this app invalidates: one cache, one invalidation point. A write queues its
- *   tags rather than sending a request, so a bulk write sends one purge a
- *   window instead of one a row (`./purge`).
+ *   this app invalidates: one cache, one invalidation point. A write queues
+ *   its tags rather than sending a request (`./purge`).
  *
  * NB: response-header emission for built-in reads lives in Next.js middleware,
  * not in this Payload plugin — Payload plugins can't hook HTTP response headers

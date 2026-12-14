@@ -55,7 +55,7 @@ async function main(): Promise<void> {
   )
   if (!process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) {
     console.error('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN is not set; nothing can be looked up.')
-    exitAfterFlush(1)
+    await exitAfterFlush(1)
     return
   }
 
@@ -153,7 +153,7 @@ async function main(): Promise<void> {
   for (const failure of failures) {
     console.log(`  ${failure.id} ${failure.name} (${failure.mapboxId}): ${failure.reason}`)
   }
-  exitAfterFlush(failures.length > 0 ? 1 : 0)
+  await exitAfterFlush(failures.length > 0 ? 1 : 0)
 }
 
 main().catch((error) => {

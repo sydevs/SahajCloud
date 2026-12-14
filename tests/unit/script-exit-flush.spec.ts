@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { flushCachePurges } = vi.hoisted(() => ({ flushCachePurges: vi.fn() }))
 vi.mock('@/plugins/cache', () => ({ flushCachePurges }))
@@ -24,6 +24,10 @@ describe('exitAfterFlush', () => {
     }) as never)
     vi.spyOn(process, 'exit').mockImplementation((() => void order.push('exit')) as never)
   })
+
+  // Both spies are on the process, not a module, so a reporter writing to
+  // stdout after a case would land in `order`.
+  afterEach(() => vi.restoreAllMocks())
 
   it('sends every queued purge before stdout flushes and the process exits', async () => {
     await exitAfterFlush(0)
