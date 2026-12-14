@@ -77,21 +77,30 @@ describe('atlasSitemap endpoint', () => {
   const region: Record<string, number> = {}
   const event: Record<string, number> = {}
 
-  const mockReq = (user: TestUser, query: Record<string, unknown> = {}) =>
+  /**
+   * `locale` is spelled the way `createPayloadRequest` leaves a `?locale=`: the
+   * parameter verbatim on `searchParams`, and `req.locale` resolved from it.
+   * That pair is what `webUrl` reads to tell a named locale from a default one
+   * (`@/lib/utilities/requestLocale`); the derivation itself is pinned through
+   * the real REST pipeline in `region-canonical-url.int.spec.ts`.
+   */
+  const mockReq = (user: TestUser, query: Record<string, unknown> = {}, locale?: string) =>
     ({
       payload,
-      query,
+      query: locale === undefined ? query : { ...query, locale },
       headers: new Headers(),
       routeParams: {},
       context: {},
       user,
+      ...(locale === undefined ? {} : { searchParams: new URLSearchParams({ locale }), locale }),
     }) as unknown as PayloadRequest
 
   async function callSitemap(
     user: TestUser,
     query: Record<string, unknown> = {},
+    locale?: string,
   ): Promise<{ status: number; headers: Headers; body: SitemapBody }> {
-    const response = (await atlasSitemap.handler(mockReq(user, query))) as Response
+    const response = (await atlasSitemap.handler(mockReq(user, query, locale))) as Response
     return { status: response.status, headers: response.headers, body: await response.json() }
   }
 
@@ -650,6 +659,41 @@ describe('atlasSitemap endpoint', () => {
       } finally {
         await setFallback(Number(fallbackClient!.id))
       }
+    })
+  })
+
+  describe('a locale it is sent', () => {
+    /**
+     * The sitemap covers every relevant language through `/seo`'s alternates, and
+     * `route` is the key every consumer joins on — so one page per route, whatever
+     * the caller asks in (#1391). `generated` is a timestamp, so the comparison is
+     * of `urls`, which is the whole of the rest of the body.
+     */
+    it('publishes the same URLs with and without one', async () => {
+      const plain = await callSitemap(nlClient)
+      const french = await callSitemap(nlClient, {}, 'fr')
+      expect(french.status).toBe(200)
+      expect(french.body.urls).toEqual(plain.body.urls)
+    })
+
+    it('while that same request does move a document’s own webUrl', async () => {
+      // Without this the case above would pass on a request that named nothing.
+      // The NL client publishes no French page, so a French read of one of its
+      // own regions resolves to We Meditate's instead.
+      const { docs } = await payload.find({
+        collection: 'regions',
+        where: { id: { equals: region.amsterdam } },
+        depth: 0,
+        select: { webPath: true, webUrl: true },
+        overrideAccess: true,
+        req: mockReq(nlClient, {}, 'fr'),
+      })
+      const amsterdam = docs[0] as { webPath?: string | null; webUrl?: string | null }
+      const published = (await callSitemap(nlClient)).body.urls.find(
+        (url) => url.route === amsterdam.webPath,
+      )
+      expect(published?.loc).toBeTruthy()
+      expect(amsterdam.webUrl).not.toBe(published?.loc)
     })
   })
 
