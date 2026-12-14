@@ -57,10 +57,10 @@ const openapi = {
  * free to disagree with `canonicalUrl.ts` about mount joining, trailing slashes
  * and query-vs-path routing. A sitemap is the one artefact whose whole job is to
  * publish URLs a crawler will fetch, so a disagreement there is a set of 404s
- * submitted to Google on purpose. `loc` is therefore the document's own `webUrl`
- * — the identical field `/seo` returns as `canonical`, read from the identical
- * place — and `tests/int/atlas-sitemap.int.spec.ts` asserts the two agree rather
- * than trusting that they do.
+ * submitted to Google on purpose. `loc` is therefore the document's own `webUrl`,
+ * which `/seo` resolves its `canonical` through as well — one resolver, reached
+ * two ways — and `tests/int/atlas-sitemap.int.spec.ts` asserts the two agree
+ * rather than trusting that they do.
  *
  * **Contract notes a consumer must not guess at:**
  *

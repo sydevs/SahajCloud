@@ -26,7 +26,5 @@ export function requestedLocale(req: PayloadRequest): string | undefined {
 export function localeFreeReq(req: PayloadRequest): PayloadRequest {
   const searchParams = new URLSearchParams(req.searchParams)
   searchParams.delete('locale')
-  const query = { ...req.query }
-  delete query.locale
-  return { ...req, searchParams, query } as PayloadRequest
+  return { ...req, searchParams } as PayloadRequest
 }

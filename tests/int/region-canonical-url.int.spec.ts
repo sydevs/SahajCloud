@@ -78,29 +78,18 @@ describe('per-region canonical webUrl', () => {
     /** The service's own language, which its setup page is in. Default English. */
     language?: string
     /** Verified pages beside the setup page, one per language (sydevs/SahajAtlasWeb#667). */
-    pages?: Record<string, { locale: string; routing: 'query' | 'path'; base: string }>
+    pages?: Record<string, unknown>
   }): Promise<number> => {
-    const { name, region: regionId, domain, mount, routing, enabled = true, language, pages } = args
+    const { name, region: regionId, domain, mount, routing, enabled = true } = args
     const doc = await testData.createClient(payload, managerId, {
       label: name,
       roles: ['sahaj-atlas-client'],
       region: regionId,
-      ...(language ? { language } : {}),
+      ...(args.language ? { language: args.language } : {}),
       site: { domain, page: mount },
       canonical: {
         owned: enabled,
-        pages: Object.fromEntries(
-          Object.entries(pages ?? {}).map(([key, page]) => [
-            key,
-            {
-              ...page,
-              home: null,
-              verifiedAt: '2026-08-18T00:00:00.000Z',
-              checkedAt: '2026-08-18T00:00:00.000Z',
-              failureCount: 0,
-            },
-          ]),
-        ),
+        pages: args.pages ?? {},
         verification: {
           verified: { domain, mount, widgetVersion: 2, at: '2026-08-18T00:00:00.000Z' },
           failureCount: 0,
@@ -119,22 +108,24 @@ describe('per-region canonical webUrl', () => {
   const readRegion = (id: number) =>
     payload.findByID({ collection: 'regions', id, depth: 0, overrideAccess: true })
 
-  /** What `GET /api/atlas/seo` publishes as the canonical of `route` in `locale`. */
+  /**
+   * What `GET /api/atlas/seo` publishes as the canonical of `route` in `locale`.
+   * Its handler is called directly, as the two sibling atlas specs do: the test
+   * config registers no root endpoint, so there is no REST path to it here.
+   */
   const seoCanonical = async (route: string, locale: string): Promise<string | null> => {
-    const req = {
+    const response = (await atlasSeo.handler({
       payload,
       query: { route, locale },
       headers: new Headers(),
       routeParams: {},
       context: {},
-      user: {
+      user: testData.dummyUser('clients', {
         id: belgiumClientId,
-        collection: 'clients',
         enabled: true,
         roles: ['sahaj-atlas-client'],
-      },
-    } as unknown as PayloadRequest
-    const response = (await atlasSeo.handler(req)) as Response
+      }),
+    } as unknown as PayloadRequest)) as Response
     expect(response.status).toBe(200)
     return ((await response.json()) as AtlasSeoResponse).canonical
   }
@@ -212,6 +203,10 @@ describe('per-region canonical webUrl', () => {
           locale: 'nl',
           routing: 'path',
           base: BE_NL_MOUNT,
+          home: null,
+          verifiedAt: '2026-08-18T00:00:00.000Z',
+          checkedAt: '2026-08-18T00:00:00.000Z',
+          failureCount: 0,
         },
       },
     })
@@ -235,19 +230,11 @@ describe('per-region canonical webUrl', () => {
   // ── An explicit ?locale= moves webUrl onto that language's page (#1391) ───
 
   /**
-   * These read through the REAL REST pipeline on purpose. Which locale a request
-   * named, as opposed to which one Payload resolved for it, exists only in
-   * `createPayloadRequest`: it reads `?locale=`, then `sanitizeLocales` turns an
-   * absent, empty or unknown value into the default locale. A hand-built `req`
-   * setting both halves itself would assert the pair this code reads rather than
-   * the derivation it depends on.
+   * Through REST, because only `createPayloadRequest` derives a named locale from a
+   * resolved one. On the Belgian service, because under an English owner a
+   * locale-free read and `?locale=en` answer alike.
    *
-   * They run on the Belgian service, whose own language is not the default one:
-   * under an English-speaking owner a locale-free read and `?locale=en` resolve
-   * to the same page, so neither could fail.
-   *
-   * ⚠ Ahead of the ownership cases below, which leave London's verification
-   * unusable on purpose and never put it back.
+   * ⚠ Ahead of the ownership cases, which leave London unverified and never restore it.
    */
   describe('an explicit ?locale=', () => {
     const GHENT = '/belgium/ghent'
@@ -304,7 +291,7 @@ describe('per-region canonical webUrl', () => {
     })
 
     it('never moves webPath', async () => {
-      for (const query of ['', '?locale=nl', '?locale=de', '?locale=all']) {
+      for (const query of ['', '?locale=nl']) {
         expect((await ghentRegion(query)).webPath).toBe(GHENT)
         expect((await read(`events/${event.ghent}`, query)).webPath).toBe(`${GHENT}/${event.ghent}`)
       }

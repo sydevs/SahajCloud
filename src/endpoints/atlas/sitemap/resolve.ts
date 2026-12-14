@@ -21,10 +21,9 @@ import { fallbackRegionIds, ownedRegionIds, sitemapUrls } from './sitemapUrls'
  */
 
 /**
- * The fields one sitemap row is built from. `webPath` / `webUrl` are the same
- * virtual fields `GET /api/atlas/seo` reads its `route` / `canonical` from —
- * reading them here, rather than composing a URL from the owner's domain, is
- * what makes the two byte-identical by construction.
+ * The fields one sitemap row is built from. `webUrl`'s own hook runs the resolver
+ * `/seo` resolves its `canonical` through, so reading the field here rather than
+ * composing a URL makes the two byte-identical by construction.
  *
  * A region's pair derives from the document id alone, so nothing extra has to be
  * co-selected. An event's derives from `region` and `_status`, which the fields'

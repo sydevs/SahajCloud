@@ -18,6 +18,7 @@ import {
 import { findManagerForRegion, managerDisplayName } from '@/lib/notifications/recipients'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
+import { localeFreeReq } from '@/lib/utilities/requestLocale'
 import { hostOf } from '@/lib/utilities/url'
 import type { Client, Event, ProjectSlug, Region } from '@/payload-types'
 import {
@@ -233,6 +234,10 @@ export const responsibilityLabel = (responsibility: Responsibility): string =>
  * The roles read asks for `locale: 'all'`, and `createLocalReq` assigns
  * `req.locale` onto the object it is handed — so passing the caller's own
  * request would repoint the rest of their operation at `all` (#609).
+ *
+ * ⚠ **And through `localeFreeReq`**: these emails name each document's setup page, and a
+ * `webUrl` read under a copy still claiming the caller's `?locale=` names that language's
+ * page instead (#1391).
  */
 export async function summarizeGrants({
   collection,
@@ -274,7 +279,7 @@ export async function summarizeGrants({
   // stranger's roles.
   if (collection !== MANAGERS_COLLECTION) return [{ ...empty[0]!, project: current }]
 
-  const isolated = req ? localeIsolatedReq(req) : undefined
+  const isolated = req ? localeFreeReq(localeIsolatedReq(req)) : undefined
   const managed = await readManaged(payload, id, isolated, only, describe)
   // An admin holds every role, so none is worth naming — but the regions and
   // events naming them are still theirs to look after.

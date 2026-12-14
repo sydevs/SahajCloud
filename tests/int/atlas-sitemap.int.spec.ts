@@ -78,11 +78,9 @@ describe('atlasSitemap endpoint', () => {
   const event: Record<string, number> = {}
 
   /**
-   * `locale` is spelled the way `createPayloadRequest` leaves a `?locale=`: the
-   * parameter verbatim on `searchParams`, and `req.locale` resolved from it.
-   * That pair is what `webUrl` reads to tell a named locale from a default one
-   * (`@/lib/utilities/requestLocale`); the derivation itself is pinned through
-   * the real REST pipeline in `region-canonical-url.int.spec.ts`.
+   * `locale` is spelled as `createPayloadRequest` leaves a `?locale=`: verbatim on
+   * `searchParams`, resolved on `req.locale`. That derivation is pinned through the
+   * REST pipeline in `region-canonical-url.int.spec.ts`.
    */
   const mockReq = (user: TestUser, query: Record<string, unknown> = {}, locale?: string) =>
     ({

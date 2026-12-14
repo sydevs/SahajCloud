@@ -487,7 +487,8 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       canonical: {
         type: ['string', 'null'],
         description:
-          'The document’s own `webUrl` read in `locale`, never recomputed. ' +
+          'The route on the owner’s page in `locale`, which is the document’s own ' +
+          '`webUrl` read in that locale. ' +
           'On a root route it is your own verified embed page, with no route ' +
           'appended, or `{page}/world` (`?atlas=/world` under query routing) when you ' +
           'own a home region, whose own canonical is your embed page. `null` when no owning client can publish one.',
