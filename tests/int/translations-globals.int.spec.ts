@@ -515,16 +515,17 @@ describe('Translations Globals Configuration', () => {
     }
 
     /**
-     * The declarations the two cases below judge: those naming a path or a
-     * parameter.
+     * Whether a declaration composes a URL at all.
      *
-     * One naming neither changes the panel's origin instead, which
-     * `composeTargetUrl` answers with `null` by design.
+     * One naming neither a path nor a parameter changes the panel's origin
+     * instead, which `composeTargetUrl` answers with `null` by design.
      */
+    const composes = (target: PreviewTarget) =>
+      target.path !== undefined || target.params !== undefined
+
+    /** The declarations the two compose cases below judge. */
     const composingTargets = (slug: Slug): [string, PreviewTarget][] =>
-      declaredTargets(slug).filter(
-        ([, target]) => target.path !== undefined || target.params !== undefined,
-      )
+      declaredTargets(slug).filter(([, target]) => composes(target))
 
     it.each(TARGETED)('%s resolves its URL from the locale alone', async (slug) => {
       const [fr, de] = await Promise.all([previewUrl(slug, 'fr'), previewUrl(slug, 'de')])
@@ -621,10 +622,8 @@ describe('Translations Globals Configuration', () => {
     // `PreviewTarget` performs: the page is this repo's to ship, and the panel
     // quietly showing the consumer site instead is the defect.
     it.each(TARGETED)('%s declares nothing this server cannot act on', (slug) => {
-      const composing = new Set(composingTargets(slug).map(([name]) => name))
-
       for (const [name, target] of declaredTargets(slug)) {
-        if (composing.has(name)) continue
+        if (composes(target)) continue
 
         if (target.adminPage !== undefined) {
           expect(isAdminPreviewPage(target.adminPage), name).toBe(true)
