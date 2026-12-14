@@ -167,20 +167,22 @@ describe('atlasSitemap endpoint', () => {
       site: { domain: args.domain, page: args.mount },
       canonical: {
         owned: true,
-        verification: {
-          verified: {
-            domain: args.domain,
-            mount: args.mount,
-            widgetVersion: 2,
-            at: '2026-08-18T00:00:00.000Z',
-          },
-          failureCount: 0,
-          attempts: [],
-          // The shape is the derived verdict (#644).
-          routingProbe: {
-            at: '2026-08-18T00:00:00.000Z',
-            verdict: args.routing,
-            failedAttempts: 0,
+        pages: {
+          [`https://${args.domain}${args.mount}`]: {
+            verified: {
+              domain: args.domain,
+              mount: args.mount,
+              widgetVersion: 2,
+              at: '2026-08-18T00:00:00.000Z',
+            },
+            failureCount: 0,
+            attempts: [],
+            // The shape is the derived verdict (#644).
+            routingProbe: {
+              at: '2026-08-18T00:00:00.000Z',
+              verdict: args.routing,
+              failedAttempts: 0,
+            },
           },
         },
       },

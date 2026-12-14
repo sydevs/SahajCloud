@@ -194,17 +194,19 @@ describe('atlasSeo endpoint', () => {
       site: { domain: OWNER_DOMAIN, page: OWNER_MOUNT },
       canonical: {
         owned: true,
-        verification: {
-          verified: {
-            domain: OWNER_DOMAIN,
-            mount: OWNER_MOUNT,
-            widgetVersion: 2,
-            at: '2026-08-18T00:00:00.000Z',
+        pages: {
+          [`https://${OWNER_DOMAIN}${OWNER_MOUNT}`]: {
+            verified: {
+              domain: OWNER_DOMAIN,
+              mount: OWNER_MOUNT,
+              widgetVersion: 2,
+              at: '2026-08-18T00:00:00.000Z',
+            },
+            failureCount: 0,
+            attempts: [],
+            // The shape is the derived verdict (#644).
+            routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
           },
-          failureCount: 0,
-          attempts: [],
-          // The shape is the derived verdict (#644).
-          routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
         },
       },
       enabled: true,
@@ -919,20 +921,22 @@ describe('atlasSeo endpoint', () => {
           id: owner!.id,
           data: {
             canonical: {
-              verification: {
-                verified: {
-                  domain: OWNER_DOMAIN,
-                  mount: OWNER_MOUNT,
-                  widgetVersion: 2,
-                  at: '2026-08-18T00:00:00.000Z',
-                  home,
-                },
-                failureCount: 0,
-                attempts: [],
-                routingProbe: {
-                  at: '2026-08-18T00:00:00.000Z',
-                  verdict: 'path',
-                  failedAttempts: 0,
+              pages: {
+                [`https://${OWNER_DOMAIN}${OWNER_MOUNT}`]: {
+                  verified: {
+                    domain: OWNER_DOMAIN,
+                    mount: OWNER_MOUNT,
+                    widgetVersion: 2,
+                    at: '2026-08-18T00:00:00.000Z',
+                    home,
+                  },
+                  failureCount: 0,
+                  attempts: [],
+                  routingProbe: {
+                    at: '2026-08-18T00:00:00.000Z',
+                    verdict: 'path',
+                    failedAttempts: 0,
+                  },
                 },
               },
             },
@@ -1002,19 +1006,21 @@ describe('atlasSeo endpoint', () => {
           data: {
             canonical: {
               owned: true,
-              verification: {
-                verified: {
-                  domain: DOMAIN,
-                  mount: '/atlas',
-                  widgetVersion: 2,
-                  at: '2026-08-18T00:00:00.000Z',
-                },
-                failureCount: 0,
-                attempts: [],
-                routingProbe: {
-                  at: '2026-08-18T00:00:00.000Z',
-                  verdict: 'path',
-                  failedAttempts: 0,
+              pages: {
+                [`https://${DOMAIN}/atlas`]: {
+                  verified: {
+                    domain: DOMAIN,
+                    mount: '/atlas',
+                    widgetVersion: 2,
+                    at: '2026-08-18T00:00:00.000Z',
+                  },
+                  failureCount: 0,
+                  attempts: [],
+                  routingProbe: {
+                    at: '2026-08-18T00:00:00.000Z',
+                    verdict: 'path',
+                    failedAttempts: 0,
+                  },
                 },
               },
             },
