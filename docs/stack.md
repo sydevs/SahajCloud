@@ -1,17 +1,49 @@
 # Which tool does each job
 
-The builder's ladder and the scout read this before code is written. Each row names what the repo
-already uses for a job, so nobody writes a second answer to it.
+The builder's ladder and the scout read this before code is written. Each row is a job with one
+owner here that a builder could write a second time.
 
-A row is added after a review correction, or where the repo has two ways and prefers one. A row a
-linter can hold becomes a lint rule and leaves the table.
+- A row stays where lint holds it too: this table is read before the code exists, and lint after.
+- A ban on a syntax lives only in lint, with its reason in the message (`eslint.config.mjs`).
+- A job that a path-scoped guide owns is one line pointing at the guide.
 
-| Job                                             | Use                                                                                    | Not                                                                        | Example                                              |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------- |
-| A field's validation                            | The type's own validator from `payload/shared`, composed (`src/collections/AGENTS.md`) | A `validate` that replaces it                                              | `src/collections/Pages/parentField.ts`               |
-| A type for stored data                          | `src/payload-types.ts` (`src/types/AGENTS.md`)                                         | A hand-written copy                                                        | `src/types/schedule.ts`                              |
-| Reading or writing CSV                          | `csv-parse/sync`, `csv-stringify/sync`                                                 | A split or join on commas                                                  | `src/plugins/eventImport/csv/upload.ts`              |
-| Dates, recurrence, timezones                    | `@js-temporal/polyfill`, `rrule-temporal` (`src/fields/AGENTS.md`)                     | `rrule`, offset arithmetic on `Date`                                       | `src/lib/schedule/icsBuilder.ts`                     |
-| A document slug or an anchor                    | `@/fields/slugify`                                                                     | A second slugifier. The `slugify` package spells an ASCII storage key only | `src/fields/slugify.ts`                              |
-| A translated string in server code              | `createTranslator` (`docs/rules/email.md`)                                             | A literal per locale                                                       | `src/lib/translations/translator.ts`                 |
-| An admin component reading or posting to `/api` | `payloadListFetcher`, `postJson`                                                       | A bare `fetch`                                                             | `src/components/admin/helpers/payloadListFetcher.ts` |
+## Held by lint
+
+`OWNED` in `eslint.config.mjs` refuses the import outside the owner, and `no-console` the last row.
+
+| Job                                           | Use                                                                       | Not                                                                        | Example                                |
+| --------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------- |
+| Signing or verifying a token                  | `signToken`, `verifyToken`                                                | `jose` at a call site                                                      | `src/lib/utilities/signedToken.ts`     |
+| A timezone list or check                      | `@/lib/timezones`                                                         | `@vvo/tzdb`. `Intl.supportedValuesOf` varies with the host's ICU           | `src/lib/timezones/index.ts`           |
+| Countries and their regions                   | `@/lib/geography`                                                         | `country-region-data`, a hand-kept list                                    | `src/lib/geography/index.ts`           |
+| An audio file's duration                      | `extractAudioDuration`                                                    | `music-metadata` at a call site                                            | `src/lib/audio/duration.ts`            |
+| Object storage: R2, Cloudflare Images, Stream | the adapters in `src/plugins/storage` (`docs/rules/storage.md`)           | an `@aws-sdk/*` client elsewhere                                           | `src/plugins/storage/storagePlugin.ts` |
+| Sizing an uploaded image                      | a Cloudflare Images variant (`docs/rules/storage.md`)                     | `sharp`, which draws the email icon PNG only                               | `src/plugins/storage/urlFields.ts`     |
+| A document slug or an anchor                  | `@/fields/slugify`                                                        | A second slugifier. The `slugify` package spells an ASCII storage key only | `src/fields/slugify.ts`                |
+| Dates, recurrence, timezones                  | `@js-temporal/polyfill`, `rrule-temporal` (`src/fields/AGENTS.md`)        | `rrule`, offset arithmetic on `Date`                                       | `src/lib/schedule/icsBuilder.ts`       |
+| Code one job needs                            | the job's own folder; `src/lib` once two owners need it (`src/AGENTS.md`) | an import into `@/jobs/<Job>/` from outside `src/jobs`                     | `src/jobs/Digests/buildDigest.ts`      |
+| A log line                                    | `payload.logger` on the server, `clientLogger` in a client component      | `console.*`                                                                | `src/lib/logger/clientLogger.ts`       |
+
+## Held by this table only
+
+| Job                                             | Use                                                                                    | Not                                                                                                              | Example                                              |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| A field's validation                            | The type's own validator from `payload/shared`, composed (`src/collections/AGENTS.md`) | A `validate` that replaces it                                                                                    | `src/collections/Pages/parentField.ts`               |
+| A type for stored data                          | `src/payload-types.ts` (`src/types/AGENTS.md`)                                         | A hand-written copy                                                                                              | `src/types/schedule.ts`                              |
+| Reading or writing CSV                          | `csv-parse/sync`, `csv-stringify/sync`                                                 | A split or join on commas                                                                                        | `src/plugins/eventImport/csv/upload.ts`              |
+| A translated string in server code              | `createTranslator` (`docs/rules/email.md`)                                             | A literal per locale                                                                                             | `src/lib/translations/translator.ts`                 |
+| An admin component reading or posting to `/api` | `payloadListFetcher`, `postJson`, `postAndReload`                                      | A bare `fetch`                                                                                                   | `src/components/admin/helpers/payloadListFetcher.ts` |
+| An environment value on the server              | `serverEnv` from `@/lib/env`                                                           | `process.env.X`. A browser read is the one exception, as a literal `process.env.NEXT_PUBLIC_X` (`src/AGENTS.md`) | `src/lib/env/server.ts`                              |
+| A call to another service                       | `fetch` with `AbortSignal.timeout`, retried by `p-retry`                               | A call with no timeout, a hand-written retry loop                                                                | `src/lib/mapbox/geocoder.ts`                         |
+| The same work over many records                 | `p-map` with a `concurrency`                                                           | An unbounded `Promise.all` over a collection                                                                     | `src/plugins/eventImport/rows.ts`                    |
+| Geocoding an address or a place                 | `geocodeLocation`, `lookupMapboxPoint`                                                 | A second Mapbox call                                                                                             | `src/lib/mapbox/geocoder.ts`                         |
+| A language's name or code                       | `iso-639-1`, and `@/lib/locales` for the locales we publish                            | A hand-kept list                                                                                                 | `src/lib/locales/languageOptions.ts`                 |
+
+## Owned by a guide
+
+| Job                                                                        | Guide                     |
+| -------------------------------------------------------------------------- | ------------------------- |
+| A custom endpoint: the handler, registration, auth, OpenAPI                | `docs/rules/endpoints.md` |
+| An email: the sender, templates, localized copy, icons                     | `docs/rules/email.md`     |
+| An admin component: Payload's own components first, styling, access gates  | `docs/rules/admin-ui.md`  |
+| A scheduled job: its queue, `autoRun`, and what each job's code cannot say | `src/jobs/AGENTS.md`      |
