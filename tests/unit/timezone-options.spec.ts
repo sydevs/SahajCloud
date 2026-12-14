@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 
 import { rawTimeZones } from '@vvo/tzdb'
-import { defaultTimezones } from 'payload/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { SUPPORTED_TIMEZONES } from '@/lib/timezones'
@@ -10,18 +9,18 @@ import { SUPPORTED_TIMEZONES } from '@/lib/timezones'
  * The pinned member list, as a digest of the values in order.
  *
  * Every `timezone: true` field bakes a Postgres enum from this list, so both the
- * membership and the ORDER are schema. Before #722 the order came straight from
- * `getTimeZones()`, which sorts by current UTC offset — so it moved at every DST
- * boundary and a clean checkout generated a 111 KB no-op migration. That call
- * also drops any zone the host's ICU cannot format, so it decided membership
- * too. The module reads the static `rawTimeZones` now, and these cases pin both.
+ * membership and the ORDER are schema. The order is each value's own name
+ * (#1405); the `rawOffsetInMinutes` key before it moved whenever tzdb refreshed
+ * a jurisdiction's standard offset, and the `getTimeZones()` call before that
+ * moved at every DST boundary and decided membership too, dropping any zone the
+ * host's ICU could not format (#722).
  *
  * When this goes red, the list changed. Regenerate it deliberately and ship the
  * migration in the same PR. Never update the digest to match a diff you have not
  * read: `pnpm db:migrations:create` will drop and recreate five enum types.
  */
 const PINNED_LENGTH = 581
-const PINNED_DIGEST = '013aff6aeb7daf7f2aa2104000c4f677d246991401cce9fc23190358e8b6c5a5'
+const PINNED_DIGEST = '5f4a2cba09a5aa976f58c240ce39a93ed4ca26291b0adfbaa8a88c3b518165cb'
 
 const digestOf = (values: string[]) => createHash('sha256').update(values.join('\n')).digest('hex')
 
@@ -39,22 +38,61 @@ describe('SUPPORTED_TIMEZONES', () => {
     expect(digestOf(values)).toBe(PINNED_DIGEST)
   })
 
-  it('orders zones by raw offset, so the list never moves with a DST boundary', () => {
-    // Only the tzdb loop is sorted. `UTC` and Payload's curated `defaultTimezones`
-    // are seeded ahead of it on purpose, to keep their friendlier labels, so they
-    // are excluded here rather than asserted out of order.
-    const seededFirst = new Set(['UTC', ...defaultTimezones.map((t) => t.value)])
-    // `rawOffsetInMinutes` is fixed for a zone. `currentTimeOffsetInMinutes` is not.
-    const rank = new Map(rawTimeZones.map((z) => [z.name, z.rawOffsetInMinutes]))
-    const offsets = options
-      .filter((o) => !seededFirst.has(o.value))
-      .map((o) => rank.get(o.value))
-      .filter((n): n is number => n !== undefined)
+  /**
+   * The subject of the three cases below. `America/Vancouver` owns exactly two
+   * values — itself and the alias `Canada/Pacific` — and no other zone, seed or
+   * `Etc/GMT*` entry claims either, so what happens to them is this module's
+   * doing and nothing else's.
+   */
+  const VANCOUVER = 'America/Vancouver'
+  const ALIAS = 'Canada/Pacific'
+  const vancouver = rawTimeZones.find((z) => z.name === VANCOUVER)!
+  const exceptVancouver = rawTimeZones.filter((z) => z.name !== VANCOUVER)
 
-    expect(offsets.length).toBeGreaterThan(250)
-    for (let i = 1; i < offsets.length; i++) {
-      expect(offsets[i]).toBeGreaterThanOrEqual(offsets[i - 1])
-    }
+  it('keeps the order when a jurisdiction changes its standard offset', async () => {
+    // The defect: an offset key moved 260 of the 581 enum positions on a tzdb
+    // refresh that added and removed nothing (#1405).
+    vi.doMock('@vvo/tzdb', () => ({
+      rawTimeZones: [...exceptVancouver, { ...vancouver, rawOffsetInMinutes: -480 }],
+    }))
+    vi.resetModules()
+
+    const { SUPPORTED_TIMEZONES: shifted } = await import('@/lib/timezones')
+
+    expect(shifted).toEqual(options)
+  })
+
+  it('keeps the order when a name is promoted out of a zone group', async () => {
+    // A refresh can give a group member its own canonical record, which a
+    // zone-level sort cannot absorb: it leaves its old block for its own.
+    vi.doMock('@vvo/tzdb', () => ({
+      rawTimeZones: [
+        ...exceptVancouver,
+        { ...vancouver, group: vancouver.group.filter((g) => g !== ALIAS) },
+        { ...vancouver, name: ALIAS, group: [ALIAS] },
+      ],
+    }))
+    vi.resetModules()
+
+    const { SUPPORTED_TIMEZONES: promoted } = await import('@/lib/timezones')
+
+    // The promoted record carries the same `rawFormat`, so the labels match too.
+    expect(promoted).toEqual(options)
+  })
+
+  it('actually reads the spliced zone, so neither case above can pass vacuously', async () => {
+    // Both cases assert that nothing changed, so a splice that stopped reaching
+    // the module would leave them green forever. Same splice, visible field.
+    vi.doMock('@vvo/tzdb', () => ({
+      rawTimeZones: [...exceptVancouver, { ...vancouver, rawFormat: 'SPLICED' }],
+    }))
+    vi.resetModules()
+
+    const { SUPPORTED_TIMEZONES: relabelled } = await import('@/lib/timezones')
+
+    const labelOf = (value: string) => relabelled.find((o) => o.value === value)?.label
+    expect(labelOf(VANCOUVER)).toBe('SPLICED')
+    expect(labelOf(ALIAS)).toBe('SPLICED')
   })
 
   it('ignores the order the tzdb export happens to arrive in', async () => {
@@ -66,8 +104,9 @@ describe('SUPPORTED_TIMEZONES', () => {
     const { SUPPORTED_TIMEZONES: reordered } = await import('@/lib/timezones')
 
     // Deliberately NOT compared against the pinned digest — that is the case
-    // above. This one fails only when the input's order leaks into the output.
-    expect(reordered.map((o) => o.value)).toEqual(options.map((o) => o.value))
+    // above. This one fails only when the input's order leaks into the output,
+    // labels included: the zone sort is all that keeps a label off that order.
+    expect(reordered).toEqual(options)
   })
 
   it('actually reads the mocked export, so the case above cannot pass vacuously', async () => {

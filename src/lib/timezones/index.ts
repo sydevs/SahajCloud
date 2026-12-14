@@ -17,18 +17,21 @@ export interface TimezoneOption {
  * every runtime — and `Intl` varies with the host's ICU version (e.g.
  * `Asia/Calcutta` vs `Asia/Kolkata`). A pinned package is identical everywhere.
  *
- * Built once at module load: Payload's curated `defaultTimezones` first (keeping
- * their friendly labels), then every `@vvo/tzdb` zone **and its aliases** — so
+ * Built once at module load: Payload's curated `defaultTimezones` claim their
+ * friendly labels first, then every `@vvo/tzdb` zone **and its aliases** — so
  * legacy IANA names the Atlas data uses (`Europe/Kiev`, `Australia/Melbourne`,
  * `America/Belem`, …) resolve, not just the canonical `Europe/Kyiv` /
- * `Australia/Sydney`. Bumping `@vvo/tzdb` widens or reorders the enums → needs
- * a migration either way.
+ * `Australia/Sydney`. Only a bump that adds or drops a zone widens the enums.
  *
  * ⚠ **The order is schema too, so take it from neither the host nor the clock**
- * (#722). Sort on `rawOffsetInMinutes`, fixed for a zone, and read the static
- * `rawTimeZones`. `getTimeZones()` fails both: it sorts on
- * `currentTimeOffsetInMinutes`, which every DST boundary moves, and it resolves
- * each zone through `Intl`, silently dropping any the host's ICU cannot format.
+ * (#722), nor from the tzdb data. The finished list is keyed on each value's own
+ * name, which neither a standard-offset change nor a promotion out of a `group`
+ * can move (#1405). The zone sort below no longer decides that order: it decides
+ * which zone's `rawFormat` labels a value two zones both claim — none do at this
+ * pin, 106 did at the one before. Read the static `rawTimeZones`:
+ * `getTimeZones()` sorts on `currentTimeOffsetInMinutes`, which every DST
+ * boundary moves, and resolves each zone through `Intl`, silently dropping any
+ * the host's ICU cannot format.
  *
  * `tests/unit/timezone-options.spec.ts` pins both membership and order.
  */
@@ -61,7 +64,7 @@ export const SUPPORTED_TIMEZONES: TimezoneOption[] = (() => {
     const hh = String(Math.abs(utcOffset)).padStart(2, '0')
     if (!byValue.has(value)) byValue.set(value, { label: `(UTC${sign}${hh}:00) ${value}`, value })
   }
-  return [...byValue.values()]
+  return [...byValue.values()].sort((a, b) => byName(a.value, b.value))
 })()
 
 /**
