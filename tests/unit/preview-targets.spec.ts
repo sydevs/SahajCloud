@@ -1,16 +1,14 @@
 /**
  * The preview paths the two translations schemas actually declare (#708).
  *
- * One claim, which no other spec makes: **a declared path carries no origin.**
- * The declaration reaches the browser through `admin.custom`, so a path that
- * parsed as an absolute URL would be an attempt to point the admin's own
- * iframe elsewhere. `composeTargetUrl` refuses one, which turns the mistake
- * into a preview that silently never moves — cheap to catch here, invisible
- * otherwise.
+ * The claim no other spec makes: **a declared path carries no origin.** The
+ * declaration reaches the browser through `admin.custom`, so a path parsing as
+ * an absolute URL would point the admin's own iframe elsewhere.
+ * `composeTargetUrl` refuses one, turning the mistake into a preview that
+ * silently never moves — cheap to catch here, invisible otherwise.
  *
- * That the declarations compose correctly against each global's real URL is
- * asserted in `tests/int/translations-globals.int.spec.ts`, which can read the
- * URL rather than restate it.
+ * Composition against each global's real URL is
+ * `tests/int/translations-globals.int.spec.ts`.
  */
 import { describe, expect, it } from 'vitest'
 
@@ -27,39 +25,40 @@ const targets = (schema: Schema): [string, PreviewTarget][] =>
     .filter(([, group]) => !!group.preview)
     .map(([slug, group]) => [slug, group.preview!])
 
+const withPath = (schema: Schema) =>
+  targets(schema).filter(([, target]) => target.path !== undefined)
+
 /**
- * The declarations naming a path, which is the only claim this file holds.
+ * The declarations this file judges: one naming a path, one naming a page this
+ * admin hosts.
  *
- * A target may name none — `autoOpen` alone is a supported shape, and a
- * producer may also declare a key this server does not read, which
- * `composeTargetUrl` answers by leaving the panel where it is. Neither can
- * reach another origin, so neither is this spec's subject.
+ * A target may name neither — `autoOpen` alone is a supported shape — and
+ * neither can reach another origin, so neither is this spec's subject.
  */
-const withPath = (schema: Schema, slugPrefix: string) =>
+const judged = (schema: Schema, slugPrefix: string) =>
   targets(schema)
-    .filter(([, target]) => target.path !== undefined)
+    .filter(([, target]) => target.path !== undefined || target.adminPage !== undefined)
     .map(([slug, target]) => [`${slugPrefix} ${slug}`, target] as const)
 
 const declared = [
-  ...withPath(atlasSchema as unknown as Schema, 'sy-atlas-translations'),
-  ...withPath(webSchema as unknown as Schema, 'wm-web-translations'),
+  ...judged(atlasSchema as unknown as Schema, 'sy-atlas-translations'),
+  ...judged(webSchema as unknown as Schema, 'wm-web-translations'),
 ]
 
 describe('declared preview targets', () => {
   // Without this, deleting every declaration would leave the case below
   // passing over an empty list.
   it('both schemas declare at least one path', () => {
-    expect(withPath(atlasSchema as unknown as Schema, '').length).toBeGreaterThan(0)
-    expect(withPath(webSchema as unknown as Schema, '').length).toBeGreaterThan(0)
+    expect(withPath(atlasSchema as unknown as Schema).length).toBeGreaterThan(0)
+    expect(withPath(webSchema as unknown as Schema).length).toBeGreaterThan(0)
   })
 
   it.each(declared)(
     '%s declares an origin-free path, or a page this admin hosts',
     (_label, target) => {
-      if (target.adminPage !== undefined) {
-        expect(isAdminPreviewPage(target.adminPage)).toBe(true)
-        return
-      }
+      if (target.adminPage !== undefined) expect(isAdminPreviewPage(target.adminPage)).toBe(true)
+      // A target naming both is judged on both: neither claim covers the other.
+      if (target.path === undefined) return
 
       expect(target.path).toBeTruthy()
       // Not an absolute URL, and not one of the forms a browser resolves to
