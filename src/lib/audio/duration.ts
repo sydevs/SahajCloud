@@ -33,8 +33,7 @@ export const extractAudioDuration =
         // Only the duration is read, so an embedded cover is parsed for nothing.
         { skipCovers: true },
       )
-      // Audio stating no duration parses as a single frame, and anything under
-      // half a second rounds to 0. Neither is a length to show an editor.
+      // Audio under half a second rounds to 0, which is no length at all.
       duration = Math.round(format.duration ?? 0) || undefined
     } catch (error) {
       req.payload.logger.warn({

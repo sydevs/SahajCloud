@@ -53,10 +53,10 @@ describe('extractAudioDuration', () => {
     expect(result).toEqual({ duration: 3 })
   })
 
-  // Real audio, but shorter than the whole second the duration is stored in.
+  // Its own bytes, so the threshold holds whatever the fixture files parse to.
   it('stores nothing for audio that rounds to no whole second', async () => {
     const result = await extractAudioDuration()(
-      hookArgs({ data: cbrMp3WithoutInfoHeader(0.4), mimetype: 'audio/mpeg' }),
+      hookArgs({ data: cbrMp3WithoutInfoHeader(0.48), mimetype: 'audio/mpeg' }),
     )
 
     expect(result).toEqual({})
