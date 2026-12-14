@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 
-import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
+import * as Sentry from '@sentry/nextjs'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { verifyEventAction } from '@/collections/Events/endpoints/verifyEventAction'
 import { verifyEventFromLink } from '@/collections/Events/lifecycle/verify'
@@ -22,6 +23,7 @@ import { readLinkToken, signLinkToken } from '@/plugins/login'
 
 import { setLifecycleState } from '../utils/lifecycleFixtures'
 import { createAnonRestClient, type RestClient } from '../utils/restRequest'
+import { capturedFrom } from '../utils/sentryCapture'
 import { expectEventWriteRefused, storeInvalidEvent } from '../utils/storeInvalidEvent'
 import { runTaskHandler } from '../utils/taskRunner'
 import { createData, testData, type FixtureOverrides } from '../utils/testData'
@@ -32,6 +34,10 @@ import { createTestEnvironment } from '../utils/testHelpers'
 // runs against this file's isolated schema instead of booting the real one.
 const { configRef } = vi.hoisted(() => ({ configRef: { current: undefined as unknown } }))
 vi.mock('@payload-config', () => ({ default: configRef.current }))
+
+// The verify page's catch reports through `capture`, so the SDK is the seam a
+// case can read. `startSpan` stays out: no collection this file writes uses it.
+vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }))
 
 /** Canonical base for a region no client owns — the We Meditate Atlas mount. */
 const CANONICAL_FALLBACK = `${serverEnv.WEMEDITATE_WEB_URL}${serverEnv.WEMEDITATE_ATLAS_BASE_PATH}`
@@ -1380,9 +1386,9 @@ describe('Event verification lifecycle', () => {
 
     /**
      * A manager reading the reminder in webmail may have no mail app at all, so
-     * the page reports the failure itself and prints the support address
-     * (#1339). Each case drives the same catch as the one above, by failing the
-     * write the action performs.
+     * the page prints the support address and reports the fault itself (#1339).
+     * Each case drives the same catch as the one above, by failing the write
+     * the action performs.
      */
     describe('reporting an unexpected failure without a mail app', () => {
       async function failVerify(): Promise<Event> {
@@ -1394,63 +1400,36 @@ describe('Event verification lifecycle', () => {
         return event
       }
 
-      /** No case here mails anything. Given an error, the send refuses instead. */
-      function stubSend(error?: Error) {
-        const sendEmail = vi.spyOn(payload, 'sendEmail')
-        if (error) sendEmail.mockRejectedValue(error)
-        else sendEmail.mockResolvedValue({} as never)
-        onTestFinished(() => sendEmail.mockRestore())
-        return sendEmail
-      }
-
       const submit = async (link: string) => {
         const form = new FormData()
         form.set('link', link)
         return verifyPageAction(null, form)
       }
 
-      it('mails support the triage details, and tells the manager where the reply goes', async () => {
-        const sendEmail = stubSend()
+      beforeEach(() => vi.mocked(Sentry.captureException).mockClear())
+
+      it('reports the fault to Sentry and names the support address', async () => {
         const event = await failVerify()
 
         const outcome = await submit(await verifyLink(event.id))
 
         expect(outcome.tone).toBe('error')
-        expect(sendEmail).toHaveBeenCalledOnce()
-        const [mail] = sendEmail.mock.calls[0]!
-        expect(mail).toMatchObject({ to: CONTACT_EMAIL, replyTo: eventManager.email })
-        expect(mail?.subject).toContain(`event #${event.id}`)
-        expect(mail?.text).toContain(String(event.id))
-        expect(mail?.text).toContain(String(eventManager.id))
-        expect(mail?.text).toContain('the database went away')
+        expect(Sentry.captureException).toHaveBeenCalledOnce()
+        const reported = capturedFrom(vi.mocked(Sentry.captureException))
+        expect(reported.extra).toMatchObject({ eventId: event.id, managerId: eventManager.id })
+        expect(reported.tags).toMatchObject({ handler: 'events/verify' })
         // The address is words, not an href: a mailto hid it from exactly the
         // reader this page has.
         expect(outcome.message).toContain(CONTACT_EMAIL)
-        expect(outcome.message).toContain(eventManager.email)
-        expect(outcome.actions.some((action) => action.href.startsWith('mailto:'))).toBe(false)
-      })
-
-      it('still names the address when the send itself fails', async () => {
-        stubSend(new Error('Resend down'))
-        const event = await failVerify()
-
-        const outcome = await submit(await verifyLink(event.id))
-
-        expect(outcome.tone).toBe('error')
-        expect(outcome.message).toContain(CONTACT_EMAIL)
-        // Nothing left, so nothing may claim a reply is coming.
-        expect(outcome.message).not.toContain(eventManager.email)
         expect(outcome.actions.some((action) => action.href.startsWith('mailto:'))).toBe(false)
       })
 
       it('names the address and reports nothing for a link it cannot read', async () => {
-        const sendEmail = stubSend()
-
         const outcome = await submit('not-a-signed-link')
 
         expect(outcome.tone).toBe('warning')
         expect(outcome.message).toContain(CONTACT_EMAIL)
-        expect(sendEmail).not.toHaveBeenCalled()
+        expect(Sentry.captureException).not.toHaveBeenCalled()
       })
     })
   })

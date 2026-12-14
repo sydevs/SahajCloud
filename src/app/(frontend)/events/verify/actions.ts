@@ -2,15 +2,12 @@
 
 import type { PageAction } from '../../_components/PublicPage'
 import type { VerifyOutcome } from '../../_components/VerificationCard'
-import type { Payload } from 'payload'
 
 import { APIError, getPayload } from 'payload'
 
 import { verifyEventFromLink } from '@/collections/Events/lifecycle/verify'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { serverEnv } from '@/lib/env'
-import { managerDisplayName } from '@/lib/notifications/recipients'
-import { sendUserMessage } from '@/lib/notifications/sendUserMessage'
 import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
 import { readLinkToken } from '@/plugins/login'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
@@ -21,57 +18,6 @@ import { redeemUrl } from '../../_components/loginUrls'
 
 function atlasHome(): string | null {
   return serverEnv.WEMEDITATE_WEB_URL ? `${serverEnv.WEMEDITATE_WEB_URL}/map` : null
-}
-
-/**
- * Mail support the triage details, and answer the address a reply reaches.
- *
- * `null` means nothing was sent, so the page may not promise a reply.
- */
-async function reportVerifyFailure(args: {
-  payload: Payload
-  managerId: number | string
-  eventId: number | string
-  detail: string
-  occurredAt: string
-}): Promise<null | string> {
-  const { payload, managerId, eventId, detail, occurredAt } = args
-  try {
-    const manager = await payload.findByID({
-      collection: 'managers',
-      id: managerId,
-      depth: 0,
-      overrideAccess: true,
-      select: { name: true, email: true },
-    })
-    await sendUserMessage({
-      payload,
-      clientName: 'Event verification page',
-      subject: `Event verification failed — event #${eventId}`,
-      answers: [
-        { label: 'From', value: managerDisplayName(manager) },
-        { label: 'Event ID', value: String(eventId) },
-        { label: 'Manager ID', value: String(managerId) },
-      ],
-      senderEmail: manager.email,
-      context: { error: detail },
-      receivedAt: occurredAt,
-    })
-    return manager.email
-  } catch (error) {
-    // The action answers a rendered outcome, so neither `afterError` nor
-    // `onRequestError` sees this (#1182).
-    reportHandlerFailure({
-      error,
-      extra: { eventId, managerId },
-      handler: 'events/verify',
-      logger: payload.logger,
-      message: 'verify page: could not report the failure to support',
-      report: true,
-      status: 200,
-    })
-    return null
-  }
 }
 
 /**
@@ -165,19 +111,22 @@ export async function verifyEventAction(
         actions: editDetails,
       }
     }
+    // The action answers a rendered outcome, so neither `afterError` nor
+    // `onRequestError` sees this (#1182). No log mirror: the line above already
+    // covers every branch of this catch.
+    reportHandlerFailure({
+      error,
+      extra: { eventId, managerId: managerId ?? 'unknown', occurredAt },
+      handler: 'events/verify',
+      message: 'verify page: verification failed',
+      status: 500,
+    })
     // The reader is logged out, on a page reached from an email, and may have no
-    // mail app at all — so the report goes from here and the address is words
-    // rather than an href (#1339).
-    const replyTo =
-      managerId === null
-        ? null
-        : await reportVerifyFailure({ payload, managerId, eventId, detail, occurredAt })
+    // mail app at all, so the address is words rather than an href (#1339).
     return {
       tone: 'error',
       title: 'Something went wrong',
-      message: replyTo
-        ? `We couldn’t save your answer. We have told the SahajCloud team, who will reply to ${replyTo}. You can also write to them at ${CONTACT_EMAIL}.`
-        : `We couldn’t save your answer. Please tell the SahajCloud team at ${CONTACT_EMAIL}, quoting event #${eventId}.`,
+      message: `We couldn’t save your answer. Please tell the SahajCloud team at ${CONTACT_EMAIL}, quoting event #${eventId}.`,
       actions: backPrimary,
     }
   }

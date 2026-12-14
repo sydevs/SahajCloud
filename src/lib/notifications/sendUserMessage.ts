@@ -5,10 +5,9 @@
  * was persisted, so the email was the entire deliverable and the endpoint owed
  * the caller a 502. What a failed send means is now the caller's to decide:
  * `deliverContact` catches it, records the stored row as `failed` so an admin
- * can see it, and rethrows to earn a retry;
+ * can see it, and rethrows to earn a retry, while
  * `POST /api/managers/help-request` answers its manager a 500, which is what
- * keeps the support address on their screen; and the event verify page reports
- * it and tells the reader to write in instead. Swallowing here would turn a
+ * keeps the support address on their screen. Swallowing here would turn a
  * failed send into a silently "delivered" message.
  *
  * Same "policy stays at the call site" split as the registration notifications.
@@ -30,7 +29,7 @@ import { getEmailBrand, MANAGER_EMAIL_FROM, renderEmail } from '@/plugins/email'
 
 export interface SendUserMessageArgs {
   payload: Payload
-  /** Where the message came from — an API client service, or one of our own pages. The subject prefix. */
+  /** Name of the API client service the message came through — the subject prefix. */
   clientName: string
   /** The sender's answers to the form's own questions, in authoring order. */
   answers: UserMessageRow[]
