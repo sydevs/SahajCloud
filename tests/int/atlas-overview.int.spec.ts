@@ -687,7 +687,6 @@ describe('Atlas overview', () => {
       await verify(narrow, 'narrow', { failureCount: 1, tooSmall: { height: 640, width: 220 } })
       const item = (await serviceItems())[0]!
       expect(item.statuses.map((s) => s.key)).toEqual(['map-not-found'])
-      expect(item.row).toMatchObject({ kind: 'service', notInstalled: null, tooSmall: null })
     })
   })
 })

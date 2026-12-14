@@ -8,7 +8,13 @@ import { labelForPath } from '@/collections/UserSubmissions/lifecycle/proposedCh
 import { OPEN_REVIEW_STATUSES, VERDICT_LABELS } from '@/collections/UserSubmissions/statuses'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import { getRegionManagers, getRegionTree, type RegionTree } from '@/lib/atlas/regionTree'
-import { hasSearchListings, ownedHost, primaryPageUrl, reportedMountsFor } from '@/lib/clients/site'
+import {
+  hasSearchListings,
+  ownedHost,
+  primaryPageUrl,
+  reportedMountsFor,
+  verifiedPageUrl,
+} from '@/lib/clients/site'
 import { buildEventQualityReport } from '@/lib/eventQuality'
 import { resolveTitleTemplates } from '@/lib/eventTitle/autoTitle'
 import { listingProgressFromReport } from '@/lib/notifications/listingProgress'
@@ -377,21 +383,14 @@ async function readServiceRows(
       Boolean(doc.site?.track) &&
       hasSearchListings(doc.site?.track) &&
       (seo?.results ?? []).some((result) => result.status === 'fail')
-    // ⚠ **The row carries only what is open.** From the first miss the snapshot
-    // describes a page the check could not reach, so the box in it is the size
-    // of an embed nobody sees — and `missingOn` is already saying so. Not the
-    // Install tab's `isAtFailureLimit`: that one decides whether to call the
-    // atlas live, and any miss is enough to stop measuring its box.
     const verified = verification?.verified
-    const tooSmall =
-      !missingOn && verified?.tooSmall
-        ? { ...verified.tooSmall, page: `https://${verified.domain}${verified.mount}` }
-        : null
+    const tooSmall = verified?.tooSmall
+      ? { ...verified.tooSmall, page: verifiedPageUrl(verified) }
+      : null
     if (!missingOn && !searchProblem && !tooSmall) return []
-    // ⚠ One date, so it is the one behind the status that will place the row —
-    // the push order in `serviceStatuses`. A skipped SEO run keeps its previous
-    // `seo.at` (`nextSeoCheckState` is not called), so a box measured tonight
-    // on an iframe or Squarespace site would otherwise be dated months back.
+    // ⚠ The date behind the status that places the row, by the push order in
+    // `serviceStatuses`. A skipped SEO run keeps its old `seo.at`, which would
+    // date a box measured tonight months back.
     const checkedAt = missingOn ? verification?.attempts[0]?.at : tooSmall ? verified?.at : seo?.at
     return [
       {

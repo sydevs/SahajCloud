@@ -61,8 +61,8 @@ export function asksInSiteLanguage(track: SiteTrack | null | undefined): boolean
  * drifts describes a box the atlas is happy with. The height counts only where the page cannot
  * let the element grow — a box it clips, or an iframe.
  */
-export const MIN_EMBED_WIDTH_PX = 280
-export const MIN_EMBED_HEIGHT_PX = 360
+const MIN_EMBED_WIDTH_PX = 280
+const MIN_EMBED_HEIGHT_PX = 360
 
 /** A box as every sentence about one spells it: width, a multiplication sign, height. */
 export function formatEmbedBox(box: { height: number; width: number }): string {
@@ -139,6 +139,11 @@ export function primaryPageUrl(site: SiteFields | null | undefined): string | nu
   const page = site?.page
   if (!host || host.startsWith('*.') || !page || !page.startsWith('/')) return null
   return `https://${host}${page}`
+}
+
+/** The page a verified embed was found on, which outlives a change to the service's own page. */
+export function verifiedPageUrl(verified: { domain: string; mount: string }): string {
+  return `https://${verified.domain}${verified.mount}`
 }
 
 /**

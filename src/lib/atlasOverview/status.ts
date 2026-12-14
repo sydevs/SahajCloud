@@ -410,9 +410,8 @@ function eventStatuses(event: OpenItemEvent, now: Date): OpenItemStatus[] {
  * What is wrong with a service's map, said in a volunteer's terms (#1055): which
  * page and which check is the Install tab's to say, and the row links there.
  *
- * ⚠ **A missing map outranks the other two, and hides them.** The SEO checks and
- * the box are both read off a pass that found the map, so while it is missing
- * their stored result describes a page that is not there.
+ * ⚠ **A missing map hides the other two from its first miss**, not the Install
+ * tab's third: both were read off a pass that found the map.
  */
 function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenItemStatus[] {
   const action = { label: 'Review', target: rowTarget(row) }
@@ -427,7 +426,6 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
           `Added ${shortDate(row.addedAt)}`,
         ],
         action,
-        prompt: { link: 'Review the install', after: ' and follow up with the service.' },
       }),
     ]
   }
@@ -445,10 +443,8 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
     }
     return [status('map-not-found', { lines, action, prompt })]
   }
-  // Both can stand at once. The box is pushed first because the two share a
-  // rank, so this order is what picks the lead pill — matching the order the
-  // Install tab reads them in (`INSTALL_PROBLEMS`). Nothing enforces that
-  // agreement across the two files; reordering either is a decision.
+  // ⚠ The two tie on rank, so this push order picks the lead pill. It matches
+  // the Install tab's `INSTALL_PROBLEMS`, and nothing enforces that.
   const statuses: OpenItemStatus[] = []
   if (row.tooSmall) {
     const box = formatEmbedBox(row.tooSmall)
@@ -473,7 +469,6 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
       status('search-problem', {
         lines,
         action,
-        prompt: { link: 'Review the install', after: ' so that Google can read your map.' },
       }),
     )
   }
@@ -517,6 +512,8 @@ const PROMPTS: Partial<Record<OpenItemStatusKey, ActionPrompt>> = {
     after: ' and confirm it as spam or release it.',
   },
   'delivery-failed': { link: 'Open the row', after: ' and send it again.' },
+  'not-installed': { link: 'Review the install', after: ' and follow up with the service.' },
+  'search-problem': { link: 'Review the install', after: ' so that Google can read your map.' },
   'no-manager': { link: 'Assign a manager', after: ' so someone keeps this listing up to date.' },
   recommendations: { link: 'Improve the listing', after: ' so it is easier to find.' },
   draft: { link: 'Finish the draft', after: ' and publish it.' },

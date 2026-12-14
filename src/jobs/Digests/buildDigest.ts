@@ -131,14 +131,12 @@ export function toEmailRow(item: OpenItem): ItemTableRow {
     action:
       placing.action && prompt
         ? {
+            href: adminDocUrl(
+              placing.action.target.collection,
+              placing.action.target.id,
+              placing.action.target.view,
+            ),
             ...prompt,
-            href:
-              prompt.href ??
-              adminDocUrl(
-                placing.action.target.collection,
-                placing.action.target.id,
-                placing.action.target.view,
-              ),
           }
         : null,
     lines: placing.promptLines ?? placing.lines,
