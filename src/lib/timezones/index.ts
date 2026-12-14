@@ -1,3 +1,6 @@
+// `rawTimeZones`, never `getTimeZones()`: that call sorts on
+// `currentTimeOffsetInMinutes`, which every DST boundary moves, and resolves
+// each zone through `Intl`, dropping any the host's ICU cannot format (#722).
 import { rawTimeZones } from '@vvo/tzdb'
 import { defaultTimezones } from 'payload/shared'
 
@@ -9,44 +12,35 @@ export interface TimezoneOption {
 }
 
 /**
- * The full IANA timezone set, sourced deterministically from the **pinned**
- * `@vvo/tzdb` package (its bundled tz database). We do NOT use
- * `Intl.supportedValuesOf('timeZone')`: every `timezone: true` companion field
- * bakes a Postgres enum from this list,
- * so it MUST be identical on the machine that generates the migration and on
- * every runtime — and `Intl` varies with the host's ICU version (e.g.
- * `Asia/Calcutta` vs `Asia/Kolkata`). A pinned package is identical everywhere.
- *
- * Built once at module load: Payload's curated `defaultTimezones` claim their
- * friendly labels first, then every `@vvo/tzdb` zone **and its aliases** — so
- * legacy IANA names the Atlas data uses (`Europe/Kiev`, `Australia/Melbourne`,
- * `America/Belem`, …) resolve, not just the canonical `Europe/Kyiv` /
- * `Australia/Sydney`. Only a bump that adds or drops a zone widens the enums.
+ * The full IANA timezone set, built at module load from the **pinned**
+ * `@vvo/tzdb`, never `Intl.supportedValuesOf('timeZone')`: each `timezone: true`
+ * field bakes a Postgres enum from it, so the machine that generates the
+ * migration and every runtime must agree, and `Intl` moves with the host's ICU.
  *
  * ⚠ **The order is schema too, so take it from neither the host, the clock**
- * (#722) **nor the tzdb data**: the finished list is keyed on each value's own
- * name, which neither a standard-offset change nor a promotion out of a `group`
- * can move (#1405). The zone sort below decides one thing, which zone's
- * `rawFormat` labels a value two zones both claim. Read the static
- * `rawTimeZones`: `getTimeZones()` sorts on `currentTimeOffsetInMinutes`, which
- * every DST boundary moves, and resolves each zone through `Intl`, silently
- * dropping any the host's ICU cannot format.
- *
+ * (#722) **nor the tzdb data**: the list is keyed on each value's own name, so
+ * no offset change and no promotion out of a `group` can move it (#1405).
  * `tests/unit/timezone-options.spec.ts` pins both membership and order.
  */
 export const SUPPORTED_TIMEZONES: TimezoneOption[] = (() => {
   const byValue = new Map<string, TimezoneOption>()
   // `@vvo/tzdb` omits plain `UTC`; seed it as a first-class option.
   byValue.set('UTC', { label: '(UTC+00:00) Coordinated Universal Time', value: 'UTC' })
+  // Payload's curated list claims its 47 values first, for their friendlier labels.
   for (const { label, value } of defaultTimezones) {
     if (!byValue.has(value)) byValue.set(value, { label, value })
   }
   // Compare code units, never `localeCompare` — collation varies with the host's
   // ICU version, the same dependency this module exists to avoid.
   const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+  // Sorted so that the `rawFormat` labelling a value two zones both claim is the
+  // same on every machine. It does not decide the list's order, which is set below.
   const zones = [...rawTimeZones].sort(
     (a, b) => a.rawOffsetInMinutes - b.rawOffsetInMinutes || byName(a.name, b.name),
   )
+  // Each zone brings its aliases, so legacy IANA names the Atlas data uses
+  // (`Europe/Kiev`, `Australia/Melbourne`, `America/Belem`, …) resolve too, not
+  // only the canonical `Europe/Kyiv` / `Australia/Sydney`.
   for (const zone of zones) {
     for (const value of [zone.name, ...zone.group]) {
       if (!byValue.has(value)) byValue.set(value, { label: zone.rawFormat, value })

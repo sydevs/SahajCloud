@@ -6,16 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SUPPORTED_TIMEZONES } from '@/lib/timezones'
 
 /**
- * The pinned member list, as a digest of the values in order.
- *
- * Every `timezone: true` field bakes a Postgres enum from this list, so both the
- * membership and the ORDER are schema. The order is each value's own name
- * (#1405); the keys before it moved with the tzdb data and with the host's own
- * clock, which also decided membership (#722).
- *
- * When this goes red, the list changed. Regenerate it deliberately and ship the
- * migration in the same PR. Never update the digest to match a diff you have not
- * read: `pnpm db:migrations:create` will drop and recreate five enum types.
+ * The pinned member list, as a digest of the values in order. Every
+ * `timezone: true` field bakes a Postgres enum from it, so membership and ORDER
+ * are both schema, keyed on each value's own name (#1405, #722). When this goes
+ * red, read the diff before you repin: five enum types are dropped and rebuilt.
  */
 const PINNED_LENGTH = 581
 const PINNED_DIGEST = '5f4a2cba09a5aa976f58c240ce39a93ed4ca26291b0adfbaa8a88c3b518165cb'
