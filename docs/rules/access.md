@@ -17,14 +17,14 @@ Manager roles are **per-locale**: a manager can hold `meditations-editor` in Eng
 
 ### Roles nobody assigns (#1068)
 
-Three roles declare `virtual: { join: … }` in `ROLES` and are stored nowhere: `virtualRoles(user)` resolves each from the join `Managers` declares. Being listed on a region or a page, or named on an event, **is** the role — so there is nothing to keep in step, and removing the listing withdraws the grant on that manager's next request. They replaced a stored `atlas-manager` for that reason: a second record of the same fact could disagree with the listing beside it, and a program manager held no role at all.
+`atlas-region-manager`, `atlas-event-manager` and `page-editor` declare `virtual: { join: … }` in `ROLES` and are stored nowhere: `virtualRoles(user)` resolves each from the join `Managers` declares. Being listed on a region or a page, or named on an event, **is** the role — so there is nothing to keep in step, and removing the listing withdraws the grant on that manager's next request. They replaced a stored `atlas-manager` for that reason: a second record of the same fact could disagree with the listing beside it, and a program manager held no role at all.
 
 - **`getRoleOptions` refuses one**, at config build, so no select can offer a value nothing reads and nothing removes. `RolesField` shows a held one as a chip with no remove button — but ⚠ `storedRoles` stripping every derived chip from each change is the guarantee, because Backspace and the clear button remove a chip whatever the button shows.
 - ⚠ **A derived role is held in every configured locale, and in no other scope.** The listing is not localized, so the grant applies wherever the scope resolves — but `?locale=all`, and any locale outside `LOCALES`, still resolve nothing (#665), while `'union'` does, because that is admin-UI nav visibility. ⚠ **The admin locale selector deliberately does not follow.** `filterAvailableLocales` offers a manager whose only role is derived English alone, because neither Atlas role grants a localized field they author — and a localized field a manager **authors** per locale would make that wrong, so `role-based-access.int.spec.ts` reads the set off the booted config as an allowlist. ⚠ That walk must descend into a group: `flattenedFields` does not carry a group's own fields, so an event's address names were invisible to it.
 
-`atlas-service-manager` (#1055) declares `virtual: { join: 'managedClients', opens: 'clients' }`, the inverse of `Clients.managers`, and holds no grant at all: a manager's own services already reach them through document-level access. ⚠ **`opens` is what lets them open a service at all**, because `createHidden` hides a collection from a role with no write grant there and Payload answers a hidden collection's document route with a 404. It decides visibility only. ⚠ **The join carries a `where`**, so a manager listed on an app's key derives nothing — and `readManaged` (`src/plugins/login/grantSummary.ts`) applies the same one, so an invitation never names one either. `clients` sits in no project, so an invitation for a service takes its brand from this role.
+`atlas-service-manager` (#1055) declares `virtual: { join: 'managedClients', opens: 'clients' }`, the inverse of `Clients.managers`, and holds no permission at all: a manager's own services already reach them through document-level access. What it adds is the `sahaj-atlas` project and the "Your websites" digest (`managerRoles`). ⚠ **`opens` is what lets them open a service at all**, because `createHidden` hides a collection from a role with no write grant there and Payload answers a hidden collection's document route with a 404. It decides visibility only. ⚠ **The join carries a `where`**, so a manager listed on an app's key derives nothing — and `readManaged` (`src/plugins/login/grantSummary.ts`) applies the same one, so an invitation never names one either. `clients` sits in no project, so an invitation for a service takes its brand from this role.
 
-`page-editor` holds no `pages` grant: a role grant is collection-wide, and the listed pages already reach their editor through document-level access, which is the exact scope. `Pages.managers` is admin-only on update, the lock that keeps anyone else from handing it out.
+`page-editor` holds no `pages` grant: a role grant is collection-wide, and the listed pages already reach their editor through document-level access, which is the exact scope. What it adds is the `wemeditate-web` project and `images` / `files` create, the media uploads a page edit needs. `Pages.managers` is admin-only on update, the lock that keeps anyone else from handing it out.
 
 - ⚠ **And only for a `managers` caller**, spelled as an allowlist. `clients` declares neither join, but `virtualRoles` reads a shape rather than a collection.
 - ⚠ **Never ask the joins _which_ regions.** A join carries at most its own `limit` of rows, so `virtualRoles` reads only whether `docs` is non-empty; `resolveOwnedRegionIds` answers "which" from a query, and a truncated join would silently shrink a large country's subtree.
@@ -76,7 +76,12 @@ The `-client` suffix disambiguates a client role from a project slug. Client rol
 
 ## Permission flow
 
-The numbered step comments in `permissions.ts` are the order. Two things about it are not visible from the code's shape: self-access runs **last** inside `bypassPermissions`, so neither an inactive manager nor a draft client reaches it; and `createAccessConfig` applies document-level manager access only after `hasPermission` has denied an active non-admin manager a read or update.
+The numbered step comments in `permissions.ts` are the order. Four things about it are not visible from the code's shape:
+
+- Self-access runs **last** inside `bypassPermissions`, so neither an inactive manager nor a draft client reaches it.
+- Implicit read is asked first of each resolved role, and **a collection in no project fails closed** there (below).
+- `translate` grants an update on **localized fields only** — it is a `PermissionLevel`, not a role.
+- A bypass function returns `'allow'`, `'deny'` or `'continue'`, and `createAccessConfig` applies document-level manager access only after `hasPermission` has denied an active non-admin manager a read or update.
 
 ## Important behaviors
 
@@ -134,7 +139,7 @@ A `managers` (hasMany) or `manager` relationship to `managers` on any collection
 
 Wired into `createAccessConfig` on an explicit slug allowlist, not field introspection, since create/delete are security-sensitive and a stray `managers` field elsewhere must not silently widen access.
 
-⚠ **`ownedRegionFilterOptions` keeps the value a document already holds, and a document that can hold one owes it that `keepCurrent` argument.** `validateFilterOptions` re-runs on every save with no exemption for a value that did not change, so the subtree alone refused two saves a manager is entitled to make: an event assignee owns no region, and a region manager's own top region sits above their subtree. Keeping the value is not permission to move it — `scopeRegionSubtreeWrite` reads the stored row to refuse a real move at the row level, so the exemption narrows a picker and is never itself a check. A bulk update has no one stored row, so it keeps the strict test.
+⚠ **`ownedRegionFilterOptions` keeps the value a document already holds, and a document that can hold one owes it that `keepCurrent` argument.** `validateFilterOptions` re-runs on every save with no exemption for a value that did not change, so the subtree alone refused two saves a manager is entitled to make: an event assignee owns no region, and a region manager's own top region sits under a parent above their subtree. Keeping the value is not permission to move it — `scopeRegionSubtreeWrite` reads the stored row to refuse a real move at the row level, so the exemption narrows a picker and is never itself a check. A bulk update has no one stored row, so it keeps the strict test.
 
 ### Which submissions a manager sees
 

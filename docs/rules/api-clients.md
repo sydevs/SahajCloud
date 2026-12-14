@@ -110,11 +110,11 @@ An API client read must declare its data needs: `select` on every read, and `pop
 
 ### `limit` and `page` bounds (#887)
 
-The same gate bounds the two numbers that reach SQL, against `MAX_CLIENT_LIMIT` and `MAX_CLIENT_PAGE` (`src/plugins/usage/constants.ts`, which the OpenAPI parameter docs also read); either outside `0 … its ceiling`, or not a whole number, is refused **400** naming the bound. ⚠ **"Not a whole number" includes a value that is not a number at all**, which it did not until #889: `parseParams` coerces these two only when payload's own `isNumber` passes, so `?limit=abc` and a bare `?limit=` arrive as strings and used to be skipped — reaching the driver as a non-integer `LIMIT` and answering 500. Only an **absent** value passes.
+The same gate bounds the two numbers that reach SQL: a client may send `limit` up to **2000** and `page` up to **10000** (`MAX_CLIENT_LIMIT` / `MAX_CLIENT_PAGE` in `src/plugins/usage/constants.ts`, which the OpenAPI parameter docs also read), and either outside `0 … its ceiling`, or not a whole number, is refused **400** naming the bound. ⚠ **"Not a whole number" includes a value that is not a number at all**, which it did not until #889: `parseParams` coerces these two only when payload's own `isNumber` passes, so `?limit=abc` and a bare `?limit=` arrive as strings and used to be skipped — reaching the driver as a non-integer `LIMIT` and answering 500. Only an **absent** value passes. A global read carries neither, so nothing changes there.
 
 **Clients only, deliberately** — a manager, the admin UI and an internal read are trusted with their own numbers. The bound runs _ahead_ of the `asTrustedReq` and live-preview bypasses, though, unlike the `select` gate: those relax a shape policy, and this one keeps a number out of the driver.
 
-Both ceilings are headroom, not a budget. They exist because unbounded, **each one alone returns 500** — the driver overflows on a 20-digit `limit`, and on the `(page - 1) * limit` offset a 20-digit `page` produces. Bounding `limit` alone leaves the second door open, and a negative `page` reaches the same 500 as `OFFSET -20`.
+Both ceilings are headroom, not a budget: our own largest paginated read asks for 1000, and the largest any consumer sends is 100. They exist because unbounded, **each one alone returns 500** — the driver overflows on a 20-digit `limit`, and on the `(page - 1) * limit` offset a 20-digit `page` produces. Bounding `limit` alone leaves the second door open, and a negative `page` reaches the same 500 as `OFFSET -20`.
 
 ### No unbounded read (#889)
 
@@ -220,7 +220,7 @@ The rule itself lives in `assertClientOriginAllowed(req)`; the hook is a thin wr
 
 ⚠ **The challenge page reads the same domains with one difference: a client with none contributes nothing there.** "Empty allows any origin" is safe for reads because the key is the gate, but `GET /api/atlas/challenge` is anonymous, so treating empty as "any" would let one unfilled client turn the page into a token minter for every site on the web (#1072). A client whose embed host is no service's domain can show its atlas but take no registration or issue report, and the widget's console names the host to check.
 
-**Matching** (`originEnforcement.ts`): both sides normalize to a bare host. An exact host matches only itself. A `*.` wildcard matches any subdomain but not the apex, and blocks the injection `evil-example.org` against `*.example.org`.
+**Matching** (`originEnforcement.ts`): both sides normalize to a bare host — scheme, userinfo, port, path and trailing dot stripped, lowercased — which SahajAtlasWordpress mirrors rather than re-derives. An exact host matches only itself. A `*.` wildcard matches any subdomain but not the apex, and blocks the injection `evil-example.org` against `*.example.org`.
 
 **Bypasses**: a valid live-preview token, or an internal relationship-population read, which reuses the top-level origin already validated. `asTrustedReq()` does **not** bypass this — its flag is a query-shape opt-out, not a security one.
 
@@ -244,4 +244,4 @@ Per-user rate limiting runs at the Cloudflare edge, in front of Railway, so a re
 | Period  | 60 seconds                            |
 | Scope   | per `(client, IP)` tuple, at the edge |
 
-`X-User-ID` still travels for log identification, but the edge does not rate-limit on it, and it is visible to the app but not privacy-enforced. Monitor via Cloudflare Analytics, Sentry, and Pino (`clientId`, IP, timestamp).
+`X-User-ID` (`^[a-zA-Z0-9-_]{8,64}$`) still travels for log identification, but the edge does not rate-limit on it, and it is visible to the app but not privacy-enforced. Monitor via Cloudflare Analytics, Sentry, and Pino (`clientId`, IP, timestamp).
