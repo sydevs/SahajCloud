@@ -53,6 +53,15 @@ describe('extractAudioDuration', () => {
     expect(result).toEqual({ duration: 3 })
   })
 
+  // Real audio, but shorter than the whole second the duration is stored in.
+  it('stores nothing for audio that rounds to no whole second', async () => {
+    const result = await extractAudioDuration()(
+      hookArgs({ data: cbrMp3WithoutInfoHeader(0.4), mimetype: 'audio/mpeg' }),
+    )
+
+    expect(result).toEqual({})
+  })
+
   it('accepts audio inside the cap', async () => {
     const result = await extractAudioDuration({ maxMinutes: 0.5 })(
       hookArgs({ data: read('fixture-audio-short.mp3'), mimetype: 'audio/mpeg' }),
