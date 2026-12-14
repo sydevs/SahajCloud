@@ -83,8 +83,8 @@ importers:
         specifier: ^1.9.0
         version: 1.9.0
       '@vvo/tzdb':
-        specifier: 6.198.0
-        version: 6.198.0
+        specifier: 6.212.0
+        version: 6.212.0
       country-region-data:
         specifier: ^4.1.0
         version: 4.1.0
@@ -2715,8 +2715,8 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
-  '@vvo/tzdb@6.198.0':
-    resolution: {integrity: sha512-bNRWBhWYl0edVgyX6AYbhoCM2tk2lXJjGCyO2VDc2xn6Dw8dLd7WGj2DDXkVOkmOIQTNjEAcxrEpIzz5pWVwFg==}
+  '@vvo/tzdb@6.212.0':
+    resolution: {integrity: sha512-qlDbksedLnOe9oszYIBM6ot7Rycb5xQ+aRhMVIlR2i37JRscSa3dFcldVtCScwaKFCxaYoZw3V7lAd6ERI7KhQ==}
 
   '@webassemblyjs/ast@1.14.1':
     resolution: {integrity: sha512-nuBEDgQfm1ccRp/8bCQrx1frohyufl4JlbMMZ4P1wpeOfDhF6FQkxZJ1b/e+PLwr6X1Nhw6OLme5usuBWYBvuQ==}
@@ -8427,7 +8427,7 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
-  '@vvo/tzdb@6.198.0': {}
+  '@vvo/tzdb@6.212.0': {}
 
   '@webassemblyjs/ast@1.14.1':
     dependencies:
@@ -9321,7 +9321,7 @@ snapshots:
       eslint: 10.17.0(jiti@2.6.1)
       eslint-import-resolver-node: 0.3.10
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(jiti@2.6.1))(typescript@7.0.2))(eslint@10.17.0(jiti@2.6.1)))(eslint@10.17.0(jiti@2.6.1))
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(jiti@2.6.1))(typescript@7.0.2))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(jiti@2.6.1))(typescript@7.0.2))(eslint@10.17.0(jiti@2.6.1)))(eslint@10.17.0(jiti@2.6.1)))(eslint@10.17.0(jiti@2.6.1))
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(jiti@2.6.1))(typescript@7.0.2))(eslint-import-resolver-typescript@3.10.1)(eslint@10.17.0(jiti@2.6.1))
       eslint-plugin-jsx-a11y: 6.10.2(eslint@10.17.0(jiti@2.6.1))
       eslint-plugin-react: 7.37.5(eslint@10.17.0(jiti@2.6.1))
       eslint-plugin-react-hooks: 7.1.1(eslint@10.17.0(jiti@2.6.1))
@@ -9355,7 +9355,7 @@ snapshots:
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(jiti@2.6.1))(typescript@7.0.2))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(jiti@2.6.1))(typescript@7.0.2))(eslint@10.17.0(jiti@2.6.1)))(eslint@10.17.0(jiti@2.6.1)))(eslint@10.17.0(jiti@2.6.1))
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(jiti@2.6.1))(typescript@7.0.2))(eslint-import-resolver-typescript@3.10.1)(eslint@10.17.0(jiti@2.6.1))
     transitivePeerDependencies:
       - supports-color
 
@@ -9370,7 +9370,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(jiti@2.6.1))(typescript@7.0.2))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(jiti@2.6.1))(typescript@7.0.2))(eslint@10.17.0(jiti@2.6.1)))(eslint@10.17.0(jiti@2.6.1)))(eslint@10.17.0(jiti@2.6.1)):
+  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(jiti@2.6.1))(typescript@7.0.2))(eslint-import-resolver-typescript@3.10.1)(eslint@10.17.0(jiti@2.6.1)):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.2.0
