@@ -23,15 +23,14 @@ export interface TimezoneOption {
  * `America/Belem`, …) resolve, not just the canonical `Europe/Kyiv` /
  * `Australia/Sydney`. Only a bump that adds or drops a zone widens the enums.
  *
- * ⚠ **The order is schema too, so take it from neither the host nor the clock**
- * (#722), nor from the tzdb data. The finished list is keyed on each value's own
+ * ⚠ **The order is schema too, so take it from neither the host, the clock**
+ * (#722) **nor the tzdb data**: the finished list is keyed on each value's own
  * name, which neither a standard-offset change nor a promotion out of a `group`
- * can move (#1405). The zone sort below no longer decides that order: it decides
- * which zone's `rawFormat` labels a value two zones both claim — none do at this
- * pin, 106 did at the one before. Read the static `rawTimeZones`:
- * `getTimeZones()` sorts on `currentTimeOffsetInMinutes`, which every DST
- * boundary moves, and resolves each zone through `Intl`, silently dropping any
- * the host's ICU cannot format.
+ * can move (#1405). The zone sort below decides one thing, which zone's
+ * `rawFormat` labels a value two zones both claim. Read the static
+ * `rawTimeZones`: `getTimeZones()` sorts on `currentTimeOffsetInMinutes`, which
+ * every DST boundary moves, and resolves each zone through `Intl`, silently
+ * dropping any the host's ICU cannot format.
  *
  * `tests/unit/timezone-options.spec.ts` pins both membership and order.
  */

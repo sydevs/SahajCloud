@@ -10,10 +10,8 @@ import { SUPPORTED_TIMEZONES } from '@/lib/timezones'
  *
  * Every `timezone: true` field bakes a Postgres enum from this list, so both the
  * membership and the ORDER are schema. The order is each value's own name
- * (#1405); the `rawOffsetInMinutes` key before it moved whenever tzdb refreshed
- * a jurisdiction's standard offset, and the `getTimeZones()` call before that
- * moved at every DST boundary and decided membership too, dropping any zone the
- * host's ICU could not format (#722).
+ * (#1405); the keys before it moved with the tzdb data and with the host's own
+ * clock, which also decided membership (#722).
  *
  * When this goes red, the list changed. Regenerate it deliberately and ship the
  * migration in the same PR. Never update the digest to match a diff you have not
@@ -23,6 +21,13 @@ const PINNED_LENGTH = 581
 const PINNED_DIGEST = '5f4a2cba09a5aa976f58c240ce39a93ed4ca26291b0adfbaa8a88c3b518165cb'
 
 const digestOf = (values: string[]) => createHash('sha256').update(values.join('\n')).digest('hex')
+
+/** Rebuild the module against a mocked `@vvo/tzdb`. The reset is what applies the mock. */
+const rebuiltWith = async (tzdb: Record<string, unknown>) => {
+  vi.doMock('@vvo/tzdb', () => tzdb)
+  vi.resetModules()
+  return (await import('@/lib/timezones')).SUPPORTED_TIMEZONES
+}
 
 describe('SUPPORTED_TIMEZONES', () => {
   const options = SUPPORTED_TIMEZONES
@@ -38,12 +43,10 @@ describe('SUPPORTED_TIMEZONES', () => {
     expect(digestOf(values)).toBe(PINNED_DIGEST)
   })
 
-  /**
-   * The subject of the three cases below. `America/Vancouver` owns exactly two
-   * values — itself and the alias `Canada/Pacific` — and no other zone, seed or
-   * `Etc/GMT*` entry claims either, so what happens to them is this module's
-   * doing and nothing else's.
-   */
+  // The subject of the splices below. `America/Vancouver` owns exactly two
+  // values — itself and the alias `Canada/Pacific` — and no seed, `Etc/GMT*`
+  // entry or other zone claims either, so what reaches them is this module's
+  // doing and nothing else's.
   const VANCOUVER = 'America/Vancouver'
   const ALIAS = 'Canada/Pacific'
   const vancouver = rawTimeZones.find((z) => z.name === VANCOUVER)!
@@ -52,12 +55,9 @@ describe('SUPPORTED_TIMEZONES', () => {
   it('keeps the order when a jurisdiction changes its standard offset', async () => {
     // The defect: an offset key moved 260 of the 581 enum positions on a tzdb
     // refresh that added and removed nothing (#1405).
-    vi.doMock('@vvo/tzdb', () => ({
+    const shifted = await rebuiltWith({
       rawTimeZones: [...exceptVancouver, { ...vancouver, rawOffsetInMinutes: -480 }],
-    }))
-    vi.resetModules()
-
-    const { SUPPORTED_TIMEZONES: shifted } = await import('@/lib/timezones')
+    })
 
     expect(shifted).toEqual(options)
   })
@@ -65,74 +65,55 @@ describe('SUPPORTED_TIMEZONES', () => {
   it('keeps the order when a name is promoted out of a zone group', async () => {
     // A refresh can give a group member its own canonical record, which a
     // zone-level sort cannot absorb: it leaves its old block for its own.
-    vi.doMock('@vvo/tzdb', () => ({
+    const promoted = await rebuiltWith({
       rawTimeZones: [
         ...exceptVancouver,
         { ...vancouver, group: vancouver.group.filter((g) => g !== ALIAS) },
         { ...vancouver, name: ALIAS, group: [ALIAS] },
       ],
-    }))
-    vi.resetModules()
-
-    const { SUPPORTED_TIMEZONES: promoted } = await import('@/lib/timezones')
+    })
 
     // The promoted record carries the same `rawFormat`, so the labels match too.
     expect(promoted).toEqual(options)
   })
 
-  it('actually reads the spliced zone, so neither case above can pass vacuously', async () => {
-    // Both cases assert that nothing changed, so a splice that stopped reaching
-    // the module would leave them green forever. Same splice, visible field.
-    vi.doMock('@vvo/tzdb', () => ({
-      rawTimeZones: [...exceptVancouver, { ...vancouver, rawFormat: 'SPLICED' }],
-    }))
-    vi.resetModules()
-
-    const { SUPPORTED_TIMEZONES: relabelled } = await import('@/lib/timezones')
-
-    const labelOf = (value: string) => relabelled.find((o) => o.value === value)?.label
-    expect(labelOf(VANCOUVER)).toBe('SPLICED')
-    expect(labelOf(ALIAS)).toBe('SPLICED')
-  })
-
   it('ignores the order the tzdb export happens to arrive in', async () => {
-    // The real defect: the list inherited its input's order. Feeding the same
-    // zones back reversed must change nothing at all.
-    vi.doMock('@vvo/tzdb', () => ({ rawTimeZones: [...rawTimeZones].reverse() }))
-    vi.resetModules()
+    // The original defect: the list inherited its input's order. Feeding the
+    // same zones back reversed must change nothing at all, labels included —
+    // the zone sort is all that keeps a label off that order.
+    const reordered = await rebuiltWith({ rawTimeZones: [...rawTimeZones].reverse() })
 
-    const { SUPPORTED_TIMEZONES: reordered } = await import('@/lib/timezones')
-
-    // Deliberately NOT compared against the pinned digest — that is the case
-    // above. This one fails only when the input's order leaks into the output,
-    // labels included: the zone sort is all that keeps a label off that order.
+    // Deliberately NOT compared against the pinned digest — that is the first
+    // case. This one fails only when the input's order leaks into the output.
     expect(reordered).toEqual(options)
   })
 
-  it('actually reads the mocked export, so the case above cannot pass vacuously', async () => {
-    // Without this, a mock that silently stopped applying would leave the
-    // reversal case asserting the real module against itself, forever green.
-    vi.doMock('@vvo/tzdb', () => ({ rawTimeZones: rawTimeZones.slice(0, 2) }))
-    vi.resetModules()
+  it('actually reads the mocked export, so no case above can pass vacuously', async () => {
+    // Every case above asserts that nothing moved, so a mock that stopped
+    // reaching the module would leave all three green forever. This splices the
+    // same way the promotion case does, on a field the output carries.
+    const spliced = await rebuiltWith({
+      rawTimeZones: [
+        ...exceptVancouver,
+        { ...vancouver, group: [VANCOUVER] },
+        { ...vancouver, name: ALIAS, group: [ALIAS], rawFormat: 'SPLICED' },
+      ],
+    })
 
-    const { SUPPORTED_TIMEZONES: truncated } = await import('@/lib/timezones')
-
-    expect(truncated.length).toBeLessThan(PINNED_LENGTH)
+    expect(spliced.find((o) => o.value === ALIAS)?.label).toBe('SPLICED')
+    expect(spliced.find((o) => o.value === VANCOUVER)?.label).not.toBe('SPLICED')
   })
 
   it('never calls getTimeZones(), which drops zones the host ICU cannot format', async () => {
     // `getTimeZones()` resolves each zone through Intl and silently skips the
     // ones that throw, so an older runtime would build a shorter enum. Reaching
     // for it here must be impossible, not merely avoided today.
-    vi.doMock('@vvo/tzdb', () => ({
+    const viaRaw = await rebuiltWith({
       rawTimeZones,
       getTimeZones: () => {
         throw new Error('getTimeZones() is host-dependent — read rawTimeZones instead')
       },
-    }))
-    vi.resetModules()
-
-    const { SUPPORTED_TIMEZONES: viaRaw } = await import('@/lib/timezones')
+    })
 
     expect(digestOf(viaRaw.map((o) => o.value))).toBe(PINNED_DIGEST)
   })
