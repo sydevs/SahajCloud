@@ -260,11 +260,22 @@ is a **silent no-op** and the `s-maxage` TTL is the only invalidation.
 > So these credentials are the invalidation path on our plan, not optional polish for one we do
 > not have. **Confirm `CLOUDFLARE_ZONE_ID` is set on the Railway production service, and that
 > `CLOUDFLARE_API_KEY`'s scope includes cache purge** — unset, the purge returns `false`; a key
-> without the permission gets a 403 and logs a warn. Either way the TTL is all that invalidates. Limits are generous against our use: we purge one
-> tag per write, against a 100-tags-per-call ceiling. (#710)
+> without the permission gets a 403 and logs a warn. Either way the TTL is all that invalidates. (#710)
 >
 > **The weekly `checkCachePurge` job checks this in production**, and reports an unset zone or key,
 > or a refused purge, to Sentry at `error`.
+
+⚠ **A write queues its tags; it does not send a request.** One purge carries every tag dirtied in
+the second after the first write of a burst, and is retried twice when Cloudflare answers `429` or
+code `1134`. Re-saving 566 classes one at a time is what exhausted the rate limit before this:
+134 purges were refused, the run's last among them, and `events` stayed stale until it was purged
+by hand (#1394). The queue bounds a burst at one request a second against a 100-tags-per-call
+ceiling, and the whole tag vocabulary is the 17 slugs in `CACHE_TTLS`, so one request carries every
+dirty tag.
+
+⚠ **A process that exits rather than serving must call `flushCachePurges` first**, or the trailing
+purge its last writes queued is dropped. `exitAfterFlush` (`scripts/lib/payloadBoot.ts`) does it
+for every operator script, which is why a writing script exits only through it.
 
 ### Globals are cacheable reads too (#710)
 

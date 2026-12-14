@@ -6,7 +6,7 @@ import type {
 } from 'payload'
 
 import { CACHEABLE_GLOBALS, CACHEABLE_SLUGS, GLOBAL_DEPENDENT_TAGS } from './policy'
-import { purgeCloudflareCache } from './purge'
+import { queueCachePurge } from './purge'
 
 /**
  * `cachePlugin` — one cohesive edge-cache module for the public client-read
@@ -24,7 +24,9 @@ import { purgeCloudflareCache } from './purge'
  * - **Purge-on-write** — the Payload plugin below (folded in from the former
  *   `cachePurge` plugin), best-effort Cloudflare purge for the collections and
  *   globals that back the cached reads. The Cloudflare edge is the only cache
- *   this app invalidates: one cache, one invalidation point.
+ *   this app invalidates: one cache, one invalidation point. A write queues its
+ *   tags rather than sending a request, so a bulk write sends one purge a
+ *   window instead of one a row (`./purge`).
  *
  * NB: response-header emission for built-in reads lives in Next.js middleware,
  * not in this Payload plugin — Payload plugins can't hook HTTP response headers
@@ -40,15 +42,11 @@ export function cachePlugin(config: Config): Config {
       const tag = collection.slug
       // A preview fixture write purges nothing: the zone's cache is production's.
       const afterChange: CollectionAfterChangeHook = ({ doc, req }) => {
-        if (!req.context.fixture) {
-          void purgeCloudflareCache({ tags: [tag] }, { logger: req.payload.logger })
-        }
+        if (!req.context.fixture) queueCachePurge([tag], { logger: req.payload.logger })
         return doc
       }
       const afterDelete: CollectionAfterDeleteHook = ({ doc, req }) => {
-        if (!req.context.fixture) {
-          void purgeCloudflareCache({ tags: [tag] }, { logger: req.payload.logger })
-        }
+        if (!req.context.fixture) queueCachePurge([tag], { logger: req.payload.logger })
         return doc
       }
 
@@ -75,9 +73,7 @@ export function cachePlugin(config: Config): Config {
       // publishing one locale changes what every client sees.
       const afterChange: GlobalAfterChangeHook = ({ doc, req }) => {
         // A preview fixture write purges nothing: the zone's cache is production's.
-        if (!req.context.fixture) {
-          void purgeCloudflareCache({ tags }, { logger: req.payload.logger })
-        }
+        if (!req.context.fixture) queueCachePurge(tags, { logger: req.payload.logger })
         return doc
       }
 
@@ -93,4 +89,4 @@ export function cachePlugin(config: Config): Config {
 }
 
 export { publicReadCacheHeaders } from './cacheHeaders'
-export { checkCloudflarePurge } from './purge'
+export { checkCloudflarePurge, flushCachePurges } from './purge'
