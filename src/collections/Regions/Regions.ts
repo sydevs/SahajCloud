@@ -531,8 +531,6 @@ export const Regions: CollectionConfig = {
       // nearest owning ancestor, on its own domain, falling back to the We
       // Meditate surface. Not `SAHAJATLAS_URL`, which is `noindex` by policy.
       // The region a client claims is its mount page itself (#1384).
-      // On the page the read asked for in its own `?locale=`, else the owner's
-      // setup page (#1391).
       web: ({ data, req }, path) =>
         getCanonicalUrl(
           req,

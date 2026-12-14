@@ -543,9 +543,8 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         description:
           'The canonical URL to publish — byte-identical to the `canonical` that ' +
           '`GET /api/atlas/seo` returns for the `route` beside it in your own language, ' +
-          'because both are the document’s own `webUrl`, read rather than recomputed. ' +
-          'Unaffected by any `locale` you send: crawlers reach the other languages ' +
-          'through that answer’s `alternates`.',
+          'because one resolver builds both. Unaffected by any `locale` you send: ' +
+          'crawlers reach the other languages through that answer’s `alternates`.',
       },
       lastmod: {
         type: 'string',
