@@ -147,7 +147,10 @@ A migration whose every statement drops and recreates the five `*_tz` enum types
 changes no table and no column — it only reorders the `SupportedTimezones`
 members. `src/lib/timezones/index.ts` imposes a stable order and
 `tests/unit/timezone-options.spec.ts` pins it, so a reorder nobody asked for
-turns that spec red first (#722).
+turns that spec red first (#722). That order is each value's own name since
+#1405, so a `@vvo/tzdb` bump that only moves standard offsets now writes no
+migration at all — "no schema changes" there is the expected outcome, not a
+silent death.
 
 **A widening looks exactly like a reorder**, so still check. Adding one zone
 also drops and recreates all five enums, and deleting a widening is the
