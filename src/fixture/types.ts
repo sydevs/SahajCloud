@@ -8,7 +8,7 @@ import type {
 import type { LocaleCode } from '@/lib/locales'
 
 /** Payload's own bookkeeping collections, which no fixture writes. */
-export type SystemSlug =
+type SystemSlug =
   'payload-kv' | 'payload-locked-documents' | 'payload-migrations' | 'payload-preferences'
 
 export type FixtureSlug = Exclude<CollectionSlug, SystemSlug>

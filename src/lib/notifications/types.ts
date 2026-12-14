@@ -2,22 +2,13 @@ import type {
   EventDetails,
   EventListingProgress,
   EventManagerContact,
-  EventSuggestion,
   RegionManagerContact,
   ReminderAudience,
   ReminderLevel,
 } from '@/emails/EventVerificationEmail'
 import type { Manager } from '@/payload-types'
 
-export type {
-  EventDetails,
-  EventListingProgress,
-  EventManagerContact,
-  EventSuggestion,
-  RegionManagerContact,
-  ReminderAudience,
-  ReminderLevel,
-}
+export type { EventManagerContact, RegionManagerContact, ReminderAudience, ReminderLevel }
 
 /** Delivery channels. Only `email` is wired in v1; the rest are stubbed. */
 export type NotificationChannel = 'email' | 'whatsapp' | 'telegram' | 'wechat'

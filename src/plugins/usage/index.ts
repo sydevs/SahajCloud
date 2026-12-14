@@ -16,29 +16,16 @@
 // Main plugin export
 export { usagePlugin } from './usagePlugin'
 
-// Constant exports
-export {
-  HIGH_USAGE_THRESHOLD,
-  RATE_LIMIT_MAX_REQUESTS,
-  RATE_LIMIT_PERIOD_SECONDS,
-  SYSTEM_EXCLUSIONS,
-} from './constants'
-
 // Hook exports (for testing)
-export {
-  assertClientOriginAllowed,
-  countClientRead,
-  usageTrackingBeforeOperationHook,
-  validateClientOriginHook,
-} from './hooks'
+export { countClientRead } from './hooks'
 
 // Origin/Referer enforcement helpers (for testing)
-export { extractRequestHost, isHostAllowed, normalizeHost } from './originEnforcement'
+export { isHostAllowed, normalizeHost } from './originEnforcement'
 
 // Raw-SQL seam — the pg pool behind Payload's adapter plus its schema, quoted.
 // Shared by anything that has to write a `clients` row outside the request
 // transaction (usage counters, the embed-report merge, the verification job).
-export { getDbSchema, getPgPool, quotedDbSchema } from './db'
+export { getPgPool, quotedDbSchema } from './db'
 
 // Task configs (for testing)
 export { resetUsageTask } from './tasks'

@@ -18,7 +18,7 @@ export const TURNSTILE_SCRIPT_URL =
  * refusal a host's developer acts on, by asking for their domain to be added. `unavailable`: this
  * deployment has no site key.
  */
-export type ChallengeRefusal = 'origin' | 'unavailable'
+type ChallengeRefusal = 'origin' | 'unavailable'
 
 export type ChallengeConfig =
   | {

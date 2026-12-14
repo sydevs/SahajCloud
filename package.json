@@ -103,7 +103,6 @@
     "knip": "^6.56.0",
     "nodemailer": "^10.6.3",
     "playwright": "1.66.0",
-    "playwright-core": "1.66.0",
     "prettier": "^3.10.2",
     "qs-esm": "8.0.2",
     "tsx": "^4.23.15",

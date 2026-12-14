@@ -10,7 +10,7 @@ const colors = {
   gray: '\x1b[90m',
 }
 
-export type LogColor = keyof typeof colors
+type LogColor = keyof typeof colors
 
 export interface LogOptions {
   isError?: boolean

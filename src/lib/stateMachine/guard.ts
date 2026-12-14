@@ -15,7 +15,7 @@ import {
 } from './machine'
 
 /** Who is making a write, as one machine sees it. */
-export type Writer<Actor extends string> =
+type Writer<Actor extends string> =
   /** A job, hook or endpoint that named itself on the write's context. */
   | { kind: 'system'; actor: Actor }
   /** The person behind the request, as the machine's `person` resolves them. */
@@ -37,7 +37,7 @@ export type Writer<Actor extends string> =
  * so the context key carries the column — an actor declared for another machine
  * is invisible here (`declaredActor`).
  */
-export function resolveWriter<State extends string, Actor extends string, Doc>(
+function resolveWriter<State extends string, Actor extends string, Doc>(
   machine: StateMachine<State, Actor, Doc>,
   req: PayloadRequest,
   context: RequestContext | undefined = req.context,
@@ -53,7 +53,7 @@ export function resolveWriter<State extends string, Actor extends string, Doc>(
   return { kind: 'person', actor: person }
 }
 
-export interface Refused<Actor extends string> {
+interface Refused<Actor extends string> {
   kind: 'refused'
   by: Actor | null
   /** The field the refusal is reported on. */
@@ -227,7 +227,7 @@ export function judgeOpening<State extends string, Actor extends string, Doc>(ar
  * nothing is corrupt, but nobody would otherwise learn that a writer is being
  * turned away.
  */
-export function refuseTransition(args: {
+function refuseTransition(args: {
   machine: StateMachine<string, string, never>
   collection: string
   operation: 'create' | 'update'

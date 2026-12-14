@@ -381,7 +381,7 @@ export type InstallProblem = (typeof INSTALL_PROBLEMS)[number]
  * how far the install got and not what is wrong with it. Add a situation and {@link STAGE_OF}
  * makes you say which rung it sits on.
  */
-export type InstallSituation =
+type InstallSituation =
   | 'waiting'
   | 'seen'
   | 'verifying'
@@ -424,7 +424,7 @@ function liveSituation(
 }
 
 /** The headline for a box too small to browse in, on the tab and on the Check button's banner. */
-export const NO_ROOM_TITLE = 'Live, but too small to use'
+const NO_ROOM_TITLE = 'Live, but too small to use'
 
 /** Every banner about the box leads to the one section that says what to do, by its own name. */
 const SIZING_LINK = { id: SIZING_HELP.anchor, label: SIZING_HELP.title }

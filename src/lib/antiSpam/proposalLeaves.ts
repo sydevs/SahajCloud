@@ -142,5 +142,5 @@ function count(leaves: ProposalLeaves): number {
  *
  * Exported so a spec sizes its fixtures off the bound instead of restating it.
  */
-export const MAX_DEPTH = 20
+const MAX_DEPTH = 20
 export const MAX_LEAVES = 2000

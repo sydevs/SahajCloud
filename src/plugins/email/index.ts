@@ -27,7 +27,7 @@
 
 export { resendAdapter } from './resendAdapter'
 export { buildSmtpTransportOptions, warnEmailDisabled } from './smtp'
-export type { SmtpTransportOptions } from './smtp'
+
 export { renderEmail } from './render'
 export { MANAGER_EMAIL_FROM, USER_EMAIL_FROM } from './senders'
 export { EMAIL_ICON_TONES, emailIconUrl } from './icons'

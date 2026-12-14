@@ -11,6 +11,9 @@ import { createTestEnvironment } from '../utils/testHelpers'
 vi.mock('@/lib/lectures/nirmalaVidyaApi', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/lectures/nirmalaVidyaApi')>()
   return {
+    // Passed through so the schema cases below reach the real one with a
+    // plain import; `vi.importActual` would hide that read from knip.
+    NirmalaVidyaResponseSchema: original.NirmalaVidyaResponseSchema,
     extractVimeoId: vi.fn(original.extractVimeoId),
     fetchNirmalaVidyaVideo: vi.fn().mockResolvedValue({
       title: 'Test Lecture from Nirmala Vidya',
@@ -553,9 +556,7 @@ describe('Lectures Collection', () => {
 
   describe('NirmalaVidyaResponseSchema', () => {
     it('coerces subtitles: null to an empty array', async () => {
-      const { NirmalaVidyaResponseSchema } = await vi.importActual<
-        typeof import('@/lib/lectures/nirmalaVidyaApi')
-      >('@/lib/lectures/nirmalaVidyaApi')
+      const { NirmalaVidyaResponseSchema } = await import('@/lib/lectures/nirmalaVidyaApi')
 
       const parsed = NirmalaVidyaResponseSchema.parse({
         name: 'Older Lecture',
@@ -568,9 +569,7 @@ describe('Lectures Collection', () => {
     })
 
     it('still accepts an omitted subtitles field', async () => {
-      const { NirmalaVidyaResponseSchema } = await vi.importActual<
-        typeof import('@/lib/lectures/nirmalaVidyaApi')
-      >('@/lib/lectures/nirmalaVidyaApi')
+      const { NirmalaVidyaResponseSchema } = await import('@/lib/lectures/nirmalaVidyaApi')
 
       const parsed = NirmalaVidyaResponseSchema.parse({
         name: 'Lecture',

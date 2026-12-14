@@ -35,7 +35,7 @@ import { ROUTING_MODES } from './canonical'
 // changing either side without the other 400s every report.
 export const EMBED_MODES = ['inline', 'iframe'] as const
 
-export type EmbedMode = (typeof EMBED_MODES)[number]
+type EmbedMode = (typeof EMBED_MODES)[number]
 
 /** What the widget observed about one mount, before it is timestamped. */
 export interface EmbedMountObservation {
@@ -125,7 +125,7 @@ export const embedMetadataJsonSchema: JSONSchema4 = {
 const WORDPRESS_PERMALINK_RE = /^\?p=\d+$/
 
 /** Why a reported mount URL was refused. */
-export type MountKeyRejection =
+type MountKeyRejection =
   'invalid_url' | 'unsupported_scheme' | 'query_or_fragment' | 'credentials' | 'too_long'
 
 export type MountKeyResult =

@@ -44,7 +44,7 @@ export type InfoBannerAction =
   | { label: string; href: string }
   | { label: string; onClick: (event: React.MouseEvent<Element>) => void; disabled?: boolean }
 
-export interface InfoBannerProps {
+interface InfoBannerProps {
   type?: InfoBannerType
   /** Replaces the type's own icon; `null` shows none. */
   icon?: React.ReactNode | null

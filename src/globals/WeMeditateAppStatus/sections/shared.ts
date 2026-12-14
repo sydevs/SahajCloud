@@ -1,6 +1,6 @@
 import type { BasePayload, PayloadRequest, TypedLocale } from 'payload'
 
-import { isUploadAssigned, type CheckResult } from '@/lib/status'
+import { type CheckResult } from '@/lib/status'
 import { isRecord } from '@/lib/utilities/isRecord'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
@@ -202,4 +202,3 @@ export function appCardChecks(card: Record<string, unknown>): CheckResult[] {
 }
 
 export type UserChoiceRow = Record<string, unknown>
-export { isUploadAssigned }

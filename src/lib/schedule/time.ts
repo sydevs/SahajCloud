@@ -23,18 +23,6 @@ export function isHHMM(value: string): boolean {
 }
 
 /**
- * `HH:MM` zero-padded, or null when the value is not a time.
- *
- * Padding is what makes a lexicographic compare correct, which is how both
- * callers order a start against an end — the pattern admits `9:30`.
- */
-export function normalizeHHMM(value: string | null | undefined): string | null {
-  const trimmed = value?.trim()
-  if (!trimmed) return null
-  return isHHMM(trimmed) ? trimmed.padStart(5, '0') : null
-}
-
-/**
  * Minutes since local midnight for an `HH:MM` string, or null when it is not one.
  *
  * Tested with `HHMM_PATTERN` above rather than a second regex, so the grammar

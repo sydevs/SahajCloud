@@ -47,7 +47,7 @@ import {
  * ⚠ The `read` lock is its own: the plugin appends it after `Managers/access.ts`
  * has run (#908).
  */
-export const magicLinkIssuedAt: Field = {
+const magicLinkIssuedAt: Field = {
   name: 'magicLinkIssuedAt',
   type: 'date',
   admin: {
@@ -67,7 +67,7 @@ export const magicLinkIssuedAt: Field = {
  * ⚠ `update: () => false`, or self-access would let a manager read as active
  * forever. ⚠ The `read` lock is its own, as on `magicLinkIssuedAt`.
  */
-export const lastLoginAt: Field = {
+const lastLoginAt: Field = {
   name: 'lastLoginAt',
   type: 'date',
   label: 'Last signed in',

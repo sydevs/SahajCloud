@@ -21,7 +21,7 @@ import { isAdminManager } from '@/plugins/access/adminOnly'
 
 import { postJson, refusalMessage } from '../helpers/payloadListFetcher'
 
-export interface BlockUserButtonProps {
+interface BlockUserButtonProps {
   /** Which edit view this sits in: a Registrant's own, or a submission's. */
   source: 'users' | 'submission'
 }

@@ -39,8 +39,6 @@ import { tasks } from '../../src/jobs'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
-// Constants
-const DEFAULT_EMAIL_TIMEOUT = 5000
 const UPLOAD_COLLECTIONS: readonly string[] = [
   'images',
   'frames',
@@ -296,18 +294,6 @@ export async function createTestEnvironmentWithEmail(): Promise<{
 }
 
 /** Wait for an email to be captured by the EmailTestAdapter */
-/**
- * Waits for an email to be captured by the EmailTestAdapter
- * @param emailAdapter The email test adapter instance
- * @param timeout Timeout in milliseconds (default: 5000)
- */
-export async function waitForEmail(
-  emailAdapter: EmailTestAdapter,
-  timeout: number = DEFAULT_EMAIL_TIMEOUT,
-): Promise<void> {
-  await emailAdapter.waitForEmail(timeout)
-}
-
 /**
  * Creates an authenticated request for a client (API key auth)
  * @param clientId The client ID

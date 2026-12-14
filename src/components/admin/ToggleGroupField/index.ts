@@ -1,2 +1,2 @@
-export { ToggleGroup, type ToggleGroupOption, type ToggleGroupProps } from './ToggleGroup'
+export { ToggleGroup, type ToggleGroupOption } from './ToggleGroup'
 export { default } from './ToggleGroupField'

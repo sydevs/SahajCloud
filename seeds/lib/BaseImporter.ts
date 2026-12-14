@@ -7,7 +7,6 @@ import { DEFAULT_LOCALE } from '@/lib/locales'
 import { isRecord } from '@/lib/utilities/isRecord'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
-import { parseArgs, CLIArgs } from './cliParser'
 import { isRetryableError } from './delays'
 import { FileUtils } from './fileUtils'
 import { Logger } from './logger'
@@ -49,7 +48,7 @@ export interface ImportEvent {
 }
 
 /** Used by API routes for SSE streaming. */
-export type OnProgressCallback = (data: Record<string, unknown>) => Promise<void>
+type OnProgressCallback = (data: Record<string, unknown>) => Promise<void>
 
 export interface BaseImportOptions {
   dryRun: boolean
@@ -1267,6 +1266,3 @@ export abstract class BaseImporter<TOptions extends BaseImportOptions = BaseImpo
 // --- Factory function ---
 
 /** For a subclass's own `main()`. */
-export function createImportOptions(): CLIArgs & BaseImportOptions {
-  return parseArgs() as CLIArgs & BaseImportOptions
-}

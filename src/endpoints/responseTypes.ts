@@ -141,7 +141,7 @@ export type AtlasSeoRegionContent = {
  * uses, so a host renders every route through one code path — it holds the
  * landing page's description when there is one, and is empty when there is not.
  */
-export type AtlasSeoRootContent = {
+type AtlasSeoRootContent = {
   paragraphs: string[]
 }
 

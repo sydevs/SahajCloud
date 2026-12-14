@@ -35,7 +35,7 @@ import { describeRejectedCredential } from './credentialRejection'
  * a handler that answers its own 5xx has no routed failure to classify — so
  * `reportHandlerFailure` (`./handlerFailure`) writes that one (#1182).
  */
-export type CaptureSource = Exclude<CaptureSourceTag, 'handler'>
+type CaptureSource = Exclude<CaptureSourceTag, 'handler'>
 
 export interface CaptureFailureArgs {
   /** Collection or global slug, where the failure names one. */

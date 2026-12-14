@@ -14,8 +14,6 @@ export const IMPORT_TASK = 'importEvents'
 export const MAX_IMPORT_ROWS = 500
 
 /** Rows the plugin hands our hooks at a time. */
-export const IMPORT_BATCH_SIZE = 50
-
 /**
  * Rows geocoded at once, not requests: a row whose address cannot vouch for
  * itself spends two more lookups together, so up to 8 are in flight. What
