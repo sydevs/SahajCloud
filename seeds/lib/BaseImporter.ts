@@ -59,7 +59,7 @@ export interface BaseImportOptions {
   pagination?: PaginationOptions // Optional pagination for multi-step execution
   // Raw seed-file contents keyed by their canonical DataSource.localPath,
   // uploaded by the CLI when the Worker cannot fetch them itself (private repo).
-  // Consumed via loadJsonData({ inlineContent }).
+  // Consumed via loadDataFile.
   inlineData?: Record<string, string>
 }
 

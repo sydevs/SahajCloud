@@ -174,18 +174,18 @@ Import scripts share centralized utilities in `seeds/lib/`. For the preload,
 upsert, error-handling and pagination patterns, see
 [seeds/lib/AGENTS.md](lib/AGENTS.md).
 
-A script's own data file is read with `loadJsonData` (`lib/dataLoader.ts`),
-which takes the path from `lib/dataFiles.ts` and the uploaded copy from
-`inlineData` — the "Creating a new seed script" checklist below covers it.
+A script's own data file is read through `BaseImporter.loadDataFile`, which
+takes the path from `lib/dataFiles.ts` and the uploaded copy from `inlineData` —
+the "Creating a new seed script" checklist below covers it. A script that parses
+that text as JSON does so itself; there is no shared reader for it.
 
-⚠ **`seeds/lib` still exports a media and retry surface nothing calls.**
-`delays.ts`'s `rateLimitDelay` and `withRetry`, `dataLoader.ts`'s asset fetch
-and disk cache, and `FileUtils`' download half were all reached only from the
-importers #1169 retired. They are left in place rather than half-dismantled,
-because `seeds/lib`'s own fate is settled by the seed CLI's: see §C of #1169.
-Do not reach for one as though a run had exercised it.
-`shortcut: an unexercised utility surface, to delete with the seed CLI or when
-a new importer picks one of them up again.`
+⚠ **The surface #1169's retired importers reached is gone** (#1397). `delays.ts`'s
+`rateLimitDelay` and `withRetry`, and the whole of `dataLoader.ts` and
+`cliParser.ts`, went when `pnpm knip` became a CI gate: a dead export has no
+answer but deletion or a config exception, and `seeds/lib` earns neither.
+`FileUtils`' download half survives only because knip reports no class member,
+so it is still uncalled — do not reach for one as though a run had exercised it.
+A new importer takes what it needs back out of git rather than finding it here.
 
 ## Troubleshooting
 

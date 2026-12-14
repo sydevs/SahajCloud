@@ -127,7 +127,7 @@ A server component has direct DB access via `getPayload()`. Don't fetch internal
 
 ## Component organization
 
-Group a component family (main plus sub-components) in a folder with a barrel. Keep a standalone component as a single file. A barrel export **must include a default export** — Payload imports by name.
+Group a component family (main plus sub-components) in a folder with a barrel. Keep a standalone component as a single file. A barrel export **must include a default export** — Payload imports by name — and re-exports it **once**: a component exported both by name and as the default fails `pnpm knip`'s `duplicates` rule, so every caller takes the default (`src/components/AGENTS.md`).
 
 A module several components share, rather than one a collection registers, goes in `admin/helpers/`. The root of `admin/` is for what Payload mounts.
 
