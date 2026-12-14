@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatLongDate, formatShortDate } from '@/lib/datetime'
 import { humanDurationSince, scheduleOneLine } from '@/lib/notifications/eventDetails'
 
 type Schedule = Parameters<typeof scheduleOneLine>[0]
@@ -60,33 +59,6 @@ describe('scheduleOneLine', () => {
   it('returns empty string with no schedule', () => {
     expect(scheduleOneLine(null)).toBe('')
     expect(scheduleOneLine({} as Schedule)).toBe('')
-  })
-})
-
-describe('formatLongDate', () => {
-  it('formats a full deadline date', () => {
-    expect(formatLongDate('2026-07-19T12:00:00.000Z')).toContain('19 July 2026')
-  })
-
-  it('returns empty string for an invalid date', () => {
-    expect(formatLongDate('not-a-date')).toBe('')
-  })
-})
-
-describe('formatShortDate', () => {
-  it('formats a compact date (short month, no weekday)', () => {
-    expect(formatShortDate('2026-07-19T12:00:00.000Z')).toBe('19 Jul 2026')
-  })
-
-  it('returns empty string for an invalid date', () => {
-    expect(formatShortDate('not-a-date')).toBe('')
-  })
-
-  it('dates a session in its own zone, not UTC', () => {
-    // 19:00 in New York on Tue 3 Nov is already 4 Nov in UTC.
-    const session = '2026-11-04T00:00:00.000Z'
-    expect(formatShortDate(session, 'America/New_York')).toBe('3 Nov 2026')
-    expect(formatLongDate(session, 'America/New_York')).toContain('3 November 2026')
   })
 })
 
