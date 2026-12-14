@@ -4,7 +4,7 @@ import { useDocumentInfo, useLocale } from '@payloadcms/ui'
 import { useEffect, useRef } from 'react'
 import useSWR from 'swr'
 
-import { type PayloadList, payloadListFetcher } from '@/components/admin/helpers/payloadListFetcher'
+import { type PayloadList, payloadFetcher } from '@/components/admin/helpers/payloadApi'
 import { transcriptPhase, type TranscriptPhase } from '@/lib/transcripts/bounds'
 import type { RecordingCollection } from '@/lib/transcripts/media'
 import type { Transcript } from '@/payload-types'
@@ -16,7 +16,7 @@ const POLL_INTERVAL_MS = 3000
 
 type TranscriptList = PayloadList<Transcript>
 
-const readTranscripts = payloadListFetcher<Transcript>
+const readTranscripts = payloadFetcher<PayloadList<Transcript>>
 
 const rowOf = (list: TranscriptList | undefined): Transcript | undefined => list?.docs?.[0]
 

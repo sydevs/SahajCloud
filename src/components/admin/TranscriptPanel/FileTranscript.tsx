@@ -7,7 +7,7 @@ import React from 'react'
 import useSWR from 'swr'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
-import { payloadListFetcher } from '@/components/admin/helpers/payloadListFetcher'
+import { type PayloadList, payloadFetcher } from '@/components/admin/helpers/payloadApi'
 import { transcribableMedia } from '@/lib/transcripts/media'
 import { relationId } from '@/lib/utilities/relationId'
 import type { File } from '@/payload-types'
@@ -107,7 +107,7 @@ function useShownFile(uploadPath: string | null): TranscribedFile | undefined {
   const { code } = useLocale()
   const { data: list } = useSWR(
     uploadPath ? fileUrl(relationId(value), code) : null,
-    payloadListFetcher<File>,
+    payloadFetcher<PayloadList<File>>,
     { revalidateOnFocus: false },
   )
   if (uploadPath) return list?.docs?.[0]

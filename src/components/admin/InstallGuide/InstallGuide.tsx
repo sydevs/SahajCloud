@@ -15,6 +15,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
 import { CopyBlock } from '@/components/admin/CopyBlock'
+import { payloadFetcher, sendJson } from '@/components/admin/helpers/payloadApi'
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
 import { InfoBanner } from '@/components/admin/InfoBanner'
 import { StatusIcon } from '@/components/admin/ReadinessField/StatusIcon'
@@ -363,13 +364,12 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
    */
   const reread = useCallback(async (): Promise<PolledClient | null> => {
     try {
-      const response = await fetch(
+      const body = await payloadFetcher<PolledClient>(
         `/api/clients/${clientId}?depth=0&select[embedMetadata]=true&select[canonical]=true&select[enabled]=true&select[site]=true`,
-        { credentials: 'include' },
       )
-      if (!response.ok) return null
-      const text = await response.text()
-      const body = JSON.parse(text) as PolledClient
+      // The answer re-serialized, not its own bytes: Payload spells a given
+      // document the same way every poll, so this compares what changed.
+      const text = JSON.stringify(body)
       if (text !== lastRead.current) {
         lastRead.current = text
         setEmbedMetadata((body.embedMetadata ?? null) as EmbedMetadata | null)
@@ -786,19 +786,8 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
 
 /** POST to one of this service's endpoints; `null` for anything but a JSON 200. */
 async function post<T>(url: string, body?: unknown): Promise<T | null> {
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      credentials: 'include',
-      ...(body !== undefined && {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
-    })
-    return response.ok ? ((await response.json()) as T) : null
-  } catch {
-    return null
-  }
+  const { body: answer, ok } = await sendJson(url, { body })
+  return ok ? (answer as T) : null
 }
 
 const ADDRESS_SAVE_DELAY_MS = 800
@@ -825,13 +814,11 @@ function useSiteSave(clientId: number) {
       setState('saving')
       queue.current = queue.current.then(async () => {
         try {
-          const response = await fetch(`/api/clients/${clientId}?depth=0&select[id]=true`, {
+          const { ok } = await sendJson(`/api/clients/${clientId}?depth=0&select[id]=true`, {
             method: 'PATCH',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(patch),
+            body: patch,
           })
-          setState(response.ok ? 'saved' : 'error')
+          setState(ok ? 'saved' : 'error')
         } catch {
           setState('error')
         }

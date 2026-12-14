@@ -5,7 +5,7 @@ import type { TranscriptState } from './useTranscript'
 import { toast, useAuth, useLocale } from '@payloadcms/ui'
 import { useState } from 'react'
 
-import { refusalMessage } from '@/components/admin/helpers/payloadListFetcher'
+import { refusalMessage, sendJson } from '@/components/admin/helpers/payloadApi'
 import type { InfoBannerAction } from '@/components/admin/InfoBanner'
 import { retranscribeWaitLabel, transcriptPhaseIsRetryable } from '@/lib/transcripts/bounds'
 
@@ -64,8 +64,8 @@ export function useRetryTranscript({
     }
     setRequesting(true)
     try {
-      const response = await fetch(transcribeUrl, { credentials: 'include', method: 'POST' })
-      const body: unknown = await response.json().catch(() => null)
+      const response = await sendJson(transcribeUrl)
+      const { body } = response
       if (response.ok) {
         toast.success('Transcribing the recording again.')
       } else {

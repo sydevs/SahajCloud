@@ -3,7 +3,7 @@
 import { useAuth, useDocumentInfo, useFormFields } from '@payloadcms/ui'
 import React, { useState } from 'react'
 
-import { postAndReload } from '@/components/admin/helpers/postAndReload'
+import { postAndReload } from '@/components/admin/helpers/payloadApi'
 import { InfoBanner } from '@/components/admin/InfoBanner'
 import type { Manager } from '@/payload-types'
 import {

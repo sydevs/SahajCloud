@@ -3,12 +3,12 @@
 import { useLocale } from '@payloadcms/ui'
 import useSWR from 'swr'
 
-import { payloadListFetcher } from '@/components/admin/helpers/payloadListFetcher'
+import { type PayloadList, payloadFetcher } from '@/components/admin/helpers/payloadApi'
 import type { Frame } from '@/payload-types'
 
 import { framesByNarratorKey } from './utils'
 
-const readFrames = payloadListFetcher<Frame>
+const readFrames = payloadFetcher<PayloadList<Frame>>
 
 /**
  * Hook to fetch and cache available frames for a narrator

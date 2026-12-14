@@ -13,7 +13,7 @@ import { type KnownManager, KnownManagersContext } from './knownManagers'
 import styles from './ManagerPicker.module.css'
 import { fieldId } from '../helpers/fieldId'
 import { mergeFieldStyles } from '../helpers/mergeFieldStyles'
-import { postJson, refusalMessage } from '../helpers/payloadListFetcher'
+import { refusalMessage, sendJson } from '../helpers/payloadApi'
 import { toArray } from '../helpers/toArray'
 import { InfoBanner } from '../InfoBanner'
 
@@ -46,7 +46,9 @@ async function requestInvite(
   email: string,
   name?: string,
 ): Promise<InviteByEmailResponse | { status: 'refused'; message: string }> {
-  const { body, ok } = await postJson('/api/managers/invite-by-email', { email, name })
+  const { body, ok } = await sendJson('/api/managers/invite-by-email', {
+    body: { email, name },
+  })
   if (ok && isRecord(body) && 'status' in body) {
     return body as InviteByEmailResponse
   }

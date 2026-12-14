@@ -20,6 +20,7 @@ import { formatDate } from '@payloadcms/ui/shared'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 
+import { sendJson } from '../helpers/payloadApi'
 import { StackedTable } from '../helpers/stackedTable'
 
 import './styles.css'
@@ -168,16 +169,14 @@ export const ImportResultsTable: React.FC<{
   const act = async () => {
     const ids = publishing ? toPublish : toDelete
     const query = `where[and][0][id][in]=${ids.join(',')}&where[and][1][importBatch][equals]=${importId}&where[and][2][_status][equals]=draft`
-    const response = await fetch(
+    const response = await sendJson(
       `${config.serverURL}${config.routes.api}/events?${query}&depth=0&locale=${locale.code}`,
       {
         method: publishing ? 'PATCH' : 'DELETE',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        ...(publishing ? { body: JSON.stringify({ _status: 'published' }) } : {}),
+        ...(publishing ? { body: { _status: 'published' } } : {}),
       },
     )
-    const body = (await response.json().catch(() => ({}))) as {
+    const body = (response.body ?? {}) as {
       docs?: unknown[]
       errors?: { message?: string }[]
     }
