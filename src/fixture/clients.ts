@@ -22,8 +22,7 @@ export default fixture('clients', [
       enabled: true,
       enableAPIKey: true,
       notes: 'Install complete: embed verified, owns the country atlas links.',
-      // The import row behind this service, so a preview shows the Legacy section an admin
-      // sees and a listed manager does not (#1231).
+      // The Legacy section an admin sees and a listed manager does not (#1231).
       legacyId: 3041,
       legacyData: {
         site_id: 3041,

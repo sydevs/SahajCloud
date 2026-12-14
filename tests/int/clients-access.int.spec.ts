@@ -333,9 +333,7 @@ describe('Clients access', () => {
       expect(refreshed.status).toBe(200)
       expect((refreshed.body as { user?: Client }).user?.legacyData).toBeUndefined()
 
-      for (const body of [me.body, refreshed.body]) {
-        expect(JSON.stringify(body)).not.toContain(IMPORTED_EMAIL)
-      }
+      expect(JSON.stringify([me.body, refreshed.body])).not.toContain(IMPORTED_EMAIL)
     })
 
     it('refuses a client rewriting its own key', async () => {

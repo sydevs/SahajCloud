@@ -4,14 +4,8 @@ import { adminOnlyCondition, adminOnlyFieldAccess } from '@/plugins/access/admin
 
 /**
  * Migration-only fields shared by the five collections carrying imported Atlas
- * rows (Clients, Events, Managers, Regions, Users), to be dropped once the
- * import is verified. `legacyId` is indexed for relationship rewiring and
- * idempotent re-runs, and says nothing about a person.
- *
- * ⚠ `legacyData` is the source row verbatim — a contact's name, phone number
- * and email address among them — so it carries an admin-only `read` lock
- * here, which every collection spreading these fields inherits (#1231).
- * `admin.readOnly` is the admin UI only; the API needs the lock.
+ * rows (Clients, Events, Managers, Regions, Users), dropped once the import is
+ * verified. `legacyId` is indexed for relationship rewiring.
  *
  * Fresh objects on each call, or Payload's field sanitizer would mutate one
  * config shared across collections.
@@ -21,6 +15,8 @@ export function legacyMigrationFields(): Field[] {
     {
       label: 'Legacy',
       type: 'collapsible',
+      // ⚠ Wider than the lock below on purpose: it takes `legacyId` off a
+      // non-admin's form too, rather than leaving a section holding one field.
       admin: { initCollapsed: true, condition: adminOnlyCondition },
       fields: [
         {
@@ -32,7 +28,10 @@ export function legacyMigrationFields(): Field[] {
         {
           name: 'legacyData',
           type: 'json',
-          access: { read: adminOnlyFieldAccess },
+          // ⚠ The source row verbatim, personal data included, so every
+          // collection spreading these fields inherits an admin-only lock
+          // (#1231). `admin.readOnly` governs the admin UI alone.
+          access: { read: adminOnlyFieldAccess, update: () => false },
           // No schema on purpose: the source row verbatim, so the collections
           // sharing the field have no one shape to declare.
           admin: { readOnly: true },
