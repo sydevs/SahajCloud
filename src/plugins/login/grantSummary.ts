@@ -6,7 +6,7 @@ import { buildInstallModel } from '@/components/admin/InstallGuide/installModel'
 import type { InstallIssue } from '@/emails/ResponsibilityEmail'
 import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
-import { primaryPageUrl } from '@/lib/clients/site'
+import { primaryPageUrl, setupPageRecord } from '@/lib/clients/site'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
 import { computeCommunityVerdict } from '@/lib/eventVerification/communityFeedback'
 import { DEFAULT_LOCALE, getLocaleLabel } from '@/lib/locales'
@@ -583,7 +583,7 @@ function describeClient(client: Client): ItemDetails {
   const domain = client.site?.domain?.trim() || null
   const { problems, situation } = buildInstallModel({
     embedMetadata: client.embedMetadata,
-    verification: client.canonical?.verification,
+    verification: setupPageRecord(client),
     atlasUrl: client.site?.page ?? null,
     track: null,
     host: client.site?.domain,

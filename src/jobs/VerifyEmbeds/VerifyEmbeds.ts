@@ -2,35 +2,35 @@ import type { Payload, PayloadRequest, TaskConfig } from 'payload'
 
 import { APIError } from 'payload'
 
+import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
+import { languagePageCandidates } from '@/lib/clients/mapPages'
 import { primaryPageUrl } from '@/lib/clients/site'
 import type {
-  CanonicalVerification,
+  MapPageRecord,
   RoutingProbeResult,
   VerificationResult,
 } from '@/lib/clients/verification'
 import type { RenderDeps } from '@/lib/embedVerification/browserRendering'
-import { persistVerification } from '@/lib/embedVerification/persistVerification'
+import { persistMapPage, pruneMapPages } from '@/lib/embedVerification/persistMapPage'
 import { verifyMount } from '@/lib/embedVerification/seoCheckRun'
 import { probeRouting, verifyEmbed } from '@/lib/embedVerification/verifyEmbed'
 import type { Client, TaskVerifyEmbeds } from '@/payload-types'
 import { getPgPool } from '@/plugins/usage'
-
-import { verifyLanguagePages } from './languagePageRun'
 
 /**
  * Re-verify the embeds that canonical URLs are built from (#633 follow-up).
  *
  * Only a mount the CMS has loaded *itself* and found the widget on may yield a canonical URL, and
  * that fact goes stale: sites are redesigned, pages move, plugins get deactivated. This walks the
- * services that own canonical URLs, re-renders each one, and after three consecutive definitive
- * failures switches the ownership off.
+ * services that own canonical URLs, re-renders each page the map runs on, and after three
+ * consecutive definitive failures on the atlas address switches the ownership off.
  *
  * ⚠ **It sends no mail** (#1055). A miss is an open item from the first one —
  * "Map not found", read off `failureCount` and `releasedAt` by
  * `@/lib/atlasOverview/openItems` — in the service managers' "Your websites"
- * digest and an admin's list, beside a failing SEO check.
+ * digest and an admin's list.
  *
- * Three properties worth preserving if this is edited:
+ * Four properties worth preserving if this is edited:
  *
  * - **Only `enabled` services are checked.** The work is bounded by the number of canonical
  *   *owners* (at most one per region), not by the client count, so it stays small as the client
@@ -41,9 +41,10 @@ import { verifyLanguagePages } from './languagePageRun'
  * - **The routing probe never reaches `disable`.** It carries its own counter and its own limit
  *   (#644). A routing negative means the embed is present and publishing in `?atlas=` shape, not
  *   that it is gone, so sharing the failure budget would take a working canonical out of service.
- * - **Writes go through `persistVerification`**, which the Check endpoint shares: raw SQL rather
- *   than `payload.update`, and conditional on the state the fold was computed from, so the two
- *   writers cannot discard each other's attempt and failure count (#1116).
+ * - **Every page climbs the same ladder, and each is written on its own key** (#1396).
+ *   `persistMapPage` is conditional on the record the fold was computed from, so the Check endpoint
+ *   writing the atlas address cannot discard this run's other languages, nor they its verdict.
+ *   Only the atlas address's pass carries the watermark, `disable` and the search checks.
  */
 
 /**
@@ -150,16 +151,17 @@ export async function runVerifyEmbeds(args: {
   }
 
   for (const client of await dueClients(payload, req, now)) {
-    const mount = primaryPageUrl(client.site)
-    if (!mount) continue
+    const setupKey = primaryPageUrl(client.site)
+    if (!setupKey) continue
 
     result.processed++
-    const current = client.canonical?.verification as CanonicalVerification | null
-    const { outcome, transition, probeResult, verification, seo } = await verifyMount({
+    const stored = client.canonical?.pages ?? {}
+    const current = stored[setupKey] ?? null
+    const { outcome, transition, probeResult, record, seo } = await verifyMount({
       req,
       client,
       current,
-      mount,
+      mount: setupKey,
       now,
       verify,
       probe,
@@ -171,11 +173,12 @@ export async function runVerifyEmbeds(args: {
 
     let written = false
     try {
-      written = await persistVerification({
+      written = await persistMapPage({
         req,
         clientId: client.id,
+        key: setupKey,
         expect: current,
-        verification,
+        record,
         nextVerifyAt: transition.nextVerifyAt,
         disable: transition.disable,
       })
@@ -188,7 +191,7 @@ export async function runVerifyEmbeds(args: {
       continue
     }
     // A press of Check wrote its own verdict while this render ran, and that
-    // one looked at the page later. Nothing below describes this row any more.
+    // one looked at the page later. Nothing below describes this page any more.
     if (!written) {
       payload.logger.info({
         msg: 'VerifyEmbeds: a Check landed during this render; keeping its verdict',
@@ -213,13 +216,13 @@ export async function runVerifyEmbeds(args: {
     // Compared across this job's own raw UPDATE, so neither side has been read
     // back through Payload and the `canonical.routing` default is applied here.
     const before = current?.routingProbe?.verdict ?? 'query'
-    const after = verification.routingProbe?.verdict ?? 'query'
+    const after = record.routingProbe?.verdict ?? 'query'
     if (before !== after) {
       result[after === 'path' ? 'pathPromoted' : 'pathDemoted']++
       payload.logger.info({
         msg: 'VerifyEmbeds: canonical routing verdict changed',
         clientId: client.id,
-        mount,
+        mount: setupKey,
         from: before,
         to: after,
         // The stored verdict keeps no reason — the log is the only place an
@@ -228,10 +231,10 @@ export async function runVerifyEmbeds(args: {
       })
     }
 
-    // The site's pages in its other languages, each loaded as the primary page was. A failure
-    // here is logged and costs the primary page's outcome nothing (sydevs/SahajAtlasWeb#667).
+    // The site's pages in its other languages, each loaded as the atlas address was. A failure
+    // here is logged and costs that page's outcome nothing (sydevs/SahajAtlasWeb#667).
     try {
-      await verifyLanguagePages({ req, client, now, verify, probe })
+      await verifyLanguagePages({ req, client, setupKey, now, verify, probe })
     } catch (error) {
       payload.logger.error({
         msg: 'VerifyEmbeds: could not check the pages in other languages',
@@ -247,12 +250,78 @@ export async function runVerifyEmbeds(args: {
       payload.logger.warn({
         msg: 'VerifyEmbeds: region ownership released after repeated failures',
         clientId: client.id,
-        mount,
+        mount: setupKey,
       })
     }
   }
 
   return result
+}
+
+/**
+ * Check the service's map pages beside its atlas address, and store what each page's own marker
+ * said (sydevs/SahajAtlasWeb#667).
+ *
+ * ⚠ **Not on a press of Check.** Each page costs one to three renders, and the Check already
+ * spends three against Cloudflare's 100-second origin limit (`docs/rules/clients.md`), so a new
+ * page in another language counts from the next night.
+ *
+ * The record of a page that is no longer a candidate is pruned, so the list follows what the site
+ * reports — never the atlas address's, which is no candidate and owns the region.
+ */
+async function verifyLanguagePages(args: {
+  req: PayloadRequest
+  client: Pick<Client, 'id' | 'canonical' | 'embedMetadata' | 'language' | 'site'>
+  setupKey: string
+  now: Date
+  verify: (mount: string) => Promise<VerificationResult>
+  probe: (mount: string) => Promise<RoutingProbeResult>
+}): Promise<void> {
+  const { req, client, setupKey, now, verify, probe } = args
+  const stored = client.canonical?.pages ?? {}
+  const candidates = languagePageCandidates({
+    ...client,
+    embedMetadata: client.embedMetadata as EmbedMetadata | null | undefined,
+  })
+
+  for (const key of candidates) {
+    const current: MapPageRecord | null = stored[key] ?? null
+    const { record } = await verifyMount({
+      req,
+      client,
+      current,
+      mount: key,
+      now,
+      verify,
+      probe,
+      // The search checks are the atlas address's alone (`seoCheckRun.ts`).
+      runSeo: () => false,
+      countsStrikes: true,
+    })
+    const written = await persistMapPage({
+      req,
+      clientId: client.id,
+      key,
+      expect: current,
+      record,
+      // Only the atlas address's pass moves the watermark, and only its ladder disables.
+      disable: false,
+    })
+    if (!written) {
+      req.payload.logger.info({
+        msg: 'VerifyEmbeds: another writer reached this map page first; keeping its verdict',
+        clientId: client.id,
+        mount: key,
+      })
+    }
+  }
+
+  const keep = new Set([setupKey, ...candidates])
+  await pruneMapPages({
+    req,
+    clientId: client.id,
+    stale: Object.keys(stored).filter((key) => !keep.has(key)),
+  })
 }
 
 export const VerifyEmbeds: TaskConfig<'verifyEmbeds'> = {

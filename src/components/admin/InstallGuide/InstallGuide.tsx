@@ -28,9 +28,15 @@ import {
 } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { EmbedHeight } from '@/lib/clients/site'
-import { ownedHost, primaryPageUrl, reportedMountsFor, sameMount } from '@/lib/clients/site'
-import type { CanonicalVerification } from '@/lib/clients/verification'
-import type { Client, ClientLanguagePages } from '@/payload-types'
+import {
+  ownedHost,
+  primaryPageUrl,
+  reportedMountsFor,
+  sameMount,
+  setupPageRecord,
+} from '@/lib/clients/site'
+import type { MapPageRecord } from '@/lib/clients/verification'
+import type { Client, ClientMapPages } from '@/payload-types'
 
 import { InstallBanners } from './InstallBanners'
 import styles from './InstallGuide.module.css'
@@ -103,9 +109,8 @@ interface InstallGuideProps {
   initialLanguage: string | null
   languageOptions: Array<{ label: string; value: string }>
   initialEmbedMetadata: EmbedMetadata | null
-  initialVerification: CanonicalVerification | null
   /** The pages in other languages the nightly check found (`canonical.pages`). */
-  initialLanguagePages: ClientLanguagePages | null
+  initialLanguagePages: ClientMapPages | null
   /** Whether this service's site is the home for its region's links. */
   initialOwned: boolean
   /** The region's name, or `null` for a worldwide map. Set by an admin, read-only here. */
@@ -205,7 +210,6 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const [language, setLanguageState] = useState(props.initialLanguage)
   const [owned, setOwned] = useState(props.initialOwned)
   const [embedMetadata, setEmbedMetadata] = useState(props.initialEmbedMetadata)
-  const [verification, setVerification] = useState(props.initialVerification)
   const [languagePages, setLanguagePages] = useState(props.initialLanguagePages)
   const [pageChoices, setPageChoices] = useState(saved?.languagePages ?? null)
   const { state: saveState, save, report } = useSiteSave(clientId)
@@ -246,6 +250,23 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const tracks = useMemo(() => tracksFor(values), [values])
   const activeTrack = track ? tracks[track] : null
 
+  // The site as the tab has it: what is saved, overlaid with what is being typed. The address
+  // decides which stored page record is the setup page's, so an address still being typed reads
+  // as a page no check has loaded — which is what it is.
+  const site = useMemo(
+    () => ({
+      ...saved,
+      domain: address.host ?? saved?.domain,
+      page: atlasPath,
+      languagePages: pageChoices,
+    }),
+    [saved, address.host, atlasPath, pageChoices],
+  )
+  const verification = useMemo(
+    () => setupPageRecord({ site, canonical: { pages: languagePages } }),
+    [site, languagePages],
+  )
+
   const model = useMemo(
     () =>
       buildInstallModel({
@@ -255,16 +276,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
         track: activeTrack,
         busy,
         host: address.host,
-        mapPages: {
-          pages: languagePages,
-          site: {
-            ...saved,
-            domain: address.host ?? saved?.domain,
-            page: atlasPath,
-            languagePages: pageChoices,
-          },
-          language,
-        },
+        mapPages: { pages: languagePages, site, language },
       }),
     [
       embedMetadata,
@@ -274,8 +286,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
       busy,
       address.host,
       languagePages,
-      pageChoices,
-      saved,
+      site,
       language,
     ],
   )
@@ -373,7 +384,6 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
       if (text !== lastRead.current) {
         lastRead.current = text
         setEmbedMetadata((body.embedMetadata ?? null) as EmbedMetadata | null)
-        setVerification((body.canonical?.verification ?? null) as CanonicalVerification | null)
         setLanguagePages(body.canonical?.pages ?? null)
         setOwned(ownedHost(body) !== null)
       }

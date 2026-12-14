@@ -8,7 +8,7 @@ import React from 'react'
 
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { ownedHost } from '@/lib/clients/site'
-import type { CanonicalVerification } from '@/lib/clients/verification'
+import type { MapPageRecord } from '@/lib/clients/verification'
 import { serverEnv } from '@/lib/env/server'
 import { getLanguageOptions } from '@/lib/locales'
 import { MAILING_LIST_PROVIDER_LABELS } from '@/lib/mailingList/types'
@@ -127,9 +127,6 @@ export default async function InstallView(
         initialLanguagePages={client.canonical?.pages ?? null}
         initialOwned={ownedHost(client) !== null}
         initialSite={client.site ?? null}
-        initialVerification={
-          (client.canonical?.verification ?? null) as CanonicalVerification | null
-        }
         languageOptions={getLanguageOptions()}
         appearance={await readAppearance(props, client)}
         regionName={

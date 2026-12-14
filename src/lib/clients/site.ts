@@ -16,7 +16,9 @@ import type {
   EmbedMountObservation,
   EmbedMountRecord,
 } from '@/lib/clients/embedMetadata'
+import type { MapPageRecord } from '@/lib/clients/verification'
 import { splitMountKey } from '@/lib/clients/verification'
+import type { ClientMapPages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /** The kinds of site the Install tab has a track for, as `site.track` stores them. */
@@ -177,23 +179,47 @@ export function isPrimaryPage(
   return siteHosts(site.domain).includes(normalizeHost(host) ?? '') && sameMount(site.page, mount)
 }
 
-/** The fields region ownership reads off a `clients` row. */
-export interface OwnershipFields {
-  enabled?: boolean | null
+/** The fields a reader needs to find the atlas address's own page record. */
+export interface SetupPageFields {
   site?: SiteFields | null
-  canonical?: {
-    owned?: boolean | null
-    verification?: { verified?: { domain?: string | null; mount?: string | null } | null } | null
-  } | null
+  canonical?: { pages?: ClientMapPages | null } | null
+}
+
+/**
+ * What the checks stored for the page the service's atlas address names.
+ *
+ * ⚠ **The key is {@link primaryPageUrl}, so a changed address reads as an
+ * unchecked page rather than as the old page's record** — which is what keeps
+ * a service that has moved its atlas from publishing links to the page it
+ * left. The old page's record stays under its own key until the nightly run
+ * prunes it.
+ *
+ * One lookup, shared, because every reader of what the CMS confirmed about a
+ * service — ownership, the Install tab, the open items, the digest — asks this
+ * one question (#1396).
+ */
+export function setupPageRecord(row: SetupPageFields): MapPageRecord | null {
+  const key = primaryPageUrl(row.site)
+  return (key && row.canonical?.pages?.[key]) || null
+}
+
+/** The fields region ownership reads off a `clients` row. */
+export interface OwnershipFields extends SetupPageFields {
+  enabled?: boolean | null
+  canonical?: { owned?: boolean | null; pages?: ClientMapPages | null } | null
 }
 
 /**
  * The verified host a row can publish its region's links on: a bare host, still
  * the service's current page. `regionOwners.ts` applies it to the rows its
  * query already narrowed to active owners.
+ *
+ * ⚠ **Ownership follows the atlas address, never `Clients.language`.** Changing
+ * the language the service speaks relabels which locale its address serves; it
+ * never moves the region's links to another page.
  */
 export function verifiedHomeHost(row: OwnershipFields): string | null {
-  const verified = row.canonical?.verification?.verified
+  const verified = setupPageRecord(row)?.verified
   if (!isValidCanonicalDomain(verified?.domain)) return null
   return isPrimaryPage(row.site, verified.domain, verified.mount ?? '/') ? verified.domain : null
 }

@@ -8,7 +8,13 @@ import { labelForPath } from '@/collections/UserSubmissions/lifecycle/proposedCh
 import { OPEN_REVIEW_STATUSES, VERDICT_LABELS } from '@/collections/UserSubmissions/statuses'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import { getRegionManagers, getRegionTree, type RegionTree } from '@/lib/atlas/regionTree'
-import { hasSearchListings, ownedHost, primaryPageUrl, reportedMountsFor } from '@/lib/clients/site'
+import {
+  hasSearchListings,
+  ownedHost,
+  primaryPageUrl,
+  reportedMountsFor,
+  setupPageRecord,
+} from '@/lib/clients/site'
 import { buildEventQualityReport } from '@/lib/eventQuality'
 import { resolveTitleTemplates } from '@/lib/eventTitle/autoTitle'
 import { listingProgressFromReport } from '@/lib/notifications/listingProgress'
@@ -346,7 +352,7 @@ async function readServiceRows(
       updatedAt: true,
       enabled: true,
       site: { domain: true, page: true, track: true },
-      canonical: { owned: true, verification: true },
+      canonical: { owned: true, pages: true },
       embedMetadata: true,
     },
   })
@@ -356,7 +362,7 @@ async function readServiceRows(
       id: doc.id,
       title: doc.label?.trim() || 'Untitled service',
     } as const
-    const verification = doc.canonical?.verification
+    const verification = setupPageRecord(doc)
     // Only a service with a page is checked, so only one can have missed.
     const missingOn = verification?.failureCount ? primaryPageUrl(doc.site) : null
     // ⚠ A page never confirmed but already missed by a check stays "Map not

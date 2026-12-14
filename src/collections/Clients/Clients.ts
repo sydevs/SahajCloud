@@ -8,7 +8,6 @@ import { jsonField } from '@/fields/jsonField'
 import { previewTargetField } from '@/fields/previewTargetField'
 import { secretFieldEndpoints } from '@/fields/secretField/endpoints'
 import { ATLAS_DEFAULT_COLORS, BRAND_COLOR_LABELS } from '@/lib/clients/appearance'
-import type { RoutingMode } from '@/lib/clients/canonical'
 import {
   CANONICAL_DOMAIN_PATTERN,
   normalizeCanonicalDomain,
@@ -17,7 +16,7 @@ import {
 } from '@/lib/clients/canonical'
 import { embedMetadataJsonSchema, parseMountKey } from '@/lib/clients/embedMetadata'
 import type { SiteFields } from '@/lib/clients/site'
-import { EMBED_HEIGHTS, primaryPageUrl, SITE_TRACKS } from '@/lib/clients/site'
+import { EMBED_HEIGHTS, primaryPageUrl, setupPageRecord, SITE_TRACKS } from '@/lib/clients/site'
 import {
   SEO_CHECK_IDS,
   SEO_CHECK_STATUSES,
@@ -30,6 +29,7 @@ import { getLanguageOptions } from '@/lib/locales'
 import type { MailingListProvider } from '@/lib/mailingList/types'
 import { MAILING_LIST_PROVIDER_LABELS, MAILING_LIST_PROVIDERS } from '@/lib/mailingList/types'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
+import type { ClientMapPages } from '@/payload-types'
 import {
   adminOnlyFieldAccess,
   getRoleOptions,
@@ -66,17 +66,22 @@ const domainSchema: JSONSchema4 = {
 }
 
 /**
- * What `canonical.verification` holds. Payload generates
- * `ClientCanonicalVerification` from this **and** compiles it to a validator
- * that runs on write; the three aliases in `@/lib/clients/verification` derive
- * from the generated type, so this shape is their single source (#671).
+ * What the checks store about **one** map page, the service's atlas address
+ * included (sydevs/SahajAtlasWeb#667). Payload generates
+ * `ClientMapPageRecord` from this **and** compiles it to a validator that runs
+ * on write; the aliases in `@/lib/clients/verification` derive from the
+ * generated type, so this shape is their single source (#671).
  *
  * **Raw JSON Schema rather than Zod**, because the shape is assembled as data:
  * three properties are `enum`s spliced from that module's exported const
  * arrays. Round-tripping those through Zod only to convert them back buys
  * nothing.
+ *
+ * ⚠ **`title` is what names the generated interface**, since this schema sits
+ * under `additionalProperties` rather than at a field of its own.
  */
-const canonicalVerificationSchema: JSONSchema4 = {
+const mapPageRecordSchema: JSONSchema4 = {
+  title: 'ClientMapPageRecord',
   type: 'object',
   additionalProperties: false,
   required: ['verified', 'failureCount', 'attempts'],
@@ -84,10 +89,12 @@ const canonicalVerificationSchema: JSONSchema4 = {
     verified: {
       type: ['object', 'null'],
       additionalProperties: false,
-      required: ['domain', 'mount', 'widgetVersion', 'at'],
+      required: ['domain', 'mount', 'at'],
       properties: {
         domain: domainSchema,
         mount: { type: 'string' },
+        // Optional only so a page migrated out of the old split storage, whose
+        // row never recorded one, stays saveable (#1396).
         widgetVersion: { type: 'number' },
         at: { type: 'string' },
         // The element's box while the widget reported it too small to browse in
@@ -831,20 +838,6 @@ export const Clients: CollectionConfig = {
                   label: 'This service’s site is the home for its region’s atlas links',
                   index: true,
                 },
-                jsonField({
-                  name: 'verification',
-                  label: 'Verification',
-                  // Written only by the VerifyEmbeds job (and verify-on-demand) from
-                  // what was observed on the live page — never by a client report, so
-                  // a forged report can nominate a mount but never reshape a public URL.
-                  schemaTitle: 'ClientCanonicalVerification',
-                  schema: canonicalVerificationSchema,
-                  admin: {
-                    readOnly: true,
-                    description:
-                      'What the CMS last confirmed by loading the page itself. Only a verified embed ever yields a canonical URL.',
-                  },
-                }),
                 {
                   // How the widget should express its state in this host's URL,
                   // derived from what the probe observed (#644). Virtual: no
@@ -865,46 +858,34 @@ export const Clients: CollectionConfig = {
                   },
                   hooks: {
                     afterRead: [
-                      ({ siblingData }) =>
+                      async ({ data, req, siblingData }) => {
                         // The one place the `query` default is applied on a read
                         // path: this hook is what the widget's `canonical.routing`
-                        // comes from (#644).
-                        (
-                          siblingData as {
-                            verification?: {
-                              routingProbe?: { verdict?: RoutingMode | null } | null
-                            }
-                          } | null
-                        )?.verification?.routingProbe?.verdict ?? 'query',
+                        // comes from (#644). The verdict lives on the atlas
+                        // address's own page record, so it needs `site` — which
+                        // the widget's select omits, exactly as `embed` below.
+                        const pages = (siblingData as { pages?: ClientMapPages | null } | null)
+                          ?.pages
+                        const site = await siteOf(req, data)
+                        return setupPageRecord({ site, canonical: { pages } })?.routingProbe
+                          ?.verdict ?? 'query'
+                      },
                     ],
                   },
                 },
                 jsonField({
                   // Written only by the VerifyEmbeds job and verify-on-demand, from what
-                  // the CMS saw on each page itself — never by a report (sydevs/SahajAtlasWeb#667).
+                  // the CMS saw on each page itself — never by a client report, so a
+                  // forged report can nominate a page but never reshape a public URL
+                  // (sydevs/SahajAtlasWeb#667).
                   name: 'pages',
-                  label: 'Other map pages',
-                  schemaTitle: 'ClientLanguagePages',
-                  schema: {
-                    type: 'object',
-                    additionalProperties: {
-                      type: 'object',
-                      additionalProperties: false,
-                      properties: {
-                        locale: { type: 'string' },
-                        routing: { enum: [...ROUTING_MODES] },
-                        base: { type: ['string', 'null'] },
-                        home: { type: ['string', 'null'] },
-                        verifiedAt: { type: ['string', 'null'] },
-                        checkedAt: { type: 'string' },
-                        failureCount: { type: 'number' },
-                      },
-                    },
-                  },
+                  label: 'Map pages',
+                  schemaTitle: 'ClientMapPages',
+                  schema: { type: 'object', additionalProperties: mapPageRecordSchema },
                   admin: {
                     readOnly: true,
                     description:
-                      'Every map page beside the Atlas address, in any language, that the CMS loaded and confirmed runs the atlas, keyed by address. A page counts for its language once verified.',
+                      'Every map page, the Atlas address included, that the CMS loaded itself, keyed by address. A page counts for its language once verified.',
                   },
                 }),
                 {
