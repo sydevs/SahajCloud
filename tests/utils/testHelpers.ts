@@ -293,7 +293,6 @@ export async function createTestEnvironmentWithEmail(): Promise<{
   return { payload, cleanup, emailAdapter, config }
 }
 
-/** Wait for an email to be captured by the EmailTestAdapter */
 /**
  * Creates an authenticated request for a client (API key auth)
  * @param clientId The client ID

@@ -1,6 +1,6 @@
 import type { BasePayload, PayloadRequest, TypedLocale } from 'payload'
 
-import { type CheckResult } from '@/lib/status'
+import type { CheckResult } from '@/lib/status'
 import { isRecord } from '@/lib/utilities/isRecord'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'

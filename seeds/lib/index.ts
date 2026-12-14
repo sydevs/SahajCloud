@@ -7,8 +7,5 @@ export * from './BaseImporter'
 // Runtime detection
 export * from './runtime'
 
-// Retry predicate
-export * from './delays'
-
 // Pagination utilities
 export * from './pagination'

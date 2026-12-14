@@ -7,7 +7,7 @@ import { Collapsible, Spinner } from '@payloadcms/ui'
 import { AudioLines } from 'lucide-react'
 import React, { memo, useMemo, useRef } from 'react'
 
-import { formatTime } from '@/components/admin/FrameEditor'
+import { formatTime } from '@/components/admin/FrameEditor/utils'
 import InfoBanner, { type InfoBannerType } from '@/components/admin/InfoBanner'
 import type { TranscriptPhase } from '@/lib/transcripts/bounds'
 import type { TranscriptSegment } from '@/lib/transcripts/schema'

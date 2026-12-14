@@ -7,7 +7,6 @@ import { DEFAULT_LOCALE } from '@/lib/locales'
 import { isRecord } from '@/lib/utilities/isRecord'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
-import { isRetryableError } from './delays'
 import { FileUtils } from './fileUtils'
 import { Logger } from './logger'
 import {
@@ -57,9 +56,8 @@ export interface BaseImportOptions {
   payload?: Payload // Optional external Payload instance (for API routes)
   onProgress?: OnProgressCallback // Optional progress callback for SSE streaming
   pagination?: PaginationOptions // Optional pagination for multi-step execution
-  // Raw seed-file contents keyed by their canonical DataSource.localPath,
+  // Raw seed-file contents keyed by the path `seeds/lib/dataFiles.ts` spells,
   // uploaded by the CLI when the Worker cannot fetch them itself (private repo).
-  // Consumed via loadDataFile.
   inlineData?: Record<string, string>
 }
 
@@ -97,6 +95,23 @@ export type PreloadedDoc = { id: string | number; [key: string]: unknown }
 export type PreloadCache = Map<string, PreloadedDoc>
 
 // --- Base importer class ---
+
+/** Whether the retry loop below should try a failed write again. */
+function isRetryableError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  const msg = error.message.toLowerCase()
+  return (
+    // PostgreSQL database locking and connection errors
+    msg.includes('database is locked') ||
+    msg.includes('failed query') ||
+    msg.includes('connection refused') ||
+    // Network/connection errors
+    msg.includes('fetch failed') ||
+    msg.includes('other side closed') ||
+    msg.includes('socket closed') ||
+    msg.includes('network connection lost')
+  )
+}
 
 export abstract class BaseImporter<TOptions extends BaseImportOptions = BaseImportOptions> {
   // Core dependencies (initialized in run())
@@ -505,7 +520,14 @@ export abstract class BaseImporter<TOptions extends BaseImportOptions = BaseImpo
     await fs.mkdir(path.join(this.cacheDir, 'assets'), { recursive: true })
   }
 
+  /**
+   * ⚠ A deployed route cannot read a seed file off disk — see
+   * `seeds/lib/dataFiles.ts`. The uploaded copy is keyed by the same path.
+   */
   protected async loadDataFile(localPath: string): Promise<string> {
+    const uploaded = this.options.inlineData?.[localPath]
+    if (uploaded !== undefined) return uploaded
+
     return fs.readFile(localPath, 'utf-8')
   }
 
@@ -1262,7 +1284,3 @@ export abstract class BaseImporter<TOptions extends BaseImportOptions = BaseImpo
     console.log('='.repeat(60))
   }
 }
-
-// --- Factory function ---
-
-/** For a subclass's own `main()`. */

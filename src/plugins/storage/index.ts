@@ -1,11 +1,10 @@
 /**
  * Storage module barrel export
  *
- * Provides Cloudflare-native storage adapters and URL field factories
- * for PayloadCMS upload collections.
+ * The plugin, the upload ceilings, and the public URL of a stored object.
  */
 
-// Storage plugin (default export). `STORAGE_BACKENDS` is the slug registry its
+// `STORAGE_BACKENDS` is the slug registry its
 // one `collections` map derives from.
 export { storagePlugin, STORAGE_BACKENDS } from './storagePlugin'
 
@@ -16,7 +15,7 @@ export {
   UPLOAD_SIZE_LIMIT_MESSAGE,
 } from './uploadValidation'
 
-// Storage adapters
+// The public URL of a stored object
 export { getCloudflareImagesUrl } from './cloudflareImagesAdapter'
 export { getCloudflareStreamMp4Url } from './cloudflareStreamAdapter'
 export { getR2Url } from './r2NativeAdapter'

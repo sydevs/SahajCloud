@@ -17,9 +17,9 @@ export {
   MINIMUM_IMAGES,
   QUALITY_CHECK_VERSION,
 } from './checks'
-// `URL_RE` alone: the rest are read by `./checks` next door, by its own
-// relative import. The Atlas sync's data check was the one outside consumer
-// of the wider line, and it is retired (#1169).
+// `URL_RE` alone: the rest `./checks` reads next door, by its own relative
+// import. The Atlas sync's data check was the one outside consumer of the
+// wider line, and it is retired (#1169).
 export { URL_RE } from './heuristics'
 export { buildEventQualityReport, countOpenDocumentIssues } from './report'
 export { eventQualityReportZodSchema } from './schema'

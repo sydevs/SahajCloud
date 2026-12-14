@@ -1,16 +1,9 @@
 /**
  * Usage Plugin
  *
- * The client read gates and usage tracking. Rate limiting is Cloudflare's, at the edge.
- *
- * @example
- * ```typescript
- * import { usagePlugin } from '@/plugins/usage'
- *
- * plugins: [
- *   usagePlugin({ enabled: true }),
- * ]
- * ```
+ * The client read gates and usage tracking. Rate limiting is Cloudflare's, at
+ * the edge — a Rate Limiting Rule of 500 requests per 60 seconds, which no code
+ * here reads: change it there and here together.
  */
 
 // Main plugin export

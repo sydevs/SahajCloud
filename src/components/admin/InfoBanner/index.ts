@@ -1,2 +1,1 @@
-export { type InfoBannerAction, type InfoBannerType } from './InfoBanner'
-export { default } from './InfoBanner'
+export { default, type InfoBannerAction, type InfoBannerType } from './InfoBanner'

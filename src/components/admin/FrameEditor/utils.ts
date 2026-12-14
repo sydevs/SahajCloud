@@ -85,7 +85,6 @@ export const getFrameDisplayLabel = (
   return fallbackIndex !== undefined ? `Frame ${fallbackIndex + 1}` : `Frame ${frame.id}`
 }
 
-/** Check if a frame is a video based on its mimeType */
 /**
  * The SWR key for the frames-by-narrator request, or `null` when there is
  * nothing safe to ask for.

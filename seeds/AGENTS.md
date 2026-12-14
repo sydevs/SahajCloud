@@ -174,10 +174,12 @@ Import scripts share centralized utilities in `seeds/lib/`. For the preload,
 upsert, error-handling and pagination patterns, see
 [seeds/lib/AGENTS.md](lib/AGENTS.md).
 
-A script's own data file is read through `BaseImporter.loadDataFile`, which
-takes the path from `lib/dataFiles.ts` and the uploaded copy from `inlineData` —
-the "Creating a new seed script" checklist below covers it. A script that parses
-that text as JSON does so itself; there is no shared reader for it.
+**No surviving script reads a data file**, so `SCRIPT_DATA_FILES` is empty and
+nothing is uploaded today. The path stays plumbed for the next one that does:
+`lib/dataFiles.ts` spells the path, `run.ts` reads the file and posts it, the
+seed route hands it over as `inlineData`, and `BaseImporter.loadDataFile` takes
+the uploaded copy in preference to a disk read. A script that parses that text
+as JSON does so itself; there is no shared reader for it.
 
 ⚠ **The surface #1169's retired importers reached is gone** (#1397). `delays.ts`'s
 `rateLimitDelay` and `withRetry`, and the whole of `dataLoader.ts` and
@@ -185,6 +187,8 @@ that text as JSON does so itself; there is no shared reader for it.
 answer but deletion or a config exception, and `seeds/lib` earns neither.
 `FileUtils`' download half survives only because knip reports no class member,
 so it is still uncalled — do not reach for one as though a run had exercised it.
+`shortcut: a download surface no run exercises, to delete with the seed CLI or
+when a new importer picks it up again.`
 A new importer takes what it needs back out of git rather than finding it here.
 
 ## Troubleshooting

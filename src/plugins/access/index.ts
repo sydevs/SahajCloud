@@ -73,7 +73,6 @@ export {
   getRoleOptions,
   getRoleLabel,
   virtualRoles,
-  // Unified visibility helper
 } from './config'
 
 // --- TYPES (public API) ---

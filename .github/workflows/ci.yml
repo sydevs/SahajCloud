@@ -70,9 +70,8 @@ jobs:
         uses: sydevs/claude-workflow/.github/actions/contract-check@main
       - run: pnpm lint
         if: ${{ steps.scope.outputs.full == 'true' }}
-      # Unused files, exports and dependencies. Answer a finding by deleting the
-      # code, dropping the `export` keyword, or adding an entry to `knip.jsonc`
-      # with its reason — see AGENTS.md.
+      # Unused files, exports and dependencies. AGENTS.md says how to answer a
+      # finding.
       - run: pnpm knip
         if: ${{ steps.scope.outputs.full == 'true' }}
       # `pnpm lint` is eslint only, so this is the sole gate over formatting.
