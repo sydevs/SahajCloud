@@ -6,14 +6,12 @@ import { adminOnlyCondition, adminOnlyFieldAccess } from '@/plugins/access/admin
  * Migration-only fields shared by the five collections carrying imported Atlas
  * rows (Clients, Events, Managers, Regions, Users), to be dropped once the
  * import is verified. `legacyId` is indexed for relationship rewiring and
- * idempotent re-runs.
+ * idempotent re-runs, and says nothing about a person.
  *
  * ⚠ `legacyData` is the source row verbatim — a contact's name, phone number
- * and email address among them — so it carries an admin-only `read` lock here
- * rather than per collection (#1231). Without it the published
- * `sahaj-atlas-client` key read the column off `events` and `regions`, and
- * every manager read their own. `legacyId` keeps no lock: it is the source
- * row's integer primary key and says nothing about a person.
+ * and email address among them — so it carries an admin-only `read` lock
+ * here, which every collection spreading these fields inherits (#1231).
+ * `admin.readOnly` is the admin UI only; the API needs the lock.
  *
  * Fresh objects on each call, or Payload's field sanitizer would mutate one
  * config shared across collections.
