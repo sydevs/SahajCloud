@@ -86,9 +86,10 @@ not their contents but the decisions they encode:
   a "manager". ⚠ `summarizeGrants` fills each item's details only when asked, because the
   anonymous preview sign-in picker calls it once per listed account and renders none of it.
 - **`EventVerificationEmail`** (#611): the listing-quality progress section is the **event
-  manager's only**, and disappears entirely when the listing is complete. A region manager's copy
-  carries neither the answer button nor the email to the nearest region manager, since they are
-  that contact (#1193).
+  manager's only**. A complete listing drops the bar and keeps the ticks. An absent
+  `listingProgress` renders no section at all — the "never checked" case, not a clean bill of
+  health. A region manager's copy carries neither the answer button nor the email to the nearest
+  region manager, since they are that contact (#1193).
 - **`EventRegistrationEmail`** is a notice, not an alert. Its "See all signups" is a 30-day page
   link, so a contact person who has never used SahajCloud is not met by a sign-in form, and its
   envelope replies to the registrant so the mail client's own Reply reaches whoever the Reply
