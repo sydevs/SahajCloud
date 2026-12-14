@@ -5,7 +5,7 @@ import type { FetchedPage } from '../../src/lib/embedVerification/seoChecks'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  EMPTY_VERIFICATION,
+  EMPTY_PAGE_RECORD,
   nextSeoCheckState,
   type SeoCheckResult,
 } from '../../src/lib/clients/verification'
@@ -787,7 +787,7 @@ describe('nextSeoCheckState', () => {
 
   it('never touches failureCount, which would withdraw working URLs', () => {
     const folded = nextSeoCheckState({
-      current: { ...EMPTY_VERIFICATION, failureCount: 1 },
+      current: { ...EMPTY_PAGE_RECORD, failureCount: 1 },
       results: [failure('/', 'title')],
       now: new Date('2026-11-01T00:00:00Z'),
     })
@@ -796,7 +796,7 @@ describe('nextSeoCheckState', () => {
 
   it('leaves the siblings it does not own exactly as they were', () => {
     const current = {
-      ...EMPTY_VERIFICATION,
+      ...EMPTY_PAGE_RECORD,
       verified: {
         domain: 'sahajayoga.ca',
         mount: '/classes',
@@ -816,7 +816,7 @@ describe('nextSeoCheckState', () => {
 
   it('keeps a failure through a run that could not look', () => {
     const broken = nextSeoCheckState({
-      current: EMPTY_VERIFICATION,
+      current: EMPTY_PAGE_RECORD,
       results: [failure('/', 'title')],
       now: new Date('2026-11-01T00:00:00Z'),
     })
@@ -830,7 +830,7 @@ describe('nextSeoCheckState', () => {
 
   it('tells the same check on two pages apart', () => {
     const broken = nextSeoCheckState({
-      current: EMPTY_VERIFICATION,
+      current: EMPTY_PAGE_RECORD,
       results: [failure('/', 'title')],
       now: new Date('2026-11-01T00:00:00Z'),
     })

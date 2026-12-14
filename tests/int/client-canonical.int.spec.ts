@@ -8,8 +8,9 @@ import { clientEmbedReport } from '@/collections/Clients/endpoints/report'
 import { verifyEmbedOnDemand } from '@/collections/Clients/endpoints/verifyEmbed'
 import { runVerifyEmbeds } from '@/jobs/VerifyEmbeds/VerifyEmbeds'
 import { MAX_EMBED_MOUNTS } from '@/lib/clients/embedMetadata'
+import { setupPageRecord } from '@/lib/clients/site'
 import type { RoutingProbeResult, VerificationResult } from '@/lib/clients/verification'
-import { persistVerification } from '@/lib/embedVerification/persistVerification'
+import { persistMapPage } from '@/lib/embedVerification/persistMapPage'
 import type { Client } from '@/payload-types'
 
 import { createData, testData, type FixtureOverrides } from '../utils/testData'
@@ -322,7 +323,7 @@ describe('client canonical ownership + embed metadata', () => {
 
       expect(updated.canonical?.owned).toBe(true)
       // Only the job may fill in what a canonical URL is actually built from.
-      expect(updated.canonical?.verification ?? null).toBeNull()
+      expect(setupPageRecord(updated) ?? null).toBeNull()
     })
 
     it('refuses a verification snapshot whose host is not a bare host', async () => {
@@ -337,15 +338,17 @@ describe('client canonical ownership + embed metadata', () => {
           id: client.id,
           data: {
             canonical: {
-              verification: {
-                verified: {
-                  domain: 'https://example.org/map',
-                  mount: '/',
-                  widgetVersion: 2,
-                  at: '2026-08-18T00:00:00.000Z',
+              pages: {
+                'https://bad.example/': {
+                  verified: {
+                    domain: 'https://example.org/map',
+                    mount: '/',
+                    widgetVersion: 2,
+                    at: '2026-08-18T00:00:00.000Z',
+                  },
+                  failureCount: 0,
+                  attempts: [],
                 },
-                failureCount: 0,
-                attempts: [],
               },
             },
           } as never,
@@ -489,18 +492,24 @@ describe('client canonical ownership + embed metadata', () => {
       id: owner.id,
       data: {
         canonical: {
-          verification: {
-            verified: {
-              domain: 'example.org',
-              mount: '/',
-              widgetVersion: 2,
-              at: '2026-08-18T00:00:00.000Z',
+          pages: {
+            'https://example.org/': {
+              verified: {
+                domain: 'example.org',
+                mount: '/',
+                widgetVersion: 2,
+                at: '2026-08-18T00:00:00.000Z',
+              },
+              failureCount: 0,
+              attempts: [],
+              // The URL *shape* comes from the probe's verdict, not from the
+              // widget's self-report beside it (#644).
+              routingProbe: {
+                at: '2026-08-18T00:00:00.000Z',
+                verdict: 'path',
+                failedAttempts: 0,
+              },
             },
-            failureCount: 0,
-            attempts: [],
-            // The URL *shape* comes from the probe's verdict, not from the
-            // widget's self-report beside it (#644).
-            routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
           },
         },
       } as never,
@@ -958,7 +967,7 @@ describe('client canonical ownership + embed metadata', () => {
 
       expect(output.verified).toBeGreaterThanOrEqual(1)
       const doc = await read(id)
-      expect(doc.canonical?.verification?.verified).toMatchObject({ domain: 'verify.example' })
+      expect(setupPageRecord(doc)?.verified).toMatchObject({ domain: 'verify.example' })
       expect(doc.canonical?.nextVerifyAt).toBeTruthy()
       expect(doc.canonical?.owned).toBe(true)
     })
@@ -970,25 +979,25 @@ describe('client canonical ownership + embed metadata', () => {
       await run(failed, T0)
       await run(failed, daysAfter(2))
       let doc = await read(id)
-      expect(doc.canonical?.verification?.failureCount).toBe(2)
+      expect(setupPageRecord(doc)?.failureCount).toBe(2)
       expect(doc.canonical?.owned).toBe(true)
-      expect(doc.canonical?.verification?.releasedAt).toBeUndefined()
+      expect(setupPageRecord(doc)?.releasedAt).toBeUndefined()
 
       const output = await run(failed, daysAfter(6))
       doc = await read(id)
-      expect(doc.canonical?.verification?.failureCount).toBe(3)
+      expect(setupPageRecord(doc)?.failureCount).toBe(3)
       expect(doc.canonical?.owned).toBe(false)
       // Recorded, so the open-items row can say the region went (#1055).
-      expect(doc.canonical?.verification?.releasedAt).toBe(daysAfter(6).toISOString())
+      expect(setupPageRecord(doc)?.releasedAt).toBe(daysAfter(6).toISOString())
       // The service itself stays on: losing the region is not losing the key.
       expect(doc.enabled).toBe(true)
       expect(output.disabled).toBeGreaterThanOrEqual(1)
     })
 
     it('keeps a Check that lands while the nightly render is still running', async () => {
-      // The interleave: both writers read `canonical.verification`, spend
-      // seconds rendering, then write the whole object back. Without the
-      // condition the second to finish discarded the other's attempt.
+      // The interleave: both writers read the same page's record, spend seconds
+      // rendering, then write it back. Without the condition the second to
+      // finish discarded the other's attempt.
       // A page of its own, so the stub can fail this one service and verify
       // every other service the sweep finds — which is what makes `failed`
       // below count this service alone.
@@ -1005,11 +1014,12 @@ describe('client canonical ownership + embed metadata', () => {
           verify: async (mount) => {
             if (!mount.startsWith(racedPage)) return verified
             // A manager presses Check while this render is in flight.
-            await persistVerification({
+            await persistMapPage({
               req: { payload } as never,
               clientId: id,
+              key: racedPage,
               expect: null,
-              verification: {
+              record: {
                 verified: null,
                 failureCount: 0,
                 attempts: [{ at: pressedAt, status: 'inconclusive', reason: 'quota' }],
@@ -1027,10 +1037,10 @@ describe('client canonical ownership + embed metadata', () => {
       expect(output.processed).toBeGreaterThanOrEqual(1)
       expect(output.failed).toBe(0)
       const doc = await read(id)
-      expect(doc.canonical?.verification?.attempts).toEqual([
+      expect(setupPageRecord(doc)?.attempts).toEqual([
         { at: pressedAt, status: 'inconclusive', reason: 'quota' },
       ])
-      expect(doc.canonical?.verification?.failureCount).toBe(0)
+      expect(setupPageRecord(doc)?.failureCount).toBe(0)
       expect(doc.canonical?.nextVerifyAt).toBe(pressNext)
     })
 
@@ -1038,25 +1048,24 @@ describe('client canonical ownership + embed metadata', () => {
       // The same condition read from the other side: the press holds the state
       // it read before the run wrote, so its own write is the one refused.
       const id = await createOwner('Check Raced', 'check-raced')
-      const stale = (await read(id)).canonical?.verification ?? null
+      const stale = setupPageRecord(await read(id)) ?? null
 
       await run(failed, daysAfter(400))
       const afterRun = await read(id)
 
-      const written = await persistVerification({
+      const written = await persistMapPage({
         req: { payload } as never,
         clientId: id,
+        key: 'https://verify.example/embed',
         expect: stale,
-        verification: { verified: null, failureCount: 0, attempts: [] },
+        record: { verified: null, failureCount: 0, attempts: [] },
         nextVerifyAt: daysAfter(401).toISOString(),
         disable: false,
       })
 
       expect(written).toBe(false)
       const doc = await read(id)
-      expect(doc.canonical?.verification?.failureCount).toBe(
-        afterRun.canonical?.verification?.failureCount,
-      )
+      expect(setupPageRecord(doc)?.failureCount).toBe(setupPageRecord(afterRun)?.failureCount)
       expect(doc.canonical?.nextVerifyAt).toBe(afterRun.canonical?.nextVerifyAt)
     })
 
@@ -1065,7 +1074,7 @@ describe('client canonical ownership + embed metadata', () => {
         await run(failed, daysAfter(200))
         await run(failed, daysAfter(202))
         await run(failed, daysAfter(206))
-        expect((await read(id)).canonical?.verification?.releasedAt).toBeTruthy()
+        expect(setupPageRecord(await read(id))?.releasedAt).toBeTruthy()
       }
 
       const recovers = await createOwner('Recovers', 'verify-recovers')
@@ -1073,7 +1082,7 @@ describe('client canonical ownership + embed metadata', () => {
       await run(verified, daysAfter(220))
       let doc = await read(recovers)
       expect(doc.canonical?.owned).toBe(true)
-      expect(doc.canonical?.verification?.releasedAt).toBeUndefined()
+      expect(setupPageRecord(doc)?.releasedAt).toBeUndefined()
 
       const loses = await createOwner('Loses', 'verify-loses')
       await run(failed, daysAfter(300))
@@ -1084,7 +1093,7 @@ describe('client canonical ownership + embed metadata', () => {
       await run(verified, daysAfter(320))
       doc = await read(loses)
       expect(doc.canonical?.owned).toBe(false)
-      expect(doc.canonical?.verification?.failureCount).toBe(0)
+      expect(setupPageRecord(doc)?.failureCount).toBe(0)
     })
 
     // The rule the whole design leans on: our integration breaking is not their embed breaking.
@@ -1096,11 +1105,9 @@ describe('client canonical ownership + embed metadata', () => {
       // Past the failure backoff, so this run genuinely examines the service.
       await run(inconclusive, daysAfter(2))
       const after = await read(id)
-      expect(after.canonical?.verification?.attempts?.[0]?.status).toBe('inconclusive')
+      expect(setupPageRecord(after)?.attempts?.[0]?.status).toBe('inconclusive')
 
-      expect(after.canonical?.verification?.failureCount).toBe(
-        before.canonical?.verification?.failureCount,
-      )
+      expect(setupPageRecord(after)?.failureCount).toBe(setupPageRecord(before)?.failureCount)
       expect(after.canonical?.owned).toBe(true)
     })
 
@@ -1111,7 +1118,7 @@ describe('client canonical ownership + embed metadata', () => {
         site: siteOf('https://notowner.example/'),
       })
       await run(verified, daysAfter(30))
-      expect((await read(client.id)).canonical?.verification?.verified).toMatchObject({
+      expect(setupPageRecord(await read(client.id))?.verified).toMatchObject({
         domain: 'verify.example',
       })
     })
@@ -1135,11 +1142,11 @@ describe('client canonical ownership + embed metadata', () => {
       await runOnlyThisFailing(daysAfter(102))
       const third = await runOnlyThisFailing(daysAfter(106))
       const doc = await read(client.id)
-      expect(doc.canonical?.verification?.failureCount).toBe(3)
+      expect(setupPageRecord(doc)?.failureCount).toBe(3)
       expect(doc.canonical?.owned ?? false).toBe(false)
       // A third strike on a page that owns nothing releases nothing.
       expect(third.disabled).toBe(0)
-      expect(doc.canonical?.verification?.releasedAt).toBeUndefined()
+      expect(setupPageRecord(doc)?.releasedAt).toBeUndefined()
     })
 
     it('skips a service with no page, and an inactive one', async () => {
@@ -1149,8 +1156,8 @@ describe('client canonical ownership + embed metadata', () => {
         site: siteOf('https://inactive.example/classes'),
       })
       await run(verified, daysAfter(200))
-      expect((await read(pageless.id)).canonical?.verification ?? null).toBeNull()
-      expect((await read(inactive.id)).canonical?.verification ?? null).toBeNull()
+      expect(setupPageRecord(await read(pageless.id)) ?? null).toBeNull()
+      expect(setupPageRecord(await read(inactive.id)) ?? null).toBeNull()
     })
 
     // ── The routing probe (#644) ───────────────────────────────────────
@@ -1196,7 +1203,7 @@ describe('client canonical ownership + embed metadata', () => {
       expect(probed).toContain(PROBE_MOUNT)
       expect(output.pathPromoted).toBeGreaterThanOrEqual(1)
       const doc = await read(id)
-      expect(doc.canonical?.verification?.routingProbe).toMatchObject({
+      expect(setupPageRecord(doc)?.routingProbe).toMatchObject({
         verdict: 'path',
         failedAttempts: 0,
       })
@@ -1218,7 +1225,7 @@ describe('client canonical ownership + embed metadata', () => {
       await runProbing({ mount: verified, probe: negative, now: daysAfter(52) })
       let doc = await read(id)
       expect(doc.canonical?.routing).toBe('path')
-      expect(doc.canonical?.verification?.routingProbe?.failedAttempts).toBe(2)
+      expect(setupPageRecord(doc)?.routingProbe?.failedAttempts).toBe(2)
 
       await runProbing({ mount: verified, probe: negative, now: daysAfter(53) })
       doc = await read(id)
@@ -1226,8 +1233,8 @@ describe('client canonical ownership + embed metadata', () => {
       // The embed is present and publishing — in `?atlas=` shape, which is a
       // real canonical. Nothing about ownership may have moved.
       expect(doc.canonical?.owned).toBe(true)
-      expect(doc.canonical?.verification?.failureCount).toBe(0)
-      expect(doc.canonical?.verification?.verified).toMatchObject({ domain: 'verify.example' })
+      expect(setupPageRecord(doc)?.failureCount).toBe(0)
+      expect(setupPageRecord(doc)?.verified).toMatchObject({ domain: 'verify.example' })
     })
 
     it('counts a negative without spending a render when the mount itself failed', async () => {
@@ -1237,7 +1244,7 @@ describe('client canonical ownership + embed metadata', () => {
       // The widget is not on the page at all, so the subtree cannot be serving it.
       expect(probed).not.toContain(PROBE_MOUNT)
       const doc = await read(id)
-      expect(doc.canonical?.verification?.routingProbe).toMatchObject({
+      expect(setupPageRecord(doc)?.routingProbe).toMatchObject({
         verdict: 'query',
         failedAttempts: 1,
       })
@@ -1246,7 +1253,7 @@ describe('client canonical ownership + embed metadata', () => {
     it('leaves the verdict and the strike count alone on an inconclusive run', async () => {
       const id = await createOwner('Probe Inconclusive', 'probe-inconclusive', PROBE_MOUNT)
       await runProbing({ mount: verified, probe: positive, now: daysAfter(70) })
-      const before = (await read(id)).canonical?.verification?.routingProbe
+      const before = setupPageRecord(await read(id))?.routingProbe
 
       const { probed } = await runProbing({
         mount: inconclusive,
@@ -1254,7 +1261,7 @@ describe('client canonical ownership + embed metadata', () => {
         now: daysAfter(71),
       })
       expect(probed).not.toContain(PROBE_MOUNT)
-      expect((await read(id)).canonical?.verification?.routingProbe).toEqual(before)
+      expect(setupPageRecord(await read(id))?.routingProbe).toEqual(before)
     })
 
     /**
@@ -1269,11 +1276,17 @@ describe('client canonical ownership + embed metadata', () => {
         id,
         data: {
           canonical: {
-            verification: {
-              verified: null,
-              failureCount: 0,
-              attempts: [],
-              routingProbe: { at: '2026-09-12T03:00:00.000Z', verdict: 'path', failedAttempts: 0 },
+            pages: {
+              [PROBE_MOUNT]: {
+                verified: null,
+                failureCount: 0,
+                attempts: [],
+                routingProbe: {
+                  at: '2026-09-12T03:00:00.000Z',
+                  verdict: 'path',
+                  failedAttempts: 0,
+                },
+              },
             },
           },
         },
@@ -1281,7 +1294,7 @@ describe('client canonical ownership + embed metadata', () => {
       })
 
       const doc = await read(id)
-      expect(doc.canonical?.verification?.verified ?? null).toBeNull()
+      expect(setupPageRecord(doc)?.verified ?? null).toBeNull()
       expect(doc.canonical?.routing).toBe('path')
     })
 
@@ -1295,15 +1308,17 @@ describe('client canonical ownership + embed metadata', () => {
         id,
         data: {
           canonical: {
-            verification: {
-              verified: {
-                domain: 'probe.example',
-                mount: '/classes',
-                widgetVersion: 2,
-                at: '2026-08-01T00:00:00.000Z',
+            pages: {
+              [PROBE_MOUNT]: {
+                verified: {
+                  domain: 'probe.example',
+                  mount: '/classes',
+                  widgetVersion: 2,
+                  at: '2026-08-01T00:00:00.000Z',
+                },
+                failureCount: 0,
+                attempts: [],
               },
-              failureCount: 0,
-              attempts: [],
             },
           },
         },
@@ -1347,11 +1362,25 @@ describe('client canonical ownership + embed metadata', () => {
           canonical: {
             pages: {
               'https://forget.example/fr/cours': {
-                locale: 'fr',
-                verifiedAt: null,
+                verified: {
+                  domain: 'forget.example',
+                  mount: '/fr/cours',
+                  at: '2026-11-01',
+                  locale: 'fr',
+                },
                 failureCount: 3,
+                attempts: [],
               },
-              'https://forget.example/de/kurse': { locale: 'de', verifiedAt: '2026-12-01' },
+              'https://forget.example/de/kurse': {
+                verified: {
+                  domain: 'forget.example',
+                  mount: '/de/kurse',
+                  at: '2026-12-01',
+                  locale: 'de',
+                },
+                failureCount: 0,
+                attempts: [],
+              },
             },
           },
           embedMetadata: {
@@ -1413,11 +1442,17 @@ describe('client canonical ownership + embed metadata', () => {
         id: client.id,
         data: {
           canonical: {
-            verification: {
-              verified: null,
-              failureCount: 0,
-              attempts: [],
-              routingProbe: { at: '2026-09-12T03:00:00.000Z', verdict: 'path', failedAttempts: 0 },
+            pages: {
+              'https://ondemand.example/classes': {
+                verified: null,
+                failureCount: 0,
+                attempts: [],
+                routingProbe: {
+                  at: '2026-09-12T03:00:00.000Z',
+                  verdict: 'path',
+                  failedAttempts: 0,
+                },
+              },
             },
           },
         },
@@ -1445,7 +1480,7 @@ describe('client canonical ownership + embed metadata', () => {
         depth: 0,
         overrideAccess: true,
       })
-      expect(doc.canonical?.verification?.routingProbe).toMatchObject({
+      expect(setupPageRecord(doc)?.routingProbe).toMatchObject({
         verdict: 'path',
         failedAttempts: 0,
       })
@@ -1470,16 +1505,18 @@ describe('client canonical ownership + embed metadata', () => {
         id: client.id,
         data: {
           canonical: {
-            verification: {
-              verified: {
-                domain: 'toosmall.example',
-                mount: '/classes',
-                widgetVersion: 3,
-                at: '2026-11-01T00:00:00.000Z',
-                tooSmall: { width: 220, height: 640 },
+            pages: {
+              'https://toosmall.example/classes': {
+                verified: {
+                  domain: 'toosmall.example',
+                  mount: '/classes',
+                  widgetVersion: 3,
+                  at: '2026-11-01T00:00:00.000Z',
+                  tooSmall: { width: 220, height: 640 },
+                },
+                failureCount: 0,
+                attempts: [],
               },
-              failureCount: 0,
-              attempts: [],
             },
           },
         },
@@ -1507,7 +1544,7 @@ describe('client canonical ownership + embed metadata', () => {
         depth: 0,
         overrideAccess: true,
       })
-      expect(doc.canonical?.verification?.verified?.tooSmall).toEqual({ width: 220, height: 640 })
+      expect(setupPageRecord(doc)?.verified?.tooSmall).toEqual({ width: 220, height: 640 })
     })
 
     /**
@@ -1537,15 +1574,17 @@ describe('client canonical ownership + embed metadata', () => {
         id: client.id,
         data: {
           canonical: {
-            verification: {
-              verified: {
-                domain: 'ondemand.example',
-                mount: '/classes',
-                widgetVersion: 3,
-                at: '2026-10-01T00:00:00.000Z',
+            pages: {
+              'https://ondemand.example/classes': {
+                verified: {
+                  domain: 'ondemand.example',
+                  mount: '/classes',
+                  widgetVersion: 3,
+                  at: '2026-10-01T00:00:00.000Z',
+                },
+                failureCount: 0,
+                attempts: [],
               },
-              failureCount: 0,
-              attempts: [],
             },
           },
         },
@@ -1579,7 +1618,7 @@ describe('client canonical ownership + embed metadata', () => {
         overrideAccess: true,
       })
       expect(doc.canonical?.nextVerifyAt).toBeTruthy()
-      expect(doc.canonical?.verification?.verified?.domain).toBe('ondemand.example')
+      expect(setupPageRecord(doc)?.verified?.domain).toBe('ondemand.example')
     }, 60_000)
 
     it('answers 400 for a service with no atlas address yet', async () => {

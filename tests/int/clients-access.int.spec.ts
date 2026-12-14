@@ -31,9 +31,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { loadInstallRecord } from '@/components/admin/InstallGuide/installRecord'
 import { getRegionOwners } from '@/lib/atlas/regionOwners'
-import type { CanonicalVerification } from '@/lib/clients/verification'
-import { EMPTY_VERIFICATION } from '@/lib/clients/verification'
-import type { Client, Manager } from '@/payload-types'
+import { EMPTY_PAGE_RECORD } from '@/lib/clients/verification'
+import type { Client, ClientMapPages, Manager } from '@/payload-types'
 import { getPgPool, quotedDbSchema } from '@/plugins/usage'
 
 import { createRestClientAs, type RestClient } from '../utils/restRequest'
@@ -539,13 +538,16 @@ describe('Clients access', () => {
      * A forged snapshot of what the VerifyEmbeds job is the only writer of.
      * Typed, not cast, so it stays the shape the job writes.
      */
-    const FORGED_VERIFICATION: CanonicalVerification = {
-      ...EMPTY_VERIFICATION,
-      verified: {
-        domain: 'atlas-self-update.example',
-        mount: '/map',
-        widgetVersion: 1,
-        at: '2026-09-22T00:00:00.000Z',
+    const FORGED_PAGE_KEY = 'https://atlas-self-update.example/map'
+    const FORGED_PAGES: ClientMapPages = {
+      [FORGED_PAGE_KEY]: {
+        ...EMPTY_PAGE_RECORD,
+        verified: {
+          domain: 'atlas-self-update.example',
+          mount: '/map',
+          widgetVersion: 1,
+          at: '2026-09-22T00:00:00.000Z',
+        },
       },
     }
 
@@ -606,12 +608,12 @@ describe('Clients access', () => {
       // accepted the claim.
       await patchSelf({
         region: unownedRegion,
-        canonical: { owned: true, verification: FORGED_VERIFICATION },
+        canonical: { owned: true, pages: FORGED_PAGES },
       })
 
       const after = await readWriter()
       expect(after.canonical?.owned).toBeFalsy()
-      expect(after.canonical?.verification ?? null).toBeNull()
+      expect(after.canonical?.pages ?? null).toBeNull()
 
       // The published consequence, not just the column: no owner resolves for
       // the region, so nothing points the public at the forged host.
@@ -657,7 +659,7 @@ describe('Clients access', () => {
           site: { domain: 'atlas-self-update.example', page: '/map' },
           region: managedRegion,
           usage: { highUsageDays: 0 },
-          canonical: { owned: true, verification: FORGED_VERIFICATION },
+          canonical: { owned: true, pages: FORGED_PAGES },
         },
         overrideAccess: false,
         req: managerReq(adminManager),

@@ -3,6 +3,7 @@ import type { Payload } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { primaryPageUrl } from '@/lib/clients/site'
 import { serverEnv } from '@/lib/env'
 
 import { testData } from '../utils/testData'
@@ -212,7 +213,8 @@ describe('per-region canonical webUrl', () => {
         overrideAccess: true,
       })
       const londonClient = docs[0]
-      const verification = londonClient.canonical!.verification!
+      const key = primaryPageUrl(londonClient.site)!
+      const record = londonClient.canonical!.pages![key]
 
       const setVerdict = async (verdict: 'query' | 'path') => {
         await payload.update({
@@ -223,9 +225,12 @@ describe('per-region canonical webUrl', () => {
               // Spread whole, `routing` included: a virtual field is
               // ignored on write, and this is the pin for that.
               ...londonClient.canonical,
-              verification: {
-                ...verification,
-                routingProbe: { at: '2026-09-12T03:00:00.000Z', verdict, failedAttempts: 0 },
+              pages: {
+                ...londonClient.canonical?.pages,
+                [key]: {
+                  ...record,
+                  routingProbe: { at: '2026-09-12T03:00:00.000Z', verdict, failedAttempts: 0 },
+                },
               },
             },
           } as never,

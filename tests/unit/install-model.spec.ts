@@ -1102,7 +1102,6 @@ describe('installForRecord — what the stored record alone says', () => {
     const { milestones: list } = installForRecord({
       site,
       embedMetadata: mount('https://elsewhere.example/free-classes', '2026-10-01T00:00:00.000Z'),
-      verification: null,
       owned: false,
       regionName: 'Ontario',
       language: 'en',

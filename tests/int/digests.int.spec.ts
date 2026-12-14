@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
 import { SendDigests } from '@/jobs/Digests/SendDigests'
-import { EMPTY_VERIFICATION } from '@/lib/clients/verification'
+import { EMPTY_PAGE_RECORD } from '@/lib/clients/verification'
 import { withActor } from '@/lib/stateMachine/actor'
 import type { UserSubmission } from '@/payload-types'
 
@@ -426,25 +426,27 @@ describe('SendDigests job', () => {
       )
       const client = await testData.createClient(payload, managerId, {
         canonical: {
-          verification: {
-            ...EMPTY_VERIFICATION,
-            verified: {
-              at: '2026-11-08T07:00:00.000Z',
-              domain: 'essonne-digest.example',
-              mount: '/carte',
-              widgetVersion: 2,
-            },
-            seo: {
-              at: '2026-11-08T07:00:00.000Z',
-              results: [
-                {
-                  check: 'title',
-                  detail: 'expected “Classes”, found “Home”',
-                  route: '/',
-                  status: 'fail',
-                },
-                { check: 'canonical', route: '/', status: 'pass' },
-              ],
+          pages: {
+            'https://essonne-digest.example/carte': {
+              ...EMPTY_PAGE_RECORD,
+              verified: {
+                at: '2026-11-08T07:00:00.000Z',
+                domain: 'essonne-digest.example',
+                mount: '/carte',
+                widgetVersion: 2,
+              },
+              seo: {
+                at: '2026-11-08T07:00:00.000Z',
+                results: [
+                  {
+                    check: 'title',
+                    detail: 'expected “Classes”, found “Home”',
+                    route: '/',
+                    status: 'fail',
+                  },
+                  { check: 'canonical', route: '/', status: 'pass' },
+                ],
+              },
             },
           },
         },
@@ -456,13 +458,15 @@ describe('SendDigests job', () => {
       // Its map gone three nights running, after which the region was released.
       const missing = await testData.createClient(payload, managerId, {
         canonical: {
-          verification: {
-            ...EMPTY_VERIFICATION,
-            attempts: [
-              { at: '2026-11-08T03:00:00.000Z', reason: 'marker-absent', status: 'failed' },
-            ],
-            failureCount: 3,
-            releasedAt: '2026-11-08T03:00:00.000Z',
+          pages: {
+            'https://missing-digest.example/carte': {
+              ...EMPTY_PAGE_RECORD,
+              attempts: [
+                { at: '2026-11-08T03:00:00.000Z', reason: 'marker-absent', status: 'failed' },
+              ],
+              failureCount: 3,
+              releasedAt: '2026-11-08T03:00:00.000Z',
+            },
           },
         },
         label: 'Missing Digest Site',
