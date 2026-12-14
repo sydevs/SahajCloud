@@ -30,7 +30,7 @@ export const NirmalaVidyaResponseSchema = z.object({
       quality: z.string(),
     }),
   ),
-  thumbnail_url: z.string().url().nullable().optional(),
+  thumbnail_url: z.url().nullable().optional(),
   subtitles: z
     .array(
       z.object({

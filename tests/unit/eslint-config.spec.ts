@@ -103,6 +103,37 @@ describe('no-restricted-syntax', () => {
   ])('refuses a Zod .refine in %s', async (path) => {
     expect(await reports(SYNTAX, REFINE, path)).toHaveLength(1)
   })
+
+  // Pins the ⚠ in `eslint.config.mjs`: a report at the head of the chain would
+  // leave this directive unused and the call reported.
+  it('is suppressed by a disable above the .refine, not above its chain', async () => {
+    const code =
+      "import { z } from 'zod'\n\nexport const S = z\n  .string()\n" +
+      '  // eslint-disable-next-line no-restricted-syntax -- a reason\n  .refine(() => true)\n'
+
+    expect(await reports(SYNTAX, code, 'src/lib/probe/probe.ts')).toEqual([])
+  })
+
+  it.each(['email', 'url', 'uuid', 'date', 'datetime'])(
+    'refuses z.string().%s() for the top-level parser',
+    async (format) => {
+      const code = `import { z } from 'zod'\n\nexport const S = z.string().${format}()\n`
+      const [problem, ...rest] = await reports(SYNTAX, code, 'src/lib/probe/probe.ts')
+
+      expect(problem?.message).toContain('deprecates')
+      expect(rest).toEqual([])
+    },
+  )
+
+  it.each([
+    ['a format after a trim, which has no top-level form', 'z.string().trim().email()'],
+    ['the top-level parser', 'z.email()'],
+    ['a format on z.iso', 'z.iso.date()'],
+  ])('leaves %s alone', async (_name, schema) => {
+    const code = `import { z } from 'zod'\n\nexport const S = ${schema}\n`
+
+    expect(await reports(SYNTAX, code, 'src/lib/probe/probe.ts')).toEqual([])
+  })
 })
 
 describe('no-restricted-properties', () => {

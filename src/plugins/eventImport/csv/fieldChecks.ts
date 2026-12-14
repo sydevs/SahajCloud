@@ -61,13 +61,14 @@ export function messagesOf(issues: readonly z.core.$ZodIssue[], values: RawImpor
   return [...new Set(messages)]
 }
 
-// eslint-disable-next-line no-restricted-syntax -- a negated pattern; Zod's only pattern check asserts a match
 const cell = z
   .string()
+  // eslint-disable-next-line no-restricted-syntax -- a negated pattern; Zod's only pattern check asserts a match
   .refine((value) => !BIDI_CONTROL_RE.test(value), {
     message:
       'contains an invisible text-direction character that makes it display differently from what was typed — retype it',
   })
+  // eslint-disable-next-line no-restricted-syntax -- a negated pattern; Zod's only pattern check asserts a match
   .refine((value) => !FORMULA_RE.test(value), {
     message: 'starts like a spreadsheet formula — remove the leading character',
   })
@@ -101,13 +102,13 @@ const COLUMN_CELLS: Record<string, z.ZodType<string>> = {
  * ⚠ **Blank cells are left out before the cell checks**, which they owe none
  * of; the row rules below decide whether a blank was allowed.
  */
-// eslint-disable-next-line no-restricted-syntax -- these rules read one column against another
 const rowSchema = z
   .object(
     Object.fromEntries(
       IMPORT_COLUMNS.map(({ name }) => [name, (COLUMN_CELLS[name] ?? cell).optional()]),
     ),
   )
+  // eslint-disable-next-line no-restricted-syntax -- these rules read one column against another
   .superRefine((filled, ctx) => {
     const eventType = filled.eventType?.toLowerCase()
     if (eventType && !(EVENT_TYPES as readonly string[]).includes(eventType)) {

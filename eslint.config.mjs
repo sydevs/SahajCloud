@@ -7,13 +7,27 @@ import unusedImports from 'eslint-plugin-unused-imports'
 // Zod ships a parser for most of what a `.refine` predicate spells, and
 // `z.toJSONSchema` drops a refinement silently, so one inside a `jsonField`
 // schema never runs on a save.
+// ⚠ The report lands on the METHOD: a `CallExpression` starts at the head of
+// its chain, so one disable there would cover every `.refine` below it.
 const NO_ZOD_REFINE = {
-  selector: 'CallExpression[callee.property.name=/^(refine|superRefine)$/]',
+  selector:
+    'CallExpression > MemberExpression.callee > Identifier.property[name=/^(refine|superRefine)$/]',
   // shortcut: only review enforces the reason after `--`; wire
   // `eslint-comments/require-description` once a bare disable lands.
   message:
     'Try a built-in Zod check first: .regex(), .min(), z.email(), z.url(), z.iso.date(). Keep .refine only behind an eslint-disable-next-line saying why none fits.',
 }
+
+// Read only directly on `.string()`: `.trim().email()` has no top-level form
+// that trims first.
+const NO_ZOD_STRING_FORMAT = {
+  selector:
+    'CallExpression > MemberExpression.callee[object.type="CallExpression"][object.callee.property.name="string"] > Identifier.property[name=/^(base64|base64url|cuid|cuid2|e164|email|emoji|guid|ipv4|ipv6|jwt|nanoid|ulid|url|uuid|date|datetime|duration|time)$/]',
+  message:
+    'Zod 4 deprecates a format method on z.string(): write the top-level parser — z.email(), z.url(), z.uuid(), z.iso.date().',
+}
+
+const ZOD = [NO_ZOD_REFINE, NO_ZOD_STRING_FORMAT]
 
 // `ObjectExpression >` leaves a destructured `({ jsonSchema }) =>` alone: that
 // is Payload's `typescript.schema` hook reading one, not a column declaring one.
@@ -152,7 +166,7 @@ export default defineConfig([
 
       // ⚠ Flat config replaces a rule's options per block: a later block listing
       // either rule must carry these entries too.
-      'no-restricted-syntax': ['error', NO_ZOD_REFINE],
+      'no-restricted-syntax': ['error', ...ZOD],
       'no-restricted-properties': ['error', NO_TIMEZONE_OFFSET],
 
       // TypeScript rules
@@ -218,7 +232,7 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ownedImports(),
-      'no-restricted-syntax': ['error', NO_ZOD_REFINE, NO_JSON_SCHEMA_LITERAL],
+      'no-restricted-syntax': ['error', ...ZOD, NO_JSON_SCHEMA_LITERAL],
     },
   },
   ...OWNER_BLOCKS,
@@ -228,7 +242,7 @@ export default defineConfig([
   },
   {
     files: ['src/fields/jsonField.ts'],
-    rules: { 'no-restricted-syntax': ['error', NO_ZOD_REFINE] },
+    rules: { 'no-restricted-syntax': ['error', ...ZOD] },
   },
 
   // Admin component overrides (Payload CMS admin UI)
