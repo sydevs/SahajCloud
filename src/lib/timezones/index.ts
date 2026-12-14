@@ -21,7 +21,8 @@ export interface TimezoneOption {
  * their friendly labels), then every `@vvo/tzdb` zone **and its aliases** — so
  * legacy IANA names the Atlas data uses (`Europe/Kiev`, `Australia/Melbourne`,
  * `America/Belem`, …) resolve, not just the canonical `Europe/Kyiv` /
- * `Australia/Sydney`. Bumping `@vvo/tzdb` widens the enums → needs a migration.
+ * `Australia/Sydney`. Bumping `@vvo/tzdb` widens or reorders the enums → needs
+ * a migration either way.
  *
  * ⚠ **The order is schema too, so take it from neither the host nor the clock**
  * (#722). Sort on `rawOffsetInMinutes`, fixed for a zone, and read the static
