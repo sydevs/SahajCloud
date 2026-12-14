@@ -112,39 +112,30 @@ deep imports and has **no** barrel. Don't add a barrel that re-exports unrelated
 symmetry — it can pull server-only code into client bundles, hurts tree-shaking, and invites
 import cycles.
 
-**That barrel hazard is not hypothetical, and CI cannot see it.** GitHub Actions does not build
-this app — Railway does — so a client component that reaches server-only code type-checks, passes
-every test, then fails the _deploy_ with `Module not found: Can't resolve 'dns'`. It happened in
-#633: a client picker reached the `pg` pool through the `@/plugins/usage` barrel, and the fix was
-a deep import. The guard is `tests/unit/client-bundle-safety.spec.ts`, which walks the real import
-graph from every browser entry. Nothing to add when you write a client component — it is covered
-on the first run.
+**That barrel hazard fails the deploy, where CI cannot see it** (#633): GitHub Actions does not
+build this app, Railway does. `tests/unit/client-bundle-safety.spec.ts` walks the real import
+graph from every browser entry, so there is nothing to add when you write a client component.
 
 ⚠ **From client code, import `@/plugins/access/config`, `/adminOnly` or `/types` — never the
 `@/plugins/access` barrel.** The barrel also pulls the plugin itself and, through it,
 `@/lib/env/server`. Server code keeps using the barrel.
 
-**That rule is enforced, and was not for four months.** The guard once read a hand-written list of
-entries and matched the import **specifier** a caller wrote, but the edge into `@/lib/env/server`
-is `@/lib/env`'s own `./server`, which no caller writes. It was green from #633 to #770 with 14
-browser entries reaching it. #770 fixed both halves, and both matter: derived entries alone still
-miss the edge, and file matching alone still misses the entry.
+**That rule is enforced by derived entries and by file matching, and both matter** (#770): a
+hand-written entry list misses an entry, and matching the specifier a caller wrote misses the edge
+`@/lib/env` makes to its own `./server`.
 
 **A second guard walks the same graph for a different rule.**
-`tests/unit/public-env-substitution.spec.ts` checks that browser code reads `process.env` only as
-a literal `process.env.<KEY>` member expression — the one form Next substitutes. `clientEnv` did
-not, so every `NEXT_PUBLIC_*` value was `undefined` in the browser and client Sentry never
-initialized (#760). Both specs share their entry derivation (`tests/utils/importGraph.ts`).
+`tests/unit/public-env-substitution.spec.ts` holds browser code to a literal `process.env.<KEY>`,
+the one form Next substitutes. `clientEnv` was not one, so every `NEXT_PUBLIC_*` value was
+`undefined` in the browser and client Sentry never initialized (#760).
 
 **This is the one home for that story.** The code sites carry a one-line pointer here. Do not
 restore a `clientEnv`-shaped accessor in another form: the enumerated `runtimeEnv` object t3-env
 uses would work, but its enumeration can drift from `ClientEnvSchema` silently, and that drift
 looks exactly like working config — the same failure, re-armed.
 
-⚠ **Import Sentry from `@sentry/nextjs`, never `@sentry/react`.** Sentry keys its global client by
-SDK version, and `@sentry/nextjs` carries its own pinned `@sentry/react`. A second top-level copy
-resolves to a different version, so a capture through it is dropped without error. That is why
-`@sentry/react` is not a direct dependency.
+⚠ **Import Sentry from `@sentry/nextjs`, never `@sentry/react`.** A second copy drops a capture
+without error, so lint refuses the import and `@sentry/react` is not a direct dependency.
 
 **Every server report goes through one body**, `capture` (`src/plugins/sentry/capture.ts`),
 reached through its two seams (#1182). `src/plugins/sentry/AGENTS.md` has the seams.
@@ -177,15 +168,8 @@ one owner's private helper sitting in the commons, importable by anything and re
 person as though it were general-purpose. The **view layer is untouched** — email templates stay
 in `src/emails/`, and a job's sender imports its template from there.
 
-**Counting consumers has four traps**, each of which gave a wrong answer while this was written,
-so let the test do it rather than grepping:
-
-| Trap                     | Example                                                                                                                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Barrel re-exports        | `recipients.ts` looked single-consumer by direct import. It has three, two via `lib/notifications/index.ts`                                                                                  |
-| Sibling relative imports | `browserRendering.ts` is imported as `./browserRendering` by `verifyEmbed.ts` next door — invisible to a `@/lib/…` search                                                                    |
-| `scripts/`               | The email preview scripts import senders directly                                                                                                                                            |
-| Root config              | `next.config.ts` reads `preview/proxy`, `env/deploymentEnvironment` and `atlas/publicUrl` at build time, and sits in no directory the walk covers — so the spec names it in `ROOT_CONSUMERS` |
+**Let the test count consumers, never a grep.** It follows barrel re-exports, sibling relative
+imports, `scripts/`, `seeds/` and the root config its `ROOT_CONSUMERS` names.
 
 Three exemptions are built in:
 

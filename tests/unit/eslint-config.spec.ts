@@ -1,0 +1,158 @@
+import { join, resolve } from 'node:path'
+
+import { ESLint } from 'eslint'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * `eslint.config.mjs` builds one block per owner out of its `OWNED` table, and
+ * flat config replaces a rule's options per block. So what a file is linted
+ * with is not what the table lists, and this asks ESLint instead of reading
+ * the config's text.
+ */
+
+const ROOT = resolve(__dirname, '../..')
+const eslint = new ESLint({ cwd: ROOT })
+
+/** One rule's reports, plus anything ESLint itself raised: a parse failure, an unused directive. */
+const reports = async (rule: string, code: string, path: string) => {
+  const [result] = await eslint.lintText(code, { filePath: join(ROOT, path) })
+
+  return result.messages.filter(({ ruleId }) => ruleId === rule || !ruleId)
+}
+
+const IMPORTS = 'no-restricted-imports'
+const JOSE = "import { SignJWT } from 'jose'\n\nexport default SignJWT\n"
+const S3 = "import { S3Client } from '@aws-sdk/client-s3'\n\nexport default S3Client\n"
+const ASCII_SLUG = "import asciiSlugify from 'slugify'\n\nexport default asciiSlugify\n"
+const HOUSE_SLUG = "import { slugify } from '@/fields/slugify'\n\nexport default slugify\n"
+const LUCIDE = "import { Mail } from 'lucide-react'\n\nexport default Mail\n"
+const JOB_PART = "import { isDue } from '@/jobs/Digests/buildDigest'\n\nexport default isDue\n"
+
+describe('a package with one owner', () => {
+  it.each([
+    [JOSE, 'src/collections/Probe/probe.ts', '@/lib/utilities/signedToken'],
+    [S3, 'src/lib/probe/probe.ts', 'src/plugins/storage'],
+    [ASCII_SLUG, 'src/fields/probe.ts', '@/fields/slugify'],
+    [JOB_PART, 'src/lib/probe/probe.ts', 'src/lib'],
+  ])('is refused at a call site, naming the owner', async (code, path, owner) => {
+    const [problem, ...rest] = await reports(IMPORTS, code, path)
+
+    expect(rest).toEqual([])
+    expect(problem?.message).toContain(owner)
+  })
+
+  it.each([
+    [JOSE, 'src/plugins/login/token.ts'],
+    [S3, 'src/plugins/storage/probe.ts'],
+    [JOB_PART, 'src/jobs/Digests/SendDigests.ts'],
+    // A spec may import what its subject wraps.
+    [JOSE, 'tests/unit/probe.spec.ts'],
+    [JOB_PART, 'tests/unit/probe.spec.ts'],
+  ])('passes in its owner', async (code, path) => {
+    expect(await reports(IMPORTS, code, path)).toEqual([])
+  })
+
+  it('keeps every other ban in an owner', async () => {
+    expect(await reports(IMPORTS, S3, 'src/plugins/login/token.ts')).toHaveLength(1)
+  })
+
+  it('lets a file inside an owning directory own a second package', async () => {
+    const path = 'src/plugins/storage/filenameUtils.ts'
+
+    expect(await reports(IMPORTS, S3, path)).toEqual([])
+    expect(await reports(IMPORTS, ASCII_SLUG, path)).toEqual([])
+  })
+
+  // `name` and not a `group` pattern, which would match this specifier's last segment.
+  it('leaves the house slugifier importable', async () => {
+    expect(await reports(IMPORTS, HOUSE_SLUG, 'src/collections/Probe/probe.ts')).toEqual([])
+  })
+})
+
+describe('an icon component in an email', () => {
+  it('is refused under src/emails, and nowhere else', async () => {
+    expect(await reports(IMPORTS, LUCIDE, 'src/emails/Probe.tsx')).toHaveLength(1)
+    expect(await reports(IMPORTS, LUCIDE, 'src/components/admin/Probe.tsx')).toEqual([])
+  })
+
+  it('still refuses an owned package there', async () => {
+    expect(await reports(IMPORTS, JOSE, 'src/emails/Probe.tsx')).toHaveLength(1)
+  })
+})
+
+describe('no-restricted-syntax', () => {
+  const SYNTAX = 'no-restricted-syntax'
+  const COLUMN = "export const field = { name: 'x', type: 'json', jsonSchema: {} }\n"
+  const HOOK = 'export const hook = ({ jsonSchema }: { jsonSchema: object }) => jsonSchema\n'
+  const REFINE = "import { z } from 'zod'\n\nexport const S = z.string().refine(() => true)\n"
+
+  it('refuses a hand-built jsonSchema in shipped code only', async () => {
+    expect(await reports(SYNTAX, COLUMN, 'src/collections/Probe/probe.ts')).toHaveLength(1)
+    expect(await reports(SYNTAX, COLUMN, 'src/fields/jsonField.ts')).toEqual([])
+    expect(await reports(SYNTAX, COLUMN, 'tests/unit/probe.spec.ts')).toEqual([])
+  })
+
+  it('leaves a destructured jsonSchema alone', async () => {
+    expect(await reports(SYNTAX, HOOK, 'src/plugins/probe/probe.ts')).toEqual([])
+  })
+
+  it.each([
+    'src/collections/Probe/probe.ts',
+    'src/fields/jsonField.ts',
+    'tests/unit/probe.spec.ts',
+  ])('refuses a Zod .refine in %s', async (path) => {
+    expect(await reports(SYNTAX, REFINE, path)).toHaveLength(1)
+  })
+
+  // Pins the ⚠ in `eslint.config.mjs`: a report at the head of the chain would
+  // leave this directive unused and the call reported.
+  it('is suppressed by a disable above the .refine, not above its chain', async () => {
+    const code =
+      "import { z } from 'zod'\n\nexport const S = z\n  .string()\n" +
+      '  // eslint-disable-next-line no-restricted-syntax -- a reason\n  .refine(() => true)\n'
+
+    expect(await reports(SYNTAX, code, 'src/lib/probe/probe.ts')).toEqual([])
+  })
+
+  it.each(['email', 'url', 'uuid', 'date', 'datetime'])(
+    'refuses z.string().%s() for the top-level parser',
+    async (format) => {
+      const code = `import { z } from 'zod'\n\nexport const S = z.string().${format}()\n`
+      const [problem, ...rest] = await reports(SYNTAX, code, 'src/lib/probe/probe.ts')
+
+      expect(problem?.message).toContain('deprecates')
+      expect(rest).toEqual([])
+    },
+  )
+
+  it.each([
+    ['a format after a trim, which has no top-level form', 'z.string().trim().email()'],
+    ['the top-level parser', 'z.email()'],
+    ['a format on z.iso', 'z.iso.date()'],
+  ])('leaves %s alone', async (_name, schema) => {
+    const code = `import { z } from 'zod'\n\nexport const S = ${schema}\n`
+
+    expect(await reports(SYNTAX, code, 'src/lib/probe/probe.ts')).toEqual([])
+  })
+})
+
+describe('no-restricted-properties', () => {
+  const PROPERTIES = 'no-restricted-properties'
+  const OFFSET = 'export const offset = (date: Date) => date.getTimezoneOffset()\n'
+  const LOGIN =
+    "import type { Payload } from 'payload'\n\nexport const signIn = (payload: Payload) =>\n" +
+    "  payload.login({ collection: 'managers', data: { email: 'a@example.com', password: 'x' } })\n"
+
+  it.each(['src/lib/probe/probe.ts', 'tests/unit/probe.spec.ts'])(
+    'refuses offset arithmetic on a Date in %s',
+    async (path) => {
+      expect(await reports(PROPERTIES, OFFSET, path)).toHaveLength(1)
+    },
+  )
+
+  it('refuses payload.login under tests/', async () => {
+    const [problem] = await reports(PROPERTIES, LOGIN, 'tests/int/probe.int.spec.ts')
+
+    expect(problem?.message).toContain('createSession')
+  })
+})

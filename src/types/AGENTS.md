@@ -135,13 +135,6 @@ src/types/
 └── index.ts     # Optional: re-export all types
 ```
 
-## Import order for types
-
-1. External package types (`from 'payload'`, `from 'react'`)
-2. Internal type imports from `@/types/`
-3. Internal type imports from other `@/` paths
-4. Relative type imports
-
 ## Type refactoring workflow
 
 1. **Analyze** — identify the types to extract, check for circular
@@ -150,7 +143,7 @@ src/types/
    comments. Group related types together.
 3. **Move types only** — interfaces, types, enums. Keep data/constants in
    the original implementation files. Preserve comments.
-4. **Update imports** — follow the order above. Remove unused imports.
+4. **Update imports** — `pnpm lint --fix` orders them and strips the unused ones.
 5. **Check** — run `npx tsc --noEmit`, then `pnpm lint`.
 
 ## Investigating library types
