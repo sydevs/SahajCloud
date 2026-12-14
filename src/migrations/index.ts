@@ -59,6 +59,11 @@ import * as migration_20261208_205647_machine_translations from './20261208_2056
 import * as migration_20261208_205700_wipe_stored_translations from './20261208_205700_wipe_stored_translations';
 import * as migration_20261209_004203_prune_translations_task from './20261209_004203_prune_translations_task';
 import * as migration_20261209_174112_check_cache_purge_task from './20261209_174112_check_cache_purge_task';
+import * as migration_20261210_201250_client_language_pages from './20261210_201250_client_language_pages';
+import * as migration_20261210_235530_localize_event_address from './20261210_235530_localize_event_address';
+import * as migration_20261211_001723_event_copy_translations from './20261211_001723_event_copy_translations';
+import * as migration_20261212_004042_merge_snapshot_heal from './20261212_004042_merge_snapshot_heal';
+import * as migration_20261213_165524_atlas_filters_place from './20261213_165524_atlas_filters_place';
 
 export const migrations = [
   {
@@ -364,6 +369,31 @@ export const migrations = [
   {
     up: migration_20261209_174112_check_cache_purge_task.up,
     down: migration_20261209_174112_check_cache_purge_task.down,
-    name: '20261209_174112_check_cache_purge_task'
+    name: '20261209_174112_check_cache_purge_task',
+  },
+  {
+    up: migration_20261210_201250_client_language_pages.up,
+    down: migration_20261210_201250_client_language_pages.down,
+    name: '20261210_201250_client_language_pages',
+  },
+  {
+    up: migration_20261210_235530_localize_event_address.up,
+    down: migration_20261210_235530_localize_event_address.down,
+    name: '20261210_235530_localize_event_address',
+  },
+  {
+    up: migration_20261211_001723_event_copy_translations.up,
+    down: migration_20261211_001723_event_copy_translations.down,
+    name: '20261211_001723_event_copy_translations',
+  },
+  {
+    up: migration_20261212_004042_merge_snapshot_heal.up,
+    down: migration_20261212_004042_merge_snapshot_heal.down,
+    name: '20261212_004042_merge_snapshot_heal',
+  },
+  {
+    up: migration_20261213_165524_atlas_filters_place.up,
+    down: migration_20261213_165524_atlas_filters_place.down,
+    name: '20261213_165524_atlas_filters_place'
   },
 ];

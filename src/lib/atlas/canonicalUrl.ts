@@ -1,6 +1,8 @@
 import type { RoutingMode } from '@/lib/clients/canonical'
 import { isValidCanonicalDomain } from '@/lib/clients/canonical'
 
+import { WORLD_SEGMENT } from './reservedSegments'
+
 /**
  * The canonical Atlas URL builder — two shapes, no hash.
  *
@@ -33,10 +35,20 @@ export interface CanonicalTarget {
   /** The page the widget is mounted on. May carry a query string. */
   mount: string
   routing: RoutingMode
+  /**
+   * The embed's home view: the webPath its bare page shows — the widget's
+   * `home` parameter, else the client's home region (URL contract v3). Its URL
+   * is the mount page itself, and the world list moves to {@link WORLD_ROUTE}.
+   * Ignored when it is not an emittable path.
+   */
+  home?: string | null
 }
 
 /** The query parameter the widget reads its state from in `query` routing. */
 export const ATLAS_QUERY_PARAM = 'atlas'
+
+/** Where the world list lives for a host whose home view is elsewhere. */
+export const WORLD_ROUTE = `/${WORLD_SEGMENT}`
 
 /**
  * A verified host + mount + routing, as a {@link CanonicalTarget}, or `null`
@@ -102,19 +114,15 @@ function trimTrailingSlash(value: string): string {
 
 /**
  * The fixed part of a canonical URL — everything before the region path.
- *
- * This, rather than the whole URL, is the primitive because `publicUrlFields`
- * composes `webUrl` as `base + encodeURI(webPath)`. Both shapes can express
- * themselves that way because the path is always last: `query`
- * routing simply ends its base at `…?atlas=`. So the collection fields and
- * {@link buildCanonicalUrl} share one definition instead of two that could drift.
+ * Both shapes can express themselves that way because the path is always
+ * last: `query` routing simply ends its base at `…?atlas=`.
  *
  * Returns `null` when the parts cannot make a valid URL — an incomplete owner
  * record or a malformed mount. Never a broken URL, and never a fragment: both
  * refusals live in {@link canonicalMountUrl}, which this builds on, so the two
  * cannot answer differently about the same host and mount.
  */
-export function canonicalUrlBase(target: CanonicalTarget): string | null {
+function canonicalUrlBase(target: CanonicalTarget): string | null {
   const page = canonicalMountUrl(target)
   if (page === null) return null
 
@@ -136,7 +144,7 @@ export function canonicalUrlBase(target: CanonicalTarget): string | null {
 /**
  * The URL of the page the widget is mounted on — origin plus mount, and nothing
  * appended. It is the canonical for the atlas **root** (#739), and the prefix
- * every other canonical is built on, which is why {@link canonicalUrlBase}
+ * every other canonical is built on, which is why `canonicalUrlBase`
  * starts here rather than re-deriving it.
  *
  * **Routing mode does not enter into it.** `path` and `query` differ only in
@@ -175,9 +183,21 @@ export function canonicalMountUrl(target: Omit<CanonicalTarget, 'routing'>): str
  *
  * `webPath` is percent-encoded with `encodeURI`: a slug keeps its native
  * letters (`/bg/софия`), which a URL must carry escaped.
+ *
+ * **Two paths are the mount page rather than `base + path`** (contract v3):
+ * the target's `home` view, and `/` when there is no home. With a home, `/`
+ * is the world list and lives at {@link WORLD_ROUTE}.
  */
 export function buildCanonicalUrl(target: CanonicalTarget, webPath: string): string | null {
-  if (typeof webPath !== 'string' || !EMITTABLE_PATH.test(webPath)) return null
+  if (typeof webPath !== 'string') return null
+  const home =
+    typeof target.home === 'string' && EMITTABLE_PATH.test(target.home) ? target.home : null
+
+  // The bare page shows the home view, or the world list when there is none.
+  if (webPath === (home ?? '/')) return canonicalMountUrl(target)
+
+  const path = home !== null && webPath === '/' ? WORLD_ROUTE : webPath
+  if (!EMITTABLE_PATH.test(path)) return null
   const base = canonicalUrlBase(target)
-  return base === null ? null : `${base}${encodeURI(webPath)}`
+  return base === null ? null : `${base}${encodeURI(path)}`
 }

@@ -17,7 +17,8 @@ import { wixSitemapEntries } from '../../src/endpoints/atlas/wix/shape'
 const resolution = (
   urls: AtlasSitemapResolution['urls'],
   titles: Record<string, string> = {},
-): AtlasSitemapResolution => ({ urls, titleByRoute: new Map(Object.entries(titles)) })
+  mountRoute: string | null = null,
+): AtlasSitemapResolution => ({ urls, titleByRoute: new Map(Object.entries(titles)), mountRoute })
 
 const row = (route: string, host = 'sahajayoga.ca') => ({
   loc: `https://${host}/classes${route}`,
@@ -26,6 +27,15 @@ const row = (route: string, host = 'sahajayoga.ca') => ({
 })
 
 describe('wixSitemapEntries', () => {
+  it('spells the client’s own region as the prefix alone, whatever its mount path', () => {
+    const entries = wixSitemapEntries({
+      resolution: resolution([row('/ca'), row('/ca/ontario')], {}, '/ca'),
+      prefix: 'free-classes',
+      hosts: ['sahajayoga.ca'],
+    })
+    expect(entries.map((entry) => entry.url)).toEqual(['/free-classes', '/free-classes/ca/ontario'])
+  })
+
   it('spells each url relative to the site root, with the router prefix', () => {
     const entries = wixSitemapEntries({
       resolution: resolution([row('/ca/ontario')], { '/ca/ontario': 'Ontario' }),

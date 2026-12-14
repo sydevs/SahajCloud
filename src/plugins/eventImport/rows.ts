@@ -174,8 +174,8 @@ async function importRow(
     return earlier
       ? { reasons: [`repeats row ${earlier.row} of this file`], duplicateOf: { row: earlier.row } }
       : {
-          reasons: [`repeats the class "${twin.title}" already listed`],
-          duplicateOf: { eventId: twin.id, title: twin.title },
+          reasons: [`repeats the class "${twin.label}" already listed`],
+          duplicateOf: { eventId: twin.id, title: twin.label },
         }
   }
 

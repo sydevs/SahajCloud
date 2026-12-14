@@ -237,7 +237,10 @@ describe('Events collection', () => {
       } catch (err) {
         // Payload's ValidationError exposes per-field messages on `.data.errors`.
         const data = (err as { data?: { errors?: Array<{ path: string; message: string }> } }).data
-        const fieldErr = (data?.errors ?? []).find((e) => e.path === 'website')
+        // A plain `website` write lands as its language's row, which validates it.
+        const fieldErr = (data?.errors ?? []).find((e) =>
+          /^websiteTranslations\.\d+\.value$/.test(e.path),
+        )
         expect(fieldErr?.message).toBe('Please enter a valid URL')
       }
     })

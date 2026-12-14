@@ -1,0 +1,87 @@
+import type { CanonicalOwner } from './regionOwners'
+import type { PayloadRequest } from 'payload'
+
+import { z } from 'zod'
+
+import { isHomeRoute, MAX_HOME_ROUTE_LENGTH } from '@/lib/clients/canonical'
+import { MAX_MOUNT_KEY_LENGTH } from '@/lib/clients/embedMetadata'
+import { isPrimaryPage, pageOf } from '@/lib/clients/site'
+
+/**
+ * What a host says about the page asking (sydevs/SahajAtlasWeb#667): `page`, its own bare
+ * address, and `home`, the route its script shows bare. `/api/atlas/seo` and `/api/atlas/sitemap`
+ * read both and hand the result, as an argument, to every resolver composing a URL on the
+ * caller's pages.
+ *
+ * The page's own script is the authority on its home view, and the stored one lags it until the
+ * next check, so a host that knows it says so (sydevs/SahajAtlasWordpress#117). It moves only the
+ * caller's own pages, so no other service's URLs change. Both answers are edge-cached per URL and
+ * per key.
+ */
+export interface RequestingPage {
+  clientId: number
+  /** The page asking, host normalized; `null` for the setup page. */
+  page: { host: string; mount: string } | null
+  /** The route the page shows bare: `null` when it names none, `undefined` when the host did not say. */
+  home: string | null | undefined
+}
+
+/**
+ * The two query parameters. Neither is refused for naming nothing we know: the host cannot fix
+ * either mid-render, and the stored answer still stands.
+ */
+export const requestingPageQuery = {
+  page: z
+    .string()
+    .max(MAX_MOUNT_KEY_LENGTH)
+    .optional()
+    .describe(
+      "The requesting page's own address with no atlas route: origin plus the `base` in path " +
+        'routing, origin plus path (and a WordPress `?p=`) in query routing. An address the ' +
+        'service has no record of is read as none.',
+    ),
+  home: z
+    .string()
+    .max(MAX_HOME_ROUTE_LENGTH)
+    .optional()
+    .describe(
+      'The route that page shows bare, as its script names it (`home`), e.g. `/gb/london`, ' +
+        'answered as the page itself ahead of what we last verified. Send it empty when the ' +
+        'page names none, so the region your service claims answers at once. Omit it to use ' +
+        'what we last verified. A value that is not a route is ignored.',
+    ),
+}
+
+/** The requesting page, or `undefined` for a caller that is not a service (a manager, the local auto-login). */
+export function requestingPageFrom(
+  req: PayloadRequest,
+  query: { page?: string; home?: string },
+): RequestingPage | undefined {
+  if (req.user?.collection !== 'clients' || typeof req.user.id !== 'number') return undefined
+  return {
+    clientId: req.user.id,
+    page: query.page ? pageOf(query.page) : null,
+    // A value that is not a route is read as unsaid, so the stored home view answers.
+    home: query.home === '' ? null : isHomeRoute(query.home) ? query.home : undefined,
+  }
+}
+
+/** `owner` with the requesting page's home view, when the host named one for a page of `owner`'s. */
+export function withRequestingPage<T extends CanonicalOwner | undefined>(
+  owner: T,
+  requesting: RequestingPage | undefined,
+): T {
+  if (!owner || requesting?.clientId !== owner.clientId || requesting.home === undefined) {
+    return owner
+  }
+  const { page, home } = requesting
+  // No `page` is the setup page, which the owner's own language is published on.
+  const locale = [...owner.pages].find(([, address]) =>
+    page
+      ? isPrimaryPage({ domain: address.domain, page: address.mount }, page.host, page.mount)
+      : address.setup,
+  )?.[0]
+  const address = locale === undefined ? undefined : owner.pages.get(locale)
+  if (!address) return owner
+  return { ...owner, pages: new Map(owner.pages).set(locale!, { ...address, home }) }
+}

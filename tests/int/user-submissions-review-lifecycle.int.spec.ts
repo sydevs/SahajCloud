@@ -89,9 +89,11 @@ describe('User submission review lifecycle', () => {
       region?: number
       manager?: number
       routingRegion?: number
+      /** The locale the sender read the widget in. */
+      locale?: string
     } = {},
   ): Promise<UserSubmission> => {
-    const { proposed = BASE_PROPOSED, event, region, manager, routingRegion } = fixture
+    const { proposed = BASE_PROPOSED, event, region, manager, routingRegion, locale } = fixture
 
     return (await payload.create({
       collection: 'user-submissions',
@@ -99,6 +101,7 @@ describe('User submission review lifecycle', () => {
         type: 'proposal',
         senderEmail: 'aria@example.com',
         proposed,
+        ...(locale != null ? { submissionData: [{ field: 'locale', value: locale }] } : {}),
         ...(routingRegion != null ? { routingRegion } : {}),
         ...(event != null ? { event } : {}),
         ...(region != null ? { region } : {}),
@@ -776,6 +779,35 @@ describe('User submission review lifecycle', () => {
       expect(after.contactPhone).toBe('+44 20 9999 0000')
       // The accept is a manager save: the verify-on-save hook re-opens the cycle.
       expect(after.verificationStage).toBe('verified')
+    })
+
+    it('lands a corrected title on the text the sender read, not the reviewer’s locale', async () => {
+      // Offered in German and English with no English title, so an English
+      // reader saw the German original and corrected that.
+      const event = await testData.createEvent(payload, {
+        region: cityId,
+        _status: 'published',
+        languages: ['de', 'en'],
+        titleTranslations: [{ language: 'de', value: 'Abendruhe' }],
+      })
+
+      const created = await createProposal({
+        event: event.id,
+        locale: 'en',
+        proposed: { title: 'Abendmeditation' },
+      })
+      await decide(created.id, 'accepted')
+
+      const after = await payload.findByID({
+        collection: 'events',
+        id: event.id,
+        overrideAccess: true,
+        depth: 0,
+        select: { titleTranslations: true },
+      })
+      expect(after.titleTranslations?.map((row) => [row.language, row.value])).toEqual([
+        ['de', 'Abendmeditation'],
+      ])
     })
 
     it('does not carry an unknown nested key through to the event', async () => {

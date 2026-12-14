@@ -3,42 +3,47 @@ import type { Field } from 'payload'
 import { isRecord } from '@/lib/utilities/isRecord'
 
 /**
- * Every computed-field declaration at a collection's own data level, as the map
- * `ensureVirtualFieldDeps` takes.
+ * Every computed-field declaration in a collection, keyed by the dotted path
+ * its `select` sits at — the map `ensureVirtualFieldDeps` takes.
  *
- * ⚠ **The level, not the tree.** A `select` nests the same way data does, and
- * the hook patches the object the caller passed — so a declaration inside a
- * named group, array, block or tab belongs to that key's own `select`, which
- * this walk cannot reach. `row`, `collapsible` and an unnamed tab hold no data
- * of their own, so a field inside one is still top-level and is collected.
- * That is deliberate: `publicUrlFields` wraps its three fields in a
- * collapsible.
+ * ⚠ **A `select` nests the same way data does**, so a declaration inside a
+ * named group or tab is keyed under that name and patched inside that key's own
+ * `select`. `row`, `collapsible` and an unnamed tab hold no data of their own,
+ * so a field inside one stays top-level — which is what `publicUrlFields`, in a
+ * collapsible, relies on. An array or a block starts a level per row, which no
+ * single `select` path names, so neither is walked.
  */
-export function collectVirtualFieldInputs(fields: Field[]): Record<string, readonly string[]> {
+export function collectVirtualFieldInputs(
+  fields: Field[],
+  prefix = '',
+): Record<string, readonly string[]> {
   const deps: Record<string, readonly string[]> = {}
 
   for (const field of fields) {
-    const nested = sameLevelFields(field)
-    if (nested) {
-      Object.assign(deps, collectVirtualFieldInputs(nested))
+    if (field.type === 'tabs') {
+      for (const tab of field.tabs) {
+        const at = 'name' in tab && tab.name ? `${prefix}${tab.name}.` : prefix
+        Object.assign(deps, collectVirtualFieldInputs(tab.fields, at))
+      }
+      continue
+    }
+    if (field.type === 'row' || field.type === 'collapsible') {
+      Object.assign(deps, collectVirtualFieldInputs(field.fields, prefix))
+      continue
+    }
+    if (field.type === 'group') {
+      const at = 'name' in field && field.name ? `${prefix}${field.name}.` : prefix
+      Object.assign(deps, collectVirtualFieldInputs(field.fields, at))
       continue
     }
 
     if (!('name' in field)) continue
     const declared = isRecord(field.custom) ? field.custom.virtualFieldInputs : undefined
     if (!Array.isArray(declared) || declared.length === 0) continue
-    deps[field.name] = declared.filter((input): input is string => typeof input === 'string')
+    deps[`${prefix}${field.name}`] = declared.filter(
+      (input): input is string => typeof input === 'string',
+    )
   }
 
   return deps
-}
-
-/** The fields a container holds at its parent's data level, or undefined. */
-function sameLevelFields(field: Field): Field[] | undefined {
-  if (field.type === 'tabs') {
-    return field.tabs.flatMap((tab) => ('name' in tab ? [] : tab.fields))
-  }
-  if (field.type === 'row' || field.type === 'collapsible') return field.fields
-  if (field.type === 'group' && !('name' in field)) return field.fields
-  return undefined
 }

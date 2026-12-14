@@ -8,6 +8,7 @@ import {
   shouldSkipQualityChecks,
 } from '@/lib/eventQuality'
 import { resolveTitleTemplates } from '@/lib/eventTitle/autoTitle'
+import { localeForLanguage } from '@/lib/locales'
 import type { EventQualityReport } from '@/payload-types'
 
 /**
@@ -26,7 +27,7 @@ import type { EventQualityReport } from '@/payload-types'
  */
 export const computeEventQualityReport: FieldHook = async ({ data, req, findMany }) => {
   if (findMany || req.context?.skipVerifyHook) return null
-  const event = (data ?? {}) as EventQualityInput & { id?: number | string }
+  const event = (data ?? {}) as EventQualityInput & { id?: number | string; languages?: unknown }
   if (event.id == null) return null
 
   // Cheap exit before the query — a skipped report doesn't need the templates,
@@ -34,8 +35,12 @@ export const computeEventQualityReport: FieldHook = async ({ data, req, findMany
   const reason = shouldSkipQualityChecks(event)
   if (reason) return { skipped: true, reason }
 
+  // A typed title is told from the auto-fill in the language it is written in.
+  const first = Array.isArray(event.languages)
+    ? (event.languages[0] as string | undefined)
+    : undefined
   return buildEventQualityReport(event, {
-    templates: await resolveTitleTemplates(req),
+    templates: await resolveTitleTemplates(req, localeForLanguage(first)),
   }) satisfies EventQualityReport
 }
 

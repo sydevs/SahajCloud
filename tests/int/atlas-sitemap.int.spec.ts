@@ -61,6 +61,9 @@ const NL_DOMAIN = 'sahajayoga.nl'
 const NL_MOUNT = '/find-a-class'
 const UTRECHT_DOMAIN = 'sahajayogautrecht.nl'
 const UTRECHT_MOUNT = '/lessen/'
+/** The routes of the regions those two clients own themselves. */
+const NL_HOME = '/netherlands'
+const UTRECHT_HOME = '/netherlands/utrecht'
 
 describe('atlasSitemap endpoint', () => {
   let payload: Payload
@@ -86,8 +89,9 @@ describe('atlasSitemap endpoint', () => {
 
   async function callSitemap(
     user: TestUser,
+    query: Record<string, unknown> = {},
   ): Promise<{ status: number; headers: Headers; body: SitemapBody }> {
-    const response = (await atlasSitemap.handler(mockReq(user))) as Response
+    const response = (await atlasSitemap.handler(mockReq(user, query))) as Response
     return { status: response.status, headers: response.headers, body: await response.json() }
   }
 
@@ -443,14 +447,49 @@ describe('atlasSitemap endpoint', () => {
 
     it('builds each owner’s URLs on that owner’s own host and routing shape', async () => {
       const nl = await callSitemap(nlClient)
-      for (const url of nl.body.urls) {
+      for (const url of nl.body.urls.filter(({ route }) => route !== NL_HOME)) {
         expect(url.loc).toBe(`https://${NL_DOMAIN}${NL_MOUNT}${url.route}`)
       }
 
       const utrecht = await callSitemap(utrechtClient)
-      for (const url of utrecht.body.urls) {
+      for (const url of utrecht.body.urls.filter(({ route }) => route !== UTRECHT_HOME)) {
         expect(url.loc).toBe(`https://${UTRECHT_DOMAIN}${UTRECHT_MOUNT}?atlas=${url.route}`)
       }
+    })
+
+    // #1384
+    it('lists a client’s own region once, as its mount page, and never as {mount}/{home}', async () => {
+      const nl = await callSitemap(nlClient)
+      const nlMount = `https://${NL_DOMAIN}${NL_MOUNT}`
+      expect(nl.body.urls.filter(({ loc }) => loc === nlMount).map(({ route }) => route)).toEqual([
+        NL_HOME,
+      ])
+      expect(nl.body.urls.some(({ loc }) => loc.endsWith(NL_HOME))).toBe(false)
+
+      const utrecht = await callSitemap(utrechtClient)
+      const utrechtMount = `https://${UTRECHT_DOMAIN}${UTRECHT_MOUNT}`
+      expect(
+        utrecht.body.urls.filter(({ loc }) => loc === utrechtMount).map(({ route }) => route),
+      ).toEqual([UTRECHT_HOME])
+    })
+
+    // sydevs/SahajAtlasWordpress#117
+    it('lists the home view the host sends as its mount page, ahead of the stored one', async () => {
+      const AMSTERDAM = '/netherlands/amsterdam'
+      const nlMount = `https://${NL_DOMAIN}${NL_MOUNT}`
+      const sent = await callSitemap(nlClient, { home: AMSTERDAM })
+      expect(sent.body.urls.find(({ route }) => route === AMSTERDAM)?.loc).toBe(nlMount)
+      expect(sent.body.urls.find(({ route }) => route === NL_HOME)?.loc).toBe(
+        `${nlMount}${NL_HOME}`,
+      )
+
+      const ignored = await callSitemap(nlClient, { home: 'not a route' })
+      expect(ignored.body.urls.find(({ route }) => route === NL_HOME)?.loc).toBe(nlMount)
+
+      // An empty one names no home view, so the region the service claims is the mount page.
+      const none = await callSitemap(nlClient, { home: '' })
+      expect(none.status).toBe(200)
+      expect(none.body.urls.find(({ route }) => route === NL_HOME)?.loc).toBe(nlMount)
     })
   })
 
@@ -542,7 +581,11 @@ describe('atlasSitemap endpoint', () => {
       expect(body.urls.length).toBeGreaterThan(0)
 
       for (const url of body.urls) {
-        expect(url.loc).toBe(`https://${WM_DOMAIN}${WM_MOUNT}${url.route}`)
+        expect(url.loc).toBe(
+          url.route === '/belgium'
+            ? `https://${WM_DOMAIN}${WM_MOUNT}`
+            : `https://${WM_DOMAIN}${WM_MOUNT}${url.route}`,
+        )
         const seo = await callSeo(url.route, fallbackClient)
         expect(seo.canonical, `canonical for ${url.route}`).toBe(url.loc)
       }

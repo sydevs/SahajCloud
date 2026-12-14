@@ -86,7 +86,7 @@
   "devDependencies": {
     "@eslint/compat": "^2.1.1",
     "@payloadcms/typescript-plugin": "3.94.2",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "@types/json-schema": "^7.0.15",
     "@types/node": "^22.20.5",
     "@types/pg": "^8.23.1",
@@ -98,15 +98,15 @@
     "eslint": "^10.16.0",
     "eslint-config-next": "^16.5.0",
     "eslint-plugin-unused-imports": "^4.4.1",
-    "jsdom": "31.0.1",
+    "jsdom": "31.3.0",
     "nodemailer": "^10.6.3",
-    "playwright": "1.65.2",
-    "playwright-core": "1.65.2",
+    "playwright": "1.66.0",
+    "playwright-core": "1.66.0",
     "prettier": "^3.10.2",
     "qs-esm": "8.0.2",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "vite": "8.4.1",
+    "vite": "8.4.2",
     "vitest": "5.1.2"
   },
   "engines": {

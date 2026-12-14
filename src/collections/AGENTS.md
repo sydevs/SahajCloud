@@ -105,8 +105,8 @@ relationship, the schema on JSON). Compose with the type's validator from
 
 **A field a `beforeChange` hook auto-fills breaks the rule above**, because
 no field hook runs in the browser: the hook enforces, and the validator never
-pretends to — see `src/collections/Events/AGENTS.md` (Events `title`). Don't reach for `event: 'submit'` to tell browser from
-server — Payload's server path also passes `event: 'submit'`.
+pretends to. Don't reach for `event: 'submit'` to tell browser from server —
+Payload's server path also passes `event: 'submit'`.
 
 ### A custom `validate` on a relationship silently disarms `filterOptions`
 
@@ -805,5 +805,5 @@ read as a translation, and no locale list can be forgotten.
 
 `scheduleFields()` (`src/fields/scheduleFields.ts`) is shared by **Events**
 and **AppCards**, so a change lands on both and on their version tables.
-Its stored `lastDate` column, the partial-update trap `computeLastDate`
-avoids, and why it uses `rrule-temporal`: `src/fields/AGENTS.md`.
+Its stored `lastDate` column and the partial-update trap `computeLastDate`
+avoids: `src/fields/AGENTS.md`.

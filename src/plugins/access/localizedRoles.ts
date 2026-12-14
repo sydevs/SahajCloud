@@ -22,7 +22,7 @@
 import type { Payload, PayloadRequest } from 'payload'
 
 import type { LocaleCode } from '@/lib/locales'
-import { LOCALES } from '@/lib/locales'
+import { LOCALE_CODES } from '@/lib/locales'
 import type { Manager, RoleSlug } from '@/payload-types'
 
 /**
@@ -39,7 +39,7 @@ import type { Manager, RoleSlug } from '@/payload-types'
  */
 export type LocalizedRoles = Partial<Record<LocaleCode, NonNullable<Manager['roles']>>>
 
-const LOCALE_ORDER: readonly string[] = LOCALES.map((l) => l.code)
+const LOCALE_ORDER: readonly string[] = LOCALE_CODES
 
 /**
  * The one translation from a request's `locale` to the scope a permission check

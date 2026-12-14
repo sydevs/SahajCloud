@@ -19,7 +19,7 @@ import {
   WORDPRESS_PLUGIN_ZIP_URL,
 } from '../../src/components/admin/InstallGuide/steps'
 import { CONTENT_ELEMENT_ID } from '../../src/components/admin/InstallGuide/templates'
-import { hasSearchListings } from '../../src/lib/clients/site'
+import { asksInSiteLanguage, hasSearchListings } from '../../src/lib/clients/site'
 
 /**
  * The Install tab's content, and the couplings a component cannot check.
@@ -94,6 +94,13 @@ describe('every track', () => {
   it('agrees with the CMS about which tracks get search checks', () => {
     for (const id of Object.keys(TRACK_META) as TrackId[]) {
       expect(TRACK_META[id].searchListings !== false, id).toBe(hasSearchListings(id))
+    }
+  })
+
+  it('asks for the language wherever the CMS checks the site against it', () => {
+    // A language failure is marked on the picker, so a track without one would hide it.
+    for (const id of Object.keys(TRACK_META) as TrackId[]) {
+      if (asksInSiteLanguage(id)) expect(TRACK_META[id].languageHelp, id).toBeTruthy()
     }
   })
 
@@ -312,6 +319,25 @@ describe('what each track prefills', () => {
   it('sends no routing parameter on the iframe track, which has no URLs of its own', () => {
     const snippets = tracks.iframe.steps.flatMap(snippetsOf)
     expect(snippets.map((snippet) => snippet.value).join('')).not.toContain('routing=')
+  })
+
+  it('names the language on the iframe track alone, which cannot read the page', () => {
+    const framed = tracksFor({ ...VALUES, language: 'pt' })
+    const valuesOf = (id: keyof typeof framed) =>
+      allSteps(framed[id])
+        .flatMap(snippetsOf)
+        .map((snippet) => snippet.value)
+        .join('\n')
+    expect(valuesOf('iframe')).toContain('&locale=pt-BR')
+    // A page that can carry the loader declares its own <html lang>.
+    expect(valuesOf('custom')).not.toMatch(/auto\.js[^"]*locale=/)
+  })
+
+  it('asks for the language only where nothing else can tell', () => {
+    const asking = (Object.keys(tracks) as (keyof typeof tracks)[]).filter(
+      (id) => tracks[id].languageHelp,
+    )
+    expect(asking.sort()).toEqual(['iframe', 'wix'])
   })
 })
 

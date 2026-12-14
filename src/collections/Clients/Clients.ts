@@ -1,6 +1,8 @@
 import type { JSONSchema4 } from 'json-schema'
 import type { CollectionConfig, Condition, Field, FieldAccess, PayloadRequest, Tab } from 'payload'
 
+import { z } from 'zod'
+
 import { colorField, legacyMigrationFields, secretField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
 import { previewTargetField } from '@/fields/previewTargetField'
@@ -40,6 +42,7 @@ import { abuseScoreSchema, calculateAbuseScore } from '@/plugins/usage'
 import { atlasWrites, isAtlasClient } from './access'
 import { atlasPreviewTarget } from './atlasPreviewTarget'
 import { clientEmailPreview } from './endpoints/emailPreview'
+import { forgetMapPage } from './endpoints/forgetPage'
 import { clientEmbedReport } from './endpoints/report'
 import { verifyEmbedOnDemand } from './endpoints/verifyEmbed'
 import { ensureClientId } from './hooks/ensureClientId'
@@ -98,6 +101,11 @@ const canonicalVerificationSchema: JSONSchema4 = {
           required: ['width', 'height'],
           properties: { width: { type: 'number' }, height: { type: 'number' } },
         },
+        // What the page's own marker said about it (sydevs/SahajAtlasWeb#667): its language,
+        // its path router's base and its script's home view. Optional, as `tooSmall` is.
+        locale: { type: 'string' },
+        base: { type: ['string', 'null'] },
+        home: { type: ['string', 'null'] },
       },
     },
     failureCount: { type: 'number', minimum: 0 },
@@ -871,6 +879,34 @@ export const Clients: CollectionConfig = {
                     ],
                   },
                 },
+                jsonField({
+                  // Written only by the VerifyEmbeds job and verify-on-demand, from what
+                  // the CMS saw on each page itself — never by a report (sydevs/SahajAtlasWeb#667).
+                  name: 'pages',
+                  label: 'Other map pages',
+                  schemaTitle: 'ClientLanguagePages',
+                  schema: {
+                    type: 'object',
+                    additionalProperties: {
+                      type: 'object',
+                      additionalProperties: false,
+                      properties: {
+                        locale: { type: 'string' },
+                        routing: { enum: [...ROUTING_MODES] },
+                        base: { type: ['string', 'null'] },
+                        home: { type: ['string', 'null'] },
+                        verifiedAt: { type: ['string', 'null'] },
+                        checkedAt: { type: 'string' },
+                        failureCount: { type: 'number' },
+                      },
+                    },
+                  },
+                  admin: {
+                    readOnly: true,
+                    description:
+                      'Every map page beside the Atlas address, in any language, that the CMS loaded and confirmed runs the atlas, keyed by address. A page counts for its language once verified.',
+                  },
+                }),
                 {
                   name: 'nextVerifyAt',
                   type: 'date',
@@ -942,6 +978,15 @@ export const Clients: CollectionConfig = {
               : 'A page is a path, such as /classes, with no query other than a WordPress ?p=.'
           },
         },
+        jsonField({
+          // The page a maintainer chose for each language where several verified pages share
+          // one, as its path on `domain` (sydevs/SahajAtlasWeb#667). Unset, the first verified counts.
+          name: 'languagePages',
+          schemaTitle: 'ClientLanguagePageChoices',
+          schema: z
+            .record(z.string(), z.string().describe('The chosen page, as a path on the domain.'))
+            .nullable(),
+        }),
         {
           name: 'track',
           type: 'select',
@@ -959,7 +1004,9 @@ export const Clients: CollectionConfig = {
     {
       // Not `locale`: this is the service's own preferred language, not a
       // localization locale, and the old name read as one — `clients` is not a
-      // localized collection (#980). Set from the Install tab.
+      // localized collection (#980). Set from the Install tab. It is a language (`pt`) where a
+      // page's marker names a locale (`pt-BR`), so the two compare only through
+      // `localeForLanguage`, which also reads unset as English.
       name: 'language',
       type: 'select',
       options: getLanguageOptions(),
@@ -1007,6 +1054,7 @@ export const Clients: CollectionConfig = {
     clientEmailPreview,
     clientEmbedReport,
     verifyEmbedOnDemand,
+    forgetMapPage,
     ...secretFieldEndpoints('clients'),
   ],
   hooks: {

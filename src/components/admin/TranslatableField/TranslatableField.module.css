@@ -1,0 +1,16 @@
+/* The label and its language toggle stand where Payload's own label does: the
+   row carries the label's 5px under it, so the input sits as far below as any
+   other field's. Unlayered, so it outranks Payload's layered label rules. */
+.labelRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--base) * 0.4);
+  padding-bottom: 5px;
+}
+
+.labelRow :global(label.field-label),
+.labelRow :global(span.field-label) {
+  padding-bottom: 0;
+  margin: 0;
+}

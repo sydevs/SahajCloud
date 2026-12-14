@@ -728,6 +728,12 @@ export type EventQualityReport =
        */
       openCount: number;
     };
+export type ClientLanguagePageChoices = {
+  /**
+   * The chosen page, as a path on the domain.
+   */
+  [k: string]: string;
+} | null;
 export type DigestWatermarks = {
   [k: string]: {
     /**
@@ -1023,8 +1029,10 @@ export interface Config {
       cleanupOrphanedMedia: TaskCleanupOrphanedMedia;
       deliverSubmission: TaskDeliverSubmission;
       expireEvents: TaskExpireEvents;
+      localizeEventAddress: TaskLocalizeEventAddress;
       pruneTranslations: TaskPruneTranslations;
       recoverLostJobs: TaskRecoverLostJobs;
+      refreshEventLabels: TaskRefreshEventLabels;
       screenSubmission: TaskScreenSubmission;
       sendPostEventFollowUps: TaskSendPostEventFollowUps;
       sendDigests: TaskSendDigests;
@@ -1645,7 +1653,7 @@ export interface Region {
    */
   generateSlug?: boolean | null;
   /**
-   * Stable identifier for Atlas routing (auto-generated from name). Picking a country fills it with that country's code.
+   * Stable identifier for Atlas routing (auto-generated from name). Picking a country fills it with that country's code. Cannot be a route word such as "world", "search" or "calendar".
    */
   slug: string;
   breadcrumbs?:
@@ -1679,10 +1687,6 @@ export interface Region {
 export interface Event {
   id: number;
   importBatch?: (number | null) | Import;
-  /**
-   * Up to 100 characters. Leave blank to fill in from the venue — "Evening Meditation at Broadstairs Friends Meeting House" — which also translates itself into every language.
-   */
-  title: string;
   /**
    * Language(s) this event is conducted in.
    */
@@ -1871,6 +1875,28 @@ export interface Event {
     | 'za'
     | 'zu'
   )[];
+  label?: string | null;
+  descriptionTranslations?:
+    | {
+        language: string;
+        value?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
   description?: {
     root: {
       type: string;
@@ -1889,11 +1915,29 @@ export interface Event {
   /**
    * Link to a page with more information about this class.
    */
+  websiteTranslations?:
+    | {
+        language: string;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   website?: string | null;
   /**
    * Photos for this event (up to 7).
    */
   images?: (number | Image)[] | null;
+  /**
+   * Optional. Leave blank to name the class after its venue, in each visitor’s language.
+   */
+  titleTranslations?:
+    | {
+        language: string;
+        value?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  title: string;
   allowContact?: boolean | null;
   /**
    * Who seekers will reach.
@@ -1924,12 +1968,32 @@ export interface Event {
     /**
      * The building's own name, where it has one. Shown in place of the street when a listing has no title of its own.
      */
+    venueNameTranslations?:
+      | {
+          language: string;
+          value?: string | null;
+          id?: string | null;
+        }[]
+      | null;
     venueName?: string | null;
+    /**
+     * Filled in automatically from the map, in every language.
+     */
     street?: string | null;
+    roomTranslations?:
+      | {
+          language: string;
+          value?: string | null;
+          id?: string | null;
+        }[]
+      | null;
     room?: string | null;
     postCode?: string | null;
     country?: string | null;
     region?: string | null;
+    /**
+     * Filled in automatically from the map, in every language.
+     */
     city?: string | null;
     latitude?: number | null;
     longitude?: number | null;
@@ -2060,6 +2124,10 @@ export interface Event {
     | number
     | boolean
     | null;
+  /**
+   * The ISO 639-1 language the copy is in when the document is not offered in the language read; null when it is.
+   */
+  translationFallback?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -2565,6 +2633,7 @@ export interface Client {
      * Derived, never chosen: “Path segment” once the CMS has seen this host serve the atlas under the embed’s own subtree, “Query parameter” otherwise.
      */
     routing?: ('query' | 'path') | null;
+    pages?: ClientLanguagePages;
     nextVerifyAt?: string | null;
     embed?: string | null;
   };
@@ -2572,6 +2641,7 @@ export interface Client {
   site?: {
     domain?: string | null;
     page?: string | null;
+    languagePages?: ClientLanguagePageChoices;
     track?: ('custom' | 'wp-selfhosted' | 'wp-com' | 'wix' | 'squarespace' | 'iframe') | null;
     embedHeight?: ('fixed' | 'screen' | 'window') | null;
   };
@@ -2820,6 +2890,9 @@ export interface ClientCanonicalVerification {
       width: number;
       height: number;
     };
+    locale?: string;
+    base?: string | null;
+    home?: string | null;
   } | null;
   failureCount: number;
   releasedAt?: string;
@@ -2832,7 +2905,7 @@ export interface ClientCanonicalVerification {
     at: string;
     results: {
       route: string;
-      check: 'title' | 'canonical' | 'json-ld' | 'body' | 'sitemap';
+      check: 'title' | 'canonical' | 'json-ld' | 'body' | 'sitemap' | 'language';
       status: 'pass' | 'fail' | 'skipped';
       detail?: string;
     }[];
@@ -2843,6 +2916,17 @@ export interface ClientCanonicalVerification {
     reason?: 'dns' | 'http' | 'marker-absent' | 'not-configured' | 'provider-error' | 'quota' | 'bot-challenge';
   }[];
 }
+export interface ClientLanguagePages {
+  [k: string]: {
+    locale?: string;
+    routing?: 'query' | 'path';
+    base?: string | null;
+    home?: string | null;
+    verifiedAt?: string | null;
+    checkedAt?: string;
+    failureCount?: number;
+  };
+}
 export interface ClientEmbedMetadata {
   [k: string]: {
     mode: 'inline' | 'iframe';
@@ -2850,6 +2934,9 @@ export interface ClientEmbedMetadata {
     urlWritable: boolean;
     paramPersisted: boolean;
     routing: 'query' | 'path';
+    locale?: string;
+    base?: string | null;
+    home?: string | null;
     lastSeen: string;
   };
 }
@@ -3372,8 +3459,10 @@ export interface PayloadJob {
           | 'cleanupOrphanedMedia'
           | 'deliverSubmission'
           | 'expireEvents'
+          | 'localizeEventAddress'
           | 'pruneTranslations'
           | 'recoverLostJobs'
+          | 'refreshEventLabels'
           | 'screenSubmission'
           | 'sendPostEventFollowUps'
           | 'sendDigests'
@@ -3426,8 +3515,10 @@ export interface PayloadJob {
         | 'cleanupOrphanedMedia'
         | 'deliverSubmission'
         | 'expireEvents'
+        | 'localizeEventAddress'
         | 'pruneTranslations'
         | 'recoverLostJobs'
+        | 'refreshEventLabels'
         | 'screenSubmission'
         | 'sendPostEventFollowUps'
         | 'sendDigests'
@@ -5046,6 +5137,7 @@ export interface ClientsSelect<T extends boolean = true> {
         owned?: T;
         verification?: T;
         routing?: T;
+        pages?: T;
         nextVerifyAt?: T;
         embed?: T;
       };
@@ -5055,6 +5147,7 @@ export interface ClientsSelect<T extends boolean = true> {
     | {
         domain?: T;
         page?: T;
+        languagePages?: T;
         track?: T;
         embedHeight?: T;
       };
@@ -5215,11 +5308,33 @@ export interface RegionsSelect<T extends boolean = true> {
  */
 export interface EventsSelect<T extends boolean = true> {
   importBatch?: T;
-  title?: T;
   languages?: T;
+  label?: T;
+  descriptionTranslations?:
+    | T
+    | {
+        language?: T;
+        value?: T;
+        id?: T;
+      };
   description?: T;
+  websiteTranslations?:
+    | T
+    | {
+        language?: T;
+        value?: T;
+        id?: T;
+      };
   website?: T;
   images?: T;
+  titleTranslations?:
+    | T
+    | {
+        language?: T;
+        value?: T;
+        id?: T;
+      };
+  title?: T;
   allowContact?: T;
   contactName?: T;
   contactEmail?: T;
@@ -5234,8 +5349,22 @@ export interface EventsSelect<T extends boolean = true> {
     | T
     | {
         mapboxId?: T;
+        venueNameTranslations?:
+          | T
+          | {
+              language?: T;
+              value?: T;
+              id?: T;
+            };
         venueName?: T;
         street?: T;
+        roomTranslations?:
+          | T
+          | {
+              language?: T;
+              value?: T;
+              id?: T;
+            };
         room?: T;
         postCode?: T;
         country?: T;
@@ -5308,6 +5437,7 @@ export interface EventsSelect<T extends boolean = true> {
   systemMeta?: T;
   legacyId?: T;
   legacyData?: T;
+  translationFallback?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -5915,6 +6045,10 @@ export interface WmWebTranslationsArticleGeneralStrings {
    * Name of the "Technique" article category, shown as a filter chip and on article cards.
    */
   tag_technique?: string;
+  /**
+   * Name of the "Subtle System" article category, shown as a filter chip and on article cards.
+   */
+  tag_subtle_system?: string;
   [k: string]: unknown;
 }
 export interface WmWebTranslationsMeditationGeneralStrings {
@@ -8996,6 +9130,7 @@ export interface SyAtlasTranslation {
   filters?: {
     chrome?: SyAtlasTranslationsFiltersChromeStrings;
     when?: SyAtlasTranslationsFiltersWhenStrings;
+    place?: SyAtlasTranslationsFiltersPlaceStrings;
     format?: SyAtlasTranslationsFiltersFormatStrings;
     days?: SyAtlasTranslationsFiltersDaysStrings;
     time?: SyAtlasTranslationsFiltersTimeStrings;
@@ -9239,9 +9374,13 @@ export interface SyAtlasTranslationsSearchChromeStrings {
    */
   searching?: string;
   /**
-   * Shown above the search suggestions on a place’s page, when nothing typed matched inside that place and the suggestions come from everywhere instead. %{place} = the place’s name, e.g. “Liguria”.
+   * Heads the search suggestions on a place’s page, when nothing typed matched inside that place and the suggestions come from everywhere instead. %{place} = the place’s name, e.g. “Liguria”.
    */
   not_in_place?: string;
+  /**
+   * Heads the second part of the search suggestions on a place’s page: the first part matched inside that place, and these come from everywhere else. Keep it short. %{place} = the place’s name, e.g. “Toscana”.
+   */
+  outside_place?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsSearchResultsStrings {
@@ -9363,21 +9502,16 @@ export interface SyAtlasTranslationsFiltersWhenStrings {
    */
   label?: string;
   /**
-   * The When button once several answers are picked. %{count} = how many.
+   * The When button once several answers are picked. %{number} = how many.
    */
-  count_one?: string;
+  count?: string;
+  [k: string]: unknown;
+}
+export interface SyAtlasTranslationsFiltersPlaceStrings {
   /**
-   * The When button once several answers are picked. %{count} = how many.
+   * Heading of the place question in the filters. It is also the screen-reader prefix before the place name on the filter button that shows the place — the button itself reads as the place's own name.
    */
-  count_few?: string;
-  /**
-   * The When button once several answers are picked. %{count} = how many.
-   */
-  count_many?: string;
-  /**
-   * The When button once several answers are picked. %{count} = how many.
-   */
-  count_other?: string;
+  label?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersFormatStrings {
@@ -9431,21 +9565,9 @@ export interface SyAtlasTranslationsFiltersLanguageStrings {
    */
   all?: string;
   /**
-   * The Language button once several languages are picked. %{count} = how many.
+   * The Language button once several languages are picked. %{number} = how many.
    */
-  count_one?: string;
-  /**
-   * The Language button once several languages are picked. %{count} = how many.
-   */
-  count_few?: string;
-  /**
-   * The Language button once several languages are picked. %{count} = how many.
-   */
-  count_many?: string;
-  /**
-   * The Language button once several languages are picked. %{count} = how many.
-   */
-  count_other?: string;
+  count?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersMoreStrings {
@@ -9586,7 +9708,7 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    */
   free_meditation_class?: string;
   /**
-   * Heading of the notice on a class not yet checked by a local organiser.
+   * Heading of the notice on a class not yet checked by a local coordinator.
    */
   unverified_title?: string;
   /**
@@ -9662,11 +9784,7 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    */
   contact_for_timing?: string;
   /**
-   * The room inside the building. %{room} = room name.
-   */
-  room?: string;
-  /**
-   * Where an online class is run from. %{city} = the host’s city.
+   * Where an online class is run from. %{city} = the host’s city, often followed by its country (“London, United Kingdom”).
    */
   hosted_from?: string;
   /**
@@ -9725,6 +9843,14 @@ export interface SyAtlasTranslationsEventDisplayStrings {
    * Heading above the class description.
    */
   about?: string;
+  /**
+   * Shown on a class held only in other languages, read in this one. Name the language of this translation in it, never English: in German, "This class is not offered in German."
+   */
+  not_offered?: string;
+  /**
+   * Shown under "About this class" on a class whose organisers wrote no description of their own.
+   */
+  generic_description?: string;
   /**
    * Page heading when the atlas is embedded in a website page. %{title} = class name, %{place} = its town.
    */
@@ -11267,6 +11393,7 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
     | {
         chrome?: T;
         when?: T;
+        place?: T;
         format?: T;
         days?: T;
         time?: T;
@@ -11426,6 +11553,20 @@ export interface TaskExpireEvents {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskLocalizeEventAddress".
+ */
+export interface TaskLocalizeEventAddress {
+  input: {
+    eventId: number;
+    sourceLocale: string;
+    copySource?: boolean | null;
+  };
+  output: {
+    outcome: string;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "TaskPruneTranslations".
  */
 export interface TaskPruneTranslations {
@@ -11443,6 +11584,18 @@ export interface TaskRecoverLostJobs {
   input?: unknown;
   output: {
     cancelled: number;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskRefreshEventLabels".
+ */
+export interface TaskRefreshEventLabels {
+  input: {
+    regionId: number;
+  };
+  output: {
+    refreshed: number;
   };
 }
 /**
@@ -11883,6 +12036,18 @@ export interface ReadinessMarker {
     width: number;
     height: number;
   } | null;
+  /**
+   * The language the widget runs in, as a SahajCloud locale code (`pt-BR`). Absent from a widget older than sydevs/SahajAtlasWeb#667.
+   */
+  locale?: string;
+  /**
+   * The prefix the path router uses, with no trailing slash (`''` at the site root); `null` when the widget is not path-routing.
+   */
+  base?: string | null;
+  /**
+   * The embed's home view as its script names it (`home`, or the old `atlas`); `null` when the script names none.
+   */
+  home?: string | null;
 }
 
 

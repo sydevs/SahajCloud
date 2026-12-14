@@ -37,6 +37,9 @@ export const LOCALES = [
 /** TypeScript type for locale codes */
 export type LocaleCode = (typeof LOCALES)[number]['code']
 
+/** Every locale code, as `z.enum` and an OpenAPI `enum` take them. */
+export const LOCALE_CODES = LOCALES.map(({ code }) => code) as [LocaleCode, ...LocaleCode[]]
+
 /**
  * A locale's language without its region: `en-AU` → `en`, `pt-BR` → `pt`.
  *
@@ -55,6 +58,14 @@ export type BaseLanguage = WithoutRegion<LocaleCode>
  */
 export function baseLanguage(code: LocaleCode): BaseLanguage {
   return code.split('-')[0] as BaseLanguage
+}
+
+/** A localized text field in every locale, as a `locale: 'all'` read and write spell it. */
+export type LocalizedText = Partial<Record<LocaleCode, string | null>>
+
+/** The ISO 639-1 language of every locale, once each. */
+export function localeLanguages(): BaseLanguage[] {
+  return [...new Set(LOCALES.map(({ code }) => baseLanguage(code)))]
 }
 
 /** Default locale for the application */
@@ -82,12 +93,19 @@ export function isValidLocale(code: string): code is LocaleCode {
  * still has to render.
  */
 export function localeForLanguage(lang: string | null | undefined): LocaleCode {
-  if (!lang) return DEFAULT_LOCALE
+  return matchLocale(lang) ?? DEFAULT_LOCALE
+}
+
+/**
+ * {@link localeForLanguage} without the default: `null` for a language we have
+ * no locale for, where a caller can leave the choice to someone else.
+ */
+export function matchLocale(lang: string | null | undefined): LocaleCode | null {
+  if (!lang) return null
   if (isValidLocale(lang)) return lang
 
   const subtag = lang.split('-')[0].toLowerCase()
-  const match = LOCALES.find((locale) => baseLanguage(locale.code) === subtag)
-  return match?.code ?? DEFAULT_LOCALE
+  return LOCALES.find((locale) => baseLanguage(locale.code) === subtag)?.code ?? null
 }
 
 /**

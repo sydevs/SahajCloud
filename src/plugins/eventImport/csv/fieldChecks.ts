@@ -63,16 +63,19 @@ export function messagesOf(issues: readonly z.core.$ZodIssue[], values: RawImpor
 
 const cell = z
   .string()
+  // eslint-disable-next-line no-restricted-syntax -- a negated pattern; Zod's only pattern check asserts a match
   .refine((value) => !BIDI_CONTROL_RE.test(value), {
     message:
       'contains an invisible text-direction character that makes it display differently from what was typed — retype it',
   })
+  // eslint-disable-next-line no-restricted-syntax -- a negated pattern; Zod's only pattern check asserts a match
   .refine((value) => !FORMULA_RE.test(value), {
     message: 'starts like a spreadsheet formula — remove the leading character',
   })
 
 /** A decimal degree within ±`limit`, written with a point: `52,49` is a European comma, not a number. */
 function coordinate(limit: number) {
+  // eslint-disable-next-line no-restricted-syntax -- one message covers the pattern and the ±limit; piping to a number reads 0° as blank
   return cell.refine(
     (value) => /^[+-]?\d+(?:\.\d+)?$/.test(value) && Math.abs(Number(value)) <= limit,
     { message: `must be a decimal number between -${limit} and ${limit}, written with a point` },
@@ -80,6 +83,7 @@ function coordinate(limit: number) {
 }
 
 const COLUMN_CELLS: Record<string, z.ZodType<string>> = {
+  // eslint-disable-next-line no-restricted-syntax -- a negated pattern; Zod's only pattern check asserts a match
   contactPhone: cell.refine((value) => !SCIENTIFIC_RE.test(value), {
     message:
       'was turned into scientific notation by the spreadsheet — format the column as text and type the number again',
@@ -104,6 +108,7 @@ const rowSchema = z
       IMPORT_COLUMNS.map(({ name }) => [name, (COLUMN_CELLS[name] ?? cell).optional()]),
     ),
   )
+  // eslint-disable-next-line no-restricted-syntax -- these rules read one column against another
   .superRefine((filled, ctx) => {
     const eventType = filled.eventType?.toLowerCase()
     if (eventType && !(EVENT_TYPES as readonly string[]).includes(eventType)) {

@@ -12,7 +12,7 @@ import {
   SAMPLE_EVENT_TITLE,
   SAMPLE_REGISTRANT_NAME,
 } from '@/lib/livePreview/sampleEvent'
-import { isValidLocale, type LocaleCode } from '@/lib/locales'
+import { LOCALE_CODES } from '@/lib/locales'
 import {
   buildRegistrationEmailDetails,
   buildReminderEmailDetails,
@@ -22,7 +22,7 @@ import { createTranslator } from '@/lib/translations/translator'
 import { getEmailBrand, renderEmail } from '@/plugins/email'
 
 const bodySchema = z.object({
-  locale: z.string().refine(isValidLocale, 'Unknown locale.'),
+  locale: z.enum(LOCALE_CODES),
   /** The edit form's values, as Payload posts them to the preview panel. */
   data: z.unknown(),
 })
@@ -66,7 +66,7 @@ export const atlasEmailPreview: Endpoint = {
     const parsed = await parseBody(req, bodySchema)
     if (!parsed.ok) return parsed.response
 
-    const locale = parsed.data.locale as LocaleCode
+    const locale = parsed.data.locale
     const strings = await emailPreviewStrings(
       { payload: req.payload, req },
       locale,

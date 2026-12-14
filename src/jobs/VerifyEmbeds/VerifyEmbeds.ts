@@ -15,6 +15,8 @@ import { probeRouting, verifyEmbed } from '@/lib/embedVerification/verifyEmbed'
 import type { Client, TaskVerifyEmbeds } from '@/payload-types'
 import { getPgPool } from '@/plugins/usage'
 
+import { verifyLanguagePages } from './languagePageRun'
+
 /**
  * Re-verify the embeds that canonical URLs are built from (#633 follow-up).
  *
@@ -50,7 +52,7 @@ import { getPgPool } from '@/plugins/usage'
  * Not `Client` — a selected read returns only what it asked for, and typing it as the full document
  * would let a later edit reach for a field this query never fetched.
  */
-type DueClient = Pick<Client, 'id' | 'canonical' | 'site' | 'language'>
+type DueClient = Pick<Client, 'id' | 'canonical' | 'site' | 'language' | 'embedMetadata'>
 
 /** The task's output, off its `outputSchema` below. */
 type VerifyResult = TaskVerifyEmbeds['output']
@@ -85,6 +87,8 @@ async function dueClients(payload: Payload, req: PayloadRequest, now: Date): Pro
       site: true,
       // The SEO checks resolve expectations in it.
       language: true,
+      // The pages in other languages are found among the reports.
+      embedMetadata: true,
     },
     pagination: false,
     overrideAccess: true,
@@ -221,6 +225,18 @@ export async function runVerifyEmbeds(args: {
         // The stored verdict keeps no reason — the log is the only place an
         // operator can see *why* their URLs changed shape.
         reason: probeResult.detail,
+      })
+    }
+
+    // The site's pages in its other languages, each loaded as the primary page was. A failure
+    // here is logged and costs the primary page's outcome nothing (sydevs/SahajAtlasWeb#667).
+    try {
+      await verifyLanguagePages({ req, client, now, verify, probe })
+    } catch (error) {
+      payload.logger.error({
+        msg: 'VerifyEmbeds: could not check the pages in other languages',
+        clientId: client.id,
+        error: error instanceof Error ? error.message : String(error),
       })
     }
 

@@ -34,6 +34,8 @@ export async function updateIfUnchanged(args: {
   req?: PayloadRequest
   /** Payload's flag for a write that must not re-validate stored data. */
   unpublishAllLocales?: boolean
+  /** `all` takes each localized field in `data` as a locale-keyed object. */
+  locale?: 'all'
 }): Promise<boolean> {
   const { payload, collection, id, expect, ...update } = args
 

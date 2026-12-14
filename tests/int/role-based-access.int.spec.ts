@@ -1527,11 +1527,12 @@ describe('Role-Based Access Control', () => {
     })
 
     it('offers English alone to a manager whose only role is derived', async () => {
-      // The role is held in every locale, and still opens no locale here:
-      // nothing either Atlas role grants carries a localized field, so a
-      // second language would reach no content the first does not. Asserted
+      // The role is held in every locale, and still opens no locale here: the
+      // only localized fields either Atlas role grants are the address names a
+      // job writes, so a second language would author nothing. Asserted
       // against the booted config rather than trusted, since the day one of
-      // those collections takes a localized field this answer is wrong.
+      // those collections takes a localized field a manager AUTHORS, this
+      // answer is wrong.
       const listed = await testData.createManager(payload, { name: 'Locales', roles: {} })
       await payload.update({
         collection: 'regions',
@@ -1550,12 +1551,28 @@ describe('Role-Based Access Control', () => {
       })
       expect(offered.map((locale) => locale.code)).toEqual(['en'])
 
-      for (const slug of ['regions', 'events'] as const) {
-        const localized = payload.collections[slug]!.config.flattenedFields.filter(
-          (field) => 'localized' in field && field.localized,
-        )
-        expect(localized.map((field) => ('name' in field ? field.name : ''))).toEqual([])
-      }
+      // ⚠ A group's own fields are not in the collection's `flattenedFields`.
+      // Stopping there reported an empty set however many localized subfields
+      // `address` gained, so this descends.
+      const localizedPaths = (fields: readonly unknown[], prefix = ''): string[] =>
+        fields.flatMap((entry) => {
+          const field = entry as { name?: string; localized?: boolean; flattenedFields?: unknown[] }
+          const path = field.name ? `${prefix}${field.name}` : prefix
+          return [
+            ...(field.localized ? [path] : []),
+            ...localizedPaths(field.flattenedFields ?? [], field.name ? `${path}.` : prefix),
+          ]
+        })
+
+      expect(localizedPaths(payload.collections.regions!.config.flattenedFields)).toEqual([])
+      // An allowlist, so a third entry is the bug: these two are
+      // `localizeEventAddress`'s to write, and a street a manager types over is
+      // copied into every locale, so an admin locale of their own would only
+      // overwrite the job's naming.
+      expect(localizedPaths(payload.collections.events!.config.flattenedFields)).toEqual([
+        'address.street',
+        'address.city',
+      ])
     })
 
     it('routes a proposal only by indexed relationship columns', () => {

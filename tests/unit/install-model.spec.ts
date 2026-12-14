@@ -321,6 +321,23 @@ describe('buildInstallModel — what each step says', () => {
     expect(model.stepStatus[TRACK.checks.sitemap]).toEqual({ state: 'done', messages: [] })
     expect(model.failures).toEqual([])
   })
+
+  it('marks a language mismatch on the setting, not on a step', () => {
+    // The router asks the CMS in the setting, so redoing a step would change nothing.
+    const detail = 'Your site is in Dutch, but “Language of your site” says English.'
+    const model = build(
+      verified({ seo: seo([{ route: '/', check: 'language', status: 'fail', detail }]) }),
+    )
+    expect(model.languageProblem).toBe(detail)
+    expect(Object.values(model.stepStatus).some((step) => step?.state === 'fail')).toBe(false)
+    // Still a search problem, so the banners and the progress row count it.
+    expect(model.problems).toContain('search')
+  })
+
+  it('leaves the setting unmarked when the language agrees', () => {
+    const model = build(verified({ seo: seo([{ route: '/', check: 'language', status: 'pass' }]) }))
+    expect(model.languageProblem).toBe('')
+  })
 })
 
 describe('buildInstallModel — before the volunteer has chosen', () => {
@@ -999,6 +1016,8 @@ describe('installForRecord — what the stored record alone says', () => {
       verification: null,
       owned: false,
       regionName: 'Ontario',
+      language: 'en',
+      pages: null,
     })
     expect(list.find((m) => m.id === 'seen')?.state).toBe('todo')
     const { done, total } = installProgress(list)
@@ -1015,6 +1034,8 @@ describe('installForRecord — what the stored record alone says', () => {
       }),
       owned: true,
       regionName: 'Ontario',
+      language: 'en',
+      pages: null,
     })
     const { done, total } = installProgress(list)
     expect(done).toBe(total)
@@ -1031,10 +1052,42 @@ describe('installForRecord — what the stored record alone says', () => {
       }),
       owned: true,
       regionName: 'Ontario',
+      language: 'en',
+      pages: null,
     })
     expect(model.situation).toBe('live-no-room')
     expect(milestones.find((m) => m.id === 'room')?.state).toBe('failed')
     expect(installBanners(model)[0].title).toContain('too small')
+  })
+
+  it('counts a map page that needs fixing among the search problems', () => {
+    const complete = {
+      site,
+      embedMetadata: reported,
+      verification: verified({
+        routingProbe: {
+          at: '2026-10-02T00:00:00.000Z',
+          verdict: 'path' as const,
+          failedAttempts: 0,
+        },
+        seo: seo([{ route: '/', check: 'title', status: 'pass' }]),
+      }),
+      owned: true,
+      regionName: 'Ontario',
+      language: 'en',
+    }
+    const { model, milestones } = installForRecord({
+      ...complete,
+      pages: {
+        'https://sahajayoga.ca/fr/cours': {
+          locale: 'fr',
+          verifiedAt: null,
+          failureCount: CANONICAL_FAILURE_LIMIT,
+        },
+      },
+    })
+    expect(model.mapPagesVerdict.problems).toHaveLength(1)
+    expect(milestones.find((m) => m.id === 'search')?.state).toBe('failed')
   })
 
   it('reads a reported page on another domain as not this site', () => {
@@ -1044,6 +1097,8 @@ describe('installForRecord — what the stored record alone says', () => {
       verification: null,
       owned: false,
       regionName: 'Ontario',
+      language: 'en',
+      pages: null,
     })
     expect(list.find((m) => m.id === 'seen')?.state).toBe('todo')
   })

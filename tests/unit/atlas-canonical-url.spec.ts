@@ -18,8 +18,9 @@ import {
   buildCanonicalUrl,
   canonicalMountUrl,
   canonicalTargetForHost,
-  canonicalUrlBase,
+  WORLD_ROUTE,
 } from '@/lib/atlas/canonicalUrl'
+import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 
 interface ContractCase {
   name: string
@@ -32,9 +33,18 @@ const cases = contract.cases as ContractCase[]
 
 describe('atlas-url-contract fixture', () => {
   it('is the shape the other two repos read', () => {
-    expect(contract.version).toBe(2)
+    expect(contract.version).toBe(3)
     expect(contract.queryParam).toBe(ATLAS_QUERY_PARAM)
+    expect(contract.worldRoute).toBe(WORLD_ROUTE)
     expect(cases.length).toBeGreaterThan(0)
+  })
+
+  // The widget keeps its own `RESERVED_SLUGS` and the plugin its own list. Each
+  // pins that copy against this field, so a word added on one side reds the
+  // other two instead of waiting for someone to notice the prose.
+  it('carries the route words, which this repo asserts its own set against', () => {
+    expect(contract.reservedSegments).toEqual([...RESERVED_SEGMENTS].sort())
+    expect(contract.reservedSegments).toContain(WORLD_ROUTE.slice(1))
   })
 
   it.each(cases.map((c) => [c.name, c] as const))('%s', (_name, testCase) => {
@@ -63,15 +73,13 @@ describe('buildCanonicalUrl', () => {
     }
   })
 
-  it('composes as base + encodeURI(path), which is what publicUrlFields relies on', () => {
-    // `webUrl` is built by `publicUrlFields` as `base + encodeURI(webPath)`, not by calling
-    // buildCanonicalUrl — so if these two ever disagreed, the collection fields
-    // would emit something no test of the builder would catch.
-    for (const testCase of cases) {
-      const full = buildCanonicalUrl(testCase.target, testCase.webPath)
-      if (full === null) continue
-      expect(`${canonicalUrlBase(testCase.target)}${encodeURI(testCase.webPath)}`).toBe(full)
-    }
+  it('keeps the home view and the world list apart, in both routing modes', () => {
+    const home = { ...owner, home: '/nl' }
+    expect(buildCanonicalUrl(home, '/nl')).toBe('https://sahajayoga.nl/locatelessons/')
+    expect(buildCanonicalUrl(home, '/')).toBe('https://sahajayoga.nl/locatelessons/?atlas=/world')
+    expect(buildCanonicalUrl({ ...home, routing: 'path', mount: '/locatelessons' }, '/')).toBe(
+      'https://sahajayoga.nl/locatelessons/world',
+    )
   })
 
   it('appends a numeric event id as a further path segment', () => {
@@ -222,16 +230,16 @@ describe('canonicalMountUrl', () => {
     expect(canonicalMountUrl(target)).toBeNull()
   })
 
-  // `canonicalUrlBase` now builds on this, so the refusals above are its
-  // refusals too — one definition of "a host and mount we will publish",
-  // where the two functions previously carried a copy each.
-  it('is the prefix canonicalUrlBase composes onto', () => {
+  // Every canonical builds on this, so the refusals above are its refusals too.
+  it('is the prefix every canonical URL composes onto', () => {
     const target: CanonicalTarget = {
       origin: 'https://sahajayoga.nl',
       mount: '/locatelessons/',
       routing: 'query',
     }
-    expect(canonicalUrlBase(target)).toBe(`${canonicalMountUrl(target)}?${ATLAS_QUERY_PARAM}=`)
-    expect(canonicalUrlBase({ ...target, mount: '/ma p' })).toBeNull()
+    expect(buildCanonicalUrl(target, '/nl')).toBe(
+      `${canonicalMountUrl(target)}?${ATLAS_QUERY_PARAM}=/nl`,
+    )
+    expect(buildCanonicalUrl({ ...target, mount: '/ma p' }, '/nl')).toBeNull()
   })
 })

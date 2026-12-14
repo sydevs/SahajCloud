@@ -325,7 +325,7 @@ describe('Atlas overview', () => {
       const [listing] = (
         await payload.find({
           collection: 'events',
-          where: { title: { equals: 'Unadopted listing' } },
+          where: { label: { equals: 'Unadopted listing' } },
           limit: 1,
           overrideAccess: true,
         })

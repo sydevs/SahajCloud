@@ -4,6 +4,188 @@ import coreWebVitals from 'eslint-config-next/core-web-vitals'
 import typescript from 'eslint-config-next/typescript'
 import unusedImports from 'eslint-plugin-unused-imports'
 
+// Zod ships a parser for most of what a `.refine` predicate spells, and
+// `z.toJSONSchema` drops a refinement silently, so one inside a `jsonField`
+// schema never runs on a save.
+// ⚠ The report lands on the METHOD: a `CallExpression` starts at the head of
+// its chain, so one disable there would cover every `.refine` below it.
+const NO_ZOD_REFINE = {
+  selector:
+    'CallExpression > MemberExpression.callee > Identifier.property[name=/^(refine|superRefine)$/]',
+  // shortcut: only review enforces the reason after `--`; wire
+  // `eslint-comments/require-description` once a bare disable lands.
+  message:
+    'Try a built-in Zod check first: .regex(), .min(), z.email(), z.url(), z.iso.date(). Keep .refine only behind an eslint-disable-next-line saying why none fits.',
+}
+
+// Read only directly on `.string()`: `.trim().email()` has no top-level form
+// that trims first.
+const NO_ZOD_STRING_FORMAT = {
+  selector:
+    'CallExpression > MemberExpression.callee[object.type="CallExpression"][object.callee.property.name="string"] > Identifier.property[name=/^(base64|base64url|cuid|cuid2|e164|email|emoji|guid|ipv4|ipv6|jwt|nanoid|ulid|url|uuid|date|datetime|duration|time)$/]',
+  message:
+    'Zod 4 deprecates a format method on z.string(): write the top-level parser — z.email(), z.url(), z.uuid(), z.iso.date().',
+}
+
+const ZOD = [NO_ZOD_REFINE, NO_ZOD_STRING_FORMAT]
+
+// `ObjectExpression >` leaves a destructured `({ jsonSchema }) =>` alone: that
+// is Payload's `typescript.schema` hook reading one, not a column declaring one.
+const NO_JSON_SCHEMA_LITERAL = {
+  selector: 'ObjectExpression > Property[key.name="jsonSchema"]',
+  message:
+    'Declare a JSON column with jsonField (@/fields/jsonField): it derives the uri, $id and title a hand-built jsonSchema has to repeat (src/collections/AGENTS.md).',
+}
+
+const NO_TIMEZONE_OFFSET = {
+  property: 'getTimezoneOffset',
+  message:
+    'Offset arithmetic on a Date reads the server zone. Use Temporal (@js-temporal/polyfill) with the event timezone (docs/stack.md).',
+}
+
+// One owner per package: shipped code imports the owner, never what it wraps.
+// `docs/stack.md` lists the jobs. An owner is a file, or a directory as
+// `dir/**`; with no owner the package is refused everywhere. `name` matches a
+// specifier exactly, where a `group` pattern would also match `@/fields/slugify`.
+// Specs, seeds and scripts are outside this: a spec may import what its
+// subject wraps.
+const OWNED = [
+  {
+    rule: 'imports',
+    entry: {
+      name: 'jose',
+      message:
+        'Sign and verify with signToken and verifyToken from @/lib/utilities/signedToken (docs/stack.md).',
+    },
+    owners: [
+      'src/lib/utilities/signedToken.ts',
+      'src/lib/livePreview/token.ts',
+      'src/plugins/login/token.ts',
+    ],
+  },
+  {
+    rule: 'imports',
+    entry: {
+      name: '@vvo/tzdb',
+      message: 'Timezones come from @/lib/timezones (docs/stack.md).',
+    },
+    owners: ['src/lib/timezones/index.ts'],
+  },
+  {
+    rule: 'imports',
+    entry: {
+      group: ['country-region-data', 'country-region-data/*'],
+      message: 'Countries and their regions come from @/lib/geography (docs/stack.md).',
+    },
+    owners: ['src/lib/geography/index.ts'],
+  },
+  {
+    rule: 'imports',
+    entry: {
+      name: 'music-metadata',
+      message:
+        'Read a duration with extractAudioDuration from @/lib/audio/duration (docs/stack.md).',
+    },
+    owners: ['src/lib/audio/duration.ts'],
+  },
+  {
+    rule: 'imports',
+    entry: {
+      name: 'sharp',
+      message:
+        'sharp draws the email icon PNG in src/plugins/email/iconPng.ts, and nothing else. An uploaded image is sized by a Cloudflare Images variant (docs/rules/storage.md).',
+    },
+    owners: ['src/plugins/email/iconPng.ts'],
+  },
+  {
+    rule: 'imports',
+    entry: {
+      group: ['@aws-sdk/*'],
+      message: 'Object storage goes through src/plugins/storage (docs/stack.md).',
+    },
+    owners: ['src/plugins/storage/**'],
+  },
+  {
+    rule: 'imports',
+    entry: {
+      name: 'slugify',
+      message:
+        'This package spells an ASCII storage key only. A document slug or an anchor is slugify from @/fields/slugify (docs/stack.md).',
+    },
+    owners: ['src/plugins/storage/filenameUtils.ts'],
+  },
+  {
+    rule: 'imports',
+    entry: {
+      name: 'rrule',
+      message:
+        'rrule 2.8.1 applies the timezone offset twice (jkbrzt/rrule#355), so its results depend on the server zone. Use rrule-temporal (docs/stack.md).',
+    },
+    owners: [],
+  },
+  {
+    rule: 'imports',
+    entry: {
+      name: '@sentry/react',
+      message:
+        'Import Sentry from @sentry/nextjs. It pins its own @sentry/react, and Sentry keys its client by SDK version, so a capture through a second copy is dropped without error.',
+    },
+    owners: [],
+  },
+  {
+    rule: 'imports',
+    entry: {
+      group: ['@/jobs/*/*'],
+      message:
+        "A job's supporting code stays inside its folder. Code two owners need moves to src/lib (src/AGENTS.md).",
+    },
+    owners: ['src/jobs/**'],
+  },
+]
+
+// Gmail strips an inline `<svg>` and Outlook cannot draw one.
+const NO_SVG_ICONS_IN_EMAIL = {
+  group: ['lucide-react', '@payloadcms/ui', '@payloadcms/ui/*'],
+  message:
+    'An email shows an emoji or a hosted PNG through <Img>, never an SVG icon component (docs/rules/email.md).',
+}
+
+// Kept alike by hand in SahajAtlasWeb, WeMeditateWeb and SahajCloud: change all three.
+const owns = (owner, file) =>
+  owner === file || (owner.endsWith('/**') && file?.startsWith(owner.slice(0, -2)))
+
+// ⚠ Flat config REPLACES a rule's options per block, so every block restates each ban on its
+// files: `base`, then the `OWNED` rows `file` does not own. A severity with no options KEEPS
+// the earlier block's, hence `off` for an empty list.
+// ⚠ `no-restricted-imports` does not see `import()`.
+const ownedRules = (file, base = {}) => {
+  const live = (rule) => [
+    ...(base[rule] ?? []),
+    ...OWNED.filter((o) => o.rule === rule && !o.owners.some((glob) => owns(glob, file))).map(
+      ({ entry }) => entry,
+    ),
+  ]
+  const list = (entries) => (entries.length ? ['error', ...entries] : 'off')
+  const imports = live('imports')
+  const split = { paths: imports.filter((e) => e.name), patterns: imports.filter((e) => e.group) }
+
+  return {
+    'no-restricted-imports': list(imports.length ? [split] : []),
+    'no-restricted-globals': list(live('globals')),
+    'no-restricted-properties': list(live('properties')),
+  }
+}
+
+// The global block's property ban is restated, or `off` here would drop it.
+const shipped = (file, ...imports) =>
+  ownedRules(file, { imports, properties: [NO_TIMEZONE_OFFSET] })
+
+// A directory's block comes before a file's, so a file inside an owning
+// directory keeps both.
+const OWNER_BLOCKS = [...new Set(OWNED.flatMap(({ owners }) => owners))]
+  .sort((a, b) => b.endsWith('/**') - a.endsWith('/**'))
+  .map((owner) => ({ files: [owner], rules: shipped(owner) }))
+
 export default defineConfig([
   // ⚠ eslint-plugin-import 2.32 calls `sourceCode.getTokenOrCommentAfter`, which ESLint 10
   // removed, so `import/order` crashes on its first report. `fixupConfigRules` restores the
@@ -21,6 +203,11 @@ export default defineConfig([
     rules: {
       // Console warnings (good for production code)
       'no-console': 'warn',
+
+      // ⚠ Flat config replaces a rule's options per block: a later block listing
+      // either rule must carry these entries too.
+      'no-restricted-syntax': ['error', ...ZOD],
+      'no-restricted-properties': ['error', NO_TIMEZONE_OFFSET],
 
       // TypeScript rules
       '@typescript-eslint/ban-ts-comment': 'warn',
@@ -80,6 +267,24 @@ export default defineConfig([
     },
   },
 
+  // Shipped code: one owner per package, and one way to declare a JSON column.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      ...shipped(),
+      'no-restricted-syntax': ['error', ...ZOD, NO_JSON_SCHEMA_LITERAL],
+    },
+  },
+  ...OWNER_BLOCKS,
+  {
+    files: ['src/emails/**/*.{ts,tsx}'],
+    rules: shipped(undefined, NO_SVG_ICONS_IN_EMAIL),
+  },
+  {
+    files: ['src/fields/jsonField.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...ZOD] },
+  },
+
   // Admin component overrides (Payload CMS admin UI)
   {
     files: ['src/components/admin/**/*.{ts,tsx}', 'src/app/(payload)/**/*.{ts,tsx}'],
@@ -117,6 +322,16 @@ export default defineConfig([
     rules: {
       'no-console': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
+      'no-restricted-properties': [
+        'error',
+        NO_TIMEZONE_OFFSET,
+        {
+          object: 'payload',
+          property: 'login',
+          message:
+            'A manager has no password, so this answers Forbidden. Authenticate a suite with createSession from @/plugins/login (tests/AGENTS.md).',
+        },
+      ],
     },
   },
 

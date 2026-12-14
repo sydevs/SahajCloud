@@ -29,11 +29,17 @@ type Args = Parameters<CollectionBeforeOperationHook>[0]
  * own arguments, and only some carry a `select`, so both ends are cast — the
  * hook reads the key off whatever it is handed.
  */
-const run = (operation: string, select?: unknown): unknown => {
+const runWith = (
+  instance: CollectionBeforeOperationHook,
+  operation: string,
+  select?: unknown,
+): unknown => {
   const args = { select } as Args['args']
-  const patched = hook({ operation, args } as Args) as { select?: unknown }
+  const patched = instance({ operation, args } as Args) as { select?: unknown }
   return patched.select
 }
+
+const run = (operation: string, select?: unknown): unknown => runWith(hook, operation, select)
 
 describe('ensureVirtualFieldDeps', () => {
   it('adds the inputs a requested computed field reads', () => {
@@ -61,6 +67,23 @@ describe('ensureVirtualFieldDeps', () => {
       segmentCount: false,
       job: true,
     })
+  })
+
+  it('patches a nested select where the computed field lives in a group', () => {
+    const nested = ensureVirtualFieldDeps({ 'address.room': ['address.roomTranslations'] })
+
+    expect(runWith(nested, 'find', { address: { room: true } })).toEqual({
+      address: { room: true, roomTranslations: true },
+    })
+  })
+
+  it('leaves a parent the caller selected whole alone', () => {
+    // `{ address: true }` already names every field under it, so writing the
+    // leaf would narrow the response to that one key.
+    const nested = ensureVirtualFieldDeps({ room: ['address.roomTranslations'] })
+    const select = { room: true, address: true }
+
+    expect(runWith(nested, 'find', select)).toBe(select)
   })
 
   it('leaves a select naming no computed field untouched', () => {

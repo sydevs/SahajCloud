@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { geocodeLocation, lookupMapboxPoint, type GeocodeLocationArgs } from '@/lib/mapbox/geocoder'
+import {
+  geocodeLocation,
+  lookupAddressNames,
+  lookupMapboxPoint,
+  type GeocodeLocationArgs,
+} from '@/lib/mapbox/geocoder'
 
 /** Stub global fetch with a per-URL handler returning a Geocoding v6-shaped body. */
 function stubFetch(handler: (url: string) => { status?: number; body: unknown }) {
@@ -494,5 +499,101 @@ describe('lookupMapboxPoint', () => {
   it('is unavailable once the retries run out', async () => {
     stubStatuses(500, 500, 500)
     expect(await settled(lookupMapboxPoint(QUEBEC))).toEqual({ status: 'unavailable' })
+  })
+})
+
+describe('lookupAddressNames', () => {
+  const ID = 'mbx-tverskaya-1'
+
+  /** One address answer in a language: the street, and the town's translations. */
+  const answer = (street: string, city: string, translations: Record<string, string> = {}) => ({
+    features: [
+      {
+        properties: {
+          mapbox_id: ID,
+          feature_type: 'address',
+          name: street,
+          context: {
+            address: { name: street },
+            place: {
+              name: city,
+              translations: Object.fromEntries(
+                Object.entries(translations).map(([language, name]) => [
+                  language,
+                  { language, name },
+                ]),
+              ),
+            },
+          },
+        },
+        geometry: { coordinates: [37.6, 55.7] },
+      },
+    ],
+  })
+
+  const languagesOf = (url: string) => new URL(url).searchParams.get('language')
+
+  it('names the town in every language at once, and the street per offered language', async () => {
+    const fetchSpy = stubFetch((url) =>
+      languagesOf(url) === 'ru'
+        ? { body: answer('Тверская улица, 1', 'Москва') }
+        : { body: answer('Tverskaya Street 1', 'Moscow', { de: 'Moskau', ru: 'Москва' }) },
+    )
+
+    const outcome = await settled(
+      lookupAddressNames({ mapboxId: ID, cityLanguages: ['de', 'ru'], streetLanguages: ['ru'] }),
+    )
+
+    expect(outcome).toEqual({
+      status: 'found',
+      names: {
+        en: { street: 'Tverskaya Street 1', city: 'Moscow' },
+        de: { street: null, city: 'Moskau' },
+        ru: { street: 'Тверская улица, 1', city: 'Москва' },
+      },
+    })
+    const urls = fetchSpy.mock.calls.map(([url]) => new URL(String(url)))
+    expect(urls.map((url) => url.searchParams.get('language'))).toEqual(['en,de,ru', 'ru'])
+    expect(urls.every((url) => url.searchParams.get('q') === ID)).toBe(true)
+    expect(urls.every((url) => url.searchParams.get('permanent') === 'true')).toBe(true)
+  })
+
+  it('caps the language list at the twenty Mapbox takes', async () => {
+    const fetchSpy = stubFetch(() => ({ body: answer('A', 'B') }))
+    const many = Array.from({ length: 25 }, (_, i) => `l${i}`)
+    await settled(lookupAddressNames({ mapboxId: ID, cityLanguages: many, streetLanguages: [] }))
+    expect(languagesOf(String(fetchSpy.mock.calls[0][0]))?.split(',')).toHaveLength(20)
+  })
+
+  it('falls back to English when Mapbox refuses the list', async () => {
+    const fetchSpy = stubFetch((url) =>
+      languagesOf(url) === 'en'
+        ? { body: answer('Tverskaya Street 1', 'Moscow') }
+        : { status: 422, body: { message: 'language not supported' } },
+    )
+    const outcome = await settled(
+      lookupAddressNames({ mapboxId: ID, cityLanguages: ['hy'], streetLanguages: ['hy'] }),
+    )
+    expect(outcome).toEqual({
+      status: 'found',
+      names: { en: { street: 'Tverskaya Street 1', city: 'Moscow' } },
+    })
+    expect(fetchSpy.mock.calls.map(([url]) => languagesOf(String(url)))).toEqual([
+      'en,hy',
+      'en',
+      'hy',
+    ])
+  })
+
+  it('misses when the answer is another feature, and reports an outage as one', async () => {
+    stubFetch(() => ({ body: { features: [{ properties: { mapbox_id: 'other' } }] } }))
+    expect(
+      await settled(lookupAddressNames({ mapboxId: ID, cityLanguages: [], streetLanguages: [] })),
+    ).toEqual({ status: 'missed' })
+
+    stubFetch(() => ({ status: 503, body: {} }))
+    expect(
+      await settled(lookupAddressNames({ mapboxId: ID, cityLanguages: [], streetLanguages: [] })),
+    ).toEqual({ status: 'unavailable' })
   })
 })

@@ -3,8 +3,11 @@ import type { AtlasSitemapUrl } from '../../responseTypes'
 import type { PayloadRequest, SelectType } from 'payload'
 
 import { andWhere, notFinishedWhere } from '@/collections/Events/lifecycle/finished'
+import { getCanonicalUrl, getClientHomeRoute } from '@/lib/atlas/ownerPages'
 import { getCanonicalFallbackOwner, getRegionOwners } from '@/lib/atlas/regionOwners'
 import { getRegionTree } from '@/lib/atlas/regionTree'
+import type { RequestingPage } from '@/lib/atlas/requestingPage'
+import { relationId } from '@/lib/utilities/relationId'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
 import { fallbackRegionIds, ownedRegionIds, sitemapUrls } from './sitemapUrls'
@@ -76,7 +79,7 @@ const EVENT_SELECT: SelectType = {
 async function ownedDocuments(
   req: PayloadRequest,
   regionIds: number[],
-): Promise<SitemapCandidate[]> {
+): Promise<(SitemapCandidate & { regionId: number | null })[]> {
   const trustedReq = asTrustedReq(req)
   const [regions, events] = await Promise.all([
     req.payload.find({
@@ -98,7 +101,16 @@ async function ownedDocuments(
       req: trustedReq,
     }),
   ])
-  return [...(regions.docs as SitemapCandidate[]), ...(events.docs as SitemapCandidate[])]
+  return [
+    ...(regions.docs as (SitemapCandidate & { id: number })[]).map((doc) => ({
+      ...doc,
+      regionId: doc.id,
+    })),
+    ...(events.docs as (SitemapCandidate & { region?: unknown })[]).map((doc) => ({
+      ...doc,
+      regionId: relationId(doc.region),
+    })),
+  ]
 }
 
 export interface AtlasSitemapResolution {
@@ -108,6 +120,11 @@ export interface AtlasSitemapResolution {
    * repos sync by raw GitHub URL — a fourth key there changes three repos' contract.
    */
   titleByRoute: Map<string, string>
+  /**
+   * The route of the client's own region, whose page is its mount (#1384), or
+   * `null`. Not a key on `AtlasSitemapUrl`, for the same reason as `titleByRoute`.
+   */
+  mountRoute: string | null
 }
 
 /**
@@ -121,8 +138,10 @@ export interface AtlasSitemapResolution {
 export async function resolveAtlasSitemap(args: {
   req: PayloadRequest
   clientId: number
+  /** What the host said about the page asking, which moves its home view. */
+  requesting?: RequestingPage
 }): Promise<AtlasSitemapResolution> {
-  const { req, clientId } = args
+  const { req, clientId, requesting } = args
 
   // Two memoized reads; the fallback lookup is the one `sy-atlas-config`
   // read #652 adds.
@@ -144,7 +163,20 @@ export async function resolveAtlasSitemap(args: {
   // Nothing owned means nothing to enumerate — and, more usefully, no reads
   // at all: `id: { in: [] }` would be two round trips to learn what the
   // ownership map already said.
-  const docs = regionIds.length === 0 ? [] : await ownedDocuments(req, regionIds)
+  const read = regionIds.length === 0 ? [] : await ownedDocuments(req, regionIds)
+  // A home view the host sent moves its own page's URLs, which a document's stored `webUrl`
+  // cannot know: those are built again through the very resolver `webUrl` runs.
+  const docs =
+    requesting?.home === undefined
+      ? read
+      : await Promise.all(
+          read.map(async (doc) => ({
+            ...doc,
+            webUrl:
+              doc.webPath &&
+              (await getCanonicalUrl(req, doc.regionId, doc.webPath, undefined, requesting)),
+          })),
+        )
 
   const titleByRoute = new Map<string, string>()
   for (const doc of docs) {
@@ -152,5 +184,8 @@ export async function resolveAtlasSitemap(args: {
     if (doc.webPath && title) titleByRoute.set(doc.webPath, title)
   }
 
-  return { urls: sitemapUrls(docs), titleByRoute }
+  // Off the memoized ownership map and tree, so this costs no read.
+  const mountRoute = await getClientHomeRoute(req, clientId, requesting)
+
+  return { urls: sitemapUrls(docs), titleByRoute, mountRoute }
 }

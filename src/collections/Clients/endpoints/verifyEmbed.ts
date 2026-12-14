@@ -10,7 +10,7 @@ import type { SeoCheckResult } from '@/lib/clients/verification'
 import { persistVerification } from '@/lib/embedVerification/persistVerification'
 import { verifyMount } from '@/lib/embedVerification/seoCheckRun'
 import { probeRouting, verifyEmbed } from '@/lib/embedVerification/verifyEmbed'
-import { errorResponse, requireActiveManager } from '@/lib/endpoints'
+import { errorResponse, requireManagedClient } from '@/lib/endpoints'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
 
@@ -86,32 +86,10 @@ export const verifyEmbedOnDemand: Endpoint = {
   path: '/:id/verify-embed',
   method: 'post',
   handler: async (req) => {
-    const denied = requireActiveManager(req)
-    if (denied) return denied
-
-    const clientId = Number(req.routeParams?.id)
-    if (!Number.isInteger(clientId)) {
-      return errorResponse('Invalid service id.', 400)
-    }
-
-    // ⚠ **`overrideAccess: false`, with the caller's own `req`.**
-    // `requireActiveManager` admits any active manager, with no document check,
-    // so the row's own read access — the document-manager path
-    // (`docs/rules/access.md`) — decides whether this manager may touch this
-    // service. A press spends outbound fetches and can demote
-    // the `routingProbe` verdict (#1055); an unlisted manager gets the 404.
-    let client: Client
-    try {
-      client = await req.payload.findByID({
-        collection: 'clients',
-        id: clientId,
-        depth: 0,
-        overrideAccess: false,
-        req,
-      })
-    } catch {
-      return errorResponse('Service not found.', 404)
-    }
+    const found = await requireManagedClient(req)
+    if (!found.ok) return found.response
+    const client = found.client
+    const clientId = client.id
 
     const mount = primaryPageUrl(client.site)
     if (!mount) {

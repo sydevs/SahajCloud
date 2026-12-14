@@ -3,7 +3,7 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
-import { ROUTING_MODES } from '@/lib/clients/canonical'
+import { homeRouteSchema, pageBaseSchema, ROUTING_MODES } from '@/lib/clients/canonical'
 import {
   EMBED_MODES,
   MAX_MOUNT_KEY_LENGTH,
@@ -12,6 +12,7 @@ import {
 } from '@/lib/clients/embedMetadata'
 import { siteHosts } from '@/lib/clients/site'
 import { errorResponse, parseBody, requireClientAccess } from '@/lib/endpoints'
+import { LOCALE_CODES } from '@/lib/locales'
 import { errorResponseDoc, refResponse } from '@/lib/openapi/operations'
 import type { Client } from '@/payload-types'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
@@ -102,6 +103,25 @@ export const embedReportBody = z.object({
   routing: z
     .enum(ROUTING_MODES)
     .describe('How the widget encodes its state into that URL. There is no `hash` option.'),
+  locale: z
+    .enum(LOCALE_CODES)
+    .optional()
+    // A malformed optional value is dropped, never the whole report: the mount is still worth knowing.
+    .catch(undefined)
+    .describe('The locale the widget runs in on this page, a SahajCloud locale code (`pt-BR`).'),
+  base: pageBaseSchema
+    .nullable()
+    .optional()
+    .catch(undefined)
+    .describe(
+      "The path router's prefix — the page itself, with no trailing slash (`''` at the site root). " +
+        '`null` when the widget is not path-routing.',
+    ),
+  home: homeRouteSchema
+    .nullable()
+    .optional()
+    .catch(undefined)
+    .describe("The embed's home view as its script names it; `null` when it names none."),
 })
 
 /** Human-readable refusal per {@link parseMountKey} rejection reason. */

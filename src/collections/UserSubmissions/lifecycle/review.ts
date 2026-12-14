@@ -6,8 +6,10 @@ import { runQueueSoon } from '@/lib/jobs/runQueueSoon'
 import { withActor } from '@/lib/stateMachine/actor'
 import { relationId } from '@/lib/utilities/relationId'
 import type { UserSubmission } from '@/payload-types'
+import { LAND_WHERE_READ } from '@/plugins/translatableFields'
 
 import { NO_REGION_MESSAGE, type ReviewAction } from '../machine'
+import { submissionLocale } from '../submissionData'
 import {
   newEventDefaults,
   type ProposedPatch,
@@ -127,6 +129,9 @@ export async function applyReview(args: {
 
   const targetEventId = relationId(submission.event)
   const patch = (submission.proposed ?? {}) as ProposedPatch
+  // The sender's language, not the reviewer's admin locale: a proposed title is
+  // the copy a reader in that language sees.
+  const locale = submissionLocale(submission.submissionData)
 
   if (targetEventId != null) {
     // Update proposal: apply the patch as a normal save (verifyOnSave runs).
@@ -134,11 +139,13 @@ export async function applyReview(args: {
       collection: 'events',
       id: targetEventId,
       data: updatePatch(patch),
+      locale,
       // Nothing reads the result. Without this, Events' afterRead runs the whole
       // listing-quality registry plus `webUrl` and `upcomingDates` for it.
       depth: 0,
       overrideAccess: true,
-      context: { skipWriteGuard: true },
+      // A correction is to the text the sender saw, which may be the original.
+      context: { skipWriteGuard: true, [LAND_WHERE_READ]: true },
       req,
     })
     await decide(`Accepted — changes applied to event #${targetEventId}`)
@@ -169,6 +176,7 @@ export async function applyReview(args: {
       // result `event-submissions` stored under its own `submitter` column.
       submitter: relationId(submission.user),
     } as never,
+    locale,
     // Only `id` is read below; see the update above for what the decoration costs.
     depth: 0,
     overrideAccess: true,

@@ -8,6 +8,10 @@ import styles from './ToggleGroup.module.css'
 export interface ToggleGroupOption {
   label: string
   value: string
+  /** A fuller name, shown on hover and read out after the label. */
+  title?: string
+  /** Marks the choice with a red `!`, and says why on hover and to a screen reader. */
+  alert?: string
 }
 
 interface SingleSelectProps {
@@ -27,6 +31,11 @@ export type ToggleGroupProps = (SingleSelectProps | MultiSelectProps) & {
   readOnly?: boolean
   clearable?: boolean
   'aria-label'?: string
+  /**
+   * `small`: a quiet segmented control sized to its labels, to sit inline beside
+   * a field's label rather than in the input row. Single-select only.
+   */
+  size?: 'default' | 'small'
 }
 
 /**
@@ -84,6 +93,7 @@ const MAX_ITEM_WIDTH = 200
 export const ToggleGroup: React.FC<ToggleGroupProps> = (props) => {
   const { options, readOnly = false, clearable = false, 'aria-label': ariaLabel } = props
   const isMulti = props.hasMany === true
+  const small = props.size === 'small' && !isMulti
   const containerRef = useRef<HTMLDivElement>(null)
 
   // Check if an option is selected
@@ -152,11 +162,12 @@ export const ToggleGroup: React.FC<ToggleGroupProps> = (props) => {
         display: 'flex',
         alignItems: 'center',
         gap: GAP,
-        width: '100%',
+        width: small ? 'auto' : '100%',
       }}
     >
       <div
         ref={containerRef}
+        className={small ? styles.small : undefined}
         role={isMulti ? 'group' : 'radiogroup'}
         aria-label={ariaLabel}
         // A choice never breaks mid-label and never shrinks past it, so a
@@ -166,28 +177,30 @@ export const ToggleGroup: React.FC<ToggleGroupProps> = (props) => {
           display: 'flex',
           alignItems: 'center',
           flexWrap: 'wrap',
-          width: '100%',
-          maxWidth: maxGroupWidth,
-          ...(isMulti
-            ? {
-                gap: GAP,
-              }
-            : {
-                // Payload's own text-input box, so a single choice sits level
-                // with the inputs and selects beside it. ⚠ A floor, not a
-                // height: a wrapped row is content the box has to grow for,
-                // and `height` with `overflow: hidden` clipped it away.
-                minHeight: '40px',
-                // Each choice fills its own row's height, which is what keeps
-                // a chosen segment's fill edge to edge. `height: 100%` cannot:
-                // a percentage against a floor resolves to `auto`.
-                alignItems: 'stretch',
-                border: '1px solid var(--theme-elevation-150)',
-                borderRadius: 'var(--style-radius-s)',
-                boxShadow: '0 2px 2px -1px rgba(0, 0, 0, 0.1)',
-                overflow: 'hidden',
-                backgroundColor: 'var(--theme-input-bg)',
-              }),
+          width: small ? 'auto' : '100%',
+          maxWidth: small ? 'none' : maxGroupWidth,
+          ...(small
+            ? {}
+            : isMulti
+              ? {
+                  gap: GAP,
+                }
+              : {
+                  // Payload's own text-input box, so a single choice sits level
+                  // with the inputs and selects beside it. ⚠ A floor, not a
+                  // height: a wrapped row is content the box has to grow for,
+                  // and `height` with `overflow: hidden` clipped it away.
+                  minHeight: '40px',
+                  // Each choice fills its own row's height, which is what keeps
+                  // a chosen segment's fill edge to edge. `height: 100%` cannot:
+                  // a percentage against a floor resolves to `auto`.
+                  alignItems: 'stretch',
+                  border: '1px solid var(--theme-elevation-150)',
+                  borderRadius: 'var(--style-radius-s)',
+                  boxShadow: '0 2px 2px -1px rgba(0, 0, 0, 0.1)',
+                  overflow: 'hidden',
+                  backgroundColor: 'var(--theme-input-bg)',
+                }),
         }}
       >
         {options.map((option, index) => {
@@ -201,65 +214,75 @@ export const ToggleGroup: React.FC<ToggleGroupProps> = (props) => {
               className={styles.option}
               role={isMulti ? 'checkbox' : 'radio'}
               aria-checked={isSelected}
-              aria-label={option.label}
+              aria-label={[option.label, option.title, option.alert].filter(Boolean).join(', ')}
+              title={[option.title, option.alert].filter(Boolean).join(' — ') || undefined}
               disabled={isDisabled}
               // A radio group with nothing chosen still needs one tab stop.
               tabIndex={isMulti || isSelected || (!hasValue && index === 0) ? 0 : -1}
               onClick={() => handleSelect(option.value)}
               onKeyDown={(e) => handleKeyDown(e, option.value, index)}
-              style={{
-                padding: 'calc(var(--base) * 0.25) calc(var(--base) * 0.8)',
-                // The project's own brand colour, painted by `ProjectTheme`.
-                // The fallback is Payload's chosen-control pair, which
-                // `.btn--style-primary` paints with — the elevation scale's
-                // dark end, so under a project theme it is a near-black chip.
-                // `project-theme-contrast.spec.ts` pins the pair's contrast.
-                background: isSelected
-                  ? 'var(--project-accent, var(--theme-elevation-800))'
-                  : 'transparent',
-                color: isSelected
-                  ? 'var(--project-accent-text, var(--theme-elevation-0))'
-                  : 'var(--theme-elevation-800)',
-                fontSize: 'var(--admin-body-size)',
-                fontWeight: isSelected ? 600 : 400,
-                cursor: isDisabled ? 'not-allowed' : 'pointer',
-                transition: 'background 0.15s ease, color 0.15s ease',
-                whiteSpace: 'nowrap',
-                opacity: isDisabled ? 0.5 : 1,
-                // An even share of whatever the group was given, never less
-                // than the label. ⚠ The floor is `min-width`: `flex-basis`
-                // cannot hold it, since a shrinking item resolves its basis
-                // and then shrinks past it.
-                flex: '1 1 0',
-                minWidth: 'min-content',
-                ...(isMulti
-                  ? {
-                      border: '1px solid var(--theme-elevation-200)',
-                      borderRadius: 'var(--style-radius-s)',
-                    }
+              style={
+                small
+                  ? undefined
                   : {
-                      border: 'none',
-                      borderRight:
-                        index < options.length - 1
-                          ? '1px solid var(--theme-elevation-150)'
-                          : 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }),
-              }}
+                      padding: 'calc(var(--base) * 0.25) calc(var(--base) * 0.8)',
+                      // The project's own brand colour, painted by `ProjectTheme`.
+                      // The fallback is Payload's chosen-control pair, which
+                      // `.btn--style-primary` paints with — the elevation scale's
+                      // dark end, so under a project theme it is a near-black chip.
+                      // `project-theme-contrast.spec.ts` pins the pair's contrast.
+                      background: isSelected
+                        ? 'var(--project-accent, var(--theme-elevation-800))'
+                        : 'transparent',
+                      color: isSelected
+                        ? 'var(--project-accent-text, var(--theme-elevation-0))'
+                        : 'var(--theme-elevation-800)',
+                      fontSize: 'var(--admin-body-size)',
+                      fontWeight: isSelected ? 600 : 400,
+                      cursor: isDisabled ? 'not-allowed' : 'pointer',
+                      transition: 'background 0.15s ease, color 0.15s ease',
+                      whiteSpace: 'nowrap',
+                      opacity: isDisabled ? 0.5 : 1,
+                      // An even share of whatever the group was given, never less
+                      // than the label. ⚠ The floor is `min-width`: `flex-basis`
+                      // cannot hold it, since a shrinking item resolves its basis
+                      // and then shrinks past it.
+                      flex: '1 1 0',
+                      minWidth: 'min-content',
+                      ...(isMulti
+                        ? {
+                            border: '1px solid var(--theme-elevation-200)',
+                            borderRadius: 'var(--style-radius-s)',
+                          }
+                        : {
+                            border: 'none',
+                            borderRight:
+                              index < options.length - 1
+                                ? '1px solid var(--theme-elevation-150)'
+                                : 'none',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }),
+                    }
+              }
               onMouseEnter={(e) => {
-                if (!isDisabled && !isSelected) {
+                if (!small && !isDisabled && !isSelected) {
                   e.currentTarget.style.backgroundColor = 'var(--theme-elevation-100)'
                 }
               }}
               onMouseLeave={(e) => {
-                if (!isDisabled && !isSelected) {
+                if (!small && !isDisabled && !isSelected) {
                   e.currentTarget.style.backgroundColor = 'transparent'
                 }
               }}
             >
               {option.label}
+              {option.alert && (
+                <span aria-hidden className={styles.alert}>
+                  !
+                </span>
+              )}
             </button>
           )
         })}
