@@ -4,8 +4,8 @@
  * The plugin, the upload ceilings, and the public URL of a stored object.
  */
 
-// `STORAGE_BACKENDS` is the slug registry its
-// one `collections` map derives from.
+// `STORAGE_BACKENDS` is the slug registry the plugin's one `collections` map
+// derives from.
 export { storagePlugin, STORAGE_BACKENDS } from './storagePlugin'
 
 // Upload size ceilings. The 413 naming them is `@/plugins/uploadErrors`
