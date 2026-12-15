@@ -4,7 +4,7 @@ import { useDocumentInfo, useLocale } from '@payloadcms/ui'
 import { useEffect, useRef } from 'react'
 import useSWR from 'swr'
 
-import { type PayloadList, payloadListFetcher } from '@/components/admin/helpers/payloadListFetcher'
+import { type PayloadList, payloadFetcher } from '@/components/admin/helpers/payloadApi'
 import { transcriptPhase, type TranscriptPhase } from '@/lib/transcripts/bounds'
 import type { RecordingCollection } from '@/lib/transcripts/media'
 import type { Transcript } from '@/payload-types'
@@ -15,8 +15,6 @@ import { useTranscriptPhase } from './useTranscriptPhase'
 const POLL_INTERVAL_MS = 3000
 
 type TranscriptList = PayloadList<Transcript>
-
-const readTranscripts = payloadListFetcher<Transcript>
 
 const rowOf = (list: TranscriptList | undefined): Transcript | undefined => list?.docs?.[0]
 
@@ -70,7 +68,7 @@ export function useTranscript(
 ): TranscriptState {
   const { code } = useLocale()
   const url = transcriptUrl(recordingId, code, relationTo)
-  const { data, error, mutate } = useSWR(url, readTranscripts, {
+  const { data, error, mutate } = useSWR(url, payloadFetcher<TranscriptList>, {
     refreshInterval: pollInterval,
     revalidateOnFocus: false,
   })

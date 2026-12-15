@@ -20,6 +20,19 @@ const reports = async (rule: string, code: string, path: string) => {
   return result.messages.filter(({ ruleId }) => ruleId === rule || !ruleId)
 }
 
+/**
+ * What `no-restricted-globals` actually bans in a file, as ESLint resolved it:
+ * the rule's options, flattened to the global names they name.
+ */
+const bannedGlobals = async (path: string): Promise<string[]> => {
+  const config = await eslint.calculateConfigForFile(join(ROOT, path))
+  const [, ...entries] = (config?.rules?.['no-restricted-globals'] ?? []) as unknown[]
+
+  return entries.map((entry) =>
+    typeof entry === 'string' ? entry : (entry as { name: string }).name,
+  )
+}
+
 const IMPORTS = 'no-restricted-imports'
 const JOSE = "import { SignJWT } from 'jose'\n\nexport default SignJWT\n"
 const S3 = "import { S3Client } from '@aws-sdk/client-s3'\n\nexport default S3Client\n"
@@ -154,5 +167,171 @@ describe('no-restricted-properties', () => {
     const [problem] = await reports(PROPERTIES, LOGIN, 'tests/int/probe.int.spec.ts')
 
     expect(problem?.message).toContain('createSession')
+  })
+})
+
+describe('an environment value on the server', () => {
+  const PROPERTIES = 'no-restricted-properties'
+  const READ = 'export const key = process.env.PAYLOAD_SECRET\n'
+
+  it('is refused at an ordinary call site, naming serverEnv', async () => {
+    const [problem, ...rest] = await reports(PROPERTIES, READ, 'src/lib/probe/probe.ts')
+
+    expect(rest).toEqual([])
+    expect(problem?.message).toContain('serverEnv')
+  })
+
+  it.each([
+    // The schema itself, and the platform reads beside it.
+    'src/lib/env/server.ts',
+    // Edge-bundled, so it can pull in no zod parse.
+    'src/middleware.ts',
+    // Runs before the server parse is safe to depend on.
+    'src/payload.config.ts',
+    // A browser read, which Next substitutes only as a literal (#760).
+    'src/lib/logger/clientLogger.ts',
+    // An ad-hoc tracing flag declared in no schema.
+    'src/app/(payload)/api/seed/[script]/route.ts',
+  ])('passes in its owner, %s', async (path) => {
+    expect(await reports(PROPERTIES, READ, path)).toEqual([])
+  })
+
+  /** A spec stubs the environment it is testing; `tests/` is outside the ban. */
+  it('leaves a spec alone', async () => {
+    expect(await reports(PROPERTIES, READ, 'tests/unit/probe.spec.ts')).toEqual([])
+  })
+})
+
+describe('a date or time shown to a person', () => {
+  const PROPERTIES = 'no-restricted-properties'
+  const INTL = "export const when = (d: Date) => new Intl.DateTimeFormat('en-GB').format(d)\n"
+  const LOCALE = "export const when = (d: Date) => d.toLocaleString('en-GB')\n"
+
+  /** All three spellings, or the ban is on the wording and not on the thing. */
+  it.each(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])(
+    'refuses d.%s() at a call site',
+    async (method) => {
+      const code = `export const when = (d: Date) => d.${method}('en-GB')\n`
+
+      expect(await reports(PROPERTIES, code, 'src/lib/probe/probe.ts')).toHaveLength(1)
+    },
+  )
+
+  /** A method name carries no receiver, so this ban lands on Number and Array too. */
+  it('names the number formatter when the receiver is a number', async () => {
+    const code = "export const count = (n: number) => n.toLocaleString('en-GB')\n"
+    const [problem] = await reports(PROPERTIES, code, 'src/lib/probe/probe.ts')
+
+    expect(problem?.message).toContain('Intl.NumberFormat')
+  })
+
+  it.each([
+    [INTL, 'src/components/admin/Probe/Probe.tsx'],
+    [LOCALE, 'src/lib/probe/probe.ts'],
+  ])('is refused at a call site, naming the owner', async (code, path) => {
+    const [problem, ...rest] = await reports(PROPERTIES, code, path)
+
+    expect(rest).toEqual([])
+    expect(problem?.message).toContain('@/lib/datetime')
+  })
+
+  it.each([
+    [INTL, 'src/lib/datetime/index.ts'],
+    // Per-recipient locale and the event's own zone.
+    [INTL, 'src/lib/notifications/registrationDetails.ts'],
+    [LOCALE, 'src/lib/datetime/index.ts'],
+    // A distance in kilometres, not a date.
+    [LOCALE, 'src/plugins/eventImport/locate.ts'],
+  ])('passes in its owner', async (code, path) => {
+    expect(await reports(PROPERTIES, code, path)).toEqual([])
+  })
+
+  /** Each owns one of the two spellings and is still refused the other. */
+  it.each([
+    [INTL, 'src/plugins/eventImport/locate.ts'],
+    [LOCALE, 'src/lib/notifications/registrationDetails.ts'],
+  ])('keeps the other spelling banned in an owner', async (code, path) => {
+    expect(await reports(PROPERTIES, code, path)).toHaveLength(1)
+  })
+})
+
+describe("an admin component's own API call", () => {
+  const GLOBALS = 'no-restricted-globals'
+  const FETCH = "export const read = () => fetch('/api/managers/me')\n"
+
+  it('is refused in an admin component, naming the helper', async () => {
+    const [problem, ...rest] = await reports(GLOBALS, FETCH, 'src/components/admin/Probe.tsx')
+
+    expect(rest).toEqual([])
+    expect(problem?.message).toContain('payloadApi')
+  })
+
+  it('passes in the helper that owns it', async () => {
+    expect(await reports(GLOBALS, FETCH, 'src/components/admin/helpers/payloadApi.ts')).toEqual([])
+  })
+
+  /**
+   * Server code calls another service directly — the ban is the admin panel's
+   * alone, because only there is an `/api` read a request to this same app.
+   */
+  it.each(['src/lib/probe/probe.ts', 'src/plugins/probe/probe.ts'])(
+    'leaves %s alone',
+    async (path) => {
+      expect(await reports(GLOBALS, FETCH, path)).toEqual([])
+    },
+  )
+
+  /**
+   * Pins the ⚠ in `eslint.config.mjs`: this block restates
+   * `no-restricted-globals` alone, so an admin file owning another ban keeps
+   * both — restating `shipped()` here would cancel the one below.
+   */
+  it('still refuses fetch in an admin file that owns a different ban', async () => {
+    const path = 'src/components/admin/EventImport/scheduleSummary.ts'
+    const locale = "export const when = (d: Date) => d.toLocaleString('en-GB')\n"
+
+    expect(await reports(GLOBALS, FETCH, path)).toHaveLength(1)
+    expect(await reports('no-restricted-properties', locale, path)).toEqual([])
+  })
+
+  /**
+   * The other half of that trade: restating the rule REPLACES its options, so
+   * the first `globals` row added to `OWNED` would reach every file under
+   * `src/` except an admin component, silently. This fails that day.
+   */
+  it('carries every src-wide globals ban into an admin component', async () => {
+    const shared = await bannedGlobals('src/lib/probe/probe.ts')
+    const admin = await bannedGlobals('src/components/admin/Probe.tsx')
+
+    expect(shared.every((entry) => admin.includes(entry))).toBe(true)
+  })
+})
+
+describe('a log line', () => {
+  const CONSOLE = "export const say = () => console.warn('x')\n"
+
+  it('is refused in shipped code', async () => {
+    const [problem, ...rest] = await reports('no-console', CONSOLE, 'src/lib/probe/probe.ts')
+
+    expect(rest).toEqual([])
+    expect(problem?.message).toContain('console')
+  })
+
+  it.each([
+    // The loggers themselves.
+    'src/lib/logger/clientLogger.ts',
+    // Environment validation failed, so nothing downstream exists yet.
+    'src/lib/env/server.ts',
+    // Its branch is "Sentry is not listening", and clientLogger always captures.
+    'src/components/ErrorBoundary.tsx',
+    // The catch is around the getPayload() that would supply the logger.
+    'src/app/(payload)/api/health/route.ts',
+  ])('passes in its owner, %s', async (path) => {
+    expect(await reports('no-console', CONSOLE, path)).toEqual([])
+  })
+
+  /** The dead `src/lib/logger.ts` block this replaced matched no file at all. */
+  it('does not exempt a file beside the loggers', async () => {
+    expect(await reports('no-console', CONSOLE, 'src/lib/logger.ts')).toHaveLength(1)
   })
 })

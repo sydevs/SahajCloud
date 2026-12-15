@@ -1,6 +1,6 @@
 import * as qs from 'qs-esm'
 
-import { payloadListFetcher } from '@/components/admin/helpers/payloadListFetcher'
+import { type PayloadList, payloadFetcher } from '@/components/admin/helpers/payloadApi'
 
 /**
  * A related document resolved for a thumbnail cell. Only the fields a thumbnail
@@ -49,7 +49,7 @@ export const fetchRelationshipDocs: FetchRelationshipDocs = async (relationTo, i
     { addQueryPrefix: true },
   )
 
-  const { docs } = await payloadListFetcher<RelationshipDoc>(`/api/${relationTo}${query}`)
+  const { docs } = await payloadFetcher<PayloadList<RelationshipDoc>>(`/api/${relationTo}${query}`)
   return docs ?? []
 }
 

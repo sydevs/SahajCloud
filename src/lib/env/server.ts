@@ -394,11 +394,8 @@ export function getServerEnv(): ServerEnv {
       // console.error is intentional here, for fail-fast behavior.
       // This code runs before Payload starts its logger.
       // Environment validation failures need immediate, visible feedback.
-      // eslint-disable-next-line no-console
       console.error('❌ Environment validation error (server):')
-      // eslint-disable-next-line no-console
       console.error(error.issues)
-      // eslint-disable-next-line no-console
       console.error('\nCheck your .env file and compare with .env.example for required variables.')
       throw new Error(
         'Invalid server environment variables. Check the error details above and verify your .env file matches .env.example requirements.',

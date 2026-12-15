@@ -199,9 +199,18 @@ describe('buildStageTracker', () => {
 describe('formatStageDate', () => {
   it('formats an ISO date in compact words', () => {
     // Zone-less input parses as local time, so the rendered day is the same in
-    // every timezone (a midnight-UTC input renders as the previous day west of
-    // UTC — rendering is intentionally viewer-local, see DATE_FORMAT).
+    // every timezone.
     expect(formatStageDate('2026-06-13T12:00:00')).toBe('13 Jun 2026')
+  })
+
+  /**
+   * ⚠ The tracker is a client component, so a step reads in the viewer's own
+   * day — not UTC, which is `@/lib/datetime`'s default. The lane pins
+   * `Asia/Tokyo`, so an instant late on the 12th in UTC is the 13th here, and
+   * this case fails the moment the zone stops being passed.
+   */
+  it('dates a step in the viewer’s own zone, not UTC', () => {
+    expect(formatStageDate('2026-06-12T22:00:00.000Z')).toBe('13 Jun 2026')
   })
 
   it('returns null for null/invalid', () => {

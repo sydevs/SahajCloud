@@ -15,7 +15,7 @@ import React, { useState } from 'react'
 import { CONTACT_EMAIL, HELP_MESSAGE_MAX } from '@/lib/contact'
 
 import styles from './HelpModal.module.css'
-import { postJson, refusalMessage } from './payloadListFetcher'
+import { refusalMessage, sendJson } from './payloadApi'
 
 /**
  * The "Need help?" form: a message box whose Send emails the support inbox,
@@ -76,10 +76,8 @@ function HelpForm({
     setState({ kind: 'sending' })
     // The literal path, as the sibling `set-project` call does: both are this
     // collection's own endpoints, served from the admin's own origin.
-    const sent = await postJson('/api/managers/help-request', {
-      message,
-      pageUrl: window.location.href,
-      locale,
+    const sent = await sendJson('/api/managers/help-request', {
+      body: { message, pageUrl: window.location.href, locale },
     })
 
     if (sent.ok) {

@@ -19,7 +19,7 @@ import React, { useEffect, useState } from 'react'
 import { relationId } from '@/lib/utilities/relationId'
 import { isAdminManager } from '@/plugins/access/adminOnly'
 
-import { postJson, refusalMessage } from '../helpers/payloadListFetcher'
+import { payloadFetcher, refusalMessage, sendJson } from '../helpers/payloadApi'
 
 interface BlockUserButtonProps {
   /** Which edit view this sits in: a Registrant's own, or a submission's. */
@@ -73,12 +73,11 @@ const BlockUserButton: React.FC<BlockUserButtonProps> = ({ source }) => {
   useEffect(() => {
     if (source !== 'submission' || userId == null || !isAdmin) return
     let cancelled = false
-    fetch(`${usersApi}/${userId}?depth=0&select[blockedAt]=true&select[blockedReason]=true`, {
-      credentials: 'include',
-    })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((doc: Partial<BlockState> | null) => {
-        if (cancelled || !doc) return
+    payloadFetcher<Partial<BlockState>>(
+      `${usersApi}/${userId}?depth=0&select[blockedAt]=true&select[blockedReason]=true`,
+    )
+      .then((doc) => {
+        if (cancelled) return
         setFetched({ blockedAt: doc.blockedAt ?? null, blockedReason: doc.blockedReason ?? null })
       })
       .catch(() => {})
@@ -93,10 +92,12 @@ const BlockUserButton: React.FC<BlockUserButtonProps> = ({ source }) => {
   const blocked = state.blockedAt != null
 
   const submit = async () => {
-    const saved = await postJson(`${usersApi}/${userId}/block`, {
-      blocked: !blocked,
-      ...(!blocked && reason.trim() ? { reason: reason.trim() } : {}),
-      ...(source === 'submission' && typeof id === 'number' ? { submission: id } : {}),
+    const saved = await sendJson(`${usersApi}/${userId}/block`, {
+      body: {
+        blocked: !blocked,
+        ...(!blocked && reason.trim() ? { reason: reason.trim() } : {}),
+        ...(source === 'submission' && typeof id === 'number' ? { submission: id } : {}),
+      },
     })
 
     if (!saved.ok) {

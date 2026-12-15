@@ -5,6 +5,8 @@ import type { FormEvent, ReactNode } from 'react'
 import { Banner } from '@payloadcms/ui'
 import { useRef, useState } from 'react'
 
+import { sendJson } from '@/components/admin/helpers/payloadApi'
+
 /**
  * One preview-picker row: signs in as `email` through `request-magic-link`,
  * which a preview answers with the session cookie, then loads `to`.
@@ -36,14 +38,8 @@ export function SignInAsForm({
     submitting.current = true
     setFailed(false)
 
-    const signedIn = await fetch(endpoint, {
-      body: JSON.stringify({ email }),
-      headers: { 'Content-Type': 'application/json' },
-      method: 'POST',
-    })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: { token?: string } | null) => Boolean(body?.token))
-      .catch(() => false)
+    const { body, ok } = await sendJson(endpoint, { body: { email } })
+    const signedIn = ok && Boolean((body as { token?: string } | null)?.token)
 
     if (signedIn) {
       window.location.assign(to)
