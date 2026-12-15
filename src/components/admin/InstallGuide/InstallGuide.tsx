@@ -28,13 +28,7 @@ import {
 } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { EmbedHeight } from '@/lib/clients/site'
-import {
-  ownedHost,
-  primaryPageUrl,
-  reportedMountsFor,
-  sameMount,
-  setupPageRecord,
-} from '@/lib/clients/site'
+import { ownedHost, primaryPageUrl, reportedMountsFor, sameMount } from '@/lib/clients/site'
 import type { Client, ClientMapPages } from '@/payload-types'
 
 import { InstallBanners } from './InstallBanners'
@@ -109,7 +103,7 @@ interface InstallGuideProps {
   languageOptions: Array<{ label: string; value: string }>
   initialEmbedMetadata: EmbedMetadata | null
   /** The pages in other languages the nightly check found (`canonical.pages`). */
-  initialLanguagePages: ClientMapPages | null
+  initialPages: ClientMapPages | null
   /** Whether this service's site is the home for its region's links. */
   initialOwned: boolean
   /** The region's name, or `null` for a worldwide map. Set by an admin, read-only here. */
@@ -209,7 +203,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const [language, setLanguageState] = useState(props.initialLanguage)
   const [owned, setOwned] = useState(props.initialOwned)
   const [embedMetadata, setEmbedMetadata] = useState(props.initialEmbedMetadata)
-  const [languagePages, setLanguagePages] = useState(props.initialLanguagePages)
+  const [mapPageRecords, setMapPageRecords] = useState(props.initialPages)
   const [pageChoices, setPageChoices] = useState(saved?.languagePages ?? null)
   const { state: saveState, save, report } = useSiteSave(clientId)
   const [busy, setBusy] = useState(false)
@@ -261,38 +255,22 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
     }),
     [saved, address.host, atlasPath, pageChoices],
   )
-  const verification = useMemo(
-    () => setupPageRecord({ site, canonical: { pages: languagePages } }),
-    [site, languagePages],
-  )
-
   const model = useMemo(
     () =>
       buildInstallModel({
         embedMetadata,
-        verification,
-        atlasUrl: atlasPath,
+        site,
+        pages: mapPageRecords,
+        language,
         track: activeTrack,
         busy,
-        host: address.host,
-        mapPages: { pages: languagePages, site, language },
+        listMapPages: true,
       }),
-    [
-      embedMetadata,
-      verification,
-      atlasPath,
-      activeTrack,
-      busy,
-      address.host,
-      languagePages,
-      site,
-      language,
-    ],
+    [embedMetadata, site, mapPageRecords, language, activeTrack, busy],
   )
 
   const milestones = buildMilestones({
     model,
-    verification,
     owned,
     track: activeTrack,
     regionName: props.regionName,
@@ -383,7 +361,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
       if (text !== lastRead.current) {
         lastRead.current = text
         setEmbedMetadata((body.embedMetadata ?? null) as EmbedMetadata | null)
-        setLanguagePages(body.canonical?.pages ?? null)
+        setMapPageRecords(body.canonical?.pages ?? null)
         setOwned(ownedHost(body) !== null)
       }
       return body
@@ -437,9 +415,9 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
     confirmedFor.current = candidate.key
     // Already confirmed at this page: opening the tab again must not re-run a
     // browser verification. "Check again" still forces one.
-    if (alreadyVerified(verification, candidate)) return
+    if (alreadyVerified(model.setupPage, candidate)) return
     void confirm()
-  }, [model.candidate, busy, confirm, verification])
+  }, [model.candidate, model.setupPage, busy, confirm])
 
   /**
    * Re-run everything after a fix, for a volunteer who has just redone a step.
@@ -490,7 +468,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const showProblem = addressInput.trim() !== '' && address.problem !== null
   const ready = activeTrack !== null && atlasPath !== null
   const banners = installBanners(model)
-  const verifiedPage = verification?.verified
+  const verifiedPage = model.setupPage?.verified
   const livePage = verifiedPage
     ? `https://${verifiedPage.domain}${verifiedPage.mount}`
     : primaryPageUrl(saved)

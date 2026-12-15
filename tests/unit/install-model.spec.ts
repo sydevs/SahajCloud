@@ -71,6 +71,11 @@ const verified = (overrides: Partial<MapPageRecord> = {}): MapPageRecord => ({
   ...overrides,
 })
 
+/** The service's atlas address, and the one store its record lives in (#1396). */
+const SITE = { domain: 'sahajayoga.ca', page: '/free-classes' }
+const atPage = (record: MapPageRecord | null | undefined): ClientMapPages | null =>
+  record ? { 'https://sahajayoga.ca/free-classes': record } : null
+
 const seo = (results: SeoCheckResult[]): MapPageRecord['seo'] => ({
   at: '2026-10-01T00:00:00.000Z',
   results,
@@ -156,10 +161,10 @@ describe('buildInstallModel — the stage', () => {
     busy?: boolean
   }) =>
     buildInstallModel({
-      atlasUrl: '/free-classes',
+      site: SITE,
       track: TRACK,
       embedMetadata: args.embedMetadata ?? null,
-      verification: args.verification ?? null,
+      pages: atPage(args.verification ?? null),
       busy: args.busy,
     })
 
@@ -247,12 +252,12 @@ describe('buildInstallModel — the stage', () => {
 describe('buildInstallModel — what each step says', () => {
   const build = (verification: MapPageRecord | null, reported = true) =>
     buildInstallModel({
-      atlasUrl: '/free-classes',
+      site: SITE,
       track: TRACK,
       embedMetadata: reported
         ? mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
         : null,
-      verification,
+      pages: atPage(verification),
     })
 
   it('leaves the report step unresolved until something reports', () => {
@@ -346,10 +351,10 @@ describe('buildInstallModel — before the volunteer has chosen', () => {
 
   it('still finds the report with no track, and marks no step', () => {
     const model = buildInstallModel({
-      atlasUrl: '/free-classes',
+      site: SITE,
       track: null,
       embedMetadata,
-      verification: verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) }),
+      pages: atPage(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) })),
     })
     expect(model.candidate?.key).toBe('https://sahajayoga.ca/free-classes')
     expect(model.stage).toBe('warnings')
@@ -360,8 +365,12 @@ describe('buildInstallModel — before the volunteer has chosen', () => {
     // A null address must not fall back to matching the site root.
     expect(reportedMountsFor(embedMetadata, { page: null })).toEqual([])
     expect(
-      buildInstallModel({ atlasUrl: null, track: TRACK, embedMetadata, verification: null })
-        .candidate,
+      buildInstallModel({
+        site: { ...SITE, page: null },
+        track: TRACK,
+        embedMetadata,
+        pages: atPage(null),
+      }).candidate,
     ).toBeNull()
   })
 })
@@ -378,14 +387,13 @@ describe('buildMilestones', () => {
   }) => {
     const verification = args.verification ?? null
     const model = buildInstallModel({
-      atlasUrl: '/free-classes',
+      site: SITE,
       track: TRACK,
       embedMetadata: args.reported === false ? null : embedMetadata,
-      verification,
+      pages: atPage(verification),
     })
     return buildMilestones({
       model,
-      verification,
       owned: args.owned ?? false,
       track: args.trackId ? TRACK_META[args.trackId] : null,
       regionName: args.worldwide ? null : 'Ontario',
@@ -678,10 +686,10 @@ describe('buildInstallModel — steps a later confirmation implies', () => {
   const embedMetadata = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
   const status = (verification: MapPageRecord | null, reported = true) =>
     buildInstallModel({
-      atlasUrl: '/free-classes',
+      site: SITE,
       track: TRACK,
       embedMetadata: reported ? embedMetadata : null,
-      verification,
+      pages: atPage(verification),
     }).stepStatus
 
   it('marks the router steps done once the map on the router page is detected', () => {
@@ -719,7 +727,7 @@ describe('buildInstallModel — class addresses on a custom site', () => {
   const probe = (verdict: 'path' | 'query', at = '2026-10-02T00:00:00.000Z') =>
     verified({ routingProbe: { at, verdict, failedAttempts: verdict === 'path' ? 0 : 1 } })
   const catchAll = (embedMetadata: EmbedMetadata, verification: MapPageRecord) =>
-    buildInstallModel({ atlasUrl: '/free-classes', track: CUSTOM, embedMetadata, verification })
+    buildInstallModel({ site: SITE, track: CUSTOM, embedMetadata, pages: atPage(verification) })
       .stepStatus['catch-all']
 
   it('confirms the step once the snippet asks for paths and the server answers them', () => {
@@ -742,10 +750,10 @@ describe('buildInstallModel — class addresses on a custom site', () => {
 
   it('infers nothing in the follow-on section, whose steps have no order', () => {
     const status = buildInstallModel({
-      atlasUrl: '/free-classes',
+      site: SITE,
       track: CUSTOM,
       embedMetadata: report('query'),
-      verification: verified({ seo: seo([{ route: '/', check: 'title', status: 'pass' }]) }),
+      pages: atPage(verified({ seo: seo([{ route: '/', check: 'title', status: 'pass' }]) })),
     }).stepStatus
     expect(status['render-seo']?.state).toBe('pass')
     expect(status['catch-all']).toBeUndefined()
@@ -765,10 +773,10 @@ describe('a track with no search listings', () => {
 
   it('ignores the search checks the CMS ran anyway, rather than calling it broken', () => {
     const model = buildInstallModel({
-      atlasUrl: '/free-classes',
+      site: SITE,
       track: iframe,
       embedMetadata,
-      verification: failing,
+      pages: atPage(failing),
     })
     expect(model.stage).toBe('verified')
     expect(model.failures).toEqual([])
@@ -779,10 +787,10 @@ describe('a track with no search listings', () => {
   // iframe's success promises nothing about search engines, because its checks say nothing.
   it('promises nothing about search engines in its live banner', () => {
     const model = buildInstallModel({
-      atlasUrl: '/free-classes',
+      site: SITE,
       track: iframe,
       embedMetadata,
-      verification: failing,
+      pages: atPage(failing),
     })
     expect(model.situation).toBe('live-unlisted')
     const [banner, ...rest] = installBanners(model)
@@ -809,10 +817,10 @@ describe('sectionConfirmed — when a section stops offering Check my site', () 
   const embedMetadata = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
   const model = (verification: MapPageRecord | null, reported = true) =>
     buildInstallModel({
-      atlasUrl: '/free-classes',
+      site: SITE,
       track: TRACK,
       embedMetadata: reported ? embedMetadata : null,
-      verification,
+      pages: atPage(verification),
     })
   const step4 = TRACK.more?.steps ?? []
 
@@ -853,10 +861,10 @@ describe('buildInstallModel — an embed too small to browse in', () => {
 
   const build = (verification: MapPageRecord) =>
     buildInstallModel({
-      atlasUrl: '/free-classes',
+      site: SITE,
       track: TRACK,
       embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
-      verification,
+      pages: atPage(verification),
     })
 
   const narrow = (overrides: Partial<MapPageRecord> = {}) =>
@@ -981,10 +989,10 @@ describe('INSTALL_PROBLEMS — the banner order is the progress order', () => {
 describe('installNeedsAttention — what a surface outside the tab raises', () => {
   const build = (verification: MapPageRecord | null) =>
     buildInstallModel({
-      atlasUrl: '/free-classes',
+      site: SITE,
       track: TRACK,
       embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
-      verification,
+      pages: atPage(verification),
     })
 
   it('says nothing about an install that is live with nothing standing', () => {

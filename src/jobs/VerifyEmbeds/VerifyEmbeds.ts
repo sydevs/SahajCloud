@@ -294,8 +294,9 @@ async function verifyLanguagePages(args: {
       now,
       verify,
       probe,
-      // The search checks are the atlas address's alone (`seoCheckRun.ts`).
-      runSeo: () => false,
+      // The same predicate the atlas address's pass carries: `verifyMount` is what knows the
+      // search checks are that page's alone.
+      runSeo: (result) => result.status === 'verified',
       countsStrikes: true,
     })
     const written = await persistMapPage({

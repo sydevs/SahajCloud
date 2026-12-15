@@ -3,6 +3,7 @@ import type { PayloadRequest, Where } from 'payload'
 import type { RoutingMode } from '@/lib/clients/canonical'
 import type { MapPage, MapPagesClient } from '@/lib/clients/mapPages'
 import { countingPages } from '@/lib/clients/mapPages'
+import type { OwnershipFields } from '@/lib/clients/site'
 import { setupPageRecord, verifiedHomeHost } from '@/lib/clients/site'
 import { localeForLanguage } from '@/lib/locales'
 import { relationId } from '@/lib/utilities/relationId'
@@ -63,7 +64,7 @@ export interface ClientRow extends MapPagesClient {
   id: number
   region?: unknown
   enabled?: boolean | null
-  canonical?: NonNullable<MapPagesClient['canonical']> & { owned?: boolean | null }
+  canonical?: OwnershipFields['canonical']
 }
 
 /** `req.context` key for the per-request ownership memo. */
@@ -170,15 +171,18 @@ function canonicalOwnerFrom(row: ClientRow): CanonicalOwner | undefined {
   const domain = verifiedHomeHost(row)
   if (!domain) return undefined
 
+  // Resolved once: the lookup parses the row's domain, and this runs for every owner on every
+  // request that builds a canonical URL.
+  const record = setupPageRecord(row)
   return {
     clientId: row.id,
     domain,
     regionId: relationId(row.region),
-    mount: setupPageRecord(row)?.verified?.mount ?? '/',
+    mount: record?.verified?.mount ?? '/',
     // Derived, not reported (#644): the probe is what the host's server
     // actually does. The resolver reads the row with its own `select`, which
     // does not run the `canonical.routing` hook, so the default is applied here.
-    routing: setupPageRecord(row)?.routingProbe?.verdict ?? 'query',
+    routing: record?.routingProbe?.verdict ?? 'query',
     language: localeForLanguage(row.language),
     pages: countingPages(row),
   }

@@ -3,7 +3,7 @@ import type { PayloadRequest } from 'payload'
 import { parseAtlasRoute } from '@/endpoints/atlas/seo/atlasRoute'
 import { resolveAtlasSeo } from '@/endpoints/atlas/seo/resolve'
 import { resolveAtlasSitemap } from '@/endpoints/atlas/sitemap/resolve'
-import { asksInSiteLanguage, hasSearchListings, isPrimaryPage } from '@/lib/clients/site'
+import { asksInSiteLanguage, hasSearchListings, primaryPageUrl } from '@/lib/clients/site'
 import type {
   MapPageRecord,
   RoutingProbeResult,
@@ -15,7 +15,6 @@ import {
   nextRoutingProbeState,
   nextSeoCheckState,
   nextVerificationState,
-  splitMountKey,
 } from '@/lib/clients/verification'
 import type { Client } from '@/payload-types'
 
@@ -99,9 +98,10 @@ async function runSeoChecksForClient(args: {
  * counters and `disable` stay with each caller.
  *
  * The SEO checks run beside the probe, which they do not depend on, and only
- * where they can say something: `runSeo` passes, the track can have search
- * listings, and the verified snapshot is still the service's atlas address. So
- * a page in another language never produces one, and never needs to say why.
+ * where they can say something: the page is the service's atlas address, the
+ * track can have search listings, and `runSeo` — each caller's own answer to
+ * "did this pass learn enough" — passes. So a page in another language never
+ * produces one, and its caller needs no rule of its own saying so.
  * ⚠ **A throw there keeps the previous snapshot** rather than costing the
  * verification write — the checks read a stranger's page.
  */
@@ -118,6 +118,9 @@ export async function verifyMount(args: {
   countsStrikes: boolean
 }) {
   const { req, client, current, mount, now, verify, probe, runSeo, countsStrikes } = args
+  // The one test of which page this is, read from the key rather than from the snapshot inside
+  // it: the region, the watermark and the search checks are the atlas address's alone.
+  const atlasAddress = mount === primaryPageUrl(client.site)
 
   const outcome = await verify(mount)
   const transition = nextVerificationState({
@@ -126,18 +129,23 @@ export async function verifyMount(args: {
     now,
     countsStrikes,
     // A release is the region's, so only the page that holds it can lose one.
-    owned: Boolean(client.canonical?.owned) && isPrimaryPage(client.site, ...mountParts(mount)),
+    owned: atlasAddress && Boolean(client.canonical?.owned),
   })
   const verified = transition.record.verified
 
   const checkSeo =
-    verified &&
-    runSeo(outcome) &&
-    hasSearchListings(client.site?.track) &&
-    isPrimaryPage(client.site, verified.domain, verified.mount)
+    verified && atlasAddress && runSeo(outcome) && hasSearchListings(client.site?.track)
+
+  // ⚠ **A page that does not path-route is never probed**, which is two renders saved per page
+  // per night: the probe asks whether the host serves the subtree under a `base`, and a page
+  // whose marker names none has no subtree to ask about.
+  const probeWorthIt =
+    outcome.status !== 'verified' || atlasAddress || typeof outcome.embed.base === 'string'
 
   const [probeResult, seo] = await Promise.all([
-    probeForOutcome(mount, outcome, probe),
+    probeWorthIt
+      ? probeForOutcome(mount, outcome, probe)
+      : Promise.resolve<RoutingProbeResult>({ status: 'inconclusive', detail: 'no base' }),
     checkSeo
       ? runSeoChecksForClient({
           req,
@@ -166,10 +174,4 @@ export async function verifyMount(args: {
 
   const record = seo ? nextSeoCheckState({ current: probed, results: seo, now }) : probed
   return { outcome, transition, probeResult, record, seo: seo ?? [] }
-}
-
-/** A mount key's host and path, for the primary-page comparison. */
-function mountParts(mount: string): [string | null, string | null] {
-  const parts = splitMountKey(mount)
-  return [parts?.domain ?? null, parts?.mount ?? null]
 }

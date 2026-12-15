@@ -17,12 +17,18 @@
 import type { RoutingMode } from '@/lib/clients/canonical'
 import { isHomeRoute, isValidCanonicalDomain } from '@/lib/clients/canonical'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import type { SiteFields } from '@/lib/clients/site'
-import { isPrimaryPage, normalizeMountPath, sameMount, siteHosts } from '@/lib/clients/site'
+import type { MapPageRow, SiteFields } from '@/lib/clients/site'
+import {
+  isPrimaryPage,
+  mapPageKey,
+  normalizeMountPath,
+  sameMount,
+  siteHosts,
+} from '@/lib/clients/site'
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
 import { localeForLanguage } from '@/lib/locales'
-import type { ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
+import type { ClientLanguagePageChoices } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /**
@@ -59,11 +65,10 @@ export interface MapPage {
 }
 
 /** The `clients` fields the list is read from. Any of them may be missing from a narrow read. */
-export interface MapPagesClient {
+export interface MapPagesClient extends MapPageRow {
   site?: (SiteFields & { languagePages?: ClientLanguagePageChoices | null }) | null
   language?: string | null
   embedMetadata?: EmbedMetadata | null
-  canonical?: { pages?: ClientMapPages | null } | null
 }
 
 /**
@@ -100,17 +105,34 @@ function healthOf(args: {
   return args.queryOnly ? 'query-only' : 'live'
 }
 
-/** The home view a page's newest report names, for a page no check has placed. */
-function reportedHome(client: MapPagesClient, mount: string): string | null {
-  const hosts = siteHosts(client.site?.domain)
-  let newest: { home?: unknown; lastSeen: string } | null = null
+/** A page's key, split once: every reader below takes the parse rather than redoing it. */
+interface PageKey {
+  key: string
+  domain: string
+  mount: string
+  locale: string
+}
+
+/**
+ * The home view each page's newest report names, by normalized path — built once per pass.
+ *
+ * A site near `MAX_EMBED_MOUNTS` reports hundreds of pages, and this is read for every page no
+ * check has placed, so scanning the reports per page was quadratic in the two things that grow.
+ */
+function reportedHomes(client: MapPagesClient, hosts: readonly string[]): Map<string, string> {
+  const newest = new Map<string, { home?: unknown; lastSeen: string }>()
   for (const [key, record] of Object.entries(client.embedMetadata ?? {})) {
     const parts = splitMountKey(key)
-    if (!parts || !sameMount(parts.mount, mount)) continue
-    if (!hosts.includes(normalizeHost(parts.domain) ?? '')) continue
-    if (!newest || record.lastSeen > newest.lastSeen) newest = record
+    if (!parts || !hosts.includes(normalizeHost(parts.domain) ?? '')) continue
+    const mount = normalizeMountPath(parts.mount)
+    const seen = newest.get(mount)
+    if (!seen || record.lastSeen > seen.lastSeen) newest.set(mount, record)
   }
-  return isHomeRoute(newest?.home) ? newest.home : null
+  return new Map(
+    [...newest].flatMap(([mount, record]) =>
+      isHomeRoute(record.home) ? [[mount, record.home] as const] : [],
+    ),
+  )
 }
 
 /**
@@ -120,15 +142,11 @@ function reportedHome(client: MapPagesClient, mount: string): string | null {
  * still says what the last good check saw. `verifiedAt` is what tells a reader whether it counts.
  */
 function pageFrom(
-  client: MapPagesClient,
-  key: string,
-  locale: string,
+  site: MapPagesClient['site'],
+  homes: ReadonlyMap<string, string>,
+  { key, domain, mount, locale }: PageKey,
   record: MapPageRecord | undefined,
-): MapPage | null {
-  const parts = splitMountKey(key)
-  const domain = normalizeHost(parts?.domain)
-  if (!parts || !domain) return null
-
+): MapPage {
   const verified = record?.verified
   // Re-checked rather than trusted: the checks write this column with raw SQL, which runs no
   // JSON Schema validator (`persistMapPage`).
@@ -138,15 +156,15 @@ function pageFrom(
   return {
     key,
     domain,
-    mount: parts.mount,
+    mount,
     locale,
-    setup: isPrimaryPage(client.site, parts.domain, parts.mount),
+    setup: isPrimaryPage(site, domain, mount),
     routing,
     home: checked
       ? isHomeRoute(verified.home)
         ? verified.home
         : null
-      : reportedHome(client, parts.mount),
+      : (homes.get(normalizeMountPath(mount)) ?? null),
     verifiedAt: checked && failureCount < CANONICAL_FAILURE_LIMIT ? (verified.at ?? '') : null,
     failureCount,
     health: healthOf({
@@ -158,34 +176,40 @@ function pageFrom(
 }
 
 /**
+ * Each page's key and the language it serves, once: the page chosen for each language, then every
+ * page a check has loaded, then — where `reported` is given — the pages tonight's check will load.
+ *
+ * A key off the service's own domain is dropped here, so nothing below parses it again.
+ */
+function pageKeys(client: MapPagesClient, reported: readonly string[] = []): PageKey[] {
+  const hosts = siteHosts(client.site?.domain)
+  const keys = new Map<string, PageKey>()
+  const add = (key: null | string, locale: string | null | undefined) => {
+    if (!key || typeof locale !== 'string' || keys.has(key)) return
+    const parts = splitMountKey(key)
+    const domain = normalizeHost(parts?.domain)
+    if (!parts || !domain || !hosts.includes(domain)) return
+    keys.set(key, { key, domain, mount: parts.mount, locale })
+  }
+
+  // The chosen pages first, so a choice names the language whatever the page's own marker says.
+  for (const [locale, mount] of Object.entries(languageChoices(client)))
+    add(mapPageKey(client.site?.domain, mount), locale)
+  for (const [key, record] of Object.entries(client.canonical?.pages ?? {}))
+    add(key, record.verified?.locale)
+  for (const key of reported) add(key, client.embedMetadata?.[key]?.locale)
+  return [...keys.values()]
+}
+
+/**
  * The pages the record itself names: the page chosen for each language, and every page a check
  * has loaded. No report is read, so {@link languagePageCandidates} can rank against this without
  * asking {@link mapPages} to rank against itself.
  */
 function storedPages(client: MapPagesClient): MapPage[] {
   const stored = client.canonical?.pages ?? {}
-  const host = normalizeHost(client.site?.domain)
-  const locales = new Map<string, string>()
-  // The chosen pages first, so a choice names the language whatever the page's own marker says.
-  for (const [locale, mount] of Object.entries(languageChoices(client))) {
-    if (host && mount.startsWith('/')) locales.set(`https://${host}${mount}`, locale)
-  }
-  for (const [key, record] of Object.entries(stored)) {
-    if (!locales.has(key) && typeof record.verified?.locale === 'string')
-      locales.set(key, record.verified.locale)
-  }
-  return onThisSite(client, [...locales]).flatMap(
-    ([key, locale]) => pageFrom(client, key, locale, stored[key]) ?? [],
-  )
-}
-
-/** The entries whose key names a page on the service's own domain, or its www twin. */
-function onThisSite(client: MapPagesClient, entries: [string, string][]): [string, string][] {
-  const hosts = siteHosts(client.site?.domain)
-  return entries.filter(([key]) => {
-    const parts = splitMountKey(key)
-    return !!parts && hosts.includes(normalizeHost(parts.domain) ?? '')
-  })
+  const homes = reportedHomes(client, siteHosts(client.site?.domain))
+  return pageKeys(client).map((page) => pageFrom(client.site, homes, page, stored[page.key]))
 }
 
 /**
@@ -196,18 +220,12 @@ function onThisSite(client: MapPagesClient, entries: [string, string][]): [strin
  * its own record attests, and failing that the one its newest report named.
  */
 export function mapPages(client: MapPagesClient): MapPage[] {
-  const pages = storedPages(client)
-  const listed = new Set(pages.map((page) => page.key))
-  const reported = languagePageCandidates(client, pages).flatMap((key): [string, string][] => {
-    const locale = client.embedMetadata?.[key]?.locale
-    return listed.has(key) || typeof locale !== 'string' ? [] : [[key, locale]]
-  })
-  return [
-    ...pages,
-    ...onThisSite(client, reported).flatMap(
-      ([key, locale]) => pageFrom(client, key, locale, undefined) ?? [],
-    ),
-  ]
+  const stored = client.canonical?.pages ?? {}
+  const homes = reportedHomes(client, siteHosts(client.site?.domain))
+  const candidates = languagePageCandidates(client, storedPages(client))
+  return pageKeys(client, candidates).map((page) =>
+    pageFrom(client.site, homes, page, stored[page.key]),
+  )
 }
 
 /** The page chosen for a language, and the page that counts for it until a check places the pick. */

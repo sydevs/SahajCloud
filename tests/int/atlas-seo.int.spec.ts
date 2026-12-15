@@ -54,6 +54,20 @@ const SCHEDULE: NonNullable<FixtureOverrides<Event>['schedule']> = {
 
 const OWNER_DOMAIN = 'sahajayoga.org.uk'
 const OWNER_MOUNT = '/map'
+/** The owning service's atlas address, and the record the checks left on it. */
+const OWNER_KEY = `https://${OWNER_DOMAIN}${OWNER_MOUNT}`
+const OWNER_PAGE = {
+  verified: {
+    domain: OWNER_DOMAIN,
+    mount: OWNER_MOUNT,
+    widgetVersion: 2,
+    at: '2026-08-18T00:00:00.000Z',
+  },
+  failureCount: 0,
+  attempts: [],
+  // The shape is the derived verdict (#644).
+  routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
+}
 
 describe('atlasSeo endpoint', () => {
   let payload: Payload
@@ -194,20 +208,7 @@ describe('atlasSeo endpoint', () => {
       site: { domain: OWNER_DOMAIN, page: OWNER_MOUNT },
       canonical: {
         owned: true,
-        pages: {
-          [`https://${OWNER_DOMAIN}${OWNER_MOUNT}`]: {
-            verified: {
-              domain: OWNER_DOMAIN,
-              mount: OWNER_MOUNT,
-              widgetVersion: 2,
-              at: '2026-08-18T00:00:00.000Z',
-            },
-            failureCount: 0,
-            attempts: [],
-            // The shape is the derived verdict (#644).
-            routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
-          },
-        },
+        pages: { [OWNER_KEY]: OWNER_PAGE },
       },
       enabled: true,
     } as never)
@@ -922,21 +923,9 @@ describe('atlasSeo endpoint', () => {
           data: {
             canonical: {
               pages: {
-                [`https://${OWNER_DOMAIN}${OWNER_MOUNT}`]: {
-                  verified: {
-                    domain: OWNER_DOMAIN,
-                    mount: OWNER_MOUNT,
-                    widgetVersion: 2,
-                    at: '2026-08-18T00:00:00.000Z',
-                    home,
-                  },
-                  failureCount: 0,
-                  attempts: [],
-                  routingProbe: {
-                    at: '2026-08-18T00:00:00.000Z',
-                    verdict: 'path',
-                    failedAttempts: 0,
-                  },
+                [OWNER_KEY]: {
+                  ...OWNER_PAGE,
+                  verified: { ...OWNER_PAGE.verified, home },
                 },
               },
             },
@@ -1078,11 +1067,19 @@ describe('atlasSeo endpoint', () => {
     const FR_PAGE = `https://${OWNER_DOMAIN}/fr/carte`
     const LONDON = '/united-kingdom/greater-london'
 
+    /**
+     * The owner's pages beside its atlas address, whose own record is re-sent every time: one
+     * store now holds both, so replacing the column without it would take the region away.
+     */
     const setOwnerPages = (pages: Record<string, unknown> | null) =>
       payload.update({
         collection: 'clients',
         id: owner!.id,
-        data: { canonical: { pages } } as never,
+        data: {
+          canonical: {
+            pages: { [OWNER_KEY]: OWNER_PAGE, ...pages },
+          },
+        } as never,
         overrideAccess: true,
       })
     const setLocales = (locales: string[]) =>
@@ -1096,13 +1093,17 @@ describe('atlasSeo endpoint', () => {
       await setLocales(['en', 'fr', 'de'])
       await setOwnerPages({
         [FR_PAGE]: {
-          locale: 'fr',
-          routing: 'path',
-          base: '/fr/carte',
-          home: LONDON,
-          verifiedAt: '2026-12-01T00:00:00.000Z',
-          checkedAt: '2026-12-01T00:00:00.000Z',
+          verified: {
+            domain: OWNER_DOMAIN,
+            mount: '/fr/carte',
+            at: '2026-12-01T00:00:00.000Z',
+            locale: 'fr',
+            base: '/fr/carte',
+            home: LONDON,
+          },
           failureCount: 0,
+          attempts: [],
+          routingProbe: { at: '2026-12-01T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
         },
       })
     })

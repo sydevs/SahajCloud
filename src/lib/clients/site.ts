@@ -119,17 +119,30 @@ export function hasSiteDomain(domain: string | null | undefined): boolean {
 }
 
 /**
- * The primary page as a URL, or `null` until both halves are set.
+ * The key one page on a service's site is stored, reported and checked under:
+ * `origin + pathname`, always `https` on the bare host.
  *
- * Always `https` on the bare domain, which is the shape every canonical URL
- * takes (`canonicalUrl.ts`). A page that is only reachable over plain http is
- * not one the CMS will verify, and so not one it will publish.
+ * ⚠ **The one spelling of that key** (#1396). It is the identity of a record in
+ * `canonical.pages`, so a second spelling files a record where nothing looks for
+ * it. `splitMountKey` is its inverse.
+ */
+export function mapPageKey(
+  domain: string | null | undefined,
+  path: string | null | undefined,
+): string | null {
+  const host = normalizeHost(domain)
+  if (!host || host.startsWith('*.') || !path || !path.startsWith('/')) return null
+  return `https://${host}${path}`
+}
+
+/**
+ * The service's atlas address as a URL, or `null` until both halves are set.
+ *
+ * A page that is only reachable over plain http is not one the CMS will verify,
+ * and so not one it will publish.
  */
 export function primaryPageUrl(site: SiteFields | null | undefined): string | null {
-  const host = normalizeHost(site?.domain)
-  const page = site?.page
-  if (!host || host.startsWith('*.') || !page || !page.startsWith('/')) return null
-  return `https://${host}${page}`
+  return mapPageKey(site?.domain, site?.page)
 }
 
 /**
@@ -179,9 +192,13 @@ export function isPrimaryPage(
   return siteHosts(site.domain).includes(normalizeHost(host) ?? '') && sameMount(site.page, mount)
 }
 
-/** The fields a reader needs to find the atlas address's own page record. */
-export interface SetupPageFields {
-  site?: SiteFields | null
+/**
+ * A `clients` row as every map-page reader needs it: where the atlas lives, and what the checks
+ * stored for each page. One declaration, extended by `MapPagesClient` and {@link OwnershipFields}
+ * rather than restated (#1396).
+ */
+export interface MapPageRow {
+  site?: (SiteFields & { languagePages?: Record<string, string> | null }) | null
   canonical?: { pages?: ClientMapPages | null } | null
 }
 
@@ -198,15 +215,15 @@ export interface SetupPageFields {
  * service — ownership, the Install tab, the open items, the digest — asks this
  * one question (#1396).
  */
-export function setupPageRecord(row: SetupPageFields): MapPageRecord | null {
+export function setupPageRecord(row: MapPageRow): MapPageRecord | null {
   const key = primaryPageUrl(row.site)
   return (key && row.canonical?.pages?.[key]) || null
 }
 
 /** The fields region ownership reads off a `clients` row. */
-export interface OwnershipFields extends SetupPageFields {
+export interface OwnershipFields extends MapPageRow {
   enabled?: boolean | null
-  canonical?: { owned?: boolean | null; pages?: ClientMapPages | null } | null
+  canonical?: (MapPageRow['canonical'] & { owned?: boolean | null }) | null
 }
 
 /**
@@ -220,6 +237,10 @@ export interface OwnershipFields extends SetupPageFields {
  */
 export function verifiedHomeHost(row: OwnershipFields): string | null {
   const verified = setupPageRecord(row)?.verified
+  // ⚠ The snapshot is interrogated although the key already selected it: the checks write this
+  // column with raw SQL, past the JSON Schema that would have refused a host like `example.org:8080`
+  // (`regionOwners.ts`). What a canonical URL is built from is this host, so this is where it is
+  // judged.
   if (!isValidCanonicalDomain(verified?.domain)) return null
   return isPrimaryPage(row.site, verified.domain, verified.mount ?? '/') ? verified.domain : null
 }

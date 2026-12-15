@@ -1,3 +1,6 @@
+import { mapPageKey } from '@/lib/clients/site'
+import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
+
 /**
  * Move a service's split map-page storage into one record per page (#1396).
  *
@@ -29,9 +32,6 @@ export interface LegacyMapPageStorage {
   pages?: Record<string, LegacyLanguagePage> | null
 }
 
-/** Consecutive definitive failures before a page stops counting — `CANONICAL_FAILURE_LIMIT`. */
-const FAILURE_LIMIT = 3
-
 /**
  * The row's `canonical.pages` after the move, or `null` where it has nothing to move.
  *
@@ -58,8 +58,10 @@ export function mergeMapPageStorage(
     if (converted) merged[key] = converted
   }
 
-  const host = row.domain?.trim().toLowerCase()
-  const setupKey = host && row.page?.startsWith('/') ? `https://${host}${row.page}` : null
+  // ⚠ **The runtime's own key helper**, never a second spelling: a record filed under a key
+  // `setupPageRecord` cannot resolve is a service that reads as never checked, which costs it
+  // its region and its routing verdict.
+  const setupKey = mapPageKey(row.domain, row.page)
   if (setupKey && row.verification) merged[setupKey] = row.verification
 
   return Object.keys(merged).length > 0 ? merged : null
@@ -70,23 +72,19 @@ function convertLanguagePage(
   key: string,
   page: LegacyLanguagePage,
 ): Record<string, unknown> | null {
-  let parsed: URL
-  try {
-    parsed = new URL(key)
-  } catch {
-    return null
-  }
+  const parts = splitMountKey(key)
+  if (!parts) return null
 
   const at = page.verifiedAt ?? page.checkedAt
   // A page the old shape never placed carries no snapshot to keep, and so cannot be converted.
   if (!at) return null
   const stopped = page.verifiedAt == null
-  const failureCount = stopped ? FAILURE_LIMIT : (page.failureCount ?? 0)
+  const failureCount = stopped ? CANONICAL_FAILURE_LIMIT : (page.failureCount ?? 0)
 
   return {
     verified: {
-      domain: parsed.host,
-      mount: `${parsed.pathname}${parsed.search}`,
+      domain: parts.domain,
+      mount: parts.mount,
       at,
       ...(page.locale ? { locale: page.locale } : {}),
       base: page.base ?? null,
