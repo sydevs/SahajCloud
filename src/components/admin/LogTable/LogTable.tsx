@@ -111,7 +111,7 @@ export const LogTable: ArrayFieldClientComponent = ({ field, path }) => {
                   // The one tab stop per row — the keyboard's way in.
                   cells: entries.map((entry, index) => (
                     <span key={index} tabIndex={0} style={focusableStyle}>
-                      {formatLogDate(entry.at)}
+                      {formatDateTime(entry.at, readerZone()) || entry.at}
                     </span>
                   )),
                   heading: 'When',
@@ -182,9 +182,6 @@ function CellView({ cell }: { cell: LogCell | undefined }) {
     </div>
   )
 }
-
-/** `21 Jul 2026, 14:30`, in the reader's own zone; the raw value when it parses as no date. */
-const formatLogDate = (iso: string): string => formatDateTime(iso, readerZone()) || iso
 
 /** The keyboard entry point; the focus ring is the browser's own. */
 const focusableStyle: React.CSSProperties = { display: 'inline-block' }
