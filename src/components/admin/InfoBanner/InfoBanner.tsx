@@ -44,7 +44,7 @@ export type InfoBannerAction =
   | { label: string; href: string }
   | { label: string; onClick: (event: React.MouseEvent<Element>) => void; disabled?: boolean }
 
-export interface InfoBannerProps {
+interface InfoBannerProps {
   type?: InfoBannerType
   /** Replaces the type's own icon; `null` shows none. */
   icon?: React.ReactNode | null
@@ -78,7 +78,7 @@ function fromField(field: UIFieldClientProps['field']): InfoBannerProps | null {
  * which is a bare flex row with no gap or alignment: fine beside one line, but
  * beside a title and a sentence it strands a small icon at the top left.
  */
-export function InfoBanner({ field, ...props }: InfoBannerProps): React.ReactElement | null {
+function InfoBanner({ field, ...props }: InfoBannerProps): React.ReactElement | null {
   const banner = field ? fromField(field) : props
   if (!banner) return null
   const { type = 'default', icon, title, children, action, inline } = banner

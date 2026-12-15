@@ -1,10 +1,11 @@
 import type { Field } from 'payload'
 
+import { adminOnlyCondition, adminOnlyFieldAccess } from '@/plugins/access/adminOnly'
+
 /**
  * Migration-only fields shared by the five collections carrying imported Atlas
- * rows (Clients, Events, Managers, Regions, Users), to be dropped once the
- * import is verified. `legacyId` is indexed for relationship rewiring and
- * idempotent re-runs.
+ * rows (Clients, Events, Managers, Regions, Users), dropped once the import is
+ * verified. `legacyId` is indexed for relationship rewiring.
  *
  * Fresh objects on each call, or Payload's field sanitizer would mutate one
  * config shared across collections.
@@ -14,9 +15,15 @@ export function legacyMigrationFields(): Field[] {
     {
       label: 'Legacy',
       type: 'collapsible',
-      admin: { initCollapsed: true },
+      // ⚠ Wider than the lock below on purpose: it takes `legacyId` off a
+      // non-admin's form too, rather than leaving a section holding one field.
+      admin: { initCollapsed: true, condition: adminOnlyCondition },
       fields: [
         {
+          // No lock of its own: the source row's integer key says nothing about
+          // a person, and relationship rewiring and idempotent seed re-runs read
+          // it (`seeds/lib/BaseImporter.ts`). `managers` still locks it through
+          // `lockManagerFieldReads`.
           name: 'legacyId',
           type: 'number',
           index: true,
@@ -25,6 +32,11 @@ export function legacyMigrationFields(): Field[] {
         {
           name: 'legacyData',
           type: 'json',
+          // ⚠ The source row verbatim, personal data included, so every
+          // collection spreading these fields inherits an admin-only read and
+          // no write at all (#1231): the import writes with `overrideAccess`,
+          // and a planted row would be unreadable and uncorrectable.
+          access: { read: adminOnlyFieldAccess, create: () => false, update: () => false },
           // No schema on purpose: the source row verbatim, so the collections
           // sharing the field have no one shape to declare.
           admin: { readOnly: true },

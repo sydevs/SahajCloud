@@ -1,0 +1,38 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+
+  // knip loads a plugin's config file with jiti, which compiles JSX for the
+  // classic runtime. `payload.config.ts` reaches the React Email templates,
+  // which use the automatic one, so the load throws `React is not defined` and
+  // knip reports a config-load error and exits 2 whatever it found. The load
+  // buys nothing here: it reads `admin.importMap.importMapFile`, and the import
+  // map is already reached from `src/app/(payload)/layout.tsx`. ⚠ Turning it
+  // off drops the plugin's own `project` negations too, so they are restated —
+  // both files are generated, and a migration is frozen on merge besides.
+  "payload": {
+    "config": [],
+    "project": ["!src/migrations/**", "!src/payload-types.ts"],
+  },
+
+  "entry": [
+    // Operator scripts: a top-level file in `scripts/` is a CLI entry run by
+    // hand or by CI (`scripts/AGENTS.md`). `scripts/lib/` is shared code and
+    // stays analysed.
+    // shortcut: a pure decision half sits beside its CLI, so this exempts its
+    // exports too. Split the entries out by name once one goes unused unseen.
+    "scripts/*.{ts,mjs,cjs}",
+    // Run by Claude Code from `.claude/settings.json`, which knip does not read.
+    ".claude/hooks/*.mjs",
+    // The Cloudflare Worker in front of every Railway preview. knip's wrangler
+    // plugin stays off because wrangler is run with npx, not depended on.
+    "preview-proxy/index.ts",
+  ],
+
+  // Files a consumer repo holds a copy of, so an export of theirs is read by a
+  // compile this one cannot see. `contractSync` in sydevs/claude-workflow's
+  // loop-config.json is the list.
+  "ignoreIssues": {
+    "src/collections/Events/endpoints/responseTypes.ts": ["exports", "types"],
+    "src/lib/livePreview/translationPreview.ts": ["exports", "types"],
+  },
+}

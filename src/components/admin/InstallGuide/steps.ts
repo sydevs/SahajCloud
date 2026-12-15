@@ -144,7 +144,7 @@ export interface Notice {
 }
 
 /** Step 4 of the tab: what comes once the atlas works. */
-export interface FollowOn {
+interface FollowOn {
   title: string
   intro: string
   /** Nothing in it is checked, so its steps carry no status at all. */
@@ -158,7 +158,7 @@ export interface FollowOn {
  * A failing check that names no step is a red light with no action behind it,
  * which is worse than no light — so every track declares all four.
  */
-export interface CheckRouting {
+interface CheckRouting {
   /** The widget has never reported itself on the chosen page. */
   noReport: StepId
   /** A report arrived, but the `<head>` is not ours: `title`, `canonical`, `json-ld`. */

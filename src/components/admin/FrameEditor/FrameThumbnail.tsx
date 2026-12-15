@@ -71,5 +71,3 @@ export const FrameThumbnail: FC<FrameThumbnailProps> = ({ frame, className, lazy
 
   return <div className={box} />
 }
-
-export default FrameThumbnail

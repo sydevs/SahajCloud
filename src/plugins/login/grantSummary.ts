@@ -64,7 +64,7 @@ export interface ResponsibilityItem {
 }
 
 /** A region manager a reader can write to, named with the region they look after. */
-export interface RegionContact {
+interface RegionContact {
   email: string
   name: string
   region: string

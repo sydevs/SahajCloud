@@ -32,7 +32,7 @@ function stepClassName(step: TrackerStep): string {
  * one-line caption per step, the relevant date, and the current step
  * highlighted. See `./timeline` for the journeys and their copy.
  */
-export const VerificationStageField: FieldClientComponent = ({ field }) => {
+const VerificationStageField: FieldClientComponent = ({ field }) => {
   const { label } = field as SelectFieldClient
   const stage = useFormFields(
     ([fields]) => fields?.verificationStage?.value as VerificationStage | undefined,

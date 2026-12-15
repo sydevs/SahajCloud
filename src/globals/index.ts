@@ -38,13 +38,3 @@ export const TRANSLATIONS_SCHEMAS: Record<TranslationsSlug, TranslationsSchema> 
   'wm-app-translations': wmAppTranslationsSchema,
   'sy-atlas-translations': atlasTranslationsSchema,
 }
-
-export {
-  SahajAtlasConfig,
-  SahajAtlasTranslations,
-  WeMeditateAppConfig,
-  WeMeditateAppStatus,
-  WeMeditateAppTranslations,
-  WeMeditateWebConfig,
-  WeMeditateWebTranslations,
-}

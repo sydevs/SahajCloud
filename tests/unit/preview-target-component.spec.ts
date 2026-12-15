@@ -103,7 +103,7 @@ describe('PreviewTarget', () => {
     // The component keeps the panel's default and last composed URL in module
     // state — one panel per document view — so each case needs a fresh module.
     vi.resetModules()
-    PreviewTarget = (await import('@/components/admin/PreviewTarget/PreviewTarget')).PreviewTarget
+    PreviewTarget = (await import('@/components/admin/PreviewTarget/PreviewTarget')).default
 
     panel.open = false
     panel.url = DEFAULT_URL

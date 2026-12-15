@@ -25,7 +25,7 @@ interface PreviewUrlThumbnailCellProps extends DefaultCellComponentProps {
  * A non-linked column has no document to open, so it points at the original
  * file and opens in a new tab.
  */
-export const PreviewUrlThumbnailCell: React.FC<PreviewUrlThumbnailCellProps> = ({
+const PreviewUrlThumbnailCell: React.FC<PreviewUrlThumbnailCellProps> = ({
   cellData,
   rowData,
   collectionSlug,

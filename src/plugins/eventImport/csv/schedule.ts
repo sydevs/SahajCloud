@@ -27,7 +27,7 @@ type WeekdayCode = (typeof WEEKDAY_CODES)[number]
 type RecurrenceType = (typeof RECURRENCE_TYPES)[number]
 
 /** The subset of the schedule group an import writes. */
-export interface ImportSchedule {
+interface ImportSchedule {
   firstDate: EventSchedule['firstDate']
   firstDate_tz: SupportedTimezones
   recurrenceType?: RecurrenceType

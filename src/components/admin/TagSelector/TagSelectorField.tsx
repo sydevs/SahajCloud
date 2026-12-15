@@ -66,7 +66,7 @@ import { TagSelector, type TagOption, type TagSelectorSize } from './TagSelector
  * }
  * ```
  */
-export const TagSelectorField: FieldClientComponent = ({ field, readOnly }) => {
+const TagSelectorField: FieldClientComponent = ({ field, readOnly }) => {
   // Extract field properties with nested destructuring for admin
   const {
     name,

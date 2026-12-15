@@ -7,7 +7,7 @@ import { fixture } from './types'
 export type Lexical = NonNullable<Page['content']>
 type Node = Lexical['root']['children'][number]
 
-export const text = (value: string, format = 0): Node => ({
+const text = (value: string, format = 0): Node => ({
   type: 'text',
   version: 1,
   text: value,
@@ -37,7 +37,7 @@ export const heading = (tag: 'h2' | 'h3', value: string): Node => ({
   indent: 0,
 })
 
-export const link = (value: string, url: string): Node => ({
+const link = (value: string, url: string): Node => ({
   type: 'link',
   version: 3,
   fields: { linkType: 'custom', url, newTab: false },
@@ -47,7 +47,7 @@ export const link = (value: string, url: string): Node => ({
   indent: 0,
 })
 
-export const list = (items: string[]): Node => ({
+const list = (items: string[]): Node => ({
   type: 'list',
   version: 1,
   listType: 'bullet',
@@ -67,7 +67,7 @@ export const list = (items: string[]): Node => ({
   })),
 })
 
-export const upload = (imageId: number, caption: string, align: string): Node => ({
+const upload = (imageId: number, caption: string, align: string): Node => ({
   type: 'upload',
   version: 3,
   format: '',
@@ -77,7 +77,7 @@ export const upload = (imageId: number, caption: string, align: string): Node =>
   fields: { caption, align },
 })
 
-export const relation = (relationTo: string, value: number): Node => ({
+const relation = (relationTo: string, value: number): Node => ({
   type: 'relationship',
   version: 2,
   format: '',

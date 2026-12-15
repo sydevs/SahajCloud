@@ -63,12 +63,6 @@ export const headerInlineDescStyle: CSSProperties = {
   fontSize: 'calc(var(--admin-body-size) * 0.9)',
 }
 
-export const groupDescriptionStyle: CSSProperties = {
-  color: 'var(--theme-elevation-500)',
-  fontSize: 'calc(var(--admin-body-size) * 0.9)',
-  marginBottom: 'calc(var(--base) * 0.4)',
-}
-
 export const tableStyle: CSSProperties = {
   width: '100%',
   borderCollapse: 'separate',
@@ -106,18 +100,6 @@ export const linkRowStyle: CSSProperties = {
   color: 'var(--theme-elevation-900)',
   textDecoration: 'underline',
   textUnderlineOffset: '2px',
-}
-
-export const aggregateBodyStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 'calc(var(--base) * 0.5)',
-  padding: 'calc(var(--base) * 0.4) 0',
-}
-
-export const aggregateValueStyle: CSSProperties = {
-  fontSize: 'calc(var(--admin-body-size) * 1.2)',
-  fontWeight: 600,
 }
 
 export const erroredBannerStyle: CSSProperties = {

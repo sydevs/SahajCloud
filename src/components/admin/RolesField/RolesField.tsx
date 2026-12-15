@@ -149,6 +149,6 @@ const RolesFieldComponent: SelectFieldClientComponent = ({ field, readOnly }) =>
   )
 }
 
-export const RolesField = withCondition(RolesFieldComponent)
+const RolesField = withCondition(RolesFieldComponent)
 
 export default RolesField

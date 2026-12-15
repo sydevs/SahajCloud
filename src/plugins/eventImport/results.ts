@@ -8,7 +8,7 @@
 import type { CreatedRow, DuplicateOf, MissingCity, SkippedRow } from './run'
 
 /** How a row ended, before anyone acted on its class. */
-export type ImportOutcome = 'created' | 'duplicate' | 'error'
+type ImportOutcome = 'created' | 'duplicate' | 'error'
 
 export interface ImportResultRow {
   /** The row's line in the volunteer's spreadsheet. */

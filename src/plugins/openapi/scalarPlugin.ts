@@ -405,5 +405,3 @@ export const scalarPlugin =
       ],
     }
   }
-
-export default scalarPlugin

@@ -197,7 +197,7 @@ const buttonBase: CSSProperties = {
 export function primaryButton(brand: EmailBrand): CSSProperties {
   return { ...buttonBase, color: '#ffffff', backgroundColor: brand.colors.primary }
 }
-export function secondaryButton(primary: string): CSSProperties {
+function secondaryButton(primary: string): CSSProperties {
   return {
     ...buttonBase,
     color: primary,

@@ -84,6 +84,13 @@ export default fixture('events', [
     data: {
       _status: 'published',
       title: 'Fixture Thursday Evening Sitting',
+      legacyId: 5120,
+      legacyData: {
+        class_id: 5120,
+        contact_name: 'Tamsin Okafor-Reyes',
+        contact_email: 'tamsin.import@fixture.invalid',
+        contact_phone: '+000 555 0142',
+      },
       languages: ['en'],
       allowContact: true,
       description: rich('A relaxed weekly sitting for beginners and regulars alike.'),

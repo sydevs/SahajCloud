@@ -63,7 +63,7 @@ export const meditationFramesSchema = z.array(
  */
 export const meditationNodeWeightsSchema = z.record(z.string(), z.number()).nullable()
 
-export type FrameNormalizationIssue =
+type FrameNormalizationIssue =
   | 'invalid-id'
   | 'invalid-timestamp'
   | 'missing-id'
@@ -84,7 +84,7 @@ export type NormalizedFramesResult = {
   frames: NormalizedKeyframe[]
 }
 
-export type NormalizedKeyframe = {
+type NormalizedKeyframe = {
   id: number
   timestamp: number
 }

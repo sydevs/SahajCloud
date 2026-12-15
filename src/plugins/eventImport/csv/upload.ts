@@ -91,7 +91,7 @@ export function prepareUpload(filename: string, data: Buffer): PreparedUpload {
  * A header starting with `#` is the one exception: the skipped-rows file's
  * `#error` column, which is meant to come back with the fixed rows.
  */
-export function checkHeader(names: readonly string[]): string | null {
+function checkHeader(names: readonly string[]): string | null {
   const named = names.filter(Boolean)
   const unknown = named.filter((name) => !name.startsWith('#') && !isImportColumn(name))
   if (unknown.length) {

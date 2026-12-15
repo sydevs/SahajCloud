@@ -14,12 +14,6 @@ import { createTestEnvironment } from '../utils/testHelpers'
 // Mock the Nirmala Vidya API client — testData.createLecture() triggers the
 // beforeChange hook which calls fetchNirmalaVidyaVideo
 vi.mock('@/lib/lectures/nirmalaVidyaApi', async () => {
-  const { readFileSync } = await import('fs')
-  const { dirname, join } = await import('path')
-  const { fileURLToPath } = await import('url')
-  const imgBuffer = readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), '../files/image-1050x700.jpg'),
-  )
   return {
     extractVimeoId: vi.fn((url: string) => {
       const match = url.match(/\/(\d+)(?:[/?#]|$)/)
@@ -30,12 +24,6 @@ vi.mock('@/lib/lectures/nirmalaVidyaApi', async () => {
       thumbnailUrl: 'https://example.com/thumbnail.jpg',
       hlsUrl: 'https://example.com/video.m3u8',
       subtitles: [],
-    }),
-    downloadToBuffer: vi.fn().mockResolvedValue({
-      data: new Uint8Array(imgBuffer),
-      mimetype: 'image/jpeg',
-      name: 'lecture-thumbnail.jpg',
-      size: imgBuffer.length,
     }),
   }
 })

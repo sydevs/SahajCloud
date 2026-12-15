@@ -49,7 +49,7 @@ vi.mock('@payloadcms/ui', () => ({
   }),
 }))
 
-const { LivePreviewNotice, PREVIEW_SILENCE_MS } =
+const { default: LivePreviewNotice, PREVIEW_SILENCE_MS } =
   await import('@/components/admin/LivePreviewNotice')
 
 let container: HTMLDivElement

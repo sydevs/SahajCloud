@@ -38,7 +38,7 @@ import type { EventSchedule } from '@/types/schedule'
  * behind it, so vouching for it would re-list a class that is over. Extending
  * the schedule is the move, and that save revives *and* verifies it.
  */
-export const FINISHED_REFUSAL =
+const FINISHED_REFUSAL =
   'This class has finished. Extend its schedule and save to list it again — that verifies it too.'
 
 /** Field patch applied to an event when it's verified. */

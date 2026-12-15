@@ -46,6 +46,13 @@ Use the `/workflow:dev-server` skill for a dev server shared across sessions. It
 
 - `pnpm test:unit` — the unit lane, no Payload bootstrap. About 78 s for the whole lane, so name one spec while editing (`tests/PERF.md`).
 - `pnpm format:check` — Prettier. `pnpm lint` checks no formatting, so the lean gate and CI run both.
+- `pnpm knip` — files nobody imports, exports nobody uses, dependencies nobody needs. A CI gate,
+  not part of the lean gate. **Delete** the code, or **drop the `export` keyword** where the name
+  is read only inside its own file. Where the reader is outside this compile, say which kind:
+  a whole file that is copied into a consumer repo takes an `ignoreIssues` entry in
+  `knip.jsonc`, **with its reason beside it**; one symbol takes a `@public` JSDoc tag naming its
+  reader — another repo, or a migration nobody has written yet. Never a folder, and never a
+  file written by hand only for this repo.
 
 Locally, run lint, `pnpm test:unit`, and the integration spec for the area you changed. Let CI run the full suite. See `docs/rules/testing-reqs.md` for the tier policy and the CPU rules (never run test commands, or a test and a build, in parallel).
 

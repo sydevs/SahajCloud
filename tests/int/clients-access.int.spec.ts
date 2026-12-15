@@ -47,6 +47,8 @@ const OTHER_API_KEY = 'SECRET-OTHER-SERVICE-KEY-12345'
 const WRITER_API_KEY = 'atlas-self-update-key-for-clients-access-spec'
 /** Seeded so a zeroing PATCH has a distinguishable value to fail against. */
 const WRITER_FIRST_REQUEST_AT = '2026-01-02T03:04:05.000Z'
+/** The address inside the reader's own imported row (#1231). */
+const IMPORTED_EMAIL = 'imported-contact@example.com'
 
 describe('Clients access', () => {
   let payload: Payload
@@ -144,6 +146,10 @@ describe('Clients access', () => {
       // Payload returns `apiKey: null` from a create — the column is encrypted —
       // so `restGet` needs the plaintext value it was seeded with.
       apiKey: ATLAS_API_KEY,
+      // The imported row both self-reads below must not hand back. A client
+      // with none would pass either case with the column wide open.
+      legacyId: 9004,
+      legacyData: { source_id: 9004, contact_email: IMPORTED_EMAIL },
     })
     otherClient = await testData.createClient(payload, listedManager.id, {
       label: 'OTHER SERVICE',
@@ -307,6 +313,26 @@ describe('Clients access', () => {
       expect(status).toBe(200)
       expect(JSON.stringify(body)).not.toContain(ATLAS_API_KEY)
       expect((body as { user?: Client }).user?.apiKey).toBeUndefined()
+    })
+
+    it('hands back no legacyData from either self-read (#1231)', async () => {
+      // The same two operations, one column later: `legacyData` is the import's
+      // source row verbatim, locked to admins in `legacyMigrationFields()`.
+      // `legacyId` keeps no lock, so its presence says the refusal is the
+      // column rather than a failed read.
+      const me = await restGet(
+        '/api/clients/me?depth=0&select[label]=true&select[legacyId]=true&select[legacyData]=true',
+      )
+      expect(me.status).toBe(200)
+      const user = (me.body as { user: Client | null }).user
+      expect(user?.legacyId).toBe(9004)
+      expect(user?.legacyData).toBeUndefined()
+
+      const refreshed = await rest('/api/clients/refresh-token', { method: 'POST' })
+      expect(refreshed.status).toBe(200)
+      expect((refreshed.body as { user?: Client }).user?.legacyData).toBeUndefined()
+
+      expect(JSON.stringify([me.body, refreshed.body])).not.toContain(IMPORTED_EMAIL)
     })
 
     it('refuses a client rewriting its own key', async () => {

@@ -260,11 +260,23 @@ is a **silent no-op** and the `s-maxage` TTL is the only invalidation.
 > So these credentials are the invalidation path on our plan, not optional polish for one we do
 > not have. **Confirm `CLOUDFLARE_ZONE_ID` is set on the Railway production service, and that
 > `CLOUDFLARE_API_KEY`'s scope includes cache purge** — unset, the purge returns `false`; a key
-> without the permission gets a 403 and logs a warn. Either way the TTL is all that invalidates. Limits are generous against our use: we purge one
-> tag per write, against a 100-tags-per-call ceiling. (#710)
+> without the permission gets a 403 and logs a warn. Either way the TTL is all that invalidates. (#710)
 >
 > **The weekly `checkCachePurge` job checks this in production**, and reports an unset zone or key,
 > or a refused purge, to Sentry at `error`.
+
+⚠ **A write queues its tags; it does not send a request.** One purge carries every tag dirtied in
+a window, so a bulk write cannot spend the rate limit one row at a time (#1394).
+`src/plugins/cache/purge.ts` owns the window and what is asked again — a batch is one call against
+a 100-tags-per-call ceiling, and `CACHE_TTLS` is the whole tag vocabulary, so every dirty tag fits
+in one.
+
+⚠ **A process that exits rather than serving must call `flushCachePurges` first**, or the trailing
+purge its last writes queued is dropped. `exitAfterFlush` (`scripts/lib/payloadBoot.ts`) does it
+for every operator script. **`pnpm payload jobs:run` is the one writing exit it does not reach** —
+Payload's own CLI ends the process, so an `ExpireEvents` sweep run that way leaves its last purge
+unsent and the `events` TTL to invalidate. It was already racing the request before the queue
+existed; queue it through a server, or purge the tag by hand after.
 
 ### Globals are cacheable reads too (#710)
 

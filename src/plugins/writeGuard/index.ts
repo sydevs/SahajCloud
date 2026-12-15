@@ -6,9 +6,4 @@
  * a per-collection policy map. See `writeGuardPlugin.ts` for the contract.
  */
 
-export { writeGuardBeforeValidate, writeGuardPlugin } from './writeGuardPlugin'
-export {
-  DEFAULT_WRITE_GUARD_POLICIES,
-  type WriteGuardOperationPolicy,
-  type WriteGuardPolicy,
-} from './policies'
+export { writeGuardPlugin } from './writeGuardPlugin'

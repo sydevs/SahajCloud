@@ -120,5 +120,3 @@ function useShownFile(uploadPath: string | null): TranscribedFile | undefined {
     url: data?.url as string | null | undefined,
   }
 }
-
-export default FileTranscriptField
