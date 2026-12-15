@@ -204,6 +204,14 @@ describe('a date or time shown to a person', () => {
     },
   )
 
+  /** A method name carries no receiver, so this ban lands on Number and Array too. */
+  it('names the number formatter when the receiver is a number', async () => {
+    const code = "export const count = (n: number) => n.toLocaleString('en-GB')\n"
+    const [problem] = await reports(PROPERTIES, code, 'src/lib/probe/probe.ts')
+
+    expect(problem?.message).toContain('Intl.NumberFormat')
+  })
+
   it.each([
     [INTL, 'src/components/admin/Probe/Probe.tsx'],
     [LOCALE, 'src/lib/probe/probe.ts'],

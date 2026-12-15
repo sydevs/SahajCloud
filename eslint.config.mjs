@@ -64,7 +64,18 @@ const NO_INTL_DATE_FORMAT = {
 // ⚠ All three spellings, because a ban on one is a ban on the way it is
 // usually written and not on the thing. No file is refused this ban's owners
 // on a spelling it does not use, so they share one list.
-const LOCALE_FORMAT_METHODS = ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']
+// ⚠ A method name with no `object` is banned on every receiver, so
+// `toLocaleString` catches `Number` and `Array` as well as `Date`. Its own
+// message names the formatter each of those wants.
+const LOCALE_FORMAT_METHODS = [
+  {
+    property: 'toLocaleString',
+    message:
+      'A date or time shown to a person comes from @/lib/datetime (docs/stack.md). This ban names the method on any receiver: a number is Intl.NumberFormat, a list Intl.ListFormat.',
+  },
+  { property: 'toLocaleDateString', message: NO_INTL_DATE_FORMAT.message },
+  { property: 'toLocaleTimeString', message: NO_INTL_DATE_FORMAT.message },
+]
 
 // The admin panel reads and writes its own REST API, so the ban is scoped to
 // that folder rather than carried in OWNED, which applies to all of `src/`.
@@ -216,9 +227,9 @@ const OWNED = [
       'src/lib/locales/index.ts',
     ],
   },
-  ...LOCALE_FORMAT_METHODS.map((property) => ({
+  ...LOCALE_FORMAT_METHODS.map((entry) => ({
     rule: 'properties',
-    entry: { property, message: NO_INTL_DATE_FORMAT.message },
+    entry,
     owners: [
       'src/lib/datetime/**',
       // A distance in kilometres, not a date.
