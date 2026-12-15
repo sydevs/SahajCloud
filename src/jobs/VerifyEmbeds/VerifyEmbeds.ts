@@ -165,9 +165,6 @@ export async function runVerifyEmbeds(args: {
       now,
       verify,
       probe,
-      // Only where the mount verified on this pass: a site that is down would
-      // report four failures caused by the outage.
-      runSeo: (result) => result.status === 'verified',
       countsStrikes: true,
     })
 
@@ -294,9 +291,6 @@ async function verifyLanguagePages(args: {
       now,
       verify,
       probe,
-      // The same predicate the atlas address's pass carries: `verifyMount` is what knows the
-      // search checks are that page's alone.
-      runSeo: (result) => result.status === 'verified',
       countsStrikes: true,
     })
     const written = await persistMapPage({

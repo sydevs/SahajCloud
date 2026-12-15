@@ -99,9 +99,9 @@ async function runSeoChecksForClient(args: {
  *
  * The SEO checks run beside the probe, which they do not depend on, and only
  * where they can say something: the page is the service's atlas address, the
- * track can have search listings, and `runSeo` — each caller's own answer to
- * "did this pass learn enough" — passes. So a page in another language never
- * produces one, and its caller needs no rule of its own saying so.
+ * track can have search listings, and this pass learned enough. So a page in
+ * another language never produces one, and its caller needs no rule of its own
+ * saying so.
  * ⚠ **A throw there keeps the previous snapshot** rather than costing the
  * verification write — the checks read a stranger's page.
  */
@@ -113,11 +113,10 @@ export async function verifyMount(args: {
   now: Date
   verify: (mount: string) => Promise<VerificationResult>
   probe: (mount: string) => Promise<RoutingProbeResult>
-  runSeo: (outcome: VerificationResult) => boolean
   /** `false` for a press of Check, whose failure is no strike (`nextVerificationState`). */
   countsStrikes: boolean
 }) {
-  const { req, client, current, mount, now, verify, probe, runSeo, countsStrikes } = args
+  const { req, client, current, mount, now, verify, probe, countsStrikes } = args
   // The one test of which page this is, read from the key rather than from the snapshot inside
   // it: the region, the watermark and the search checks are the atlas address's alone.
   const atlasAddress = mount === primaryPageUrl(client.site)
@@ -133,8 +132,12 @@ export async function verifyMount(args: {
   })
   const verified = transition.record.verified
 
+  // A scheduled pass asks only of a page it found, so an outage cannot report four failing
+  // checks. A press has already proved the widget, so an inconclusive render still has a page
+  // worth checking.
+  const learnedEnough = countsStrikes ? outcome.status === 'verified' : outcome.status !== 'failed'
   const checkSeo =
-    verified && atlasAddress && runSeo(outcome) && hasSearchListings(client.site?.track)
+    verified && atlasAddress && learnedEnough && hasSearchListings(client.site?.track)
 
   // ⚠ **A page that does not path-route is never probed**, which is two renders saved per page
   // per night: the probe asks whether the host serves the subtree under a `base`, and a page

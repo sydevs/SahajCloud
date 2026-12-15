@@ -117,9 +117,6 @@ export const verifyEmbedOnDemand: Endpoint = {
       now: new Date(),
       verify: verifyEmbed,
       probe: probeRouting,
-      // Wherever the CMS has confirmed the widget and this pass did not find it
-      // gone — an inconclusive render still has a page worth checking.
-      runSeo: (outcome) => outcome.status !== 'failed',
       countsStrikes: false,
     })
 
