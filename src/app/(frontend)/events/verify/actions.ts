@@ -8,9 +8,9 @@ import { APIError, getPayload } from 'payload'
 import { verifyEventFromLink } from '@/collections/Events/lifecycle/verify'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { serverEnv } from '@/lib/env'
-import { mailtoHref } from '@/lib/utilities/mailto'
 import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
 import { readLinkToken } from '@/plugins/login'
+import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 
 import config from '@payload-config'
 
@@ -39,6 +39,10 @@ export async function verifyEventAction(
   const backPrimary: PageAction[] = home
     ? [{ label: 'Back to Sahaj Atlas', href: home, variant: 'primary' }]
     : []
+  const editDetails: PageAction[] = [
+    { label: 'Update the details', href: redeemUrl(link), variant: 'primary', method: 'post' },
+    ...backSecondary,
+  ]
 
   try {
     const event = await verifyEventFromLink({ payload, link })
@@ -46,8 +50,9 @@ export async function verifyEventAction(
       return {
         tone: 'warning',
         title: 'Link no longer valid',
-        message:
-          'This link has expired or is no longer valid. Please use the link in your latest reminder email.',
+        // The token names nobody to report as, so the address is all this
+        // branch can offer — and it is still the only way out of here (#1339).
+        message: `This link has expired or is no longer valid. Please use the link in your latest reminder email, or write to ${CONTACT_EMAIL}.`,
         actions: backPrimary,
       }
     }
@@ -66,11 +71,14 @@ export async function verifyEventAction(
     const detail = error instanceof Error ? error.message : String(error)
     const read = await readLinkToken(link, payload.secret)
     const eventId = read.status === 'valid' ? (read.claims.verifies ?? 'unknown') : 'unknown'
-    const managerId = read.status === 'valid' ? read.claims.userId : 'unknown'
+    // `collection` is a free claim, so a token for another auth collection names
+    // no manager here — not even one to log.
+    const managerId =
+      read.status === 'valid' && read.claims.collection === 'managers' ? read.claims.userId : null
     payload.logger.warn({
       msg: 'verify page: verification failed',
       eventId,
-      managerId,
+      managerId: managerId ?? 'unknown',
       error: detail,
       occurredAt,
     })
@@ -88,15 +96,7 @@ export async function verifyEventAction(
           'Your class can’t stay on the map until its details are complete:',
           ...describeValidationErrors(fieldErrors),
         ].join('\n'),
-        actions: [
-          {
-            label: 'Update the details',
-            href: redeemUrl(link),
-            variant: 'primary',
-            method: 'post',
-          },
-          ...backSecondary,
-        ],
+        actions: editDetails,
       }
     }
     // A refusal the manager can act on, rather than an incident: a finished
@@ -108,36 +108,26 @@ export async function verifyEventAction(
         tone: 'warning',
         title: 'Nothing to confirm',
         message: error.message,
-        actions: [
-          {
-            label: 'Update the details',
-            href: redeemUrl(link),
-            variant: 'primary',
-            method: 'post',
-          },
-          ...backSecondary,
-        ],
+        actions: editDetails,
       }
     }
-    // Pre-fill a support email with everything the admin team needs to triage.
-    const subject = `Event verification failed — event #${eventId}`
-    const body = [
-      'I tried to verify an event from a reminder email and it failed.',
-      '',
-      `Event ID: ${eventId}`,
-      `Manager ID: ${managerId}`,
-      `Time: ${occurredAt}`,
-      `Error: ${detail}`,
-      '',
-      '(Sent from the event verification page.)',
-    ].join('\n')
-    const mailto = mailtoHref(CONTACT_EMAIL, subject, body)
+    // The action answers a rendered outcome, so neither `afterError` nor
+    // `onRequestError` sees this (#1182). No log mirror: the line above already
+    // covers every branch of this catch.
+    reportHandlerFailure({
+      error,
+      extra: { eventId, managerId: managerId ?? 'unknown', occurredAt },
+      handler: 'events/verify',
+      message: 'verify page: verification failed',
+      status: 500,
+    })
+    // The reader is logged out, on a page reached from an email, and may have no
+    // mail app at all, so the address is words rather than an href (#1339).
     return {
       tone: 'error',
       title: 'Something went wrong',
-      message:
-        'We couldn’t save your answer. Please tell the SahajCloud team — the button below opens a pre-filled email with the details.',
-      actions: [{ label: 'Report issue', href: mailto, variant: 'primary' }, ...backSecondary],
+      message: `We couldn’t save your answer. Please tell the SahajCloud team at ${CONTACT_EMAIL}, quoting event #${eventId}.`,
+      actions: backPrimary,
     }
   }
 }
