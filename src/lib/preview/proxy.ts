@@ -35,7 +35,7 @@
 export const PREVIEW_PROXY_SECRET_HEADER = 'x-sahajcloud-preview-proxy'
 
 /** The zone every per-PR preview address is created under. */
-export const PREVIEW_DOMAIN_SUFFIX = 'cloud-preview.sydevelopers.com'
+const PREVIEW_DOMAIN_SUFFIX = 'cloud-preview.sydevelopers.com'
 
 /**
  * The admin account every preview provisions, spelled once.

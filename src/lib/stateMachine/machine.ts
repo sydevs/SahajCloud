@@ -86,7 +86,7 @@ export interface Opening<State extends string, Actor extends string, Doc = unkno
 }
 
 /** Who the person behind a request is, or why they may not move this column at all. */
-export type PersonResolution<Actor extends string> = Actor | { refused: string } | null
+type PersonResolution<Actor extends string> = Actor | { refused: string } | null
 
 export interface StateMachine<State extends string, Actor extends string, Doc = unknown> {
   /** What the lifecycle is called, in a refusal and in its Sentry report. */

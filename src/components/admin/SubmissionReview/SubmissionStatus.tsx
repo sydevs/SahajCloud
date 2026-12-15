@@ -160,7 +160,7 @@ function screeningLine(
  * Mounted on `screeningResult` — the data it renders — so it reads its own
  * value through `useField`, and `status` from form state.
  */
-export const SubmissionStatus: FieldClientComponent = ({ field }) => {
+const SubmissionStatus: FieldClientComponent = ({ field }) => {
   const { id } = useDocumentInfo()
   const status = useFormFields(([fields]) => fields?.status?.value as SubmissionStatus | undefined)
   const type = useFormFields(([fields]) => fields?.type?.value as SubmissionType | undefined)

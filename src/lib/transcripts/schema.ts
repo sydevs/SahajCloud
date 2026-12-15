@@ -46,5 +46,3 @@ export type TranscriptStatus = (typeof TRANSCRIPT_STATUSES)[number]
  * (#1016). Nothing writes it at run time.
  */
 export const TRANSCRIPT_PROVIDERS = ['lemonfox', 'imported'] as const
-
-export type TranscriptProvider = (typeof TRANSCRIPT_PROVIDERS)[number]

@@ -16,7 +16,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
 import { CopyBlock } from '@/components/admin/CopyBlock'
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
-import { InfoBanner } from '@/components/admin/InfoBanner'
+import InfoBanner from '@/components/admin/InfoBanner'
 import { StatusIcon } from '@/components/admin/ReadinessField/StatusIcon'
 import { ToggleGroup } from '@/components/admin/ToggleGroupField/ToggleGroup'
 import {

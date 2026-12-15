@@ -71,14 +71,18 @@ src/components/admin/
 
 ```typescript
 export { TagSelector, type TagOption } from './TagSelector'
-export { TagSelectorField } from './TagSelectorField'
-export { default } from './TagSelectorField' // Default for PayloadCMS
+export { default } from './TagSelectorField' // What Payload registers
 ```
 
 ### Key points
 
+- **One export per component module**, and for the one Payload registers that is
+  its `default`. Exporting the same component twice — by name beside the
+  `export default` the generated import map imports — fails `pnpm knip`'s
+  `duplicates` rule, so a sibling, a barrel or a spec takes the default too
+  (`import TagSelectorField from './TagSelectorField'`). A module exporting
+  something Payload never registers, like `TagSelector` above, keeps its name.
 - **Default export**: required for PayloadCMS component registration.
-- **Named exports**: allow importing specific components.
 - **Folder naming**: match the main component name (Dashboard/ contains
   Dashboard.tsx).
 - **Utilities**: place in `utils.ts` within the component folder.

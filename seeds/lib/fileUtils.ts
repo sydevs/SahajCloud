@@ -5,11 +5,6 @@ import * as path from 'path'
 
 import { safeBufferFrom } from './runtime'
 
-export interface DownloadOptions {
-  maxRetries?: number
-  retryDelay?: number
-}
-
 export class FileUtils {
   private logger: Logger
 

@@ -11,7 +11,7 @@
  */
 
 /** Manager `event_verification` frequency → period length in days. */
-export const VERIFICATION_PERIOD_DAYS: Record<string, number> = {
+const VERIFICATION_PERIOD_DAYS: Record<string, number> = {
   Monthly: 30,
   '3 Months': 90,
   '6 Months': 180,

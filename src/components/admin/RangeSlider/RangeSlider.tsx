@@ -150,5 +150,3 @@ export const RangeSlider: React.FC<RangeSliderProps> = ({
     </div>
   )
 }
-
-export default RangeSlider

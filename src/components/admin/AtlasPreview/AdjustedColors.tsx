@@ -24,7 +24,7 @@ const COLUMNS = Object.keys(BRAND_COLOR_LABELS) as BrandColorColumn[]
  * it adjusted any of them: each colour's light and dark swatch, why it moved,
  * and one action that takes every suggestion.
  */
-export const AdjustedColors: UIFieldClientComponent = ({ field }) => {
+const AdjustedColors: UIFieldClientComponent = ({ field }) => {
   const report = useLatestPaletteReport()
   const fields = {
     color1: useField<null | string>({ path: 'color1' }),

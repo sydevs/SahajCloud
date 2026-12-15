@@ -25,7 +25,7 @@ export function getPgPool(req: PayloadRequest): Pool | null {
  * on the caller's own transaction has a request, and one from a Server Action
  * has only the instance (`@/lib/atomicWrites/appendLogEntry`).
  */
-export function getDbSchema(from: Payload | PayloadRequest): string {
+function getDbSchema(from: Payload | PayloadRequest): string {
   const payload = 'payload' in from ? from.payload : from
   return (payload.db as unknown as { schemaName?: string }).schemaName || 'public'
 }

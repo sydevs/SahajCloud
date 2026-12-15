@@ -37,7 +37,7 @@ import { RangeSlider } from './RangeSlider'
  * }
  * ```
  */
-export const RangeSliderField: NumberFieldClientComponent = ({ field, readOnly }) => {
+const RangeSliderField: NumberFieldClientComponent = ({ field, readOnly }) => {
   const {
     name,
     label,

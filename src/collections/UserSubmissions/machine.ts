@@ -29,7 +29,7 @@ type Status = UserSubmission['status']
  * `user-submissions: update` grant, and an admin, who is a reviewer too. The
  * rest are system writers with no person behind them.
  */
-export const SUBMISSION_ACTORS = [
+const SUBMISSION_ACTORS = [
   'admin',
   'block',
   'delivery',

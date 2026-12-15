@@ -11,7 +11,7 @@ import { resolveOwnedRegionIds } from '@/plugins/access/regionSubtreeAccess'
 import { type DashboardQuery, type OpenItemsData, paginate } from '../shared/model'
 import { loadHomeBase } from '../shared/rows'
 
-export interface AtlasRegionHome {
+interface AtlasRegionHome {
   allowed: true
   /** The breadcrumb trail, nearest last, for `SetStepNav`. */
   breadcrumbs: { label: string; url?: string }[]

@@ -11,7 +11,7 @@ import { aggregateGroup, documentsGroup, erroredGroup, summarize } from './group
  * by the runtime; surfaces loudly so typos in evaluators don't silently
  * degrade the report.
  */
-export class UndeclaredCheckKeyError extends Error {
+class UndeclaredCheckKeyError extends Error {
   readonly sectionKey: string
   readonly groupKey: string
   readonly checkKey: string

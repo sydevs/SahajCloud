@@ -34,7 +34,7 @@ import type { PermissionLevel } from '@/plugins/access/types'
  * They are read off the saved document's page, region and event joins — the same
  * source `virtualRoles` reads on the server, and the chips `RolesField` shows.
  */
-export const PermissionsTable: FieldClientComponent = () => {
+const PermissionsTable: FieldClientComponent = () => {
   const { value: storedRoles } = useField<RoleSlug[]>()
   const { savedDocumentData } = useDocumentInfo()
 

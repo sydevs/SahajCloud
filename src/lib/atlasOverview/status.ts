@@ -33,7 +33,7 @@ const REMINDED_STAGES: VerificationStage[] = LADDER_STEPS.map((step) => step.to)
  * manager, who does not join another manager's event until it escalates
  * (`docs/rules/access.md`). Resist merging them.
  */
-export const OVERDUE_STATUS_STAGES: VerificationStage[] = REMINDED_STAGES.filter(isPublishedStage)
+const OVERDUE_STATUS_STAGES: VerificationStage[] = REMINDED_STAGES.filter(isPublishedStage)
 
 /**
  * The stages a query treats as overdue: escalated or worse.
@@ -269,7 +269,7 @@ const STATUS_TABLE = {
   finished: { label: 'Finished', pill: 'light-gray', rank: 8, filter: null, counts: false },
 } satisfies Record<string, Pick<OpenItemStatus, 'counts' | 'filter' | 'label' | 'pill' | 'rank'>>
 
-export type OpenItemStatusKey = keyof typeof STATUS_TABLE
+type OpenItemStatusKey = keyof typeof STATUS_TABLE
 
 function status(
   key: OpenItemStatusKey,

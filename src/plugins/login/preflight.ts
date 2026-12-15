@@ -17,7 +17,7 @@ export const EXPIRED_REASON = {
 } as const satisfies Record<LoginTokenKind, string>
 
 /** What one kind of token does differently once it checks out. */
-export interface KindRules {
+interface KindRules {
   /** The fields `isUnspent` reads, on top of the collection's own `select`. */
   select?: SelectType
   /** Whether this token has not been spent yet. */

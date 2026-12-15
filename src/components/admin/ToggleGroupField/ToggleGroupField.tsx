@@ -8,7 +8,7 @@ import React, { useEffect, useMemo } from 'react'
 import { fieldId } from '@/components/admin/helpers/fieldId'
 import { labelText } from '@/components/admin/helpers/labelText'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
-import { SelectDescription } from '@/components/admin/SelectDescription'
+import SelectDescription from '@/components/admin/SelectDescription'
 
 import { ToggleGroup, type ToggleGroupOption } from './ToggleGroup'
 
@@ -52,7 +52,7 @@ import { ToggleGroup, type ToggleGroupOption } from './ToggleGroup'
  * }
  * ```
  */
-export const ToggleGroupField: FieldClientComponent = ({ field, readOnly }) => {
+const ToggleGroupField: FieldClientComponent = ({ field, readOnly }) => {
   const selectField = field as SelectFieldClient
   const {
     name,

@@ -25,5 +25,3 @@ export const SUBTLE_SYSTEM_NODE_OPTIONS = [
   { label: 'Left Channel', value: 'ida' },
   { label: 'Center Channel', value: 'sushumna' },
 ] as const
-
-export type SubtleSystemNodeSlug = (typeof SUBTLE_SYSTEM_NODE_OPTIONS)[number]['value']

@@ -54,7 +54,7 @@ function getLabel(
  *
  * @param disableLink - Custom prop via serverProps to disable the navigation link
  */
-export const RelationshipCountCell: React.FC<
+const RelationshipCountCell: React.FC<
   DefaultServerCellComponentProps & RelationshipCountCellServerProps
 > = ({ cellData, collectionSlug, rowData, field, link, payload, disableLink = false }) => {
   const joinField = field as JoinField
