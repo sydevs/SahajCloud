@@ -57,6 +57,13 @@ export default fixture('regions', [
       parent: REGION_IDS.region,
       managers: [ID.managers.regionManager],
       mapboxId: manual('harbourton'),
+      legacyId: 7712,
+      legacyData: {
+        area_id: 7712,
+        coordinator_name: 'Rafael Quintero',
+        coordinator_email: 'rafael.import@fixture-vasanta.invalid',
+        coordinator_phone: '+000 555 0188',
+      },
       name: 'Fixture Harbourton',
       slug: 'fixture-harbourton',
       generateSlug: false,

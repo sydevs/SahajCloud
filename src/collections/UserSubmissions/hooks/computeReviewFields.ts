@@ -66,8 +66,10 @@ function loadTargetEvent(
         overrideAccess: true,
         disableErrors: true,
         // ⚠ `previewEvent` copies this row whole, and its readers need not
-        // pass `eventContactsFieldAccess` for the event's log (#908).
-        select: { activityLog: false },
+        // pass `eventContactsFieldAccess` for the event's log (#908), nor be
+        // admins for the import row (#1231). An exclusion select carries every
+        // column it does not name, so a lock added on `events` wants a line here.
+        select: { activityLog: false, legacyData: false },
       })
       .catch(() => null)) as Event | null
   })
