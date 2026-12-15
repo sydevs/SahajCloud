@@ -44,8 +44,6 @@ export function ownValue(key: Omit<ReviewedKey, 'path'>, fieldValue: unknown): u
   return isRecord(fieldValue) ? fieldValue[key.innerKey] : undefined
 }
 
-const readReference = payloadFetcher<TranslationReference>
-
 /**
  * Everything a translations surface reads before it draws a row: the English
  * and code text beside each key of the edited locale, the review marks over
@@ -63,7 +61,9 @@ export function useTranslationReview(globalSlug: string | null) {
   const url = globalSlug
     ? `/api/globals/${globalSlug}/translation-reference?locale=${encodeURIComponent(localeCode)}`
     : null
-  const { data, error, isLoading } = useSWR(url, readReference, { revalidateOnFocus: false })
+  const { data, error, isLoading } = useSWR(url, payloadFetcher<TranslationReference>, {
+    revalidateOnFocus: false,
+  })
   const reference = data ?? null
   const { value, setValue } = useField<ReviewMarks>({ path: REVIEW_FIELD })
   const marks: ReviewMarks = isReviewMarks(value) ? value : {}

@@ -16,8 +16,6 @@ const POLL_INTERVAL_MS = 3000
 
 type TranscriptList = PayloadList<Transcript>
 
-const readTranscripts = payloadFetcher<PayloadList<Transcript>>
-
 const rowOf = (list: TranscriptList | undefined): Transcript | undefined => list?.docs?.[0]
 
 /**
@@ -70,7 +68,7 @@ export function useTranscript(
 ): TranscriptState {
   const { code } = useLocale()
   const url = transcriptUrl(recordingId, code, relationTo)
-  const { data, error, mutate } = useSWR(url, readTranscripts, {
+  const { data, error, mutate } = useSWR(url, payloadFetcher<TranscriptList>, {
     refreshInterval: pollInterval,
     revalidateOnFocus: false,
   })
