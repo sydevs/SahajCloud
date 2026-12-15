@@ -12,8 +12,8 @@ script, follow [seeds/AGENTS.md](../AGENTS.md#creating-a-new-seed-script).
   then continue with the next item. An importer checks a helper's return value and calls
   `addError()` when the failure should count.
 
-`FileUtils`' download half has had no caller since #1169 — see the ⚠ in
-[seeds/AGENTS.md](../AGENTS.md) before reusing it.
+`FileUtils`' download half has had no caller since #1169, and knip reports no
+class member — see the ⚠ in [seeds/AGENTS.md](../AGENTS.md) before reusing it.
 
 ## Preload pattern (skip/update mode)
 

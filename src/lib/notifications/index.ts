@@ -3,14 +3,8 @@ export { buildEventListingProgress, listingProgressFromReport } from './listingP
 export { buildManagerContacts, pickChannel, resolveRecipients } from './recipients'
 export { sendNotification } from './send'
 export type {
-  EventDetails,
-  EventManagerContact,
-  EventListingProgress,
-  EventSuggestion,
-  NotificationChannel,
   RegistrationRecipient,
   ReminderAudience,
   ReminderLevel,
   ReminderPayload,
-  ResolvedRecipient,
 } from './types'

@@ -3,4 +3,4 @@
  * naming both ceilings, instead of only that one was reached. See `uploadErrorPlugin`.
  */
 
-export { isOversizedUploadError, uploadErrorPlugin } from './uploadErrorPlugin'
+export { uploadErrorPlugin } from './uploadErrorPlugin'

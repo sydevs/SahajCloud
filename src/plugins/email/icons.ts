@@ -27,7 +27,7 @@ export const EMAIL_ICONS = [
 export type EmailIcon = (typeof EMAIL_ICONS)[number]
 
 /** The route the icons are served from. */
-export const EMAIL_ICON_PATH = '/emails/icons'
+const EMAIL_ICON_PATH = '/emails/icons'
 
 /**
  * A callout's colours, beside each project's link colour; each passes 4.5:1 on

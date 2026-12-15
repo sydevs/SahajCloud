@@ -4,7 +4,7 @@ import { Spinner } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import React from 'react'
 
-import { InfoBanner } from '@/components/admin/InfoBanner'
+import InfoBanner from '@/components/admin/InfoBanner'
 
 /**
  * The waiting view's notice and its one control, Check again — the folder's one

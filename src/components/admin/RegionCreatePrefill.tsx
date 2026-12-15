@@ -17,7 +17,7 @@ import React, { useEffect, useRef } from 'react'
  * which is what reveals the conditional `parent` field and re-syncs server form
  * state (preserving the seeded parent), exactly as `AddressSearchField` does.
  */
-export const RegionCreatePrefill: React.FC = () => {
+const RegionCreatePrefill: React.FC = () => {
   const { id } = useDocumentInfo()
   const initializing = useFormInitializing()
   const searchParams = useSearchParams()

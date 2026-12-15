@@ -4,7 +4,7 @@ import { useAuth } from '@payloadcms/ui'
 import React, { useState } from 'react'
 
 import { postAndReload } from '@/components/admin/helpers/payloadApi'
-import { InfoBanner } from '@/components/admin/InfoBanner'
+import InfoBanner from '@/components/admin/InfoBanner'
 import { type GateUser, impersonatorOf } from '@/plugins/login/impersonation/gate'
 
 /**
@@ -12,7 +12,7 @@ import { type GateUser, impersonatorOf } from '@/plugins/login/impersonation/gat
  * one way out. Registered in `admin.components.header` by
  * `loginPlugin`, so no view can forget it.
  */
-export function ImpersonationBanner(): React.ReactElement | null {
+function ImpersonationBanner(): React.ReactElement | null {
   const { user } = useAuth<GateUser>()
   const [state, setState] = useState<'idle' | 'leaving' | 'failed'>('idle')
   if (!user || !impersonatorOf(user)) return null

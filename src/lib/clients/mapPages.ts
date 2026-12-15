@@ -35,7 +35,7 @@ import { normalizeHost } from '@/plugins/usage/originEnforcement'
  * - `stopped` — that many failed, so it is no longer used.
  * - `unchecked` — reported by the widget, not yet loaded by a check.
  */
-export type PageHealth = 'live' | 'query-only' | 'failing' | 'stopped' | 'unchecked'
+type PageHealth = 'live' | 'query-only' | 'failing' | 'stopped' | 'unchecked'
 
 /** One map page. */
 export interface MapPage {

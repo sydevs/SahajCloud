@@ -23,7 +23,9 @@ import type { CollectionSlug, Payload, TypedLocale } from 'payload'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { BaseImporter, Logger, ValidationReport, type BaseImportOptions } from '../../seeds/lib'
+import { BaseImporter, type BaseImportOptions } from '../../seeds/lib/BaseImporter'
+import { Logger } from '../../seeds/lib/logger'
+import { ValidationReport } from '../../seeds/lib/validationReport'
 import { testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 

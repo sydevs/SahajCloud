@@ -11,7 +11,7 @@
 import { z } from 'zod'
 
 /** Common Cloudflare API error schema */
-export const CloudflareErrorSchema = z.object({
+const CloudflareErrorSchema = z.object({
   code: z.number().optional(),
   message: z.string(),
 })
@@ -159,11 +159,3 @@ export const CloudflareStreamWebhookPayloadSchema = z
     duration: z.number().optional(),
   })
   .passthrough()
-
-// Type inference for TypeScript
-export type CloudflareImagesResponse = z.infer<typeof CloudflareImagesResponseSchema>
-export type CloudflareStreamResponse = z.infer<typeof CloudflareStreamResponseSchema>
-export type CloudflareStreamDownloadsResponse = z.infer<
-  typeof CloudflareStreamDownloadsResponseSchema
->
-export type CloudflareStreamWebhookPayload = z.infer<typeof CloudflareStreamWebhookPayloadSchema>

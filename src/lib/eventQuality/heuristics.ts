@@ -12,7 +12,7 @@ import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
 export const URL_RE = /(?:https?:\/\/|www\.)[^\s<>"')]+/i
 
 /** An email address anywhere in the text. */
-export const EMAIL_RE = /[\w.+-]+@[\w-]+\.[\w.]{2,}/
+const EMAIL_RE = /[\w.+-]+@[\w-]+\.[\w.]{2,}/
 
 /**
  * A title that says nothing the auto-title doesn't already say, in the
@@ -27,10 +27,10 @@ export const GENERIC_TITLE_RE =
  * separators. Requires a digit run long enough that a house number or a year
  * can't trip it.
  */
-export const PHONE_RE = /(?:\+?\d[\d\s().-]{6,}\d)/
+const PHONE_RE = /(?:\+?\d[\d\s().-]{6,}\d)/
 
 /** A clock time — `19:00`, `7pm`, `7:30 PM`. Language-neutral, unlike weekdays. */
-export const TIME_RE = /\b(?:[01]?\d|2[0-3])[:.][0-5]\d\b|\b(?:1[0-2]|\d)\s?[ap]\.?m\.?\b/i
+const TIME_RE = /\b(?:[01]?\d|2[0-3])[:.][0-5]\d\b|\b(?:1[0-2]|\d)\s?[ap]\.?m\.?\b/i
 
 /** An ISO or slash-separated numeric date — `2024-03-12`, `12/03/2024`. */
 const NUMERIC_DATE_RE =
@@ -66,7 +66,7 @@ const WEEKDAY_RE = new RegExp(
 )
 
 /** Whether the text names a weekday in any of the CMS's locales. */
-export function containsWeekday(text: string): boolean {
+function containsWeekday(text: string): boolean {
   return WEEKDAY_RE.test(text)
 }
 

@@ -219,7 +219,7 @@ export function mapsUrl(event: Pick<Event, 'address'>): string | null {
 }
 
 /** The "Where" block, discriminated so the template can't render both variants. */
-export type RegistrationLocation =
+type RegistrationLocation =
   | { type: 'online'; joinUrl: string }
   | { type: 'offline'; address: string; mapsUrl: string | null }
   | { type: 'unspecified' }

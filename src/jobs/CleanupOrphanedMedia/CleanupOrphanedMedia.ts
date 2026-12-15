@@ -1,6 +1,6 @@
 import type { CollectionSlug, TaskConfig, Payload, PayloadRequest, Where } from 'payload'
 
-import type { ImageTag } from '@/types/tags'
+import type { Image } from '@/payload-types'
 
 import {
   discoverReferencesForCollection,
@@ -10,6 +10,9 @@ import {
   groupByCollection,
   type FieldReference,
 } from './schemaUtils'
+
+/** Image tag enum values (inline strings from the Images collection). */
+type ImageTag = NonNullable<NonNullable<Image['tags']>[number]>
 
 /** Maximum documents to fetch per page when scanning for references */
 const PAGINATION_LIMIT = 1000

@@ -92,5 +92,3 @@ export const TranslationsRichTextField: RichTextFieldClientComponent = ({ field,
     </div>
   )
 }
-
-export default TranslationsRichTextField

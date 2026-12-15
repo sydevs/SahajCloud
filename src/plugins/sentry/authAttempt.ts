@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto'
  * pins that neither of the other two escalates, and a report that stopped
  * telling the three apart is #734 back again.
  */
-export type AuthOutcome = 'anonymous' | 'authenticated' | 'rejected'
+type AuthOutcome = 'anonymous' | 'authenticated' | 'rejected'
 
 export interface AuthAttempt {
   outcome: AuthOutcome

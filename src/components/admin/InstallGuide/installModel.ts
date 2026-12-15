@@ -7,10 +7,10 @@ import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { MapPagesClient } from '@/lib/clients/mapPages'
 import type { ReportedMount } from '@/lib/clients/site'
 import {
+  formatEmbedBox,
   hasSearchListings,
   isPrimaryPage,
-  MIN_EMBED_HEIGHT_PX,
-  MIN_EMBED_WIDTH_PX,
+  MIN_EMBED_BOX,
   reportedMountsFor,
   sameMount,
 } from '@/lib/clients/site'
@@ -108,9 +108,9 @@ export interface InstallModel {
  */
 function sizeWarningFor(box: NonNullable<VerifiedEmbed['tooSmall']>): string {
   return (
-    `Your atlas is ${box.width}×${box.height} pixels on your page — too small for the map, so ` +
+    `Your atlas is ${formatEmbedBox(box)} pixels on your page — too small for the map, so ` +
     `visitors get its heading and an Expand map button instead. It needs at least ` +
-    `${MIN_EMBED_WIDTH_PX}×${MIN_EMBED_HEIGHT_PX} pixels.`
+    `${MIN_EMBED_BOX} pixels.`
   )
 }
 
@@ -381,7 +381,7 @@ export type InstallProblem = (typeof INSTALL_PROBLEMS)[number]
  * how far the install got and not what is wrong with it. Add a situation and {@link STAGE_OF}
  * makes you say which rung it sits on.
  */
-export type InstallSituation =
+type InstallSituation =
   | 'waiting'
   | 'seen'
   | 'verifying'
@@ -424,7 +424,7 @@ function liveSituation(
 }
 
 /** The headline for a box too small to browse in, on the tab and on the Check button's banner. */
-export const NO_ROOM_TITLE = 'Live, but too small to use'
+const NO_ROOM_TITLE = 'Live, but too small to use'
 
 /** Every banner about the box leads to the one section that says what to do, by its own name. */
 const SIZING_LINK = { id: SIZING_HELP.anchor, label: SIZING_HELP.title }
@@ -602,19 +602,18 @@ export function buildMilestones(args: {
           ...(model.stage === 'verifying' ? { status: 'Checking…' } : {}),
         }
 
-  // The element's own box, which only a confirmed install has an answer about. An absent box on a
-  // live install is room — the same reading `problems` takes, so the row and the banner agree.
-  const box = verification?.verified?.tooSmall
+  // Only a confirmed install has an answer about its size. Read off `problems`, so the row and the
+  // banner agree; the banner is what quotes the measured box.
   const room: Milestone = model.problems.includes('room')
     ? row(
         'room',
-        'Enough room',
+        'Map size',
         'failed',
-        box ? `${box.width}×${box.height} pixels — too small for the map` : undefined,
+        `Embed size must be increased to at least ${MIN_EMBED_BOX} pixels.`,
       )
     : ['verified', 'warnings'].includes(model.stage)
-      ? row('room', 'Enough room', 'done', `The map has room where you put it on ${site}`)
-      : row('room', 'Enough room', 'todo')
+      ? row('room', 'Map size', 'done', `The map has room where you put it on ${site}`)
+      : row('room', 'Map size', 'todo')
 
   const probe = verification?.routingProbe?.verdict
   return [

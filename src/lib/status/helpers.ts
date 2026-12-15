@@ -67,7 +67,7 @@ export function richTextHasContent(value: unknown): boolean {
  * Walk a Lexical tree and collect every relationship-node `id` whose
  * `relationTo` matches the supplied collection slug.
  */
-export function collectRelationshipIds(value: unknown, relationTo: string): number[] {
+function collectRelationshipIds(value: unknown, relationTo: string): number[] {
   if (!isRecord(value)) return []
   const root = value.root
   if (!isRecord(root)) return []
@@ -91,29 +91,4 @@ export function collectRelationshipIds(value: unknown, relationTo: string): numb
 
 export function containsRelationship(value: unknown, relationTo: string): boolean {
   return collectRelationshipIds(value, relationTo).length > 0
-}
-
-/**
- * Depth-first search for the first field with a matching `name` inside a
- * Payload field tree. Traverses `fields` arrays and `tabs[].fields` so
- * the caller doesn't need to know how the field is nested.
- */
-export function findFieldByName(fields: unknown[], name: string): unknown {
-  for (const field of fields) {
-    if (!isRecord(field)) continue
-    if (field.name === name) return field
-    if (Array.isArray(field.fields)) {
-      const found = findFieldByName(field.fields, name)
-      if (found) return found
-    }
-    if (field.type === 'tabs' && Array.isArray(field.tabs)) {
-      for (const tab of field.tabs) {
-        if (isRecord(tab) && Array.isArray(tab.fields)) {
-          const found = findFieldByName(tab.fields, name)
-          if (found) return found
-        }
-      }
-    }
-  }
-  return undefined
 }

@@ -180,7 +180,7 @@ export function notificationFrequency(
  * Frequencies whose delivery is a scheduled digest run rather than an immediate
  * send (#588, shipped in #589).
  */
-export const SUMMARY_FREQUENCIES = ['Daily', 'Weekly', 'Monthly'] as const
+const SUMMARY_FREQUENCIES = ['Daily', 'Weekly', 'Monthly'] as const
 
 export type SummaryFrequency = (typeof SUMMARY_FREQUENCIES)[number]
 

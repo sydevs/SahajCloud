@@ -28,7 +28,7 @@ import { isBrandColor } from '@/lib/clients/appearance'
  * }
  * ```
  */
-export const ColorField: TextFieldClientComponent = ({ field, readOnly }) => {
+const ColorField: TextFieldClientComponent = ({ field, readOnly }) => {
   const { name, label, localized, required, admin: { description, className, custom } = {} } = field
   const fallback = (custom as { colorFallback?: string } | undefined)?.colorFallback
 

@@ -21,7 +21,7 @@ import { isAdminManager } from '@/plugins/access/adminOnly'
 
 import { payloadFetcher, refusalMessage, sendJson } from '../helpers/payloadApi'
 
-export interface BlockUserButtonProps {
+interface BlockUserButtonProps {
   /** Which edit view this sits in: a Registrant's own, or a submission's. */
   source: 'users' | 'submission'
 }
@@ -45,7 +45,7 @@ const MODAL_SLUG = 'block-user'
  * after a change, because a block also moves this sender's open submissions to
  * spam — the row on screen among them.
  */
-export const BlockUserButton: React.FC<BlockUserButtonProps> = ({ source }) => {
+const BlockUserButton: React.FC<BlockUserButtonProps> = ({ source }) => {
   const { user: me } = useAuth()
   const { id } = useDocumentInfo()
   const {

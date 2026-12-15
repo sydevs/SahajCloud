@@ -16,10 +16,10 @@ type UrlSource =
     ) => string | null | undefined | Promise<string | null | undefined>)
 
 /** Which platform a URL is being built for. */
-export type PublicUrlPlatform = 'web' | 'app'
+type PublicUrlPlatform = 'web' | 'app'
 
 /** Context handed to the path builder + guard for one virtual URL read. */
-export interface PublicUrlFieldContext {
+interface PublicUrlFieldContext {
   /** The platform this field targets (`web` or `app`). */
   platform: PublicUrlPlatform
   /** The document being read. */

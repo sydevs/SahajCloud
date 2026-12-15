@@ -22,7 +22,7 @@ const SETTLE_MS = 500
  * renders through the real template, server-side, so what it shows is what a
  * send produces.
  */
-export const EmailPreviewField: UIFieldClientComponent = ({ field }) => {
+const EmailPreviewField: UIFieldClientComponent = ({ field }) => {
   const { id } = useDocumentInfo()
   // Only what the template draws.
   const values = useFormFields(([fields]) => ({

@@ -38,7 +38,7 @@ const MASK = '•'.repeat(20)
  * Not built from Payload's `APIKey`: that is not exported, and is hard-wired to
  * the auth `apiKey` path, its reveal route and a PATCH of the document.
  */
-export const SecretField: TextFieldClientComponent = ({ field, path }) => {
+const SecretField: TextFieldClientComponent = ({ field, path }) => {
   const config = field.admin?.custom?.secret as SecretControlConfig
   const { value: change, setValue } = useField<string | null>({ path })
   const { collectionSlug, id, savedDocumentData } = useDocumentInfo()

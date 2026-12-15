@@ -2,7 +2,7 @@ import type { UIFieldServerComponent } from 'payload'
 
 import React from 'react'
 
-import { InfoBanner } from '@/components/admin/InfoBanner'
+import InfoBanner from '@/components/admin/InfoBanner'
 import { adminDocPath } from '@/lib/utilities/adminUrl'
 
 import { type RecentRegistrations, recentRegistrations } from './data'

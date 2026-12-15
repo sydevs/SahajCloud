@@ -313,7 +313,7 @@ function orderedKeys(value: Record<string, unknown>, fields?: FlattenedField[]):
   return byDeclaration(Object.keys(value), (key) => key, declarationRank(fields))
 }
 
-export function renderGroupYaml(
+function renderGroupYaml(
   value: unknown,
   fields?: FlattenedField[],
   /** The whole document, for `admin.condition` — which reads both. */

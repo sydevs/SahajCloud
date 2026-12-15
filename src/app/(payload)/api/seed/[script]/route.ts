@@ -154,7 +154,7 @@ export async function POST(
 
   // Optional request body: raw seed-file contents from the CLI.
   // The CLI sends this when the Worker cannot fetch a private repo file itself.
-  // The key is DataSource.localPath.
+  // The key is the path `seeds/lib/dataFiles.ts` spells.
   // Most requests have no body, so a parse failure here is normal. Ignore it.
   let inlineData: Record<string, string> | undefined
   try {

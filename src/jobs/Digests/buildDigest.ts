@@ -128,15 +128,15 @@ export function toEmailRow(item: OpenItem): ItemTableRow {
     action:
       placing.action && prompt
         ? {
-            ...prompt,
             href: adminDocUrl(
               placing.action.target.collection,
               placing.action.target.id,
               placing.action.target.view,
             ),
+            ...prompt,
           }
         : null,
-    lines: placing.lines,
+    lines: placing.promptLines ?? placing.lines,
     statuses: item.statuses.map((status) => ({ pillStyle: pillFor(status), text: status.label })),
     subtitle: item.row.kind === 'event' ? item.row.timing || undefined : undefined,
     title: item.row.title,

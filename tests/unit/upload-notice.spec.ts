@@ -37,7 +37,7 @@ vi.mock('@payloadcms/ui', () => ({
 }))
 
 // `vi.mock` is hoisted above this import, so the component sees the stand-in.
-import { UploadNotice } from '@/components/admin/UploadNotice/UploadNotice'
+import UploadNotice from '@/components/admin/UploadNotice/UploadNotice'
 
 /** What the stubbed `t` answers for `general:uploading`, so a hardcoded
  * English label fails the assertion instead of passing it. */

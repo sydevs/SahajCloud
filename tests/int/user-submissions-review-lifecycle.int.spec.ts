@@ -363,6 +363,22 @@ describe('User submission review lifecycle', () => {
       expect(fresh.previewEvent).toBeNull()
     })
 
+    it('leaves the target event\u2019s import row out of the preview (#1231)', async () => {
+      // ⚠ The load excludes columns rather than naming them, so a lock added on
+      // `events` reaches this copy only by being named there. `legacyData` is
+      // admin-only, and every manager scoped to the proposal reads this field.
+      const target = await testData.createEvent(payload, {
+        _status: 'published',
+        legacyData: { contact_email: 'imported-contact@example.com' },
+      })
+      const created = await createProposal({ event: target.id })
+
+      const preview = (await reload(created.id)).previewEvent as Record<string, unknown>
+      expect(preview.title).toBe(target.title)
+      expect(preview.legacyData).toBeUndefined()
+      expect(JSON.stringify(preview)).not.toContain('imported-contact@example.com')
+    })
+
     it('carries the assigned manager into both projections by name alone', async () => {
       // ⚠ Both projections resolve the manager with `overrideAccess: true`, so
       // the `managers` field locks (#908) do not apply — and `previewEvent` is

@@ -123,7 +123,7 @@ const FrameItem: React.FC<FrameItemProps> = ({
  * - Remove button with confirmation
  * - Auto-sorts frames by timestamp after changes
  */
-export const FrameListManager: JSONFieldClientComponent = ({ field, readOnly }) => {
+const FrameListManager: JSONFieldClientComponent = ({ field, readOnly }) => {
   const { name, admin: { description } = {} } = field
 
   // Field state

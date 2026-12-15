@@ -47,7 +47,7 @@ import { composeTargetUrl } from './composeTargetUrl'
  * rather than a URL, so it carries no origin and no credential, and it lands on
  * the admin's own origin. See `previewTargetField`.
  */
-export const PreviewTarget: UIFieldClientComponent = ({ field }) => {
+const PreviewTarget: UIFieldClientComponent = ({ field }) => {
   const target = (field?.admin?.custom as { previewTarget?: PreviewTargetDeclaration } | undefined)
     ?.previewTarget
 

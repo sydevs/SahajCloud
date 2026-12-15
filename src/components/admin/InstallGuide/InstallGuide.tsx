@@ -17,7 +17,7 @@ import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/end
 import { CopyBlock } from '@/components/admin/CopyBlock'
 import { payloadFetcher, sendJson } from '@/components/admin/helpers/payloadApi'
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
-import { InfoBanner } from '@/components/admin/InfoBanner'
+import InfoBanner from '@/components/admin/InfoBanner'
 import { StatusIcon } from '@/components/admin/ReadinessField/StatusIcon'
 import { ToggleGroup } from '@/components/admin/ToggleGroupField/ToggleGroup'
 import {
@@ -29,7 +29,13 @@ import {
 } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { EmbedHeight } from '@/lib/clients/site'
-import { ownedHost, primaryPageUrl, reportedMountsFor, sameMount } from '@/lib/clients/site'
+import {
+  ownedHost,
+  primaryPageUrl,
+  reportedMountsFor,
+  sameMount,
+  verifiedPageUrl,
+} from '@/lib/clients/site'
 import type { CanonicalVerification } from '@/lib/clients/verification'
 import type { Client, ClientLanguagePages } from '@/payload-types'
 
@@ -482,9 +488,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const ready = activeTrack !== null && atlasPath !== null
   const banners = installBanners(model)
   const verifiedPage = verification?.verified
-  const livePage = verifiedPage
-    ? `https://${verifiedPage.domain}${verifiedPage.mount}`
-    : primaryPageUrl(saved)
+  const livePage = verifiedPage ? verifiedPageUrl(verifiedPage) : primaryPageUrl(saved)
 
   // A lone step, and the unordered follow-on steps, carry no number.
   const stepCard = (step: Step, number: number | null, quiet: boolean) => (

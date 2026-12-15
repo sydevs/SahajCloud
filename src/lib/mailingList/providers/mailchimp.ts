@@ -85,7 +85,7 @@ async function subscribeMailchimp(args: SubscribeArgs): Promise<MailingListResul
 }
 
 /** Mailchimp's error body, as one sentence. */
-export function readError(response: Response): Promise<string> {
+function readError(response: Response): Promise<string> {
   return providerError<{ title?: unknown; detail?: unknown }>(response, 'Mailchimp', (body) => [
     body.title,
     body.detail,
