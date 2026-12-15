@@ -61,9 +61,6 @@ const SeedEnvSchema = z.object({
   SAHAJCLOUD_URL: z.url().optional(),
 })
 
-// Type inference for TypeScript
-export type SeedEnv = z.infer<typeof SeedEnvSchema>
-
 /**
  * Validated seed environment variables
  *

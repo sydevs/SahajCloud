@@ -35,7 +35,7 @@ import { CARD_BACKGROUND, emailIconUrl } from '@/plugins/email'
 export const NBSP = '\u00A0'
 
 /** Diagonal brand gradient shared by the header and CTA buttons. */
-export const brandGradient = (colors: BrandColors): string =>
+const brandGradient = (colors: BrandColors): string =>
   `linear-gradient(135deg, ${colors.primary} 0%, ${colors.light} 100%)`
 
 /**

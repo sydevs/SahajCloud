@@ -20,12 +20,6 @@ import { createTestEnvironment } from '../utils/testHelpers'
 // fetches metadata from the Nirmala Vidya API. Stub it so smoke tests never
 // hit the network.
 vi.mock('@/lib/lectures/nirmalaVidyaApi', async (importOriginal) => {
-  const { readFileSync } = await import('fs')
-  const { dirname, join } = await import('path')
-  const { fileURLToPath: toPath } = await import('url')
-  const imgBuffer = readFileSync(
-    join(dirname(toPath(import.meta.url)), '../files/image-1050x700.jpg'),
-  )
   const original = await importOriginal<typeof import('@/lib/lectures/nirmalaVidyaApi')>()
   return {
     extractVimeoId: vi.fn(original.extractVimeoId),
@@ -34,12 +28,6 @@ vi.mock('@/lib/lectures/nirmalaVidyaApi', async (importOriginal) => {
       thumbnailUrl: 'https://example.com/thumb.jpg',
       hlsUrl: 'https://example.com/video.m3u8',
       subtitles: [],
-    }),
-    downloadToBuffer: vi.fn().mockResolvedValue({
-      data: new Uint8Array(imgBuffer),
-      mimetype: 'image/jpeg',
-      name: 'lecture-thumbnail.jpg',
-      size: imgBuffer.length,
     }),
   }
 })

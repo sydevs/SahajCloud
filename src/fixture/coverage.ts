@@ -8,7 +8,7 @@ import { ID } from './ids'
 import { FIXTURE_ID_FLOOR, type CollectionFixture } from './types'
 
 /** Each collection holds at least this many rows, so a list shows variety. */
-export const MIN_ENTRIES = 3
+const MIN_ENTRIES = 3
 
 /**
  * Selects whose options are an open vocabulary — every timezone, locale,

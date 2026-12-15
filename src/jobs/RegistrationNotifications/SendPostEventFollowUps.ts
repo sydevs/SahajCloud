@@ -25,7 +25,7 @@ const PAGINATION_LIMIT = 200
  * a "did it take place?" three months late is noise.
  */
 /** `type` slug for follow-up entries in the registration's `activityLog`. */
-export const FOLLOW_UP_LOG_EVENT = 'post-event-follow-up'
+const FOLLOW_UP_LOG_EVENT = 'post-event-follow-up'
 
 const FOLLOW_UP_WINDOW_DAYS = 30
 

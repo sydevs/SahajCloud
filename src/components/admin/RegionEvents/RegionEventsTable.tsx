@@ -53,5 +53,3 @@ export function RegionEventsTable({
     </div>
   )
 }
-
-export default RegionEventsTable

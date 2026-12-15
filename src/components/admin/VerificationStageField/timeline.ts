@@ -29,8 +29,8 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export type StepKey = 'unverified' | 'denied' | 'verified' | 'reminders' | 'expired' | 'finished'
-export type StepStatus = 'done' | 'current' | 'upcoming'
+type StepKey = 'unverified' | 'denied' | 'verified' | 'reminders' | 'expired' | 'finished'
+type StepStatus = 'done' | 'current' | 'upcoming'
 
 /** The step each stage renders as. Exhaustive: a new stage is a compile error. */
 const STAGE_STEP: Record<VerificationStage, StepKey> = {

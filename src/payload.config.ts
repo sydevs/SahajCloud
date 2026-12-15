@@ -447,5 +447,4 @@ const payloadConfig = (overrides?: Partial<Config>) => {
   }).then(restrictPayloadSystemEntities)
 }
 
-export { payloadConfig }
 export default payloadConfig()

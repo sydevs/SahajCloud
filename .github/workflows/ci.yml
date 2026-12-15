@@ -70,6 +70,10 @@ jobs:
         uses: sydevs/claude-workflow/.github/actions/contract-check@main
       - run: pnpm lint
         if: ${{ steps.scope.outputs.full == 'true' }}
+      # Unused files, exports and dependencies. AGENTS.md says how to answer a
+      # finding.
+      - run: pnpm knip
+        if: ${{ steps.scope.outputs.full == 'true' }}
       # `pnpm lint` is eslint only, so this is the sole gate over formatting.
       # Nothing checked it until #992, and 229 files had drifted (#991).
       - name: Check formatting

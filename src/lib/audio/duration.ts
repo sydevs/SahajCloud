@@ -33,7 +33,8 @@ export const extractAudioDuration =
         // Only the duration is read, so an embedded cover is parsed for nothing.
         { skipCovers: true },
       )
-      duration = format.duration == null ? undefined : Math.round(format.duration)
+      // Audio under half a second rounds to 0, which is no length at all.
+      duration = Math.round(format.duration ?? 0) || undefined
     } catch (error) {
       req.payload.logger.warn({
         msg: 'Failed to extract audio duration',

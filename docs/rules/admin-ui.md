@@ -127,7 +127,7 @@ A server component has direct DB access via `getPayload()`. Don't fetch internal
 
 ## Component organization
 
-Group a component family (main plus sub-components) in a folder with a barrel. Keep a standalone component as a single file. A barrel export **must include a default export** — Payload imports by name.
+Group a component family (main plus sub-components) in a folder. Give that folder an `index.ts` only where something imports the folder — a registration path naming it, or a sibling module — and `pnpm knip` fails one nobody imports. A folder registering several components names each by file instead, since a barrel carries one default (`ThumbnailCell/`). Where there is a barrel, it **must include a default export** — Payload imports by name — and re-exports the component **once** (`src/components/AGENTS.md`).
 
 A module several components share, rather than one a collection registers, goes in `admin/helpers/`. The root of `admin/` is for what Payload mounts.
 

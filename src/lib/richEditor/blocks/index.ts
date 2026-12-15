@@ -9,18 +9,7 @@ import { SubtleSystemBlock } from './SubtleSystemBlock'
 import { TableOfContentsBlock } from './TableOfContentsBlock'
 import { TextBoxBlock } from './TextBoxBlock'
 
-export {
-  ButtonBlock,
-  ContentIndexBlock,
-  ImageGalleryBlock,
-  LayoutBlock,
-  QuoteBlock,
-  ShowcaseBlock,
-  SplashBlock,
-  SubtleSystemBlock,
-  TableOfContentsBlock,
-  TextBoxBlock,
-}
+export { QuoteBlock }
 
 export const pageBlocks = [
   TextBoxBlock,

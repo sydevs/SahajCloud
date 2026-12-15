@@ -2,7 +2,7 @@ import type { FixtureSlug } from './types'
 import type { FlattenedField, SanitizedCollectionConfig } from 'payload'
 
 /** Visit every field at every depth: groups, tabs, arrays and blocks included. */
-export function walkFields(fields: FlattenedField[], visit: (field: FlattenedField) => void): void {
+function walkFields(fields: FlattenedField[], visit: (field: FlattenedField) => void): void {
   for (const field of fields) {
     visit(field)
     if ('flattenedFields' in field) walkFields(field.flattenedFields, visit)
@@ -13,7 +13,7 @@ export function walkFields(fields: FlattenedField[], visit: (field: FlattenedFie
 }
 
 /** The collections a collection's relationship and upload columns point at. */
-export function relationTargets(config: SanitizedCollectionConfig): Set<string> {
+function relationTargets(config: SanitizedCollectionConfig): Set<string> {
   const targets = new Set<string>()
   walkFields(config.flattenedFields, (field) => {
     if (field.type !== 'relationship' && field.type !== 'upload') return

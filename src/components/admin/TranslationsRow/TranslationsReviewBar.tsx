@@ -59,5 +59,3 @@ export const TranslationsReviewBar: UIFieldClientComponent = ({ field }) => {
     </div>
   )
 }
-
-export default TranslationsReviewBar

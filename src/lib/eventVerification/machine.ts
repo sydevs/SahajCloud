@@ -20,7 +20,7 @@ import {
  * or a volunteer's bulk upload: it may land a row on any stage, because the
  * file decides. `proposal` only ever creates one: an accepted submission.
  */
-export const EVENT_ACTORS = [
+const EVENT_ACTORS = [
   'adoption',
   'community',
   'hook:save',

@@ -24,7 +24,7 @@ export const RefreshEventLabels: TaskConfig<'refreshEventLabels'> = {
   }),
 }
 
-export async function refreshEventLabels(req: PayloadRequest, regionId: number): Promise<number> {
+async function refreshEventLabels(req: PayloadRequest, regionId: number): Promise<number> {
   const { docs } = await req.payload.find({
     collection: 'events',
     where: { and: [{ region: { equals: regionId } }, { _status: { equals: 'published' } }] },

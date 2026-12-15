@@ -14,7 +14,7 @@ import type { Payload, TaskConfig } from 'payload'
 import { createLocalReq } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { ImportResultsField } from '@/components/admin/EventImport/ImportResultsField'
+import ImportResultsField from '@/components/admin/EventImport/ImportResultsField'
 import { CleanupCollections } from '@/jobs/CleanupCollections/CleanupCollections'
 import { recoverLostJobs } from '@/jobs/RecoverLostJobs/RecoverLostJobs'
 import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'

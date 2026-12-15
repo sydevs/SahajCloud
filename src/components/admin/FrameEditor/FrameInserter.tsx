@@ -83,7 +83,7 @@ const FrameCard: React.FC<FrameCardProps> = ({
  * - First-frame rule: insert at 0s if no frames exist
  * - Replace behavior: replaces existing frame at same timestamp
  */
-export const FrameInserter: UIFieldClientComponent = ({ readOnly }) => {
+const FrameInserter: UIFieldClientComponent = ({ readOnly }) => {
   // Access sibling fields
   const { value: frames, setValue: setFrames } = useField<KeyframeData[]>({ path: 'frames' })
   const { value: narratorId } = useField<string>({ path: 'narrator' })

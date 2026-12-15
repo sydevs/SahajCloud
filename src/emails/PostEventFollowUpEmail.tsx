@@ -103,5 +103,3 @@ export function PostEventFollowUpEmail({
     </EmailLayout>
   )
 }
-
-export default PostEventFollowUpEmail

@@ -67,7 +67,7 @@ export const INVITE_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
  */
 export const LINK_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
-export interface LoginTokenClaims {
+interface LoginTokenClaims {
   /** The auth collection `userId` addresses. */
   collection: string
   /**
@@ -88,7 +88,7 @@ export interface LoginTokenClaims {
   to?: string
 }
 
-export type LoginTokenResult = SignedTokenResult<LoginTokenClaims>
+type LoginTokenResult = SignedTokenResult<LoginTokenClaims>
 
 export interface LinkTokenClaims extends LoginTokenClaims {
   /**
@@ -239,7 +239,7 @@ export interface FollowTokenClaims extends Omit<LoginTokenClaims, 'to'> {
 }
 
 /** Whether `url` is an absolute web address a follow link may forward to. */
-export function isWebUrl(url: unknown): url is string {
+function isWebUrl(url: unknown): url is string {
   if (typeof url !== 'string') return false
   const protocol = URL.parse(url)?.protocol
   return protocol === 'https:' || protocol === 'http:'

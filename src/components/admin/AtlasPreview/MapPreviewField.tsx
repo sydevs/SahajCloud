@@ -26,7 +26,7 @@ const MODES: { label: string; value: Mode }[] = [
  *
  * Stores nothing: the mode is a way of looking at the colours, not a setting.
  */
-export const MapPreviewField: UIFieldClientComponent = ({ field }) => {
+const MapPreviewField: UIFieldClientComponent = ({ field }) => {
   const { iframeRef, url } = useLivePreviewContext()
   const [mode, setMode] = useState<Mode>('light')
 

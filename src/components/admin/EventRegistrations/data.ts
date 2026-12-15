@@ -66,8 +66,7 @@ export type EventRegistrationsData = {
  * labels, or why the listing is not checked at all. The two are kept apart
  * because "nothing to improve" and "not checked" are different messages.
  */
-export type ListingRecommendations =
-  { checked: true; open: string[] } | { checked: false; reason: string }
+type ListingRecommendations = { checked: true; open: string[] } | { checked: false; reason: string }
 
 /** There is no `PerPage` control, so this is the only page size. */
 const PER_PAGE = 50
