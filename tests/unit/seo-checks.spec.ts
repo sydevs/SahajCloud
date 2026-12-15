@@ -32,9 +32,9 @@ import {
  * - `AtlasSeoDocument` — the discriminated union in
  *   `src/endpoints/responseTypes.ts`, so a region carries `content.events` with
  *   `title`, and the root carries `content.paragraphs`.
- * - `VerifiedEmbed` — `canonical.verification.verified`, whose required keys are
- *   `domain`, `mount`, `widgetVersion` and `at` (checked against
- *   `canonicalVerificationSchema` in `src/collections/Clients/Clients.ts`).
+ * - `VerifiedEmbed` — the `verified` snapshot on a page's record, whose required
+ *   keys are `domain`, `mount` and `at` (checked against `mapPageRecordSchema`
+ *   in `src/collections/Clients/Clients.ts`).
  */
 
 const PAGE_URL = 'https://sahajayoga.ca/classes/ca/ontario'

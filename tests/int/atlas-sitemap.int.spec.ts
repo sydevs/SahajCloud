@@ -148,10 +148,10 @@ describe('atlasSitemap endpoint', () => {
       .then((doc) => doc.id)
 
   /**
-   * A canonical-owning client. The host/mount/routing a canonical is built from
-   * live in `canonical.verification.verified` — job-written from what the CMS
-   * observed on the live page — so both halves have to be set for a client to
-   * own anything (#633's trust boundary, consumed by #640).
+   * A canonical-owning client. The host/mount/routing a canonical is built
+   * from live on the atlas address's record in `canonical.pages` — job-written
+   * from what the CMS observed on the live page — so both halves have to be set
+   * for a client to own anything (#633's trust boundary, consumed by #640).
    */
   const createOwner = async (args: {
     name: string
@@ -504,7 +504,7 @@ describe('atlasSitemap endpoint', () => {
    *
    * **Fixture assumption, checked before writing it:** a fallback client is an
    * ordinary canonical owner — published, `canonical.enabled`, a region, and a
-   * job-written `canonical.verification.verified` — so it is built with the same
+   * job-written `verified` on the atlas address's record — so it is built with the same
    * `createOwner` helper every other owner here uses. Verified against
    * `src/jobs/VerifyEmbeds/VerifyEmbeds.ts:78` (`dueClients` selects only
    * `canonical.enabled === true`, so no other shape ever gets `verified`

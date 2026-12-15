@@ -197,10 +197,10 @@ describe('atlasSeo endpoint', () => {
       parent: region.sandbox,
     })
 
-    // The host/mount/routing a canonical is built from live in
-    // `canonical.verification.verified` — job-written from what the CMS observed
-    // on the live page — so both halves have to be set for a client to own
-    // anything (#633's trust boundary, consumed by #640).
+    // The host/mount/routing a canonical is built from live on the atlas
+    // address's record in `canonical.pages` — job-written from what the CMS
+    // observed on the live page — so both halves have to be set for a client to
+    // own anything (#633's trust boundary, consumed by #640).
     const ownerDoc = await testData.createClient(payload, managerId, {
       label: 'UK Atlas Client',
       roles: ['sahaj-atlas-client'],

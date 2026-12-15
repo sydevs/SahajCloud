@@ -83,7 +83,7 @@ describe('preview fixture coverage', () => {
   })
 
   /**
-   * ⚠ `canonical.verification.verified.mount` is a path, as `splitMountKey` writes it — never the
+   * ⚠ A record's `verified.mount` is a path, as `splitMountKey` writes it — never the
    * whole URL. A fixture holding a URL reads as a page the service does not have, so
    * `alreadyVerified` misses and opening the Install tab spends a real Browser Rendering call on
    * every preview. Two rows held one before this guard; both were copies of the first.
