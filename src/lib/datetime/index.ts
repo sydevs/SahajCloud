@@ -52,45 +52,36 @@ function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.Da
   return made
 }
 
+/** The step every format below is: an instant, a locale and options, or `''`. */
+function format(value: Instant, locale: string, options: Intl.DateTimeFormatOptions): string {
+  const date = asDate(value)
+  return date ? formatter(locale, options).format(date) : ''
+}
+
 /** A full date, e.g. `Saturday, 19 July 2026`. UTC unless `timeZone` names one. */
 export function formatLongDate(value: Instant, timeZone = 'UTC'): string {
-  const date = asDate(value)
-  if (!date) return ''
-  return formatter('en-GB', {
+  return format(value, 'en-GB', {
     timeZone,
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  }).format(date)
+  })
 }
 
 /** Compact date for a dense list, e.g. `5 Aug 2026`. UTC unless `timeZone` names one. */
 export function formatShortDate(value: Instant, timeZone = 'UTC'): string {
-  const date = asDate(value)
-  if (!date) return ''
-  return formatter('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric' }).format(
-    date,
-  )
+  return format(value, 'en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 /** The same date without its year, e.g. `5 Aug` — for a range that ends in one. */
 export function formatDayMonth(value: Instant, timeZone = 'UTC'): string {
-  const date = asDate(value)
-  if (!date) return ''
-  return formatter('en-GB', { timeZone, day: 'numeric', month: 'short' }).format(date)
+  return format(value, 'en-GB', { timeZone, day: 'numeric', month: 'short' })
 }
 
 /** The same date with the day it falls on, e.g. `Tue, 5 Aug` — one occurrence. */
 export function formatWeekdayDate(value: Instant, timeZone = 'UTC'): string {
-  const date = asDate(value)
-  if (!date) return ''
-  return formatter('en-GB', {
-    timeZone,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  }).format(date)
+  return format(value, 'en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' })
 }
 
 /**
@@ -102,9 +93,7 @@ export function formatWeekdayDate(value: Instant, timeZone = 'UTC'): string {
  * `14:30` sorts and scans where `2:30 PM` does not.
  */
 export function formatDateTime(value: Instant, timeZone = 'UTC'): string {
-  const date = asDate(value)
-  if (!date) return ''
-  return formatter('en-GB', { timeZone, dateStyle: 'medium', timeStyle: 'short' }).format(date)
+  return format(value, 'en-GB', { timeZone, dateStyle: 'medium', timeStyle: 'short' })
 }
 
 let resolvedReaderZone: string | undefined
@@ -123,16 +112,12 @@ export function readerZone(): string {
 
 /** A month's name alone, e.g. `November` — a heading, or a subject line. */
 export function formatMonth(value: Instant, timeZone = 'UTC'): string {
-  const date = asDate(value)
-  if (!date) return ''
-  return formatter('en-GB', { timeZone, month: 'long' }).format(date)
+  return format(value, 'en-GB', { timeZone, month: 'long' })
 }
 
 /** Wall-clock time in `timeZone`, e.g. `7:00 PM`. */
 export function formatTimeOfDay(value: Instant, timeZone: string): string {
-  const date = asDate(value)
-  if (!date) return ''
   return normalizeSpaces(
-    formatter('en-US', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }).format(date),
+    format(value, 'en-US', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }),
   )
 }
