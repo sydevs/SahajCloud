@@ -154,8 +154,7 @@ function virtualUrlField(name: string, hook: FieldHook, inputs: readonly string[
  *
  * @example
  * publicUrlFields({
- *   web: (_ctx, path) =>
- *     process.env.WEMEDITATE_WEB_URL ? `${process.env.WEMEDITATE_WEB_URL}/${encodeURI(path)}` : null,
+ *   web: (_ctx, path) => `${serverEnv.WEMEDITATE_WEB_URL}/${encodeURI(path)}`,
  *   app: 'wemeditate://',
  *   buildPath: ({ platform, data }) => (data?.slug ? `wisdom/${data.slug}` : null),
  *   inputs: ['slug'],
