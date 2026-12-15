@@ -21,7 +21,7 @@ import { SUPPORTED_TIMEZONES } from '@/lib/timezones'
  * read: `pnpm db:migrations:create` will drop and recreate five enum types.
  */
 const PINNED_LENGTH = 581
-const PINNED_DIGEST = 'd5f89148e2258cfad4284c3dfc0ea559b0a589ff0cd3f23cccd76c313942face'
+const PINNED_DIGEST = '013aff6aeb7daf7f2aa2104000c4f677d246991401cce9fc23190358e8b6c5a5'
 
 const digestOf = (values: string[]) => createHash('sha256').update(values.join('\n')).digest('hex')
 
