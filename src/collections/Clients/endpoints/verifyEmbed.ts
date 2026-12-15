@@ -123,13 +123,10 @@ export const verifyEmbedOnDemand: Endpoint = {
       countsStrikes: false,
     })
 
-    // This page's own key alone, and only while it still holds the record the
-    // fold above was computed from: the nightly job renders the same page on
-    // its own schedule, and whichever of the two finishes second would
-    // otherwise discard the other's attempt and failure count (#1116). The
-    // other languages are checked on that run alone, and a per-key write is
-    // what keeps this press from discarding them (#1396). `disable` is
-    // deliberately false here — see the note above.
+    // This page's own key, and only while it still holds the record the fold above was computed
+    // from: the nightly job renders the same page on its own schedule and checks the other
+    // languages besides, so a whole-column write would discard one of the two (#1116, #1396).
+    // `disable` is deliberately false here — see the note above.
     const written = await persistMapPage({
       req,
       clientId,

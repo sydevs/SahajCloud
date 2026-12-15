@@ -203,17 +203,12 @@ export interface MapPageRow {
 }
 
 /**
- * What the checks stored for the page the service's atlas address names.
+ * What the checks stored for the page the service's atlas address names — the one lookup every
+ * reader of that fact shares (#1396).
  *
- * ⚠ **The key is {@link primaryPageUrl}, so a changed address reads as an
- * unchecked page rather than as the old page's record** — which is what keeps
- * a service that has moved its atlas from publishing links to the page it
- * left. The old page's record stays under its own key until the nightly run
- * prunes it.
- *
- * One lookup, shared, because every reader of what the CMS confirmed about a
- * service — ownership, the Install tab, the open items, the digest — asks this
- * one question (#1396).
+ * ⚠ **The key is {@link primaryPageUrl}, so a changed address reads as an unchecked page rather
+ * than as the old page's record**, which is what stops a service that has moved its atlas from
+ * publishing links to the page it left.
  */
 export function setupPageRecord(row: MapPageRow): MapPageRecord | null {
   const key = primaryPageUrl(row.site)

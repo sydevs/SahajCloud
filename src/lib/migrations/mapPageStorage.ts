@@ -4,10 +4,6 @@ import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verificati
 /**
  * Move a service's split map-page storage into one record per page (#1396).
  *
- * Until this ran, the atlas address's state lived in `canonical.verification` and every other
- * page's in `canonical.pages`, under a flatter shape with no ladder of its own. Both become one
- * `canonical.pages` entry per page, keyed as the checks key them: `https://{domain}{path}`.
- *
  * Pure, so the migration's one SQL pass stays a loop and the conversion is testable without a
  * database.
  */
@@ -35,18 +31,9 @@ export interface LegacyMapPageStorage {
 /**
  * The row's `canonical.pages` after the move, or `null` where it has nothing to move.
  *
- * - **The atlas address's record is `canonical.verification` verbatim**, under the key its own
- *   address spells. A row with no domain or no page keeps none: there is no key to file it under,
- *   and `primaryPageUrl` answers `null` for such a service too.
- * - **Every other page's record is rebuilt around the snapshot the old shape implied.** `routing`
- *   becomes a `routingProbe` verdict, `base`/`home`/`locale` move onto `verified`, and
- *   `verifiedAt` becomes `verified.at`. A page whose `verifiedAt` was cleared had spent its
- *   budget, so it carries `failureCount` at the limit and keeps the snapshot as the last thing a
- *   check confirmed — which is how every other stopped page reads.
- * - **`widgetVersion` is left out**, because the old shape never recorded one. The column's schema
- *   makes it optional for exactly this.
- * - **`attempts` starts empty** rather than inventing a history the row never had. The ladder
- *   fills it from the next check.
+ * The atlas address's record is `canonical.verification` verbatim; a row with no address keeps
+ * none, since `primaryPageUrl` answers `null` for such a service too. Every other page's is
+ * rebuilt around the snapshot the flatter shape implied.
  */
 export function mergeMapPageStorage(
   row: LegacyMapPageStorage,
@@ -78,6 +65,8 @@ function convertLanguagePage(
   const at = page.verifiedAt ?? page.checkedAt
   // A page the old shape never placed carries no snapshot to keep, and so cannot be converted.
   if (!at) return null
+  // A cleared `verifiedAt` meant the page had spent its budget; the snapshot is kept, as every
+  // other stopped page keeps its last-good one.
   const stopped = page.verifiedAt == null
   const failureCount = stopped ? CANONICAL_FAILURE_LIMIT : (page.failureCount ?? 0)
 
@@ -91,6 +80,7 @@ function convertLanguagePage(
       home: page.home ?? null,
     },
     failureCount,
+    // No history invented: the ladder fills it from the next check.
     attempts: [],
     ...(page.routing ? { routingProbe: { at, verdict: page.routing, failedAttempts: 0 } } : {}),
   }
