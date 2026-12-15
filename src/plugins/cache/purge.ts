@@ -1,3 +1,5 @@
+import pRetry from 'p-retry'
+
 import { serverEnv } from '@/lib/env'
 import { CloudflareEnvelopeSchema } from '@/plugins/storage/cloudflareSchemas'
 import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
@@ -9,6 +11,11 @@ import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
  * The write-path purge never throws: a failed purge must not fail the content
  * write that triggered it (the edge TTL is the backstop invalidation). The
  * check throws, because it exists to be reported.
+ *
+ * ⚠ **A write queues a tag, and the queue is the only way in.** One purge
+ * carries every tag dirtied inside {@link COALESCE_WINDOW_MS}, so a burst
+ * cannot spend the rate limit a row at a time (#1394). A caller that exits
+ * rather than serving has to {@link flushCachePurges} first.
  *
  * ⚠ **Production only, by environment name.** PR previews fork production's
  * variables, so they carry the same key and zone, but the zone's cache is
@@ -25,12 +32,23 @@ import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
 const CF_API_BASE = 'https://api.cloudflare.com/client/v4'
 const PURGE_TIMEOUT_MS = 5_000
 
-export interface CachePurgeInput {
-  /** `Cache-Tag` values to purge. Takes precedence over `files`. */
-  tags?: string[]
-  /** Absolute URLs to purge. */
-  files?: string[]
-}
+/**
+ * How long a dirtied tag waits for company before its purge is sent.
+ *
+ * Measured from the first write of a burst, not the last, so a run that writes
+ * without pause still purges every second instead of only at its end.
+ */
+const COALESCE_WINDOW_MS = 1_000
+
+/**
+ * ⚠ **Three attempts of 5 s, 2 s then 4 s apart, bound one purge at about
+ * 21 s** — what `exitAfterFlush` holds an operator script's exit for.
+ */
+const MAX_PURGE_ATTEMPTS = 3
+const PURGE_BACKOFF_MS = 2_000
+
+/** Cloudflare's own rate-limit code, which it also answers below a 429. */
+const RATE_LIMIT_CODE = 1134
 
 /** Minimal logger surface — `req.payload.logger` (pino) satisfies it. */
 interface PurgeLogger {
@@ -64,8 +82,22 @@ function purgeTarget(): PurgeTarget {
 }
 
 /**
+ * Why Cloudflare refused, naming the status and its error codes, never the key.
+ * An `Error` because `pRetry` decides on what it is thrown.
+ */
+class PurgeRefused extends Error {
+  constructor(
+    reason: string,
+    /** Whether asking again could be answered differently. */
+    readonly rateLimited: boolean,
+  ) {
+    super(reason)
+  }
+}
+
+/**
  * Sends the purge and reads its one answer: `null` when Cloudflare accepted it,
- * else a reason naming the status and Cloudflare's error codes, never the key.
+ * else why it did not.
  *
  * ⚠ **Cloudflare answers some refusals `200` with `success: false`**, so a
  * status test alone accepts them silently. Reading the answer here is what
@@ -74,52 +106,105 @@ function purgeTarget(): PurgeTarget {
 async function postPurge(
   fetchFn: typeof fetch,
   { zoneId, token }: { zoneId: string; token: string },
-  body: CachePurgeInput,
-): Promise<string | null> {
+  tags: string[],
+): Promise<PurgeRefused | null> {
   const res = await fetchFn(`${CF_API_BASE}/zones/${zoneId}/purge_cache`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ tags }),
     signal: AbortSignal.timeout(PURGE_TIMEOUT_MS),
   })
 
   const envelope = CloudflareEnvelopeSchema.safeParse(await res.json().catch(() => null)).data
   if (res.ok && envelope?.success !== false) return null
 
-  const codes = (envelope?.errors ?? [])
+  const errors = envelope?.errors ?? []
+  const codes = errors
     .map(({ code, message }) => [code, message].filter(Boolean).join(' '))
     .filter(Boolean)
-  return `HTTP ${res.status}${codes.length ? ` (${codes.join('; ')})` : ''}`
+  return new PurgeRefused(
+    `HTTP ${res.status}${codes.length ? ` (${codes.join('; ')})` : ''}`,
+    res.status === 429 || errors.some(({ code }) => code === RATE_LIMIT_CODE),
+  )
 }
 
-export async function purgeCloudflareCache(
-  input: CachePurgeInput,
-  { fetchFn = fetch, logger = NOOP_LOGGER }: PurgeDeps = {},
-): Promise<boolean> {
+const dirtyTags = new Set<string>()
+let draining: Promise<void> | null = null
+
+/**
+ * Marks `tags` dirty, to be purged with everything else dirtied around them.
+ *
+ * Returns at once, and never rejects: the write that queued the purge must not
+ * fail with it. A tag queued while the previous window's request is in flight
+ * opens a fresh window rather than joining the batch already sent.
+ */
+export function queueCachePurge(tags: string[], deps: PurgeDeps = {}): void {
   const target = purgeTarget()
-  if (target.kind !== 'ready') return false
+  // Outside production there is nothing to send, so start no window either.
+  if (!tags.length || target.kind !== 'ready') return
+  for (const tag of tags) dirtyTags.add(tag)
+  // The window's opener supplies the whole cycle: every write in a server
+  // passes the same logger.
+  draining ??= drain(target, deps)
+}
 
-  const body = input.tags?.length
-    ? { tags: input.tags }
-    : input.files?.length
-      ? { files: input.files }
-      : null
-  if (!body) return false
-
+/**
+ * One window, then one purge of what it collected, until nothing is dirty.
+ *
+ * Asks again only where Cloudflare rate-limited it, and warns once on a batch
+ * finally refused. Never rejects: a failed purge must not fail the content
+ * write behind it, and the edge TTL is the backstop.
+ */
+async function drain(
+  target: Extract<PurgeTarget, { kind: 'ready' }>,
+  { fetchFn = fetch, logger = NOOP_LOGGER }: PurgeDeps,
+): Promise<void> {
   try {
-    const failure = await postPurge(fetchFn, target, body)
-    if (failure) {
-      logger.warn({ msg: 'Cloudflare cache purge failed', reason: failure, purge: body })
-      return false
+    while (dirtyTags.size) {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, COALESCE_WINDOW_MS).unref?.()
+      })
+      const tags = [...dirtyTags]
+      dirtyTags.clear()
+      await pRetry(
+        async () => {
+          const refusal = await postPurge(fetchFn, target, tags)
+          if (refusal) throw refusal
+        },
+        {
+          // `MAX_PURGE_ATTEMPTS` counts attempts; `retries` counts the ones after the first.
+          retries: MAX_PURGE_ATTEMPTS - 1,
+          minTimeout: PURGE_BACKOFF_MS,
+          shouldRetry: ({ error }) => error instanceof PurgeRefused && error.rateLimited,
+        },
+      ).catch((error: unknown) => {
+        if (error instanceof PurgeRefused) {
+          logger.warn({ msg: 'Cloudflare cache purge failed', reason: error.message, tags })
+        } else {
+          logger.warn({
+            msg: 'Cloudflare cache purge error (ignored)',
+            error: error instanceof Error ? error.message : String(error),
+            tags,
+          })
+        }
+      })
     }
-    return true
-  } catch (error) {
-    logger.warn({
-      msg: 'Cloudflare cache purge error (ignored)',
-      error: error instanceof Error ? error.message : String(error),
-    })
-    return false
+  } finally {
+    // Never left holding a settled promise: `draining` is also what re-arms the
+    // loop, so a stranded one would drop every purge for the process's life.
+    draining = null
   }
+}
+
+/**
+ * Resolves once every queued purge has been sent and answered.
+ *
+ * An operator script awaits this before it exits, or the trailing purge its
+ * last writes queued is dropped and the edge serves the pre-write data until
+ * the tag's TTL runs out.
+ */
+export function flushCachePurges(): Promise<void> {
+  return draining ?? Promise.resolve()
 }
 
 /** A tag no response carries, so purging it clears nothing but still needs the permission. */
@@ -127,6 +212,8 @@ export const PURGE_CHECK_TAG = 'sahajcloud-purge-permission-check'
 
 /**
  * Throws unless Cloudflare would accept a purge, by purging `PURGE_CHECK_TAG`.
+ * It sends its own request, outside the write queue, so a pass cannot report a
+ * purge that never went out.
  *
  * A missing permission answers 403 with code 10000. Outside production it
  * returns without a request.
@@ -142,6 +229,6 @@ export async function checkCloudflarePurge({
     )
   }
 
-  const failure = await postPurge(fetchFn, target, { tags: [PURGE_CHECK_TAG] })
-  if (failure) throw new Error(`Cloudflare refused the purge check with ${failure}`)
+  const refusal = await postPurge(fetchFn, target, [PURGE_CHECK_TAG])
+  if (refusal) throw new Error(`Cloudflare refused the purge check with ${refusal.message}`)
 }

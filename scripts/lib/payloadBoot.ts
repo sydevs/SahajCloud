@@ -2,6 +2,8 @@ import type { Payload } from 'payload'
 
 import { getPayload } from 'payload'
 
+import { flushCachePurges } from '@/plugins/cache'
+
 /**
  * The adapter properties the boot turns off, asserted present before they are written.
  *
@@ -39,7 +41,13 @@ export async function loadPayloadWithoutSchemaChanges(): Promise<Payload> {
 }
 
 /**
- * Exit once stdout has flushed. On a pipe it flushes asynchronously, so an immediate exit can cut
- * the report, and without an exit the Payload boot's open handles keep the process alive.
+ * Exit once every queued edge-cache purge has been sent and stdout has flushed. On a pipe stdout
+ * flushes asynchronously, so an immediate exit can cut the report, and without an exit the Payload
+ * boot's open handles keep the process alive.
+ *
+ * ⚠ **The purge flush is why every writing script exits only through here.** A write queues its
+ * tags for a trailing purge (`@/plugins/cache`), which an exit taken before it is sent drops —
+ * leaving the edge serving pre-write data until the tag's TTL runs out.
  */
-export const exitAfterFlush = (code: number) => process.stdout.write('', () => process.exit(code))
+export const exitAfterFlush = (code: number) =>
+  void flushCachePurges().finally(() => process.stdout.write('', () => process.exit(code)))
