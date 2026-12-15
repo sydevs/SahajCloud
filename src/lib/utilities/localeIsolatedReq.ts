@@ -20,11 +20,9 @@ import type { PayloadRequest } from 'payload'
  * and transactional consistency are unaffected — only `locale`/`fallbackLocale`
  * become the copy's own.
  *
- * ⚠ **The copy also drops `?locale=` from `searchParams`** (#1391). That parameter is the
- * caller's own HTTP request claiming a language; a nested read is not that request, and
- * {@link requestedLocale} answers `undefined` under the copy. Without it, a `webUrl` resolved
- * inside a nested read would name the owner's page in whatever language the outer caller asked
- * in — an email breadcrumb and a sitemap row among them.
+ * ⚠ **The copy also drops `?locale=` from `searchParams`** (#1391), so `requestedLocale`
+ * answers `undefined` under it. A nested read is not the caller's HTTP request, and that
+ * parameter is what a `webUrl` reads to pick the owner's page in the caller's language.
  *
  * Skip it when the nested call uses the caller's own locale — unless reads run
  * concurrently on one `req`, where it is needed for that locale too.

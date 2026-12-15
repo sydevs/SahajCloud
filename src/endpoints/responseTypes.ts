@@ -156,11 +156,9 @@ type AtlasSeoBase = {
   /** Meta description — plain text, already length-bounded. `null` if none. */
   description: string | null
   /**
-   * The canonical URL, or `null` when no owner can publish one. **One page per
-   * locale**: the owner's page in `locale`, else We Meditate's page in it
-   * (sydevs/SahajAtlasWeb#667), with `alternates` naming the same page in every
-   * other atlas locale. Byte-identical to the document's own `webUrl` read in
-   * that same locale.
+   * The canonical URL, or `null` when no owner can publish one. **One page per locale**:
+   * the owner's page in `locale`, else We Meditate's page in it (sydevs/SahajAtlasWeb#667),
+   * with `alternates` naming the same page in every other atlas locale.
    */
   canonical: string | null
   /** hreflang rows: the widget's locales plus `x-default`. Empty if no canonical. */
@@ -194,10 +192,9 @@ export type AtlasSeoResponse =
 export type AtlasSitemapUrl = {
   /**
    * The canonical URL to publish, **byte-identical** to the `canonical` that
-   * `GET /api/atlas/seo?route=…` returns for the `route` beside it in the owner's
-   * own language. This answer is locale-free whatever `?locale=` it is sent, because
-   * `route` is the key every consumer joins on; crawlers reach the other languages
-   * through that endpoint's `alternates`.
+   * `GET /api/atlas/seo?route=…` returns for the `route` beside it in the owner's own
+   * language. Locale-free whatever `?locale=` this endpoint is sent: `route` is the key
+   * every consumer joins on, and the other languages are in that endpoint's `alternates`.
    */
   loc: string
   /** ISO 8601 instant the document was last edited — `<lastmod>`. */
