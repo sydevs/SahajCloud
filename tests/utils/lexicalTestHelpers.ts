@@ -3,7 +3,7 @@
  * Used by schema-utils and cleanup-orphaned-media integration tests.
  */
 
-import type { Page, TableOfContentsHeadings } from '@/payload-types'
+import type { Page } from '@/payload-types'
 
 /** Generate unique ID for test entities */
 export function uniqueId(): string {
@@ -190,37 +190,6 @@ export function createLexicalWithRelationshipNode(options: {
           format: '',
           relationTo: options.relationTo,
           value: options.value,
-        },
-      ],
-      direction: null,
-      format: '',
-      indent: 0,
-      version: 1,
-    },
-  } as unknown as Page['content']
-}
-
-/**
- * Create Lexical content with TableOfContentsBlock
- */
-export function createLexicalWithTableOfContentsBlock(options: {
-  title?: string
-  headings?: TableOfContentsHeadings | null
-}): Page['content'] {
-  return {
-    root: {
-      type: 'root',
-      children: [
-        {
-          type: 'block',
-          version: 2,
-          fields: {
-            id: uniqueId(),
-            blockName: 'Table of Contents',
-            blockType: 'table-of-contents',
-            ...(options.title !== undefined ? { title: options.title } : {}),
-            headings: options.headings !== undefined ? options.headings : null,
-          },
         },
       ],
       direction: null,

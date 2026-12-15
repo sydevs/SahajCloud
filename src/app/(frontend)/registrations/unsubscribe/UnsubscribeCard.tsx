@@ -3,7 +3,7 @@ import type { EmailBrand } from '@/plugins/email'
 import { PublicPage, OutcomeBody } from '../../_components/PublicPage'
 
 /** This page either finishes or fails — it has no waiting state to warn about. */
-export type UnsubscribeTone = 'success' | 'error'
+type UnsubscribeTone = 'success' | 'error'
 
 /** Serializable result of an unsubscribe attempt — what the card renders. */
 export interface UnsubscribeOutcome {

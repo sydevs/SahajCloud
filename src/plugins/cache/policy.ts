@@ -119,7 +119,7 @@ export const CACHEABLE_GLOBALS: ReadonlySet<string> = new Set(Object.keys(CACHE_
 export const PREVIEW_SECRET_HEADER = 'x-sahajcloud-preview-secret'
 
 /** TTL for a collection slug — its {@link CACHE_TTLS} entry, else {@link DEFAULT_SMAXAGE}. */
-export function ttlForSlug(slug: string): number {
+function ttlForSlug(slug: string): number {
   return (CACHE_TTLS.collections as Record<string, number>)[slug] ?? DEFAULT_SMAXAGE
 }
 

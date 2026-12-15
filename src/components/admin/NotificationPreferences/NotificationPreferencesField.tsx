@@ -76,7 +76,7 @@ const CHOICE_COLUMN_WIDTH = '180px'
 const asOptions = (values: readonly string[], label: (value: string) => string = (v) => v) =>
   values.map((value) => ({ label: label(value), value })) as ReactSelectOption[]
 
-export const NotificationPreferencesField: FieldClientComponent = ({ field, readOnly }) => {
+const NotificationPreferencesField: FieldClientComponent = ({ field, readOnly }) => {
   const { name, label, admin } = field as JSONFieldClient
 
   // Path is inferred from FieldPathContext; `name` is the path for the

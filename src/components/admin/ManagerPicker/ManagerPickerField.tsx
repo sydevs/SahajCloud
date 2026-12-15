@@ -15,7 +15,7 @@ import { fieldId } from '../helpers/fieldId'
 import { mergeFieldStyles } from '../helpers/mergeFieldStyles'
 import { postJson, refusalMessage } from '../helpers/payloadListFetcher'
 import { toArray } from '../helpers/toArray'
-import { InfoBanner } from '../InfoBanner'
+import InfoBanner from '../InfoBanner'
 
 const RELATION = 'managers'
 /**

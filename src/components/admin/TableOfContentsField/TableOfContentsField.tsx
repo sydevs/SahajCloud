@@ -22,7 +22,7 @@ import {
 } from './headings'
 import { TableOfContents } from './TableOfContents'
 
-export const TableOfContentsField: JSONFieldClientComponent = ({ field, readOnly }) => {
+const TableOfContentsField: JSONFieldClientComponent = ({ field, readOnly }) => {
   const { name, label, admin: { description } = {} } = field
 
   const { value: storedValue, setValue, showError } = useField<TableOfContentsHeadings | null>()

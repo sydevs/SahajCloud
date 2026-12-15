@@ -14,7 +14,7 @@ const UNITS: Record<Recurrence, string> = { DAILY: 'days', WEEKLY: 'weeks', MONT
  * own recurrence, so it says what repeats wherever the control that sets it
  * sits.
  */
-export function IntervalLabel({
+function IntervalLabel({
   field,
   path,
 }: {

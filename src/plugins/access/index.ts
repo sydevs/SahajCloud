@@ -19,7 +19,6 @@
 
 export { accessPlugin, hasPermission, hasAnyPermission } from './accessPlugin'
 export { holdsCollectionPermission } from './permissions'
-export type { AccessPluginOptions } from './accessPlugin'
 
 // --- BYPASS FUNCTION (shared between accessPlugin and tests) ---
 
@@ -28,14 +27,8 @@ export { bypassPermissions } from './bypassPermissions'
 // --- Utilities ---
 
 export { filterAvailableLocales } from './filterAvailableLocales'
-export {
-  hydrateLocalizedRoles,
-  normalizeLocalizedRoles,
-  rankLocalesByRoleCount,
-  roleScopeFromLocale,
-  rolesForAllLocales,
-} from './localizedRoles'
-export type { LocalizedRoles } from './localizedRoles'
+export { hydrateLocalizedRoles, rankLocalesByRoleCount } from './localizedRoles'
+
 export { authenticateJWT, hydrateAuthUser } from './localizedRolesAuth'
 export {
   adminOnlyCondition,
@@ -78,20 +71,10 @@ export {
   getProjectCollections,
   getAllProjectCollections,
   getRoleOptions,
-  getPermissionsForRole,
   getRoleLabel,
-  getReadableCollections,
-  getProjectsFromRoles,
   virtualRoles,
-  // Unified visibility helper
-  isCollectionVisibleInProject,
 } from './config'
 
 // --- TYPES (public API) ---
 
-export type {
-  BypassPermissionFunction,
-  PermissionLevel,
-  PermissionCheckArgs,
-  TypedAuthUser,
-} from './types'
+export type { PermissionCheckArgs } from './types'

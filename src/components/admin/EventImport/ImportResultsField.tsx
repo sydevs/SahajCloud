@@ -42,12 +42,7 @@ const STATUS_WORDS: Record<ResultStatus, [string, string]> = {
  * and email (#1126, `docs/rules/admin-ui.md`). `results` is
  * `access.update: () => false`, so no form legitimately carries another value.
  */
-export const ImportResultsField: JSONFieldServerComponent = async ({
-  clientField,
-  id,
-  path,
-  req,
-}) => {
+const ImportResultsField: JSONFieldServerComponent = async ({ clientField, id, path, req }) => {
   const importId = Number(id)
   const stored = Number.isInteger(importId)
     ? await readAsRequestUser(req, 'imports', importId, {

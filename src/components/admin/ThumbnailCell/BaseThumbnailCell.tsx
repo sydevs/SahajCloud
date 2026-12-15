@@ -85,5 +85,3 @@ export const BaseThumbnailCell: React.FC<BaseThumbnailCellProps> = ({
     </SelectableCell>
   )
 }
-
-export default BaseThumbnailCell

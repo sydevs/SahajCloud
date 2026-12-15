@@ -31,7 +31,10 @@ export interface ItemTableRow {
   action?: null | (ActionPrompt & { href: string })
   /** Pills, most urgent first. */
   statuses: { pillStyle: StatusPillStyle; text: string }[]
-  /** The most urgent status's lines, one fact each, under the pills — the dashboard's own. */
+  /**
+   * The most urgent status's lines, one fact each, under the pills — the dashboard's own, less any
+   * `action` says.
+   */
   lines?: string[]
   /** When an event meets, as the dashboard shows under its title. */
   subtitle?: string

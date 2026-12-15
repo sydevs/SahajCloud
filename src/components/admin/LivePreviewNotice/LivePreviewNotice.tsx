@@ -37,7 +37,7 @@ const watchable = (url: LivePreviewURLType): boolean =>
  * is what {@link PREVIEW_SILENCE_MS} is sized against: navigating the frame away
  * ends any chance of a late handshake.
  */
-export function LivePreviewNotice() {
+function LivePreviewNotice() {
   const { appIsReady, iframeRef, isLivePreviewing, previewWindowType, setAppIsReady, setURL, url } =
     useLivePreviewContext()
 

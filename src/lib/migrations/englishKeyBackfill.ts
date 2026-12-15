@@ -137,14 +137,14 @@ function storageOf(dotted: string): { group: string; key: string } {
 
 /**
  * Everything a migration shipping a renamed translation key needs: every
- * locale's override moves from the old key to the new one wherever the new one
- * is blank, its review mark with it, and the old key goes. A `plural` key moves
- * its whole CLDR family. String keys only — a richText key is a column of its
- * own, which the schema migration Payload generates renames.
+ * locale's override moves to the new key wherever that is blank, its review
+ * mark with it, and the old key goes. A `plural` key moves its whole CLDR
+ * family. String keys only — a richText key is a column of its own, renamed by
+ * the schema migration Payload generates.
+ * `tests/unit/translation-renames.spec.ts` holds a `renamedFrom` to a call.
  *
- * `global` is the global's slug, `from` and `to` dotted schema paths. A schema's
- * `renamedFrom` is held to a migration calling this by
- * `tests/unit/translation-renames.spec.ts`.
+ * @public — its caller is a migration nobody has written yet, the same reason
+ * `lib-boundary.spec.ts` exempts this folder.
  */
 export async function renameTranslationKey(
   db: Executor,

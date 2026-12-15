@@ -140,6 +140,8 @@ export type AtlasSeoRegionContent = {
  * `paragraphs` carries the same plain-text-per-block shape an event's content
  * uses, so a host renders every route through one code path — it holds the
  * landing page's description when there is one, and is empty when there is not.
+ *
+ * @public Synced by raw GitHub URL, so its readers compile in another repo.
  */
 export type AtlasSeoRootContent = {
   paragraphs: string[]

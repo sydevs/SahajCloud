@@ -46,7 +46,7 @@ function ownerPage(owner: CanonicalOwner, locale: string | null | undefined) {
  * The route `owner`'s setup page shows bare: its script's `home`, else the region it claims.
  * `undefined` when it shows the world list.
  */
-export function ownerHomeRoute(
+function ownerHomeRoute(
   owner: CanonicalOwner,
   pathById: ReadonlyMap<number, string>,
 ): string | undefined {
@@ -111,7 +111,7 @@ export async function getCanonicalUrl(
 }
 
 /** One `<link rel="alternate">` row. */
-export interface PageAlternate {
+interface PageAlternate {
   hreflang: string
   href: string
 }

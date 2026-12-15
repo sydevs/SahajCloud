@@ -60,7 +60,7 @@ export const selectParameter = {
  * `populate` parameter. Required when `depth > 1`. Same bracket-notation rule
  * as `select`. Nested objects map collection slug → field selection.
  */
-export const populateParameter = {
+const populateParameter = {
   ...DEEP_OBJECT_QUERY_PARAMETER,
   name: 'populate',
   schema: {
@@ -122,7 +122,7 @@ export const pageParameter = {
  * includes `_status`, which is how a consumer asks which languages a document
  * is published in (#718).
  */
-export const localeParameter = {
+const localeParameter = {
   ...PARAMETER_BASE,
   name: 'locale',
   schema: { type: 'string', enum: [...LOCALE_CODES, 'all'] },

@@ -39,7 +39,7 @@ function toSiblingPath(path: string, siblingName: string): string {
  *    chosen. The sibling path is derived from this field's own path, so it works
  *    nested inside a group (e.g. `address`).
  */
-export const StringSelectField: TextFieldClientComponent = ({ field, path, readOnly }) => {
+const StringSelectField: TextFieldClientComponent = ({ field, path, readOnly }) => {
   const { label, localized, required, admin, admin: { description, custom } = {} } = field
   const config = (custom ?? {}) as StringSelectCustom
   const isRegion = config.source === 'region'

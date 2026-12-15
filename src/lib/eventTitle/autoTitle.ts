@@ -6,8 +6,6 @@ import { readTranslations } from '@/lib/translations/read'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
-export { composeEventTitleFromPlace } from './compose'
-
 import {
   addressPlaceName,
   composeEventTitleFromPlace,
@@ -79,7 +77,7 @@ export async function resolveTitleTemplates(
  * `afterRead` — on a write's response too, where joining the open transaction
  * lets a failed read roll the write back (`src/collections/AGENTS.md`).
  */
-export async function resolveTitlePlace(
+async function resolveTitlePlace(
   address: unknown,
   region: unknown,
   req: PayloadRequest,

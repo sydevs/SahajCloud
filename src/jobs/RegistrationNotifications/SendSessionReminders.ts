@@ -18,7 +18,7 @@ import { reminderWindow, reminderWindowWhere, withinReminderWindow } from './rem
 import { sendSessionReminder } from './sendSessionReminder'
 
 /** `type` slug for reminder entries in the registration's `activityLog`. */
-export const REMINDER_LOG_EVENT = 'session-reminder'
+const REMINDER_LOG_EVENT = 'session-reminder'
 
 /** Short, unambiguous date for the log's one-line summary. */
 function formatOccurrenceLabel(occurrenceIso: string): string {
