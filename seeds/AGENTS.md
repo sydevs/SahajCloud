@@ -181,6 +181,12 @@ seed route hands it over as `inlineData`, and `BaseImporter.loadDataFile` takes
 the uploaded copy in preference to a disk read. A script that parses that text
 as JSON does so itself; there is no shared reader for it.
 
+⚠ **This is the one uncalled path kept where the uncalled utilities below went**, and the
+asymmetry is deliberate: it is a guard against #471, which a new script cannot re-derive and
+which fails only on a deployed target. Step 5 of the checklist below sends every new data-file
+script into it, and `tests/unit/seed-data-files.spec.ts` holds `dataFiles.ts` as the whole
+registry. The deleted utilities guarded nothing and nothing pointed at them.
+
 ⚠ **The surface #1169's retired importers reached is gone** (#1397). `delays.ts`'s
 `rateLimitDelay` and `withRetry`, and the whole of `dataLoader.ts` and
 `cliParser.ts`, went when `pnpm knip` became a CI gate: a dead export has no
