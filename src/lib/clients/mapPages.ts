@@ -200,14 +200,22 @@ function pageKeys(client: MapPagesClient, reported: readonly string[] = []): Pag
 }
 
 /**
+ * The store and the reports, read once for however many passes a caller makes over them.
+ */
+function pageReader(client: MapPagesClient): (reported?: readonly string[]) => MapPage[] {
+  const stored = client.canonical?.pages ?? {}
+  const homes = reportedHomes(client, siteHosts(client.site?.domain))
+  return (reported = []) =>
+    pageKeys(client, reported).map((page) => pageFrom(client.site, homes, page, stored[page.key]))
+}
+
+/**
  * The pages the record itself names: the page chosen for each language, and every page a check
  * has loaded. No report is read, so {@link languagePageCandidates} can rank against this without
  * asking {@link mapPages} to rank against itself.
  */
 function storedPages(client: MapPagesClient): MapPage[] {
-  const stored = client.canonical?.pages ?? {}
-  const homes = reportedHomes(client, siteHosts(client.site?.domain))
-  return pageKeys(client).map((page) => pageFrom(client.site, homes, page, stored[page.key]))
+  return pageReader(client)()
 }
 
 /**
@@ -218,12 +226,10 @@ function storedPages(client: MapPagesClient): MapPage[] {
  * its own record attests, and failing that the one its newest report named.
  */
 export function mapPages(client: MapPagesClient): MapPage[] {
-  const stored = client.canonical?.pages ?? {}
-  const homes = reportedHomes(client, siteHosts(client.site?.domain))
-  const candidates = languagePageCandidates(client, storedPages(client))
-  return pageKeys(client, candidates).map((page) =>
-    pageFrom(client.site, homes, page, stored[page.key]),
-  )
+  const read = pageReader(client)
+  const stored = read()
+  const candidates = languagePageCandidates(client, stored)
+  return candidates.length ? read(candidates) : stored
 }
 
 /** The page chosen for a language, and the page that counts for it until a check places the pick. */
