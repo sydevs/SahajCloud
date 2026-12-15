@@ -17,7 +17,7 @@
 import type { RoutingMode } from '@/lib/clients/canonical'
 import { isHomeRoute, isValidCanonicalDomain } from '@/lib/clients/canonical'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import type { MapPageRow, SiteFields } from '@/lib/clients/site'
+import type { MapPageRow } from '@/lib/clients/site'
 import {
   isPrimaryPage,
   mapPageKey,
@@ -28,7 +28,6 @@ import {
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
 import { localeForLanguage } from '@/lib/locales'
-import type { ClientLanguagePageChoices } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /**
@@ -66,7 +65,6 @@ export interface MapPage {
 
 /** The `clients` fields the list is read from. Any of them may be missing from a narrow read. */
 export interface MapPagesClient extends MapPageRow {
-  site?: (SiteFields & { languagePages?: ClientLanguagePageChoices | null }) | null
   language?: string | null
   embedMetadata?: EmbedMetadata | null
 }

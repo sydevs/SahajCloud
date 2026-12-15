@@ -18,7 +18,7 @@ import type {
 } from '@/lib/clients/embedMetadata'
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { splitMountKey } from '@/lib/clients/verification'
-import type { ClientMapPages } from '@/payload-types'
+import type { ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /** The kinds of site the Install tab has a track for, as `site.track` stores them. */
@@ -198,7 +198,7 @@ export function isPrimaryPage(
  * rather than restated (#1396).
  */
 export interface MapPageRow {
-  site?: (SiteFields & { languagePages?: Record<string, string> | null }) | null
+  site?: (SiteFields & { languagePages?: ClientLanguagePageChoices }) | null
   canonical?: { pages?: ClientMapPages | null } | null
 }
 
