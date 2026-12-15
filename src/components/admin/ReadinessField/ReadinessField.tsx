@@ -22,7 +22,7 @@ import {
   sectionCardStyle,
 } from './styles'
 
-export type ReadinessFieldCustom = ReadinessFieldAdminCustom
+type ReadinessFieldCustom = ReadinessFieldAdminCustom
 
 /**
  * Tone for the section's status icon (and progress bar — they always match):

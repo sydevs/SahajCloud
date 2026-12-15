@@ -315,5 +315,3 @@ export const ToggleGroup: React.FC<ToggleGroupProps> = (props) => {
     </div>
   )
 }
-
-export default ToggleGroup

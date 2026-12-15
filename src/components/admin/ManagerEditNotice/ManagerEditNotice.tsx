@@ -4,7 +4,7 @@ import { useDocumentInfo, useModal } from '@payloadcms/ui'
 import React from 'react'
 
 import { HelpModal } from '@/components/admin/helpers/HelpModal'
-import { InfoBanner } from '@/components/admin/InfoBanner'
+import InfoBanner from '@/components/admin/InfoBanner'
 
 const MODAL_SLUG = 'manager-edit-help'
 
@@ -19,7 +19,7 @@ const MODAL_SLUG = 'manager-edit-help'
  * event's or a region's manager picker — because `managers` is hidden from
  * them, and Payload answers a hidden collection's document route with a 404.
  */
-export function ManagerEditNotice(): React.ReactElement | null {
+function ManagerEditNotice(): React.ReactElement | null {
   const { id, hasSavePermission } = useDocumentInfo()
   const { openModal } = useModal()
   if (!id || hasSavePermission) return null

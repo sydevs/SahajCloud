@@ -1,2 +1,2 @@
-export { virtualFieldInputs, type VirtualFieldCustom } from './declare'
+export { virtualFieldInputs } from './declare'
 export { virtualFieldsPlugin } from './plugin'

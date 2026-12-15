@@ -61,7 +61,7 @@ export type AtlasSeoDocument = WithGraph<AtlasSeoResponse>
  * public read on somebody else's page render, so one bad document must not take
  * the response down.
  */
-export function lexicalToParagraphs(value: unknown): string[] {
+function lexicalToParagraphs(value: unknown): string[] {
   return lexicalToPlainText(value)
     .split(/\n{2,}/)
     .map((paragraph) => paragraph.trim())

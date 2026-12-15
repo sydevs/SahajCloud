@@ -54,7 +54,7 @@ const embedMergeSql = (quotedSchema: string) => `
 `
 
 /** Response body of a successful `POST /api/clients/report`. */
-export interface ClientEmbedReportResponse {
+interface ClientEmbedReportResponse {
   ok: true
   /** Distinct mounts stored for this service after the merge. */
   mounts: number

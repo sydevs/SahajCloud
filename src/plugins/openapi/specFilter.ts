@@ -55,19 +55,19 @@ export const ALWAYS_HIDDEN_COLLECTIONS: ContentSlug[] = [
  * hidden from public docs, but whose custom subpaths (/for-audience, etc.)
  * remain visible. API clients should use only the curated custom endpoints.
  */
-export const CUSTOM_ENDPOINTS_ONLY_COLLECTIONS: ContentSlug[] = ['lectures', 'app-cards']
+const CUSTOM_ENDPOINTS_ONLY_COLLECTIONS: ContentSlug[] = ['lectures', 'app-cards']
 
 /**
  * HTTP operations excluded from public docs.
  * API clients only have read access (plus the public-intake POSTs).
  */
-export const EXCLUDED_OPERATIONS = ['delete', 'patch'] as const
+const EXCLUDED_OPERATIONS = ['delete', 'patch'] as const
 
 /**
  * Collections allowed to have POST operations visible.
  * These are collections where API clients can create new documents.
  */
-export const ALLOW_POST_FOR: CollectionSlug[] = ['user-submissions']
+const ALLOW_POST_FOR: CollectionSlug[] = ['user-submissions']
 
 export interface FilterOptions {
   /** Project/client role to filter collections by (null = all client role collections) */

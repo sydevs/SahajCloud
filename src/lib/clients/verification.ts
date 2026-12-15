@@ -27,7 +27,7 @@ import type { ClientCanonicalVerification } from '@/payload-types'
 
 /** Definitive failures — the embed is genuinely not working. These count. */
 export const VERIFICATION_FAILURE_REASONS = ['dns', 'http', 'marker-absent'] as const
-export type VerificationFailureReason = (typeof VERIFICATION_FAILURE_REASONS)[number]
+type VerificationFailureReason = (typeof VERIFICATION_FAILURE_REASONS)[number]
 
 /**
  * We learned nothing. These must **never** count toward {@link CANONICAL_FAILURE_LIMIT}.
@@ -43,7 +43,7 @@ export const VERIFICATION_INCONCLUSIVE_REASONS = [
   'quota',
   'bot-challenge',
 ] as const
-export type VerificationInconclusiveReason = (typeof VERIFICATION_INCONCLUSIVE_REASONS)[number]
+type VerificationInconclusiveReason = (typeof VERIFICATION_INCONCLUSIVE_REASONS)[number]
 
 /**
  * What each post-install SEO check looks at (#1055). Each is something a
@@ -105,7 +105,7 @@ export type VerifiedEmbed = NonNullable<CanonicalVerification['verified']>
 export type SeoCheckResult = NonNullable<CanonicalVerification['seo']>['results'][number]
 
 /** One attempt, newest first in {@link CanonicalVerification.attempts}. */
-export type VerificationAttempt = CanonicalVerification['attempts'][number]
+type VerificationAttempt = CanonicalVerification['attempts'][number]
 
 /** Consecutive definitive failures before canonical ownership is switched off. */
 export const CANONICAL_FAILURE_LIMIT = 3
@@ -134,10 +134,10 @@ export const ROUTING_PROBE_FAILURE_LIMIT = 3
 export const MAX_VERIFICATION_ATTEMPTS = 10
 
 /** Normal re-check interval once an embed is verified. */
-export const VERIFY_INTERVAL_MS = 24 * 60 * 60 * 1000
+const VERIFY_INTERVAL_MS = 24 * 60 * 60 * 1000
 
 /** Retry sooner when we learned nothing — the fault is likely ours and transient. */
-export const VERIFY_INCONCLUSIVE_RETRY_MS = 60 * 60 * 1000
+const VERIFY_INCONCLUSIVE_RETRY_MS = 60 * 60 * 1000
 
 /**
  * What one routing probe concluded.

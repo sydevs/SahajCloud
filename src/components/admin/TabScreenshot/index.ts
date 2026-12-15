@@ -1,1 +1,1 @@
-export { TabScreenshot, default } from './TabScreenshot'
+export { default } from './TabScreenshot'

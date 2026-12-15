@@ -320,6 +320,8 @@ describe('openItem', () => {
 
   describe('a service with a problem on its site (#1055)', () => {
     const PAGE = 'https://yogaessonne.fr/carte'
+    /** Under the widget's 280×360 floors, which the lines and the prompt quote (#1264). */
+    const BOX = { width: 220, height: 640, page: PAGE }
     const service = (
       overrides: Partial<Extract<OpenItemRow, { kind: 'service'; notInstalled: null }>> = {},
     ): OpenItemRow => ({
@@ -330,7 +332,9 @@ describe('openItem', () => {
       notInstalled: null,
       owned: false,
       releasedAt: null,
+      searchProblem: true,
       title: 'Yoga Essonne',
+      tooSmall: null,
       ...overrides,
     })
     const review = { label: 'Review', target: { collection: 'clients', id: 43, view: 'install' } }
@@ -339,8 +343,9 @@ describe('openItem', () => {
     const lead = {
       href: PAGE,
       link: 'your site',
-      text: 'The map was not detected on ',
+      text: 'Check ',
     }
+    const missing = { before: ', then ', lead, link: 'review the install' }
 
     it('dates a search problem, and sends the reader to the Install tab', () => {
       const item = openItem(service(), NOW)
@@ -355,12 +360,63 @@ describe('openItem', () => {
       expect(rowTarget(item.row)).toEqual({ collection: 'clients', id: 43, view: 'install' })
     })
 
-    it('says what is wrong in the sentence that carries the link', () => {
+    it('says what fixing a search problem buys', () => {
       expect(promptOf(service())).toEqual({
-        after: '',
-        before: 'Google is unable to read your map embed. ',
-        link: 'Review it',
+        after: ' so that Google can read your map.',
+        link: 'Review the install',
       })
+    })
+
+    it('reports an embed too small to browse in, with the box and the floors (#1322)', () => {
+      const item = openItem(service({ searchProblem: false, tooSmall: BOX }), NOW)
+      expect(item.statuses.map((s) => s.key)).toEqual(['embed-too-small'])
+      expect(item.placing).toMatchObject({
+        action: review,
+        label: 'Map too small',
+        lines: ['220×640 pixels — needs at least 280×360', 'Checked 4 Nov 2026'],
+        pill: 'warning',
+        rank: 3,
+      })
+      expect(item.counts).toBe(true)
+      expect(item.filters).toEqual([])
+    })
+
+    it('says the size in the sentence alone, and links the page it was measured on', () => {
+      const { placing } = openItem(service({ searchProblem: false, tooSmall: BOX }), NOW)
+      expect(actionPrompt(placing)).toEqual({
+        after: '.',
+        before:
+          'Your atlas embed is too small. It’s currently 220×640 pixels, but it needs to be at least 280×360 pixels. Check ',
+        href: PAGE,
+        link: 'your site',
+      })
+      expect(placing.promptLines).toEqual(['Checked 4 Nov 2026'])
+    })
+
+    it('shows both when the box and a search check are wrong, the box first', () => {
+      const item = openItem(service({ tooSmall: BOX }), NOW)
+      expect(item.statuses.map((s) => s.key)).toEqual(['embed-too-small', 'search-problem'])
+      expect(item.placing.key).toBe('embed-too-small')
+    })
+
+    it('says nothing about the box on an embed that fits', () => {
+      expect(openItem(service(), NOW).statuses.map((s) => s.key)).toEqual(['search-problem'])
+    })
+
+    // The loader emits no such row. `placing` is read unguarded, so the fold
+    // owes an answer rather than an empty list.
+    it('answers up to date for a row carrying no problem at all', () => {
+      const item = openItem(service({ searchProblem: false }), NOW)
+      expect(item.placing.key).toBe('up-to-date')
+      expect(item.counts).toBe(false)
+    })
+
+    it('reports only the missing map once the misses released the region', () => {
+      const item = openItem(
+        service({ missingOn: PAGE, releasedAt: '2026-11-03T03:00:00.000Z', tooSmall: BOX }),
+        NOW,
+      )
+      expect(item.statuses.map((s) => s.key)).toEqual(['map-not-found'])
     })
 
     it('reports a missing map instead, ranked with Overdue', () => {
@@ -374,19 +430,15 @@ describe('openItem', () => {
         rank: 2,
       })
       expect(promptOf(service({ missingOn: PAGE }))).toEqual({
-        after: '',
-        before: '. ',
-        lead,
-        link: 'Review it',
+        ...missing,
+        after: '.',
       })
     })
 
     it('tells an owner what the map is keeping, with no count of the misses', () => {
       expect(promptOf(service({ missingOn: PAGE, owned: true }))).toEqual({
-        after: ' so that we can continue to send search engines (Google) to your website.',
-        before: '. ',
-        lead,
-        link: 'Review it',
+        ...missing,
+        after: ' so that we can keep sending people from Google to your website.',
       })
     })
 
@@ -394,10 +446,9 @@ describe('openItem', () => {
       expect(
         promptOf(service({ missingOn: PAGE, releasedAt: '2026-11-03T03:00:00.000Z' })),
       ).toEqual({
-        after: ', and contact us if you need help.',
-        before: ', so we can no longer send search engines (Google) to your website. ',
-        lead,
-        link: 'Review it',
+        ...missing,
+        after:
+          '. Until the map is back, we cannot send people from Google to your website. Contact us if you need help.',
       })
     })
 
@@ -421,19 +472,13 @@ describe('openItem', () => {
         rank: 4,
       })
       expect(item.since).toBe('2026-11-04T07:00:00.000Z')
-      expect(actionPrompt(item.placing)).toEqual({
-        ...followUp,
-        before: 'This service has not installed the atlas yet. ',
-      })
+      expect(actionPrompt(item.placing)).toEqual(followUp)
     })
 
     it('tells a detected but unconfirmed install apart from one not started', () => {
       const item = openItem(notInstalled('unconfirmed'), NOW)
       expect(item.placing.lines[0]).toBe('Atlas detected, not yet confirmed')
-      expect(actionPrompt(item.placing)).toEqual({
-        ...followUp,
-        before: 'The atlas was found on this site but has not been confirmed. ',
-      })
+      expect(actionPrompt(item.placing)).toEqual(followUp)
     })
   })
 

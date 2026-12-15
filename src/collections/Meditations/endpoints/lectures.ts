@@ -52,9 +52,9 @@ const CANDIDATE_SELECT: LecturesSelect<true> = {
 }
 
 /** Which selection strategy produced the `docs` in a related-lectures response. */
-export type RelatedLecturesSource = 'relevance' | 'audience-fallback'
+type RelatedLecturesSource = 'relevance' | 'audience-fallback'
 
-export type RelatedLecturesResponse = {
+type RelatedLecturesResponse = {
   docs: LecturePlayerData[]
   /**
    * `'relevance'` when `docs` are ranked by topical overlap with the meditation;

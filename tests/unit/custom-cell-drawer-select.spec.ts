@@ -35,9 +35,9 @@ vi.mock('next/link', () => ({
 }))
 
 // `vi.mock` is hoisted above these imports, so every cell sees the stand-in.
-import { AbuseScoreCell } from '@/components/admin/AbuseScore/AbuseScoreCell'
-import { ColorCell } from '@/components/admin/ColorField/ColorCell'
-import { RelationshipCountCell } from '@/components/admin/RelationshipCountCell/RelationshipCountCell'
+import AbuseScoreCell from '@/components/admin/AbuseScore/AbuseScoreCell'
+import ColorCell from '@/components/admin/ColorField/ColorCell'
+import RelationshipCountCell from '@/components/admin/RelationshipCountCell/RelationshipCountCell'
 
 /** An Authors row as the list view hands it to a cell. */
 const row = { id: 4, name: 'Shri Mataji' }

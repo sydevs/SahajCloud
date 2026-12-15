@@ -37,7 +37,7 @@ const LABEL = 'How often does this class meet?'
  * Choosing On-demand leaves the recurrence alone — the schedule is hidden, not
  * cleared — so choosing a pace again restores it.
  */
-export const EventFrequencyField: UIFieldClientComponent = ({ field, readOnly }) => {
+const EventFrequencyField: UIFieldClientComponent = ({ field, readOnly }) => {
   const inactive = useField<boolean>({ path: 'inactive' })
   const recurrence = useField<string | null>({ path: 'schedule.recurrenceType' })
   const value = inactive.value ? ON_DEMAND : recurrence.value || ONCE

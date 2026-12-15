@@ -41,8 +41,8 @@ vi.mock('@payloadcms/ui', () => ({
   useLivePreviewContext: () => ({ iframeRef: stub.iframeRef, url: stub.url }),
 }))
 
-const { AdjustedColors } = await import('@/components/admin/AtlasPreview/AdjustedColors')
-const { MapPreviewField } = await import('@/components/admin/AtlasPreview/MapPreviewField')
+const { default: AdjustedColors } = await import('@/components/admin/AtlasPreview/AdjustedColors')
+const { default: MapPreviewField } = await import('@/components/admin/AtlasPreview/MapPreviewField')
 
 const ATLAS = 'http://localhost:5173'
 

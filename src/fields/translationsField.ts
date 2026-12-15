@@ -121,7 +121,7 @@ function pascalCase(...segments: (string | undefined)[]): string {
  *   refusal goes, and with it the sweep that existed to avoid it
  *   (`src/globals/AGENTS.md`).
  */
-export function stringsSchema({
+function stringsSchema({
   fieldName,
   globalSlug,
   parentGroup,

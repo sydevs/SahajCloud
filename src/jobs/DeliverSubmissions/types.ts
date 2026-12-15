@@ -60,7 +60,7 @@ export interface DeliveryContext {
  * the `activityLog` entry and the `failed` status, and spend all three retries
  * on a refusal that cannot change.
  */
-export type SubmissionDeliverer = (context: DeliveryContext) => Promise<DeliveryOutcome>
+type SubmissionDeliverer = (context: DeliveryContext) => Promise<DeliveryOutcome>
 
 /**
  * One submission type's delivery, and what delivering it means for the row.
@@ -76,7 +76,7 @@ export type SubmissionDeliverer = (context: DeliveryContext) => Promise<Delivery
  * omitting the row is a compile error, where an optional outcome field would
  * default silently to the wrong one.
  */
-export interface SubmissionDelivery {
+interface SubmissionDelivery {
   deliver: SubmissionDeliverer
   deliveredStatus: UserSubmission['status']
 }

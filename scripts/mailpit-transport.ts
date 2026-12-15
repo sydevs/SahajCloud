@@ -110,7 +110,7 @@ export function toMailpitMessage(mail: NormalizedMail) {
 }
 
 /** One captured message, as the closing report lists it. */
-export interface CapturedPreview {
+interface CapturedPreview {
   label: string
   note: string
   url: string

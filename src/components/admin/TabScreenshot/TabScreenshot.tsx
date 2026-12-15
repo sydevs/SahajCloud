@@ -13,7 +13,7 @@ import React from 'react'
  * `screenshot` in `translationsSchema.json`. UI-only — does not read or
  * write any field data.
  */
-export const TabScreenshot: UIFieldClientComponent = ({ field }) => {
+const TabScreenshot: UIFieldClientComponent = ({ field }) => {
   const custom = field?.admin?.custom as { screenshot?: string; caption?: string } | undefined
 
   const src = custom?.screenshot

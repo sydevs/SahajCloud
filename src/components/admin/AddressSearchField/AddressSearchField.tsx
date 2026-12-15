@@ -125,7 +125,7 @@ function usePayloadSearchTheme(): GeocoderProps['theme'] {
  * `manual` sentinel — also the fallback when no `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN`
  * is configured.
  */
-export const AddressSearchField: TextFieldClientComponent = ({ field, path, readOnly }) => {
+const AddressSearchField: TextFieldClientComponent = ({ field, path, readOnly }) => {
   const { label, localized, required, admin } = field
   const description = admin?.description
   const config = (admin?.custom ?? {}) as {
