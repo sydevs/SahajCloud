@@ -20,7 +20,7 @@ export interface LegacyLanguagePage {
 }
 
 /** What one `clients` row carries into the move. */
-export interface LegacyMapPageStorage {
+interface LegacyMapPageStorage {
   domain?: null | string
   /** `site.page`, the atlas address's path on `domain`. */
   page?: null | string

@@ -83,7 +83,7 @@ export const MAX_LANGUAGE_PAGE_CANDIDATES = 8
  * pick is stored and one rule reading it: picking another page in that language rewrites the
  * address, with everything a new address costs.
  */
-export function languageChoices(client: MapPagesClient): Record<string, string> {
+function languageChoices(client: MapPagesClient): Record<string, string> {
   const page = client.site?.page
   return {
     ...(client.site?.languagePages ?? {}),

@@ -111,7 +111,7 @@ export type VerifiedEmbed = NonNullable<MapPageRecord['verified']>
 export type SeoCheckResult = NonNullable<MapPageRecord['seo']>['results'][number]
 
 /** One attempt, newest first in {@link MapPageRecord.attempts}. */
-export type VerificationAttempt = MapPageRecord['attempts'][number]
+type VerificationAttempt = MapPageRecord['attempts'][number]
 
 /** Consecutive definitive failures before canonical ownership is switched off. */
 export const CANONICAL_FAILURE_LIMIT = 3
