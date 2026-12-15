@@ -1,1 +1,1 @@
-export { RelationshipCountCell, default } from './RelationshipCountCell'
+export { default } from './RelationshipCountCell'

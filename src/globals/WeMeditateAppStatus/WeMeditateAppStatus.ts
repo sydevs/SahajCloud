@@ -110,7 +110,6 @@ export const WeMeditateAppStatus = buildStatusGlobalConfig(WeMeditateAppStatusSp
 export {
   appCardsSection,
   appConfigSection,
-  extractWeMeditateAppStatusConfig,
   lecturesSection,
   lessonsSection,
   pagesSection,

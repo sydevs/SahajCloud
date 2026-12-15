@@ -1,3 +1,6 @@
+// `rawTimeZones`, never `getTimeZones()`: that call sorts on
+// `currentTimeOffsetInMinutes`, which every DST boundary moves, and resolves
+// each zone through `Intl`, dropping any the host's ICU cannot format (#722).
 import { rawTimeZones } from '@vvo/tzdb'
 import { defaultTimezones } from 'payload/shared'
 
@@ -9,43 +12,35 @@ export interface TimezoneOption {
 }
 
 /**
- * The full IANA timezone set, sourced deterministically from the **pinned**
- * `@vvo/tzdb` package (its bundled tz database). We do NOT use
- * `Intl.supportedValuesOf('timeZone')`: every `timezone: true` companion field
- * bakes a Postgres enum from this list,
- * so it MUST be identical on the machine that generates the migration and on
- * every runtime — and `Intl` varies with the host's ICU version (e.g.
- * `Asia/Calcutta` vs `Asia/Kolkata`). A pinned package is identical everywhere.
+ * The full IANA timezone set, built at module load from the **pinned**
+ * `@vvo/tzdb`, never `Intl.supportedValuesOf('timeZone')`: each `timezone: true`
+ * field bakes a Postgres enum from it, so the machine that generates the
+ * migration and every runtime must agree, and `Intl` moves with the host's ICU.
  *
- * Built once at module load: Payload's curated `defaultTimezones` first (keeping
- * their friendly labels), then every `@vvo/tzdb` zone **and its aliases** — so
- * legacy IANA names the Atlas data uses (`Europe/Kiev`, `Australia/Melbourne`,
- * `America/Belem`, …) resolve, not just the canonical `Europe/Kyiv` /
- * `Australia/Sydney`. Bumping `@vvo/tzdb` widens or reorders the enums → needs
- * a migration either way.
- *
- * ⚠ **The order is schema too, so take it from neither the host nor the clock**
- * (#722). Sort on `rawOffsetInMinutes`, fixed for a zone, and read the static
- * `rawTimeZones`. `getTimeZones()` fails both: it sorts on
- * `currentTimeOffsetInMinutes`, which every DST boundary moves, and it resolves
- * each zone through `Intl`, silently dropping any the host's ICU cannot format.
- *
+ * ⚠ **The order is schema too, so take it from neither the host, the clock**
+ * (#722) **nor the tzdb data**: the list is keyed on each value's own name, so
+ * no offset change and no promotion out of a `group` can move it (#1405).
  * `tests/unit/timezone-options.spec.ts` pins both membership and order.
  */
 export const SUPPORTED_TIMEZONES: TimezoneOption[] = (() => {
   const byValue = new Map<string, TimezoneOption>()
   // `@vvo/tzdb` omits plain `UTC`; seed it as a first-class option.
   byValue.set('UTC', { label: '(UTC+00:00) Coordinated Universal Time', value: 'UTC' })
+  // Payload's curated list claims its 47 values first, for their friendlier labels.
   for (const { label, value } of defaultTimezones) {
     if (!byValue.has(value)) byValue.set(value, { label, value })
   }
   // Compare code units, never `localeCompare` — collation varies with the host's
   // ICU version, the same dependency this module exists to avoid.
   const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
-  const zones = [...rawTimeZones].sort(
-    (a, b) => a.rawOffsetInMinutes - b.rawOffsetInMinutes || byName(a.name, b.name),
-  )
-  for (const zone of zones) {
+  // Each zone brings its aliases, so legacy IANA names the Atlas data uses
+  // (`Europe/Kiev`, `Australia/Melbourne`, `America/Belem`, …) resolve too, not
+  // only the canonical `Europe/Kyiv` / `Australia/Sydney`.
+  //
+  // Read in export order: it decides only whose `rawFormat` labels a value two
+  // zones both claim, and no value is claimed twice at the pinned data. A refresh
+  // that re-introduces one turns the reversal case in the spec red.
+  for (const zone of rawTimeZones) {
     for (const value of [zone.name, ...zone.group]) {
       if (!byValue.has(value)) byValue.set(value, { label: zone.rawFormat, value })
     }
@@ -61,7 +56,7 @@ export const SUPPORTED_TIMEZONES: TimezoneOption[] = (() => {
     const hh = String(Math.abs(utcOffset)).padStart(2, '0')
     if (!byValue.has(value)) byValue.set(value, { label: `(UTC${sign}${hh}:00) ${value}`, value })
   }
-  return [...byValue.values()]
+  return [...byValue.values()].sort((a, b) => byName(a.value, b.value))
 })()
 
 /**

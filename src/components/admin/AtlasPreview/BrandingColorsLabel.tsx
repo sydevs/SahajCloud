@@ -17,7 +17,7 @@ const COLUMNS = Object.keys(BRAND_COLOR_LABELS) as BrandColorColumn[]
  * It clears the columns rather than writing the defaults: an unset colour
  * follows a later change to the defaults, and a copied one would not.
  */
-export const BrandingColorsLabel: GroupFieldLabelClientComponent = ({ field }) => {
+const BrandingColorsLabel: GroupFieldLabelClientComponent = ({ field }) => {
   const fields = {
     color1: useField<null | string>({ path: 'color1' }),
     color2: useField<null | string>({ path: 'color2' }),

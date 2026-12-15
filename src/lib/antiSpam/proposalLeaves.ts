@@ -140,7 +140,7 @@ function count(leaves: ProposalLeaves): number {
  * and `direction` keys: 200 refused a 20-paragraph description, 2000 clears
  * about 180.
  *
- * Exported so a spec sizes its fixtures off the bound instead of restating it.
+ * `MAX_LEAVES` is exported so a spec sizes fixtures off the bound.
  */
-export const MAX_DEPTH = 20
 export const MAX_LEAVES = 2000
+const MAX_DEPTH = 20

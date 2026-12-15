@@ -28,5 +28,3 @@ export const ImportClassesLabel: JoinFieldLabelClientComponent = ({ field }) => 
     </LabelWithAction>
   )
 }
-
-export default ImportClassesLabel

@@ -40,7 +40,7 @@ const MIME_TYPES: Record<string, string> = {
  * actors let a row land on any lifecycle state: `import` is the writer for a
  * file that decides (`tests/AGENTS.md`).
  */
-export const FIXTURE_CONTEXT: RequestContext = withActor(
+const FIXTURE_CONTEXT: RequestContext = withActor(
   withActor({ fixture: true }, EVENT_MACHINE, 'import'),
   SUBMISSION_MACHINE,
   'import',

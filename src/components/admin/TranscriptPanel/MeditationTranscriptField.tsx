@@ -30,5 +30,3 @@ export const MeditationTranscriptField: UIFieldClientComponent = () => {
     />
   )
 }
-
-export default MeditationTranscriptField

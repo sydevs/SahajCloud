@@ -8,7 +8,13 @@ import { labelForPath } from '@/collections/UserSubmissions/lifecycle/proposedCh
 import { OPEN_REVIEW_STATUSES, VERDICT_LABELS } from '@/collections/UserSubmissions/statuses'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import { getRegionManagers, getRegionTree, type RegionTree } from '@/lib/atlas/regionTree'
-import { hasSearchListings, ownedHost, primaryPageUrl, reportedMountsFor } from '@/lib/clients/site'
+import {
+  hasSearchListings,
+  ownedHost,
+  primaryPageUrl,
+  reportedMountsFor,
+  verifiedPageUrl,
+} from '@/lib/clients/site'
 import { buildEventQualityReport } from '@/lib/eventQuality'
 import { resolveTitleTemplates } from '@/lib/eventTitle/autoTitle'
 import { listingProgressFromReport } from '@/lib/notifications/listingProgress'
@@ -377,15 +383,25 @@ async function readServiceRows(
       Boolean(doc.site?.track) &&
       hasSearchListings(doc.site?.track) &&
       (seo?.results ?? []).some((result) => result.status === 'fail')
-    if (!missingOn && !searchProblem) return []
+    const verified = verification?.verified
+    const tooSmall = verified?.tooSmall
+      ? { ...verified.tooSmall, page: verifiedPageUrl(verified) }
+      : null
+    if (!missingOn && !searchProblem && !tooSmall) return []
+    // ⚠ The date behind the status that places the row, by the push order in
+    // `serviceStatuses`. A skipped SEO run keeps its old `seo.at`, which would
+    // date a box measured tonight months back.
+    const checkedAt = missingOn ? verification?.attempts[0]?.at : tooSmall ? verified?.at : seo?.at
     return [
       {
         ...head,
         notInstalled: null,
-        checkedAt: (missingOn ? verification?.attempts[0]?.at : seo?.at) ?? doc.updatedAt,
+        checkedAt: checkedAt ?? doc.updatedAt,
         missingOn,
         owned: ownedHost(doc) !== null,
         releasedAt: verification?.releasedAt ?? null,
+        searchProblem,
+        tooSmall,
       },
     ]
   })

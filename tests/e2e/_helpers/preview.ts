@@ -19,7 +19,7 @@ import { PREVIEW_ADMIN_ADDRESS } from '../../../src/lib/preview/proxy'
  */
 export const PREVIEW_ADMIN = { email: PREVIEW_ADMIN_ADDRESS }
 
-export function getBaseUrl(): string {
+function getBaseUrl(): string {
   return process.env.PREVIEW_URL ?? 'http://localhost:3000'
 }
 

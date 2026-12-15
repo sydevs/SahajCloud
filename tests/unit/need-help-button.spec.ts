@@ -26,7 +26,7 @@ vi.mock('@payloadcms/ui', () => ({
 
 vi.mock('@/components/admin/helpers/HelpModal', () => ({ HelpModal: () => null }))
 
-import { NeedHelpButton } from '@/components/admin/NeedHelpButton/NeedHelpButton'
+import NeedHelpButton from '@/components/admin/NeedHelpButton/NeedHelpButton'
 
 const WIDTH = 96
 

@@ -42,7 +42,7 @@ export interface ClassEntry {
   regionManager: null | { email: string; name: string; region: string }
 }
 
-export interface RegionEntry {
+interface RegionEntry {
   title: string
   /** Classes on the map across the region, or `null` when it could not be counted. */
   classCount: null | number
@@ -78,7 +78,7 @@ export interface WebsiteEntry {
   viewUrl: null | string
 }
 
-export interface PageEntry {
+interface PageEntry {
   title: string
   editUrl: string
   viewUrl: null | string

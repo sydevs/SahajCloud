@@ -406,7 +406,7 @@ describe('buildMilestones', () => {
 
   // The reviewer's ask: the size has to be visible where the volunteer reads how far the install
   // got, not only in a banner above it (#1264).
-  it('marks the room row with the measured box when the widget called it too small', () => {
+  it('marks the room row with the size it needs when the widget called it too small', () => {
     const list = milestones({
       verification: verified({
         verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } },
@@ -415,7 +415,7 @@ describe('buildMilestones', () => {
     expect(list.find((m) => m.id === 'room')).toMatchObject({
       state: 'failed',
       status: 'Needs fixing',
-      note: '220×640 pixels — too small for the map',
+      note: 'Embed size must be increased to at least 280×360 pixels.',
     })
   })
 

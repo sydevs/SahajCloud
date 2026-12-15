@@ -27,7 +27,7 @@ import { capture } from './capture'
  * Railway log query the same way two fingerprints split a Sentry issue. The
  * `source` field below says which path denied.
  */
-export const CREDENTIAL_REJECTED_MESSAGE = 'API credential presented and rejected'
+const CREDENTIAL_REJECTED_MESSAGE = 'API credential presented and rejected'
 
 /** Which denial path saw it. Payload's error hook, or the endpoint guard. */
 export type RejectionSource = 'sentryPlugin' | 'requireActiveClient'

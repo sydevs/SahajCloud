@@ -17,7 +17,7 @@ export interface ProjectRequestContext<TConfig> {
  * Display metadata for one stable check key. Read by the generator
  * script and serialized into `statusConfig.json` for the admin widget.
  */
-export interface CheckMetadata {
+interface CheckMetadata {
   label: string
   description: string
 }
@@ -31,7 +31,7 @@ interface BaseGroupSpec {
   optional?: boolean
 }
 
-export interface DocumentsGroupSpec<TSectionCtx, TConfig> extends BaseGroupSpec {
+interface DocumentsGroupSpec<TSectionCtx, TConfig> extends BaseGroupSpec {
   type: 'documents'
   /**
    * Returns one row per document — each row carries inline `{ key, passed }`
@@ -43,7 +43,7 @@ export interface DocumentsGroupSpec<TSectionCtx, TConfig> extends BaseGroupSpec 
   ) => Promise<DocumentReport[]>
 }
 
-export interface AggregateEvaluateResult {
+interface AggregateEvaluateResult {
   /**
    * The passing count, compared against `threshold`. Required when `items` is
    * absent; omit it when `items` is present (the runner recomputes `actual`
@@ -53,7 +53,7 @@ export interface AggregateEvaluateResult {
   items?: Array<{ id: string | number; label: string; checks: CheckResult[] }>
 }
 
-export interface AggregateGroupSpec<TSectionCtx, TConfig> extends BaseGroupSpec {
+interface AggregateGroupSpec<TSectionCtx, TConfig> extends BaseGroupSpec {
   type: 'aggregate'
   threshold: number
   /**
@@ -120,14 +120,14 @@ export interface SectionSpec<TConfig, TSectionCtx = void> {
  * `null` (or missing entry) marks the group as non-linkable in the widget —
  * rows render as plain text instead of deep-link anchors.
  */
-export type GroupCollectionMap = Record<string, string | null>
+type GroupCollectionMap = Record<string, string | null>
 
 /**
  * Optional per-section global slug for the "Edit configuration" header link
  * — used when the section's rows aren't themselves backed by a collection
  * (e.g. translations rows, vibe-check identifier rows).
  */
-export type SectionConfigFallback = Record<string, { type: 'global'; slug: string }>
+type SectionConfigFallback = Record<string, { type: 'global'; slug: string }>
 
 export interface StatusGlobalSpec<TConfig> {
   slug: string

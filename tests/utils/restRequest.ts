@@ -21,7 +21,7 @@ type TestConfig = Awaited<ReturnType<typeof createTestEnvironment>>['config']
  * throws straight past all of it, which is why `database-cast-errors.int.spec.ts`
  * can only assert the mapper against a caught error and says so in its docblock.
  */
-export interface RestRequestInit {
+interface RestRequestInit {
   method?: string
   /** JSON body. Serialized, with `Content-Type: application/json` set. */
   json?: unknown

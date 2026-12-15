@@ -112,7 +112,7 @@ export function isTrustedReq(req: PayloadRequest | undefined): boolean {
  * `args` is optional because payload's global signature declares it so. Read
  * it through {@link readOperationArgs}.
  */
-export interface ClientReadGateArgs {
+interface ClientReadGateArgs {
   args?: unknown
   /**
    * A global read reports the same `'read'` literal a collection read does

@@ -246,7 +246,7 @@ export function pageLocale(html: string, siteLanguage?: string | null): LocaleCo
 }
 
 /** The bare language a page declares — `nl` for `nl-NL` — or `null` where it states none. */
-export function pageLanguage(html: string): string | null {
+function pageLanguage(html: string): string | null {
   return (loaderLocale(html) ?? htmlLang(html))?.split('-')[0].toLowerCase() || null
 }
 

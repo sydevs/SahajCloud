@@ -26,6 +26,13 @@ One self-contained folder per plugin or adapter, with its public API in an `inde
 Consumers (including `payload.config.ts`) import from `@/plugins/<name>`. Work with two callers
 inside a plugin gets its own module beside them, not a home in one caller's wiring file (#1113).
 
+⚠ **A barrel carries what the plugin is registered for, not everything it exports.** Two leaves
+are imported directly and named here because nothing else records the seam: client code takes
+`@/plugins/access/config`, `/adminOnly` or `/types` (see "Barrels" below for why), and a
+collection takes `@/plugins/storage/urlFields` — a field factory eight collections and
+`src/fields/publicUrlFields.ts` call, which through the barrel would pull `storagePlugin` and its
+adapters into every one of them.
+
 ⚠ **`login/` owns its endpoints** (`src/plugins/login/endpoints/`), unlike every other plugin
 here, which wires definitions kept beside their collection. They are factories, built once per
 collection the plugin's `collections` option names, so no single collection can hold them. What

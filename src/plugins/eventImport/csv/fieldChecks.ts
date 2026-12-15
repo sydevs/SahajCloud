@@ -37,7 +37,7 @@ const FORMULA_RE =
 const SCIENTIFIC_RE = /^[+-]?\d+(?:[.,]\d+)?E[+-]?\d+$/i
 
 /** A value as a message quotes it: shortened, with invisible characters spelled out. */
-export function echo(value: string): string {
+function echo(value: string): string {
   const visible = value.replace(
     /[\p{Cc}\p{Cf}]/gu,
     (char) => `U+${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`,

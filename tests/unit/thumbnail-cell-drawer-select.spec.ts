@@ -42,8 +42,8 @@ vi.mock('@/components/admin/ThumbnailCell/relationshipDocLoader', () => ({
 
 // `vi.mock` is hoisted above these imports, so every cell sees the stand-in.
 import { BaseThumbnailCell } from '@/components/admin/ThumbnailCell/BaseThumbnailCell'
-import { PreviewUrlThumbnailCell } from '@/components/admin/ThumbnailCell/PreviewUrlThumbnailCell'
-import { RelationshipThumbnailCell } from '@/components/admin/ThumbnailCell/RelationshipThumbnailCell'
+import PreviewUrlThumbnailCell from '@/components/admin/ThumbnailCell/PreviewUrlThumbnailCell'
+import RelationshipThumbnailCell from '@/components/admin/ThumbnailCell/RelationshipThumbnailCell'
 
 /** A Files row as the list view hands it to a cell. */
 const row = {

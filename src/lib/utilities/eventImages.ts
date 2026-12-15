@@ -9,7 +9,7 @@ import type { Image } from '@/payload-types'
  * naming `url` alone yields `null` and the image silently disappears rather
  * than erroring (see the co-select rule in `docs/rules/endpoints.md`).
  */
-export const IMAGE_SELECT: SelectType = { url: true, alt: true, filename: true }
+const IMAGE_SELECT: SelectType = { url: true, alt: true, filename: true }
 
 /** What {@link IMAGE_SELECT} actually returns — the rest of `Image` is absent. */
 export type EventImage = Pick<Image, 'id' | 'url' | 'alt' | 'filename'>

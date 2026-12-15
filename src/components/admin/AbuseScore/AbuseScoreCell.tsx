@@ -11,7 +11,7 @@ import { AbuseScoreDisplay } from './AbuseScoreDisplay'
  * Cell component for abuse score in list views.
  * Receives pre-computed value via cellData from the virtual field's afterRead hook.
  */
-export const AbuseScoreCell: React.FC<DefaultCellComponentProps> = ({
+const AbuseScoreCell: React.FC<DefaultCellComponentProps> = ({
   cellData,
   collectionSlug,
   link,

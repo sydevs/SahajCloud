@@ -10,7 +10,7 @@ import { AbuseScoreDisplay } from './AbuseScoreDisplay'
  * Field component for abuse score in edit views (beforeInput).
  * Uses useField hook to access the virtual field's computed value.
  */
-export const AbuseScoreField: React.FC = () => {
+const AbuseScoreField: React.FC = () => {
   const { value } = useField<ClientAbuseScore | null>()
   return (
     <div style={{ paddingBottom: 'calc(var(--base) * 0.5)' }}>

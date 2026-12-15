@@ -12,7 +12,8 @@ type LockedField = { name: string; read: FieldAccess }
 
 /**
  * This field's `read` lock, or `undefined` for a field without one — shared
- * with the sweep in `managers-access.int.spec.ts`, so the two cannot disagree
+ * with the sweeps in `managers-access.int.spec.ts` and
+ * `legacy-data-access.int.spec.ts`, so they cannot disagree with this hook
  * about what counts as locked.
  */
 export function readLockOf(field: FlattenedField | Field): FieldAccess | undefined {

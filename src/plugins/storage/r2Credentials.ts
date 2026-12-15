@@ -17,7 +17,7 @@ import { z } from 'zod'
 
 /** Jurisdictions a bucket can be bound to, each reachable at its own host. */
 export const R2_JURISDICTIONS = ['eu', 'fedramp'] as const
-export type R2Jurisdiction = (typeof R2_JURISDICTIONS)[number]
+type R2Jurisdiction = (typeof R2_JURISDICTIONS)[number]
 
 /**
  * S3 endpoint for an account's buckets.

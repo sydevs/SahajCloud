@@ -51,7 +51,7 @@ import { hydrateLocalizedRoles } from './localizedRoles'
 type AuthUser = NonNullable<AuthStrategyResult['user']>
 type AuthUserShape = { collection?: string; id?: number | string; roles?: unknown }
 
-export const LOCALIZED_ROLES_STRATEGY = 'localized-roles'
+const LOCALIZED_ROLES_STRATEGY = 'localized-roles'
 
 /**
  * Attach the per-locale record to an authenticated user.

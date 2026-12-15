@@ -18,7 +18,7 @@ const MODAL_SLUG = 'need-help'
  * header beside the localizer, and publishes its width as `--need-help-width`
  * for `custom.scss` to move the localizer and its hidden spacer in by.
  */
-export function NeedHelpButton(): React.ReactElement {
+function NeedHelpButton(): React.ReactElement {
   const markerRef = useRef<HTMLSpanElement>(null)
   const helpRef = useRef<HTMLDivElement>(null)
   const [header, setHeader] = useState<HTMLElement | null>(null)

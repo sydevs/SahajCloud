@@ -10,6 +10,8 @@
 
 import type { OpenItemFilter, OpenItemPill } from './filters'
 
+import { formatEmbedBox, MIN_EMBED_BOX } from '@/lib/clients/site'
+import type { VerifiedEmbed } from '@/lib/clients/verification'
 import {
   isPublishedStage,
   LADDER_STEPS,
@@ -31,7 +33,7 @@ const REMINDED_STAGES: VerificationStage[] = LADDER_STEPS.map((step) => step.to)
  * manager, who does not join another manager's event until it escalates
  * (`docs/rules/access.md`). Resist merging them.
  */
-export const OVERDUE_STATUS_STAGES: VerificationStage[] = REMINDED_STAGES.filter(isPublishedStage)
+const OVERDUE_STATUS_STAGES: VerificationStage[] = REMINDED_STAGES.filter(isPublishedStage)
 
 /**
  * The stages a query treats as overdue: escalated or worse.
@@ -79,6 +81,8 @@ export interface OpenItemStatus {
   action: { label: string; target: OpenItemTarget } | null
   /** The email's sentence for this row, where it depends on the row rather than the status. */
   prompt?: ActionPrompt
+  /** `lines` as the email draws them, where `prompt` already says one of them. */
+  promptLines?: string[]
   /** When this status comes due, for the within-rank order. */
   deadline?: string | null
 }
@@ -128,6 +132,14 @@ export type OpenItemRow =
           checkedAt: string
           /** The page the map belongs on, while the nightly check cannot find it there. */
           missingOn: null | string
+          /** The element's box and its page, where the last check found it too small to browse in. */
+          tooSmall: null | (NonNullable<VerifiedEmbed['tooSmall']> & { page: string })
+          /**
+           * Whether a search check the site can pass is failing.
+           *
+           * ⚠ Carried, never inferred. A row is open for any one of the three.
+           */
+          searchProblem: boolean
           /** Whether the site still holds its region's links, which the third miss releases. */
           owned: boolean
           /** When the misses released the region, or `null`. */
@@ -217,6 +229,16 @@ const STATUS_TABLE = {
     filter: null,
     counts: true,
   },
+  // In no filter, like `map-not-found` above, and below it: visitors reach the
+  // page and the links still work, so what they cannot do is browse the map
+  // they were sent to. ⚠ Tied with `search-problem`.
+  'embed-too-small': {
+    label: 'Map too small',
+    pill: 'warning',
+    rank: 3,
+    filter: null,
+    counts: true,
+  },
   'search-problem': {
     label: 'Search problem',
     pill: 'warning',
@@ -247,12 +269,12 @@ const STATUS_TABLE = {
   finished: { label: 'Finished', pill: 'light-gray', rank: 8, filter: null, counts: false },
 } satisfies Record<string, Pick<OpenItemStatus, 'counts' | 'filter' | 'label' | 'pill' | 'rank'>>
 
-export type OpenItemStatusKey = keyof typeof STATUS_TABLE
+type OpenItemStatusKey = keyof typeof STATUS_TABLE
 
 function status(
   key: OpenItemStatusKey,
   own: Pick<OpenItemStatus, 'action' | 'lines'> &
-    Partial<Pick<OpenItemStatus, 'deadline' | 'label' | 'prompt' | 'rank'>>,
+    Partial<Pick<OpenItemStatus, 'deadline' | 'label' | 'prompt' | 'promptLines' | 'rank'>>,
 ): OpenItemStatus {
   return { key, ...STATUS_TABLE[key], ...own }
 }
@@ -388,9 +410,8 @@ function eventStatuses(event: OpenItemEvent, now: Date): OpenItemStatus[] {
  * What is wrong with a service's map, said in a volunteer's terms (#1055): which
  * page and which check is the Install tab's to say, and the row links there.
  *
- * ⚠ **A missing map outranks a search problem, and hides it.** The SEO checks
- * run only on a pass that found the map, so while it is missing their stored
- * result describes a page that is not there.
+ * ⚠ **A missing map hides the other two from its first miss**, not the Install
+ * tab's third: both were read off a pass that found the map.
  */
 function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenItemStatus[] {
   const action = { label: 'Review', target: rowTarget(row) }
@@ -405,44 +426,56 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
           `Added ${shortDate(row.addedAt)}`,
         ],
         action,
-        prompt: {
-          before: detected
-            ? 'The atlas was found on this site but has not been confirmed. '
-            : 'This service has not installed the atlas yet. ',
-          link: 'Review the install',
-          after: ' and follow up with the service.',
-        },
       }),
     ]
   }
   const lines = [`Checked ${shortDate(row.checkedAt)}`]
-  const link = 'Review it'
   if (row.missingOn) {
-    const lead = { text: 'The map was not detected on ', link: 'your site', href: row.missingOn }
-    const prompt: ActionPrompt = row.releasedAt
-      ? {
-          lead,
-          before: ', so we can no longer send search engines (Google) to your website. ',
-          link,
-          after: ', and contact us if you need help.',
-        }
-      : {
-          lead,
-          before: '. ',
-          link,
-          after: row.owned
-            ? ' so that we can continue to send search engines (Google) to your website.'
-            : '',
-        }
+    const prompt: ActionPrompt = {
+      lead: { text: 'Check ', link: 'your site', href: row.missingOn },
+      before: ', then ',
+      link: 'review the install',
+      after: row.releasedAt
+        ? '. Until the map is back, we cannot send people from Google to your website. Contact us if you need help.'
+        : row.owned
+          ? ' so that we can keep sending people from Google to your website.'
+          : '.',
+    }
     return [status('map-not-found', { lines, action, prompt })]
   }
-  return [
-    status('search-problem', {
-      lines,
-      action,
-      prompt: { before: 'Google is unable to read your map embed. ', link, after: '' },
-    }),
-  ]
+  // ⚠ The two tie on rank, so this push order picks the lead pill. It matches
+  // the Install tab's `INSTALL_PROBLEMS`, and nothing enforces that.
+  const statuses: OpenItemStatus[] = []
+  if (row.tooSmall) {
+    const box = formatEmbedBox(row.tooSmall)
+    statuses.push(
+      status('embed-too-small', {
+        lines: [`${box} pixels — needs at least ${MIN_EMBED_BOX}`, ...lines],
+        action,
+        prompt: {
+          before:
+            `Your atlas embed is too small. It’s currently ${box} pixels, but it needs to be ` +
+            `at least ${MIN_EMBED_BOX} pixels. Check `,
+          link: 'your site',
+          href: row.tooSmall.page,
+          after: '.',
+        },
+        promptLines: lines,
+      }),
+    )
+  }
+  if (row.searchProblem) {
+    statuses.push(
+      status('search-problem', {
+        lines,
+        action,
+      }),
+    )
+  }
+  // ⚠ Total, like `eventStatuses`: the loader emits no such row today, and a
+  // caller reading `placing` would throw rather than show nothing.
+  if (statuses.length === 0) statuses.push(status('up-to-date', { lines, action: null }))
+  return statuses
 }
 
 /** The document a row is, which its title links to. */
@@ -452,13 +485,20 @@ export function rowTarget(row: OpenItemRow): OpenItemTarget {
   return { collection: 'user-submissions', id: row.id }
 }
 
-/** A next step said as a sentence, for a surface with room for one: the link, then the rest. */
+/**
+ * A next step said as a sentence, for a surface with room for one.
+ *
+ * ⚠ **The digest draws it beside the status's lines**, so a fact goes in one or the other: a
+ * sentence that says a line's fact leaves it out of `promptLines`.
+ */
 export interface ActionPrompt {
   /** A clause opening the sentence with a link of its own, to somewhere other than the CMS. */
   lead?: { href: string; link: string; text: string }
-  /** Words ahead of the link, for a sentence that says what is wrong first. */
+  /** Words ahead of the link: what is wrong, or what joins the lead to it. */
   before?: string
   link: string
+  /** Where the link goes, when that is not the status's own target. */
+  href?: string
   after: string
 }
 
@@ -472,6 +512,8 @@ const PROMPTS: Partial<Record<OpenItemStatusKey, ActionPrompt>> = {
     after: ' and confirm it as spam or release it.',
   },
   'delivery-failed': { link: 'Open the row', after: ' and send it again.' },
+  'not-installed': { link: 'Review the install', after: ' and follow up with the service.' },
+  'search-problem': { link: 'Review the install', after: ' so that Google can read your map.' },
   'no-manager': { link: 'Assign a manager', after: ' so someone keeps this listing up to date.' },
   recommendations: { link: 'Improve the listing', after: ' so it is easier to find.' },
   draft: { link: 'Finish the draft', after: ' and publish it.' },

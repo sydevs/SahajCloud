@@ -1,1 +1,1 @@
-export { CenteredNotice, default } from './CenteredNotice'
+export { CenteredNotice } from './CenteredNotice'

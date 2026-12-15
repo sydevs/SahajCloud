@@ -30,7 +30,7 @@ export { setImpersonatedProject } from './impersonation/endpoints'
 export { followLinkUrl, pageLinkUrl } from './links'
 export { emailFrom } from './mail'
 export { recordReached, recordReachedByToken } from './reached'
-export { lastLoginAt, loginPlugin, magicLinkIssuedAt } from './loginPlugin'
+export { loginPlugin } from './loginPlugin'
 export {
   issueMagicLink,
   magicLinkEmailSchema,
@@ -40,12 +40,11 @@ export {
   returnPath,
   SIGNIN_VALID_FOR,
 } from './magicLinks'
-export { createSession, sessionCookie, sessionCookieParts, signSessionToken } from './session'
+export { createSession, sessionCookie, sessionCookieParts } from './session'
 export { responsibilityLabel, summarizeGrants } from './grantSummary'
 export type { GrantSummary } from './grantSummary'
 export {
   INVITE_TOKEN_TTL_MS,
-  isAdminPath,
   LINK_TOKEN_TTL_MS,
   readAnyLoginToken,
   readInviteToken,
@@ -56,6 +55,5 @@ export {
   signSigninToken,
   SIGNIN_TOKEN_TTL_MS,
 } from './token'
-export type { Preflight } from './preflight'
-export type { LoginToken } from './token'
-export type { LoginCollectionConfig, LoginDocument, LoginMailArgs } from './types'
+
+export type { LoginCollectionConfig } from './types'

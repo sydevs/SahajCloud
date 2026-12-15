@@ -15,7 +15,7 @@ export interface DeploymentState {
   status: string
 }
 
-export interface ServiceState {
+interface ServiceState {
   deployment: DeploymentState | null
   /** The service's current setting, which only a new deployment picks up. */
   sleepApplication: boolean
@@ -40,7 +40,7 @@ export type SleepAction =
 export type SleepPlan = { actions: SleepAction[] } | { skip: string }
 
 /** A deployment serving the preview now. */
-export const RUNNING_STATUSES = new Set(['SLEEPING', 'SUCCESS'])
+const RUNNING_STATUSES = new Set(['SLEEPING', 'SUCCESS'])
 
 /**
  * The changes, in the order to apply them.

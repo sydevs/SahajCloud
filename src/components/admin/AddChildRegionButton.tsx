@@ -20,7 +20,7 @@ import type { Region } from '@/payload-types'
  * `childLevel` + `levelLabel` come from the field's `admin.custom` (set per tab in
  * Regions.ts), so one component serves all three levels.
  */
-export const AddChildRegionButton: UIFieldClientComponent = ({ field }) => {
+const AddChildRegionButton: UIFieldClientComponent = ({ field }) => {
   const { id } = useDocumentInfo()
   const custom = field?.admin?.custom as
     { childLevel?: Region['level']; levelLabel?: string } | undefined
