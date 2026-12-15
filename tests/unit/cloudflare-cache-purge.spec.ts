@@ -149,12 +149,17 @@ describe('queueCachePurge', () => {
     expect(sent(fetchFn)).toEqual([{ tags: ['events'] }, { tags: ['pages'] }])
   })
 
-  it('is best-effort: warns, and never rejects, when the request rejects', async () => {
+  // Naming them is the whole point of the warn: #1394 is about which tags went
+  // unpurged after a bulk run.
+  it('is best-effort: warns with the tags, and never rejects, when the request rejects', async () => {
     configure()
     const fetchFn = vi.fn(() => Promise.reject(new Error('network')))
     queueCachePurge(['meditations'], { fetchFn, logger })
     await expect(settle()).resolves.toBeUndefined()
     expect(logger.warn).toHaveBeenCalledTimes(1)
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ error: 'network', tags: ['meditations'] }),
+    )
   })
 
   it('warns on a non-OK response', async () => {

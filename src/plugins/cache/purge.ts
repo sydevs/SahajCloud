@@ -184,6 +184,7 @@ async function drain(
           logger.warn({
             msg: 'Cloudflare cache purge error (ignored)',
             error: error instanceof Error ? error.message : String(error),
+            tags,
           })
         }
       })
