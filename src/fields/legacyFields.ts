@@ -20,6 +20,10 @@ export function legacyMigrationFields(): Field[] {
       admin: { initCollapsed: true, condition: adminOnlyCondition },
       fields: [
         {
+          // No lock of its own: the source row's integer key says nothing about
+          // a person, and relationship rewiring and idempotent seed re-runs read
+          // it (`seeds/lib/BaseImporter.ts`). `managers` still locks it through
+          // `lockManagerFieldReads`.
           name: 'legacyId',
           type: 'number',
           index: true,
