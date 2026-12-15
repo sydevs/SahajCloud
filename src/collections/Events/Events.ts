@@ -22,7 +22,7 @@ import {
 import { jsonField } from '@/fields/jsonField'
 import { stateMachineField } from '@/fields/stateMachineField'
 import { mailingListClientFor } from '@/lib/atlas/mailingListOwners'
-import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
+import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { serverEnv } from '@/lib/env/server'
@@ -38,7 +38,6 @@ import { isPreAdoptionStage, isUnmanagedStage } from '@/lib/eventVerification/st
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { getLanguageOptions } from '@/lib/locales'
 import { EVENT_REGISTRATION_QUESTIONS } from '@/lib/registrations/questions'
-import { requestedLocale } from '@/lib/utilities/requestLocale'
 import { getServerUrl } from '@/lib/utilities/serverUrl'
 import type { Region } from '@/payload-types'
 import {

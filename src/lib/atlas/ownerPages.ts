@@ -83,6 +83,21 @@ export function ownerPageTarget(
 }
 
 /**
+ * The locale this request named for itself, or `undefined` where it named none.
+ *
+ * `req.locale` cannot answer this. `createPayloadRequest` reads `?locale=`, then `sanitizeLocales`
+ * resolves an absent, empty or unknown value to the default locale — so by the time a hook runs, a
+ * read that named nothing looks exactly like one that named the default, and only the query
+ * parameter's presence separates them. `all` and `*` name no single language, so they answer
+ * `undefined` too. The value is `req.locale` rather than the raw parameter, so the caller gets the
+ * locale the rest of the response is in.
+ */
+export function requestedLocale(req: PayloadRequest): string | undefined {
+  if (!req.searchParams?.get('locale')) return undefined
+  return req.locale === 'all' ? undefined : req.locale
+}
+
+/**
  * The canonical URL of `webPath` — a region's or an event's — under the owner of `regionId`, on
  * its page in `locale` (its setup page when `locale` is omitted, which is what `webUrl` answers a
  * read naming no locale, and what the sitemap and the manager emails always get), else We
