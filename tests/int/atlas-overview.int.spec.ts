@@ -10,6 +10,7 @@ import { getAtlasRegionData } from '@/components/admin/Dashboard/AtlasRegion/dat
 import type { DashboardQuery } from '@/components/admin/Dashboard/shared/model'
 import { countEventsByRegion, RecordAtlasSnapshot } from '@/jobs/AtlasSnapshot/RecordAtlasSnapshot'
 import { loadOpenItems } from '@/lib/atlasOverview/openItems'
+import { mapPageKey } from '@/lib/clients/site'
 import { withActor } from '@/lib/stateMachine/actor'
 
 import { setLifecycleState } from '../utils/lifecycleFixtures'
@@ -614,22 +615,24 @@ describe('Atlas overview', () => {
         id,
         data: {
           canonical: {
-            verification: {
-              verified: {
-                domain: host(name),
-                mount: '/classes',
-                widgetVersion: 3,
-                at: '2026-11-04T07:00:00.000Z',
-                ...(extra.tooSmall ? { tooSmall: extra.tooSmall } : {}),
-              },
-              failureCount: extra.failureCount ?? 0,
-              attempts: [{ at: '2026-11-04T07:00:00.000Z', status: 'verified' }],
-              // ⚠ Months older than the render above, which is the state a
-              // skipped SEO run leaves: `nextSeoCheckState` is not called, so
-              // the previous snapshot and its `at` are carried forward.
-              seo: {
-                at: '2026-09-01T07:00:00.000Z',
-                results: [{ route: '/', check: 'title', status: 'pass' }],
+            pages: {
+              [mapPageKey(host(name), '/classes')!]: {
+                verified: {
+                  domain: host(name),
+                  mount: '/classes',
+                  widgetVersion: 3,
+                  at: '2026-11-04T07:00:00.000Z',
+                  ...(extra.tooSmall ? { tooSmall: extra.tooSmall } : {}),
+                },
+                failureCount: extra.failureCount ?? 0,
+                attempts: [{ at: '2026-11-04T07:00:00.000Z', status: 'verified' }],
+                // ⚠ Months older than the render above, which is the state a
+                // skipped SEO run leaves: `nextSeoCheckState` is not called, so
+                // the previous snapshot and its `at` are carried forward.
+                seo: {
+                  at: '2026-09-01T07:00:00.000Z',
+                  results: [{ route: '/', check: 'title', status: 'pass' }],
+                },
               },
             },
           },
