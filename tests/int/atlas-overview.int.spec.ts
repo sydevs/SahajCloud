@@ -636,7 +636,7 @@ describe('Atlas overview', () => {
               },
             },
           },
-        } as never,
+        },
         overrideAccess: true,
       })
 
