@@ -24,7 +24,7 @@ import { extractID } from 'payload/shared'
 import { transcribableMedia } from '@/lib/transcripts/media'
 import { replaceTranscript } from '@/lib/transcripts/sync'
 
-import { BaseImporter, type BaseImportOptions } from '../lib'
+import { BaseImporter, type BaseImportOptions } from '../lib/BaseImporter'
 
 export class FileTranscriptsImporter extends BaseImporter<BaseImportOptions> {
   protected readonly importName = 'File transcripts'
