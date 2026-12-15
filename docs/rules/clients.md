@@ -113,7 +113,7 @@ Vocabulary lives in `src/lib/clients/canonical.ts`, the verification contract in
 
 ### Map pages (sydevs/SahajAtlasWeb#667)
 
-The atlas address (`site.page`) is one page in one language (`Clients.language`). A site often runs the map on more pages, and those are **found, never configured**. Every language is treated alike, the atlas address's own included: **`mapPages` (`src/lib/clients/mapPages.ts`) is the one list of them**, read by the Install tab, the requesting page's home view and the pages an owner publishes on.
+The atlas address (`site.page`) — the **setup page**, as the Install tab and `ownerPages.ts` still name it — is one page in one language (`Clients.language`). A site often runs the map on more pages, and those are **found, never configured**. Every language is treated alike, the atlas address's own included: **`mapPages` (`src/lib/clients/mapPages.ts`) is the one list of them**, read by the Install tab, the requesting page's home view and the pages an owner publishes on.
 
 **One store, one record shape, one ladder** (#1396). `canonical.pages` holds one `ClientMapPageRecord` per page, keyed `https://{domain}{path}` — the atlas address's included — and the folds in `src/lib/clients/verification.ts` are what every page climbs. `setupPageRecord` (`src/lib/clients/site.ts`) is the one lookup for the atlas address's record, so ownership, the Install tab, the open items and the digest all ask the same question. A page the widget has reported but no check has loaded yet is listed from its report.
 
