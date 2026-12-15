@@ -64,10 +64,9 @@ const NO_INTL_DATE_FORMAT = {
 // ⚠ All three spellings, because a ban on one is a ban on the way it is
 // usually written and not on the thing. No file is refused this ban's owners
 // on a spelling it does not use, so they share one list.
-// ⚠ A method name with no `object` is banned on every receiver, so
-// `toLocaleString` catches `Number` and `Array` as well as `Date`. Its own
-// message names the formatter each of those wants.
 const LOCALE_FORMAT_METHODS = [
+  // ⚠ A method name carries no receiver, so this one lands on `Number` and
+  // `Array` as well as `Date`.
   {
     property: 'toLocaleString',
     message:
@@ -398,12 +397,11 @@ export default defineConfig([
   // `shipped()` here would land AFTER `OWNER_BLOCKS` and cancel the ownership
   // of any admin file owning another ban — `EventImport/scheduleSummary.ts`
   // and `AddressSearchField` both do.
-  // ⚠ The cost of that trade: a `globals` row added to `OWNED` reaches
-  // every file but these. `tests/unit/eslint-config.spec.ts` fails the day one
-  // is added, so the list here is widened then rather than discovered missing.
   {
     files: ['src/components/admin/**/*.{ts,tsx}'],
     ignores: ['src/components/admin/helpers/payloadApi.ts'],
+    // ⚠ So a `globals` row in `OWNED` reaches every file but these;
+    // `tests/unit/eslint-config.spec.ts` fails the day one is added.
     rules: { 'no-restricted-globals': ['error', NO_ADMIN_FETCH] },
   },
 
