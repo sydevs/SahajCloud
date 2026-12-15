@@ -8,7 +8,12 @@ import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verificati
  * database.
  */
 
-/** The old `canonical.pages` entry, as the column held it before this ran. */
+/**
+ * The old `canonical.pages` entry, as the column held it before this ran.
+ *
+ * @public — read by `src/migrations/20261214_232452_merge_map_page_storage.ts`, a path
+ * `knip.jsonc` holds out of the compile it analyses.
+ */
 export interface LegacyLanguagePage {
   locale?: string
   routing?: 'query' | 'path'
