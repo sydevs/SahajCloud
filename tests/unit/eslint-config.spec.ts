@@ -26,7 +26,7 @@ const reports = async (rule: string, code: string, path: string) => {
  */
 const bannedGlobals = async (path: string): Promise<string[]> => {
   const config = await eslint.calculateConfigForFile(join(ROOT, path))
-  const [, ...entries] = (config.rules?.['no-restricted-globals'] ?? []) as unknown[]
+  const [, ...entries] = (config?.rules?.['no-restricted-globals'] ?? []) as unknown[]
 
   return entries.map((entry) =>
     typeof entry === 'string' ? entry : (entry as { name: string }).name,
