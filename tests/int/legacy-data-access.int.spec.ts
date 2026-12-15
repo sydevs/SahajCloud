@@ -10,6 +10,8 @@ import type { Payload, PayloadRequest } from 'payload'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
+import { withActor } from '@/lib/stateMachine/actor'
 import type { Client, Event, Manager, Region, User } from '@/payload-types'
 import { readLockOf } from '@/plugins/access'
 
@@ -139,18 +141,16 @@ describe('legacyData access (#1231)', () => {
 
     it('answer "no" to a non-admin manager and "yes" to an admin, on every one', async () => {
       // ⚠ The lock is EVALUATED, not counted: a `read` that is a function and
-      // wide open carries a lock and leaks anyway (#908). This is the only case
-      // covering `users`, whose collection a non-admin manager cannot read at
-      // all — `managers-access.int.spec.ts` pins that refusal.
-      // ⚠ Each lock is handed the row it is about. `managers` locked the column
-      // with `selfOrAdminFieldAccess` before, which answers "no" for a row the
-      // caller does not hold — so a doc-less call could not tell the two apart.
+      // wide open carries a lock and leaks anyway (#908). It is the only cover
+      // for `users`, whose collection a non-admin manager cannot read at all.
       const evaluate = async (slug: string, req: PayloadRequest) => {
         const field = payload.collections[
           slug as keyof typeof payload.collections
         ].config.flattenedFields.find((candidate) => candidate.name === 'legacyData')
         const lock = readLockOf(field!)
         if (!lock) return true
+        // ⚠ Handed the row it is about: `selfOrAdminFieldAccess`, which locked
+        // this column on `managers` before, answers "no" with no row either way.
         const id = rows[slug]
         return lock({ id, data: {}, doc: { id } as never, siblingData: {}, req })
       }
@@ -267,6 +267,39 @@ describe('legacyData access (#1231)', () => {
       expect(own.email).toBe('legacy-region-manager@example.com')
       expect(own.legacyId).toBe(9001)
       expect(own.legacyData).toBeUndefined()
+    })
+
+    it('cannot plant one on a row it creates either', async () => {
+      // `create` takes its own access key, and a refused field is stripped from
+      // the patch — so without this the column would hold forged provenance
+      // nobody may read and no later write may correct.
+      const planted = await payload.create({
+        collection: 'events',
+        data: createData<'events'>({
+          title: 'Planted Class',
+          languages: ['en'],
+          manager: regionManager.id,
+          region: region.id,
+          verificationStage: 'verified',
+          inactive: true,
+          allowContact: true,
+          contactName: 'Planted Contact',
+          contactPhone: '+1-555-0101',
+          legacyData: { contact_email: 'attacker@example.com' },
+        }),
+        // `EVENT_MACHINE` opens a class at `verified`; the actor is the fixture's.
+        context: withActor(undefined, EVENT_MACHINE, 'import'),
+        overrideAccess: false,
+        req: managerReq(regionManager),
+      })
+
+      const stored = await payload.findByID({
+        collection: 'events',
+        id: planted.id,
+        depth: 0,
+        overrideAccess: true,
+      })
+      expect(stored.legacyData).toBeFalsy()
     })
 
     it('cannot write the column it may not read', async () => {

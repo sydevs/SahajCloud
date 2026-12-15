@@ -29,9 +29,10 @@ export function legacyMigrationFields(): Field[] {
           name: 'legacyData',
           type: 'json',
           // ⚠ The source row verbatim, personal data included, so every
-          // collection spreading these fields inherits an admin-only lock
-          // (#1231). `admin.readOnly` governs the admin UI alone.
-          access: { read: adminOnlyFieldAccess, update: () => false },
+          // collection spreading these fields inherits an admin-only read and
+          // no write at all (#1231): the import writes with `overrideAccess`,
+          // and a planted row would be unreadable and uncorrectable.
+          access: { read: adminOnlyFieldAccess, create: () => false, update: () => false },
           // No schema on purpose: the source row verbatim, so the collections
           // sharing the field have no one shape to declare.
           admin: { readOnly: true },
