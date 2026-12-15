@@ -433,7 +433,7 @@ describe('atlasSitemap endpoint', () => {
    * The claim the ticket exists for. A sitemap is the one artefact whose whole
    * job is to publish URLs a crawler will fetch, so a `loc` that disagrees with
    * the page's own `<link rel="canonical">` is a 404 submitted to Google on
-   * purpose. Both endpoints must be reading one value, not composing two.
+   * purpose. Both endpoints must run one resolver, not compose two URLs.
    */
   describe('agreement with GET /api/atlas/seo', () => {
     it.each([
@@ -581,8 +581,8 @@ describe('atlasSitemap endpoint', () => {
 
     // The second half of what the field buys: an unclaimed region's canonical
     // stops being asserted from env vars and becomes the host the verification
-    // job observed — and `/seo` and the sitemap move together, because both read
-    // the document's own `webUrl`.
+    // job observed — and `/seo` and the sitemap move together, because both run
+    // `getCanonicalUrl`.
     it('builds the unclaimed routes on the fallback client’s verified host', async () => {
       const { body } = await callSitemap(fallbackClient)
       expect(body.urls.length).toBeGreaterThan(0)

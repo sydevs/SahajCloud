@@ -7,7 +7,6 @@ import { getCanonicalUrl, getClientHomeRoute } from '@/lib/atlas/ownerPages'
 import { getCanonicalFallbackOwner, getRegionOwners } from '@/lib/atlas/regionOwners'
 import { getRegionTree } from '@/lib/atlas/regionTree'
 import type { RequestingPage } from '@/lib/atlas/requestingPage'
-import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
@@ -21,25 +20,19 @@ import { fallbackRegionIds, ownedRegionIds, sitemapUrls } from './sitemapUrls'
  */
 
 /**
- * The fields one sitemap row is built from. `webUrl`'s own hook runs the resolver
- * `/seo` resolves its `canonical` through, so reading the field here rather than
- * composing a URL makes the two byte-identical by construction.
- *
- * A region's pair derives from the document id alone, so nothing extra has to be
- * co-selected. An event's derives from `region` and `_status`, which the fields'
- * own declarations add back — `region` is named explicitly anyway, matching the
- * seo endpoint's selects.
+ * The fields one sitemap row is built from — no URL field, since every `loc` is
+ * composed below. `webPath` carries the publish gate, so a draft class still drops
+ * out; its inputs (`region`, `_status`) the field's own declaration adds back, and
+ * `region` is named anyway to match the seo endpoint's selects.
  */
 const REGION_SELECT: SelectType = {
   webPath: true,
-  webUrl: true,
   updatedAt: true,
   // For Wix's `WixRouterSitemapEntry` (#1055): one more column, never a second query.
   name: true,
 }
 const EVENT_SELECT: SelectType = {
   webPath: true,
-  webUrl: true,
   updatedAt: true,
   region: true,
   title: true,
@@ -60,12 +53,6 @@ const EVENT_SELECT: SelectType = {
  * because the corpus bound above is this endpoint's judgement rather than the
  * caller's (#889).
  *
- * ⚠ **And locale-free** (#1391), which is `localeIsolatedReq`'s second half. `webUrl` follows an
- * explicit `?locale=` to the owner's page in that language, so a sitemap read naming one would
- * publish a different `loc` for every route — while `route`, the key every consumer joins on,
- * stayed put. Crawlers reach the other languages through `/api/atlas/seo`'s alternates, so this
- * answer names one page per route whatever it is asked in.
- *
  * ⚠ **That bypass is why the events read ANDs `notFinishedWhere` itself.**
  * `excludeFinishedEvents` stands down for a trusted req, so leaving the filter
  * to the hook would publish finished classes. A finished class stays reachable
@@ -78,15 +65,14 @@ const EVENT_SELECT: SelectType = {
  * try to build `loc` as `canonicalUrlBase(owner) + path`. That would make this
  * endpoint the *second* implementation of the URL rule — the exact thing #650
  * exists to prevent — and the byte-identity case in
- * `tests/int/atlas-sitemap.int.spec.ts` is what would catch it. Reading the
- * document's own `webUrl` is the point, and it is also where `updatedAt` (the
- * `lastmod` a consumer cannot derive) comes from.
+ * `tests/int/atlas-sitemap.int.spec.ts` is what would catch it. This read is
+ * also where `updatedAt` (the `lastmod` a consumer cannot derive) comes from.
  */
 async function ownedDocuments(
   req: PayloadRequest,
   regionIds: number[],
 ): Promise<(SitemapCandidate & { regionId: number | null })[]> {
-  const trustedReq = localeIsolatedReq(asTrustedReq(req))
+  const trustedReq = asTrustedReq(req)
   const [regions, events] = await Promise.all([
     req.payload.find({
       collection: 'regions',
@@ -170,19 +156,18 @@ export async function resolveAtlasSitemap(args: {
   // at all: `id: { in: [] }` would be two round trips to learn what the
   // ownership map already said.
   const read = regionIds.length === 0 ? [] : await ownedDocuments(req, regionIds)
-  // A home view the host sent moves its own page's URLs, which a document's stored `webUrl`
-  // cannot know: those are built again through the very resolver `webUrl` runs.
-  const docs =
-    requesting?.home === undefined
-      ? read
-      : await Promise.all(
-          read.map(async (doc) => ({
-            ...doc,
-            webUrl:
-              doc.webPath &&
-              (await getCanonicalUrl(req, doc.regionId, doc.webPath, undefined, requesting)),
-          })),
-        )
+  // ⚠ **Resolved with no locale** (#1391): `webUrl` follows an explicit `?locale=` to the
+  // owner's page in that language, so a sitemap reading the field would move every `loc`
+  // while `route`, the key every consumer joins on, stayed put. Crawlers reach the other
+  // languages through `/api/atlas/seo`'s alternates. Memoized, so this costs no query.
+  const docs = await Promise.all(
+    read.map(async (doc) => ({
+      ...doc,
+      webUrl:
+        doc.webPath &&
+        (await getCanonicalUrl(req, doc.regionId, doc.webPath, undefined, requesting)),
+    })),
+  )
 
   const titleByRoute = new Map<string, string>()
   for (const doc of docs) {
