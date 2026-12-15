@@ -97,7 +97,7 @@ async function main(): Promise<void> {
   )
   if (!apply) {
     console.log('Dry run: nothing written. Pass --apply to write.')
-    await exitAfterFlush(0)
+    exitAfterFlush(0)
     return
   }
 
@@ -128,7 +128,7 @@ async function main(): Promise<void> {
 
   if (failures.length > 0) console.error(`Failed, re-run to retry:\n${failures.join('\n')}`)
   else console.log('Done.')
-  await exitAfterFlush(failures.length > 0 ? 1 : 0)
+  exitAfterFlush(failures.length > 0 ? 1 : 0)
 }
 
 main().catch((error) => {

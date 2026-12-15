@@ -11,6 +11,9 @@ import { exitAfterFlush } from '../../scripts/lib/payloadBoot'
  * exits before the queue drains sends nothing and the edge keeps answering
  * with pre-write data until the tag's TTL runs out.
  */
+/** The flush and the exit it chains are microtasks, so a caller sees neither. */
+const settled = () => new Promise<void>((resolve) => setImmediate(resolve))
+
 describe('exitAfterFlush', () => {
   const order: string[] = []
 
@@ -30,12 +33,14 @@ describe('exitAfterFlush', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('sends every queued purge before stdout flushes and the process exits', async () => {
-    await exitAfterFlush(0)
+    exitAfterFlush(0)
+    await settled()
     expect(order).toEqual(['flush', 'write', 'exit'])
   })
 
   it('exits with the code it was given', async () => {
-    await exitAfterFlush(1)
+    exitAfterFlush(1)
+    await settled()
     expect(process.exit).toHaveBeenCalledWith(1)
   })
 })

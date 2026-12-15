@@ -49,7 +49,5 @@ export async function loadPayloadWithoutSchemaChanges(): Promise<Payload> {
  * tags for a trailing purge (`@/plugins/cache`), which an exit taken before it is sent drops —
  * leaving the edge serving pre-write data until the tag's TTL runs out.
  */
-export const exitAfterFlush = async (code: number) => {
-  await flushCachePurges()
-  process.stdout.write('', () => process.exit(code))
-}
+export const exitAfterFlush = (code: number) =>
+  void flushCachePurges().finally(() => process.stdout.write('', () => process.exit(code)))

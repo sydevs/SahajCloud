@@ -256,7 +256,7 @@ async function main() {
   }
 
   report('Manager email previews', [`\nIcons and links resolve against: ${server}`])
-  await exitAfterFlush(0)
+  exitAfterFlush(0)
 }
 
 /** Stop unless the fixture's admin is there: the one proof this is not production. */

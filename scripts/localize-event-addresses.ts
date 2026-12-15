@@ -48,7 +48,7 @@ async function main(): Promise<void> {
   const from = Number(flags.from ?? 0)
   if (!process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) {
     console.error('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN is not set; nothing can be looked up.')
-    await exitAfterFlush(1)
+    exitAfterFlush(1)
     return
   }
 
@@ -89,7 +89,7 @@ async function main(): Promise<void> {
   )
   if (!apply) {
     console.log('Dry run: nothing written. Pass --apply to write.')
-    await exitAfterFlush(0)
+    exitAfterFlush(0)
     return
   }
 
@@ -132,7 +132,7 @@ async function main(): Promise<void> {
 
   console.log(JSON.stringify(tally))
   if (failures.length > 0) console.error(`Failed, re-run to retry:\n${failures.join('\n')}`)
-  await exitAfterFlush(failures.length > 0 ? 1 : 0)
+  exitAfterFlush(failures.length > 0 ? 1 : 0)
 }
 
 main().catch((error) => {
