@@ -1,5 +1,6 @@
 import { MigrateDownArgs, MigrateUpArgs, sql } from '@payloadcms/db-postgres'
 
+import type { LegacyLanguagePage } from '@/lib/migrations/mapPageStorage'
 import { mergeMapPageStorage } from '@/lib/migrations/mapPageStorage'
 
 /**
@@ -20,7 +21,7 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     id: number
     site_domain: null | string
     site_page: null | string
-    canonical_pages: Record<string, never> | null
+    canonical_pages: Record<string, LegacyLanguagePage> | null
     canonical_verification: Record<string, unknown> | null
   }>(sql`
     SELECT "id", "site_domain", "site_page", "canonical_pages", "canonical_verification"
