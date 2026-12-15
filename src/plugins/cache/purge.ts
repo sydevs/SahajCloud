@@ -130,8 +130,6 @@ async function postPurge(
 
 const dirtyTags = new Set<string>()
 let draining: Promise<void> | null = null
-/** The latest queuer's, since every write in a server passes the same logger. */
-let drainDeps: PurgeDeps = {}
 
 /**
  * Marks `tags` dirty, to be purged with everything else dirtied around them.
@@ -141,15 +139,26 @@ let drainDeps: PurgeDeps = {}
  * opens a fresh window rather than joining the batch already sent.
  */
 export function queueCachePurge(tags: string[], deps: PurgeDeps = {}): void {
+  const target = purgeTarget()
   // Outside production there is nothing to send, so start no window either.
-  if (!tags.length || purgeTarget().kind !== 'ready') return
+  if (!tags.length || target.kind !== 'ready') return
   for (const tag of tags) dirtyTags.add(tag)
-  drainDeps = deps
-  draining ??= drain()
+  // The window's opener supplies the whole cycle: every write in a server
+  // passes the same logger.
+  draining ??= drain(target, deps)
 }
 
-/** One window, then one purge of what it collected, until nothing is dirty. */
-async function drain(): Promise<void> {
+/**
+ * One window, then one purge of what it collected, until nothing is dirty.
+ *
+ * Asks again only where Cloudflare rate-limited it, and warns once on a batch
+ * finally refused. Never rejects: a failed purge must not fail the content
+ * write behind it, and the edge TTL is the backstop.
+ */
+async function drain(
+  target: Extract<PurgeTarget, { kind: 'ready' }>,
+  { fetchFn = fetch, logger = NOOP_LOGGER }: PurgeDeps,
+): Promise<void> {
   try {
     while (dirtyTags.size) {
       await new Promise<void>((resolve) => {
@@ -157,49 +166,32 @@ async function drain(): Promise<void> {
       })
       const tags = [...dirtyTags]
       dirtyTags.clear()
-      await send(tags, drainDeps)
+      await pRetry(
+        async () => {
+          const refusal = await postPurge(fetchFn, target, tags)
+          if (refusal) throw refusal
+        },
+        {
+          // `MAX_PURGE_ATTEMPTS` counts attempts; `retries` counts the ones after the first.
+          retries: MAX_PURGE_ATTEMPTS - 1,
+          minTimeout: PURGE_BACKOFF_MS,
+          shouldRetry: ({ error }) => error instanceof PurgeRefused && error.rateLimited,
+        },
+      ).catch((error: unknown) => {
+        if (error instanceof PurgeRefused) {
+          logger.warn({ msg: 'Cloudflare cache purge failed', reason: error.message, tags })
+        } else {
+          logger.warn({
+            msg: 'Cloudflare cache purge error (ignored)',
+            error: error instanceof Error ? error.message : String(error),
+          })
+        }
+      })
     }
   } finally {
     // Never left holding a settled promise: `draining` is also what re-arms the
     // loop, so a stranded one would drop every purge for the process's life.
     draining = null
-  }
-}
-
-/**
- * Sends one batch, asking again only where Cloudflare rate-limited it, and
- * warns once when it is finally refused. Never throws: a failed purge must not
- * fail the content write behind it, and the edge TTL is the backstop.
- */
-async function send(
-  tags: string[],
-  { fetchFn = fetch, logger = NOOP_LOGGER }: PurgeDeps,
-): Promise<void> {
-  const target = purgeTarget()
-  if (target.kind !== 'ready') return
-
-  try {
-    await pRetry(
-      async () => {
-        const refusal = await postPurge(fetchFn, target, tags)
-        if (refusal) throw refusal
-      },
-      {
-        // `MAX_PURGE_ATTEMPTS` counts attempts; `retries` counts the ones after the first.
-        retries: MAX_PURGE_ATTEMPTS - 1,
-        minTimeout: PURGE_BACKOFF_MS,
-        shouldRetry: ({ error }) => error instanceof PurgeRefused && error.rateLimited,
-      },
-    )
-  } catch (error) {
-    if (error instanceof PurgeRefused) {
-      logger.warn({ msg: 'Cloudflare cache purge failed', reason: error.message, tags })
-    } else {
-      logger.warn({
-        msg: 'Cloudflare cache purge error (ignored)',
-        error: error instanceof Error ? error.message : String(error),
-      })
-    }
   }
 }
 
