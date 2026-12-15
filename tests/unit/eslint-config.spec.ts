@@ -20,6 +20,19 @@ const reports = async (rule: string, code: string, path: string) => {
   return result.messages.filter(({ ruleId }) => ruleId === rule || !ruleId)
 }
 
+/**
+ * What `no-restricted-globals` actually bans in a file, as ESLint resolved it:
+ * the rule's options, flattened to the global names they name.
+ */
+const bannedGlobals = async (path: string): Promise<string[]> => {
+  const config = await eslint.calculateConfigForFile(join(ROOT, path))
+  const [, ...entries] = (config.rules?.['no-restricted-globals'] ?? []) as unknown[]
+
+  return entries.map((entry) =>
+    typeof entry === 'string' ? entry : (entry as { name: string }).name,
+  )
+}
+
 const IMPORTS = 'no-restricted-imports'
 const JOSE = "import { SignJWT } from 'jose'\n\nexport default SignJWT\n"
 const S3 = "import { S3Client } from '@aws-sdk/client-s3'\n\nexport default S3Client\n"
@@ -279,6 +292,18 @@ describe("an admin component's own API call", () => {
 
     expect(await reports(GLOBALS, FETCH, path)).toHaveLength(1)
     expect(await reports('no-restricted-properties', locale, path)).toEqual([])
+  })
+
+  /**
+   * The other half of that trade: restating the rule REPLACES its options, so
+   * the first `globals` row added to `OWNED` would reach every file under
+   * `src/` except an admin component, silently. This fails that day.
+   */
+  it('carries every src-wide globals ban into an admin component', async () => {
+    const shared = await bannedGlobals('src/lib/probe/probe.ts')
+    const admin = await bannedGlobals('src/components/admin/Probe.tsx')
+
+    expect(shared.every((entry) => admin.includes(entry))).toBe(true)
   })
 })
 

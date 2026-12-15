@@ -398,6 +398,9 @@ export default defineConfig([
   // `shipped()` here would land AFTER `OWNER_BLOCKS` and cancel the ownership
   // of any admin file owning another ban — `EventImport/scheduleSummary.ts`
   // and `AddressSearchField` both do.
+  // ⚠ The cost of that trade: a `globals` row added to `OWNED` reaches
+  // every file but these. `tests/unit/eslint-config.spec.ts` fails the day one
+  // is added, so the list here is widened then rather than discovered missing.
   {
     files: ['src/components/admin/**/*.{ts,tsx}'],
     ignores: ['src/components/admin/helpers/payloadApi.ts'],
