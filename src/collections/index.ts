@@ -55,34 +55,4 @@ export const collections = [
   Users,
 ]
 
-export {
-  // Content
-  Pages,
-  Meditations,
-  Transcripts,
-  Songs,
-  Albums,
-  Videos,
-  Lessons,
-  // Classes
-  Regions,
-  Events,
-  // Resources
-  Lectures,
-  Frames,
-  Narrators,
-  Authors,
-  Images,
-  Files,
-  // Tags
-  Audiences,
-  UserChoices,
-  SubtleSystemNodes,
-  SongTags,
-  // Access
-  Managers,
-  Clients,
-  Users,
-  // Project-specific
-  AppCards,
-}
+export { Managers }

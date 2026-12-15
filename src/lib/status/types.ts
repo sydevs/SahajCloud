@@ -93,7 +93,7 @@ export type ReadinessGroup =
 export type RowDisplay = 'all' | 'summarize-excess' | 'collapse-passing'
 
 /** Kind of a row produced by `buildGroupView`, driving its styling. */
-export type GroupRowKind = 'item' | 'missing' | 'summary'
+type GroupRowKind = 'item' | 'missing' | 'summary'
 
 /**
  * Link destination intent for a row — resolved to an admin URL by the view
@@ -102,7 +102,7 @@ export type GroupRowKind = 'item' | 'missing' | 'summary'
  * - `list`: the collection list (a create destination); falls back to global.
  * - `global`: the backing global; falls back to the collection list.
  */
-export type GroupRowLinkTarget = 'document' | 'list' | 'global'
+type GroupRowLinkTarget = 'document' | 'list' | 'global'
 
 /** A single pre-summarized table row, without any resolved URL or styling. */
 export type GroupRow = {

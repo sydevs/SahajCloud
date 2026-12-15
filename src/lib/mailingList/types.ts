@@ -53,7 +53,7 @@ export type MailingListResult =
 /** The failure arm alone, for a helper or a caller that can only refuse. */
 export type MailingListFailure = Extract<MailingListResult, { ok: false }>
 
-export type MailingListFailureCode =
+type MailingListFailureCode =
   /**
    * The address opted out, or sits in a provider compliance state.
    *

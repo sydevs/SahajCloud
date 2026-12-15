@@ -32,9 +32,9 @@ import { asTrustedReq } from '@/plugins/usage/hooks'
 const CANDIDATE_SELECT: MeditationsSelect<true> = { ...MEDITATION_CARD_SELECT, createdAt: true }
 
 /** Which selection strategy produced the `docs` in a related-meditations response. */
-export type RelatedMeditationsSource = 'relevance' | 'fallback'
+type RelatedMeditationsSource = 'relevance' | 'fallback'
 
-export type RelatedMeditationsResponse = {
+type RelatedMeditationsResponse = {
   docs: MeditationCardData[]
   /**
    * `'relevance'` when every `doc` is a genuine topical-overlap match;

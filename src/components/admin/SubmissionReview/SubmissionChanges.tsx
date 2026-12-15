@@ -149,7 +149,7 @@ function WordDiff({ change }: { change: ProposedChange }) {
  * `computeReviewFields.ts`). Keeping the diffing there leaves this component
  * free of logic and unit-testable without a DOM.
  */
-export const SubmissionChanges: FieldClientComponent = ({ field }) => {
+const SubmissionChanges: FieldClientComponent = ({ field }) => {
   const { label } = field as JSONFieldClient
   const { value } = useField<ProposedChange[]>()
   const changes = Array.isArray(value) ? value : []

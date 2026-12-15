@@ -59,7 +59,7 @@ export const PROJECT_BRAND_COLORS: Record<ProjectSlug, BrandColors> = {
  *
  * @throws Error if hex color format is invalid
  */
-export function hexToRgb(hex: string): [number, number, number] {
+function hexToRgb(hex: string): [number, number, number] {
   const short = hex.replace('#', '')
   // `colorField` accepts `#RGB`, so a service really can store `#ff0`.
   const cleanHex = short.length === 3 ? [...short].map((digit) => digit + digit).join('') : short
@@ -227,7 +227,7 @@ export function elevationVar(step: number): string {
 }
 
 /** A theme variable → hex, one entry per step of the scale it carries. */
-export type ElevationScale = Record<string, string>
+type ElevationScale = Record<string, string>
 
 export interface ThemeColors {
   light: ElevationScale

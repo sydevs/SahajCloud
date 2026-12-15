@@ -47,7 +47,7 @@ function useRelationshipDoc(
  * Opens the related document in a drawer overlay when clicked — unless it is a
  * list drawer's linked column, where `BaseThumbnailCell` selects the row instead.
  */
-export const RelationshipThumbnailCell: React.FC<DefaultCellComponentProps> = ({
+const RelationshipThumbnailCell: React.FC<DefaultCellComponentProps> = ({
   cellData,
   collectionSlug,
   rowData,

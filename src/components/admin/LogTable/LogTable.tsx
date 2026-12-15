@@ -46,7 +46,7 @@ import './styles.css'
  * table being a table. The cursor is the one thing that has to be a stylesheet
  * rule, since it belongs on a `<tr>` we don't render.
  */
-export const LogTable: ArrayFieldClientComponent = ({ field, path }) => {
+const LogTable: ArrayFieldClientComponent = ({ field, path }) => {
   const { name, label, admin } = field as ArrayFieldClient
   const value = useLogValue(path)
 

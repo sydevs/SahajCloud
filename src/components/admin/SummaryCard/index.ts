@@ -1,1 +1,1 @@
-export { SummaryCard, type SummaryCardItem } from './SummaryCard'
+export { SummaryCard } from './SummaryCard'

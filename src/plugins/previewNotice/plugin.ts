@@ -8,7 +8,7 @@ export const LIVE_PREVIEW_NOTICE = '@/components/admin/LivePreviewNotice'
  * How an entity says its preview page runs no live-preview subscriber, and so
  * answers Payload's handshake with nothing. Declared beside `livePreview`.
  */
-export const LIVE_PREVIEW_SUBSCRIBES = 'livePreviewSubscribes'
+const LIVE_PREVIEW_SUBSCRIBES = 'livePreviewSubscribes'
 
 /**
  * Whether a silent panel for this entity means anything.

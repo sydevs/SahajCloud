@@ -4,8 +4,8 @@ import { useField, useFormFields } from '@payloadcms/ui'
 import React from 'react'
 
 import { fieldId } from '@/components/admin/helpers/fieldId'
-import { InfoBanner } from '@/components/admin/InfoBanner'
-import { ScheduleSummary } from '@/components/admin/ScheduleSummary'
+import InfoBanner from '@/components/admin/InfoBanner'
+import ScheduleSummary from '@/components/admin/ScheduleSummary'
 import { hasContactRoute } from '@/lib/events/contactRoute'
 
 /**
@@ -15,7 +15,7 @@ import { hasContactRoute } from '@/lib/events/contactRoute'
  *
  * Reads live form state, so it answers for the choice just made, unsaved.
  */
-export function EventScheduleNotice(): React.ReactElement | null {
+function EventScheduleNotice(): React.ReactElement | null {
   const onDemand = useFormFields(([fields]) => fields.inactive?.value === true)
   if (onDemand) return <OnDemandContactNotice />
   return <ScheduleSummary path="schedule" />

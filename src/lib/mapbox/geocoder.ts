@@ -62,7 +62,7 @@ const BASE_BACKOFF_MS = 500
  * turns a few minutes of trouble, or one missing variable, into rows a
  * volunteer can only fix by re-uploading the file.
  */
-export type LookupFailure =
+type LookupFailure =
   | { status: 'missed' }
   /** `message` is Mapbox's own reason, e.g. `Query too long - 21/20 tokens`. */
   | { status: 'refused'; httpStatus: number; message: null | string }

@@ -3,7 +3,7 @@
 import { useField, useFieldPath, useLocale } from '@payloadcms/ui'
 import React from 'react'
 
-import { InfoBanner } from '@/components/admin/InfoBanner'
+import InfoBanner from '@/components/admin/InfoBanner'
 import { getLocaleLabel, type LocaleCode } from '@/lib/locales'
 import { transcriptSpeaksLocale } from '@/lib/transcripts/language'
 import { relationId } from '@/lib/utilities/relationId'
@@ -38,5 +38,3 @@ export function RecordingLanguageWarning() {
     </InfoBanner>
   )
 }
-
-export default RecordingLanguageWarning

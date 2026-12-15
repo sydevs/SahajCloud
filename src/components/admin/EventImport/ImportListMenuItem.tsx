@@ -4,7 +4,7 @@ import { PopupList, useAuth } from '@payloadcms/ui'
 import React from 'react'
 
 /** "Import classes" in the Events list's menu, for anyone who may start an import. */
-export const ImportListMenuItem: React.FC = () => {
+const ImportListMenuItem: React.FC = () => {
   const { permissions } = useAuth()
   if (!permissions?.collections?.imports?.create) return null
   return (

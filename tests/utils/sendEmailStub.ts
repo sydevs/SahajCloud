@@ -5,7 +5,7 @@ import { vi } from 'vitest'
 import widgetSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 
 /** The message fields a sender spec asserts on. */
-export interface SentMessage {
+interface SentMessage {
   to: string
   from: string
   subject: string

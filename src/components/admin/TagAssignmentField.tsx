@@ -60,7 +60,7 @@ const TagPill: React.FC<{ tag: TagAssignments[number] }> = ({ tag }) => {
   )
 }
 
-export const TagAssignmentField: JSONFieldClientComponent = ({ field }) => {
+const TagAssignmentField: JSONFieldClientComponent = ({ field }) => {
   const { label } = field
   const { value } = useField<TagAssignments>()
 

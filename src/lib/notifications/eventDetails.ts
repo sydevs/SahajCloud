@@ -85,7 +85,7 @@ function startTime(firstDate: string, tz: string): string {
 }
 
 /** Concise recurrence phrase, e.g. "Every week on Saturday". */
-export function recurrencePhrase(schedule: Schedule): string {
+function recurrencePhrase(schedule: Schedule): string {
   const interval = schedule.interval && schedule.interval > 1 ? schedule.interval : 1
   switch (schedule.recurrenceType) {
     case 'DAILY':

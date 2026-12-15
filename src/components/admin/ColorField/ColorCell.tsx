@@ -10,7 +10,7 @@ import { SelectableCell } from '@/components/admin/helpers/drawerRowSelect'
  * Displays a color preview square alongside the hex value in list views.
  * The square matches the line height and has a subtle border for visibility.
  */
-export const ColorCell: React.FC<DefaultCellComponentProps> = ({
+const ColorCell: React.FC<DefaultCellComponentProps> = ({
   cellData,
   collectionSlug,
   link,

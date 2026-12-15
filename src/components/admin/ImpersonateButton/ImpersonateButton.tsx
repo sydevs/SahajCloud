@@ -4,7 +4,7 @@ import { useAuth, useDocumentInfo, useFormFields } from '@payloadcms/ui'
 import React, { useState } from 'react'
 
 import { postAndReload } from '@/components/admin/helpers/postAndReload'
-import { InfoBanner } from '@/components/admin/InfoBanner'
+import InfoBanner from '@/components/admin/InfoBanner'
 import type { Manager } from '@/payload-types'
 import {
   type GateUser,
@@ -18,7 +18,7 @@ import {
  * (`POST /api/managers/impersonate/:id`); this only keeps the control off
  * pages where it could answer nothing but a refusal.
  */
-export function ImpersonateButton(): React.ReactElement | null {
+function ImpersonateButton(): React.ReactElement | null {
   const { user } = useAuth<GateUser>()
   const { id } = useDocumentInfo()
   const target = useFormFields(([fields]) => ({

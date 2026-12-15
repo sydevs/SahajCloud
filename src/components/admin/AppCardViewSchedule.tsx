@@ -133,7 +133,7 @@ const timezoneStyle: React.CSSProperties = {
   color: 'var(--theme-elevation-500)',
 }
 
-export const AppCardViewSchedule: React.FC = () => {
+const AppCardViewSchedule: React.FC = () => {
   const [formState] = useAllFormFields()
 
   const windows = useMemo(() => computeWindows(formState), [formState])

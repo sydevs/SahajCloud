@@ -134,7 +134,7 @@ export const TYPE_SUBMISSION_KEYS: Record<UserSubmission['type'], readonly strin
  * inside a `<Link>` (`formAnswers.ts`, `UserMessageEmail`), which is what keeps
  * that true now the pairs reach a renderer.
  */
-export const URL_EXEMPT_KEYS: ReadonlySet<string> = new Set(CLIENT_CONTEXT_KEYS)
+const URL_EXEMPT_KEYS: ReadonlySet<string> = new Set(CLIENT_CONTEXT_KEYS)
 
 /** One `submissionData` pair, as it arrives. */
 export interface SubmissionDataEntry {
@@ -254,7 +254,7 @@ function addAntiSpamIssue(ctx: z.RefinementCtx, result: AntiSpamResult): void {
  * cap returns early for the same reason: a 100k-entry array must not answer
  * with 100k sentences about a request already refused.
  */
-export function submissionDataSchema(rules: SubmissionDataRules) {
+function submissionDataSchema(rules: SubmissionDataRules) {
   const { type, formFields = [], checkContent = false } = rules
   const blockTypes = new Map<string, string>(
     formFields.map((block) => [block.name, block.blockType]),

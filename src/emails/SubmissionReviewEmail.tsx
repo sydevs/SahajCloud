@@ -80,5 +80,3 @@ export function SubmissionReviewEmail({
     </EmailLayout>
   )
 }
-
-export default SubmissionReviewEmail

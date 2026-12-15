@@ -4,7 +4,7 @@ import type { BannerContent } from './installModel'
 
 import React from 'react'
 
-import { InfoBanner } from '@/components/admin/InfoBanner'
+import InfoBanner from '@/components/admin/InfoBanner'
 import type { InfoBannerAction } from '@/components/admin/InfoBanner/InfoBanner'
 
 import styles from './InstallGuide.module.css'

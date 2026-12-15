@@ -17,7 +17,7 @@ import { Spinner, useFormFields, useFormProcessing, useTranslation } from '@payl
  * key Payload's own bulk-upload overlay uses, so it is translated in every
  * locale the admin ships, and #888 was reported from a Czech panel.
  */
-export function UploadNotice() {
+function UploadNotice() {
   const processing = useFormProcessing()
   const pendingFile = useFormFields(([fields]) => fields?.file?.value)
   const { t } = useTranslation()
