@@ -20,6 +20,12 @@ import type { PayloadRequest } from 'payload'
  * and transactional consistency are unaffected — only `locale`/`fallbackLocale`
  * become the copy's own.
  *
+ * ⚠ **The copy also drops `?locale=` from `searchParams`** (#1391). That parameter is the
+ * caller's own HTTP request claiming a language; a nested read is not that request, and
+ * {@link requestedLocale} answers `undefined` under the copy. Without it, a `webUrl` resolved
+ * inside a nested read would name the owner's page in whatever language the outer caller asked
+ * in — an email breadcrumb and a sitemap row among them.
+ *
  * Skip it when the nested call uses the caller's own locale — unless reads run
  * concurrently on one `req`, where it is needed for that locale too.
  * `createLocalReq` assigns both keys before the operation reads them back, so a
@@ -27,5 +33,8 @@ import type { PayloadRequest } from 'payload'
  * `src/collections/AGENTS.md`).
  */
 export function localeIsolatedReq(req: PayloadRequest): PayloadRequest {
-  return { ...req } as PayloadRequest
+  if (!req.searchParams?.has('locale')) return { ...req } as PayloadRequest
+  const searchParams = new URLSearchParams(req.searchParams)
+  searchParams.delete('locale')
+  return { ...req, searchParams } as PayloadRequest
 }

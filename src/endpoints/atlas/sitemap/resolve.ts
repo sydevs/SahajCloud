@@ -7,8 +7,8 @@ import { getCanonicalUrl, getClientHomeRoute } from '@/lib/atlas/ownerPages'
 import { getCanonicalFallbackOwner, getRegionOwners } from '@/lib/atlas/regionOwners'
 import { getRegionTree } from '@/lib/atlas/regionTree'
 import type { RequestingPage } from '@/lib/atlas/requestingPage'
+import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
-import { localeFreeReq } from '@/lib/utilities/requestLocale'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
 import { fallbackRegionIds, ownedRegionIds, sitemapUrls } from './sitemapUrls'
@@ -60,11 +60,11 @@ const EVENT_SELECT: SelectType = {
  * because the corpus bound above is this endpoint's judgement rather than the
  * caller's (#889).
  *
- * ⚠ **And locale-free** (#1391). `webUrl` follows an explicit `?locale=` to the owner's page in
- * that language, so a sitemap read naming one would publish a different `loc` for every route —
- * while `route`, the key every consumer joins on, stayed put. Crawlers reach the other languages
- * through `/api/atlas/seo`'s alternates, so this answer names one page per route whatever it is
- * asked in.
+ * ⚠ **And locale-free** (#1391), which is `localeIsolatedReq`'s second half. `webUrl` follows an
+ * explicit `?locale=` to the owner's page in that language, so a sitemap read naming one would
+ * publish a different `loc` for every route — while `route`, the key every consumer joins on,
+ * stayed put. Crawlers reach the other languages through `/api/atlas/seo`'s alternates, so this
+ * answer names one page per route whatever it is asked in.
  *
  * ⚠ **That bypass is why the events read ANDs `notFinishedWhere` itself.**
  * `excludeFinishedEvents` stands down for a trusted req, so leaving the filter
@@ -86,7 +86,7 @@ async function ownedDocuments(
   req: PayloadRequest,
   regionIds: number[],
 ): Promise<(SitemapCandidate & { regionId: number | null })[]> {
-  const trustedReq = localeFreeReq(asTrustedReq(req))
+  const trustedReq = localeIsolatedReq(asTrustedReq(req))
   const [regions, events] = await Promise.all([
     req.payload.find({
       collection: 'regions',

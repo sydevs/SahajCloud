@@ -91,6 +91,8 @@ export function ownerPageTarget(
  * parameter's presence separates them. `all` and `*` name no single language, so they answer
  * `undefined` too. The value is `req.locale` rather than the raw parameter, so the caller gets the
  * locale the rest of the response is in.
+ *
+ * A nested read names none: `localeIsolatedReq` drops the parameter from its copy.
  */
 export function requestedLocale(req: PayloadRequest): string | undefined {
   if (!req.searchParams?.get('locale')) return undefined
