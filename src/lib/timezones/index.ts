@@ -33,15 +33,14 @@ export const SUPPORTED_TIMEZONES: TimezoneOption[] = (() => {
   // Compare code units, never `localeCompare` — collation varies with the host's
   // ICU version, the same dependency this module exists to avoid.
   const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
-  // Sorted so that the `rawFormat` labelling a value two zones both claim is the
-  // same on every machine. It does not decide the list's order, which is set below.
-  const zones = [...rawTimeZones].sort(
-    (a, b) => a.rawOffsetInMinutes - b.rawOffsetInMinutes || byName(a.name, b.name),
-  )
   // Each zone brings its aliases, so legacy IANA names the Atlas data uses
   // (`Europe/Kiev`, `Australia/Melbourne`, `America/Belem`, …) resolve too, not
   // only the canonical `Europe/Kyiv` / `Australia/Sydney`.
-  for (const zone of zones) {
+  //
+  // Read in export order: it decides only whose `rawFormat` labels a value two
+  // zones both claim, and no value is claimed twice at the pinned data. A refresh
+  // that re-introduces one turns the reversal case in the spec red.
+  for (const zone of rawTimeZones) {
     for (const value of [zone.name, ...zone.group]) {
       if (!byValue.has(value)) byValue.set(value, { label: zone.rawFormat, value })
     }
