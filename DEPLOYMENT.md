@@ -266,11 +266,10 @@ is a **silent no-op** and the `s-maxage` TTL is the only invalidation.
 > or a refused purge, to Sentry at `error`.
 
 ⚠ **A write queues its tags; it does not send a request.** One purge carries every tag dirtied in
-a window, so a bulk write cannot spend the rate limit one row at a time: re-saving 566 classes did
-exactly that, and 134 purges were refused with the run's last among them, leaving `events` stale
-until it was purged by hand (#1394). `src/plugins/cache/purge.ts` owns the window and what is
-asked again — a batch is one call against a 100-tags-per-call ceiling, and `CACHE_TTLS` is the
-whole tag vocabulary, so every dirty tag fits in one.
+a window, so a bulk write cannot spend the rate limit one row at a time (#1394).
+`src/plugins/cache/purge.ts` owns the window and what is asked again — a batch is one call against
+a 100-tags-per-call ceiling, and `CACHE_TTLS` is the whole tag vocabulary, so every dirty tag fits
+in one.
 
 ⚠ **A process that exits rather than serving must call `flushCachePurges` first**, or the trailing
 purge its last writes queued is dropped. `exitAfterFlush` (`scripts/lib/payloadBoot.ts`) does it
