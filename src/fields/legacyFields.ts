@@ -7,6 +7,9 @@ import { adminOnlyCondition, adminOnlyFieldAccess } from '@/plugins/access/admin
  * rows (Clients, Events, Managers, Regions, Users), dropped once the import is
  * verified. `legacyId` is indexed for relationship rewiring.
  *
+ * ⚠ `legacyId` has a reader outside this repo: the Atlas widget resolves a link to the retired
+ * `<syatlas-map>` atlas by it (sydevs/SahajAtlasWeb#707), so dropping the field ends those links.
+ *
  * Fresh objects on each call, or Payload's field sanitizer would mutate one
  * config shared across collections.
  */
