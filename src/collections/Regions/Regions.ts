@@ -360,7 +360,12 @@ export const Regions: CollectionConfig = {
         },
         {
           label: 'Regions & Cities',
-          admin: { condition: childTabVisible(AREA_LEVELS) },
+          // On the tab, not on the `ui` field below: a `ui` field's `admin`
+          // carries no description, and Payload draws a tab's above its fields.
+          admin: {
+            condition: childTabVisible(AREA_LEVELS),
+            description: 'Regions and cities anywhere beneath this one.',
+          },
           fields: [
             {
               // Not a join: a join's table orders rows by a sort, and this one
