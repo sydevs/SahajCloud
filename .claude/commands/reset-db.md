@@ -22,7 +22,7 @@ createdb sahajcloud
 pnpm devsafe   # clears .next, then restarts
 ```
 
-Or run `/workflow:dev-server restart` for the shared dev-server skill. Either way, Drizzle runs
+In a worktree, run the `workflow` plugin's `lib/dev-server.sh restart` instead. Either way, Drizzle runs
 `push` on boot and rebuilds the schema from `src/payload.config.ts`.
 
 ### Step 3: Re-seed data (optional)

@@ -266,6 +266,11 @@ missing, so neither waits on knowing why it was.
 domain does not rewrite the status CI already read: a bare re-run of the job reads the same bare
 `Success`. Push a commit, or redeploy that environment, and the next status carries the host.
 
+**Check that environment's Postgres too.** On #1227 it had never deployed, so with the domain fixed the
+fixture check timed out at `fixture: loading`, and the app logged
+`getaddrinfo ENOTFOUND postgres.railway.internal`. Deploy Postgres first, then redeploy the app at the
+PR's head. Both are safe: a preview has its own database and its own backups.
+
 ---
 
 ## Disaster Recovery & Rollback

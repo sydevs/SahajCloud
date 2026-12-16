@@ -30,7 +30,9 @@ Admin panel: `http://localhost:{PORT}/admin/login`, once the dev server runs.
 
 **A manager has no password.** `loginPlugin` sets `auth.disableLocalStrategy` on `managers` (#840), so `POST /api/managers/login`, the reset, the verify and the unlock routes all answer 403 — Payload closes them, not us. A human signs in with an emailed link, requested at `/admin/login` — the plugin replaces Payload's login view with `src/components/admin/SignIn`, which also confirms every delivered link.
 
-**Local dev needs no link either.** `src/payload.config.ts` auto-logs in as `CONTACT_EMAIL` (`contact@sydevelopers.com` unless set) outside production and E2E runs. `admin.autoLogin` lives inside the JWT strategy, so it never touches the login operation and survives the switch. If you still see the login form, re-seed the local admin instead of hunting for a password.
+**Local dev needs no link either.** `src/payload.config.ts` auto-logs in as `CONTACT_EMAIL` (`contact@sydevelopers.com` unless set) outside production and E2E runs. `admin.autoLogin` lives inside the JWT strategy, so it never touches the login operation and survives the switch. If you still see the login form, that manager is missing: the dev-server script creates it with a worktree's new database (`devServer.onFirstStart` in `.claude/workflow.json`), and `scripts/create-manager.ts contact@sydevelopers.com` creates it anywhere else.
+
+**To use the local admin as somebody else**, start the server with `NEXT_PUBLIC_CONTACT_EMAIL=<their email>`, for example the fixture's region manager `rafael.quintero@fixture.invalid`. ⚠ That run writes the address into `src/payload-types.ts`: `git checkout -- src/payload-types.ts` before you commit.
 
 ⚠ **That auto-login also shadows a local API-client read.** The dev server authenticates every request as the auto-login manager, whatever credential it carries, so a `clients` key sent at `localhost` is read as a manager and a client-contract check there proves nothing — the client `select` gate never fires. Send `DisableAutologin: true` beside the API key to be read as the client (`docs/rules/api-clients.md`).
 
@@ -42,7 +44,7 @@ Admin panel: `http://localhost:{PORT}/admin/login`, once the dev server runs.
 
 ## Essential Commands
 
-Use the `/workflow:dev-server` skill for a dev server shared across sessions. It prevents port conflicts. Default port 3000. Override with `PORT=4000`. `SAHAJCLOUD_URL` derives from `PORT`.
+The `workflow` plugin's `lib/dev-server.sh start` gives each worktree its own server, port and database, and the `workflow` skills use it to show you a change. By hand, `pnpm dev` takes port 3000. Override with `PORT=4000`. `SAHAJCLOUD_URL` derives from `PORT`.
 
 - `pnpm test:unit` — the unit lane, no Payload bootstrap. About 78 s for the whole lane, so name one spec while editing (`tests/PERF.md`).
 - `pnpm format:check` — Prettier. `pnpm lint` checks no formatting, so the lean gate and CI run both.
@@ -81,13 +83,13 @@ To add a migration: create it locally, commit it, and it auto-applies on the nex
 
 Batch CI runs: do not push, and so retrigger CI, on every small change.
 
-1. **Implement** — `/workflow:implement-ticket <n>` implements and tests a ticket, then runs the finalize pipeline to open the PR.
-2. **Adjust** — on an open PR, commit each follow-up change locally as you go, but do not push. This is the one exception to "commit only when asked": commit without asking, but never push without asking.
+1. **Start** — `/workflow:start-change` for a small change, a ticket or a bug; `/workflow:start-feature` for anything larger; `/workflow:continue-pr` for an open PR. Each shows you the change running before it pushes.
+2. **Adjust** — commit each follow-up change locally as you go. This is the one exception to "commit only when asked". A visible change is pushed only after the person has seen it.
 3. **Finalize** — `/workflow:finalize-pr` ships the batch and opens or refreshes the PR. See the finalize-pr skill in the `workflow` plugin for the exact pipeline.
 
-Both skills come from the `workflow` plugin (`sydevs/claude-workflow`), enabled in `.claude/settings.json`. Per-repo variation — the lean gate, the contract step, security-review trigger paths, the autonomy allowlist — lives in `.claude/workflow.json`.
+These skills come from the `workflow` plugin (`sydevs/claude-workflow`), enabled in `.claude/settings.json`. Per-repo variation — the lean gate, the contract step, security-review trigger paths, the autonomy allowlist — lives in `.claude/workflow.json`.
 
-**Before marking a PR ready**: run the Tier 2 lean gate plus the integration spec(s) you touched. See `docs/rules/testing-reqs.md` for the tier policy. Run `.claude/skills/pr-prep/check.sh` — the `leanGate` in `.claude/workflow.json`, which `/workflow:finalize-pr` runs as its gate step. Its `--full` flag runs Tier 3's full suite and the build locally, for debugging a red CI run. Otherwise let CI run the full suite and the build.
+**Before pushing**: run the Tier 2 lean gate plus the integration spec(s) you touched. See `docs/rules/testing-reqs.md` for the tier policy. Run `.claude/skills/pr-prep/check.sh` — the `leanGate` in `.claude/workflow.json`, which `/workflow:finalize-pr` runs as its gate step. Its `--full` flag runs Tier 3's full suite and the build locally, for debugging a red CI run. Otherwise let CI run the full suite and the build.
 
 ## Continuous Integration
 
