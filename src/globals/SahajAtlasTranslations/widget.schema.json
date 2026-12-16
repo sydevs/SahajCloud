@@ -1369,6 +1369,11 @@
               "default": "Type the street and number, then pick it from the list.",
               "description": "Help under the address search."
             },
+            "pin_help": {
+              "type": "string",
+              "default": "Drag the pin onto the building if it is not quite right.",
+              "description": "Help under the picked address, above a small map holding a pin the person can move onto the building."
+            },
             "venue_name_label": {
               "type": "string",
               "default": "Name of the building",
