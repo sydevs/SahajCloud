@@ -263,7 +263,8 @@ export default fixture('clients', [
       },
     },
   },
-  // Install begun and failing: the embed is not found on its page yet.
+  // Install begun and failing: the widget reported its page, and the checks then could not find
+  // it there. Without the report the Install tab reads "Not installed yet", not failed.
   {
     id: ID.clients.second,
     data: {
@@ -299,6 +300,16 @@ export default fixture('clients', [
               { at: at({ days: -2, hour: 3 }), status: 'failed', reason: 'marker-absent' },
             ],
           },
+        },
+      },
+      embedMetadata: {
+        'https://harbourton-centre.example.invalid/?p=42': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'query',
+          lastSeen: at({ days: -3, hour: 15 }),
         },
       },
       usage: { dailyRequests: 12, totalRequests: 310, firstRequestAt: at({ days: -9, hour: 15 }) },
