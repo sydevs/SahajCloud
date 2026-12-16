@@ -487,8 +487,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       canonical: {
         type: ['string', 'null'],
         description:
-          'The route on the owner’s page in `locale`, which is the document’s own ' +
-          '`webUrl` read in that locale. ' +
+          'The route on the owner’s page in `locale`, or, where the route is not listed in ' +
+          'that language, the English page where its classes are offered in English, else ' +
+          'the first offered language’s. Not always the document’s `webUrl`. ' +
           'On a root route it is your own verified embed page, with no route ' +
           'appended, or `{page}/world` (`?atlas=/world` under query routing) when you ' +
           'own a home region, whose own canonical is your embed page. `null` when no owning client can publish one.',
@@ -496,7 +497,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       alternates: {
         type: 'array',
         items: { $ref: '#/components/schemas/AtlasSeoAlternate' },
-        description: 'The widget’s locales plus `x-default`. Empty when there is no canonical.',
+        description:
+          'One row per language the route is listed in, plus `x-default`. Empty when there is ' +
+          'no canonical.',
       },
       openGraph: {
         type: 'object',
