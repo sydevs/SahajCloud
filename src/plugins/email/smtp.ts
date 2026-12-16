@@ -75,7 +75,6 @@ export function buildSmtpTransportOptions(url: string): SmtpTransportOptions {
  * the boot log rather than in this file.
  */
 export function warnEmailDisabled(): undefined {
-  // eslint-disable-next-line no-console -- boot-time diagnostic, before any logger exists
   console.warn(
     '[email] No SMTP_URL set and not in production — email is DISABLED. ' +
       'Sends will be logged, not delivered. Set SMTP_URL to the Mailpit endpoint ' +

@@ -427,6 +427,11 @@
               "default": "%{field} is required",
               "description": "Validation message under a mandatory field left empty. `%{field}` = that field's own label, which the editor writes and which is translated separately."
             },
+            "optional": {
+              "type": "string",
+              "default": "(optional)",
+              "description": "Small text after the label of a field the visitor may leave empty. Keep the brackets."
+            },
             "select_placeholder": {
               "type": "string",
               "default": "Select an option",

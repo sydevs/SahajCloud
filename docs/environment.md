@@ -111,6 +111,8 @@ Zod validates every variable in `src/lib/env/`: `ClientEnvSchema` (`src/lib/env/
 
 **One `NEXT_PUBLIC_*` key is deliberately absent from both**: `NEXT_PUBLIC_DEPLOYMENT_ENVIRONMENT` is written by the build, never by a person — see [set by the build, never by hand](#next_public_deployment_environment--set-by-the-build-never-by-hand) below. So `ClientEnvSchema` is the index of public variables you set, not of every public variable that exists.
 
+⚠ **`no-restricted-properties` refuses a raw `process.env` read**, and `eslint.config.mjs` lists the files that may make one with the reason each cannot reach `serverEnv`: the Edge bundle, the modules that run before the parse is safe, and the browser literals above. A value the **platform** injects — Railway's environment name, domain and commit, npm's package version — is read by `src/lib/env/deploymentEnvironment.ts` instead, which is zod-free and deep-imported for that reason; such a value is declared in no schema and in no `.env.example`.
+
 A missing `PAYLOAD_SECRET` or `DATABASE_URL` stops the app from starting. A missing Cloudflare credential in dev falls back to local storage. Production requires all four: `PAYLOAD_SECRET`, `DATABASE_URL`, the Cloudflare credentials, and `RESEND_API_KEY`.
 
 ## Railway Configuration

@@ -5,7 +5,7 @@ import {
   registrationAnswers,
 } from '@/collections/UserSubmissions/submissionData'
 import type { DigestRegistrationGroup } from '@/emails/DigestEmail'
-import { formatShortDate } from '@/lib/notifications'
+import { formatShortDate } from '@/lib/datetime'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { adminDocUrl } from '@/lib/utilities/adminUrl'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'

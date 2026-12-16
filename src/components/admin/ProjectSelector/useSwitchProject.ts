@@ -4,6 +4,7 @@ import { useRouteTransition } from '@payloadcms/ui'
 import { usePathname, useRouter } from 'next/navigation'
 import { useCallback } from 'react'
 
+import { refusalMessage, sendJson } from '@/components/admin/helpers/payloadApi'
 import type { ProjectSlug } from '@/payload-types'
 
 import { shouldRedirectToAdmin } from './utils'
@@ -22,13 +23,14 @@ export function useSwitchProject(): (project: ProjectSlug | null) => Promise<voi
   return useCallback(
     async (project) => {
       // Self-only endpoint, gated on no per-locale role, so it needs no `locale`.
-      const response = await fetch('/api/managers/set-project', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ currentProject: project }),
+      const { body, ok, status } = await sendJson('/api/managers/set-project', {
+        body: { currentProject: project },
       })
-      if (!response.ok) throw new Error(`Failed to change project: ${response.statusText}`)
+      if (!ok) {
+        throw new Error(
+          `Failed to change project: ${refusalMessage(body) ?? `the server answered ${status}.`}`,
+        )
+      }
       startRouteTransition(() =>
         shouldRedirectToAdmin(pathname, project) ? router.push('/admin') : router.refresh(),
       )

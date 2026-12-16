@@ -43,6 +43,47 @@ const NO_TIMEZONE_OFFSET = {
     'Offset arithmetic on a Date reads the server zone. Use Temporal (@js-temporal/polyfill) with the event timezone (docs/stack.md).',
 }
 
+// ⚠ The owners are the files that CANNOT read serverEnv, not the ones that have
+// not been moved yet: a browser read, which Next substitutes only as a literal
+// member expression (#760); a value the platform injects, which is declared in
+// no schema; and a module that runs before the parse is safe to depend on.
+const NO_PROCESS_ENV = {
+  object: 'process',
+  property: 'env',
+  message:
+    'A server value is serverEnv from @/lib/env (docs/stack.md). A platform value is @/lib/env/deploymentEnvironment. A browser value stays a literal process.env.NEXT_PUBLIC_X, in a file listed as an owner here (src/AGENTS.md).',
+}
+
+const NO_INTL_DATE_FORMAT = {
+  object: 'Intl',
+  property: 'DateTimeFormat',
+  message:
+    'A date or time shown to a person comes from @/lib/datetime, which holds the house en-GB date and en-US clock (docs/stack.md).',
+}
+
+// ⚠ All three spellings, because a ban on one is a ban on the way it is
+// usually written and not on the thing. No file is refused this ban's owners
+// on a spelling it does not use, so they share one list.
+const LOCALE_FORMAT_METHODS = [
+  // ⚠ A method name carries no receiver, so this one lands on `Number` and
+  // `Array` as well as `Date`.
+  {
+    property: 'toLocaleString',
+    message:
+      'A date or time shown to a person comes from @/lib/datetime (docs/stack.md). This ban names the method on any receiver: a number is Intl.NumberFormat, a list Intl.ListFormat.',
+  },
+  { property: 'toLocaleDateString', message: NO_INTL_DATE_FORMAT.message },
+  { property: 'toLocaleTimeString', message: NO_INTL_DATE_FORMAT.message },
+]
+
+// The admin panel reads and writes its own REST API, so the ban is scoped to
+// that folder rather than carried in OWNED, which applies to all of `src/`.
+const NO_ADMIN_FETCH = {
+  name: 'fetch',
+  message:
+    'An admin component reads and writes through payloadFetcher, sendJson or postAndReload (@/components/admin/helpers/payloadApi): they carry the admin cookie, the refusal message and the network-failure case (docs/rules/admin-ui.md).',
+}
+
 // One owner per package: shipped code imports the owner, never what it wraps.
 // `docs/stack.md` lists the jobs. An owner is a file, or a directory as
 // `dir/**`; with no owner the package is refused everywhere. `name` matches a
@@ -141,6 +182,64 @@ const OWNED = [
     },
     owners: ['src/jobs/**'],
   },
+  {
+    rule: 'properties',
+    entry: NO_PROCESS_ENV,
+    owners: [
+      // The schema, the platform reads, and the client schema beside them.
+      'src/lib/env/**',
+      // Edge-bundled: a zod parse cannot be pulled in here.
+      'src/middleware.ts',
+      // Each runs before the server parse is safe to depend on.
+      'src/instrumentation.ts',
+      'src/sentry.server.config.ts',
+      'src/payload.config.ts',
+      'src/fixture/gate.ts',
+      // Browser reads, which Next substitutes only as a literal (#760).
+      'src/instrumentation-client.ts',
+      'src/lib/contact/index.ts',
+      'src/lib/logger/clientLogger.ts',
+      'src/components/admin/AddressSearchField/AddressSearchField.tsx',
+      // Reads the same browser key as the picker above, so neither spelling
+      // can drift from the other.
+      'src/lib/mapbox/geocoder.ts',
+      // Module-level constants: a serverEnv read here would parse the whole
+      // server environment at import, in every consumer and every unit spec.
+      'src/plugins/email/senders.ts',
+      // Writes process.env; it is what loads .env in the first place.
+      'src/lib/utilities/loadEnvFiles.ts',
+      // Late-bound per read, which is what lets a spec stub the base.
+      'src/collections/Pages/Pages.ts',
+      // DEBUG_IMPORT, an ad-hoc tracing flag declared in no schema.
+      'src/app/(payload)/api/seed/**',
+    ],
+  },
+  {
+    rule: 'properties',
+    entry: NO_INTL_DATE_FORMAT,
+    owners: [
+      'src/lib/datetime/**',
+      // Per-recipient locale and the event's own zone, which @/lib/datetime
+      // deliberately does not take.
+      'src/lib/notifications/registrationDetails.ts',
+      // Weekday NAMES per locale code: locale data, not a date shown.
+      'src/lib/locales/index.ts',
+    ],
+  },
+  ...LOCALE_FORMAT_METHODS.map((entry) => ({
+    rule: 'properties',
+    entry,
+    owners: [
+      'src/lib/datetime/**',
+      // A distance in kilometres, not a date.
+      'src/plugins/eventImport/locate.ts',
+      // A Temporal.PlainDate. It refuses anything that is not an ISO date,
+      // which is what makes a bad CSV cell echo rather than quietly parse as
+      // some other day — `new Date` reads `12/11/2026` and @/lib/datetime
+      // would too.
+      'src/components/admin/EventImport/scheduleSummary.ts',
+    ],
+  })),
 ]
 
 // Gmail strips an inline `<svg>` and Outlook cannot draw one.
@@ -294,15 +393,41 @@ export default defineConfig([
     },
   },
 
-  // Logger and migration overrides. This rule matches no files today: the
-  // logger is now a folder, and migrations live under `src/migrations/`.
-  // Update the globs below, or remove this block.
+  // ⚠ Restates `no-restricted-globals` and nothing else. The whole of
+  // `shipped()` here would land AFTER `OWNER_BLOCKS` and cancel the ownership
+  // of any admin file owning another ban — `EventImport/scheduleSummary.ts`
+  // and `AddressSearchField` both do.
   {
-    files: ['src/lib/logger.ts', 'migration/**/*.ts'],
-    rules: {
-      // Allow console calls in the logger and migration scripts.
-      'no-console': 'off',
-    },
+    files: ['src/components/admin/**/*.{ts,tsx}'],
+    ignores: ['src/components/admin/helpers/payloadApi.ts'],
+    // ⚠ So a `globals` row in `OWNED` reaches every file but these;
+    // `tests/unit/eslint-config.spec.ts` fails the day one is added.
+    rules: { 'no-restricted-globals': ['error', NO_ADMIN_FETCH] },
+  },
+
+  // ⚠ A row here is an owner exactly as `OWNED` means it: the list may shrink,
+  // and nothing joins it without a reason of its own. A block rather than an
+  // `OWNED` row because `no-console` bans a global's METHODS, a shape no other
+  // ban needs.
+  {
+    files: [
+      // The loggers themselves.
+      'src/lib/logger/**/*.ts',
+      // Environment validation failed, so nothing downstream exists yet.
+      'src/lib/env/server.ts',
+      // A boot diagnostic, before any logger exists.
+      'src/plugins/email/smtp.ts',
+      // Runs as the browser bundle loads, before Sentry is initialized.
+      'src/instrumentation-client.ts',
+      // Its branch IS "Sentry is not listening", and `clientLogger.error`
+      // always captures — so the error path must stay free of that call.
+      'src/components/ErrorBoundary.tsx',
+      // Each catch is around the `getPayload()` that would supply the logger.
+      'src/app/(payload)/api/health/route.ts',
+      'src/app/(payload)/api/openapi.json/route.ts',
+      'src/app/(payload)/api/seed/**',
+    ],
+    rules: { 'no-console': 'off' },
   },
 
   // Seeds: turn off rules for external data scripts. They run only in

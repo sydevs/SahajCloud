@@ -28,9 +28,11 @@ describe('schedule banner', () => {
     expect(banner({})?.title).toBe('No schedule yet')
   })
 
+  // The date reads `10 Jun 2026`, the house `en-GB` spelling, since #1409 put
+  // this banner on `@/lib/datetime`. It read `Jun 10, 2026` before.
   it('names the single date of a one-off', () => {
     expect(banner({ firstDate: '2026-06-10T09:00:00.000Z', firstDate_tz: 'Asia/Tokyo' })).toEqual({
-      title: 'Once, on Jun 10, 2026 at 6:00 PM',
+      title: 'Once, on 10 Jun 2026 at 6:00 PM',
       detail: 'Times are in Asia/Tokyo.',
     })
   })
@@ -64,7 +66,7 @@ describe('schedule banner', () => {
         },
         2,
       )?.detail,
-    ).toBe('Starting Jun 10, 2026, with 2 scheduled breaks.')
+    ).toBe('Starting 10 Jun 2026, with 2 scheduled breaks.')
   })
 
   it('has nothing to say about an unparseable first date', () => {

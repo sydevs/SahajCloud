@@ -2,6 +2,7 @@ import type { Payload, PayloadRequest, RequestContext, TaskConfig, Where } from 
 
 import { revalidateAtlasSidebar } from '@/lib/atlasSidebar/cache'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
+import { formatLongDate } from '@/lib/datetime'
 import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
 import {
   asNotificationLog,
@@ -16,7 +17,6 @@ import {
   buildEventEmailDetails,
   buildEventListingProgress,
   buildManagerContacts,
-  formatLongDate,
   humanDurationSince,
   resolveRecipients,
   sendNotification,

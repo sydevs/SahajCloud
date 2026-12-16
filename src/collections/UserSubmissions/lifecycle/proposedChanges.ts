@@ -4,6 +4,7 @@ import { diffWords } from 'diff'
 import diff from 'microdiff'
 import { toWords } from 'payload/shared'
 
+import { formatDateTime } from '@/lib/datetime'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 
 /**
@@ -132,13 +133,8 @@ export function formatValue(value: unknown, field?: FlattenedField): string | nu
  * than silently reinterpreting it.
  */
 function formatInstant(value: string): string | null {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return null
-  return `${new Intl.DateTimeFormat('en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(date)} UTC`
+  const text = formatDateTime(value, 'UTC')
+  return text ? `${text} UTC` : null
 }
 
 /**

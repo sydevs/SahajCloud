@@ -18,7 +18,7 @@ import { RefreshIcon } from '@payloadcms/ui/icons/Refresh'
 import React, { useCallback, useEffect, useState } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
-import { postJson, refusalMessage } from '@/components/admin/helpers/payloadListFetcher'
+import { payloadFetcher, refusalMessage, sendJson } from '@/components/admin/helpers/payloadApi'
 import type { SecretControlConfig, SecretStaged, SecretStatus } from '@/fields/secretField/types'
 import { REMOVE, STAGE_PREFIX } from '@/fields/secretField/types'
 
@@ -59,10 +59,7 @@ const SecretField: TextFieldClientComponent = ({ field, path }) => {
   useEffect(() => {
     if (!endpoint) return
     let current = true
-    void fetch(endpoint, { credentials: 'include' })
-      .then(async (response) =>
-        response.ok ? ((await response.json()) as SecretStatus) : ('unknown' as const),
-      )
+    void payloadFetcher<SecretStatus>(endpoint)
       .catch(() => 'unknown' as const)
       .then((body) => {
         if (current) setStatus(body)
@@ -206,7 +203,9 @@ function StageForm({
     setError(null)
     setChecking(true)
     try {
-      const checked = await postJson(endpoint, { siblings: siblings(), value: value.trim() })
+      const checked = await sendJson(endpoint, {
+        body: { siblings: siblings(), value: value.trim() },
+      })
 
       if (checked.status === 0) {
         setError('We could not reach the server. Try again.')

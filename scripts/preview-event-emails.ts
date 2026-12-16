@@ -294,7 +294,7 @@ async function main() {
   const { renderEmail } = await import('@/plugins/email')
   const { reminderLinks } = await import('@/jobs/ExpireEvents/verifyUrl')
   const { subjectFor } = await import('@/lib/notifications/channels/email')
-  const { formatLongDate } = await import('@/lib/notifications')
+  const { formatLongDate } = await import('@/lib/datetime')
   const { EVENT_QUALITY_CHECK_METADATA } = await import('@/lib/eventQuality')
 
   const sample: SampleData = process.env.PERSIST_EVENT

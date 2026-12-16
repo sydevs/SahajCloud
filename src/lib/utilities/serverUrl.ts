@@ -1,5 +1,5 @@
 import { serverEnv } from '@/lib/env'
-import { railwayEnvironmentName } from '@/lib/env/deploymentEnvironment'
+import { railwayEnvironmentName, railwayPublicDomain } from '@/lib/env/deploymentEnvironment'
 import { previewNumberFromEnvironmentName, previewOrigin } from '@/lib/preview/proxy'
 
 /**
@@ -56,6 +56,6 @@ function previewServerUrl(): string | undefined {
  * bearer request carries no cookie and no `Origin`.
  */
 export function ownOrigins(): string[] {
-  const domain = process.env.RAILWAY_PUBLIC_DOMAIN?.trim()
+  const domain = railwayPublicDomain()
   return [...new Set([getServerUrl(), ...(domain ? [`https://${domain}`] : [])])]
 }

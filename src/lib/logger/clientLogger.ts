@@ -45,7 +45,6 @@ export const clientLogger = {
   /** Log debug information */
   debug(message: string, context?: LogContext) {
     if (shouldLog('debug')) {
-      // eslint-disable-next-line no-console
       console.log(`[DEBUG] ${message}`, context ?? '')
     }
   },
@@ -53,7 +52,6 @@ export const clientLogger = {
   /** Log informational messages */
   info(message: string, context?: LogContext) {
     if (shouldLog('info')) {
-      // eslint-disable-next-line no-console
       console.info(`[INFO] ${message}`, context ?? '')
     }
   },
@@ -61,7 +59,6 @@ export const clientLogger = {
   /** Log warnings */
   warn(message: string, context?: LogContext) {
     if (shouldLog('warn')) {
-      // eslint-disable-next-line no-console
       console.warn(`[WARN] ${message}`, context ?? '')
     }
   },
@@ -80,7 +77,6 @@ export const clientLogger = {
 
     // Also log to console if log level allows
     if (shouldLog('error')) {
-      // eslint-disable-next-line no-console
       console.error(`[ERROR] ${message}`, error, context ?? '')
     }
   },

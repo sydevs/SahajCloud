@@ -1,5 +1,7 @@
 import type { Config, Endpoint, PayloadRequest } from 'payload'
 
+import { serverEnv } from '@/lib/env'
+
 import { checkBasicAuth } from './basicAuth'
 
 export interface OpenapiEndpointAuthOptions {
@@ -34,7 +36,7 @@ export const openapiEndpointAuth =
         return {
           ...endpoint,
           handler: async (req: PayloadRequest) => {
-            const docsPassword = process.env.DOCS_PASSWORD
+            const docsPassword = serverEnv.DOCS_PASSWORD
             if (docsPassword) {
               const authHeader = req.headers.get('authorization') ?? ''
               if (!checkBasicAuth(authHeader, docsPassword)) {
