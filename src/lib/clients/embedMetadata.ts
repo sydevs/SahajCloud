@@ -16,10 +16,27 @@
  * ⚠ Revisit the JSON-column choice if the client count grows by an order of
  * magnitude.
  *
+ * **One report says two things, so this module holds two stores** (#1414). The
+ * mount is what the widget *observed*; `nominatedPages` below is what the host
+ * page *named* — its own translations, pages nobody has opened yet. Both arrive
+ * in one report body under one mount key, and both merge, cap and evict alike,
+ * so they share {@link evictOldest} and {@link isRecentlySeen} rather than
+ * keeping a second copy of each. Only the record shapes and the columns differ.
+ *
+ * ⚠ **A nomination must never reach `embedMetadata`**, and the five `required`
+ * keys are not the whole reason. Two surfaces read that column as proof the
+ * widget *ran*: `reportedMountsFor` (`./site.ts`) turns the Install tab's "not
+ * installed yet" step green, and `loadOpenItems` turns `not-detected` into
+ * `unconfirmed`. A named page landing there would make both say a page nobody
+ * has visited is serving the map.
+ *
  * Everything here is pure: `POST /api/clients/report`
- * (`./endpoints/report.ts`) is the only writer, and it is a thin transport
- * shell around {@link parseMountKey} and {@link mergeEmbedReport}.
+ * (`../../collections/Clients/endpoints/report.ts`) is the only writer, and it
+ * is a thin transport shell around {@link parseMountKey},
+ * {@link mergeEmbedReport} and {@link mergeNominations}.
  */
+import type { ClientNominatedPages } from '@/payload-types'
+
 import type { RoutingMode } from './canonical'
 import type { JSONSchema4 } from 'json-schema'
 
@@ -250,29 +267,41 @@ function isRecentlySeen(lastSeen: string, at: string): boolean {
   return Math.abs(atMs - seenMs) <= EMBED_REPORT_REFRESH_MS
 }
 
+/** What {@link evictOldest} needs of a record: when it was last written. */
+interface LastSeenRecord {
+  lastSeen: string
+}
+
 /**
- * Drop least-recently-seen mounts until at most {@link MAX_EMBED_MOUNTS}
- * remain, sparing `kept` — the mount just reported, which a clock running
- * behind would otherwise make look oldest, deleting the very write we came to
- * make.
+ * Drop least-recently-seen records until at most `cap` remain, sparing `keep` —
+ * the keys this write came to make, which a clock running behind would
+ * otherwise make look oldest, deleting the very write we came to make.
  *
- * Evicts the whole overflow, not one mount: a record written before the cap
- * existed can start out above it.
+ * Evicts the whole overflow, not one record: one written before the cap existed
+ * can start out above it.
  *
- * The comparator can't see a NaN: every record here has been through
- * {@link sanitizeEmbedMetadata}, which rejects an unparseable `lastSeen`, and
- * the one record this pass added was stamped from the caller's clock.
+ * The comparator can't see a NaN: every record here has been through its store's
+ * own sanitize, which rejects an unparseable `lastSeen`, and the ones this pass
+ * added were stamped from the caller's clock. **Equal stamps are broken by key**,
+ * because one report stamps every page it names with one instant — so without it
+ * which of twenty nominations the cap drops would be arbitrary.
  */
-function evictOldest(metadata: EmbedMetadata, kept: string): string[] {
-  const keys = Object.keys(metadata)
-  if (keys.length <= MAX_EMBED_MOUNTS) return []
+function evictOldest<T extends LastSeenRecord>(
+  records: Record<string, T>,
+  args: { cap: number; keep: readonly string[] },
+): string[] {
+  const keys = Object.keys(records)
+  if (keys.length <= args.cap) return []
 
   const evicted = keys
-    .filter((key) => key !== kept)
-    .sort((a, b) => Date.parse(metadata[a].lastSeen) - Date.parse(metadata[b].lastSeen))
-    .slice(0, keys.length - MAX_EMBED_MOUNTS)
+    .filter((key) => !args.keep.includes(key))
+    .sort(
+      (a, b) =>
+        Date.parse(records[a].lastSeen) - Date.parse(records[b].lastSeen) || a.localeCompare(b),
+    )
+    .slice(0, keys.length - args.cap)
 
-  for (const key of evicted) delete metadata[key]
+  for (const key of evicted) delete records[key]
   return evicted
 }
 
@@ -317,5 +346,104 @@ export function mergeEmbedReport(args: MergeEmbedReportArgs): MergeEmbedReportRe
   }
 
   const metadata: EmbedMetadata = { ...current, [key]: { ...observation, lastSeen: at } }
-  return { metadata, changed: true, evicted: evictOldest(metadata, key) }
+  return {
+    metadata,
+    changed: true,
+    evicted: evictOldest(metadata, { cap: MAX_EMBED_MOUNTS, keep: [key] }),
+  }
+}
+
+// ── Nominated pages: what the host page named, rather than what the widget saw ──
+
+/** Local shorthand: the `nominatedPages` column's own shape, named throughout below. */
+type NominatedPages = NonNullable<ClientNominatedPages>
+
+/**
+ * Upper bound on stored nominations per service. A forged report can name keys
+ * on the service's own domain, and this caps what that costs us — far above the
+ * languages any real site publishes in. A bound on *storage*, never on which
+ * pages are nameable: at the cap a fresh nomination still lands, evicting the
+ * least recently named, exactly as {@link MAX_EMBED_MOUNTS} does for a mount.
+ */
+export const MAX_NOMINATED_PAGES = 20
+
+function isNominatedPage(value: unknown): value is NominatedPages[string] {
+  if (typeof value !== 'object' || value === null) return false
+  const record = value as Record<string, unknown>
+  return (
+    typeof record.locale === 'string' &&
+    // Parseable, not merely a string, for the reason {@link isEmbedMountRecord}
+    // gives: `lastSeen` is the eviction sort key.
+    typeof record.lastSeen === 'string' &&
+    !Number.isNaN(Date.parse(record.lastSeen))
+  )
+}
+
+/**
+ * Narrow the stored column to well-formed records — defensive for the reason
+ * {@link sanitizeEmbedMetadata} is, and reporting `dropped` so the next write
+ * repairs the column rather than failing validation on it forever.
+ */
+function sanitizeNominatedPages(stored: unknown): { pages: NominatedPages; dropped: number } {
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
+    return { pages: {}, dropped: 0 }
+  }
+
+  const pages: NominatedPages = {}
+  let dropped = 0
+  for (const [key, value] of Object.entries(stored)) {
+    if (isNominatedPage(value)) pages[key] = value
+    else dropped++
+  }
+  return { pages, dropped }
+}
+
+export interface MergeNominationsResult {
+  pages: NominatedPages
+  /**
+   * `false` when every named page is already stored in the same language and was
+   * named recently — the caller answers without touching the database. The widget
+   * reports on every page load and names the same translations each time, so this
+   * is the path nearly every request takes.
+   */
+  changed: boolean
+  /** Keys dropped by the {@link MAX_NOMINATED_PAGES} cap. */
+  evicted: string[]
+}
+
+/**
+ * Merge the pages one report named into the keyed record set. Merges — never
+ * replaces — so a second page of the same site naming a different set adds to it,
+ * and a page the site stops naming ages out under the cap rather than vanishing
+ * on the next report from elsewhere on the site.
+ */
+export function mergeNominations(args: {
+  /** The column as read back — untrusted, possibly malformed. */
+  stored: unknown
+  /** The pages this report named, each address already through {@link parseMountKey}. */
+  entries: readonly { key: string; locale: string }[]
+  /** ISO timestamp to stamp as `lastSeen`. */
+  at: string
+}): MergeNominationsResult {
+  const { stored, entries, at } = args
+  const { pages: current, dropped } = sanitizeNominatedPages(stored)
+
+  const stale = entries.filter((entry) => {
+    const existing = current[entry.key]
+    return !existing || existing.locale !== entry.locale || !isRecentlySeen(existing.lastSeen, at)
+  })
+  if (dropped === 0 && stale.length === 0) return { pages: current, changed: false, evicted: [] }
+
+  const pages: NominatedPages = { ...current }
+  for (const entry of stale) pages[entry.key] = { locale: entry.locale, lastSeen: at }
+  return {
+    pages,
+    changed: true,
+    // Every key this report named is spared, not only the ones rewritten: one
+    // named again inside the refresh window is as live as the rest.
+    evicted: evictOldest(pages, {
+      cap: MAX_NOMINATED_PAGES,
+      keep: entries.map((entry) => entry.key),
+    }),
+  }
 }

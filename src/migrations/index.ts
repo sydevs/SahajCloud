@@ -68,6 +68,7 @@ import * as migration_20261214_185019_tzdb_6_212 from './20261214_185019_tzdb_6_
 import * as migration_20261214_232114_tz_value_order from './20261214_232114_tz_value_order';
 import * as migration_20261214_232452_merge_map_page_storage from './20261214_232452_merge_map_page_storage';
 import * as migration_20261216_011909_merge_snapshot_heal from './20261216_011909_merge_snapshot_heal';
+import * as migration_20261216_194302_add_client_nominated_pages from './20261216_194302_add_client_nominated_pages';
 
 export const migrations = [
   {
@@ -418,6 +419,11 @@ export const migrations = [
   {
     up: migration_20261216_011909_merge_snapshot_heal.up,
     down: migration_20261216_011909_merge_snapshot_heal.down,
-    name: '20261216_011909_merge_snapshot_heal'
+    name: '20261216_011909_merge_snapshot_heal',
+  },
+  {
+    up: migration_20261216_194302_add_client_nominated_pages.up,
+    down: migration_20261216_194302_add_client_nominated_pages.down,
+    name: '20261216_194302_add_client_nominated_pages'
   },
 ];

@@ -36,7 +36,7 @@ import {
   sameMount,
   verifiedPageUrl,
 } from '@/lib/clients/site'
-import type { Client, ClientMapPages } from '@/payload-types'
+import type { Client, ClientMapPages, ClientNominatedPages } from '@/payload-types'
 
 import { InstallBanners } from './InstallBanners'
 import styles from './InstallGuide.module.css'
@@ -91,7 +91,10 @@ import {
 const POLL_MS = 10_000
 
 /** What `GET /api/clients/:id` gives the tab, narrowed to what it reads. */
-type PolledClient = Pick<Client, 'embedMetadata' | 'canonical' | 'enabled' | 'site'>
+type PolledClient = Pick<
+  Client,
+  'embedMetadata' | 'nominatedPages' | 'canonical' | 'enabled' | 'site'
+>
 
 /** Which Check button asked, so its answer shows beside it. */
 type CheckSource = 'sidebar' | 'section3' | 'section4'
@@ -109,6 +112,8 @@ interface InstallGuideProps {
   initialLanguage: string | null
   languageOptions: Array<{ label: string; value: string }>
   initialEmbedMetadata: EmbedMetadata | null
+  /** The pages in other languages the site named but nobody has opened (`nominatedPages`). */
+  initialNominatedPages: ClientNominatedPages
   /** The pages in other languages the nightly check found (`canonical.pages`). */
   initialPages: ClientMapPages | null
   /** Whether this service's site is the home for its region's links. */
@@ -210,6 +215,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const [language, setLanguageState] = useState(props.initialLanguage)
   const [owned, setOwned] = useState(props.initialOwned)
   const [embedMetadata, setEmbedMetadata] = useState(props.initialEmbedMetadata)
+  const [nominatedPages, setNominatedPages] = useState(props.initialNominatedPages)
   const [mapPageRecords, setMapPageRecords] = useState(props.initialPages)
   const [pageChoices, setPageChoices] = useState(saved?.languagePages ?? null)
   const { state: saveState, save, report } = useSiteSave(clientId)
@@ -266,6 +272,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
     () =>
       buildInstallModel({
         embedMetadata,
+        nominatedPages,
         site,
         pages: mapPageRecords,
         language,
@@ -273,7 +280,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
         busy,
         listMapPages: true,
       }),
-    [embedMetadata, site, mapPageRecords, language, activeTrack, busy],
+    [embedMetadata, nominatedPages, site, mapPageRecords, language, activeTrack, busy],
   )
 
   const milestones = buildMilestones({
@@ -359,7 +366,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const reread = useCallback(async (): Promise<PolledClient | null> => {
     try {
       const body = await payloadFetcher<PolledClient>(
-        `/api/clients/${clientId}?depth=0&select[embedMetadata]=true&select[canonical]=true&select[enabled]=true&select[site]=true`,
+        `/api/clients/${clientId}?depth=0&select[embedMetadata]=true&select[nominatedPages]=true&select[canonical]=true&select[enabled]=true&select[site]=true`,
       )
       // The answer re-serialized, not its own bytes: Payload spells a given
       // document the same way every poll, so this compares what changed.
@@ -367,6 +374,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
       if (text !== lastRead.current) {
         lastRead.current = text
         setEmbedMetadata((body.embedMetadata ?? null) as EmbedMetadata | null)
+        setNominatedPages(body.nominatedPages ?? null)
         setMapPageRecords(body.canonical?.pages ?? null)
         setOwned(ownedHost(body) !== null)
       }

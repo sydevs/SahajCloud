@@ -14,7 +14,14 @@ import { readAsRequestUser } from '../helpers/readAsRequestUser'
 interface InstallRecord {
   client: Pick<
     Client,
-    'roles' | 'enabled' | 'site' | 'region' | 'canonical' | 'embedMetadata' | 'language'
+    | 'roles'
+    | 'enabled'
+    | 'site'
+    | 'region'
+    | 'canonical'
+    | 'embedMetadata'
+    | 'nominatedPages'
+    | 'language'
   >
   /** Whether the service has the atlas role, and so an install at all. */
   atlas: boolean
@@ -60,6 +67,7 @@ export const loadInstallRecord = cache(
         region: true,
         canonical: true,
         embedMetadata: true,
+        nominatedPages: true,
         language: true,
       },
       populate: { regions: { name: true } },
@@ -86,6 +94,7 @@ export const loadInstallRecord = cache(
         language: client.language,
         pages: client.canonical?.pages,
         embedMetadata: (client.embedMetadata ?? null) as EmbedMetadata | null,
+        nominatedPages: client.nominatedPages ?? null,
         owned,
         regionName,
       }),

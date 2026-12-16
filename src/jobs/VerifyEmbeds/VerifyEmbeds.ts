@@ -53,7 +53,10 @@ import { getPgPool } from '@/plugins/usage'
  * Not `Client` — a selected read returns only what it asked for, and typing it as the full document
  * would let a later edit reach for a field this query never fetched.
  */
-type DueClient = Pick<Client, 'id' | 'canonical' | 'site' | 'language' | 'embedMetadata'>
+type DueClient = Pick<
+  Client,
+  'id' | 'canonical' | 'site' | 'language' | 'embedMetadata' | 'nominatedPages'
+>
 
 /** The task's output, off its `outputSchema` below. */
 type VerifyResult = TaskVerifyEmbeds['output']
@@ -88,8 +91,10 @@ async function dueClients(payload: Payload, req: PayloadRequest, now: Date): Pro
       site: true,
       // The SEO checks resolve expectations in it.
       language: true,
-      // The pages in other languages are found among the reports.
+      // The pages in other languages are found among the reports, and among the
+      // translations a reported page named (#1414).
       embedMetadata: true,
+      nominatedPages: true,
     },
     pagination: false,
     overrideAccess: true,
@@ -262,11 +267,15 @@ export async function runVerifyEmbeds(args: {
  * page in another language counts from the next night.
  *
  * The record of a page that is no longer a candidate is pruned, so the list follows what the site
- * reports — never the atlas address's, which is no candidate and owns the region.
+ * reports or names — never the atlas address's, which is no candidate and owns the region. A page
+ * the site stops naming therefore drops out exactly as one that stops reporting does.
  */
 async function verifyLanguagePages(args: {
   req: PayloadRequest
-  client: Pick<Client, 'id' | 'canonical' | 'embedMetadata' | 'language' | 'site'>
+  client: Pick<
+    Client,
+    'id' | 'canonical' | 'embedMetadata' | 'language' | 'nominatedPages' | 'site'
+  >
   setupKey: string
   now: Date
   verify: (mount: string) => Promise<VerificationResult>

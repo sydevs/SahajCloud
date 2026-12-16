@@ -8,6 +8,7 @@ import {
   EMBED_MODES,
   MAX_MOUNT_KEY_LENGTH,
   mergeEmbedReport,
+  mergeNominations,
   parseMountKey,
 } from '@/lib/clients/embedMetadata'
 import { siteHosts } from '@/lib/clients/site'
@@ -19,7 +20,8 @@ import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 import { getPgPool, isHostAllowed, quotedDbSchema } from '@/plugins/usage'
 
 /**
- * Merge one mount into `embed_metadata` as a single atomic statement.
+ * Merge one mount into `embed_metadata`, and the pages it named into `nominated_pages`, as a
+ * single atomic statement.
  *
  * **Not `payload.update`.** The other party is another request, never this one — `clients` is
  * excluded from the usage plugin, so nothing meters this route. Every *metered* read under the same
@@ -44,13 +46,19 @@ import { getPgPool, isHostAllowed, quotedDbSchema } from '@/plugins/usage'
  * on it and keeps the merged value. (While it had drafts, every save rebuilt the row from its
  * latest version row and dropped a mount written here alone.)
  *
- * It skips the column's JSON Schema validator. Safe because the entry is built here from a
- * Zod-validated body; no caller-supplied shape reaches the column.
+ * **Both columns move in the one statement**, each half built the same way, because one report
+ * decides both: a page the widget runs on and the translations that page names arrive together,
+ * and two statements would be two chances to land half a report. A half with nothing to say is
+ * passed an empty object and an empty key array, which merges and deletes nothing.
+ *
+ * It skips the columns' JSON Schema validators. Safe because every entry is built here from a
+ * Zod-validated body; no caller-supplied shape reaches either column.
  */
 const embedMergeSql = (quotedSchema: string) => `
   UPDATE ${quotedSchema}.clients
-  SET embed_metadata = (COALESCE(embed_metadata, '{}'::jsonb) || $1::jsonb) - $2::text[]
-  WHERE id = $3
+  SET embed_metadata = (COALESCE(embed_metadata, '{}'::jsonb) || $1::jsonb) - $2::text[],
+      nominated_pages = (COALESCE(nominated_pages, '{}'::jsonb) || $3::jsonb) - $4::text[]
+  WHERE id = $5
 `
 
 /** Response body of a successful `POST /api/clients/report`. */
@@ -58,9 +66,22 @@ interface ClientEmbedReportResponse {
   ok: true
   /** Distinct mounts stored for this service after the merge. */
   mounts: number
-  /** `false` when the report repeated a recent, identical observation. */
+  /**
+   * `false` when the report repeated a recent, identical observation **and** named no page the
+   * store did not already hold. A translation named on a page whose own observation has not
+   * changed is still news, so either half can make this true.
+   */
   updated: boolean
 }
+
+/**
+ * Most pages one report may name as translations of itself.
+ *
+ * A site publishes its map in a handful of languages; this is far above any real count and caps
+ * what one forged report costs us to parse. The published schema carries it as `maxItems`, so a
+ * longer list is refused there rather than truncated here — the widget mirrors the bound.
+ */
+export const MAX_REPORT_ALTERNATES = 20
 
 /**
  * The request body, and the `ClientEmbedReportRequest` component
@@ -122,6 +143,37 @@ export const embedReportBody = z.object({
     .optional()
     .catch(undefined)
     .describe("The embed's home view as its script names it; `null` when it names none."),
+  alternates: z
+    .array(
+      z
+        .object({
+          locale: z
+            .enum(LOCALE_CODES)
+            .describe('A SahajCloud locale code (`pt-BR`) — the language that page is in.'),
+          origin: z
+            .string()
+            .max(MAX_MOUNT_KEY_LENGTH)
+            .describe('Bare origin of the named page. No path, query or fragment.'),
+          pathname: z
+            .string()
+            .max(MAX_MOUNT_KEY_LENGTH)
+            .describe('Path of the named page, spelled as `pathname` above is.'),
+        })
+        // A junk entry is dropped, never the whole report — the precedent `locale`,
+        // `base` and `home` set above. The host page's `<link>` rows are nobody's
+        // contract, and the mount is worth storing whatever they say.
+        .nullable()
+        .catch(null),
+    )
+    .max(MAX_REPORT_ALTERNATES)
+    .optional()
+    .catch(undefined)
+    .describe(
+      'Other pages this page names as translations of itself, each on this service’s own ' +
+        'domain. Stored as pending map pages and checked on a later nightly pass; until one ' +
+        'has loaded the page, a named page yields no canonical, alternate or sitemap row. ' +
+        'A list longer than the cap is ignored, and so is any entry off the domain.',
+    ),
 })
 
 /** Human-readable refusal per {@link parseMountKey} rejection reason. */
@@ -141,8 +193,9 @@ const openapi = {
   summary: 'Report an embed',
   description:
     'Used by the Sahaj Atlas widget to tell the CMS which page it is embedded on, one ' +
-    "record per `origin` and `pathname`. The page and the request's origin must both be " +
-    "on the client's domain.",
+    'record per `origin` and `pathname`, and which other pages that page names as its own ' +
+    "translations (`alternates`). Every page named, and the request's origin, must be on " +
+    "the client's domain.",
   operationId: 'clientEmbedReport',
   requestBody: {
     required: true,
@@ -193,8 +246,9 @@ const openapi = {
  * Rate limiting is Cloudflare's at the edge (500/min per client+IP), as for
  * every other client route — the app has no limiter of its own.
  * On top of that the handler is free when there is nothing new to say: a repeat
- * of a recent identical observation is answered `updated: false` without a read
- * or a write. That is the path most requests take — since
+ * of a recent identical observation that names no unknown page is answered
+ * `updated: false` without a read or a write. That is the path most requests
+ * take — since
  * sydevs/SahajAtlasWeb#153 the widget reports on every page load rather than
  * only on a change, which is also why the mount cap evicts rather than refuses
  * (#639): ordinary traffic reaches it, so refusing growth would make the page an
@@ -210,7 +264,7 @@ export const clientEmbedReport: Endpoint = {
 
     const parsed = await parseBody(req, embedReportBody)
     if (!parsed.ok) return parsed.response
-    const { origin, pathname, ...observation } = parsed.data
+    const { origin, pathname, alternates, ...observation } = parsed.data
 
     const mount = parseMountKey(`${origin}${pathname}`)
     if (!mount.ok) {
@@ -237,19 +291,54 @@ export const clientEmbedReport: Endpoint = {
       )
     }
 
+    const at = new Date().toISOString()
     const { metadata, changed, evicted } = mergeEmbedReport({
       stored: client.embedMetadata,
       key: mount.key,
       observation,
-      at: new Date().toISOString(),
+      at,
     })
 
-    if (changed) {
+    // The same two refusals the mount itself earns, per named page — a key holder
+    // can still only ever name pages on the service's own domain, so a nomination
+    // widens no trust boundary. A refused entry is dropped rather than fatal: the
+    // mount is worth storing whatever the host page's `<link>` rows say.
+    const named: { key: string; locale: string }[] = []
+    let refused = 0
+    for (const entry of alternates ?? []) {
+      const page = entry && parseMountKey(`${entry.origin}${entry.pathname}`)
+      if (!page || !page.ok || !isHostAllowed(page.host, hosts)) {
+        refused++
+        continue
+      }
+      named.push({ key: page.key, locale: entry.locale })
+    }
+    if (refused > 0) {
+      req.payload.logger.warn({
+        msg: 'clientEmbedReport: dropped named pages that are not addressable on the service’s domain',
+        clientId: client.id,
+        refused,
+      })
+    }
+
+    const nominations = mergeNominations({ stored: client.nominatedPages, entries: named, at })
+
+    // Either half is news. A translation named on a page whose own observation has
+    // not changed would otherwise never be stored, because this is the path almost
+    // every report takes.
+    if (changed || nominations.changed) {
       if (evicted.length > 0) {
         req.payload.logger.warn({
           msg: 'clientEmbedReport: mount cap reached, evicted least-recently-seen mounts',
           clientId: client.id,
           evicted: evicted.length,
+        })
+      }
+      if (nominations.evicted.length > 0) {
+        req.payload.logger.warn({
+          msg: 'clientEmbedReport: nomination cap reached, evicted least-recently-named pages',
+          clientId: client.id,
+          evicted: nominations.evicted.length,
         })
       }
       const pool = getPgPool(req)
@@ -264,11 +353,14 @@ export const clientEmbedReport: Endpoint = {
         return errorResponse('Could not record this report.', 500)
       }
 
-      // The merged record and the keys it dropped, as separate arguments: the
-      // record can only add or overwrite keys, so eviction has to be named.
+      // Each merged record and the keys it dropped, as separate arguments: a record
+      // can only add or overwrite keys, so eviction has to be named. A half with
+      // nothing to say passes its stored value back and evicts nothing.
       await pool.query(embedMergeSql(quotedDbSchema(req)), [
         JSON.stringify(metadata),
         evicted,
+        JSON.stringify(nominations.pages),
+        nominations.evicted,
         client.id,
       ])
     }
@@ -276,7 +368,7 @@ export const clientEmbedReport: Endpoint = {
     const body: ClientEmbedReportResponse = {
       ok: true,
       mounts: Object.keys(metadata).length,
-      updated: changed,
+      updated: changed || nominations.changed,
     }
     return Response.json(body)
   },
