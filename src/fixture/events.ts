@@ -140,7 +140,7 @@ export default fixture('events', [
     data: {
       _status: 'published',
       title: 'Fixture Morning Sit Online',
-      languages: ['en', 'es'],
+      languages: ['en', 'es', 'fr'],
       description: rich('Half an hour of guided stillness before the day starts.'),
       region: ID.regions.city,
       eventType: 'online',

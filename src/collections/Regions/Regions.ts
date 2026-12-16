@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
-import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
+import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
 import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'
@@ -531,7 +531,12 @@ export const Regions: CollectionConfig = {
       // Meditate surface. Not `SAHAJATLAS_URL`, which is `noindex` by policy.
       // The region a client claims is its mount page itself (#1384).
       web: ({ data, req }, path) =>
-        getCanonicalUrl(req, typeof data?.id === 'number' ? data.id : null, path),
+        getCanonicalUrl(
+          req,
+          typeof data?.id === 'number' ? data.id : null,
+          path,
+          requestedLocale(req),
+        ),
       // Shared with the live-preview panel through `buildRegionWebPath`, so
       // the published URL and the previewed one cannot drift.
       buildPath: buildRegionWebPath,

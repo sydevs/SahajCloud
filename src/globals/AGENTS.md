@@ -44,7 +44,8 @@ pages a client reads". A page field added to either config places its pages auto
 `availableLocalesField({ translationsSlug, description })`
 (`src/fields/availableLocalesField.ts`) is the **source of truth for which
 languages a project offers** (#645, mounted on all three config globals by
-#709): the SEO endpoint reads it for every atlas page's `hreflang` cluster.
+#709): the SEO endpoint and the sitemap read it for the languages an atlas page can be listed in
+(`src/endpoints/atlas/AGENTS.md`).
 
 Two invariants, both enforced in the field because a stored value that
 breaks either is a wrong `hreflang` on every page:

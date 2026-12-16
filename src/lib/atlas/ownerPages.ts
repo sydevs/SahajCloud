@@ -4,7 +4,8 @@ import type { RequestingPage } from './requestingPage'
 import type { PayloadRequest } from 'payload'
 
 import { serverEnv } from '@/lib/env'
-import { DEFAULT_LOCALE } from '@/lib/locales'
+import { baseLanguage, DEFAULT_LOCALE } from '@/lib/locales'
+import type { LocaleCode } from '@/lib/locales'
 
 import { buildCanonicalUrl, canonicalTargetForHost } from './canonicalUrl'
 import { getRegionOwners, ownerForRegion } from './regionOwners'
@@ -33,29 +34,6 @@ export function weMeditateTarget(locale?: string | null): CanonicalTarget {
   }
 }
 
-/** The page `owner` publishes `locale` on — its setup page when `locale` is omitted. */
-function ownerPage(owner: CanonicalOwner, locale: string | null | undefined) {
-  // The setup page is `owner` itself while it is verified, whether or not it counts yet.
-  return (
-    owner.pages.get(locale || owner.language) ??
-    (!locale || locale === owner.language ? { ...owner, home: null } : undefined)
-  )
-}
-
-/**
- * The route `owner`'s setup page shows bare: its script's `home`, else the region it claims.
- * `undefined` when it shows the world list.
- */
-function ownerHomeRoute(
-  owner: CanonicalOwner,
-  pathById: ReadonlyMap<number, string>,
-): string | undefined {
-  return (
-    ownerPage(owner, null)?.home ??
-    (owner.regionId == null ? undefined : pathById.get(owner.regionId))
-  )
-}
-
 /**
  * The page `owner` publishes `locale` on, as a target — the page counting in that language, its
  * setup page in its own language or for no language at all — or `null` when it has none there it
@@ -72,7 +50,11 @@ export function ownerPageTarget(
   pathById: ReadonlyMap<number, string>,
   homeView = true,
 ): CanonicalTarget | null {
-  const page = owner && ownerPage(owner, locale)
+  if (!owner) return null
+  const page =
+    owner.pages.get(locale || owner.language) ??
+    // The setup page is `owner` itself while it is verified, whether or not it counts yet.
+    (!locale || locale === owner.language ? { ...owner, home: null } : undefined)
   if (!page) return null
   // A host that is not a bare host cannot make a canonical URL — see `canonicalTargetForHost` —
   // and reads as no page, rather than publishing a host nobody chose.
@@ -83,10 +65,25 @@ export function ownerPageTarget(
 }
 
 /**
- * The canonical URL of `webPath` — a region's or an event's — under the owner of `regionId`, on
- * its page in `locale` (its setup page when `locale` is omitted, which is `webUrl` on Regions
- * and Events, read by emails and the sitemap), else We Meditate's page in it. `null` when the
- * owner's record cannot make a valid URL.
+ * The locale this request named for itself, or `undefined` where it named none. `req.locale` alone
+ * cannot say: Payload resolves an absent or empty `?locale=` to the default, so a read that named
+ * nothing looks like one that named English. `all` (what `*` becomes) names no single language.
+ *
+ * A nested read names none: `localeIsolatedReq` drops the parameter from its copy.
+ */
+export function requestedLocale(req: PayloadRequest): string | undefined {
+  if (!req.searchParams?.get('locale')) return undefined
+  return req.locale === 'all' ? undefined : req.locale
+}
+
+/**
+ * The address a reader opens `webPath` at — a region's or an event's — under the owner of
+ * `regionId`, on its page in `locale` (its setup page when `locale` is omitted, which is what
+ * `webUrl` answers a read naming no locale, and what the manager emails always get), else We
+ * Meditate's page in it. `null` when the owner's record cannot make a valid URL.
+ *
+ * ⚠ **Not always the page's `<link rel="canonical">`.** It keeps the reader's language even where
+ * that language is not listed for search, whose canonical is another ({@link localizedUrlsFor}).
  *
  * **The #652 fallback client is the owner here**, not beside one, so it takes the same host
  * check a subtree owner does. Resolving per region, rather than reusing the terminal document's
@@ -122,43 +119,105 @@ export interface LocalizedUrls {
   alternates: PageAlternate[]
 }
 
-/**
- * `webPath`'s URL in `locale`, and its alternates, on `owner`'s pages (sydevs/SahajAtlasWeb#667).
- *
- * Each language is the owner's page in it, and otherwise We Meditate's page in it — never a
- * `?locale=` copy of the owner's own page. `x-default` is the owner's setup page, else We
- * Meditate's English one. No canonical means no alternates: a cluster of guesses is worse than none.
- */
-export function localizedUrlsFor(args: {
+/** One page search engines are asked to index. */
+interface ListedPage {
+  locale: string
+  url: string
+  /** The client whose own page this is, or `null` on the We Meditate surface. */
+  clientId: number | null
+}
+
+/** What places one route's pages. Read from the live rows on every request, never stored. */
+interface RoutePages {
   owner: CanonicalOwner | undefined
   pathById: ReadonlyMap<number, string>
   webPath: string
-  locale: string
+  /** The atlas's enabled locales, in the operator's order. */
   locales: readonly string[]
+  /**
+   * The languages the route's classes are offered in, as `Events.languages` spells them. Omitted
+   * for the world list, whose copy really is translated into every locale.
+   */
+  languages?: ReadonlySet<string>
   /** {@link ownerPageTarget}'s, for every page here. */
   homeView?: boolean
-}): LocalizedUrls {
-  const { owner, pathById, webPath, locale, locales, homeView } = args
-  const urlIn = (code: string | null) =>
-    buildCanonicalUrl(
-      ownerPageTarget(owner, code, pathById, homeView) ?? weMeditateTarget(code),
-      webPath,
-    )
+}
 
-  const canonical = urlIn(locale)
-  const xDefault = buildCanonicalUrl(
-    ownerPageTarget(owner, null, pathById, homeView) ?? weMeditateTarget(),
-    webPath,
+/**
+ * Which languages a route is listed in for search: the `always` ones, and every enabled language
+ * its classes are offered in. The rest open for a visitor, but their text is the original's, which
+ * a search engine reads as a duplicate — so they name `standIn` as canonical: English where it is
+ * offered, else the first offered language in the operator's order, else the `main` one.
+ */
+export function listedLocales(args: {
+  main: string
+  always: ReadonlySet<string>
+  locales: readonly string[]
+  languages: ReadonlySet<string>
+}): { listed: string[]; standIn: string } {
+  const { main, always, locales, languages } = args
+  const offered = locales.filter((code) => languages.has(baseLanguage(code as LocaleCode)))
+  return {
+    listed: [
+      ...[...always].filter((code) => !locales.includes(code)),
+      ...locales.filter((code) => always.has(code) || offered.includes(code)),
+    ],
+    standIn: offered.includes(DEFAULT_LOCALE) ? DEFAULT_LOCALE : (offered[0] ?? main),
+  }
+}
+
+/** `webPath` on the owner's page in `locale`, else on We Meditate's. `null` when neither can carry it. */
+function pageIn(route: RoutePages, locale: string | null): ListedPage | null {
+  const own = ownerPageTarget(route.owner, locale, route.pathById, route.homeView)
+  const url = buildCanonicalUrl(own ?? weMeditateTarget(locale), route.webPath)
+  if (!url) return null
+  return {
+    locale: locale ?? route.owner?.language ?? DEFAULT_LOCALE,
+    url,
+    clientId: own ? route.owner!.clientId : null,
+  }
+}
+
+function localesOf({ owner, pathById, webPath, locales, languages, homeView }: RoutePages) {
+  if (!languages) return { listed: [...locales], standIn: null }
+  const main = owner?.language ?? DEFAULT_LOCALE
+  // A page showing this route bare is one the site wrote in its own language, so it is listed
+  // whatever its classes are offered in. The routes beneath it are not.
+  const bare = [...(owner?.pages.keys() ?? [])].filter(
+    (code) => ownerPageTarget(owner, code, pathById, homeView)?.home === webPath,
   )
+  return listedLocales({ main, always: new Set([main, ...bare]), locales, languages })
+}
+
+/**
+ * Every page `webPath` is listed at, one per language. `/api/atlas/sitemap` publishes these and
+ * {@link localizedUrlsFor} answers them as `alternates`, so the two cannot disagree.
+ */
+export function listedPagesFor(route: RoutePages): ListedPage[] {
+  return localesOf(route).listed.flatMap((code) => pageIn(route, code) ?? [])
+}
+
+/**
+ * `webPath`'s canonical when read in `locale`, and its alternates (sydevs/SahajAtlasWeb#667).
+ *
+ * Each listed language is the owner's page in it, and otherwise We Meditate's page in it — never a
+ * `?locale=` copy of the owner's own page. `x-default` is the owner's setup page, else We
+ * Meditate's English one. No canonical means no alternates: a cluster of guesses is worse than none.
+ */
+export function localizedUrlsFor(route: RoutePages & { locale: string }): LocalizedUrls {
+  const { listed, standIn } = localesOf(route)
+  const locale = standIn === null || listed.includes(route.locale) ? route.locale : standIn
+  const canonical = pageIn(route, locale)?.url ?? null
+  const xDefault = pageIn(route, null)?.url
   if (!canonical || !xDefault) return { canonical, alternates: [] }
 
-  const alternates: PageAlternate[] = []
-  for (const code of locales) {
-    const href = urlIn(code)
-    if (href) alternates.push({ hreflang: code, href })
+  return {
+    canonical,
+    alternates: [
+      ...listedPagesFor(route).map(({ locale: hreflang, url: href }) => ({ hreflang, href })),
+      { hreflang: 'x-default', href: xDefault },
+    ],
   }
-  alternates.push({ hreflang: 'x-default', href: xDefault })
-  return { canonical, alternates }
 }
 
 /** {@link localizedUrlsFor} for a route under `regionId`, on that region's owner. */
@@ -169,6 +228,7 @@ export async function getLocalizedUrls(
     webPath: string
     locale: string
     locales: readonly string[]
+    languages: ReadonlySet<string>
     requesting?: RequestingPage
   },
 ): Promise<LocalizedUrls> {
@@ -177,17 +237,6 @@ export async function getLocalizedUrls(
     getRegionTree(req),
   ])
   return localizedUrlsFor({ ...args, owner, pathById })
-}
-
-/** A region's URL in `locale`, from its id alone — a breadcrumb rung. */
-export async function getLocalizedUrlForRegion(
-  req: PayloadRequest,
-  regionId: number,
-  locale: string,
-  requesting?: RequestingPage,
-): Promise<string | null> {
-  const webPath = (await getRegionTree(req)).pathById.get(regionId)
-  return webPath === undefined ? null : getCanonicalUrl(req, regionId, webPath, locale, requesting)
 }
 
 /**
@@ -205,7 +254,7 @@ export async function getClientHomeRoute(
   const [owners, { pathById }] = await Promise.all([getRegionOwners(req), getRegionTree(req)])
   for (const [regionId, owner] of owners) {
     if (owner.clientId === clientId && owner.regionId === regionId) {
-      return ownerHomeRoute(withRequestingPage(owner, requesting), pathById) ?? null
+      return ownerPageTarget(withRequestingPage(owner, requesting), null, pathById)?.home ?? null
     }
   }
   return null

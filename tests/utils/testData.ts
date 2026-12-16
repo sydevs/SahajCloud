@@ -5,6 +5,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 import { ALLOWED_PARENT_LEVELS } from '@/collections/Regions/regionLevels'
+import type { MapPageRecord } from '@/lib/clients/verification'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import type { LocaleCode } from '@/lib/locales'
 import { withActor } from '@/lib/stateMachine/actor'
@@ -844,6 +845,29 @@ export const testData = {
     })
 
     return { ...client, collection: 'clients' as const }
+  },
+
+  /** One map page's record in `canonical.pages`, as a check that loaded it writes it. */
+  mapPageRecord(args: {
+    domain: string
+    mount: string
+    routing: 'path' | 'query'
+    locale?: string
+  }): MapPageRecord {
+    const at = '2026-08-18T00:00:00.000Z'
+    const { domain, mount, routing, locale } = args
+    return {
+      verified: {
+        domain,
+        mount,
+        widgetVersion: 2,
+        at,
+        ...(locale ? { locale, base: mount, home: null } : {}),
+      },
+      failureCount: 0,
+      attempts: [],
+      routingProbe: { at, verdict: routing, failedAttempts: 0 },
+    }
   },
 
   /** Create a page */

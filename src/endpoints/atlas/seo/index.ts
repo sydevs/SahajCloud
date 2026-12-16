@@ -45,8 +45,8 @@ const openapi = {
     "with the view your page shows bare — the script's `home`, which you send as `home` " +
     'where you know it (empty when it names none), else the region your service claims — and ' +
     '`/world` is the world ' +
-    'list. `canonical` and `alternates` are ' +
-    "the page for each language: yours where you have one, else We Meditate's.",
+    'list. `canonical` and `alternates` name the pages of the languages the route is listed ' +
+    "in: yours where you have one, else We Meditate's.",
   operationId: 'atlasSeo',
   parameters: [
     {
@@ -61,7 +61,8 @@ const openapi = {
       in: 'query',
       required: false,
       description:
-        'Locale to render, and the language whose page `canonical` names. Defaults to `en`.',
+        'Locale to render, and the language whose page `canonical` names where the route is ' +
+        'listed in it. Defaults to `en`.',
       schema: { type: 'string', enum: LOCALE_CODES },
     },
     ...queryParameters(z.object(requestingPageQuery)),
@@ -109,9 +110,10 @@ const openapi = {
  * **Contract notes a consumer must not guess at:**
  *
  * - `canonical` is the route on **the owner's page in `locale`**, else We
- *   Meditate's page in it (sydevs/SahajAtlasWeb#667). In the owner's primary
- *   language it equals the document's `webUrl`. Each `alternates` row is the
- *   same rule for another language, and `x-default` is the owner's setup page.
+ *   Meditate's page in it (sydevs/SahajAtlasWeb#667), where the route is listed in that
+ *   language; elsewhere it names the English page, else the first offered language's (#1391), so
+ *   it is not always the document's `webUrl`. `alternates` is one row per listed language, and
+ *   `x-default` is the owner's setup page.
  * - `jsonLd` is **already serialized and escaped** for a
  *   `<script type="application/ld+json">`. Emit it verbatim; do not
  *   re-serialize it and do not HTML-escape it again.
