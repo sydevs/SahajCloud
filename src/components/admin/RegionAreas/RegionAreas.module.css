@@ -1,0 +1,8 @@
+.actions {
+  display: flex;
+  gap: calc(var(--base) / 2);
+}
+
+.status {
+  margin-block-start: var(--base);
+}

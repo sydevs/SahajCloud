@@ -462,12 +462,13 @@ describe('Meditations Collection', () => {
   })
 
   /**
-   * `durationMinutes` is computed from `duration` and `title` from
-   * `subtleSystemNodeWeights`, and an include-mode `select` strips both before
-   * the afterRead field hooks run. An API client must send a `select`
-   * (`docs/rules/api-clients.md`), so without the `beforeOperation` declaration
-   * `?select[durationMinutes]=true` answered null for every meditation (#1084).
-   * `MEDITATION_CARD_SELECT` compensates by hand; an external caller cannot.
+   * `durationMinutes` is computed from `duration`, and `title` from
+   * `subtleSystemNodeWeights`, and an include-mode `select` strips those
+   * inputs before the afterRead field hooks run. An API client must send a
+   * `select` (`docs/rules/api-clients.md`), so without the `beforeOperation`
+   * declaration `?select[durationMinutes]=true` answered null for every
+   * meditation (#1084). `MEDITATION_CARD_SELECT` compensates by hand; an
+   * external caller cannot.
    */
   describe('the computed fields survive a select', () => {
     it('answers the same durationMinutes and title as a read selecting nothing', async () => {
@@ -479,7 +480,8 @@ describe('Meditations Collection', () => {
         narrator: testNarrator.id,
         thumbnail: testImageMedia.id,
       })
-      // The weights cache the title derives from is written by this save.
+      // The weights cache the title derives from, and `primaryNode`, are written
+      // by this save.
       await payload.update({
         collection: 'meditations',
         id: created.id,
@@ -488,7 +490,7 @@ describe('Meditations Collection', () => {
       })
 
       const [whole, selected] = await Promise.all([
-        payload.findByID({ collection: 'meditations', id: created.id, locale: 'en' }),
+        payload.findByID({ collection: 'meditations', id: created.id, locale: 'en', depth: 0 }),
         payload.findByID({
           collection: 'meditations',
           id: created.id,
@@ -503,6 +505,8 @@ describe('Meditations Collection', () => {
       expect(selected.durationMinutes).toBe(1)
       expect(selected.title).toBe(whole.title)
       expect(selected.title).toBe('Meditation for Anahat')
+      // The stored node is the one the English title words.
+      expect(whole.primaryNode).toBe(node.id)
     })
   })
 

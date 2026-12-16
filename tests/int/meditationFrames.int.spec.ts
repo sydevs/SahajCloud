@@ -701,14 +701,17 @@ describe('Meditation Frames Field', () => {
         data: { subtleSystemNode: nextNode.id },
       })
 
-      const cascaded = (
-        (await payload.findByID({
-          collection: 'meditations',
-          id: meditation.id,
-        })) as Meditation
-      ).subtleSystemNodeWeights as Record<string, number>
+      const cascadedDoc = (await payload.findByID({
+        collection: 'meditations',
+        id: meditation.id,
+        depth: 0,
+      })) as Meditation
+      const cascaded = cascadedDoc.subtleSystemNodeWeights as Record<string, number>
 
       expect(cascaded?.[nextNode.slug as string]).toBeGreaterThan(0)
+      // The one frame now shows `nextNode`, so the cascade moves the stored
+      // primary node with the weights it is derived from.
+      expect(cascadedDoc.primaryNode).toBe(nextNode.id)
 
       // The cascade reaches the main row alone, so the `latest: true` version row
       // still names the frame's previous node. `label`, deliberately: this save
@@ -723,9 +726,11 @@ describe('Meditation Frames Field', () => {
       const reread = (await payload.findByID({
         collection: 'meditations',
         id: meditation.id,
+        depth: 0,
       })) as Meditation
 
       expect(reread.subtleSystemNodeWeights).toEqual(cascaded)
+      expect(reread.primaryNode).toBe(nextNode.id)
     })
 
     it('does not fail the frame save when the cache write fails', async () => {

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { lectureRelatedMeditations } from '@/collections/Lectures/endpoints/relatedMeditations'
 import type { MeditationCardData } from '@/lib/meditations/meditationShape'
+import { SUBTLE_SYSTEM_NODE_OPTIONS } from '@/lib/subtleSystem'
 import type { Frame, Lecture, Meditation, SubtleSystemNode } from '@/payload-types'
 
 import { testData } from '../utils/testData'
@@ -210,6 +211,7 @@ describe('lectureRelatedMeditations endpoint', () => {
       'durationMinutes',
       'id',
       'narratorName',
+      'primaryNode',
       'thumbnailUrl',
       'title',
     ])
@@ -220,6 +222,18 @@ describe('lectureRelatedMeditations endpoint', () => {
     expect(typeof card.thumbnailUrl).toBe('string')
     expect(card.thumbnailUrl.length).toBeGreaterThan(0)
     expect(card.narratorName).toBe('Test Narrator')
+    // The card's English name words the very node it publishes, populated with
+    // its name. Derived rather than pinned: which candidate ranks first is this
+    // suite's other cases' subject.
+    const node = SUBTLE_SYSTEM_NODE_OPTIONS.find(
+      (option) => option.value === card.primaryNode?.slug,
+    )
+    expect(
+      node,
+      `primaryNode ${String(card.primaryNode?.slug)} is outside the node set`,
+    ).toBeDefined()
+    expect(card.title).toBe(`Meditation for ${node?.label}`)
+    expect(card.primaryNode?.name).toBe(node?.label)
   })
 
   it('returns 404 for an unknown lecture', async () => {

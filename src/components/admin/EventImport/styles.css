@@ -56,17 +56,6 @@
   margin-top: calc(var(--base) / 2);
 }
 
-.event-import__link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* One colour per row status; the status leads each row's `data-id`. */
 .event-import__results tr[data-id^='published-'] td {
   background: var(--theme-success-100);
