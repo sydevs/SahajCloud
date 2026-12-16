@@ -157,9 +157,13 @@ export async function resolveAtlasSitemap(args: {
   // Off the memoized ownership map and tree, so this costs no read.
   const mountRoute = await getClientHomeRoute(req, clientId, requesting)
 
-  if (isFallback && urls.length > 0) {
-    // The world list names no document, and its copy is translated into every locale.
-    const newest = urls.reduce((last, { lastmod }) => (lastmod > last ? lastmod : last), '')
+  if (isFallback && classes.length > 0) {
+    // The world list names no document, and its copy is translated into every locale. It shows
+    // every class, so it is listed even where other sites publish all of them.
+    const newest = [...(regions.docs as Region[]), ...classes].reduce(
+      (last, { updatedAt }) => (updatedAt > last ? updatedAt : last),
+      '',
+    )
     const owner = withRequestingPage(fallback, requesting)
     const route = ownerPageTarget(owner, null, pathById)?.home ? WORLD_ROUTE : '/'
     list({ route, webPath: '/', lastmod: newest, owner })
