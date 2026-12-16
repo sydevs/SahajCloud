@@ -213,7 +213,8 @@ export function isPrimaryPage(
  * rather than restated (#1396).
  */
 export interface MapPageRow {
-  site?: (SiteFields & { languagePages?: ClientLanguagePageChoices }) | null
+  site?:
+    (SiteFields & { languagePages?: ClientLanguagePageChoices; track?: SiteTrack | null }) | null
   canonical?: { pages?: ClientMapPages | null } | null
 }
 
@@ -242,8 +243,7 @@ export interface OwnershipFields extends MapPageRow {
  * query already narrowed to active owners.
  *
  * ⚠ **Ownership follows the atlas address, never `Clients.language`.** Changing
- * the language the service speaks relabels which locale its address serves; it
- * never moves the region's links to another page.
+ * the setting never moves the region's links to another page.
  */
 export function verifiedHomeHost(row: OwnershipFields): string | null {
   const verified = setupPageRecord(row)?.verified

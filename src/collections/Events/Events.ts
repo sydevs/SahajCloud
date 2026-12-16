@@ -22,7 +22,7 @@ import {
 import { jsonField } from '@/fields/jsonField'
 import { stateMachineField } from '@/fields/stateMachineField'
 import { mailingListClientFor } from '@/lib/atlas/mailingListOwners'
-import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
+import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { serverEnv } from '@/lib/env/server'
@@ -449,7 +449,8 @@ export const Events: CollectionConfig = {
             // domain, falling back to the We Meditate surface. Not
             // `SAHAJATLAS_URL`, which is `noindex` by policy.
             ...publicUrlFields({
-              web: ({ data, req }, path) => getCanonicalUrl(req, relationId(data?.region), path),
+              web: ({ data, req }, path) =>
+                getCanonicalUrl(req, relationId(data?.region), path, requestedLocale(req)),
               // Shared with the live-preview panel through `buildEventWebPath`,
               // so the published URL and the previewed one cannot drift.
               buildPath: buildEventWebPath,

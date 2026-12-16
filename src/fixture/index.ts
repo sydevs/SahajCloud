@@ -22,6 +22,7 @@ import regions from './regions'
 import songTags from './song-tags'
 import songs from './songs'
 import subtleSystemNodes from './subtle-system-nodes'
+import syAtlasConfig from './sy-atlas-config'
 import transcripts from './transcripts'
 import userChoices from './user-choices'
 import userSubmissions from './user-submissions'
@@ -62,7 +63,7 @@ export const FIXTURES = [
 ] as CollectionFixture[]
 
 /**
- * Every global's fixture the load writes, after the collections: each
+ * Every global's fixture the load writes, after the collections: a We Meditate
  * configuration names pages, so they have to exist first.
  */
-export const GLOBAL_FIXTURES = [wmWebConfig, wmAppConfig] as GlobalFixture[]
+export const GLOBAL_FIXTURES = [wmWebConfig, wmAppConfig, syAtlasConfig] as GlobalFixture[]

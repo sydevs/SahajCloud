@@ -40,7 +40,7 @@ export type AtlasSeoBreadcrumb = {
    * that would render as a link back to the current page.
    */
   route: string | null
-  /** Canonical URL for that route, or `null` when one can't be published. */
+  /** That route's page in this answer's `locale`, or `null` when one can't be published. */
   url: string | null
 }
 
@@ -89,7 +89,7 @@ export type AtlasSeoEventCard = {
   id: number
   /** Atlas route for this event, e.g. `/gb/london/1204`. */
   route: string | null
-  /** Canonical URL for that route, or `null` when one can't be published. */
+  /** That route's page in this answer's `locale`, or `null` when one can't be published. */
   url: string | null
   title: string
   /** One-line schedule, as in {@link AtlasSeoSchedule.oneLine}. */
@@ -158,13 +158,13 @@ type AtlasSeoBase = {
   /** Meta description — plain text, already length-bounded. `null` if none. */
   description: string | null
   /**
-   * The canonical URL, byte-identical to the document's own `webUrl`, or `null`
-   * when no owner can publish one. **Locale-free by design**: nothing in the
-   * atlas is translated per locale, so every locale shares one canonical and
-   * the alternates below differ only by the widget's UI language.
+   * The canonical URL, or `null` when no owner can publish one: the owner's page in `locale`,
+   * else We Meditate's page in it (sydevs/SahajAtlasWeb#667). **Where the route is not listed in
+   * `locale`** — no class of it is offered in that language, and it is not the owner's main one —
+   * this names the English page where English is offered, else the first offered language's.
    */
   canonical: string | null
-  /** hreflang rows: the widget's locales plus `x-default`. Empty if no canonical. */
+  /** hreflang rows: each language the route is listed in, plus `x-default`. Empty if no canonical. */
   alternates: AtlasSeoAlternate[]
   openGraph: AtlasSeoOpenGraph
   /**
@@ -195,38 +195,33 @@ export type AtlasSeoResponse =
 export type AtlasSitemapUrl = {
   /**
    * The canonical URL to publish, **byte-identical** to the `canonical` that
-   * `GET /api/atlas/seo?route=…` returns for the `route` beside it. Both are the
-   * document's own `webUrl`, read rather than recomputed, so a sitemap and a
-   * page's `<link rel="canonical">` can never name different URLs.
+   * `GET /api/atlas/seo` returns for the `route` and `locale` beside it.
    */
   loc: string
   /** ISO 8601 instant the document was last edited — `<lastmod>`. */
   lastmod: string
   /**
    * The atlas route this URL is of, e.g. `/nl/amsterdam` — the `?atlas=` value
-   * to pass back to `GET /api/atlas/seo`. Carried so a consumer can cross-check
-   * or pre-render without re-parsing `loc`.
+   * to pass back to `GET /api/atlas/seo`. ⚠ **Not unique**: a route has one row per language it
+   * is listed in, so `route` and `locale` together name a row.
    */
   route: string
+  /** The language of this page, a SahajCloud locale code. */
+  locale: string
 }
 
 /**
  * `GET /api/atlas/sitemap` success body.
  *
- * Every entry is a URL **this client owns** — a client that owns no region
- * subtree gets `urls: []`, which is an answer rather than an error.
+ * Every entry is a page whose canonical is **on this client's site**, one per language it is
+ * listed in. A client that owns no region subtree gets `urls: []`, which is an answer rather
+ * than an error. A place with no current class is left out.
  *
  * **One client may additionally be the canonical *fallback*** (#652), named on
- * `sy-atlas-config`. Its answer is every route no other client owns — the
- * complement of the ownership map — so pages nobody declares are in somebody's
- * sitemap rather than nobody's. The response shape is unchanged, and no other
- * client's answer is affected.
+ * `sy-atlas-config`: We Meditate. It lists the regions no client owns, each language an
+ * owner has no page in, and the world list in every atlas locale.
  *
- * Unpaginated. That was justified by a client owning a *subtree*, which the
- * fallback client does not: its answer approaches the whole corpus, low
- * thousands of documents and a few hundred KB. Still one response — a cursor is
- * easier to add later than to remove — but size it against the corpus, not
- * against a subtree.
+ * Unpaginated. The fallback client's answer approaches the whole corpus, low thousands of rows.
  */
 export type AtlasSitemapResponse = {
   /**
@@ -234,6 +229,6 @@ export type AtlasSitemapResponse = {
    * between two otherwise identical answers, so diff `urls`, not the body.
    */
   generated: string
-  /** Ascending by `route`, so unchanged ownership yields an unchanged list. */
+  /** Ascending by `route`, then `locale`, so unchanged ownership yields an unchanged list. */
   urls: AtlasSitemapUrl[]
 }

@@ -67,8 +67,8 @@ const openapi = {
  *   only the router knows the URL Wix serves and this compares hosts. The
  *   Install tab validates the prefix against that page; the two change together.
  * - **A language other than the site's own gets `noindex` on sub-routes.**
- *   Nothing in the atlas is translated, so it would be one page at two
- *   addresses. The root is exempt: Wix Multilingual declares its languages.
+ *   The router answers one language's page, and its sitemap lists that one
+ *   alone. The root is exempt: Wix Multilingual declares its languages.
  *   ⚠ The router sends no `lang` on the site's primary language, which is the
  *   service's own (`Clients.language`), not English.
  *

@@ -185,6 +185,13 @@ label.field-label {
    6. TABLES (every list view and `Table`)
    ============================================================================ */
 
+/* Payload rounds every other row for its zebra stripes. The condensed
+   appearance draws a grid over them, which a rounded stripe pulls away from at
+   each end. The cells inherit this. */
+.table tbody tr {
+  border-radius: 0;
+}
+
 /* Ruled rows in a bordered frame, in place of Payload's zebra stripes. The
    condensed appearance (relationship and join tables) keeps its own grid. */
 .table:not(.table--appearance-condensed) {

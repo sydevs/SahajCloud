@@ -12,7 +12,7 @@ export const SubtleSystemNodes: CollectionConfig = {
   admin: {
     group: 'Metadata',
     useAsTitle: 'slug',
-    defaultColumns: ['slug', 'page', 'lectures', 'frames'],
+    defaultColumns: ['slug', 'name', 'page', 'lectures', 'frames'],
     pagination: {
       defaultLimit: 25,
     },
@@ -24,13 +24,24 @@ export const SubtleSystemNodes: CollectionConfig = {
       required: true,
       unique: true,
       index: true,
-      options: SUBTLE_SYSTEM_NODE_OPTIONS as unknown as { label: string; value: string }[],
+      options: [...SUBTLE_SYSTEM_NODE_OPTIONS],
       admin: {
         description: 'Identifier for this chakra or nadi. Closed enum of 12 values.',
       },
       access: {
         // A migration seeds exactly these twelve rows, keyed on this slug.
         update: () => false,
+      },
+    },
+    {
+      // Not `required`: a required localized field refuses a save in any locale
+      // that has no translation yet, and every locale falls back to English.
+      name: 'name',
+      type: 'text',
+      localized: true,
+      admin: {
+        description:
+          'What this node is called in the current language, e.g. "Anahat" or "Right Channel". Sites name a meditation from it ("Meditation for Anahat").',
       },
     },
     {

@@ -78,13 +78,16 @@ export const CACHE_TTLS = {
  * so it purges their tags too. A page's place on the website and in the app is
  * read off the two configuration globals (`src/lib/pageServices`): saving one
  * changes which pages a client reads, and every page's `webUrl` and
- * `appUrl`, with no page row written.
+ * `appUrl`, with no page row written. The atlas configuration decides the same
+ * way which languages a region or a class is listed in, and who publishes the
+ * ones no site claims (#1417).
  */
 export const GLOBAL_DEPENDENT_TAGS: Partial<
   Record<keyof typeof CACHE_TTLS.globals, CacheableSlug[]>
 > = {
   'wm-web-config': ['pages'],
   'wm-app-config': ['pages'],
+  'sy-atlas-config': ['events', 'regions'],
 }
 
 /**

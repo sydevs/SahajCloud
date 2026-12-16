@@ -10,6 +10,7 @@
 
 import { REGION_LEVEL_OPTIONS } from '@/collections/Regions/regionLevels'
 import type { VerificationStage } from '@/lib/eventVerification/stages'
+import { groupByParent } from '@/lib/utilities/treeOrder'
 import type { Region } from '@/payload-types'
 
 // --- Events ---
@@ -171,17 +172,6 @@ export function regionLevelLabel(level: RegionLevel): string {
   return REGION_LEVEL_OPTIONS.find((option) => option.value === level)?.label ?? level
 }
 
-/**
- * Admin create-page URL for a new child region, pre-seeded with its parent +
- * level. `RegionCreatePrefill` reads the `parent` / `childLevel` params to seed
- * the form; both the Atlas sidebar "+" links and the Regions child-tab "New …"
- * buttons build it. `URLSearchParams` keeps the values encoded.
- */
-export function buildRegionCreateUrl(parentId: number | string, childLevel: RegionLevel): string {
-  const params = new URLSearchParams({ parent: String(parentId), childLevel })
-  return `/admin/collections/regions/create?${params.toString()}`
-}
-
 /** The region fields the tree builder needs (from the owned-region subtree). */
 export interface SidebarRegionInput {
   id: number
@@ -261,19 +251,7 @@ export function buildRegionTree(
   regions: SidebarRegionInput[],
   counts: Map<number, RegionCounts>,
 ): RegionTreeNode[] {
-  const idSet = new Set(regions.map((region) => region.id))
-  const childrenByParent = new Map<number, SidebarRegionInput[]>()
-  const roots: SidebarRegionInput[] = []
-
-  for (const region of regions) {
-    if (region.parentId !== null && idSet.has(region.parentId)) {
-      const siblings = childrenByParent.get(region.parentId) ?? []
-      siblings.push(region)
-      childrenByParent.set(region.parentId, siblings)
-    } else {
-      roots.push(region)
-    }
-  }
+  const { childrenByParent, roots } = groupByParent(regions)
 
   const build = (region: SidebarRegionInput): RegionTreeNode => ({
     id: region.id,

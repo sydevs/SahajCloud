@@ -11,6 +11,7 @@ import { embedReportBody } from '@/collections/Clients/endpoints/report'
 import { wixRouteResponse, wixSitemapEntry } from '@/endpoints/atlas/wix/contract'
 import { LOCALE_CODES } from '@/lib/locales'
 import { fromZod, PAGINATION_PROPERTIES } from '@/lib/openapi/operations'
+import { SUBTLE_SYSTEM_NODE_OPTIONS } from '@/lib/subtleSystem'
 
 type OpenAPISchemaObject = Record<string, unknown>
 
@@ -101,16 +102,29 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
    * Flat, card-ready meditation returned by `GET /api/lectures/{id}/related-meditations`.
    * Keep in lockstep with `MeditationCardData` in `src/lib/meditations/meditationShape.ts` —
    * the shaper drops any meditation missing `title` / `durationMinutes` / a thumbnail URL,
-   * so those three are always present (non-null); `narratorName` is best-effort (nullable).
+   * so those three are always present (non-null); `primaryNode` is present but nullable, and
+   * `narratorName` is best-effort (nullable).
    * `additionalProperties: false` keeps the shape tight so no other Meditation field leaks.
    */
   MeditationCardData: {
     type: 'object',
     additionalProperties: false,
-    required: ['id', 'title', 'durationMinutes', 'thumbnailUrl', 'narratorName'],
+    required: ['id', 'title', 'primaryNode', 'durationMinutes', 'thumbnailUrl', 'narratorName'],
     properties: {
       id: { type: 'integer' },
       title: { type: 'string' },
+      primaryNode: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        required: ['slug', 'name'],
+        properties: {
+          slug: { type: 'string', enum: SUBTLE_SYSTEM_NODE_OPTIONS.map((option) => option.value) },
+          name: { type: ['string', 'null'], description: 'In the requested locale.' },
+        },
+        description:
+          'The subtle-system node the meditation dwells on longest, for a consumer wording ' +
+          "its name in the visitor's language. `title` is the same node in English.",
+      },
       durationMinutes: { type: 'number' },
       thumbnailUrl: { type: 'string' },
       narratorName: { type: ['string', 'null'] },
@@ -241,10 +255,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         // name it — read `alternates` to see what a given page actually offers.
         enum: [...LOCALE_CODES, 'x-default'],
         description:
-          'An enabled atlas locale, or `x-default` — which points at the bare, ' +
-          'locale-free canonical rather than at English. The enabled set is ' +
-          'configured by an operator and can change without a deploy; this enum ' +
-          'is the superset it is drawn from.',
+          'A language the route is listed in, or `x-default`, which is the owner’s main ' +
+          'page rather than the English one. The set can change without a deploy; this ' +
+          'enum is the superset it is drawn from.',
       },
       href: { type: 'string', format: 'uri' },
     },
@@ -260,7 +273,7 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       url: {
         type: ['string', 'null'],
         description:
-          'Canonical URL for that rung. Resolved per rung, because ownership is ' +
+          'That rung’s page in this answer’s `locale`. Resolved per rung, because ownership is ' +
           'per-subtree — `/gb` and `/gb/greater-london` can be different domains. ' +
           '`null` when no owner can publish one.',
       },
@@ -354,7 +367,10 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
     properties: {
       id: { type: 'integer' },
       route: { type: ['string', 'null'], description: 'e.g. `/gb/london/1204`.' },
-      url: { type: ['string', 'null'], description: 'Canonical URL for that route.' },
+      url: {
+        type: ['string', 'null'],
+        description: 'That route’s page in this answer’s `locale`.',
+      },
       title: { type: 'string' },
       schedule: { type: 'string', description: 'One-line schedule.' },
       address: { type: 'string', description: 'One-line address; empty for an online class.' },
@@ -506,7 +522,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       canonical: {
         type: ['string', 'null'],
         description:
-          'The document’s own `webUrl`, read and never recomputed, and locale-free. ' +
+          'The route on the owner’s page in `locale`, or, where the route is not listed in ' +
+          'that language, the English page where its classes are offered in English, else ' +
+          'the first offered language’s. Not always the document’s `webUrl`. ' +
           'On a root route it is your own verified embed page, with no route ' +
           'appended, or `{page}/world` (`?atlas=/world` under query routing) when you ' +
           'own a home region, whose own canonical is your embed page. `null` when no owning client can publish one.',
@@ -514,7 +532,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       alternates: {
         type: 'array',
         items: { $ref: '#/components/schemas/AtlasSeoAlternate' },
-        description: 'The widget’s locales plus `x-default`. Empty when there is no canonical.',
+        description:
+          'One row per language the route is listed in, plus `x-default`. Empty when there is ' +
+          'no canonical.',
       },
       openGraph: {
         type: 'object',
@@ -555,14 +575,13 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
   /** One `<url>` element from `GET /api/atlas/sitemap`. */
   AtlasSitemapUrl: {
     type: 'object',
-    required: ['loc', 'lastmod', 'route'],
+    required: ['loc', 'lastmod', 'route', 'locale'],
     properties: {
       loc: {
         type: 'string',
         description:
           'The canonical URL to publish — byte-identical to the `canonical` that ' +
-          '`GET /api/atlas/seo` returns for the `route` beside it, because both are ' +
-          'the document’s own `webUrl`, read rather than recomputed.',
+          '`GET /api/atlas/seo` returns for the `route` and `locale` beside it.',
       },
       lastmod: {
         type: 'string',
@@ -573,7 +592,13 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         type: 'string',
         description:
           'The atlas route this URL is of, e.g. `/nl/amsterdam` — the `?atlas=` value ' +
-          'to pass back to `GET /api/atlas/seo`.',
+          'to pass back to `GET /api/atlas/seo`. Not unique: a route has one row per ' +
+          'language it is listed in.',
+      },
+      locale: {
+        type: 'string',
+        enum: LOCALE_CODES,
+        description: 'The language of this page.',
       },
     },
   },
@@ -594,8 +619,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         type: 'array',
         items: { $ref: '#/components/schemas/AtlasSitemapUrl' },
         description:
-          'Every URL this client owns, ascending by `route`. Empty — not a 404 — when ' +
-          'the client owns no region subtree. Unpaginated.',
+          'Every page whose canonical is on your site, one per language, ascending by ' +
+          '`route` then `locale`. Empty — not a 404 — when you own no region subtree. ' +
+          'A place with no current class is left out. Unpaginated.',
       },
     },
   },

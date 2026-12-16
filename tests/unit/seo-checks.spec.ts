@@ -571,6 +571,7 @@ describe('sampleRegion', () => {
     loc: `${MOUNT}${route}`,
     lastmod: '2026-10-01T00:00:00.000Z',
     route,
+    locale: 'en',
   })
 
   it('takes the shallowest region, which is the most linked page', () => {
@@ -587,6 +588,11 @@ describe('sampleRegion', () => {
     const home = { ...url('/ca'), loc: MOUNT }
     expect(sampleRegion([home, url('/ca/ontario')], MOUNT)?.route).toBe('/ca/ontario')
     expect(sampleRegion([home], MOUNT)).toBeNull()
+  })
+
+  it('never takes the world list, which is no region', () => {
+    expect(sampleRegion([url('/world'), url('/ca/ontario')], MOUNT)?.route).toBe('/ca/ontario')
+    expect(sampleRegion([url('/world')], MOUNT)).toBeNull()
   })
 
   it('is null for a client owning nothing publishable', () => {
@@ -614,7 +620,7 @@ describe('runSeoChecks', () => {
           } as unknown as AtlasSeoDocument)
         : regionSeo(),
     resolveSitemap: async () => [
-      { loc: PAGE_URL, lastmod: '2026-10-01T00:00:00.000Z', route: '/ca/ontario' },
+      { loc: PAGE_URL, lastmod: '2026-10-01T00:00:00.000Z', route: '/ca/ontario', locale: 'en' },
     ],
   }
 

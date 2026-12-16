@@ -8,6 +8,7 @@ import {
   CACHEABLE_GLOBALS,
   CACHEABLE_SLUGS,
   DEFAULT_SMAXAGE,
+  GLOBAL_DEPENDENT_TAGS,
   isDraftRead,
   matchCacheableRead,
   PREVIEW_SECRET_HEADER,
@@ -28,6 +29,13 @@ function run(
   })
   return handleCacheMiddleware(request).headers
 }
+
+// The enabled languages and the fallback client are read into every sitemap, SEO answer and `webUrl`.
+it('purges the atlas reads when the atlas configuration is saved', () => {
+  expect(GLOBAL_DEPENDENT_TAGS['sy-atlas-config']).toEqual(
+    expect.arrayContaining(['events', 'regions']),
+  )
+})
 
 describe('matchCacheableRead', () => {
   it('matches a list read for a cacheable slug', () => {

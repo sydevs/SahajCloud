@@ -86,7 +86,11 @@ async function runSeoChecksForClient(args: {
         const target = parseAtlasRoute(route)
         return target ? resolveAtlasSeo({ req: auditReq, target, locale }) : null
       },
-      resolveSitemap: async () => (await resolveAtlasSitemap({ req: auditReq, clientId })).urls,
+      // The main page's rows alone: the checks run on the atlas address and on no other page.
+      resolveSitemap: async () => {
+        const { urls, mainLocale } = await resolveAtlasSitemap({ req: auditReq, clientId })
+        return urls.filter((url) => url.locale === mainLocale)
+      },
     },
   })
 }

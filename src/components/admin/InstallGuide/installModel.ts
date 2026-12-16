@@ -133,7 +133,7 @@ export function buildInstallModel(args: {
   site: MapPagesClient['site']
   /** `canonical.pages` — every page's record, the atlas address's included. */
   pages?: ClientMapPages | null
-  /** `Clients.language`, which names the language the atlas address serves. */
+  /** `Clients.language`, which names the atlas address's language until a check has. */
   language?: string | null
   /** `null` until the volunteer has chosen one; the stage needs none, the steps do. */
   track: Track | null
@@ -694,7 +694,7 @@ function regionMilestone(args: {
 /** What the record alone says, for a surface that is not the tab. */
 interface RecordArgs {
   site: Client['site'] | null | undefined
-  /** `Clients.language`, which names the setup page's own language among the map pages. */
+  /** `Clients.language`, which names the atlas address's language until a check has. */
   language: string | null | undefined
   /** `canonical.pages`, what the checks found on every map page, the atlas address included. */
   pages: ClientMapPages | null | undefined

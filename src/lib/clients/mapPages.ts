@@ -8,9 +8,9 @@
  * address included, written only by a check that loaded that page itself. A page the widget has
  * reported but no check has loaded yet is listed as unchecked, from its report.
  *
- * Which language a page serves is the maintainer's choice, never the page's own marker: the atlas
- * address serves `Clients.language`, and `site.languagePages` names the page for every other.
- * A page nobody chose falls back to what its marker attested, then to what its report said.
+ * A page speaks the language a check saw the map run in there. The record names it only until one
+ * has: `Clients.language` for the atlas address ({@link setupPageLocale}), and for any other page
+ * the maintainer's pick (`site.languagePages`), else what its report said.
  *
  * Pure, and free of server imports: the Install tab shows the same answer the resolvers use.
  */
@@ -19,6 +19,7 @@ import { isHomeRoute, isValidCanonicalDomain } from '@/lib/clients/canonical'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { MapPageRow } from '@/lib/clients/site'
 import {
+  asksInSiteLanguage,
   isPrimaryPage,
   mapPageKey,
   normalizeMountPath,
@@ -27,7 +28,7 @@ import {
 } from '@/lib/clients/site'
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
-import { localeForLanguage } from '@/lib/locales'
+import { isValidLocale, localeForLanguage } from '@/lib/locales'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /**
@@ -76,18 +77,42 @@ export interface MapPagesClient extends MapPageRow {
  */
 export const MAX_LANGUAGE_PAGE_CANDIDATES = 8
 
+/** The language a check saw the map run in on the service's page at `path`, `null` before one. */
+function checkedLocale(client: MapPagesClient, path: string | null | undefined): string | null {
+  const key = mapPageKey(client.site?.domain, path)
+  const locale = key && client.canonical?.pages?.[key]?.verified?.locale
+  return locale && isValidLocale(locale) ? locale : null
+}
+
+/**
+ * The language the atlas address speaks: the one a check saw the map run in, else
+ * `Clients.language`.
+ *
+ * The page wins because its host asks for search details in its own language, so a setting that
+ * disagrees hands every page below it a canonical on another site. A host that asks in the setting
+ * itself ({@link asksInSiteLanguage}) is the reverse, and there the setting wins.
+ */
+export function setupPageLocale(client: MapPagesClient): string {
+  const { site, language } = client
+  const seen = asksInSiteLanguage(site?.track) ? null : checkedLocale(client, site?.page)
+  return seen ?? localeForLanguage(language)
+}
+
 /**
  * The page each language is published on, as a path on the service's domain.
  *
- * The atlas address **is** the choice for `Clients.language`, so there is one place a maintainer's
- * pick is stored and one rule reading it: picking another page in that language rewrites the
- * address, with everything a new address costs.
+ * The atlas address **is** the choice for the language it speaks, so picking another page in that
+ * language rewrites the address. A pick for any other language stands until a check sees its page
+ * in a different one.
  */
 function languageChoices(client: MapPagesClient): Record<string, string> {
   const page = client.site?.page
+  const picks = Object.entries(client.site?.languagePages ?? {}).filter(
+    ([locale, mount]) => (checkedLocale(client, mount) ?? locale) === locale,
+  )
   return {
-    ...(client.site?.languagePages ?? {}),
-    ...(page ? { [localeForLanguage(client.language)]: page } : {}),
+    ...Object.fromEntries(picks),
+    ...(page ? { [setupPageLocale(client)]: page } : {}),
   }
 }
 
@@ -174,7 +199,7 @@ function pageFrom(
 }
 
 /**
- * Each page's key and the language it serves, once: the page chosen for each language, then every
+ * Each page's key and the language it speaks, once: the page chosen for each language, then every
  * page a check has loaded, then — where `reported` is given — the pages tonight's check will load.
  *
  * A key off the service's own domain is dropped here, so nothing below parses it again.
@@ -190,7 +215,7 @@ function pageKeys(client: MapPagesClient, reported: readonly string[] = []): Pag
     keys.set(key, { key, domain, mount: parts.mount, locale })
   }
 
-  // The chosen pages first, so a choice names the language whatever the page's own marker says.
+  // The chosen pages first: the atlas address can speak the setting's language over its marker's.
   for (const [locale, mount] of Object.entries(languageChoices(client)))
     add(mapPageKey(client.site?.domain, mount), locale)
   for (const [key, record] of Object.entries(client.canonical?.pages ?? {}))
@@ -222,8 +247,8 @@ function storedPages(client: MapPagesClient): MapPage[] {
  * Every page the map runs on: the page chosen for each language, every page a check has loaded,
  * and the reported pages tonight's check will load ({@link languagePageCandidates}).
  *
- * A page is listed once, under the language that chose it; a page nobody chose takes the language
- * its own record attests, and failing that the one its newest report named.
+ * A page is listed once, under the language a check saw it in, and before one under the language
+ * that chose it, else the one its newest report named.
  */
 export function mapPages(client: MapPagesClient): MapPage[] {
   const read = pageReader(client)
