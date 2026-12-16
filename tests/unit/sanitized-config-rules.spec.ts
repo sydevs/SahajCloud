@@ -550,7 +550,8 @@ describe('root endpoints in the filtered spec (OpenAPI)', { timeout: TIMEOUT }, 
 /**
  * The columns `buildColumnState` can render. It drops any other `defaultColumns`
  * entry with no warning, so this mirrors its rules: subfields hoist to dotted
- * accessors, and a hidden field or a group with no custom `Cell` renders nothing.
+ * accessors, and a `hidden` or `admin.disabled` field (never `admin.hidden`, which
+ * still lists) or a group with no custom `Cell` renders nothing.
  */
 const listableColumns = (collection: SanitizedCollectionConfig): Set<string> =>
   new Set(
