@@ -222,10 +222,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         // name it — read `alternates` to see what a given page actually offers.
         enum: [...LOCALE_CODES, 'x-default'],
         description:
-          'An enabled atlas locale, or `x-default` — which points at the bare, ' +
-          'locale-free canonical rather than at English. The enabled set is ' +
-          'configured by an operator and can change without a deploy; this enum ' +
-          'is the superset it is drawn from.',
+          'A language the route is listed in, or `x-default`, which is the owner’s main ' +
+          'page rather than the English one. The set can change without a deploy; this ' +
+          'enum is the superset it is drawn from.',
       },
       href: { type: 'string', format: 'uri' },
     },
@@ -241,7 +240,7 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       url: {
         type: ['string', 'null'],
         description:
-          'Canonical URL for that rung. Resolved per rung, because ownership is ' +
+          'That rung’s page in this answer’s `locale`. Resolved per rung, because ownership is ' +
           'per-subtree — `/gb` and `/gb/greater-london` can be different domains. ' +
           '`null` when no owner can publish one.',
       },
@@ -335,7 +334,10 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
     properties: {
       id: { type: 'integer' },
       route: { type: ['string', 'null'], description: 'e.g. `/gb/london/1204`.' },
-      url: { type: ['string', 'null'], description: 'Canonical URL for that route.' },
+      url: {
+        type: ['string', 'null'],
+        description: 'That route’s page in this answer’s `locale`.',
+      },
       title: { type: 'string' },
       schedule: { type: 'string', description: 'One-line schedule.' },
       address: { type: 'string', description: 'One-line address; empty for an online class.' },

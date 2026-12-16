@@ -40,7 +40,7 @@ export type AtlasSeoBreadcrumb = {
    * that would render as a link back to the current page.
    */
   route: string | null
-  /** Canonical URL for that route, or `null` when one can't be published. */
+  /** That route's page in this answer's `locale`, or `null` when one can't be published. */
   url: string | null
 }
 
@@ -89,7 +89,7 @@ export type AtlasSeoEventCard = {
   id: number
   /** Atlas route for this event, e.g. `/gb/london/1204`. */
   route: string | null
-  /** Canonical URL for that route, or `null` when one can't be published. */
+  /** That route's page in this answer's `locale`, or `null` when one can't be published. */
   url: string | null
   title: string
   /** One-line schedule, as in {@link AtlasSeoSchedule.oneLine}. */
