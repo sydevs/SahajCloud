@@ -4,8 +4,7 @@ export type TreeRow = { id: number; parentId: number | null }
 export type TreePlacement = {
   /** The row's position in the list handed in, which its cells are indexed by. */
   index: number
-  depth: number
-  /** Ancestors within the list, root first. */
+  /** Ancestors within the list, root first, so its length is the row's depth. */
   ancestorIds: number[]
   hasChildren: boolean
 }
@@ -24,7 +23,11 @@ export function treeOrder(rows: readonly TreeRow[]): TreePlacement[] {
   const childIndexes = new Map<number, number[]>()
   rows.forEach(({ parentId }, index) => {
     if (parentId === null || !ids.has(parentId)) roots.push(index)
-    else childIndexes.set(parentId, [...(childIndexes.get(parentId) ?? []), index])
+    else {
+      const siblings = childIndexes.get(parentId)
+      if (siblings) siblings.push(index)
+      else childIndexes.set(parentId, [index])
+    }
   })
 
   const placed: TreePlacement[] = []
@@ -36,7 +39,6 @@ export function treeOrder(rows: readonly TreeRow[]): TreePlacement[] {
     const children = childIndexes.get(id) ?? []
     placed.push({
       index,
-      depth: ancestorIds.length,
       ancestorIds,
       hasChildren: children.some((child) => !seen.has(child)),
     })

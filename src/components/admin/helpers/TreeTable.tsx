@@ -1,31 +1,32 @@
 'use client'
 
-import { Button } from '@payloadcms/ui'
-import { ChevronDown, ChevronRight } from 'lucide-react'
-import { type CSSProperties, useMemo, useState } from 'react'
+import { Button, ChevronIcon } from '@payloadcms/ui'
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react'
 
-import { type StackedColumn, StackedTable } from './stackedTable'
-import { treeOrder, type TreeRow } from './treeOrder'
+import { StackedTable } from './stackedTable'
+import { treeOrder, type TreePlacement, type TreeRow } from './treeOrder'
 import styles from './TreeTable.module.css'
 
 /** Past this many rows the tree starts collapsed to its top level. */
 const OPEN_UP_TO = 50
 
+type TitledRow = TreeRow & { title: string }
+
 /**
  * Payload's `Table`, drawn as a collapsible tree: each parent is followed by
- * its children, indented in the first column.
- *
- * Payload's own tables order rows by a query's sort alone, which no column of a
- * self-referential collection answers with a tree. So this takes every row at
- * once, with no paging or column sorting.
+ * its children, indented in the first column. It takes every row at once, so it
+ * has no paging or column sorting.
  */
-export function TreeTable({
+export function TreeTable<Row extends TitledRow>({
+  actions,
   columns,
   rows,
 }: {
-  /** Cells in the order of `rows`. The first column is the one indented. */
-  columns: StackedColumn[]
-  rows: (TreeRow & { title: string })[]
+  /** Drawn above the table, opposite "Expand all". */
+  actions?: ReactNode
+  /** The first column is the one indented. */
+  columns: { accessor: string; cell: (row: Row) => ReactNode; heading: ReactNode }[]
+  rows: Row[]
 }) {
   const placed = useMemo(() => treeOrder(rows), [rows])
   const parentIds = useMemo(
@@ -46,12 +47,41 @@ export function TreeTable({
   const visible = placed.filter(({ ancestorIds }) => !ancestorIds.some((id) => collapsed.has(id)))
   const anyCollapsed = parentIds.some((id) => collapsed.has(id))
 
+  const indented = ({ ancestorIds, hasChildren, index }: TreePlacement, cell: ReactNode) => {
+    const { id, title } = rows[index]
+    const open = !collapsed.has(id)
+    return (
+      <div
+        className={styles.title}
+        key={id}
+        style={{ '--tree-depth': ancestorIds.length } as CSSProperties}
+      >
+        {hasChildren ? (
+          <button
+            aria-expanded={open}
+            aria-label={`Show what is under ${title}`}
+            className={styles.toggle}
+            onClick={() => toggle(id)}
+            type="button"
+          >
+            <ChevronIcon direction={open ? 'down' : 'right'} size="small" />
+          </button>
+        ) : (
+          parentIds.length > 0 && <span className={styles.spacer} />
+        )}
+        {cell}
+      </div>
+    )
+  }
+
   return (
     <>
       <div className={styles.toolbar}>
+        {actions}
         {parentIds.length > 0 && (
           <Button
             buttonStyle="secondary"
+            className={styles.toggleAll}
             margin={false}
             onClick={() => setCollapsed(new Set(anyCollapsed ? [] : parentIds))}
             size="small"
@@ -62,36 +92,12 @@ export function TreeTable({
       </div>
       <StackedTable
         appearance="condensed"
-        columns={columns.map((column, position) => ({
-          ...column,
-          cells: visible.map(({ index, depth, hasChildren }) => {
-            const cell = column.cells[index]
-            if (position > 0) return cell
-            const { id, title } = rows[index]
-            const open = !collapsed.has(id)
-            const Chevron = open ? ChevronDown : ChevronRight
-            return (
-              <div
-                className={styles.title}
-                key={id}
-                style={{ '--tree-depth': depth } as CSSProperties}
-              >
-                {hasChildren ? (
-                  <button
-                    aria-expanded={open}
-                    aria-label={`Show what is under ${title}`}
-                    className={styles.toggle}
-                    onClick={() => toggle(id)}
-                    type="button"
-                  >
-                    <Chevron aria-hidden size="1.1em" />
-                  </button>
-                ) : (
-                  parentIds.length > 0 && <span className={styles.spacer} />
-                )}
-                {cell}
-              </div>
-            )
+        columns={columns.map(({ accessor, cell, heading }, position) => ({
+          accessor,
+          heading,
+          cells: visible.map((placement) => {
+            const content = cell(rows[placement.index])
+            return position === 0 ? indented(placement, content) : content
           }),
         }))}
         rows={visible.map(({ index }) => rows[index])}

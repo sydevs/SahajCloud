@@ -38,7 +38,7 @@ A `join` resolves one reverse lookup, so a tab that must list rows reached throu
 
 ### A tree of one collection — `TreeTable`
 
-Payload 3 has no tree table: a list or join table orders rows by a sort alone, and `plugin-nested-docs` ships hooks and fields, no view. `TreeTable` (`src/components/admin/helpers/TreeTable.tsx`) draws one through `StackedTable` — each parent followed by its children, indented and collapsible. Hand it every row at once, with `parentId` and the siblings already sorted; it needs no breadcrumbs, so it suits `pages` too. It has no paging, column picker or sorting. `RegionAreas` is the worked example; its names open in a document drawer, through `useDrawerLink` (`src/components/admin/helpers/useDrawerLink.ts`).
+Payload 3 has no tree table: a list or join table orders rows by a sort alone, and `plugin-nested-docs` ships hooks and fields, no view. `TreeTable` (`src/components/admin/helpers/TreeTable.tsx`) draws one. It needs no breadcrumbs, so it suits `pages` too, and has no paging, column picker or sorting. `RegionAreas` is the worked example; its names open in a document drawer, through `useDrawerLink` (`src/components/admin/helpers/useDrawerLink.ts`). ⚠ Draw a drawer trigger inside a document form as a `<button>`: with unsaved edits, Payload's leave guard catches the click on any `<a href>` first.
 
 ### A multipart save renders its own feedback
 

@@ -1,3 +1,5 @@
+import { AREA_LEVELS } from '@/collections/Regions/regionLevels'
+
 /**
  * Every region and city beneath a region, at any depth: regions first, then
  * cities, each by name.
@@ -14,6 +16,6 @@ export const regionAreasQuery = (regionId: number | string) => ({
   where: {
     'breadcrumbs.doc': { equals: regionId },
     id: { not_equals: regionId },
-    level: { in: ['region', 'city'] },
+    level: { in: AREA_LEVELS },
   },
 })

@@ -1,16 +1,16 @@
 'use client'
 
 import type { UIFieldClientComponent } from 'payload'
-import type { MouseEvent } from 'react'
 
-import { useConfig, useDocumentInfo, useLocale, useTranslation } from '@payloadcms/ui'
-import { formatAdminURL } from 'payload/shared'
+import { useDocumentInfo, useFormFields, useLocale, useTranslation } from '@payloadcms/ui'
 import * as qs from 'qs-esm'
 import { useMemo } from 'react'
 import useSWR from 'swr'
 
+import { AREA_LEVELS, canParent } from '@/collections/Regions/regionLevels'
 import { fieldId } from '@/components/admin/helpers/fieldId'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
+import { NewChildRegionLink } from '@/components/admin/helpers/NewChildRegionLink'
 import { payloadFetcher, type PayloadList } from '@/components/admin/helpers/payloadApi'
 import { TreeTable } from '@/components/admin/helpers/TreeTable'
 import { useDrawerLink } from '@/components/admin/helpers/useDrawerLink'
@@ -21,14 +21,6 @@ import type { Region } from '@/payload-types'
 import styles from './RegionAreas.module.css'
 import { regionAreasQuery } from './regionAreasQuery'
 
-type Area = Pick<Region, 'id' | 'level' | 'name' | 'parent'>
-
-const areasUrl = (regionId: number | string, locale: string): string => {
-  const { sort, ...query } = regionAreasQuery(regionId)
-  // REST reads several sort fields as one comma-separated value.
-  return `/api/regions${qs.stringify({ ...query, locale, sort: sort.join(',') }, { addQueryPrefix: true })}`
-}
-
 /**
  * The Regions & Cities tab: every region and city beneath this one, as a tree.
  *
@@ -37,71 +29,66 @@ const areasUrl = (regionId: number | string, locale: string): string => {
  */
 const RegionAreas: UIFieldClientComponent = ({ field, path }) => {
   const { id } = useDocumentInfo()
-  const { code } = useLocale()
+  const level = useFormFields(([fields]) => fields.level?.value)
+  const { code: locale } = useLocale()
   const { t } = useTranslation()
-  const { config } = useConfig()
   const { data, error, mutate } = useSWR(
-    id && code ? areasUrl(id, code) : null,
-    payloadFetcher<PayloadList<Area>>,
+    id && locale
+      ? `/api/regions${qs.stringify({ ...regionAreasQuery(id), locale }, { addQueryPrefix: true })}`
+      : null,
+    payloadFetcher<PayloadList<Pick<Region, 'id' | 'level' | 'name' | 'parent'>>>,
     { revalidateOnFocus: false },
   )
   const { Drawer, open } = useDrawerLink('regions')
 
-  const areas = data?.docs
   const rows = useMemo(
     () =>
-      areas?.map((area) => ({
+      data?.docs?.map((area) => ({
         id: area.id,
+        level: area.level,
         parentId: relationId(area.parent),
         title: area.name ?? `Region ${area.id}`,
       })),
-    [areas],
+    [data],
   )
   const reread = () => void mutate()
 
-  const openInDrawer = (event: MouseEvent, areaId: number) => {
-    // A modified click opens the region's own page, as on any link.
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    event.preventDefault()
-    open(areaId)
-  }
+  const actions = id && (
+    <div className={styles.actions}>
+      {AREA_LEVELS.filter((child) => canParent(level, child)).map((child) => (
+        <NewChildRegionLink key={child} level={child} parentId={id} />
+      ))}
+    </div>
+  )
+  const status = error instanceof Error ? error.message : t('general:loading')
 
   return (
     <div className="field-type" id={fieldId(path)} style={mergeFieldStyles(field.admin)}>
-      {areas && rows ? (
+      {rows?.length ? (
         <TreeTable
+          actions={actions}
           columns={[
             {
               accessor: 'name',
               heading: 'Name',
-              cells: rows.map((row) => (
-                <a
-                  className={styles.name}
-                  href={formatAdminURL({
-                    adminRoute: config.routes.admin,
-                    path: `/collections/regions/${row.id}`,
-                  })}
-                  key={row.id}
-                  onClick={(event) => openInDrawer(event, row.id)}
-                >
+              // ⚠ A button, not a link: with unsaved edits on the form, Payload
+              // answers a click on any link with "Leave without saving".
+              cell: (row) => (
+                <button className={styles.name} onClick={() => open(row.id)} type="button">
                   {row.title}
-                </a>
-              )),
+                </button>
+              ),
             },
-            {
-              accessor: 'level',
-              heading: 'Type',
-              cells: areas.map((area) => regionLevelLabel(area.level)),
-            },
+            { accessor: 'level', heading: 'Type', cell: (row) => regionLevelLabel(row.level) },
           ]}
           rows={rows}
         />
       ) : (
-        <p className={styles.status}>
-          {error instanceof Error ? error.message : t('general:loading')}
-        </p>
+        <>
+          {actions}
+          <p className={styles.status}>{rows ? 'No regions or cities here yet.' : status}</p>
+        </>
       )}
-      {areas?.length === 0 && <p>No regions or cities here yet.</p>}
       <Drawer onDelete={reread} onSave={reread} />
     </div>
   )

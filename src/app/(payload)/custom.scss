@@ -187,7 +187,7 @@ label.field-label {
 
 /* Payload rounds every other row for its zebra stripes. The condensed
    appearance draws a grid over them, which a rounded stripe pulls away from at
-   each end. The cells inherit this, and the table keeps its own corners. */
+   each end. The cells inherit this. */
 .table tbody tr {
   border-radius: 0;
 }

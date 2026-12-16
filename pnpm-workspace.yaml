@@ -115,8 +115,7 @@ patchedDependencies:
   # replace the admin with "InstantiationService has been disposed". The Monaco
   # wrapper Payload bundles (@monaco-editor/react 4.7.0) disposes its editor on
   # cleanup but keeps using it when React re-runs the effects, which StrictMode
-  # does each time a suspended subtree reappears. The patch resets the wrapper on
-  # cleanup and skips `onMount` until the editor is recreated. It is bundled, so
-  # an override cannot reach it. Re-cut this on a Payload bump, and drop it once
+  # does each time a suspended subtree reappears. It is bundled, so an override
+  # cannot reach it. Re-cut this on a Payload bump, and drop it once
   # payloadcms/payload#19671 ships a fix.
   '@payloadcms/ui@3.96.0': patches/@payloadcms__ui@3.96.0.patch

@@ -6,7 +6,7 @@ const row = (id: number, parentId: number | null = null): TreeRow => ({ id, pare
 
 /** Each placement as `id@depth`, in the order drawn. */
 const drawn = (rows: TreeRow[]) =>
-  treeOrder(rows).map(({ index, depth }) => `${rows[index].id}@${depth}`)
+  treeOrder(rows).map(({ index, ancestorIds }) => `${rows[index].id}@${ancestorIds.length}`)
 
 describe('treeOrder', () => {
   it('follows each parent with its children, siblings in the order given', () => {

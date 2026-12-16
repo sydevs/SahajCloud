@@ -1,4 +1,4 @@
-import type { CollectionConfig, UIField } from 'payload'
+import type { CollectionConfig } from 'payload'
 
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 import { z } from 'zod'
@@ -24,6 +24,7 @@ import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
 import {
   ALLOWED_PARENT_LEVELS,
+  AREA_LEVELS,
   canParent,
   levelTakesParent,
   REGION_LEVEL_OPTIONS,
@@ -45,27 +46,12 @@ const isManualLocation = (data: Record<string, unknown>): boolean =>
 
 /**
  * Shows a child tab once the document exists, and only where a node of one of
- * its `levels` may sit directly beneath this one. So a Country and a Region
- * show Regions & Cities, a City shows Venues, and a venue (a leaf) shows neither.
+ * its `levels` may sit directly beneath this one.
  */
 const childTabVisible =
   (levels: Region['level'][]) =>
   (data: Record<string, unknown>): boolean =>
     hideUntilCreated(data) && levels.some((level) => canParent(data?.level, level))
-
-/**
- * A "New <Level>" link above a child tab's table for each of `levels` that may
- * sit directly beneath this node, pre-filled through the create-page query
- * params RegionCreatePrefill reads.
- */
-const addChildField = (name: string, levels: Region['level'][]): UIField => ({
-  name,
-  type: 'ui',
-  admin: {
-    custom: { childLevels: levels },
-    components: { Field: '@/components/admin/AddChildRegionButton' },
-  },
-})
 
 /**
  * Regions: the nested Sahaj Atlas geo tree. `@payloadcms/plugin-nested-docs`
@@ -81,8 +67,8 @@ export const Regions: CollectionConfig = {
     defaultColumns: ['name', 'level'],
     groupBy: true,
     // A relationship cell on another list — the Events list's City / Venue
-    // column — batch-fetches this collection whole, which costs four join
-    // subqueries and the public-URL virtuals per page. With this on, that
+    // column — batch-fetches this collection whole, which costs a subquery
+    // per join and the public-URL virtuals per page. With this on, that
     // batch selects `name` alone.
     enableListViewSelectAPI: true,
     components: {
@@ -109,11 +95,9 @@ export const Regions: CollectionConfig = {
       openByDefault: true,
     },
   },
-  // The venues join below is recursive, over all descendants via
-  // breadcrumbs.doc. So skip it when a region is hydrated through a
-  // relationship (depth 1 or more) elsewhere. It renders only in the
-  // single-document edit view, and has no relationship or API consumer.
-  // This mirrors Meditations' `{ tagAssignments: false }`.
+  // The venues join is recursive, over every descendant, and only the edit view
+  // reads it. So a region hydrated through a relationship leaves it out, as
+  // Meditations does its `tagAssignments`.
   defaultPopulate: {
     childrenVenues: false,
     // An outline runs to tens of kilobytes. Only a read that names it gets it.
@@ -375,9 +359,8 @@ export const Regions: CollectionConfig = {
         },
         {
           label: 'Regions & Cities',
-          admin: { condition: childTabVisible(['region', 'city']) },
+          admin: { condition: childTabVisible(AREA_LEVELS) },
           fields: [
-            addChildField('addArea', ['region', 'city']),
             {
               // Not a join: a join's table orders rows by a sort, and this one
               // nests each city under its region.
@@ -391,18 +374,23 @@ export const Regions: CollectionConfig = {
           label: 'Venues',
           admin: { condition: childTabVisible(['venue']) },
           fields: [
-            addChildField('addVenue', ['venue']),
+            {
+              name: 'addVenue',
+              type: 'ui',
+              admin: {
+                custom: { childLevel: 'venue' },
+                components: { Field: '@/components/admin/AddChildRegionButton' },
+              },
+            },
             {
               name: 'childrenVenues',
               // The tab already names it.
               label: false,
               type: 'join',
               collection: 'regions',
-              // Every node's breadcrumb trail holds all of its ancestors, from
-              // root to self, so this selects every descendant at any depth,
-              // where `on: 'parent'` would return only direct children.
-              // (Payload's sanitizer supports a relationship nested in an
-              // array, and auto-indexes the column. See sanitizeJoinField.)
+              // A breadcrumb trail holds every ancestor, so this selects
+              // descendants at any depth, where `parent` would give only direct
+              // children. Payload indexes the nested column itself.
               on: 'breadcrumbs.doc',
               where: { level: { equals: 'venue' } },
               defaultLimit: 50,

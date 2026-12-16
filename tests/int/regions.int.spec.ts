@@ -6,7 +6,7 @@ import { regionAreasQuery } from '@/components/admin/RegionAreas/regionAreasQuer
 import { serverEnv } from '@/lib/env'
 import type { Manager, Region } from '@/payload-types'
 
-import { createData, type FixtureOverrides, testData } from '../utils/testData'
+import { createData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
@@ -75,7 +75,7 @@ describe('Regions child tabs: recursive descendants', () => {
     const env = await createTestEnvironment()
     payload = env.payload
     cleanup = env.cleanup
-    admin = await testData.createManager(payload, { type: 'admin' })
+    admin = env.adminUser
 
     countryA = await createRegion({ name: 'Country A', level: 'country', mapboxId: 'rd.countryA' })
     regionA = await createRegion({
@@ -177,7 +177,7 @@ describe('Regions child tabs: recursive descendants', () => {
   describe('canonical webPath / webUrl', () => {
     // A separate country → city pair (no region level) for the region-optional
     // shape and the slug-rename recompute check, kept off the shared tree so it
-    // cannot disturb the child-join assertions above.
+    // cannot disturb the child-tab assertions above.
     let countryZ: number
     let cityZ: number
 

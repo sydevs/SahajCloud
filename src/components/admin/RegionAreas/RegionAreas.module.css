@@ -1,11 +1,20 @@
-/* A join table's name cell, as the link it is here. */
-.name {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.actions {
+  display: flex;
+  gap: calc(var(--base) / 2);
 }
 
-/* Clear of the "New …" buttons, which sit out of flow above the table. */
 .status {
-  padding-block-start: calc(var(--base) * 2.5);
+  margin-block-start: var(--base);
+}
+
+.name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }

@@ -129,7 +129,7 @@ export async function findManagerForRegion(
           id: regionId,
           depth: 0,
           overrideAccess: true,
-          // The chain is all this reads, so skip the four joins and the URL virtuals.
+          // The chain is all this reads, so skip the joins and the URL virtuals.
           select: { breadcrumbs: true },
           joins: false,
           req,
