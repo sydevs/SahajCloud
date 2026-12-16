@@ -6,11 +6,8 @@ import { usePathname } from 'next/navigation'
 import React, { useState } from 'react'
 
 import type { RegionCounts } from '@/lib/atlasSidebar/sidebarModel'
-import {
-  buildRegionCreateUrl,
-  childLevelOf,
-  regionLevelLabel,
-} from '@/lib/atlasSidebar/sidebarModel'
+import { childLevelOf, regionLevelLabel } from '@/lib/atlasSidebar/sidebarModel'
+import { childCreateUrl } from '@/lib/utilities/childCreateUrl'
 import type { Region } from '@/payload-types'
 
 import { CountPill } from './CountPill'
@@ -143,7 +140,7 @@ export function RegionTreeNode({
             <Link
               aria-label={`Add a new ${regionLevelLabel(childLevel)} under ${name}`}
               className={styles.addChild}
-              href={buildRegionCreateUrl(id, childLevel)}
+              href={childCreateUrl('regions', id, { childLevel })}
               onClick={(event: React.MouseEvent) => event.stopPropagation()}
               onMouseDown={(event: React.MouseEvent) => event.stopPropagation()}
               prefetch={false}

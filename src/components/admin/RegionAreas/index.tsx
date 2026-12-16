@@ -10,10 +10,10 @@ import useSWR from 'swr'
 import { AREA_LEVELS, canParent } from '@/collections/Regions/regionLevels'
 import { fieldId } from '@/components/admin/helpers/fieldId'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
-import { NewChildRegionLink } from '@/components/admin/helpers/NewChildRegionLink'
 import { payloadFetcher, type PayloadList } from '@/components/admin/helpers/payloadApi'
-import { TreeTable } from '@/components/admin/helpers/TreeTable'
 import { useDrawerLink } from '@/components/admin/helpers/useDrawerLink'
+import { NewChildDocumentButton } from '@/components/admin/NewChildDocumentButton'
+import { TreeTable } from '@/components/admin/TreeTable'
 import { regionLevelLabel } from '@/lib/atlasSidebar/sidebarModel'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Region } from '@/payload-types'
@@ -56,7 +56,13 @@ const RegionAreas: UIFieldClientComponent = ({ field, path }) => {
   const actions = id && (
     <div className={styles.actions}>
       {AREA_LEVELS.filter((child) => canParent(level, child)).map((child) => (
-        <NewChildRegionLink key={child} level={child} parentId={id} />
+        <NewChildDocumentButton
+          collectionSlug="regions"
+          key={child}
+          label={`New ${regionLevelLabel(child)}`}
+          params={{ childLevel: child }}
+          parentId={id}
+        />
       ))}
     </div>
   )

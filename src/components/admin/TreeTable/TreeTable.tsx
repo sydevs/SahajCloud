@@ -3,7 +3,8 @@
 import { Button, ChevronIcon } from '@payloadcms/ui'
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react'
 
-import { StackedTable } from './stackedTable'
+import { StackedTable } from '@/components/admin/helpers/stackedTable'
+
 import { treeOrder, type TreePlacement, type TreeRow } from './treeOrder'
 import styles from './TreeTable.module.css'
 

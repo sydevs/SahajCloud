@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 import { z } from 'zod'
 
+import type { NewChildDocument } from '@/components/admin/NewChildDocumentButton/NewChildDocumentButton'
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
 import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
@@ -378,8 +379,12 @@ export const Regions: CollectionConfig = {
               name: 'addVenue',
               type: 'ui',
               admin: {
-                custom: { childLevel: 'venue' },
-                components: { Field: '@/components/admin/AddChildRegionButton' },
+                custom: {
+                  collectionSlug: 'regions',
+                  label: 'New Venue',
+                  params: { childLevel: 'venue' },
+                } satisfies NewChildDocument,
+                components: { Field: '@/components/admin/NewChildDocumentButton' },
               },
             },
             {
