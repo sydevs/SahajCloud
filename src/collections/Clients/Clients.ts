@@ -890,8 +890,9 @@ export const Clients: CollectionConfig = {
             jsonField({
               // Named by the site rather than observed on it — written only by
               // `POST /api/clients/report`, from the pages the host page lists
-              // as its own translations; see ./nominatedPages.ts. Keyed by
-              // origin + pathname, as the reports beside it are.
+              // as its own translations. Keyed by origin + pathname, as the
+              // reports beside it are; `mergeNominations` in
+              // @/lib/clients/embedMetadata is the merge.
               name: 'nominatedPages',
               label: 'Pages the site says it has',
               schemaTitle: 'ClientNominatedPages',

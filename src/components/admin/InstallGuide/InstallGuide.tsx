@@ -113,7 +113,7 @@ interface InstallGuideProps {
   languageOptions: Array<{ label: string; value: string }>
   initialEmbedMetadata: EmbedMetadata | null
   /** The pages in other languages the site named but nobody has opened (`nominatedPages`). */
-  initialNominatedPages: ClientNominatedPages
+  initialNominatedPages: ClientNominatedPages | undefined
   /** The pages in other languages the nightly check found (`canonical.pages`). */
   initialPages: ClientMapPages | null
   /** Whether this service's site is the home for its region's links. */
@@ -374,7 +374,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
       if (text !== lastRead.current) {
         lastRead.current = text
         setEmbedMetadata((body.embedMetadata ?? null) as EmbedMetadata | null)
-        setNominatedPages(body.nominatedPages ?? null)
+        setNominatedPages(body.nominatedPages)
         setMapPageRecords(body.canonical?.pages ?? null)
         setOwned(ownedHost(body) !== null)
       }

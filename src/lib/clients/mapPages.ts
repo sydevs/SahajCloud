@@ -317,10 +317,17 @@ export function findMapPage(
  * so a nomination's `lastSeen` is as fresh as the freshest report on the site — ranked on that
  * alone, a page nobody has opened would outrank the page the map demonstrably runs on.
  *
- * shortcut: a site with pages in more than {@link MAX_LANGUAGE_PAGE_CANDIDATES} languages still
- * drops the last ones, and nominations make that the ordinary case rather than the rare one — a
- * site naming twenty translations has eight checked a night. Carry an unchecked stored page
- * through the prune once one does.
+ * ⚠ **Nothing ages an unchecked page upward, so the surplus past the window is checked never,
+ * not later.** A report's `lastSeen` churns with traffic, which rotates the window on its own; a
+ * nomination's is one instant per report, so the order among them is rank, then key, and it does
+ * not move between nights. A site publishing in more languages than the window holds therefore has
+ * the same first eight checked every night. `VerifyEmbeds` also prunes the stored record of any
+ * page the window drops, so a page crowded out loses what a check had already found.
+ *
+ * shortcut: a site with pages in more than {@link MAX_LANGUAGE_PAGE_CANDIDATES} languages has the
+ * rest checked never, and nominations make that reachable at eight languages rather than at eight
+ * reporting ones. Upgrade when a service publishes in more than that many: order the window by
+ * when each page was last checked, and carry a page it drops through the prune.
  */
 export function languagePageCandidates(
   client: MapPagesClient,
@@ -334,7 +341,7 @@ export function languagePageCandidates(
   const choices = languageChoices(client)
   const counting = chosenPages(client, stored)
 
-  const candidate = (key: string, locale: unknown, lastSeen: string, nominated: boolean) => {
+  const candidate = (key: string, locale: unknown, lastSeen: string) => {
     const parts = splitMountKey(key)
     if (!parts || typeof locale !== 'string') return []
     if (!hosts.includes(normalizeHost(parts.domain) ?? '')) return []
@@ -343,29 +350,31 @@ export function languagePageCandidates(
     // other is what a check would promote to it.
     const ranked = [choices[locale], counting.get(locale)?.counting?.mount]
     const rank = ranked.findIndex((mount) => sameMount(mount, parts.mount))
-    return [{ key, locale, lastSeen, nominated, rank: rank < 0 ? ranked.length : rank }]
+    return [{ key, locale, lastSeen, rank: rank < 0 ? ranked.length : rank }]
   }
 
+  const order = (a: { rank: number; lastSeen: string; key: string }, b: typeof a) =>
+    a.rank - b.rank ||
+    b.lastSeen.localeCompare(a.lastSeen) ||
+    // One report stamps every page it names alike, so without this the order among a site's
+    // nominations — and so which of them the window takes — would be arbitrary.
+    a.key.localeCompare(b.key)
+
   const reported = Object.entries(embedMetadata ?? {}).flatMap(([key, record]) =>
-    candidate(key, record.locale, record.lastSeen, false),
+    candidate(key, record.locale, record.lastSeen),
   )
+  // Keyed on what was accepted, not on what the column holds: a page reported with no language
+  // yields no candidate, and the nomination is then the only thing saying which language it is
+  // in — the same precedence `pageKeys` applies to the listing.
+  const reportedKeys = new Set(reported.map(({ key }) => key))
   const named = Object.entries(nominatedPages ?? {}).flatMap(([key, record]) =>
-    // A page the widget reports is already here, under the language it was seen running in.
-    key in (embedMetadata ?? {}) ? [] : candidate(key, record.locale, record.lastSeen, true),
+    reportedKeys.has(key) ? [] : candidate(key, record.locale, record.lastSeen),
   )
 
-  const ordered = [...reported, ...named].sort(
-    (a, b) =>
-      Number(a.nominated) - Number(b.nominated) ||
-      a.rank - b.rank ||
-      b.lastSeen.localeCompare(a.lastSeen) ||
-      // One report stamps every page it names alike, so without this the order among a site's
-      // nominations — and so which of them the window takes — would be arbitrary.
-      a.key.localeCompare(b.key),
-  )
-
+  // Sorted apart and concatenated, which **is** the tier: being named is the whole of what puts
+  // an entry behind every reported page, so no entry carries a flag saying so.
   const taken = new Map<string, number>()
-  return ordered
+  return [...reported.sort(order), ...named.sort(order)]
     .map((entry) => {
       const turn = taken.get(entry.locale) ?? 0
       taken.set(entry.locale, turn + 1)

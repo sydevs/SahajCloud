@@ -94,7 +94,7 @@ export const loadInstallRecord = cache(
         language: client.language,
         pages: client.canonical?.pages,
         embedMetadata: (client.embedMetadata ?? null) as EmbedMetadata | null,
-        nominatedPages: client.nominatedPages ?? null,
+        nominatedPages: client.nominatedPages,
         owned,
         regionName,
       }),

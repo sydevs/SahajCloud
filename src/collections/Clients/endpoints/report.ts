@@ -7,6 +7,7 @@ import { homeRouteSchema, pageBaseSchema, ROUTING_MODES } from '@/lib/clients/ca
 import {
   EMBED_MODES,
   MAX_MOUNT_KEY_LENGTH,
+  MAX_NOMINATED_PAGES,
   mergeEmbedReport,
   mergeNominations,
   parseMountKey,
@@ -75,13 +76,15 @@ interface ClientEmbedReportResponse {
 }
 
 /**
- * Most pages one report may name as translations of itself.
+ * Most pages one report may name as translations of itself — the wire bound, published as the
+ * request schema's own `maxItems`, so a longer list is refused there rather than truncated here.
+ * The widget mirrors it.
  *
- * A site publishes its map in a handful of languages; this is far above any real count and caps
- * what one forged report costs us to parse. The published schema carries it as `maxItems`, so a
- * longer list is refused there rather than truncated here — the widget mirrors the bound.
+ * **The storage cap is the same number, deliberately.** A report allowed to name more pages than
+ * the column holds would evict its own earlier names on every write, so this is that constant
+ * rather than a second one to keep level with it.
  */
-export const MAX_REPORT_ALTERNATES = 20
+export const MAX_REPORT_ALTERNATES = MAX_NOMINATED_PAGES
 
 /**
  * The request body, and the `ClientEmbedReportRequest` component
@@ -303,23 +306,14 @@ export const clientEmbedReport: Endpoint = {
     // can still only ever name pages on the service's own domain, so a nomination
     // widens no trust boundary. A refused entry is dropped rather than fatal: the
     // mount is worth storing whatever the host page's `<link>` rows say.
-    const named: { key: string; locale: string }[] = []
-    let refused = 0
-    for (const entry of alternates ?? []) {
-      const page = entry && parseMountKey(`${entry.origin}${entry.pathname}`)
-      if (!page || !page.ok || !isHostAllowed(page.host, hosts)) {
-        refused++
-        continue
-      }
-      named.push({ key: page.key, locale: entry.locale })
-    }
-    if (refused > 0) {
-      req.payload.logger.warn({
-        msg: 'clientEmbedReport: dropped named pages that are not addressable on the service’s domain',
-        clientId: client.id,
-        refused,
-      })
-    }
+    const named = (alternates ?? []).flatMap((entry) => {
+      if (!entry) return []
+      const page = parseMountKey(`${entry.origin}${entry.pathname}`)
+      return page.ok && isHostAllowed(page.host, hosts)
+        ? [{ key: page.key, locale: entry.locale }]
+        : []
+    })
+    const refused = (alternates?.length ?? 0) - named.length
 
     const nominations = mergeNominations({ stored: client.nominatedPages, entries: named, at })
 
@@ -327,18 +321,18 @@ export const clientEmbedReport: Endpoint = {
     // not changed would otherwise never be stored, because this is the path almost
     // every report takes.
     if (changed || nominations.changed) {
-      if (evicted.length > 0) {
+      // Inside the write, never beside the parse: a host page whose `<link>` rows
+      // point off-domain would otherwise log one line per page view, for ever.
+      if (evicted.length + nominations.evicted.length + refused > 0) {
         req.payload.logger.warn({
-          msg: 'clientEmbedReport: mount cap reached, evicted least-recently-seen mounts',
+          msg: 'clientEmbedReport: dropped entries this report could not keep',
           clientId: client.id,
-          evicted: evicted.length,
-        })
-      }
-      if (nominations.evicted.length > 0) {
-        req.payload.logger.warn({
-          msg: 'clientEmbedReport: nomination cap reached, evicted least-recently-named pages',
-          clientId: client.id,
-          evicted: nominations.evicted.length,
+          // At the cap the least-recently-seen or -named go, so which 50 and which
+          // 20 are held follows what is live rather than what arrived first.
+          evictedMounts: evicted.length,
+          evictedNominations: nominations.evicted.length,
+          // Named pages off the domain, unaddressable, or in no SahajCloud locale.
+          refusedNominations: refused,
         })
       }
       const pool = getPgPool(req)
@@ -354,12 +348,17 @@ export const clientEmbedReport: Endpoint = {
       }
 
       // Each merged record and the keys it dropped, as separate arguments: a record
-      // can only add or overwrite keys, so eviction has to be named. A half with
-      // nothing to say passes its stored value back and evicts nothing.
+      // can only add or overwrite keys, so eviction has to be named.
+      //
+      // ⚠ **A half with nothing to say passes `{}`, not its stored value.** Writing
+      // the snapshot back would merge a copy read at authentication time over
+      // whatever landed since: a mount a concurrent report evicted comes back, and
+      // a newer `lastSeen` is overwritten with the older one. Either half can now
+      // make this statement run, so the quiet half must say nothing.
       await pool.query(embedMergeSql(quotedDbSchema(req)), [
-        JSON.stringify(metadata),
+        changed ? JSON.stringify(metadata) : '{}',
         evicted,
-        JSON.stringify(nominations.pages),
+        nominations.changed ? JSON.stringify(nominations.pages) : '{}',
         nominations.evicted,
         client.id,
       ])

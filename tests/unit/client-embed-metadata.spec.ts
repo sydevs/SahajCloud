@@ -360,19 +360,20 @@ describe('mergeNominations', () => {
     expect(result).toEqual({ pages: {}, changed: false, evicted: [] })
   })
 
-  it('drops a malformed record and repairs the column on that write', () => {
+  it.each([
+    ['a string', 'nl'],
+    ['an array', [{ locale: 'nl', lastSeen: AT }]],
+    ['null', null],
+  ])('reads a column holding %s as holding nothing', (_label, stored) => {
+    // Only the shape is checked. A malformed *record* cannot be written — the endpoint
+    // builds every one of them — but a non-object here would spread into the eviction
+    // comparator, where an unparseable stamp corrupts the whole ordering.
     const result = mergeNominations({
-      stored: {
-        'https://sahajayoga.nl/ok': named('nl'),
-        'https://sahajayoga.nl/no-locale': { lastSeen: AT },
-        'https://sahajayoga.nl/unparseable': { locale: 'de', lastSeen: 'not a date' },
-      },
-      entries: [],
+      stored,
+      entries: [{ key: 'https://sahajayoga.nl/nl/lessen', locale: 'nl' }],
       at: AT,
     })
-    // Nothing was named, and the repair alone is what makes this a write.
-    expect(result.changed).toBe(true)
-    expect(Object.keys(result.pages)).toEqual(['https://sahajayoga.nl/ok'])
+    expect(result.pages).toEqual({ 'https://sahajayoga.nl/nl/lessen': named('nl') })
   })
 
   it('evicts the least recently named, never a page this report named', () => {

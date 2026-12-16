@@ -272,10 +272,7 @@ export async function runVerifyEmbeds(args: {
  */
 async function verifyLanguagePages(args: {
   req: PayloadRequest
-  client: Pick<
-    Client,
-    'id' | 'canonical' | 'embedMetadata' | 'language' | 'nominatedPages' | 'site'
-  >
+  client: DueClient
   setupKey: string
   now: Date
   verify: (mount: string) => Promise<VerificationResult>

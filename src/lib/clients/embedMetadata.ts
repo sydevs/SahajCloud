@@ -220,8 +220,13 @@ function isEmbedMountRecord(value: unknown): value is EmbedMountRecord {
  * The field's JSON Schema rejects a malformed *write*, which is exactly why
  * reads have to be defensive: one bad sibling record — a row written before the
  * schema shipped, or a hand-edit — would make every later report fail
- * validation and the endpoint would 500 forever. Dropping it repairs the column
- * on the next write instead.
+ * validation and the endpoint would 500 forever. Dropping it keeps the endpoint
+ * answering.
+ *
+ * ⚠ **It does not repair the column**, though `dropped` reads as though it does.
+ * The write is `(col || $1) - $2`, and a dropped key is in neither argument, so
+ * it survives and every later report counts it again. Deleting it would mean
+ * naming it in `$2`; until something does, `dropped` only forces a write.
  */
 export function sanitizeEmbedMetadata(stored: unknown): {
   metadata: EmbedMetadata
@@ -268,11 +273,6 @@ function isRecentlySeen(lastSeen: string, at: string): boolean {
   return Math.abs(atMs - seenMs) <= EMBED_REPORT_REFRESH_MS
 }
 
-/** What {@link evictOldest} needs of a record: when it was last written. */
-interface LastSeenRecord {
-  lastSeen: string
-}
-
 /**
  * Drop least-recently-seen records until at most `cap` remain, sparing `keep` —
  * the keys this write came to make, which a clock running behind would
@@ -287,7 +287,7 @@ interface LastSeenRecord {
  * because one report stamps every page it names with one instant — so without it
  * which of twenty nominations the cap drops would be arbitrary.
  */
-function evictOldest<T extends LastSeenRecord>(
+function evictOldest<T extends { lastSeen: string }>(
   records: Record<string, T>,
   args: { cap: number; keep: readonly string[] },
 ): string[] {
@@ -365,38 +365,27 @@ type NominatedPages = NonNullable<ClientNominatedPages>
  * languages any real site publishes in. A bound on *storage*, never on which
  * pages are nameable: at the cap a fresh nomination still lands, evicting the
  * least recently named, exactly as {@link MAX_EMBED_MOUNTS} does for a mount.
+ *
+ * `MAX_REPORT_ALTERNATES` — how many one report may name — is this constant, so a single report
+ * can never evict names it is not itself replacing.
  */
 export const MAX_NOMINATED_PAGES = 20
 
-function isNominatedPage(value: unknown): value is NominatedPages[string] {
-  if (typeof value !== 'object' || value === null) return false
-  const record = value as Record<string, unknown>
-  return (
-    typeof record.locale === 'string' &&
-    // Parseable, not merely a string, for the reason {@link isEmbedMountRecord}
-    // gives: `lastSeen` is the eviction sort key.
-    typeof record.lastSeen === 'string' &&
-    !Number.isNaN(Date.parse(record.lastSeen))
-  )
-}
-
 /**
- * Narrow the stored column to well-formed records — defensive for the reason
- * {@link sanitizeEmbedMetadata} is, and reporting `dropped` so the next write
- * repairs the column rather than failing validation on it forever.
+ * The column as an object, or an empty one.
+ *
+ * **No per-record narrowing, unlike {@link sanitizeEmbedMetadata}.** That one
+ * answers rows written before its schema shipped; this column is created with
+ * its schema, the report endpoint builds every record itself and stamps
+ * `lastSeen` from its own clock, and the field is `readOnly` on the
+ * admin-locked Diagnostics tab — so the only other door, an admin PATCH, runs
+ * the field's own Ajv validator. There is no path that writes a malformed
+ * record, so there is nothing to drop. The shape is still checked, because a
+ * non-object here would spread into {@link evictOldest}'s comparator.
  */
-function sanitizeNominatedPages(stored: unknown): { pages: NominatedPages; dropped: number } {
-  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
-    return { pages: {}, dropped: 0 }
-  }
-
-  const pages: NominatedPages = {}
-  let dropped = 0
-  for (const [key, value] of Object.entries(stored)) {
-    if (isNominatedPage(value)) pages[key] = value
-    else dropped++
-  }
-  return { pages, dropped }
+function storedNominations(stored: unknown): NominatedPages {
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return {}
+  return stored as NominatedPages
 }
 
 export interface MergeNominationsResult {
@@ -427,13 +416,13 @@ export function mergeNominations(args: {
   at: string
 }): MergeNominationsResult {
   const { stored, entries, at } = args
-  const { pages: current, dropped } = sanitizeNominatedPages(stored)
+  const current = storedNominations(stored)
 
   const stale = entries.filter((entry) => {
     const existing = current[entry.key]
     return !existing || existing.locale !== entry.locale || !isRecentlySeen(existing.lastSeen, at)
   })
-  if (dropped === 0 && stale.length === 0) return { pages: current, changed: false, evicted: [] }
+  if (stale.length === 0) return { pages: current, changed: false, evicted: [] }
 
   const pages: NominatedPages = { ...current }
   for (const entry of stale) pages[entry.key] = { locale: entry.locale, lastSeen: at }

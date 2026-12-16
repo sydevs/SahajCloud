@@ -312,6 +312,23 @@ describe('nominated pages', () => {
     expect(languagePageCandidates(site)).toContain('https://sahajayoga.fr/nl/kaart')
   })
 
+  it('takes the language from a nomination where the report carried none', () => {
+    // `EmbedMountRecord.locale` is optional, so a page can be reported with no language.
+    // Deduping on "the key is in embedMetadata" rather than on "a candidate was accepted"
+    // threw the nomination away and left the page in no language at all.
+    const client = {
+      ...NO_PAGES,
+      embedMetadata: {
+        'https://sahajayoga.fr/nl/kaart': report('2026-12-09'),
+      } satisfies EmbedMetadata,
+      nominatedPages: { 'https://sahajayoga.fr/nl/kaart': named('nl') },
+    }
+    expect(languagePageCandidates(client)).toEqual(['https://sahajayoga.fr/nl/kaart'])
+    expect(
+      findMapPage(mapPages(client), { host: 'sahajayoga.fr', mount: '/nl/kaart' }),
+    ).toMatchObject({ locale: 'nl' })
+  })
+
   it('spends one slot on a page that is both reported and named, not two', () => {
     // `pageKeys` dedupes what it is handed, so the listing hides this — but the window
     // is a slice of this array, and a key counted twice costs another language its turn.
