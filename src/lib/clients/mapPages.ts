@@ -4,7 +4,7 @@
  * each language on.
  *
  * Each page is in one language, and every language is alike to a reader of this list. Two stores
- * lie behind it. The setup page (`site.page`, in `Clients.language`) is what the install checks
+ * lie behind it. The setup page (`site.page`, in {@link setupPageLocale}) is what the install checks
  * load and the region is owned through, so its state is `canonical.verification`. Every other page
  * is found, never configured: the widget reports it with its language, the VerifyEmbeds job loads
  * it and records what its marker attests (`canonical.pages`), and a report not yet loaded is listed
@@ -18,10 +18,16 @@ import type { RoutingMode } from '@/lib/clients/canonical'
 import { isHomeRoute, isValidCanonicalDomain, ROUTING_MODES } from '@/lib/clients/canonical'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { SiteFields } from '@/lib/clients/site'
-import { isPrimaryPage, normalizeMountPath, sameMount, siteHosts } from '@/lib/clients/site'
+import {
+  asksInSiteLanguage,
+  isPrimaryPage,
+  normalizeMountPath,
+  sameMount,
+  siteHosts,
+} from '@/lib/clients/site'
 import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
-import { localeForLanguage } from '@/lib/locales'
-import type { ClientLanguagePageChoices, ClientLanguagePages } from '@/payload-types'
+import { isValidLocale, localeForLanguage } from '@/lib/locales'
+import type { Client, ClientLanguagePageChoices, ClientLanguagePages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /**
@@ -59,7 +65,12 @@ export interface MapPage {
 
 /** The `clients` fields the list is read from. Any of them may be missing from a narrow read. */
 export interface MapPagesClient {
-  site?: (SiteFields & { languagePages?: ClientLanguagePageChoices | null }) | null
+  site?:
+    | (SiteFields & {
+        languagePages?: ClientLanguagePageChoices | null
+        track?: NonNullable<Client['site']>['track']
+      })
+    | null
   language?: string | null
   embedMetadata?: EmbedMetadata | null
   canonical?: {
@@ -69,6 +80,7 @@ export interface MapPagesClient {
         domain?: string | null
         mount?: string | null
         at?: string | null
+        locale?: string | null
         base?: string | null
         home?: string | null
       } | null
@@ -110,23 +122,42 @@ function reportedHome(client: MapPagesClient, mount: string): string | null {
   return isHomeRoute(newest?.home) ? newest.home : null
 }
 
+/** The snapshot of the install check, while it is still of the setup page. */
+function setupSnapshot({ site, canonical }: MapPagesClient) {
+  const verified = canonical?.verification?.verified
+  return verified &&
+    isValidCanonicalDomain(verified.domain) &&
+    isPrimaryPage(site, verified.domain, verified.mount ?? '/')
+    ? verified
+    : null
+}
+
+/**
+ * The language the setup page speaks: the one a check saw the map run in, else `Clients.language`.
+ *
+ * The page wins because its host asks for search details in its own language, so a record that
+ * disagrees hands every page below it a canonical on another site. A host that asks in the setting
+ * itself ({@link asksInSiteLanguage}) is the reverse, and there the setting wins.
+ */
+export function setupPageLocale(client: MapPagesClient): string {
+  const seen = asksInSiteLanguage(client.site?.track) ? null : setupSnapshot(client)?.locale
+  return seen && isValidLocale(seen) ? seen : localeForLanguage(client.language)
+}
+
 /** The setup page, its state read from the install check while that check was of this page. */
 function setupPage(client: MapPagesClient): MapPage | null {
   const { site } = client
   const domain = normalizeHost(site?.domain)
   if (!domain || !site?.page) return null
   const verification = client.canonical?.verification
-  const verified = verification?.verified
-  const checked =
-    !!verified &&
-    isValidCanonicalDomain(verified.domain) &&
-    isPrimaryPage(site, verified.domain, verified.mount ?? '/')
+  const verified = setupSnapshot(client)
+  const checked = verified !== null
   const failureCount = checked ? (verification?.failureCount ?? 0) : 0
   return {
     key: `https://${domain}${site.page}`,
     domain: checked ? verified.domain! : domain,
     mount: checked ? (verified.mount ?? '/') : site.page,
-    locale: localeForLanguage(client.language),
+    locale: setupPageLocale(client),
     setup: true,
     routing: verification?.routingProbe?.verdict ?? 'query',
     home: checked

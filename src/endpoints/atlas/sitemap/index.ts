@@ -28,10 +28,11 @@ const openapi = {
   tags: ['Atlas'],
   summary: 'Retrieve the atlas sitemap',
   description:
-    "Use this to add the atlas to a host site's sitemap. Returns the canonical URL of " +
-    'every atlas page this client owns, the same as `canonical` from `GET ' +
-    '/api/atlas/seo`. Not paginated. Finished events are excluded. Send the same `page` ' +
-    'and `home` you send there, so your home view is listed as your page.',
+    "Use this to add the atlas to a host site's sitemap. Returns every atlas page whose " +
+    'canonical is on your site, one row per language, the same as `canonical` from `GET ' +
+    '/api/atlas/seo`. Not paginated. Finished events, and places with no current event, ' +
+    'are excluded. Send the same `page` and `home` you send there, so your home view is ' +
+    'listed as your page.',
   operationId: 'atlasSitemap',
   parameters: queryParameters(querySchema),
   responses: {
@@ -57,26 +58,26 @@ const openapi = {
  * free to disagree with `canonicalUrl.ts` about mount joining, trailing slashes
  * and query-vs-path routing. A sitemap is the one artefact whose whole job is to
  * publish URLs a crawler will fetch, so a disagreement there is a set of 404s
- * submitted to Google on purpose. `loc` is therefore the document's own `webUrl`,
- * which `/seo` resolves its `canonical` through as well — one resolver, reached
- * two ways — and `tests/int/atlas-sitemap.int.spec.ts` asserts the two agree
+ * submitted to Google on purpose. Both endpoints therefore take their URLs from
+ * `listedPagesFor`, and `tests/int/atlas-sitemap.int.spec.ts` asserts the two agree
  * rather than trusting that they do.
  *
  * **Contract notes a consumer must not guess at:**
  *
- * - **Only what this client owns.** Ownership is per-subtree with the *nearest*
- *   declaring ancestor winning, so a country-level client's sitemap excludes a
- *   city another client owns — those pages are canonically that client's.
+ * - **Only pages whose canonical is on this client's site**, one row per language each is
+ *   listed in: the owner's main language always, and every enabled language a class there is
+ *   offered in; a site's page in any language is listed at its bare address. `?locale=`
+ *   changes nothing.
+ * - **Ownership is per-subtree with the *nearest* declaring ancestor winning**, so a
+ *   country-level client's sitemap excludes a city another client owns.
  * - **A client that owns nothing gets `{ urls: [] }`, not a 404.** Owning no
  *   subtree is a state, not an error; the count is the signal.
  * - **One client may additionally be the canonical *fallback*** (#652), named on
- *   `sy-atlas-config`. Its answer is every route no other client owns — the
- *   complement of the ownership map — so that the pages a region declares
- *   nothing for are in somebody's sitemap rather than nobody's. Nothing about
- *   the response shape changes, and no other client's answer is affected.
- * - **A document with no publishable canonical is omitted, not sent as `null`.**
- * - **Finished classes are excluded**, matching the map feed and region pages.
- * - **Unpaginated.** See {@link ownedDocuments}.
+ *   `sy-atlas-config`: We Meditate, which also lists the languages other owners have no page
+ *   in, and the world list in every enabled locale.
+ * - **A place with no current class is left out**, and so are finished classes. Both pages
+ *   still resolve.
+ * - **Unpaginated.** See `currentClassesIn`.
  * - **`lastmod` is the document's `updatedAt`** — the one field a consumer
  *   genuinely cannot derive.
  *

@@ -571,6 +571,7 @@ describe('sampleRegion', () => {
     loc: `${MOUNT}${route}`,
     lastmod: '2026-10-01T00:00:00.000Z',
     route,
+    locale: 'en',
   })
 
   it('takes the shallowest region, which is the most linked page', () => {
@@ -614,7 +615,7 @@ describe('runSeoChecks', () => {
           } as unknown as AtlasSeoDocument)
         : regionSeo(),
     resolveSitemap: async () => [
-      { loc: PAGE_URL, lastmod: '2026-10-01T00:00:00.000Z', route: '/ca/ontario' },
+      { loc: PAGE_URL, lastmod: '2026-10-01T00:00:00.000Z', route: '/ca/ontario', locale: 'en' },
     ],
   }
 

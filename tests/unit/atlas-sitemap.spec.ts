@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  fallbackRegionIds,
+  classesByRegion,
   ownedRegionIds,
-  sitemapUrls,
+  sortSitemapUrls,
 } from '@/endpoints/atlas/sitemap/sitemapUrls'
 import type { CanonicalOwner } from '@/lib/atlas/regionOwners'
 import { resolveOwnersByRegion } from '@/lib/atlas/regionOwners'
@@ -66,47 +66,12 @@ describe('ownedRegionIds', () => {
   })
 })
 
-describe('fallbackRegionIds', () => {
-  const wemeditate = owner(9, 'wemeditate.com')
-  const uk = owner(1, 'sahajayoga.org.uk')
-
-  // Regions 10-13 exist. 12 and 13 are claimed by the UK client, 10 and 11
-  // by nobody. The fallback client publishes exactly the pair nobody claimed.
-  const ALL = [10, 11, 12, 13]
-  const ownerById = new Map([
-    [12, uk],
-    [13, uk],
-  ])
-
-  it('gives the fallback client every region no client owns', () => {
-    expect(fallbackRegionIds(ALL, ownerById, 9)).toEqual([10, 11])
-  })
-
-  it('leaves an owned subtree with its owner, not with the fallback', () => {
-    expect(fallbackRegionIds(ALL, ownerById, 9)).not.toContain(12)
-    expect(ownedRegionIds(ownerById, 1)).toEqual([12, 13])
-  })
-
-  // Being the fallback does not stop a client declaring a subtree of its own,
-  // and the two sets are disjoint — a region is in the map or it is not — so
-  // the answer is their union with no duplicate.
-  it('adds a subtree the fallback client declares itself, in one sorted run', () => {
-    const alsoDeclared = new Map([...ownerById, [11, wemeditate]])
-    expect(fallbackRegionIds(ALL, alsoDeclared, 9)).toEqual([10, 11])
-  })
-
-  it('publishes the whole tree when no client owns anything', () => {
-    expect(fallbackRegionIds(ALL, new Map(), 9)).toEqual(ALL)
-  })
-})
-
 /**
  * The map stays sparse — the decision the ticket calls out as deciding whether
  * #652 is free. Materializing the fallback into `resolveOwnersByRegion`'s output
  * would give every unclaimed region an entry, and **absence is what expresses
- * the nearest-ancestor rule**: `fallbackRegionIds` reads exactly that absence,
- * and `ownedRegionIds` would start answering with the fallback's regions for
- * every caller.
+ * the nearest-ancestor rule**: `ownedRegionIds` would start answering with the
+ * fallback's regions for every caller.
  */
 describe('the ownership map stays sparse', () => {
   const CHAINS = new Map<number, number[]>([
@@ -121,49 +86,47 @@ describe('the ownership map stays sparse', () => {
     expect(ownerById.has(3)).toBe(false)
     expect(ownerById.size).toBe(2)
   })
+})
 
-  it('is what makes the fallback the complement rather than a second lookup', () => {
-    const ownerById = resolveOwnersByRegion(CHAINS, new Map([[1, uk]]))
-    expect(fallbackRegionIds(CHAINS.keys(), ownerById, 9)).toEqual([3])
+describe('classesByRegion', () => {
+  const CHAINS = new Map<number, number[]>([
+    [1, [1]], // country
+    [2, [1, 2]], // city
+    [3, [1, 2, 3]], // venue
+    [4, [1, 4]], // a city with no class
+  ])
+
+  it('counts a class at its own region and at every ancestor, and leaves an empty place out', () => {
+    const hall = { id: 'hall', region: 3 }
+    const city = { id: 'city', region: { id: 2 } }
+    const held = classesByRegion([hall, city], CHAINS)
+    expect(held.get(1)).toEqual([hall, city])
+    expect(held.get(2)).toEqual([hall, city])
+    expect(held.get(3)).toEqual([hall])
+    expect(held.has(4)).toBe(false)
+  })
+
+  it('places no class without a region', () => {
+    expect(classesByRegion([{ region: null }], CHAINS).size).toBe(0)
   })
 })
 
-describe('sitemapUrls', () => {
-  const region = {
-    webPath: '/nl/amsterdam',
-    webUrl: 'https://sahajayoga.nl/find-a-class/nl/amsterdam',
-    updatedAt: '2026-08-01T00:00:00.000Z',
-  }
-
-  it('shapes a document into loc / lastmod / route', () => {
-    expect(sitemapUrls([region])).toEqual([
-      {
-        loc: 'https://sahajayoga.nl/find-a-class/nl/amsterdam',
-        lastmod: '2026-08-01T00:00:00.000Z',
-        route: '/nl/amsterdam',
-      },
-    ])
-  })
-
-  // A sitemap entry with no URL is not a thing. Emitting one as null would make
-  // the count a lie and force every consumer to filter — so it is dropped, and
-  // the count stays the consumer's only signal.
-  it('drops a document that cannot be published, rather than emitting a null loc', () => {
-    expect(sitemapUrls([{ ...region, webUrl: null }])).toEqual([])
-    // No path either: a blank slug somewhere in the ancestry, which
-    // `buildRegionPath` refuses to paper over with a `//`-containing route.
-    expect(sitemapUrls([{ ...region, webPath: null }])).toEqual([])
-  })
-
+describe('sortSitemapUrls', () => {
   // The list is edge-cached, so identical ownership has to serialize identically
   // — including across instances, which rules out a locale-sensitive sort.
-  it('sorts by route so unchanged ownership yields an unchanged list', () => {
-    const at = { updatedAt: region.updatedAt }
-    const rows = sitemapUrls([
-      { ...at, webPath: '/nl/amsterdam/1204', webUrl: 'https://h.test/nl/amsterdam/1204' },
-      { ...at, webPath: '/nl', webUrl: 'https://h.test/nl' },
-      { ...at, webPath: '/nl/amsterdam', webUrl: 'https://h.test/nl/amsterdam' },
+  it('sorts by route, then locale, so unchanged ownership yields an unchanged list', () => {
+    const row = (route: string, locale: string) => ({ loc: '', lastmod: '', route, locale })
+    const rows = sortSitemapUrls([
+      row('/nl/amsterdam/1204', 'en'),
+      row('/nl', 'nl'),
+      row('/nl/amsterdam', 'en'),
+      row('/nl', 'en'),
     ])
-    expect(rows.map((row) => row.route)).toEqual(['/nl', '/nl/amsterdam', '/nl/amsterdam/1204'])
+    expect(rows.map(({ route, locale }) => `${route} ${locale}`)).toEqual([
+      '/nl en',
+      '/nl nl',
+      '/nl/amsterdam en',
+      '/nl/amsterdam/1204 en',
+    ])
   })
 })

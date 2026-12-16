@@ -537,15 +537,13 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
   /** One `<url>` element from `GET /api/atlas/sitemap`. */
   AtlasSitemapUrl: {
     type: 'object',
-    required: ['loc', 'lastmod', 'route'],
+    required: ['loc', 'lastmod', 'route', 'locale'],
     properties: {
       loc: {
         type: 'string',
         description:
           'The canonical URL to publish — byte-identical to the `canonical` that ' +
-          '`GET /api/atlas/seo` returns for the `route` beside it in your own language, ' +
-          'because one resolver builds both. Unaffected by any `locale` you send: ' +
-          'crawlers reach the other languages through that answer’s `alternates`.',
+          '`GET /api/atlas/seo` returns for the `route` and `locale` beside it.',
       },
       lastmod: {
         type: 'string',
@@ -556,7 +554,13 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         type: 'string',
         description:
           'The atlas route this URL is of, e.g. `/nl/amsterdam` — the `?atlas=` value ' +
-          'to pass back to `GET /api/atlas/seo`.',
+          'to pass back to `GET /api/atlas/seo`. Not unique: a route has one row per ' +
+          'language it is listed in.',
+      },
+      locale: {
+        type: 'string',
+        enum: LOCALE_CODES,
+        description: 'The language of this page.',
       },
     },
   },
@@ -577,8 +581,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         type: 'array',
         items: { $ref: '#/components/schemas/AtlasSitemapUrl' },
         description:
-          'Every URL this client owns, ascending by `route`. Empty — not a 404 — when ' +
-          'the client owns no region subtree. Unpaginated.',
+          'Every page whose canonical is on your site, one per language, ascending by ' +
+          '`route` then `locale`. Empty — not a 404 — when you own no region subtree. ' +
+          'A place with no current class is left out. Unpaginated.',
       },
     },
   },

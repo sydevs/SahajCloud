@@ -2,9 +2,8 @@ import type { PayloadRequest, Where } from 'payload'
 
 import type { RoutingMode } from '@/lib/clients/canonical'
 import type { MapPage, MapPagesClient } from '@/lib/clients/mapPages'
-import { countingPages } from '@/lib/clients/mapPages'
+import { countingPages, setupPageLocale } from '@/lib/clients/mapPages'
 import { verifiedHomeHost } from '@/lib/clients/site'
-import { localeForLanguage } from '@/lib/locales'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
@@ -52,7 +51,7 @@ export interface CanonicalOwner {
    * Descendants of it carry the same owner but a different region id.
    */
   regionId: number | null
-  /** The locale the primary page speaks (`Clients.language`, `en` when unset), which its own canonical speaks. */
+  /** The locale the primary page speaks ({@link setupPageLocale}), which its own canonical speaks. */
   language: string
   /** The page that counts for each language, the primary page's own included (`mapPages.ts`). */
   pages: ReadonlyMap<string, MapPage>
@@ -179,7 +178,7 @@ function canonicalOwnerFrom(row: ClientRow): CanonicalOwner | undefined {
     // actually does. The resolver reads the row with its own `select`, which
     // does not run the `canonical.routing` hook, so the default is applied here.
     routing: row.canonical?.verification?.routingProbe?.verdict ?? 'query',
-    language: localeForLanguage(row.language),
+    language: setupPageLocale(row),
     pages: countingPages(row),
   }
 }

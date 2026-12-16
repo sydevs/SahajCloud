@@ -623,9 +623,10 @@ describe('atlasSeo endpoint', () => {
 
       // The whole point of moving the list onto the global: an operator turning a
       // language off has to stop us telling crawlers that language has a page.
+      // On the world list, which is listed in every enabled language.
       it('takes its hreflang set from the sy-atlas-config global, live', async () => {
         await setLocales(['en', 'fr', 'nl'])
-        const narrowed = await callSeo({ route: '/united-kingdom' })
+        const narrowed = await callSeo({ route: '/' })
         expect(narrowed.body.alternates.map((row) => row.hreflang)).toEqual([
           'en',
           'fr',
@@ -634,7 +635,7 @@ describe('atlasSeo endpoint', () => {
         ])
 
         await setLocales(['en', 'fr', 'nl', 'de'])
-        const widened = await callSeo({ route: '/united-kingdom' })
+        const widened = await callSeo({ route: '/' })
         expect(widened.body.alternates.map((row) => row.hreflang)).toEqual([
           'en',
           'fr',
@@ -645,12 +646,11 @@ describe('atlasSeo endpoint', () => {
       })
     })
 
-    // sydevs/SahajAtlasWeb#667: a language the owner has no page in links to We Meditate's.
-    it("names the page in the language asked for, We Meditate's where the owner has none", async () => {
-      const fr = await callSeo({ route: '/united-kingdom/greater-london', locale: 'fr' })
-      expect(fr.body.canonical).toBe(
-        `${serverEnv.WEMEDITATE_WEB_URL}/fr${serverEnv.WEMEDITATE_ATLAS_BASE_PATH}/united-kingdom/greater-london`,
-      )
+    // #1417: no class there is in French, so the French page is the English one over again.
+    it('names the English page as canonical in a language no class is offered in', async () => {
+      const route = '/united-kingdom/greater-london'
+      const fr = await callSeo({ route, locale: 'fr' })
+      expect(fr.body.canonical).toBe(`https://${OWNER_DOMAIN}${OWNER_MOUNT}${route}`)
       expect(fr.body.locale).toBe('fr')
       expect(fr.body.openGraph['og:locale']).toBe('fr')
     })
@@ -722,9 +722,10 @@ describe('atlasSeo endpoint', () => {
       })
     })
 
-    it('adds exactly one events read for a region route', async () => {
+    // The capped listing, and the languages of every class beneath it (#1417).
+    it('adds exactly two events reads for a region route', async () => {
       const counts = await countFinds(() => callSeo({ route: '/united-kingdom' }))
-      expect(counts).toEqual({ regions: 2, clients: 1, events: 1 })
+      expect(counts).toEqual({ regions: 2, clients: 1, events: 2 })
     })
   })
 
@@ -1071,6 +1072,7 @@ describe('atlasSeo endpoint', () => {
   describe('pages in other languages', () => {
     const FR_PAGE = `https://${OWNER_DOMAIN}/fr/carte`
     const LONDON = '/united-kingdom/greater-london'
+    let offered: number
 
     const setOwnerPages = (pages: Record<string, unknown> | null) =>
       payload.update({
@@ -1088,6 +1090,12 @@ describe('atlasSeo endpoint', () => {
 
     beforeAll(async () => {
       await setLocales(['en', 'fr', 'de'])
+      // A route is listed in the languages its classes are offered in.
+      offered = await createEvent({
+        title: 'Trilingual Meditation',
+        region: region.hall,
+        languages: ['en', 'fr', 'de'],
+      })
       await setOwnerPages({
         [FR_PAGE]: {
           locale: 'fr',
@@ -1102,6 +1110,7 @@ describe('atlasSeo endpoint', () => {
     })
 
     afterAll(async () => {
+      await payload.delete({ collection: 'events', id: offered, overrideAccess: true })
       await setOwnerPages(null)
       await setLocales(['en'])
     })

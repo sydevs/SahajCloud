@@ -20,6 +20,8 @@ import { EVENT_IMAGE_LIMIT, readEventImages } from '@/lib/utilities/eventImages'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Event, Region } from '@/payload-types'
 
+import { currentClassesIn, languagesOf } from '../currentClasses'
+
 import { getAtlasLocales } from './atlasLocales'
 import { parseAtlasRoute } from './atlasRoute'
 import { callerHomeRoute } from './callerHome'
@@ -240,12 +242,23 @@ async function regionSeo(
     // The enabled languages ride along rather than being awaited afterwards —
     // one more independent read, and the first caller in a request pays a real
     // round trip for it.
-    getAtlasLocales(req).then((locales) =>
-      getLocalizedUrls(req, { regionId: region.id, webPath: route, locale, locales, requesting }),
+    //
+    // The classes' languages are a read of their own, since the listing above is capped and
+    // these decide which languages the place is listed in.
+    Promise.all([getAtlasLocales(req), currentClassesIn(req, regionIds, { languages: true })]).then(
+      ([locales, classes]) =>
+        getLocalizedUrls(req, {
+          regionId: region.id,
+          webPath: route,
+          locale,
+          locales,
+          languages: languagesOf(classes),
+          requesting,
+        }),
     ),
   ])
 
-  // Each class on the page in this language too, off the same memoized ownership maps.
+  // Each class's address in the reader's language, off the same memoized ownership maps.
   const events: AtlasSeoEventCard[] = await Promise.all(
     (listing.docs as Event[]).map(async (doc) => {
       const url = doc.webPath
@@ -319,7 +332,14 @@ async function eventSeo(
       : readEventImages(imageIds, { payload: req.payload, overrideAccess: false, req }),
     regionId === null ? Promise.resolve([]) : regionBreadcrumbs(req, regionId, locale, requesting),
     getAtlasLocales(req).then((locales) =>
-      getLocalizedUrls(req, { regionId, webPath: route, locale, locales, requesting }),
+      getLocalizedUrls(req, {
+        regionId,
+        webPath: route,
+        locale,
+        locales,
+        languages: languagesOf([event]),
+        requesting,
+      }),
     ),
   ])
   const images = seoImages(rawImages)

@@ -9,7 +9,7 @@ import { wixSitemapEntries } from '../../src/endpoints/atlas/wix/shape'
  *
  * ⚠ **Fixture pre-mortem.** `resolution` is declared as the real
  * `AtlasSitemapResolution`, whose `urls` are `AtlasSitemapUrl` rows
- * (`loc` / `lastmod` / `route`) and whose `titleByRoute` is keyed on `route` —
+ * (`loc` / `lastmod` / `route` / `locale`) and whose `titleByRoute` is keyed on `route` —
  * verified against `src/endpoints/atlas/sitemap/resolve.ts`, which builds it
  * from each document's own `webPath`. A drift there is a compile error here.
  */
@@ -18,12 +18,18 @@ const resolution = (
   urls: AtlasSitemapResolution['urls'],
   titles: Record<string, string> = {},
   mountRoute: string | null = null,
-): AtlasSitemapResolution => ({ urls, titleByRoute: new Map(Object.entries(titles)), mountRoute })
+): AtlasSitemapResolution => ({
+  urls,
+  titleByRoute: new Map(Object.entries(titles)),
+  mountRoute,
+  mainLocale: 'en',
+})
 
-const row = (route: string, host = 'sahajayoga.ca') => ({
+const row = (route: string, host = 'sahajayoga.ca', locale = 'en') => ({
   loc: `https://${host}/classes${route}`,
   lastmod: '2026-10-01T00:00:00.000Z',
   route,
+  locale,
 })
 
 describe('wixSitemapEntries', () => {
@@ -63,6 +69,15 @@ describe('wixSitemapEntries', () => {
       '/free-classes/ca/ontario',
       '/free-classes/ca/quebec',
     ])
+  })
+
+  it('lists the main page’s rows alone, since another language is outside the prefix', () => {
+    const entries = wixSitemapEntries({
+      resolution: resolution([row('/ca/ontario'), row('/ca/ontario', 'sahajayoga.ca', 'fr')]),
+      prefix: 'free-classes',
+      hosts: ['sahajayoga.ca'],
+    })
+    expect(entries.map((entry) => entry.url)).toEqual(['/free-classes/ca/ontario'])
   })
 
   it('answers nothing at all for a client with no canonical host yet', () => {

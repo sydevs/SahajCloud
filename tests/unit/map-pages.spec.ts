@@ -13,6 +13,7 @@ import {
   findMapPage,
   languagePageCandidates,
   mapPages,
+  setupPageLocale,
   MAX_LANGUAGE_PAGE_CANDIDATES,
 } from '@/lib/clients/mapPages'
 import type { VerificationResult } from '@/lib/clients/verification'
@@ -255,6 +256,30 @@ describe('countingPages', () => {
       },
     }
     expect(countingPages(verified).get('fr')).toMatchObject({ mount: '/carte', setup: true })
+  })
+})
+
+describe('setupPageLocale', () => {
+  const checked = (locale?: string, mount = '/carte') => ({
+    ...NO_PAGES,
+    site: SITE,
+    language: 'en',
+    canonical: { verification: { verified: { domain: 'sahajayoga.fr', mount, locale } } },
+  })
+
+  it('is the language a check saw the page run in, ahead of the record', () => {
+    expect(setupPageLocale(checked('fr'))).toBe('fr')
+    expect(mapPages(checked('fr')).find((page) => page.setup)?.locale).toBe('fr')
+  })
+
+  it('is the record where no check names one, or the check was of another page', () => {
+    expect(setupPageLocale(checked())).toBe('en')
+    expect(setupPageLocale(checked('not-a-locale'))).toBe('en')
+    expect(setupPageLocale(checked('fr', '/ancienne'))).toBe('en')
+  })
+
+  it('is the record on a Wix site, whose router asks in the setting', () => {
+    expect(setupPageLocale({ ...checked('fr'), site: { ...SITE, track: 'wix' } })).toBe('en')
   })
 })
 

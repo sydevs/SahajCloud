@@ -267,12 +267,18 @@ describe('per-region canonical webUrl', () => {
       expect((await ghentRegion('?locale=en')).webUrl).toBe(`${base}${atlas}${GHENT}`)
     })
 
-    it('agrees with the canonical GET /api/atlas/seo publishes for the same locale', async () => {
-      for (const locale of ['nl', 'de', 'en'] as const) {
+    it('is the canonical GET /api/atlas/seo publishes wherever that language is listed', async () => {
+      for (const locale of ['fr', 'en'] as const) {
         expect((await ghentRegion(`?locale=${locale}`)).webUrl).toBe(
           await seoCanonical(GHENT, locale),
         )
       }
+    })
+
+    it('keeps the reader’s language where the canonical is another page', async () => {
+      // Ghent's class is in English alone, so no search engine is sent to its Dutch page.
+      expect((await ghentRegion('?locale=nl')).webUrl).toContain(BE_NL_MOUNT)
+      expect(await seoCanonical(GHENT, 'nl')).toBe(await seoCanonical(GHENT, 'en'))
     })
 
     it('keeps the owner’s setup page for a read naming no locale', async () => {
