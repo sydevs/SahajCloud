@@ -55,15 +55,15 @@ export const WORLD_ROUTE = `/${WORLD_SEGMENT}`
  * when the host is not one we are willing to publish.
  *
  * Named for the role rather than the caller: the resolver fills it from an
- * owner, and the SEO checks from `canonical.verification.verified`, and both
- * must produce the same URL.
+ * owner, and the SEO checks from the atlas address's record in
+ * `canonical.pages`, and both must produce the same URL.
  *
  * The scheme is stated here, not carried: a canonical URL a crawler should
  * follow is https, so it is ours to state rather than an operator's to mistype.
  *
  * **The bare-host check is enforced here rather than assumed.** It is declared
- * by `CANONICAL_DOMAIN_PATTERN` and validated by the `canonical.verification`
- * JSON schema on `payload.update` — but the VerifyEmbeds job persists that
+ * by `CANONICAL_DOMAIN_PATTERN` and validated by the `canonical.pages` JSON
+ * schema on `payload.update` — but the VerifyEmbeds job persists that
  * column with a raw `pool.query` (to avoid a lock it would otherwise take on
  * the row it is serving), so the schema never runs on the job's write. And
  * `splitMountKey` records `url.host`, which keeps a port.

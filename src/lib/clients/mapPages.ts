@@ -3,31 +3,32 @@
  * Install tab's "Your map pages", the requesting page's home view, and the page an owner publishes
  * each language on.
  *
- * Each page is in one language, and every language is alike to a reader of this list. Two stores
- * lie behind it. The setup page (`site.page`, in {@link setupPageLocale}) is what the install checks
- * load and the region is owned through, so its state is `canonical.verification`. Every other page
- * is found, never configured: the widget reports it with its language, the VerifyEmbeds job loads
- * it and records what its marker attests (`canonical.pages`), and a report not yet loaded is listed
- * as unchecked. The page chosen for a language is the setup page in its own language, and
- * elsewhere the maintainer's pick (`site.languagePages`) while it is verified, else the first page
- * verified there.
+ * Each page is in one language, and every language is alike to a reader of this list. **One store
+ * lies behind it** (#1396): `canonical.pages` holds one record per page, the service's atlas
+ * address included, written only by a check that loaded that page itself. A page the widget has
+ * reported but no check has loaded yet is listed as unchecked, from its report.
+ *
+ * A page speaks the language a check saw the map run in there. The record names it only until one
+ * has: `Clients.language` for the atlas address ({@link setupPageLocale}), and for any other page
+ * the maintainer's pick (`site.languagePages`), else what its report said.
  *
  * Pure, and free of server imports: the Install tab shows the same answer the resolvers use.
  */
 import type { RoutingMode } from '@/lib/clients/canonical'
-import { isHomeRoute, isValidCanonicalDomain, ROUTING_MODES } from '@/lib/clients/canonical'
+import { isHomeRoute, isValidCanonicalDomain } from '@/lib/clients/canonical'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import type { SiteFields } from '@/lib/clients/site'
+import type { MapPageRow } from '@/lib/clients/site'
 import {
   asksInSiteLanguage,
   isPrimaryPage,
+  mapPageKey,
   normalizeMountPath,
   sameMount,
   siteHosts,
 } from '@/lib/clients/site'
+import type { MapPageRecord } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
 import { isValidLocale, localeForLanguage } from '@/lib/locales'
-import type { Client, ClientLanguagePageChoices, ClientLanguagePages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /**
@@ -39,7 +40,7 @@ import { normalizeHost } from '@/plugins/usage/originEnforcement'
  * - `failing` — verified, but the map was missing at the last check. Still used until
  *   {@link CANONICAL_FAILURE_LIMIT} checks in a row fail.
  * - `stopped` — that many failed, so it is no longer used.
- * - `unchecked` — reported by the widget, not yet loaded by a check.
+ * - `unchecked` — chosen or reported, not yet loaded by a check.
  */
 type PageHealth = 'live' | 'query-only' | 'failing' | 'stopped' | 'unchecked'
 
@@ -64,30 +65,9 @@ export interface MapPage {
 }
 
 /** The `clients` fields the list is read from. Any of them may be missing from a narrow read. */
-export interface MapPagesClient {
-  site?:
-    | (SiteFields & {
-        languagePages?: ClientLanguagePageChoices | null
-        track?: NonNullable<Client['site']>['track']
-      })
-    | null
+export interface MapPagesClient extends MapPageRow {
   language?: string | null
   embedMetadata?: EmbedMetadata | null
-  canonical?: {
-    pages?: ClientLanguagePages | null
-    verification?: {
-      verified?: {
-        domain?: string | null
-        mount?: string | null
-        at?: string | null
-        locale?: string | null
-        base?: string | null
-        home?: string | null
-      } | null
-      failureCount?: number | null
-      routingProbe?: { verdict?: RoutingMode | null } | null
-    } | null
-  } | null
 }
 
 /**
@@ -96,6 +76,46 @@ export interface MapPagesClient {
  * the bound only stops a site reporting dozens of pages from spending a night's renders.
  */
 export const MAX_LANGUAGE_PAGE_CANDIDATES = 8
+
+/** The language a check saw the map run in on the service's page at `path`, `null` before one. */
+function checkedLocale(client: MapPagesClient, path: string | null | undefined): string | null {
+  const key = mapPageKey(client.site?.domain, path)
+  const locale = key && client.canonical?.pages?.[key]?.verified?.locale
+  return locale && isValidLocale(locale) ? locale : null
+}
+
+/**
+ * The language the atlas address speaks: the one a check saw the map run in, else
+ * `Clients.language`.
+ *
+ * The page wins because its host asks for search details in its own language, so a setting that
+ * disagrees hands every page below it a canonical on another site. A host that asks in the setting
+ * itself ({@link asksInSiteLanguage}) is the reverse, and there the setting wins.
+ */
+export function setupPageLocale(client: MapPagesClient): string {
+  const { site, language } = client
+  const seen = asksInSiteLanguage(site?.track) ? null : checkedLocale(client, site?.page)
+  return seen ?? localeForLanguage(language)
+}
+
+/**
+ * The page each language is published on, as a path on the service's domain.
+ *
+ * The atlas address **is** the choice for the language it speaks, so there is one place a
+ * maintainer's pick is stored and one rule reading it: picking another page in that language
+ * rewrites the address, with everything a new address costs. A pick for any other language stands
+ * until a check sees its page in a different one.
+ */
+function languageChoices(client: MapPagesClient): Record<string, string> {
+  const page = client.site?.page
+  const picks = Object.entries(client.site?.languagePages ?? {}).filter(
+    ([locale, mount]) => (checkedLocale(client, mount) ?? locale) === locale,
+  )
+  return {
+    ...Object.fromEntries(picks),
+    ...(page ? { [setupPageLocale(client)]: page } : {}),
+  }
+}
 
 /** The ladder every page climbs, from what a check last saw. */
 function healthOf(args: {
@@ -109,141 +129,138 @@ function healthOf(args: {
   return args.queryOnly ? 'query-only' : 'live'
 }
 
-/** The home view a page's newest report names, for a page no check has placed. */
-function reportedHome(client: MapPagesClient, mount: string): string | null {
-  const hosts = siteHosts(client.site?.domain)
-  let newest: { home?: unknown; lastSeen: string } | null = null
-  for (const [key, record] of Object.entries(client.embedMetadata ?? {})) {
-    const parts = splitMountKey(key)
-    if (!parts || !sameMount(parts.mount, mount)) continue
-    if (!hosts.includes(normalizeHost(parts.domain) ?? '')) continue
-    if (!newest || record.lastSeen > newest.lastSeen) newest = record
-  }
-  return isHomeRoute(newest?.home) ? newest.home : null
-}
-
-/** The snapshot of the install check, while it is still of the setup page. */
-function setupSnapshot({ site, canonical }: MapPagesClient) {
-  const verified = canonical?.verification?.verified
-  return verified &&
-    isValidCanonicalDomain(verified.domain) &&
-    isPrimaryPage(site, verified.domain, verified.mount ?? '/')
-    ? verified
-    : null
+/** A page's key, split once: every reader below takes the parse rather than redoing it. */
+interface PageKey {
+  key: string
+  domain: string
+  mount: string
+  locale: string
 }
 
 /**
- * The language the setup page speaks: the one a check saw the map run in, else `Clients.language`.
+ * The home view each page's newest report names, by normalized path — built once per pass.
  *
- * The page wins because its host asks for search details in its own language, so a record that
- * disagrees hands every page below it a canonical on another site. A host that asks in the setting
- * itself ({@link asksInSiteLanguage}) is the reverse, and there the setting wins.
+ * A site near `MAX_EMBED_MOUNTS` reports hundreds of pages, and this is read for every page no
+ * check has placed, so scanning the reports per page was quadratic in the two things that grow.
  */
-export function setupPageLocale(client: MapPagesClient): string {
-  const seen = asksInSiteLanguage(client.site?.track) ? null : setupSnapshot(client)?.locale
-  return seen && isValidLocale(seen) ? seen : localeForLanguage(client.language)
+function reportedHomes(client: MapPagesClient, hosts: readonly string[]): Map<string, string> {
+  const newest = new Map<string, { home?: unknown; lastSeen: string }>()
+  for (const [key, record] of Object.entries(client.embedMetadata ?? {})) {
+    const parts = splitMountKey(key)
+    if (!parts || !hosts.includes(normalizeHost(parts.domain) ?? '')) continue
+    const mount = normalizeMountPath(parts.mount)
+    const seen = newest.get(mount)
+    if (!seen || record.lastSeen > seen.lastSeen) newest.set(mount, record)
+  }
+  return new Map(
+    [...newest].flatMap(([mount, record]) =>
+      isHomeRoute(record.home) ? [[mount, record.home] as const] : [],
+    ),
+  )
 }
 
-/** The setup page, its state read from the install check while that check was of this page. */
-function setupPage(client: MapPagesClient): MapPage | null {
-  const { site } = client
-  const domain = normalizeHost(site?.domain)
-  if (!domain || !site?.page) return null
-  const verification = client.canonical?.verification
-  const verified = setupSnapshot(client)
-  const checked = verified !== null
-  const failureCount = checked ? (verification?.failureCount ?? 0) : 0
+/**
+ * One page, from its stored record and the reports about it.
+ *
+ * `verified` is deliberately kept through failures (`nextVerificationState`), so a stopped page
+ * still says what the last good check saw. `verifiedAt` is what tells a reader whether it counts.
+ */
+function pageFrom(
+  site: MapPagesClient['site'],
+  homes: ReadonlyMap<string, string>,
+  { key, domain, mount, locale }: PageKey,
+  record: MapPageRecord | undefined,
+): MapPage {
+  const verified = record?.verified
+  // Re-checked rather than trusted: the checks write this column with raw SQL, which runs no
+  // JSON Schema validator (`persistMapPage`).
+  const checked = !!verified && isValidCanonicalDomain(verified.domain)
+  const failureCount = record?.failureCount ?? 0
+  const routing = record?.routingProbe?.verdict ?? 'query'
   return {
-    key: `https://${domain}${site.page}`,
-    domain: checked ? verified.domain! : domain,
-    mount: checked ? (verified.mount ?? '/') : site.page,
-    locale: setupPageLocale(client),
-    setup: true,
-    routing: verification?.routingProbe?.verdict ?? 'query',
+    key,
+    domain,
+    mount,
+    locale,
+    setup: isPrimaryPage(site, domain, mount),
+    routing,
     home: checked
       ? isHomeRoute(verified.home)
         ? verified.home
         : null
-      : reportedHome(client, site.page),
+      : (homes.get(normalizeMountPath(mount)) ?? null),
     verifiedAt: checked && failureCount < CANONICAL_FAILURE_LIMIT ? (verified.at ?? '') : null,
     failureCount,
     health: healthOf({
       checked,
       failureCount,
-      queryOnly:
-        typeof verified?.base === 'string' && verification?.routingProbe?.verdict === 'query',
+      queryOnly: typeof verified?.base === 'string' && routing === 'query',
     }),
   }
 }
 
-/** The pages a check has loaded beside the setup page. */
-function storedPages(client: MapPagesClient): MapPage[] {
+/**
+ * Each page's key and the language it speaks, once: the page chosen for each language, then every
+ * page a check has loaded, then — where `reported` is given — the pages tonight's check will load.
+ *
+ * A key off the service's own domain is dropped here, so nothing below parses it again.
+ */
+function pageKeys(client: MapPagesClient, reported: readonly string[] = []): PageKey[] {
   const hosts = siteHosts(client.site?.domain)
-  return Object.entries(client.canonical?.pages ?? {}).flatMap(([key, page]) => {
+  const keys = new Map<string, PageKey>()
+  const add = (key: null | string, locale: string | null | undefined) => {
+    if (!key || typeof locale !== 'string' || keys.has(key)) return
     const parts = splitMountKey(key)
     const domain = normalizeHost(parts?.domain)
-    if (!parts || !domain || typeof page.locale !== 'string' || !hosts.includes(domain)) return []
-    if (isPrimaryPage(client.site, parts.domain, parts.mount)) return []
-    const failureCount = page.failureCount ?? 0
-    const routing = page.routing && ROUTING_MODES.includes(page.routing) ? page.routing : 'query'
-    return [
-      {
-        key,
-        domain,
-        mount: parts.mount,
-        locale: page.locale,
-        setup: false,
-        routing,
-        home: page.verifiedAt
-          ? isHomeRoute(page.home)
-            ? page.home
-            : null
-          : reportedHome(client, parts.mount),
-        verifiedAt: page.verifiedAt ?? null,
-        failureCount,
-        health: page.verifiedAt
-          ? healthOf({
-              checked: true,
-              failureCount,
-              queryOnly: typeof page.base === 'string' && routing === 'query',
-            })
-          : 'stopped',
-      },
-    ]
-  })
+    if (!parts || !domain || !hosts.includes(domain)) return
+    keys.set(key, { key, domain, mount: parts.mount, locale })
+  }
+
+  // The chosen pages first: the atlas address can speak the setting's language over its marker's.
+  for (const [locale, mount] of Object.entries(languageChoices(client)))
+    add(mapPageKey(client.site?.domain, mount), locale)
+  for (const [key, record] of Object.entries(client.canonical?.pages ?? {}))
+    add(key, record.verified?.locale)
+  for (const key of reported) add(key, client.embedMetadata?.[key]?.locale)
+  return [...keys.values()]
 }
 
 /**
- * Every page the map runs on: the setup page, the pages a check has loaded, and the reported
- * pages tonight's check will load ({@link languagePageCandidates}).
+ * The store and the reports, read once for however many passes a caller makes over them.
+ */
+function pageReader(client: MapPagesClient): (reported?: readonly string[]) => MapPage[] {
+  const stored = client.canonical?.pages ?? {}
+  const homes = reportedHomes(client, siteHosts(client.site?.domain))
+  return (reported = []) =>
+    pageKeys(client, reported).map((page) => pageFrom(client.site, homes, page, stored[page.key]))
+}
+
+/**
+ * The pages the record itself names: the page chosen for each language, and every page a check
+ * has loaded. No report is read, so {@link languagePageCandidates} can rank against this without
+ * asking {@link mapPages} to rank against itself.
+ */
+function storedPages(client: MapPagesClient): MapPage[] {
+  return pageReader(client)()
+}
+
+/**
+ * Every page the map runs on: the page chosen for each language, every page a check has loaded,
+ * and the reported pages tonight's check will load ({@link languagePageCandidates}).
+ *
+ * A page is listed once, under the language a check saw it in, and before one under the language
+ * that chose it, else the one its newest report named.
  */
 export function mapPages(client: MapPagesClient): MapPage[] {
-  const setup = setupPage(client)
-  const stored = storedPages(client)
-  const pages = [...(setup ? [setup] : []), ...stored]
-  for (const key of languagePageCandidates(client, stored)) {
-    const parts = splitMountKey(key)
-    const locale = client.embedMetadata?.[key]?.locale
-    if (!parts || !locale || client.canonical?.pages?.[key]) continue
-    pages.push({
-      key,
-      domain: normalizeHost(parts.domain) ?? parts.domain,
-      mount: parts.mount,
-      locale,
-      setup: false,
-      routing: 'query',
-      home: reportedHome(client, parts.mount),
-      verifiedAt: null,
-      failureCount: 0,
-      health: 'unchecked',
-    })
-  }
-  return pages
+  const read = pageReader(client)
+  const stored = read()
+  const candidates = languagePageCandidates(client, stored)
+  return candidates.length ? read(candidates) : stored
 }
 
 /** The page chosen for a language, and the page that counts for it until a check places the pick. */
 export interface PageChoice {
-  /** The selected page's path: the setup page, the maintainer's pick, else the page counting. */
+  /** The selected page's path: the maintainer's pick, else the page counting. */
   mount: string
   /** The page that counts: the choice once a check has placed it, else the page verified first. */
   counting: MapPage | null
@@ -253,11 +270,10 @@ export interface PageChoice {
  * The page chosen for each language, keyed by locale code — the one rule, read by the resolvers
  * and the Install tab alike.
  *
- * In the setup page's own language the choice is the setup page. Elsewhere the maintainer's pick
- * is stored as made, so it may name a page no check has placed yet, and `mount` is the page the
- * tab shows selected either way. Only a verified page can count: the pick while a check has placed
- * it, and otherwise the page verified first in that language — so a second page added later, such
- * as one city's, never displaces the main one by itself.
+ * The pick is stored as made, so it may name a page no check has placed yet, and `mount` is the
+ * page the tab shows selected either way. Only a verified page can count: the pick while a check
+ * has placed it, and otherwise the page verified first in that language — so a second page added
+ * later, such as one city's, never displaces the main one by itself.
  */
 export function chosenPages(
   client: MapPagesClient,
@@ -270,16 +286,8 @@ export function chosenPages(
   }
 
   const chosen = new Map<string, PageChoice>()
-  const setup = pages.find((page) => page.setup)
-  if (setup)
-    chosen.set(setup.locale, {
-      mount: setup.mount,
-      counting: setup.verifiedAt === null ? null : setup,
-    })
-
-  const choices = client.site?.languagePages ?? {}
+  const choices = languageChoices(client)
   for (const language of new Set([...verified.keys(), ...Object.keys(choices)])) {
-    if (chosen.has(language)) continue
     const pick = choices[language]
     const list = verified.get(language) ?? []
     const counting =
@@ -319,12 +327,12 @@ export function findMapPage(
  * language.
  *
  * ⚠ **The page a language rests on is checked first, and the languages then take turns.** The
- * job's fold keeps only the keys a pass checked, so a page crowded out of the window loses its
- * stored record — and its language loses the canonical and the alternate built on it. Report
- * order alone let one busy language spend the whole window on its own pages.
+ * job prunes the keys no pass checked, so a page crowded out of the window loses its stored
+ * record — and its language loses the canonical and the alternate built on it. Report order alone
+ * let one busy language spend the whole window on its own pages.
  *
  * shortcut: a site reporting pages in more than {@link MAX_LANGUAGE_PAGE_CANDIDATES} languages
- * still drops the last ones. Carry an unchecked stored page through the fold once one does.
+ * still drops the last ones. Carry an unchecked stored page through the prune once one does.
  */
 export function languagePageCandidates(
   client: MapPagesClient,
@@ -333,8 +341,8 @@ export function languagePageCandidates(
   const { embedMetadata, site } = client
   if (!embedMetadata || !site?.domain) return []
   const hosts = siteHosts(site.domain)
+  const choices = languageChoices(client)
   const counting = chosenPages(client, stored)
-  const choices = site.languagePages ?? {}
 
   const reported = Object.entries(embedMetadata)
     .flatMap(([key, record]) => {
@@ -344,14 +352,14 @@ export function languagePageCandidates(
       if (isPrimaryPage(site, parts.domain, parts.mount)) return []
       // The maintainer's pick, then the page counting today: one serves the canonical now, the
       // other is what a check would promote to it.
-      const resting = [choices[record.locale], counting.get(record.locale)?.counting?.mount]
-      const rank = resting.findIndex((mount) => sameMount(mount, parts.mount))
+      const ranked = [choices[record.locale], counting.get(record.locale)?.counting?.mount]
+      const rank = ranked.findIndex((mount) => sameMount(mount, parts.mount))
       return [
         {
           key,
           locale: record.locale,
           lastSeen: record.lastSeen,
-          rank: rank < 0 ? resting.length : rank,
+          rank: rank < 0 ? ranked.length : rank,
         },
       ]
     })

@@ -8,11 +8,9 @@ import { jsonField } from '@/fields/jsonField'
 import { previewTargetField } from '@/fields/previewTargetField'
 import { secretFieldEndpoints } from '@/fields/secretField/endpoints'
 import { ATLAS_DEFAULT_COLORS, BRAND_COLOR_LABELS } from '@/lib/clients/appearance'
-import type { RoutingMode } from '@/lib/clients/canonical'
 import {
   CANONICAL_DOMAIN_PATTERN,
   normalizeCanonicalDomain,
-  ROUTING_MODE_OPTIONS,
   ROUTING_MODES,
 } from '@/lib/clients/canonical'
 import { embedMetadataJsonSchema, parseMountKey } from '@/lib/clients/embedMetadata'
@@ -66,17 +64,22 @@ const domainSchema: JSONSchema4 = {
 }
 
 /**
- * What `canonical.verification` holds. Payload generates
- * `ClientCanonicalVerification` from this **and** compiles it to a validator
- * that runs on write; the three aliases in `@/lib/clients/verification` derive
- * from the generated type, so this shape is their single source (#671).
+ * What the checks store about **one** map page, the service's atlas address
+ * included (sydevs/SahajAtlasWeb#667). Payload generates
+ * `ClientMapPageRecord` from this **and** compiles it to a validator that runs
+ * on write; the aliases in `@/lib/clients/verification` derive from the
+ * generated type, so this shape is their single source (#671).
  *
  * **Raw JSON Schema rather than Zod**, because the shape is assembled as data:
  * three properties are `enum`s spliced from that module's exported const
  * arrays. Round-tripping those through Zod only to convert them back buys
  * nothing.
+ *
+ * ⚠ **`title` is what names the generated interface**, since this schema sits
+ * under `additionalProperties` rather than at a field of its own.
  */
-const canonicalVerificationSchema: JSONSchema4 = {
+const mapPageRecordSchema: JSONSchema4 = {
+  title: 'ClientMapPageRecord',
   type: 'object',
   additionalProperties: false,
   required: ['verified', 'failureCount', 'attempts'],
@@ -84,10 +87,12 @@ const canonicalVerificationSchema: JSONSchema4 = {
     verified: {
       type: ['object', 'null'],
       additionalProperties: false,
-      required: ['domain', 'mount', 'widgetVersion', 'at'],
+      required: ['domain', 'mount', 'at'],
       properties: {
         domain: domainSchema,
         mount: { type: 'string' },
+        // Optional only so a page migrated out of the old split storage, whose
+        // row never recorded one, stays saveable (#1396).
         widgetVersion: { type: 'number' },
         at: { type: 'string' },
         // The element's box while the widget reported it too small to browse in
@@ -832,79 +837,18 @@ export const Clients: CollectionConfig = {
                   index: true,
                 },
                 jsonField({
-                  name: 'verification',
-                  label: 'Verification',
-                  // Written only by the VerifyEmbeds job (and verify-on-demand) from
-                  // what was observed on the live page — never by a client report, so
-                  // a forged report can nominate a mount but never reshape a public URL.
-                  schemaTitle: 'ClientCanonicalVerification',
-                  schema: canonicalVerificationSchema,
-                  admin: {
-                    readOnly: true,
-                    description:
-                      'What the CMS last confirmed by loading the page itself. Only a verified embed ever yields a canonical URL.',
-                  },
-                }),
-                {
-                  // How the widget should express its state in this host's URL,
-                  // derived from what the probe observed (#644). Virtual: no
-                  // stored column, computed on read from `verification`.
-                  //
-                  // It rides the `canonical` group the widget already selects
-                  // (`GET /api/clients/me`), so it reaches the client with no
-                  // change to the select, the endpoint, or its permissions.
-                  name: 'routing',
-                  type: 'select',
-                  virtual: true,
-                  options: ROUTING_MODE_OPTIONS,
-                  label: 'Routing',
-                  admin: {
-                    readOnly: true,
-                    description:
-                      'Derived, never chosen: “Path segment” once the CMS has seen this host serve the atlas under the embed’s own subtree, “Query parameter” otherwise.',
-                  },
-                  hooks: {
-                    afterRead: [
-                      ({ siblingData }) =>
-                        // The one place the `query` default is applied on a read
-                        // path: this hook is what the widget's `canonical.routing`
-                        // comes from (#644).
-                        (
-                          siblingData as {
-                            verification?: {
-                              routingProbe?: { verdict?: RoutingMode | null } | null
-                            }
-                          } | null
-                        )?.verification?.routingProbe?.verdict ?? 'query',
-                    ],
-                  },
-                },
-                jsonField({
                   // Written only by the VerifyEmbeds job and verify-on-demand, from what
-                  // the CMS saw on each page itself — never by a report (sydevs/SahajAtlasWeb#667).
+                  // the CMS saw on each page itself — never by a client report, so a
+                  // forged report can nominate a page but never reshape a public URL
+                  // (sydevs/SahajAtlasWeb#667).
                   name: 'pages',
-                  label: 'Other map pages',
-                  schemaTitle: 'ClientLanguagePages',
-                  schema: {
-                    type: 'object',
-                    additionalProperties: {
-                      type: 'object',
-                      additionalProperties: false,
-                      properties: {
-                        locale: { type: 'string' },
-                        routing: { enum: [...ROUTING_MODES] },
-                        base: { type: ['string', 'null'] },
-                        home: { type: ['string', 'null'] },
-                        verifiedAt: { type: ['string', 'null'] },
-                        checkedAt: { type: 'string' },
-                        failureCount: { type: 'number' },
-                      },
-                    },
-                  },
+                  label: 'Pages checked by us',
+                  schemaTitle: 'ClientMapPages',
+                  schema: { type: 'object', additionalProperties: mapPageRecordSchema },
                   admin: {
                     readOnly: true,
                     description:
-                      'Every map page beside the Atlas address, in any language, that the CMS loaded and confirmed runs the atlas, keyed by address. A page counts for its language once verified.',
+                      'Every map page the CMS loaded itself, the Atlas address included. A page counts for its language once verified. Its “routingProbe” verdict is whether the site was seen to serve addresses below the page, and it shapes public links: none yet means “query”.',
                   },
                 }),
                 {
@@ -934,13 +878,13 @@ export const Clients: CollectionConfig = {
               // `POST /api/clients/report`, hence read-only here. One record per
               // mount, keyed by origin + pathname; see ./embedMetadata.ts.
               name: 'embedMetadata',
-              label: 'Discovered Embeds',
+              label: 'Pages reported by the widget',
               schemaTitle: 'ClientEmbedMetadata',
               schema: embedMetadataJsonSchema,
               admin: {
                 readOnly: true,
                 description:
-                  'What the widget reported about each page it is installed on. Reported, never configured — the legacy hand-maintained embed type was wrong in the field.',
+                  'What the widget said about each page it loaded on, in a visitor’s browser. Its “routing” is what the embed was asked to do, so it can differ from what our own check found.',
               },
             }),
           ],
@@ -1038,17 +982,17 @@ export const Clients: CollectionConfig = {
         afterRead: [({ data, req }) => siteOf(req, data).then((site) => site?.domain ?? null)],
       },
     },
-    {
-      name: 'clientId',
-      type: 'text',
-      admin: {
-        position: 'sidebar',
-        readOnly: true,
-        description:
-          'Public identifier for this service. Auto-generated, or the Atlas public key for imported services.',
+    ...legacyMigrationFields([
+      {
+        name: 'clientId',
+        type: 'text',
+        admin: {
+          readOnly: true,
+          description:
+            'Public identifier for this service. Auto-generated, or the Atlas public key for imported services.',
+        },
       },
-    },
-    ...legacyMigrationFields(),
+    ]),
   ],
   endpoints: [
     clientEmailPreview,

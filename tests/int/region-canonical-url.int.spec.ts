@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { atlasSeo } from '@/endpoints/atlas/seo'
 import type { AtlasSeoResponse } from '@/endpoints/responseTypes'
+import { primaryPageUrl } from '@/lib/clients/site'
 import { serverEnv } from '@/lib/env'
 
 import { createRestClient, type RestClient } from '../utils/restRequest'
@@ -55,11 +56,30 @@ describe('per-region canonical webUrl', () => {
   const createRegion = (slug: string, level: string, parent?: number): Promise<number> =>
     testData.createRegionNode(payload, { prefix: 'mb', slug, level, parent })
 
+  /** One map page's stored record, as the checks write it. */
+  const pageRecord = (args: {
+    domain: string
+    mount: string
+    routing: 'query' | 'path'
+    locale?: string
+  }) => ({
+    verified: {
+      domain: args.domain,
+      mount: args.mount,
+      widgetVersion: 2,
+      at: '2026-08-18T00:00:00.000Z',
+      ...(args.locale ? { locale: args.locale, base: args.mount, home: null } : {}),
+    },
+    failureCount: 0,
+    attempts: [],
+    routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: args.routing, failedAttempts: 0 },
+  })
+
   /**
    * Seed a client that owns a region.
    *
    * The host and mount a canonical URL is built from live in
-   * `canonical.verification.verified` — job-written from what the CMS observed
+   * the atlas address's own record in `canonical.pages` — job-written from what the CMS observed
    * on the live page — not in the service's own `site`, which only says which
    * page is meant. Both `canonical.owned` and a verified snapshot are needed for
    * a client to actually own anything (#633's trust boundary, consumed by #634).
@@ -77,7 +97,7 @@ describe('per-region canonical webUrl', () => {
     enabled?: boolean
     /** The service's own language, which its setup page is in. Default English. */
     language?: string
-    /** Verified pages beside the setup page, one per language (sydevs/SahajAtlasWeb#667). */
+    /** Records of the pages beside the setup page, one per language (sydevs/SahajAtlasWeb#667). */
     pages?: Record<string, unknown>
   }): Promise<number> => {
     const { name, region: regionId, domain, mount, routing, enabled = true } = args
@@ -89,12 +109,9 @@ describe('per-region canonical webUrl', () => {
       site: { domain, page: mount },
       canonical: {
         owned: enabled,
-        pages: args.pages ?? {},
-        verification: {
-          verified: { domain, mount, widgetVersion: 2, at: '2026-08-18T00:00:00.000Z' },
-          failureCount: 0,
-          attempts: [],
-          routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: routing, failedAttempts: 0 },
+        pages: {
+          [`https://${domain}${mount}`]: pageRecord({ domain, mount, routing }),
+          ...args.pages,
         },
       },
       enabled: true,
@@ -199,15 +216,12 @@ describe('per-region canonical webUrl', () => {
       routing: 'path',
       language: 'fr',
       pages: {
-        [`https://${BE_DOMAIN}${BE_NL_MOUNT}`]: {
-          locale: 'nl',
+        [`https://${BE_DOMAIN}${BE_NL_MOUNT}`]: pageRecord({
+          domain: BE_DOMAIN,
+          mount: BE_NL_MOUNT,
           routing: 'path',
-          base: BE_NL_MOUNT,
-          home: null,
-          verifiedAt: '2026-08-18T00:00:00.000Z',
-          checkedAt: '2026-08-18T00:00:00.000Z',
-          failureCount: 0,
-        },
+          locale: 'nl',
+        }),
       },
     })
 
@@ -354,7 +368,8 @@ describe('per-region canonical webUrl', () => {
         overrideAccess: true,
       })
       const londonClient = docs[0]
-      const verification = londonClient.canonical!.verification!
+      const key = primaryPageUrl(londonClient.site)!
+      const record = londonClient.canonical!.pages![key]
 
       const setVerdict = async (verdict: 'query' | 'path') => {
         await payload.update({
@@ -365,9 +380,12 @@ describe('per-region canonical webUrl', () => {
               // Spread whole, `routing` included: a virtual field is
               // ignored on write, and this is the pin for that.
               ...londonClient.canonical,
-              verification: {
-                ...verification,
-                routingProbe: { at: '2026-09-12T03:00:00.000Z', verdict, failedAttempts: 0 },
+              pages: {
+                ...londonClient.canonical?.pages,
+                [key]: {
+                  ...record,
+                  routingProbe: { at: '2026-09-12T03:00:00.000Z', verdict, failedAttempts: 0 },
+                },
               },
             },
           } as never,
@@ -466,7 +484,7 @@ describe('per-region canonical webUrl', () => {
     })
 
     /**
-     * The verification column is written by the VerifyEmbeds job with a raw
+     * The map-page column is written by the VerifyEmbeds job with a raw
      * `pool.query`, so Payload's JSON-schema validation of `domain` never runs
      * on that write — and `splitMountKey` records `url.host`, which keeps a
      * port that the origin check (port-stripped) would have let through.
@@ -486,19 +504,21 @@ describe('per-region canonical webUrl', () => {
       // the JSON schema's domain check never runs on this path. Going through
       // `payload.update` here would be rejected by that schema and would prove
       // nothing about the state the job can actually leave behind.
-      const verified = {
-        verified: {
-          domain: `${LONDON_DOMAIN}:8080`,
-          mount: '/map',
-          widgetVersion: 2,
-          at: '2026-08-18T00:00:00.000Z',
+      const pages = {
+        [primaryPageUrl(londonClient.site)!]: {
+          verified: {
+            domain: `${LONDON_DOMAIN}:8080`,
+            mount: '/map',
+            widgetVersion: 2,
+            at: '2026-08-18T00:00:00.000Z',
+          },
+          failureCount: 0,
+          attempts: [],
         },
-        failureCount: 0,
-        attempts: [],
       }
       await withSchema(payload, async (tx) => {
         await tx.execute(
-          sql`UPDATE "clients" SET canonical_verification = ${JSON.stringify(verified)}::jsonb
+          sql`UPDATE "clients" SET canonical_pages = ${JSON.stringify(pages)}::jsonb
                 WHERE id = ${londonClient.id}`,
         )
       })

@@ -391,7 +391,7 @@ jsonField({
 - **A raw `JSONSchema4` `schema` is for a shape assembled as data** — a
   `properties` map built by `Object.fromEntries` (`stringsSchema`), or
   `enum`s spliced from an exported const array
-  (`Clients.canonical.verification`, `UserSubmissions.screeningResult`,
+  (`Clients.canonical.pages`, `UserSubmissions.screeningResult`,
   `Clients.embedMetadata`). Round-tripping such a shape through Zod only
   to convert it back buys nothing. It is **not** a list of things Zod
   cannot express: Zod reaches `maxProperties` through `.meta()`, and its
@@ -404,7 +404,7 @@ jsonField({
   imports.** Declaring one pulls `zod` and a `toJSONSchema` call into
   whatever chunk the module lands in, and an admin `'use client'`
   component reaching it ships both to the browser to describe a shape only
-  the server validates. `Clients.canonical.verification` and
+  the server validates. `Clients.canonical.pages` and
   `Managers.notificationPreferences` sit at their fields for that reason.
 - **Every property optional, unless nothing can hold the old shape.**
   Payload validates the column on _every_ save of the document, including

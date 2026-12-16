@@ -585,10 +585,9 @@ function describeClient(client: Client): ItemDetails {
   const domain = client.site?.domain?.trim() || null
   const { problems, situation } = buildInstallModel({
     embedMetadata: client.embedMetadata,
-    verification: client.canonical?.verification,
-    atlasUrl: client.site?.page ?? null,
+    site: client.site,
+    pages: client.canonical?.pages,
     track: null,
-    host: client.site?.domain,
   })
   const issues: InstallIssue[] =
     situation === 'waiting' || situation === 'failed' ? [situation] : problems

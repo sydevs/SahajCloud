@@ -16,7 +16,9 @@ import type {
   EmbedMountObservation,
   EmbedMountRecord,
 } from '@/lib/clients/embedMetadata'
+import type { MapPageRecord } from '@/lib/clients/verification'
 import { splitMountKey } from '@/lib/clients/verification'
+import type { ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /** The kinds of site the Install tab has a track for, as `site.track` stores them. */
@@ -128,17 +130,30 @@ export function hasSiteDomain(domain: string | null | undefined): boolean {
 }
 
 /**
- * The primary page as a URL, or `null` until both halves are set.
+ * The key one page on a service's site is stored, reported and checked under:
+ * `origin + pathname`, always `https` on the bare host.
  *
- * Always `https` on the bare domain, which is the shape every canonical URL
- * takes (`canonicalUrl.ts`). A page that is only reachable over plain http is
- * not one the CMS will verify, and so not one it will publish.
+ * ⚠ **The one spelling of that key** (#1396). It is the identity of a record in
+ * `canonical.pages`, so a second spelling files a record where nothing looks for
+ * it. `splitMountKey` is its inverse.
+ */
+export function mapPageKey(
+  domain: string | null | undefined,
+  path: string | null | undefined,
+): string | null {
+  const host = normalizeHost(domain)
+  if (!host || host.startsWith('*.') || !path || !path.startsWith('/')) return null
+  return `https://${host}${path}`
+}
+
+/**
+ * The service's atlas address as a URL, or `null` until both halves are set.
+ *
+ * A page that is only reachable over plain http is not one the CMS will verify,
+ * and so not one it will publish.
  */
 export function primaryPageUrl(site: SiteFields | null | undefined): string | null {
-  const host = normalizeHost(site?.domain)
-  const page = site?.page
-  if (!host || host.startsWith('*.') || !page || !page.startsWith('/')) return null
-  return `https://${host}${page}`
+  return mapPageKey(site?.domain, site?.page)
 }
 
 /** The page a verified embed was found on, which outlives a change to the service's own page. */
@@ -193,23 +208,50 @@ export function isPrimaryPage(
   return siteHosts(site.domain).includes(normalizeHost(host) ?? '') && sameMount(site.page, mount)
 }
 
+/**
+ * A `clients` row as every map-page reader needs it: where the atlas lives, and what the checks
+ * stored for each page. One declaration, extended by `MapPagesClient` and {@link OwnershipFields}
+ * rather than restated (#1396).
+ */
+export interface MapPageRow {
+  site?:
+    (SiteFields & { languagePages?: ClientLanguagePageChoices; track?: SiteTrack | null }) | null
+  canonical?: { pages?: ClientMapPages | null } | null
+}
+
+/**
+ * What the checks stored for the page the service's atlas address names — the one lookup every
+ * reader of that fact shares (#1396).
+ *
+ * ⚠ **The key is {@link primaryPageUrl}, so a changed address reads as an unchecked page rather
+ * than as the old page's record**, which is what stops a service that has moved its atlas from
+ * publishing links to the page it left.
+ */
+export function setupPageRecord(row: MapPageRow): MapPageRecord | null {
+  const key = primaryPageUrl(row.site)
+  return (key && row.canonical?.pages?.[key]) || null
+}
+
 /** The fields region ownership reads off a `clients` row. */
-export interface OwnershipFields {
+export interface OwnershipFields extends MapPageRow {
   enabled?: boolean | null
-  site?: SiteFields | null
-  canonical?: {
-    owned?: boolean | null
-    verification?: { verified?: { domain?: string | null; mount?: string | null } | null } | null
-  } | null
+  canonical?: (MapPageRow['canonical'] & { owned?: boolean | null }) | null
 }
 
 /**
  * The verified host a row can publish its region's links on: a bare host, still
  * the service's current page. `regionOwners.ts` applies it to the rows its
  * query already narrowed to active owners.
+ *
+ * ⚠ **Ownership follows the atlas address, never `Clients.language`.** Changing
+ * the setting never moves the region's links to another page.
  */
 export function verifiedHomeHost(row: OwnershipFields): string | null {
-  const verified = row.canonical?.verification?.verified
+  const verified = setupPageRecord(row)?.verified
+  // ⚠ The snapshot is interrogated although the key already selected it: the checks write this
+  // column with raw SQL, past the JSON Schema that would have refused a host like `example.org:8080`
+  // (`regionOwners.ts`). What a canonical URL is built from is this host, so this is where it is
+  // judged.
   if (!isValidCanonicalDomain(verified?.domain)) return null
   return isPrimaryPage(row.site, verified.domain, verified.mount ?? '/') ? verified.domain : null
 }

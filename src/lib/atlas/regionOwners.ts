@@ -3,7 +3,8 @@ import type { PayloadRequest, Where } from 'payload'
 import type { RoutingMode } from '@/lib/clients/canonical'
 import type { MapPage, MapPagesClient } from '@/lib/clients/mapPages'
 import { countingPages, setupPageLocale } from '@/lib/clients/mapPages'
-import { verifiedHomeHost } from '@/lib/clients/site'
+import type { OwnershipFields } from '@/lib/clients/site'
+import { setupPageRecord, verifiedHomeHost } from '@/lib/clients/site'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
@@ -22,9 +23,9 @@ import { getRegionTree } from './regionTree'
  * one: Greater London under `sahajayogalondon.co.uk`, not
  * `sahajayoga.org.uk`.
  *
- * **The host and mount come from `canonical.verification.verified`, and the
- * routing shape from the `routingProbe` verdict beside it — never from the
- * service's own `site`.** `site` is what its managers typed. Only the
+ * **The host and mount come from the atlas address's own record in
+ * `canonical.pages`, and the routing shape from the `routingProbe` verdict
+ * beside it — never from what the service's managers typed.** `site` is what its managers typed. Only the
  * verification job writes `verified`, from what it observed loading the page
  * itself, so neither a manager nor a forged report can reshape a public URL. An
  * owning client whose page has not verified therefore owns nothing, and falls
@@ -62,7 +63,7 @@ export interface ClientRow extends MapPagesClient {
   id: number
   region?: unknown
   enabled?: boolean | null
-  canonical?: MapPagesClient['canonical'] & { owned?: boolean | null }
+  canonical?: OwnershipFields['canonical']
 }
 
 /** `req.context` key for the per-request ownership memo. */
@@ -169,15 +170,17 @@ function canonicalOwnerFrom(row: ClientRow): CanonicalOwner | undefined {
   const domain = verifiedHomeHost(row)
   if (!domain) return undefined
 
+  // Resolved once: the lookup parses the row's domain, and this runs for every owner on every
+  // request that builds a canonical URL.
+  const record = setupPageRecord(row)
   return {
     clientId: row.id,
     domain,
     regionId: relationId(row.region),
-    mount: row.canonical?.verification?.verified?.mount ?? '/',
+    mount: record?.verified?.mount ?? '/',
     // Derived, not reported (#644): the probe is what the host's server
-    // actually does. The resolver reads the row with its own `select`, which
-    // does not run the `canonical.routing` hook, so the default is applied here.
-    routing: row.canonical?.verification?.routingProbe?.verdict ?? 'query',
+    // actually does.
+    routing: record?.routingProbe?.verdict ?? 'query',
     language: setupPageLocale(row),
     pages: countingPages(row),
   }

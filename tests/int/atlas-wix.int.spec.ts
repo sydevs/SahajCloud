@@ -130,16 +130,18 @@ describe('atlas Wix endpoints', () => {
     const site = { domain: OWNER_DOMAIN, page: OWNER_MOUNT }
     const canonical = {
       owned: true,
-      verification: {
-        verified: {
-          domain: OWNER_DOMAIN,
-          mount: OWNER_MOUNT,
-          widgetVersion: 3,
-          at: '2026-10-01T00:00:00.000Z',
+      pages: {
+        [`https://${OWNER_DOMAIN}${OWNER_MOUNT}`]: {
+          verified: {
+            domain: OWNER_DOMAIN,
+            mount: OWNER_MOUNT,
+            widgetVersion: 3,
+            at: '2026-10-01T00:00:00.000Z',
+          },
+          failureCount: 0,
+          attempts: [],
+          routingProbe: { at: '2026-10-01T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
         },
-        failureCount: 0,
-        attempts: [],
-        routingProbe: { at: '2026-10-01T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
       },
     }
 

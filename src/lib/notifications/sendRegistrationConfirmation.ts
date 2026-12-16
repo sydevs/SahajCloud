@@ -41,7 +41,7 @@ export const EMAIL_CLIENT_SELECT = {
   supportEmail: true,
   enabled: true,
   site: true,
-  canonical: { owned: true, verification: true },
+  canonical: { owned: true, pages: true },
 } as const
 
 export type EmailClient = Pick<Client, 'color1' | 'color2' | 'logo' | 'title' | 'supportEmail'> &

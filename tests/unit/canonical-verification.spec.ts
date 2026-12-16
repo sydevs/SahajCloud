@@ -1,5 +1,5 @@
 import type { EmbedMetadata, EmbedMountRecord } from '../../src/lib/clients/embedMetadata'
-import type { CanonicalVerification, VerifiedEmbed } from '../../src/lib/clients/verification'
+import type { MapPageRecord, VerifiedEmbed } from '../../src/lib/clients/verification'
 
 import { describe, expect, it } from 'vitest'
 
@@ -46,8 +46,8 @@ describe('nextVerificationState', () => {
       result: ok,
       now,
     })
-    expect(t.verification.verified).toEqual(verified)
-    expect(t.verification.failureCount).toBe(0)
+    expect(t.record.verified).toEqual(verified)
+    expect(t.record.failureCount).toBe(0)
     expect(t.disable).toBe(false)
   })
 
@@ -57,19 +57,19 @@ describe('nextVerificationState', () => {
       result: ok,
       now,
     })
-    expect(t.verification).not.toHaveProperty('releasedAt')
-    expect(t.verification.failureCount).toBe(0)
+    expect(t.record).not.toHaveProperty('releasedAt')
+    expect(t.record.failureCount).toBe(0)
   })
 
   it('releases only a service that held its region', () => {
     const third = { verified, failureCount: 2, attempts: [] }
     const owner = nextVerificationState({ current: third, result: failed, now, owned: true })
     expect(owner).toMatchObject({ disable: true, released: true })
-    expect(owner.verification.releasedAt).toBe(now.toISOString())
+    expect(owner.record.releasedAt).toBe(now.toISOString())
 
     const other = nextVerificationState({ current: third, result: failed, now, owned: false })
     expect(other).toMatchObject({ disable: true, released: false })
-    expect(other.verification).not.toHaveProperty('releasedAt')
+    expect(other.record).not.toHaveProperty('releasedAt')
   })
 
   it('keeps a release through further failures', () => {
@@ -79,15 +79,15 @@ describe('nextVerificationState', () => {
       result: failed,
       now,
     })
-    expect(t.verification.releasedAt).toBe(releasedAt)
+    expect(t.record.releasedAt).toBe(releasedAt)
   })
 
   it('counts no strike for a press of Check, however many fail', () => {
-    let state: CanonicalVerification = { verified, failureCount: 1, attempts: [] }
+    let state: MapPageRecord = { verified, failureCount: 1, attempts: [] }
     for (let i = 0; i < CANONICAL_FAILURE_LIMIT + 1; i++) {
       const t = nextVerificationState({ current: state, result: failed, now, countsStrikes: false })
       expect(t.disable).toBe(false)
-      state = t.verification
+      state = t.record
     }
     expect(state.failureCount).toBe(1)
     expect(state.verified).toEqual(verified)
@@ -95,12 +95,12 @@ describe('nextVerificationState', () => {
   })
 
   it('disables on the third consecutive failure and not the second', () => {
-    let state: CanonicalVerification = { verified, failureCount: 0, attempts: [] }
+    let state: MapPageRecord = { verified, failureCount: 0, attempts: [] }
     const disables: boolean[] = []
 
     for (let i = 0; i < CANONICAL_FAILURE_LIMIT; i++) {
       const t = nextVerificationState({ current: state, result: failed, now })
-      state = t.verification
+      state = t.record
       disables.push(t.disable)
     }
 
@@ -111,16 +111,16 @@ describe('nextVerificationState', () => {
   // The load-bearing exemption: our integration breaking is not their embed
   // breaking, and counting it would auto-disable working canonicals.
   it('never counts an inconclusive run toward the failure budget', () => {
-    const current: CanonicalVerification = { verified, failureCount: 2, attempts: [] }
+    const current: MapPageRecord = { verified, failureCount: 2, attempts: [] }
     const t = nextVerificationState({
       current,
       result: { status: 'inconclusive', reason: 'provider-error' },
       now,
     })
 
-    expect(t.verification.failureCount).toBe(2)
+    expect(t.record.failureCount).toBe(2)
     expect(t.disable).toBe(false)
-    expect(t.verification.verified).toEqual(verified)
+    expect(t.record.verified).toEqual(verified)
     // Retried sooner than a normal cycle — the fault is likely ours and transient.
     expect(Date.parse(t.nextVerifyAt) - now.getTime()).toBeLessThan(24 * 60 * 60 * 1000)
   })
@@ -131,13 +131,13 @@ describe('nextVerificationState', () => {
       result: failed,
       now,
     })
-    expect(t.verification.verified).toEqual(verified)
+    expect(t.record.verified).toEqual(verified)
   })
 
   it('bounds the attempt log', () => {
-    let state: CanonicalVerification = { verified: null, failureCount: 0, attempts: [] }
+    let state: MapPageRecord = { verified: null, failureCount: 0, attempts: [] }
     for (let i = 0; i < MAX_VERIFICATION_ATTEMPTS + 5; i++) {
-      state = nextVerificationState({ current: state, result: failed, now }).verification
+      state = nextVerificationState({ current: state, result: failed, now }).record
     }
     expect(state.attempts).toHaveLength(MAX_VERIFICATION_ATTEMPTS)
   })

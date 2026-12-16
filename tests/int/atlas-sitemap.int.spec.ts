@@ -65,6 +65,26 @@ const UTRECHT_MOUNT = '/lessen/'
 const NL_HOME = '/netherlands'
 const UTRECHT_HOME = '/netherlands/utrecht'
 
+/** One map page's stored record, as the checks write it. */
+const pageRecord = (args: {
+  domain: string
+  mount: string
+  routing: 'path' | 'query'
+  locale?: string
+}) => ({
+  verified: {
+    domain: args.domain,
+    mount: args.mount,
+    widgetVersion: 2,
+    at: '2026-08-18T00:00:00.000Z',
+    ...(args.locale ? { locale: args.locale, base: args.mount, home: null } : {}),
+  },
+  failureCount: 0,
+  attempts: [],
+  // The shape is the derived verdict (#644).
+  routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: args.routing, failedAttempts: 0 },
+})
+
 describe('atlasSitemap endpoint', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
@@ -156,10 +176,10 @@ describe('atlasSitemap endpoint', () => {
       .then((doc) => doc.id)
 
   /**
-   * A canonical-owning client. The host/mount/routing a canonical is built from
-   * live in `canonical.verification.verified` — job-written from what the CMS
-   * observed on the live page — so both halves have to be set for a client to
-   * own anything (#633's trust boundary, consumed by #640).
+   * A canonical-owning client. The host/mount/routing a canonical is built
+   * from live on the atlas address's record in `canonical.pages` — job-written
+   * from what the CMS observed on the live page — so both halves have to be set
+   * for a client to own anything (#633's trust boundary, consumed by #640).
    */
   const createOwner = async (args: {
     name: string
@@ -175,22 +195,7 @@ describe('atlasSitemap endpoint', () => {
       site: { domain: args.domain, page: args.mount },
       canonical: {
         owned: true,
-        verification: {
-          verified: {
-            domain: args.domain,
-            mount: args.mount,
-            widgetVersion: 2,
-            at: '2026-08-18T00:00:00.000Z',
-          },
-          failureCount: 0,
-          attempts: [],
-          // The shape is the derived verdict (#644).
-          routingProbe: {
-            at: '2026-08-18T00:00:00.000Z',
-            verdict: args.routing,
-            failedAttempts: 0,
-          },
-        },
+        pages: { [`https://${args.domain}${args.mount}`]: pageRecord(args) },
       },
       enabled: true,
     } as never)
@@ -498,14 +503,10 @@ describe('atlasSitemap endpoint', () => {
    * pre-#652 world and this block is the only one that changes it. `france` and
    * `lyon` stay unclaimed throughout, which is what makes them the complement.
    *
-   * **Fixture assumption, checked before writing it:** a fallback client is an
-   * ordinary canonical owner — published, `canonical.enabled`, a region, and a
-   * job-written `canonical.verification.verified` — so it is built with the same
-   * `createOwner` helper every other owner here uses. Verified against
-   * `src/jobs/VerifyEmbeds/VerifyEmbeds.ts:78` (`dueClients` selects only
-   * `canonical.enabled === true`, so no other shape ever gets `verified`
-   * written) and `src/collections/Clients/hooks/validateCanonicalOwnership.ts:60`
-   * (an enabled client must name a region).
+   * A fallback client is an ordinary canonical owner, so it is built with the same
+   * `createOwner` helper every other owner here uses. It is the one service that may
+   * own with no region (`validateCanonicalOwnership`), which is We Meditate's own
+   * shape and has a case of its own below.
    */
   describe('canonical fallback client', () => {
     const WM_DOMAIN = 'wemeditate.com'
@@ -597,7 +598,7 @@ describe('atlasSitemap endpoint', () => {
 
     /** One row per language, and which site lists it (#1417). */
     describe('languages', () => {
-      const NL_PAGE = `https://${NL_DOMAIN}/nl/lessen`
+      const NL_PAGE = '/nl/lessen'
       let dutch: string
 
       const setLocales = (locales: string[]) =>
@@ -606,11 +607,21 @@ describe('atlasSitemap endpoint', () => {
           data: { availableLocales: locales } as never,
           overrideAccess: true,
         })
-      const setNlPages = (pages: Record<string, unknown> | null) =>
+      /** The NL service's checked pages: its main one, and any `others` beside it. */
+      const setNlPages = (...others: Array<{ mount: string; locale: string }>) =>
         payload.update({
           collection: 'clients',
           id: Number(nlClient!.id),
-          data: { canonical: { pages } } as never,
+          data: {
+            canonical: {
+              pages: Object.fromEntries(
+                [{ mount: NL_MOUNT }, ...others].map((page) => [
+                  `https://${NL_DOMAIN}${page.mount}`,
+                  pageRecord({ domain: NL_DOMAIN, routing: 'path', ...page }),
+                ]),
+              ),
+            },
+          } as never,
           overrideAccess: true,
         })
       const localesAt = async (user: TestUser, route: string) =>
@@ -621,17 +632,7 @@ describe('atlasSitemap endpoint', () => {
       beforeAll(async () => {
         await setLocales(['en', 'de', 'fr', 'nl'])
         // The NL service's main page is in English, and it publishes Dutch on a second one.
-        await setNlPages({
-          [NL_PAGE]: {
-            locale: 'nl',
-            routing: 'path',
-            base: '/nl/lessen',
-            home: null,
-            verifiedAt: '2026-12-01T00:00:00.000Z',
-            checkedAt: '2026-12-01T00:00:00.000Z',
-            failureCount: 0,
-          },
-        })
+        await setNlPages({ mount: NL_PAGE, locale: 'nl' })
         const id = await createEvent({
           title: 'Dutch Meditation',
           region: region.hall,
@@ -643,7 +644,7 @@ describe('atlasSitemap endpoint', () => {
 
       afterAll(async () => {
         await payload.delete({ collection: 'events', id: event.dutch, overrideAccess: true })
-        await setNlPages(null)
+        await setNlPages()
         await setLocales(['en'])
       })
 

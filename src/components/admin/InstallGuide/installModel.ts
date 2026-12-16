@@ -13,14 +13,11 @@ import {
   MIN_EMBED_BOX,
   reportedMountsFor,
   sameMount,
+  setupPageRecord,
 } from '@/lib/clients/site'
-import type {
-  CanonicalVerification,
-  SeoCheckResult,
-  VerifiedEmbed,
-} from '@/lib/clients/verification'
+import type { MapPageRecord, SeoCheckResult, VerifiedEmbed } from '@/lib/clients/verification'
 import { isAtFailureLimit } from '@/lib/clients/verification'
-import type { Client, ClientLanguagePages } from '@/payload-types'
+import type { Client, ClientMapPages } from '@/payload-types'
 
 import { mapPageRows, mapPagesVerdict } from './mapPageRows'
 import { PLATFORM_LABELS, SIZING_HELP, stepForCheck, TRACK_META } from './steps'
@@ -64,6 +61,11 @@ export interface InstallModel {
   candidate: ReportedMount | null
   /** Every reported mount at the chosen address, for the status panel. */
   reported: ReportedMount[]
+  /**
+   * What the checks stored for the service's atlas address — the one page record every surface
+   * here reads, derived from `site` + `pages` so no caller can hand this two that disagree (#1396).
+   */
+  setupPage: MapPageRecord | null
   /** Keyed by step, so each step renders its own result. */
   stepStatus: Partial<Record<StepId, StepStatus>>
   /** Failures the volunteer has to act on, in step order. */
@@ -127,35 +129,36 @@ function sizeWarningFor(box: NonNullable<VerifiedEmbed['tooSmall']>): string {
  */
 export function buildInstallModel(args: {
   embedMetadata: EmbedMetadata | null | undefined
-  verification: CanonicalVerification | null | undefined
-  atlasUrl: string | null
+  /** Where the atlas lives, as the caller has it: saved, or overlaid with what is being typed. */
+  site: MapPagesClient['site']
+  /** `canonical.pages` — every page's record, the atlas address's included. */
+  pages?: ClientMapPages | null
+  /** `Clients.language`, which names the atlas address's language until a check has. */
+  language?: string | null
   /** `null` until the volunteer has chosen one; the stage needs none, the steps do. */
   track: Track | null
   /** True while the tab is running verification or the checks. */
   busy?: boolean
-  /** The service's domain, which narrows the reports to its own site. */
-  host?: string | null
-  /** What "Your map pages" reads, beside `embedMetadata` and `verification`. Omitted, it lists none. */
-  mapPages?: {
-    site: MapPagesClient['site']
-    language: string | null | undefined
-    pages: ClientLanguagePages | null | undefined
-  }
+  /** Whether to list "Your map pages". Off for a surface with no room for the card. */
+  listMapPages?: boolean
 }): InstallModel {
-  const { embedMetadata, verification, atlasUrl, track, busy = false } = args
+  const { embedMetadata, site, track, busy = false } = args
+  // One store, one lookup: the atlas address's record is whichever `site.page` names (#1396).
+  const verification = setupPageRecord({ site, canonical: { pages: args.pages } })
+  const atlasUrl = site?.page ?? null
 
-  const reported = reportedMountsFor(embedMetadata, { domain: args.host, page: atlasUrl })
+  const reported = reportedMountsFor(embedMetadata, { domain: site?.domain, page: atlasUrl })
   const candidate = reported[0] ?? null
   // A track with no search listings ignores the checks the CMS runs regardless.
   const results = track?.searchListings === false ? [] : (verification?.seo?.results ?? [])
   const failures = results.filter((result) => result.status === 'fail')
   const mapPages =
-    args.mapPages && track?.searchListings !== false
+    args.listMapPages && track?.searchListings !== false
       ? mapPageRows({
-          site: args.mapPages.site,
-          language: args.mapPages.language,
+          site,
+          language: args.language,
           embedMetadata,
-          canonical: { pages: args.mapPages.pages, verification },
+          canonical: { pages: args.pages },
         })
       : []
   const pages = mapPagesVerdict(mapPages)
@@ -247,6 +250,7 @@ export function buildInstallModel(args: {
     stage: STAGE_OF[situation],
     candidate,
     reported,
+    setupPage: verification,
     stepStatus,
     failures,
     mapPages,
@@ -271,7 +275,7 @@ export function buildInstallModel(args: {
  */
 function routingOutcome(args: {
   embedMetadata: EmbedMetadata | null | undefined
-  verification: CanonicalVerification | null | undefined
+  verification: MapPageRecord | null | undefined
   candidate: ReportedMount
 }): 'pass' | 'fail' | 'unknown' {
   const { embedMetadata, verification, candidate } = args
@@ -291,7 +295,7 @@ function routingOutcome(args: {
  * so reopening the tab does not run a browser verification again.
  */
 export function alreadyVerified(
-  verification: CanonicalVerification | null | undefined,
+  verification: MapPageRecord | null | undefined,
   candidate: ReportedMount,
 ): boolean {
   const verified = verification?.verified
@@ -556,7 +560,6 @@ export const MILESTONE_STATUS: Record<MilestoneState, string> = {
  */
 export function buildMilestones(args: {
   model: InstallModel
-  verification: CanonicalVerification | null | undefined
   /** Whether this service's site is the home for its region's links (`canonical.owned`). */
   owned: boolean
   /** `null` until one is chosen. Its platform names a Not available status — "Iframe only". */
@@ -566,7 +569,10 @@ export function buildMilestones(args: {
   /** The host the volunteer typed, for the notes, until a canonical embed names one. */
   host?: string | null
 }): Milestone[] {
-  const { model, verification, owned, regionName, track } = args
+  const { model, owned, regionName, track } = args
+  // Off the model, so the banners and the progress table cannot read two different records of
+  // the same page.
+  const verification = model.setupPage
   const searchListings = track?.searchListings !== false
   const classAddresses = track?.classAddresses !== false
   const siteKind = track ? PLATFORM_LABELS[track.platform] : undefined
@@ -683,12 +689,11 @@ export function buildMilestones(args: {
 /** What the record alone says, for a surface that is not the tab. */
 interface RecordArgs {
   site: Client['site'] | null | undefined
-  /** `Clients.language`, which names the setup page's own language among the map pages. */
+  /** `Clients.language`, which names the atlas address's language until a check has. */
   language: string | null | undefined
-  /** `canonical.pages`, what the nightly check found on the other map pages. */
-  pages: ClientLanguagePages | null | undefined
+  /** `canonical.pages`, what the checks found on every map page, the atlas address included. */
+  pages: ClientMapPages | null | undefined
   embedMetadata: EmbedMetadata | null | undefined
-  verification: CanonicalVerification | null | undefined
   owned: boolean
   /** `null` for a worldwide map. */
   regionName: string | null
@@ -709,23 +714,19 @@ export function installForRecord(args: RecordArgs): {
   model: InstallModel
   milestones: Milestone[]
 } {
-  const { site, embedMetadata, verification, owned, regionName } = args
-  const listed = hasSearchListings(site?.track)
+  const { site, embedMetadata, pages, owned, regionName } = args
   const model = buildInstallModel({
     embedMetadata,
-    verification,
-    atlasUrl: site?.page ?? null,
+    site,
+    pages,
+    language: args.language,
     track: null,
-    host: site?.domain,
-    ...(listed && {
-      mapPages: { pages: args.pages, site, language: args.language },
-    }),
+    listMapPages: hasSearchListings(site?.track),
   })
   return {
     model,
     milestones: buildMilestones({
       model,
-      verification,
       owned,
       track: site?.track ? TRACK_META[site.track] : null,
       regionName,

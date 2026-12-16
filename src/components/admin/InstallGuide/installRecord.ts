@@ -4,7 +4,6 @@ import { cache } from 'react'
 
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { ownedHost } from '@/lib/clients/site'
-import type { CanonicalVerification } from '@/lib/clients/verification'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
@@ -87,7 +86,6 @@ export const loadInstallRecord = cache(
         language: client.language,
         pages: client.canonical?.pages,
         embedMetadata: (client.embedMetadata ?? null) as EmbedMetadata | null,
-        verification: (client.canonical?.verification ?? null) as CanonicalVerification | null,
         owned,
         regionName,
       }),

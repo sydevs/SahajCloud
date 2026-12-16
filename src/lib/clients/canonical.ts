@@ -33,12 +33,6 @@ export const ROUTING_MODES = ['query', 'path'] as const
 
 export type RoutingMode = (typeof ROUTING_MODES)[number]
 
-/** Admin select options for a routing field. */
-export const ROUTING_MODE_OPTIONS = ROUTING_MODES.map((value) => ({
-  label: value === 'query' ? 'Query parameter' : 'Path segment',
-  value,
-}))
-
 /**
  * A bare host: lowercase letters, digits, dots and dashes only — no scheme, no
  * port, no path — the shape of `site.domain`, and of the host every canonical

@@ -1,9 +1,8 @@
-import type { ClientCanonicalVerification } from '@/payload-types'
+import type { ClientMapPageRecord } from '@/payload-types'
 
 /**
- * The `canonical.verification` contract — what the CMS itself has confirmed
- * about the embed an operator nominated, and the ladder that takes a repeatedly
- * broken one out of service.
+ * The `canonical.pages` contract — what the CMS itself has confirmed about one
+ * map page, and the ladder that takes a repeatedly broken one out of service.
  *
  * Pure and side-effect free: {@link nextVerificationState} is the whole state
  * machine, and the column's JSON Schema — built from the const arrays below —
@@ -83,29 +82,36 @@ export type SeoCheckId = (typeof SEO_CHECK_IDS)[number]
 export const SEO_CHECK_STATUSES = ['pass', 'fail', 'skipped'] as const
 
 /**
- * The stored `canonical.verification` column, straight off the generated type.
+ * One page's stored record, straight off the generated type — one shape and one
+ * ladder for every page the map runs on, the service's atlas address included
+ * (#1396).
  *
  * The chain is one-directional and worth stating, because it is easy to read the
  * wrong way round: the const arrays above are spliced into
- * `canonicalVerificationFieldSchema` in `Clients.ts`, Payload generates
- * `ClientCanonicalVerification` from that schema's `title`, and these three
- * aliases derive from the generated type. So the arrays are the single source
- * and this file cannot drift from the column (#671).
+ * `mapPageRecordSchema` in `Clients.ts`, Payload generates
+ * `ClientMapPageRecord` from that schema's `title`, and these three aliases
+ * derive from the generated type. So the arrays are the single source and this
+ * file cannot drift from the column (#671).
  *
  * `verified` is null until the first success — the only thing a canonical URL
  * may be built from. `failureCount` is consecutive *definitive* failures, reset
  * to 0 by any success.
+ *
+ * ⚠ **`releasedAt` and `seo` only ever reach the atlas address's own record.**
+ * Region ownership and the search checks are that page's alone
+ * (`seoCheckRun.ts`), so both keys stay absent on every other page rather than
+ * taking a shape of their own.
  */
-export type CanonicalVerification = ClientCanonicalVerification
+export type MapPageRecord = ClientMapPageRecord
 
 /** What the verifier observed on the live page. Job-written, never typed by hand. */
-export type VerifiedEmbed = NonNullable<CanonicalVerification['verified']>
+export type VerifiedEmbed = NonNullable<MapPageRecord['verified']>
 
 /** One check's outcome on one page, off the generated type like its siblings. */
-export type SeoCheckResult = NonNullable<CanonicalVerification['seo']>['results'][number]
+export type SeoCheckResult = NonNullable<MapPageRecord['seo']>['results'][number]
 
-/** One attempt, newest first in {@link CanonicalVerification.attempts}. */
-type VerificationAttempt = CanonicalVerification['attempts'][number]
+/** One attempt, newest first in {@link MapPageRecord.attempts}. */
+type VerificationAttempt = MapPageRecord['attempts'][number]
 
 /** Consecutive definitive failures before canonical ownership is switched off. */
 export const CANONICAL_FAILURE_LIMIT = 3
@@ -159,7 +165,7 @@ export type VerificationResult =
 
 /** The state a run produces, plus the two decisions its caller has to act on. */
 export interface VerificationTransition {
-  verification: CanonicalVerification
+  record: MapPageRecord
   /** When to look again. */
   nextVerifyAt: string
   /** True when this run exhausted the failure budget — disable. */
@@ -168,7 +174,7 @@ export interface VerificationTransition {
   released: boolean
 }
 
-export const EMPTY_VERIFICATION: CanonicalVerification = {
+export const EMPTY_PAGE_RECORD: MapPageRecord = {
   verified: null,
   failureCount: 0,
   attempts: [],
@@ -196,7 +202,7 @@ export const EMPTY_VERIFICATION: CanonicalVerification = {
  * rather than going blank at the moment that matters most.
  */
 export function nextVerificationState(args: {
-  current: CanonicalVerification | null | undefined
+  current: MapPageRecord | null | undefined
   result: VerificationResult
   now: Date
   /** `false` for a press of Check; see above. */
@@ -205,7 +211,7 @@ export function nextVerificationState(args: {
   owned?: boolean
 }): VerificationTransition {
   const { current, result, now, countsStrikes = true, owned = false } = args
-  const previous = current ?? EMPTY_VERIFICATION
+  const previous = current ?? EMPTY_PAGE_RECORD
   const at = now.toISOString()
 
   const attempt: VerificationAttempt = {
@@ -217,7 +223,7 @@ export function nextVerificationState(args: {
 
   if (result.status === 'inconclusive' || (result.status === 'failed' && !countsStrikes)) {
     return {
-      verification: { ...previous, attempts },
+      record: { ...previous, attempts },
       nextVerifyAt: new Date(now.getTime() + VERIFY_INCONCLUSIVE_RETRY_MS).toISOString(),
       disable: false,
       released: false,
@@ -230,7 +236,7 @@ export function nextVerificationState(args: {
     return {
       // Spread `previous` first: `routingProbe` is a sibling this function does not
       // own, and a success must not clear the routing verdict beside it.
-      verification: { ...kept, verified: result.embed, failureCount: 0, attempts },
+      record: { ...kept, verified: result.embed, failureCount: 0, attempts },
       nextVerifyAt: new Date(now.getTime() + VERIFY_INTERVAL_MS).toISOString(),
       disable: false,
       released: false,
@@ -246,7 +252,7 @@ export function nextVerificationState(args: {
   const released = disable && owned
 
   return {
-    verification: { ...previous, failureCount, attempts, ...(released && { releasedAt: at }) },
+    record: { ...previous, failureCount, attempts, ...(released && { releasedAt: at }) },
     nextVerifyAt: new Date(now.getTime() + backoff).toISOString(),
     disable,
     released,
@@ -268,12 +274,12 @@ export function nextVerificationState(args: {
  * - **inconclusive** — change nothing at all, exactly as the mount ladder does.
  */
 export function nextRoutingProbeState(args: {
-  current: CanonicalVerification | null | undefined
+  current: MapPageRecord | null | undefined
   result: RoutingProbeResult
   now: Date
-}): CanonicalVerification {
+}): MapPageRecord {
   const { current, result, now } = args
-  const previous = current ?? EMPTY_VERIFICATION
+  const previous = current ?? EMPTY_PAGE_RECORD
   if (result.status === 'inconclusive') return previous
 
   const at = now.toISOString()
@@ -310,12 +316,12 @@ function seoFailureKey(result: Pick<SeoCheckResult, 'route' | 'check'>): string 
  * dropping the failure would take the open item off the list for a night.
  */
 export function nextSeoCheckState(args: {
-  current: CanonicalVerification | null | undefined
+  current: MapPageRecord | null | undefined
   results: SeoCheckResult[]
   now: Date
-}): CanonicalVerification {
+}): MapPageRecord {
   const { current, now } = args
-  const previous = current ?? EMPTY_VERIFICATION
+  const previous = current ?? EMPTY_PAGE_RECORD
 
   const failedBefore = new Map(
     (previous.seo?.results ?? [])
@@ -332,7 +338,7 @@ export function nextSeoCheckState(args: {
 }
 
 /**
- * **How to read the routing verdict:** `verification?.routingProbe?.verdict ??
+ * **How to read the routing verdict:** `record?.routingProbe?.verdict ??
  * 'query'`, at the call site. There is deliberately no accessor wrapping it.
  *
  * `path` only where the probe has seen the host serve our atlas under the
@@ -344,10 +350,7 @@ export function nextSeoCheckState(args: {
  * the record carries the observation and nothing else. The widget's report is
  * still kept as a report, per mount, in `embedMetadata`. (#644)
  *
- * The default belongs to the read path: the `canonical.routing` field's
- * `afterRead` hook (`Clients.ts`) is what the widget reads, and it applies it
- * once. The remaining sites hold a verification object they are about to
- * write, or have just written, and never read through Payload at all.
+ * Each page's record carries its own verdict, so there is no service-wide one.
  *
  * Canonical URLs are built by `@/lib/atlas/canonicalUrl` — `buildCanonicalUrl`
  * over a `canonicalTargetForHost(verified, routing)` target, the routing

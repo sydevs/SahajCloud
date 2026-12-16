@@ -4,9 +4,9 @@ import { parseAtlasRoute } from '@/endpoints/atlas/seo/atlasRoute'
 import { resolveAtlasSeo } from '@/endpoints/atlas/seo/resolve'
 import { resolveAtlasSitemap } from '@/endpoints/atlas/sitemap/resolve'
 import { WORLD_ROUTE } from '@/lib/atlas/canonicalUrl'
-import { asksInSiteLanguage, hasSearchListings, isPrimaryPage } from '@/lib/clients/site'
+import { asksInSiteLanguage, hasSearchListings, primaryPageUrl } from '@/lib/clients/site'
 import type {
-  CanonicalVerification,
+  MapPageRecord,
   RoutingProbeResult,
   SeoCheckResult,
   VerificationResult,
@@ -97,30 +97,34 @@ async function runSeoChecksForClient(args: {
 }
 
 /**
- * Verify one mount, probe its routing, and run the SEO checks, folded into one
- * verification object, so a button press and a scheduled run spend the same
- * renders and fold identically. Persistence, counters and `disable` stay with
- * each caller.
+ * Verify one map page, probe its routing, and run the SEO checks, folded into
+ * one record, so a button press and a scheduled run spend the same renders and
+ * fold identically — and so every page climbs one ladder (#1396). Persistence,
+ * counters and `disable` stay with each caller.
  *
  * The SEO checks run beside the probe, which they do not depend on, and only
- * where they can say something: `runSeo` passes, the track can have search
- * listings, and the verified snapshot is still the service's current page.
+ * where they can say something: the page is the service's atlas address, the
+ * track can have search listings, and this pass learned enough. So a page in
+ * another language never produces one, and its caller needs no rule of its own
+ * saying so.
  * ⚠ **A throw there keeps the previous snapshot** rather than costing the
  * verification write — the checks read a stranger's page.
  */
 export async function verifyMount(args: {
   req: PayloadRequest
   client: Pick<Client, 'canonical' | 'id' | 'language' | 'site'>
-  current: CanonicalVerification | null
+  current: MapPageRecord | null
   mount: string
   now: Date
   verify: (mount: string) => Promise<VerificationResult>
   probe: (mount: string) => Promise<RoutingProbeResult>
-  runSeo: (outcome: VerificationResult) => boolean
   /** `false` for a press of Check, whose failure is no strike (`nextVerificationState`). */
   countsStrikes: boolean
 }) {
-  const { req, client, current, mount, now, verify, probe, runSeo, countsStrikes } = args
+  const { req, client, current, mount, now, verify, probe, countsStrikes } = args
+  // The one test of which page this is, read from the key rather than from the snapshot inside
+  // it: the region, the watermark and the search checks are the atlas address's alone.
+  const atlasAddress = mount === primaryPageUrl(client.site)
 
   const outcome = await verify(mount)
   const transition = nextVerificationState({
@@ -128,18 +132,28 @@ export async function verifyMount(args: {
     result: outcome,
     now,
     countsStrikes,
-    owned: Boolean(client.canonical?.owned),
+    // A release is the region's, so only the page that holds it can lose one.
+    owned: atlasAddress && Boolean(client.canonical?.owned),
   })
-  const verified = transition.verification.verified
+  const verified = transition.record.verified
 
+  // A scheduled pass asks only of a page it found, so an outage cannot report four failing
+  // checks. A press has already proved the widget, so an inconclusive render still has a page
+  // worth checking.
+  const learnedEnough = countsStrikes ? outcome.status === 'verified' : outcome.status !== 'failed'
   const checkSeo =
-    verified &&
-    runSeo(outcome) &&
-    hasSearchListings(client.site?.track) &&
-    isPrimaryPage(client.site, verified.domain, verified.mount)
+    verified && atlasAddress && learnedEnough && hasSearchListings(client.site?.track)
+
+  // ⚠ **A page that does not path-route is never probed**, which is two renders saved per page
+  // per night: the probe asks whether the host serves the subtree under a `base`, and a page
+  // whose marker names none has no subtree to ask about.
+  const probeWorthIt =
+    outcome.status !== 'verified' || atlasAddress || typeof outcome.embed.base === 'string'
 
   const [probeResult, seo] = await Promise.all([
-    probeForOutcome(mount, outcome, probe),
+    probeWorthIt
+      ? probeForOutcome(mount, outcome, probe)
+      : Promise.resolve<RoutingProbeResult>({ status: 'inconclusive', detail: 'no base' }),
     checkSeo
       ? runSeoChecksForClient({
           req,
@@ -161,11 +175,11 @@ export async function verifyMount(args: {
   // The routing verdict folds into the same object, so one owner is still one
   // write. It never touches `failureCount`, and so can never reach `disable`.
   const probed = nextRoutingProbeState({
-    current: transition.verification,
+    current: transition.record,
     result: probeResult,
     now,
   })
 
-  const verification = seo ? nextSeoCheckState({ current: probed, results: seo, now }) : probed
-  return { outcome, transition, probeResult, verification, seo: seo ?? [] }
+  const record = seo ? nextSeoCheckState({ current: probed, results: seo, now }) : probed
+  return { outcome, transition, probeResult, record, seo: seo ?? [] }
 }

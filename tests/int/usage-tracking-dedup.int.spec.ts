@@ -206,16 +206,18 @@ describe('usage metering, per client-reachable route (#891)', () => {
       site: { domain: OWNER_DOMAIN, page: '/map' },
       canonical: {
         owned: true,
-        verification: {
-          verified: {
-            domain: OWNER_DOMAIN,
-            mount: '/map',
-            widgetVersion: 2,
-            at: '2026-08-18T00:00:00.000Z',
+        pages: {
+          [`https://${OWNER_DOMAIN}/map`]: {
+            verified: {
+              domain: OWNER_DOMAIN,
+              mount: '/map',
+              widgetVersion: 2,
+              at: '2026-08-18T00:00:00.000Z',
+            },
+            failureCount: 0,
+            attempts: [],
+            routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
           },
-          failureCount: 0,
-          attempts: [],
-          routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
         },
       },
       enabled: true,
