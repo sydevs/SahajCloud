@@ -512,8 +512,8 @@
           "properties": {
             "label": {
               "type": "string",
-              "default": "Language",
-              "description": "Heading of the language question, and the Language button."
+              "default": "Class language",
+              "description": "Heading of the question that asks which language a class is held in, and the button that opens it. It means the class’s language, never the website’s."
             },
             "all": {
               "type": "string",
@@ -522,8 +522,8 @@
             },
             "count": {
               "type": "string",
-              "default": "Languages (%{number})",
-              "description": "The Language button once several languages are picked. %{number} = how many."
+              "default": "Class languages (%{number})",
+              "description": "The Class language button once several languages are picked. %{number} = how many."
             }
           },
           "additionalProperties": false
