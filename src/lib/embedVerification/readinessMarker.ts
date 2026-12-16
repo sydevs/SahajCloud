@@ -50,7 +50,7 @@ export const READY_FIT_SELECTOR = `html[${READY_ATTR}*='"tooSmall"']`
  * the shape here leaves the widget's copy and ours one copy instead of two hand-written halves
  * that drift a release apart.
  *
- * Raw JSON Schema rather than Zod, for the reason `canonicalVerificationSchema` is:
+ * Raw JSON Schema rather than Zod, for the reason `mapPageRecordSchema` is:
  * `routing` is an `enum` spliced from {@link ROUTING_MODES}.
  */
 export const readinessMarkerSchema: JSONSchema4 = {

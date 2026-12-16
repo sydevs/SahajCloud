@@ -13,6 +13,7 @@ import {
   ownedHost,
   primaryPageUrl,
   reportedMountsFor,
+  setupPageRecord,
   verifiedPageUrl,
 } from '@/lib/clients/site'
 import { formatTimeOfDay, formatWeekdayDate } from '@/lib/datetime'
@@ -343,7 +344,7 @@ async function readServiceRows(
       updatedAt: true,
       enabled: true,
       site: { domain: true, page: true, track: true },
-      canonical: { owned: true, verification: true },
+      canonical: { owned: true, pages: true },
       embedMetadata: true,
     },
   })
@@ -353,7 +354,7 @@ async function readServiceRows(
       id: doc.id,
       title: doc.label?.trim() || 'Untitled service',
     } as const
-    const verification = doc.canonical?.verification
+    const verification = setupPageRecord(doc)
     // Only a service with a page is checked, so only one can have missed.
     const missingOn = verification?.failureCount ? primaryPageUrl(doc.site) : null
     // ⚠ A page never confirmed but already missed by a check stays "Map not

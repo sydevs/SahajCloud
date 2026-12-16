@@ -119,7 +119,7 @@ describe('slug charset', () => {
 /**
  * A verified host only becomes a public origin if it is a *bare* host.
  *
- * `CANONICAL_DOMAIN_PATTERN` declares that rule and the `canonical.verification`
+ * `CANONICAL_DOMAIN_PATTERN` declares that rule and the `canonical.pages`
  * JSON schema enforces it on `payload.update` — but the VerifyEmbeds job writes
  * that column with a raw `pool.query`, so the schema never runs on the job's
  * write, and `splitMountKey` records `url.host`, which keeps a port.
