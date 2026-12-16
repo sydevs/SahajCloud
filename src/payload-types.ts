@@ -6154,6 +6154,10 @@ export interface WmWebTranslationsFormsGeneralStrings {
    */
   field_required?: string;
   /**
+   * Small text after the label of a field the visitor may leave empty. Keep the brackets.
+   */
+  optional?: string;
+  /**
    * Shown in a dropdown before the visitor picks anything.
    */
   select_placeholder?: string;
@@ -10185,6 +10189,10 @@ export interface SyAtlasTranslationsSubmitWhereStrings {
    * Help under the address search.
    */
   address_help?: string;
+  /**
+   * Help under the picked address, above a small map holding a pin the person can move onto the building.
+   */
+  pin_help?: string;
   /**
    * Label of the building name field.
    */
