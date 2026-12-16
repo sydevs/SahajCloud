@@ -194,6 +194,9 @@ export function wixRouteAnswer(args: {
  * key shared between two sites — and Wix resolves an entry against the site's
  * own domain, so it would be republished as this site's page: a 404 submitted
  * to a crawler. The WordPress plugin's guard 15 is the same rule.
+ *
+ * The main page's rows alone: a router answers one prefix, and another language's page is
+ * outside it.
  */
 export function wixSitemapEntries(args: {
   resolution: AtlasSitemapResolution
@@ -206,6 +209,7 @@ export function wixSitemapEntries(args: {
 
   const entries: AtlasWixSitemapEntry[] = []
   for (const url of resolution.urls) {
+    if (url.locale !== resolution.mainLocale) continue
     if (!hosts.includes(URL.parse(url.loc)?.host ?? '')) continue
     entries.push({
       // The client's own region is the router's own page, which is the prefix alone.

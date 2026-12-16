@@ -232,7 +232,9 @@ export const responsibilityLabel = (responsibility: Responsibility): string =>
  * ⚠ **`req` is passed through `localeIsolatedReq`, and both halves matter.**
  * The roles read asks for `locale: 'all'`, and `createLocalReq` assigns
  * `req.locale` onto the object it is handed — so passing the caller's own
- * request would repoint the rest of their operation at `all` (#609).
+ * request would repoint the rest of their operation at `all` (#609). The copy also drops
+ * `?locale=`, so these emails name each document's setup page rather than the caller's
+ * language's (#1391).
  */
 export async function summarizeGrants({
   collection,

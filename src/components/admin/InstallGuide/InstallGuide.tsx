@@ -264,9 +264,10 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
       ...saved,
       domain: address.host ?? saved?.domain,
       page: atlasPath,
+      track,
       languagePages: pageChoices,
     }),
-    [saved, address.host, atlasPath, pageChoices],
+    [saved, address.host, atlasPath, track, pageChoices],
   )
   const model = useMemo(
     () =>

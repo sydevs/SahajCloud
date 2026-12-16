@@ -185,17 +185,14 @@ describe('usage metering, per client-reachable route (#891)', () => {
       slug: 'usageland',
       level: 'country',
     })
+    const city = await testData.createRegion(payload, { level: 'city', parent: country.id })
+    await testData.createEvent(payload, { region: city.id, _status: 'published' })
 
-    // The client owns `usageland`, so `GET /api/atlas/sitemap` reaches
-    // `ownedDocuments` and its two reads. A client owning nothing returns
-    // before them, and that case would pass for the wrong reason.
+    // The client owns `usageland` and a class runs there, so `GET /api/atlas/sitemap`
+    // reads its regions and its classes and lists both. A client owning nothing returns
+    // before those reads, and that case would pass for the wrong reason.
     //
-    // Ownership needs BOTH halves (#633): `canonical.owned`, which the Install
-    // tab's claim sets, and the CMS-written `verification.verified` snapshot that
-    // `canonicalOwnerFrom` requires before it will publish a URL. Shape copied
-    // from `tests/int/atlas-sitemap.int.spec.ts`, which owns this fixture's
-    // reasoning — checked against `src/lib/clients/verification.ts`, the closed
-    // schema every `clients` save validates this object against.
+    // Ownership needs BOTH halves (#633): the claim, and the snapshot a check wrote.
     const client = await testData.createClient(payload, managerId, {
       label: 'Usage Meter Client',
       roles: ROLES,
@@ -331,7 +328,7 @@ describe('usage metering, per client-reachable route (#891)', () => {
         expect(response.status).toBe(200)
         urls = ((await response.json()) as { urls: unknown[] }).urls.length
       })
-      // The owned subtree resolved, so `ownedDocuments` ran. Without this the
+      // The owned subtree resolved and its class was read. Without this the
       // handler returns before both of its reads.
       expect(urls).toBeGreaterThan(0)
       expect(counted).toBe(1)
@@ -400,7 +397,7 @@ describe('usage metering, per client-reachable route (#891)', () => {
         })
         // Non-vacuous only if the field resolved: a null `webPath` would mean
         // the resolver returned before reading anything.
-        expect(result.docs[0]).toMatchObject({ webPath: '/usageland' })
+        expect(result.docs).toContainEqual(expect.objectContaining({ webPath: '/usageland' }))
       })
       expect(counted).toBe(1)
     })
