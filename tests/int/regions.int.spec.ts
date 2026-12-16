@@ -2,20 +2,20 @@ import type { Payload } from 'payload'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { regionAreasQuery } from '@/components/admin/RegionAreas/regionAreasQuery'
 import { serverEnv } from '@/lib/env'
-import type { Region } from '@/payload-types'
+import type { Manager, Region } from '@/payload-types'
 
 import { createData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
- * Recursive-descendant coverage for the Regions child-join tabs
- * (childrenRegions / childrenCities / childrenVenues).
+ * Recursive-descendant coverage for the Regions child tabs: Regions & Cities,
+ * which reads `regionAreasQuery`, and Venues, the `childrenVenues` join.
  *
- * These joins are defined `on: 'breadcrumbs.doc'` (the denormalized nested-docs
- * ancestor path), not `on: 'parent'`, so each tab must list every descendant at
- * its level — at any depth — rather than only direct children. The per-level
- * `where` filter both scopes a tab to one level and excludes the node itself.
+ * Both match `breadcrumbs.doc` (the denormalized nested-docs ancestor path),
+ * not `parent`, so each tab must list every descendant at its levels — at any
+ * depth — rather than only direct children.
  *
  * Tree built once for the whole suite:
  *
@@ -29,7 +29,7 @@ import { createTestEnvironment } from '../utils/testHelpers'
  * The two region branches prove scoping (regionA's tab must not see cityB) on
  * top of recursion (countryA's tab must see the 2-hop cityA / 3-hop venueA).
  */
-describe('Regions child-join recursive descendants', () => {
+describe('Regions child tabs: recursive descendants', () => {
   let payload: Payload
   let cleanup: (() => Promise<void>) | undefined
 
@@ -39,14 +39,25 @@ describe('Regions child-join recursive descendants', () => {
   let cityA: number
   let cityB: number
   let venueA: number
+  let admin: Manager
 
-  type ChildJoinField = 'childrenRegions' | 'childrenCities' | 'childrenVenues'
+  /** Ids from the Venues join, shape-agnostic (depth 0 ids or populated docs). */
+  const venueIds = ({ childrenVenues }: Region): number[] =>
+    (childrenVenues?.docs ?? []).map((entry) => (typeof entry === 'number' ? entry : entry.id))
 
-  /** Descendant ids from a child join, shape-agnostic (depth 0 ids or populated docs). */
-  const joinIds = (doc: Region, field: ChildJoinField): number[] => {
-    const join = doc[field] as { docs?: (number | { id: number })[] } | undefined
-    return (join?.docs ?? []).map((entry) => (typeof entry === 'number' ? entry : entry.id))
+  /** What the Regions & Cities tab reads, as the manager reading it. */
+  const readAreas = async (id: number, locale: 'en' | 'cs' = 'en') => {
+    const { docs } = await payload.find({
+      ...regionAreasQuery(id),
+      collection: 'regions',
+      locale,
+      overrideAccess: false,
+      user: { ...admin, collection: 'managers' },
+    })
+    return docs
   }
+  const areaIds = async (id: number, locale?: 'en' | 'cs') =>
+    (await readAreas(id, locale)).map((area) => area.id)
 
   const createRegion = async (data: FixtureOverrides<Region>): Promise<number> => {
     const region = await payload.create({
@@ -64,6 +75,7 @@ describe('Regions child-join recursive descendants', () => {
     const env = await createTestEnvironment()
     payload = env.payload
     cleanup = env.cleanup
+    admin = env.adminUser
 
     countryA = await createRegion({ name: 'Country A', level: 'country', mapboxId: 'rd.countryA' })
     regionA = await createRegion({
@@ -103,53 +115,43 @@ describe('Regions child-join recursive descendants', () => {
   })
 
   describe('from a Country (the tree root)', () => {
-    it('lists every region-level descendant', async () => {
-      const country = await readRegion(countryA)
-      expect(joinIds(country, 'childrenRegions').sort()).toEqual([regionA, regionB].sort())
+    it('lists regions, then cities at any depth — not just direct children', async () => {
+      // cityA/cityB sit under regions, never directly under the country.
+      // Matching `parent` would miss them entirely.
+      expect(await areaIds(countryA)).toEqual([regionA, regionB, cityA, cityB])
     })
 
-    it('lists cities at any depth — not just direct children (2 hops down)', async () => {
-      const country = await readRegion(countryA)
-      // cityA/cityB sit under regions, never directly under the country. An
-      // `on: 'parent'` join would miss them entirely.
-      expect(joinIds(country, 'childrenCities').sort()).toEqual([cityA, cityB].sort())
+    it('names each one’s direct parent, which the tree nests by', async () => {
+      const areas = await readAreas(countryA)
+      expect(areas.map(({ parent }) => parent)).toEqual([countryA, countryA, regionA, regionB])
     })
 
     it('lists venues at any depth (3 hops down)', async () => {
       const country = await readRegion(countryA)
-      expect(joinIds(country, 'childrenVenues')).toEqual([venueA])
-    })
-
-    it('never lists itself in any child tab', async () => {
-      const country = await readRegion(countryA)
-      expect(joinIds(country, 'childrenRegions')).not.toContain(countryA)
-      expect(joinIds(country, 'childrenCities')).not.toContain(countryA)
-      expect(joinIds(country, 'childrenVenues')).not.toContain(countryA)
+      expect(venueIds(country)).toEqual([venueA])
     })
   })
 
   describe('from a Region (scoping to its own subtree)', () => {
-    it('lists only the cities beneath it — not a sibling region’s city', async () => {
-      const region = await readRegion(regionA)
-      expect(joinIds(region, 'childrenCities')).toEqual([cityA])
+    it('lists the cities beneath it — not a sibling region’s, nor itself', async () => {
+      expect(await areaIds(regionA)).toEqual([cityA])
     })
 
     it('lists venues beneath its cities (2 hops down)', async () => {
       const region = await readRegion(regionA)
-      expect(joinIds(region, 'childrenVenues')).toEqual([venueA])
+      expect(venueIds(region)).toEqual([venueA])
     })
 
     it('shows an empty venues tab when the subtree has none', async () => {
       const region = await readRegion(regionB)
-      expect(joinIds(region, 'childrenCities')).toEqual([cityB])
-      expect(joinIds(region, 'childrenVenues')).toEqual([])
+      expect(venueIds(region)).toEqual([])
     })
   })
 
   describe('from a City', () => {
     it('lists its direct venues', async () => {
       const city = await readRegion(cityA)
-      expect(joinIds(city, 'childrenVenues')).toEqual([venueA])
+      expect(venueIds(city)).toEqual([venueA])
     })
   })
 
@@ -162,11 +164,11 @@ describe('Regions child-join recursive descendants', () => {
       const en = await readRegion(countryA, 'en')
       const cs = await readRegion(countryA, 'cs')
 
-      expect(joinIds(cs, 'childrenRegions').sort()).toEqual(joinIds(en, 'childrenRegions').sort())
-      expect(joinIds(cs, 'childrenCities').sort()).toEqual(joinIds(en, 'childrenCities').sort())
-      expect(joinIds(cs, 'childrenVenues').sort()).toEqual(joinIds(en, 'childrenVenues').sort())
-      // And the set is genuinely non-empty (guards against "both empty" passing).
-      expect(joinIds(cs, 'childrenCities').sort()).toEqual([cityA, cityB].sort())
+      expect(venueIds(cs)).toEqual(venueIds(en))
+      expect(await areaIds(countryA, 'cs')).toEqual(await areaIds(countryA, 'en'))
+      // And the sets are genuinely non-empty (guards against "both empty" passing).
+      expect(venueIds(cs)).toEqual([venueA])
+      expect(await areaIds(countryA, 'cs')).toEqual([regionA, regionB, cityA, cityB])
     })
   })
 
@@ -175,7 +177,7 @@ describe('Regions child-join recursive descendants', () => {
   describe('canonical webPath / webUrl', () => {
     // A separate country → city pair (no region level) for the region-optional
     // shape and the slug-rename recompute check, kept off the shared tree so it
-    // cannot disturb the child-join assertions above.
+    // cannot disturb the child-tab assertions above.
     let countryZ: number
     let cityZ: number
 

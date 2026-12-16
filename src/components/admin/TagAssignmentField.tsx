@@ -7,62 +7,19 @@
 
 import type { JSONFieldClientComponent } from 'payload'
 
-import { FieldLabel, useDocumentDrawer, useField } from '@payloadcms/ui'
+import { FieldLabel, useField } from '@payloadcms/ui'
 import Link from 'next/link'
-import { useCallback } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import type { TagAssignments } from '@/payload-types'
 
 import { ExternalLinkIcon } from './ExternalLinkIcon'
-
-/**
- * Individual tag pill that opens a document drawer on click.
- * Extracted as a separate component because useDocumentDrawer is a hook
- * and cannot be called inside a loop.
- */
-const TagPill: React.FC<{ tag: TagAssignments[number] }> = ({ tag }) => {
-  const [DocumentDrawer, , { openDrawer }] = useDocumentDrawer({
-    collectionSlug: 'user-choices',
-    id: tag.id,
-  })
-
-  const handleClick = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault()
-      openDrawer()
-    },
-    [openDrawer],
-  )
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={handleClick}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          padding: 'calc(var(--base) * 0.15) calc(var(--base) * 0.5)',
-          backgroundColor: 'var(--theme-elevation-100)',
-          borderRadius: 'var(--style-radius-s)',
-          color: 'var(--theme-text)',
-          fontSize: 'var(--admin-body-size)',
-          border: 'none',
-          cursor: 'pointer',
-        }}
-      >
-        {tag.title}
-        <ExternalLinkIcon style={{ marginLeft: '4px', opacity: 0.5 }} />
-      </button>
-      <DocumentDrawer />
-    </>
-  )
-}
+import { useDrawerLink } from './helpers/useDrawerLink'
 
 const TagAssignmentField: JSONFieldClientComponent = ({ field }) => {
   const { label } = field
   const { value } = useField<TagAssignments>()
+  const { Drawer, open } = useDrawerLink('user-choices')
 
   const tags = Array.isArray(value) ? value : []
 
@@ -88,11 +45,30 @@ const TagAssignmentField: JSONFieldClientComponent = ({ field }) => {
         ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'calc(var(--base) * 0.3)' }}>
             {tags.map((tag) => (
-              <TagPill key={tag.id} tag={tag} />
+              <button
+                key={tag.id}
+                onClick={() => open(tag.id)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: 'calc(var(--base) * 0.15) calc(var(--base) * 0.5)',
+                  backgroundColor: 'var(--theme-elevation-100)',
+                  borderRadius: 'var(--style-radius-s)',
+                  color: 'var(--theme-text)',
+                  fontSize: 'var(--admin-body-size)',
+                  border: 'none',
+                  cursor: 'pointer',
+                }}
+                type="button"
+              >
+                {tag.title}
+                <ExternalLinkIcon style={{ marginLeft: '4px', opacity: 0.5 }} />
+              </button>
             ))}
           </div>
         )}
       </div>
+      <Drawer />
     </div>
   )
 }

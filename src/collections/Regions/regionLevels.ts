@@ -45,3 +45,10 @@ export const ALLOWED_PARENT_LEVELS: Partial<Record<RegionLevel, RegionLevel[]>> 
  */
 export const levelTakesParent = (level: unknown): level is RegionLevel =>
   typeof level === 'string' && Object.hasOwn(ALLOWED_PARENT_LEVELS, level)
+
+/** Whether a node at `parentLevel` may directly hold one at `childLevel`. */
+export const canParent = (parentLevel: unknown, childLevel: RegionLevel): boolean =>
+  ALLOWED_PARENT_LEVELS[childLevel]?.some((level) => level === parentLevel) ?? false
+
+/** The levels listed as one tree in the Regions & Cities tab. */
+export const AREA_LEVELS: RegionLevel[] = ['region', 'city']

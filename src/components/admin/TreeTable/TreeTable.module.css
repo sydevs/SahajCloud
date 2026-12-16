@@ -1,0 +1,43 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--base) / 2);
+  margin-bottom: var(--base);
+}
+
+.toolbar:empty {
+  display: none;
+}
+
+.toggleAll {
+  margin-inline-start: auto;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--base) * 0.25);
+  padding-inline-start: calc(var(--tree-depth) * var(--base) * 1.2);
+}
+
+/* As wide as the toggle, so a row without one lines up with its siblings. */
+.toggle,
+.spacer {
+  flex: none;
+  inline-size: calc(var(--base) * 0.9);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--theme-elevation-500);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  color: var(--theme-elevation-800);
+}

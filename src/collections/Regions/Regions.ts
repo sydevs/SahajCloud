@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 import { z } from 'zod'
 
+import type { NewChildDocument } from '@/components/admin/NewChildDocumentButton/NewChildDocumentButton'
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
 import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
@@ -22,7 +23,13 @@ import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryIsoCode } from './hooks/requireCountryIsoCode'
 import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
-import { ALLOWED_PARENT_LEVELS, levelTakesParent, REGION_LEVEL_OPTIONS } from './regionLevels'
+import {
+  ALLOWED_PARENT_LEVELS,
+  AREA_LEVELS,
+  canParent,
+  levelTakesParent,
+  REGION_LEVEL_OPTIONS,
+} from './regionLevels'
 import { regionShapeSchema, shapeOf } from './shapeOf'
 import { buildRegionWebPath } from './webPath'
 
@@ -39,46 +46,13 @@ const isManualLocation = (data: Record<string, unknown>): boolean =>
   isManualMapboxId(data?.mapboxId)
 
 /**
- * Condition for a per-level `children` join. It shows the tab only once the
- * document exists, and only when the current node's level is an allowed
- * parent of `childLevel` (the inverse of ALLOWED_PARENT_LEVELS). So the
- * Venues tab appears only under a City, never a Country or Region, and a
- * venue (a leaf) shows no child tabs at all.
+ * Shows a child tab once the document exists, and only where a node of one of
+ * its `levels` may sit directly beneath this one.
  */
-const childLevelVisible = (childLevel: Region['level']) => {
-  const parentLevels: string[] = ALLOWED_PARENT_LEVELS[childLevel] ?? []
-  return (data: Record<string, unknown>): boolean =>
-    hideUntilCreated(data) && parentLevels.includes(data?.level as string)
-}
-
-/**
- * One tab per child level. Each holds a single `join` on the denormalized
- * `breadcrumbs` ancestor path, not `parent`, so it lists every descendant at
- * that level, not just direct children. It is filtered to the level, and
- * shown only when it is a valid child of the current node
- * (`childLevelVisible`). A Country sees all three tabs. A venue (a leaf)
- * sees none.
- */
-const CHILD_LEVEL_TABS = [
-  {
-    level: 'region',
-    label: 'Regions',
-    name: 'childrenRegions',
-    description: 'Region-level nodes anywhere beneath this one.',
-  },
-  {
-    level: 'city',
-    label: 'Cities',
-    name: 'childrenCities',
-    description: 'Cities anywhere beneath this one.',
-  },
-  {
-    level: 'venue',
-    label: 'Venues',
-    name: 'childrenVenues',
-    description: 'Venues anywhere beneath this one.',
-  },
-] as const
+const childTabVisible =
+  (levels: Region['level'][]) =>
+  (data: Record<string, unknown>): boolean =>
+    hideUntilCreated(data) && levels.some((level) => canParent(data?.level, level))
 
 /**
  * Regions: the nested Sahaj Atlas geo tree. `@payloadcms/plugin-nested-docs`
@@ -94,8 +68,8 @@ export const Regions: CollectionConfig = {
     defaultColumns: ['name', 'level'],
     groupBy: true,
     // A relationship cell on another list — the Events list's City / Venue
-    // column — batch-fetches this collection whole, which costs four join
-    // subqueries and the public-URL virtuals per page. With this on, that
+    // column — batch-fetches this collection whole, which costs a subquery
+    // per join and the public-URL virtuals per page. With this on, that
     // batch selects `name` alone.
     enableListViewSelectAPI: true,
     components: {
@@ -118,16 +92,14 @@ export const Regions: CollectionConfig = {
           params: { locale: locale.code },
         }),
       breakpoints: [{ label: 'Mobile', name: 'mobile', width: 390, height: 844 }],
+      // Applies until an editor toggles the panel; their stored preference wins after that.
+      openByDefault: true,
     },
   },
-  // The child joins below are recursive, over all descendants via
-  // breadcrumbs.doc. So skip them when a region is hydrated through a
-  // relationship (depth 1 or more) elsewhere. They render only in the
-  // single-document edit view, and have no relationship or API consumer.
-  // This mirrors Meditations' `{ tagAssignments: false }`.
+  // The venues join is recursive, over every descendant, and only the edit view
+  // reads it. So a region hydrated through a relationship leaves it out, as
+  // Meditations does its `tagAssignments`.
   defaultPopulate: {
-    childrenRegions: false,
-    childrenCities: false,
     childrenVenues: false,
     // An outline runs to tens of kilobytes. Only a read that names it gets it.
     shape: false,
@@ -290,18 +262,6 @@ export const Regions: CollectionConfig = {
               },
             },
             {
-              name: 'isoCode',
-              type: 'text',
-              label: 'ISO code',
-              unique: true,
-              hooks: { beforeValidate: [requireIsoCodeShape] },
-              admin: {
-                condition: (data) => data?.level === 'country' || data?.level === 'region',
-                description:
-                  "A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. A country must have one. Leave a state's empty where no code names it, such as a grouping of counties.",
-              },
-            },
-            {
               type: 'row',
               fields: [
                 {
@@ -392,117 +352,125 @@ export const Regions: CollectionConfig = {
               admin: {
                 // `level` is constant within a subtree only for a venue, so
                 // name the city or venue each class is actually held at.
-                defaultColumns: ['label', 'region'],
+                defaultColumns: ['label', 'region', '_status'],
                 components: { Field: '@/components/admin/RegionEvents' },
               },
             },
           ],
         },
-        // Reverse side of the tree, one tab per child level (see
-        // CHILD_LEVEL_TABS). Valid parents per level live in
-        // ALLOWED_PARENT_LEVELS, so each tab shows only once the document
-        // exists AND the current node is an allowed parent of that level.
-        // `childLevelVisible` (on the tab) folds both checks together, and
-        // `where` filters the join to that single level. A Country shows
-        // Regions and Cities. A Region shows Cities. A City shows Venues. A
-        // venue (a leaf) shows none.
-        ...CHILD_LEVEL_TABS.map(({ level, label, name, description }) => {
-          // Singular human label for the "New …" button, for example venue → "Venue".
-          const levelLabel =
-            REGION_LEVEL_OPTIONS.find((option) => option.value === level)?.label ?? label
-          return {
-            label,
-            admin: { condition: childLevelVisible(level) },
-            fields: [
-              {
-                // A "New <Level>" link above the table, pre-filled with the
-                // right level and parent, through the create-page query
-                // params RegionCreatePrefill reads. The recursive join
-                // cannot carry that through its native, disabled "Add New".
-                name: `${name}Add`,
-                type: 'ui' as const,
-                admin: {
-                  custom: { childLevel: level, levelLabel },
-                  components: { Field: '@/components/admin/AddChildRegionButton' },
-                },
+        {
+          label: 'Regions & Cities',
+          // On the tab, not on the `ui` field below: a `ui` field's `admin`
+          // carries no description, and Payload draws a tab's above its fields.
+          admin: {
+            condition: childTabVisible(AREA_LEVELS),
+            description: 'Regions and cities anywhere beneath this one.',
+          },
+          fields: [
+            {
+              // Not a join: a join's table orders rows by a sort, and this one
+              // nests each city under its region.
+              name: 'areas',
+              type: 'ui',
+              admin: { components: { Field: '@/components/admin/RegionAreas' } },
+            },
+          ],
+        },
+        {
+          label: 'Venues',
+          admin: { condition: childTabVisible(['venue']) },
+          fields: [
+            {
+              name: 'addVenue',
+              type: 'ui',
+              admin: {
+                custom: {
+                  collectionSlug: 'regions',
+                  label: 'New Venue',
+                  params: { childLevel: 'venue' },
+                } satisfies NewChildDocument,
+                components: { Field: '@/components/admin/NewChildDocumentButton' },
               },
-              {
-                name,
-                // The tab already names it (Regions, Cities, or Venues). The
-                // field's own "Children …" heading is redundant, so suppress it.
-                label: false as const,
-                type: 'join' as const,
-                collection: 'regions' as const,
-                // Join on the denormalized ancestor path, not `parent`. A
-                // join is a single reverse-lookup, so `on: 'parent'` would
-                // return only direct children. Every node's breadcrumb trail
-                // holds all of its ancestors, from root to self, so a
-                // `breadcrumbs.doc` match on this node selects every
-                // descendant at any depth. The per-level `where` scopes each
-                // tab to one level. Self-exclusion does not come from
-                // `where` alone. It also comes from `childLevelVisible`, the
-                // tab condition: it shows a tab only when the node's level
-                // is a strict ancestor of `level`, so the node's own row, at
-                // the node's own level, never matches the filter. Read
-                // outside that gating, the bare field would include a
-                // same-level node — moot, since these fields have no API
-                // consumer. (Payload's sanitizer supports a relationship
-                // nested in a localized array, and auto-indexes the column.
-                // See sanitizeJoinField.)
-                on: 'breadcrumbs.doc',
-                where: { level: { equals: level } },
-                // Result sets are larger now (all descendants), so paginate.
-                defaultLimit: 50,
-                admin: {
-                  // The native "Add New" button seeds the `on` field
-                  // (breadcrumbs.doc), which is useless here, so hide it.
-                  // The AddChildRegionButton above replaces it with a level-
-                  // and parent-prefilled create link.
-                  allowCreate: false,
-                  // `level` is constant within a tab, filtered above, so
-                  // surface `parent` instead. It shows where each
-                  // descendant sits.
-                  defaultColumns: ['name', 'parent'],
-                  description,
-                },
+            },
+            {
+              name: 'childrenVenues',
+              // The tab already names it.
+              label: false,
+              type: 'join',
+              collection: 'regions',
+              // A breadcrumb trail holds every ancestor, so this selects
+              // descendants at any depth, where `parent` would give only direct
+              // children. Payload indexes the nested column itself.
+              on: 'breadcrumbs.doc',
+              where: { level: { equals: 'venue' } },
+              defaultLimit: 50,
+              admin: {
+                // The native "Add New" button seeds the `on` field
+                // (breadcrumbs.doc), which is useless here. `addVenue`
+                // replaces it.
+                allowCreate: false,
+                // `level` is constant here, so `parent` earns the column.
+                defaultColumns: ['name', 'parent'],
+                description: 'Venues anywhere beneath this one.',
               },
-            ],
-          }
-        }),
+            },
+          ],
+        },
       ],
     },
-    // A stable, URL-friendly identity for Sahaj Atlas routing. Without it, a
-    // region exposes only an opaque `mapboxId` and a display `name`.
-    // Required, unique, and indexed, all hardcoded by the helper.
-    // `collectionSlug` adds app-layer uniqueness validation. A handful of
-    // regions share a `name` across the tree (for example Georgia the
-    // country versus the US state), so the Atlas importer assigns
-    // collision-free slugs, instead of the bare `name`.
-    slugField({
-      useAsSlug: 'name',
-      collectionSlug: 'regions',
-      reservedSlugs: RESERVED_SEGMENTS,
-      description:
-        'Stable identifier for Atlas routing (auto-generated from {sourceField}). Picking a country fills it with that country\'s code. Cannot be a route word such as "world", "search" or "calendar".',
-      overrides: (field) => {
-        // generateSlug defaults OFF for regions. The slugField default keeps
-        // native letters (Москва → "москва"), so this is not about empty
-        // slugs. The importer assigns
-        // *disambiguated* slugs for duplicate names (Georgia the country
-        // versus the US state → `georgia` / `georgia-united-states`), and an
-        // on-by-default checkbox would rewrite those back to the bare,
-        // colliding `slugify(name)` on any save, including the nested-docs
-        // breadcrumb cascade that re-saves descendants. New regions still
-        // get an auto-slug: the create hook fills it from `name`,
-        // regardless of the checkbox. Off also keeps the
-        // column default off, so the production backfill of existing rows
-        // stays cascade-safe.
-        if (field.fields[0].type === 'checkbox') {
-          field.fields[0].defaultValue = false
-        }
-        return field
-      },
-    }),
+    {
+      // The identifiers a pick in Location fills in, which an editor rarely
+      // touches. An unnamed collapsible adds no data path.
+      label: 'System',
+      type: 'collapsible',
+      admin: { initCollapsed: true },
+      fields: [
+        // A stable, URL-friendly identity for Sahaj Atlas routing. Without it, a
+        // region exposes only an opaque `mapboxId` and a display `name`.
+        // Required, unique, and indexed, all hardcoded by the helper.
+        // `collectionSlug` adds app-layer uniqueness validation. A handful of
+        // regions share a `name` across the tree (for example Georgia the
+        // country versus the US state), so the Atlas importer assigns
+        // collision-free slugs, instead of the bare `name`.
+        slugField({
+          useAsSlug: 'name',
+          collectionSlug: 'regions',
+          reservedSlugs: RESERVED_SEGMENTS,
+          description:
+            'Stable identifier for Atlas routing (auto-generated from {sourceField}). Picking a country fills it with that country\'s code. Cannot be a route word such as "world", "search" or "calendar".',
+          overrides: (field) => {
+            // generateSlug defaults OFF for regions. The slugField default keeps
+            // native letters (Москва → "москва"), so this is not about empty
+            // slugs. The importer assigns
+            // *disambiguated* slugs for duplicate names (Georgia the country
+            // versus the US state → `georgia` / `georgia-united-states`), and an
+            // on-by-default checkbox would rewrite those back to the bare,
+            // colliding `slugify(name)` on any save, including the nested-docs
+            // breadcrumb cascade that re-saves descendants. New regions still
+            // get an auto-slug: the create hook fills it from `name`,
+            // regardless of the checkbox. Off also keeps the
+            // column default off, so the production backfill of existing rows
+            // stays cascade-safe.
+            if (field.fields[0].type === 'checkbox') {
+              field.fields[0].defaultValue = false
+            }
+            return field
+          },
+        }),
+        {
+          name: 'isoCode',
+          type: 'text',
+          label: 'ISO code',
+          unique: true,
+          hooks: { beforeValidate: [requireIsoCodeShape] },
+          admin: {
+            condition: (data) => data?.level === 'country' || data?.level === 'region',
+            description:
+              "Two-letter country code (IN) or ISO 3166-2 state code (IN-MH), filled in from the location you pick. Required for a country; leave a state's empty if it has none.",
+          },
+        },
+      ],
+    },
     // plugin-nested-docs populates breadcrumbs. Defining the field here, at
     // the top level, makes the plugin reuse it instead of injecting its own,
     // which lets us hide it. It is an internal denormalization, not
@@ -512,10 +480,10 @@ export const Regions: CollectionConfig = {
     // `name` (the breadcrumb label) is not localized, so the trail is
     // identical in every locale. Keeping it localized would partition it
     // per locale, and break any reverse-lookup on `breadcrumbs.doc` in a
-    // locale where the trail was not written. The recursive child joins
-    // above would return nothing, and the document-manager descendant query
+    // locale where the trail was not written. The child tabs
+    // above would list nothing, and the document-manager descendant query
     // (documentManagers.ts) would resolve zero descendants. Non-localized
-    // makes this one denormalized path locale-stable. (The joins key on
+    // makes this one denormalized path locale-stable. (The tabs key on
     // `doc` id, which is locale-invariant. If `name` ever becomes localized,
     // only the hidden breadcrumb labels would go stale.)
     createBreadcrumbsField('regions', { localized: false, admin: { hidden: true } }),

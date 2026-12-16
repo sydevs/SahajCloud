@@ -881,8 +881,6 @@ export interface Config {
     };
     regions: {
       events: 'events';
-      childrenRegions: 'regions';
-      childrenCities: 'regions';
       childrenVenues: 'regions';
     };
     users: {
@@ -1602,10 +1600,6 @@ export interface Region {
    * Search for this place (country, region, city, or venue) to set its geographic identity, or "Enter manually" to provide your own coordinates.
    */
   mapboxId: string;
-  /**
-   * A country's two-letter ISO code, such as IN for India, or a state's ISO 3166-2 code, such as IN-MH for Maharashtra or FR-IDF for Île-de-France. Filled in from the location you pick. The atlas outlines the place from it. No two regions share a code. A country must have one. Leave a state's empty where no code names it, such as a grouping of counties.
-   */
-  isoCode?: string | null;
   name?: string | null;
   /**
    * Text that appears below the region name in listings
@@ -1625,22 +1619,6 @@ export interface Region {
     totalDocs?: number;
   };
   /**
-   * Region-level nodes anywhere beneath this one.
-   */
-  childrenRegions?: {
-    docs?: (number | Region)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  /**
-   * Cities anywhere beneath this one.
-   */
-  childrenCities?: {
-    docs?: (number | Region)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  /**
    * Venues anywhere beneath this one.
    */
   childrenVenues?: {
@@ -1656,6 +1634,10 @@ export interface Region {
    * Stable identifier for Atlas routing (auto-generated from name). Picking a country fills it with that country's code. Cannot be a route word such as "world", "search" or "calendar".
    */
   slug: string;
+  /**
+   * Two-letter country code (IN) or ISO 3166-2 state code (IN-MH), filled in from the location you pick. Required for a country; leave a state's empty if it has none.
+   */
+  isoCode?: string | null;
   breadcrumbs?:
     | {
         doc?: (number | null) | Region;
@@ -5267,7 +5249,6 @@ export interface RegionsSelect<T extends boolean = true> {
   parent?: T;
   managers?: T;
   mapboxId?: T;
-  isoCode?: T;
   name?: T;
   subtitle?: T;
   latitude?: T;
@@ -5276,11 +5257,10 @@ export interface RegionsSelect<T extends boolean = true> {
   shape?: T;
   bbox?: T;
   events?: T;
-  childrenRegions?: T;
-  childrenCities?: T;
   childrenVenues?: T;
   generateSlug?: T;
   slug?: T;
+  isoCode?: T;
   breadcrumbs?:
     | T
     | {

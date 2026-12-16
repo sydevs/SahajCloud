@@ -129,7 +129,7 @@ export async function findManagerForRegion(
           id: regionId,
           depth: 0,
           overrideAccess: true,
-          // The chain is all this reads, so skip the four joins and the URL virtuals.
+          // The chain is all this reads, so skip the joins and the URL virtuals.
           select: { breadcrumbs: true },
           joins: false,
           req,
@@ -150,9 +150,9 @@ export async function findManagerForRegion(
     depth: 1,
     limit: chainIds.length,
     overrideAccess: true,
-    // `Regions` declares four join fields, three of them recursive over every
-    // descendant, and `defaultPopulate` suppresses those only for relationship
-    // hydration — a direct read enables all four. Every reminder pays for this
+    // `Regions` declares two join fields, one of them recursive over every
+    // descendant, and `defaultPopulate` suppresses that one only for relationship
+    // hydration — a direct read enables both. Every reminder pays for this
     // walk now, a country node's descendant set included.
     joins: false,
     select: { name: true, managers: true },
