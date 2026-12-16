@@ -60,6 +60,9 @@ notice refusing every page, and `webUrl` and `appUrl` null for all of them.
 - Every email ends in `.invalid`, every name is invented, and a unique value carries `fixture-`.
 - A date that means something relative to now is `at({ days, hour })` (`at.ts`), resolved at boot
   to the minute.
+- Every client carries an `apiKey`, `fixture-client-key-<id>`, so its Install tab reads as a real
+  one — all but `CLIENT_IDS.hosted`, which shows the tab before a key exists. Payload's edit form
+  refuses a key under 24 characters.
 - An upload names a file under `files/` (a few KB). `next.config.ts` traces that folder into the
   standalone build.
 - Rich text is `plainTextToLexical`, or a hand-built Lexical value where blocks are the point.

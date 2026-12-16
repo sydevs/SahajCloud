@@ -36,6 +36,9 @@ const CLIENT_APP_ONLY = 1_022_004 // no atlas role
 const CLIENT_DORMANT = 1_022_006
 const CLIENT_HOSTED = 1_022_007
 const CLIENT_EMPTY_REGION = 1_022_008 // atlas, region with nothing published
+const CLIENT_MOVED_SITE = 1_022_010 // confirmed, region held by another website
+const CLIENT_APP = 1_022_011 // mobile app, opened, Share connected
+const CLIENT_QUIET_APP = 1_022_012
 
 export const VIEWS: ViewRegistry = {
   // Chrome on every admin page.
@@ -92,10 +95,12 @@ export const VIEWS: ViewRegistry = {
   '@/components/admin/ManagerContacts#default': links(
     doc('events', EVENT_THURSDAY),
     doc('regions', REGION_CITY),
+    doc('clients', CLIENT_FIRST),
   ),
   '@/components/admin/ManagerPicker#default': links(
     doc('events', EVENT_THURSDAY),
     doc('regions', REGION_CITY),
+    doc('clients', CLIENT_FIRST),
   ),
   '@/components/admin/LogTable#default': links(
     doc('events', EVENT_THURSDAY),
@@ -198,6 +203,8 @@ export const VIEWS: ViewRegistry = {
     doc('clients', CLIENT_DORMANT, '/install'),
     doc('clients', CLIENT_HOSTED, '/install'),
     doc('clients', CLIENT_APP_ONLY, '/install'),
+    doc('clients', CLIENT_APP, '/install'),
+    doc('clients', CLIENT_QUIET_APP, '/install'),
   ),
   '@/components/admin/InstallGuide/InstallBanner#default': links(
     doc('clients', CLIENT_DORMANT),
@@ -208,8 +215,14 @@ export const VIEWS: ViewRegistry = {
     doc('clients', CLIENT_FIRST),
     doc('clients', CLIENT_HOSTED),
     doc('clients', CLIENT_MIXED),
+    doc('clients', CLIENT_APP),
   ),
-  '@/components/admin/AtlasPreview/BrandingColorsLabel#default': links(
+  '@/components/admin/RegionOwnership#default': links(
+    doc('clients', CLIENT_FIRST),
+    doc('clients', CLIENT_MOVED_SITE),
+    doc('clients', CLIENT_APP),
+  ),
+  '@/components/admin/AtlasPreview/BrandingLabel#default': links(
     doc('clients', CLIENT_FIRST),
     doc('clients', CLIENT_SECOND),
   ),

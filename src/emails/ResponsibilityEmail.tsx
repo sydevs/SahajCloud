@@ -78,6 +78,20 @@ export interface WebsiteEntry {
   viewUrl: null | string
 }
 
+/** What an app's map last told us: never opened, not for a long while, or working. */
+export type AppStatus = 'quiet' | 'waiting' | 'working'
+
+const APP_STATUS_TEXT: Record<Exclude<AppStatus, 'working'>, string> = {
+  waiting: 'No one has opened the map in the app yet. The install guide shows how to add it.',
+  quiet: 'No one has opened the map in the app for a long while.',
+}
+
+interface AppEntry {
+  title: string
+  status: AppStatus
+  guideUrl: string
+}
+
 interface PageEntry {
   title: string
   editUrl: string
@@ -104,6 +118,7 @@ export interface ResponsibilityEmailProps {
   }
   regions: RegionEntry[]
   websites: WebsiteEntry[]
+  apps: AppEntry[]
   pages: PageEntry[]
   /** One plain sentence per role, e.g. "translate the We Meditate website into French". */
   roles: string[]
@@ -186,6 +201,7 @@ function buildSections(props: ResponsibilityEmailProps, brand: EmailBrand): Sect
   return [
     regionSection(props, brand),
     websiteSection(props, brand),
+    appSection(props, brand),
     classSection(props, brand),
     pageSection(props, brand),
     accessSection(props, brand),
@@ -326,6 +342,57 @@ function websiteSection(
         <NextSteps
           steps={[
             'If the map stops loading, we’ll say so in a short summary email, about once a month.',
+          ]}
+        />
+      </>
+    ),
+  }
+}
+
+function appSection(
+  { apps, assigner }: ResponsibilityEmailProps,
+  brand: EmailBrand,
+): null | Section {
+  if (apps.length === 0) return null
+  const titles = apps.map((app) => app.title)
+  const names = joinList(titles)
+  const short = subjectNames(titles, 'apps')
+  const opening = assigner
+    ? `${assigner} has listed you as the person who looks after the Sahaja Yoga class map in ${names}.`
+    : `You're now the person who looks after the Sahaja Yoga class map in ${names}.`
+
+  return {
+    key: 'apps',
+    heading: apps.length === 1 ? `Your class map in ${names}` : 'Your apps',
+    preview: opening,
+    subject: assigner
+      ? `${assigner} asked you to look after the class map in ${short}`
+      : `You now look after the class map in ${short}`,
+    body: (
+      <>
+        <Text style={styles.paragraph}>{opening}</Text>
+        {apps.map((app) => (
+          <DetailCard
+            key={app.guideUrl}
+            brand={brand}
+            title={app.title}
+            details={[
+              {
+                label: 'Status',
+                value:
+                  app.status === 'working' ? (
+                    <span style={found}>✓ Opened in your app</span>
+                  ) : (
+                    <span style={notFound}>{APP_STATUS_TEXT[app.status]}</span>
+                  ),
+              },
+            ]}
+            actions={[{ href: app.guideUrl, icon: 'wrench', label: 'Open the install guide' }]}
+          />
+        ))}
+        <NextSteps
+          steps={[
+            'If no one opens the map in the app for two months, we’ll ask you whether it still works.',
           ]}
         />
       </>

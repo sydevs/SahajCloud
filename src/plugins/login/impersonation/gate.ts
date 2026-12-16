@@ -4,7 +4,7 @@
  * (`@/plugins/login/impersonation/gate`, never the login barrel, from client code).
  */
 import { CONTACT_EMAIL } from '@/lib/contact'
-import type { Manager } from '@/payload-types'
+import type { Client, Manager } from '@/payload-types'
 
 /**
  * The support account behind an impersonated request, as `req.user` carries it.
@@ -22,8 +22,9 @@ export interface Impersonator extends Pick<Manager, 'email'> {
  * three values and the literals below are checked against them.
  */
 export interface GateUser extends Partial<
-  Pick<Manager, '_verified' | 'currentProject' | 'email' | 'name' | 'type'>
+  Pick<Manager, '_verified' | 'currentProject' | 'email' | 'name'>
 > {
+  type?: Client['type'] | Manager['type']
   id?: number | string
   collection?: string
   /** The session id Payload's JWT strategy stamps on an authenticated user. */

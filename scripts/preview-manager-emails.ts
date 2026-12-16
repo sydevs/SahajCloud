@@ -108,6 +108,16 @@ const SCENARIOS: Scenario[] = [
     managed: { clients: [CLIENT_IDS.tooSmall] },
   },
   {
+    label: 'app · map works',
+    note: 'asked to look after a mobile app that shows the map',
+    managed: { clients: [CLIENT_IDS.atlasApp] },
+  },
+  {
+    label: 'app · nobody opened the map for a long while',
+    note: 'asked to look after a mobile app whose map went quiet',
+    managed: { clients: [CLIENT_IDS.quietApp] },
+  },
+  {
     label: 'atlas · region, website and classes together',
     note: 'several kinds in one save: one email, a heading per kind',
     managed: {

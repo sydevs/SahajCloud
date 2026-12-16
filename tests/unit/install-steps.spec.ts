@@ -34,6 +34,7 @@ const VALUES = {
   prefix: 'free-classes',
   atlasUrl: '/free-classes',
   cmsUrl: 'https://cms.sahajatlas.com',
+  pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com',
 }
 
@@ -459,7 +460,7 @@ describe('hostHints', () => {
     const list = hints('https://sahajayoga.ca/classes', 'custom', { saved: 'other.org' })
     expect(list).toHaveLength(1)
     expect(list[0]).toMatchObject({ tone: 'warning' })
-    expect(list[0].title).toBe('This moves the service to sahajayoga.ca')
+    expect(list[0].title).toBe('This moves your map to sahajayoga.ca')
   })
 
   it('treats the www twin as the same site, and a first address as no move', () => {

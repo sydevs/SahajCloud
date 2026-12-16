@@ -28,8 +28,8 @@ import { probeForOutcome } from './verifyEmbed'
  * `./seoChecks`.
  *
  * ⚠ **An SEO failure sends no mail.** The stored snapshot is the record, and the
- * open-items digest reads it: a service's managers see it under "Your websites",
- * an admin in their own list (`@/lib/atlasOverview/openItems`).
+ * open-items digest reads it: its managers see it in their digest, an
+ * admin in their own list (`@/lib/atlasOverview/openItems`).
  */
 
 /**

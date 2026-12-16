@@ -37,7 +37,7 @@ export async function deliverSubscribe({
   if (!config) {
     return {
       ok: false,
-      detail: 'No service with a mailing list could be resolved for this submission.',
+      detail: 'No website with a mailing list could be resolved for this submission.',
       retryable: false,
     }
   }

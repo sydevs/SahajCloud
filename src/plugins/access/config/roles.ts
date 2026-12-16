@@ -131,8 +131,8 @@ const ROLES = {
     },
   },
   'atlas-service-manager': {
-    label: 'Atlas Service Manager',
-    description: 'Looks after the Sahaj Atlas services — the websites — they are listed on',
+    label: 'Atlas Website / App Manager',
+    description: 'Looks after the Sahaj Atlas map on the websites and apps they are listed on',
     project: 'sahaj-atlas' as const,
     // ⚠ `opens`, because `createHidden` hides a collection from a role with no
     // write grant there, and Payload answers a hidden collection's document
@@ -141,7 +141,7 @@ const ROLES = {
     virtual: { join: 'managedClients' as const, opens: 'clients' as const },
     // No `clients` grant: `clients` is restricted, and the listed services
     // already reach them through document-level access, which is exactly the
-    // scope. The role adds the project, and the "Your websites" digest
+    // scope. The role adds the project, and the websites and apps digest
     // (`managerRoles`).
     permissions: {},
   },
@@ -278,7 +278,7 @@ export function getRoleOptions(allowedRoles: InternalRoleSlug[]) {
     if (virtualJoinOf(roleSlug) !== undefined) {
       throw new Error(
         `Role "${roleSlug}" is derived from a listing and cannot be assigned. ` +
-          'Add or remove the manager on the page, region, event or service instead.',
+          'Add or remove the manager on the page, region, event, website or app instead.',
       )
     }
     return { label: roleConfig.label, value: roleSlug }

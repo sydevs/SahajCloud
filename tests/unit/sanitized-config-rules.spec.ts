@@ -472,6 +472,15 @@ describe('the generated document (OpenAPI)', { timeout: TIMEOUT }, () => {
     expect(undefinedSchemes).toEqual([])
   })
 
+  // `nameComponentsValidly` — payload-oapi names them after labels, and one label holds a slash.
+  it('gives every component a legal name', async () => {
+    const spec = await filteredSpecFor(null)
+    const names = Object.values(spec.components ?? {}).flatMap((entries) =>
+      Object.keys(entries as Record<string, unknown>),
+    )
+    expect(names.filter((name) => !/^[\w.-]+$/.test(name))).toEqual([])
+  })
+
   // `restoreFindByIdResponses` — payload-oapi 0.3 documents the read with the
   // `{ message, doc }` envelope a write returns.
   it('documents a by-id read as the bare document it returns', async () => {

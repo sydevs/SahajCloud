@@ -7,7 +7,7 @@ import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { mayReadManagerContacts } from '@/plugins/access'
 import { relationId } from '@/plugins/access/documentManagers'
 
-export type ManagerContactsCollection = 'events' | 'regions'
+export type ManagerContactsCollection = 'clients' | 'events' | 'regions'
 
 export type ManagerContactRow = {
   id: number
@@ -41,6 +41,21 @@ async function readPlace(
     })
     if (!region) return null
     return { place: { region: region.id }, managerIds: idsOf(region.managers) }
+  }
+
+  if (collection === 'clients') {
+    const client = await req.payload.findByID({
+      collection: 'clients',
+      id,
+      depth: 0,
+      disableErrors: true,
+      overrideAccess: true,
+      select: { managers: true },
+      req: localeIsolatedReq(req),
+    })
+    // No place: a website's region is not whose managers look after it, so the gate
+    // below admits admins alone, as the Config tab does.
+    return client ? { place: {}, managerIds: idsOf(client.managers) } : null
   }
 
   const event = await req.payload.findByID({
@@ -90,7 +105,7 @@ function bounced(state: EmailBounceState): ManagerContactRow['bounced'] {
 }
 
 /**
- * The managers named on a region or an event, with how to reach them — or
+ * The managers named on a region, a client or an event, with how to reach them — or
  * `null` when the caller may not see them.
  *
  * ⚠ It reads the stored row by id, never the form `data` Payload passes the

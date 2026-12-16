@@ -52,12 +52,13 @@ export const refuseDeleteWhileInUse: CollectionBeforeDeleteHook = async ({ id, r
   const services = await req.payload.find({
     collection: 'clients',
     ...inSubtree,
-    select: { label: true, region: true },
+    select: { label: true, region: true, type: true },
   })
   const managed = [...subtree.values()].filter((region) => region.managed)
 
   const blockers = services.docs.map(
-    (service) => `the service "${service.label}" has ${nameOf(service.region)} as its region`,
+    (service) =>
+      `the ${service.type === 'app' ? 'app' : 'website'} "${service.label}" has ${nameOf(service.region)} as its region`,
   )
   if (events.docs.length) blockers.unshift(describeEvents(events.docs, nameOf))
   // Named by region, not by manager: the places are what the caller clears,

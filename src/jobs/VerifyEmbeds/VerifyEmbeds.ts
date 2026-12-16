@@ -27,8 +27,8 @@ import { getPgPool } from '@/plugins/usage'
  *
  * ⚠ **It sends no mail** (#1055). A miss is an open item from the first one —
  * "Map not found", read off `failureCount` and `releasedAt` by
- * `@/lib/atlasOverview/openItems` — in the service managers' "Your websites"
- * digest and an admin's list.
+ * `@/lib/atlasOverview/openItems` — in its managers' digest and an admin's
+ * list.
  *
  * Four properties worth preserving if this is edited:
  *
@@ -72,6 +72,7 @@ async function dueClients(payload: Payload, req: PayloadRequest, now: Date): Pro
     where: {
       and: [
         { enabled: { equals: true } },
+        { type: { not_equals: 'app' } },
         { 'site.domain': { exists: true } },
         { 'site.page': { exists: true } },
         {

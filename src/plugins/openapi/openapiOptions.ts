@@ -24,9 +24,37 @@ export const openapiOptions = {
   adjustGeneratedSpec: (spec: Spec) => {
     spec.components ??= {}
     spec.components.schemas = { ...spec.components.schemas, ...CUSTOM_ENDPOINT_SCHEMAS }
+    nameComponentsValidly(spec)
     restoreFindByIdResponses(spec)
   },
 } satisfies PluginOptions
+
+/**
+ * payload-oapi names each component and `operationId` after a collection's label, spaces removed,
+ * so `Website / App` names one `Website/App`: not a legal component name, and a `$ref` to it reads
+ * as a path into a component called `Website`.
+ */
+function nameComponentsValidly(spec: Spec): void {
+  const valid = (name: string) => name.replace(/[^\w.-]/g, '')
+  const components = (spec.components ?? {}) as Record<string, Record<string, unknown>>
+  for (const [kind, entries] of Object.entries(components)) {
+    components[kind] = Object.fromEntries(
+      Object.entries(entries).map(([name, value]) => [valid(name), value]),
+    )
+  }
+  const visit = (node: unknown): void => {
+    if (typeof node !== 'object' || node === null) return
+    for (const [key, value] of Object.entries(node)) {
+      if (typeof value !== 'string') visit(value)
+      else if (key === 'operationId') Object.assign(node, { operationId: valid(value) })
+      else if (key === '$ref') {
+        const [, prefix, name] = /^(#\/components\/\w+\/)(.+)$/.exec(value) ?? []
+        if (prefix && name) Object.assign(node, { $ref: prefix + valid(name) })
+      }
+    }
+  }
+  visit(spec)
+}
 
 const MUTATE_RESPONSE_REF = /^#\/components\/responses\/Mutate(\w+)Response$/
 

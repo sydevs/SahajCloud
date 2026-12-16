@@ -11,6 +11,9 @@ export const CLIENT_IDS = {
   hosted: 1_022_007,
   emptyRegion: 1_022_008,
   tooSmall: 1_022_009,
+  movedSite: 1_022_010,
+  atlasApp: 1_022_011,
+  quietApp: 1_022_012,
 } as const
 
 export default fixture('clients', [
@@ -19,8 +22,10 @@ export default fixture('clients', [
     id: ID.clients.first,
     data: {
       label: 'Fixture Vasanta Community Site',
+      type: 'website',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022001',
       notes: 'Install complete: embed verified, owns the country atlas links.',
       // The Legacy section an admin sees and a listed manager does not (#1231).
       legacyId: 3041,
@@ -32,7 +37,6 @@ export default fixture('clients', [
       },
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager, ID.managers.admin],
-      primaryContact: ID.managers.regionManager,
       region: ID.regions.country,
       title: 'Vasanta Meditation',
       supportEmail: 'hello@fixture-vasanta.invalid',
@@ -269,8 +273,10 @@ export default fixture('clients', [
     id: ID.clients.second,
     data: {
       label: 'Fixture Harbourton Centre',
+      type: 'website',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022002',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager],
       region: ID.regions.city,
@@ -319,11 +325,12 @@ export default fixture('clients', [
     id: ID.clients.third,
     data: {
       label: 'Fixture Saltmere Group',
+      type: 'website',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022003',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.admin, ID.managers.eventManager],
-      primaryContact: ID.managers.admin,
       region: REGION_IDS.citySecond,
       title: 'Saltmere Meditation',
       language: 'de',
@@ -392,8 +399,10 @@ export default fixture('clients', [
     id: CLIENT_IDS.appOnly,
     data: {
       label: 'Fixture Mobile App',
+      type: 'app',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022004',
       notes: 'An app key: no site, no atlas.',
       roles: ['wemeditate-app-client'],
       managers: [ID.managers.admin],
@@ -404,8 +413,10 @@ export default fixture('clients', [
     id: CLIENT_IDS.mixed,
     data: {
       label: 'Fixture Orchard Web and Atlas',
+      type: 'website',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022005',
       roles: ['wemeditate-web-client', 'sahaj-atlas-client'],
       managers: [MANAGER_IDS.programManager],
       region: REGION_IDS.unmanagedCity,
@@ -431,8 +442,10 @@ export default fixture('clients', [
     id: CLIENT_IDS.dormant,
     data: {
       label: 'Fixture Dormant Iframe Site',
+      type: 'website',
       enabled: false,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022006',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.inactive],
       site: {
@@ -444,12 +457,14 @@ export default fixture('clients', [
       canonical: { owned: false },
     },
   },
+  // The one website with no API key: its Install tab asks for one.
   {
     id: CLIENT_IDS.hosted,
     data: {
       label: 'Fixture Hosted Blog Site',
+      type: 'website',
       enabled: true,
-      enableAPIKey: true,
+      enableAPIKey: false,
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.eventManager],
       region: REGION_IDS.unmanagedRegion,
@@ -468,12 +483,13 @@ export default fixture('clients', [
     id: CLIENT_IDS.tooSmall,
     data: {
       label: 'Fixture Narrowfield Sidebar Site',
+      type: 'website',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022009',
       notes: 'Install complete, but the embed is 220x640 px — too narrow for the atlas.',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager],
-      primaryContact: ID.managers.regionManager,
       region: REGION_IDS.unmanagedCountry,
       title: 'Narrowfield Meditation',
       language: 'en',
@@ -528,8 +544,10 @@ export default fixture('clients', [
     id: CLIENT_IDS.emptyRegion,
     data: {
       label: 'Fixture Wellspring Circle',
+      type: 'website',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022008',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager],
       region: REGION_IDS.cityEmpty,
@@ -543,6 +561,111 @@ export default fixture('clients', [
         embedHeight: 'fixed',
       },
       canonical: { owned: false },
+    },
+  },
+  // Confirmed for a region the first row still holds: an admin's "Move links here".
+  {
+    id: CLIENT_IDS.movedSite,
+    data: {
+      label: 'Fixture Vasanta New Website',
+      type: 'website',
+      enabled: true,
+      enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022010',
+      notes: 'Replaces the Vasanta community site, which still holds the country’s links.',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+      region: ID.regions.country,
+      title: 'Vasanta Yoga',
+      language: 'en',
+      site: {
+        domain: 'new.fixture-vasanta.example.invalid',
+        page: '/classes',
+        track: 'custom',
+        embedHeight: 'screen',
+      },
+      canonical: {
+        owned: false,
+        nextVerifyAt: at({ days: 1, hour: 3 }),
+        pages: {
+          'https://new.fixture-vasanta.example.invalid/classes': {
+            verified: {
+              domain: 'new.fixture-vasanta.example.invalid',
+              mount: '/classes',
+              widgetVersion: 12,
+              at: at({ days: -1, hour: 3 }),
+              locale: 'en',
+              base: '/classes',
+              home: null,
+            },
+            seo: {
+              at: at({ days: -1, hour: 3 }),
+              results: [
+                { route: '/', check: 'title', status: 'pass' },
+                { route: '/', check: 'canonical', status: 'pass' },
+                { route: '/', check: 'json-ld', status: 'pass' },
+                { route: '/', check: 'body', status: 'pass' },
+              ],
+            },
+            failureCount: 0,
+            attempts: [{ at: at({ days: -1, hour: 3 }), status: 'verified' }],
+            routingProbe: { at: at({ days: -1, hour: 3 }), verdict: 'path', failedAttempts: 0 },
+          },
+        },
+      },
+      embedMetadata: {
+        'https://new.fixture-vasanta.example.invalid/classes': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          locale: 'en',
+          base: '/classes',
+          home: null,
+          lastSeen: at({ days: -1, hour: 9 }),
+        },
+      },
+    },
+  },
+  // An app showing the atlas, with Share connected: the finished end of an app's Install tab.
+  {
+    id: CLIENT_IDS.atlasApp,
+    data: {
+      label: 'Fixture Stillwater App',
+      type: 'app',
+      enabled: true,
+      enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022011',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+      region: ID.regions.country,
+      title: 'Stillwater',
+      supportEmail: 'hello@fixture-stillwater.invalid',
+      color1: '#3B6B4F',
+      appReport: {
+        lastSeen: at({ days: -1, hour: 18 }),
+        channelSeen: at({ days: -1, hour: 18 }),
+      },
+      usage: {
+        dailyRequests: 310,
+        totalRequests: 42000,
+        firstRequestAt: at({ days: -90, hour: 9 }),
+      },
+    },
+  },
+  // Nobody has opened its map past `APP_QUIET_DAYS`, so its managers and admins are asked about it.
+  {
+    id: CLIENT_IDS.quietApp,
+    data: {
+      label: 'Fixture Evening Bell App',
+      type: 'app',
+      enabled: true,
+      enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022012',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+      appReport: { lastSeen: at({ days: -75, hour: 12 }) },
     },
   },
 ])

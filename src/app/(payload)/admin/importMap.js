@@ -48,12 +48,15 @@ import { default as default_49cc57155f60c2bacf9eaa38c760d251 } from '@/component
 import { default as default_62cc53570223acc00863adec1af8b6de } from '@/components/admin/NotificationPreferences'
 import { default as default_01bd2ba0f1b90bfa3739903347867b1a } from '@/components/admin/ImpersonateButton'
 import { default as default_d498427cbe3f9e971622125cc691d73d } from '@/components/admin/InstallGuide/InstallBanner'
+import { default as default_d9e2d7280c4a9b9d049a85dcf55601cd } from '@/components/admin/ManagerContacts'
+import { default as default_920b932a5bbe99ab29bad016b2f00f28 } from '@/components/admin/ManagerPicker'
+import { default as default_69c09351fa8c4d00db67c345fc23e2f1 } from '@/components/admin/RegionOwnership'
 import { default as default_177ca2347588afbf7bf1219542d02c7f } from '@/components/admin/InstallGuide/InstallSummary'
+import { default as default_15a790addfeffe484dd465108998359a } from '@/components/admin/SecretField'
 import { default as default_fe6b8e8df9811fdf0af5e78483956a33 } from '@/components/admin/AtlasPreview/AdjustedColors'
 import { default as default_ba43c0b4ef44620ea1a4f498747959e8 } from '@/components/admin/AtlasPreview/MapPreviewField'
 import { default as default_bfddde23a5acec01e52744b5de11ce22 } from '@/components/admin/AtlasPreview/EmailPreviewField'
-import { default as default_9a29105b391a89da2928a947fda83733 } from '@/components/admin/AtlasPreview/BrandingColorsLabel'
-import { default as default_15a790addfeffe484dd465108998359a } from '@/components/admin/SecretField'
+import { default as default_61fff3f61510769391a1dd674aadb4a9 } from '@/components/admin/AtlasPreview/BrandingLabel'
 import { default as default_acdce971efa051c30eee554c2f9f8336 } from '@/components/admin/AbuseScore/AbuseScoreCell'
 import { default as default_d600b4f81bb40d92e487891c4971de20 } from '@/components/admin/AbuseScore/AbuseScoreField'
 import { default as default_a86ea17da05fe19d05690105977131bd } from '@/components/admin/InstallGuide/InstallView'
@@ -64,8 +67,6 @@ import { default as default_6d9b854e6fdb8fea981b4ce63c2d6380 } from '@/component
 import { default as default_694d4100fd066d11aca6d41604a80bc0 } from '@/components/admin/ScheduleSummary'
 import { default as default_7994614945cfe693dd6db5da6470f962 } from '@/components/admin/RangeSlider'
 import { default as default_b3cee161bebb1edefc1eda122400dd67 } from '@/components/admin/RegionCreatePrefill'
-import { default as default_d9e2d7280c4a9b9d049a85dcf55601cd } from '@/components/admin/ManagerContacts'
-import { default as default_920b932a5bbe99ab29bad016b2f00f28 } from '@/components/admin/ManagerPicker'
 import { default as default_ef5838f2c1b8d0747618a584b33f2f1e } from '@/components/admin/AddressSearchField'
 import { default as default_efabfd45ae44c926b547917c01146c1d } from '@/components/admin/RegionEvents'
 import { default as default_f15760648f21b91f3f2a0494c08e91bc } from '@/components/admin/AddChildRegionButton'
@@ -172,12 +173,15 @@ export const importMap = {
   "@/components/admin/NotificationPreferences#default": default_62cc53570223acc00863adec1af8b6de,
   "@/components/admin/ImpersonateButton#default": default_01bd2ba0f1b90bfa3739903347867b1a,
   "@/components/admin/InstallGuide/InstallBanner#default": default_d498427cbe3f9e971622125cc691d73d,
+  "@/components/admin/ManagerContacts#default": default_d9e2d7280c4a9b9d049a85dcf55601cd,
+  "@/components/admin/ManagerPicker#default": default_920b932a5bbe99ab29bad016b2f00f28,
+  "@/components/admin/RegionOwnership#default": default_69c09351fa8c4d00db67c345fc23e2f1,
   "@/components/admin/InstallGuide/InstallSummary#default": default_177ca2347588afbf7bf1219542d02c7f,
+  "@/components/admin/SecretField#default": default_15a790addfeffe484dd465108998359a,
   "@/components/admin/AtlasPreview/AdjustedColors#default": default_fe6b8e8df9811fdf0af5e78483956a33,
   "@/components/admin/AtlasPreview/MapPreviewField#default": default_ba43c0b4ef44620ea1a4f498747959e8,
   "@/components/admin/AtlasPreview/EmailPreviewField#default": default_bfddde23a5acec01e52744b5de11ce22,
-  "@/components/admin/AtlasPreview/BrandingColorsLabel#default": default_9a29105b391a89da2928a947fda83733,
-  "@/components/admin/SecretField#default": default_15a790addfeffe484dd465108998359a,
+  "@/components/admin/AtlasPreview/BrandingLabel#default": default_61fff3f61510769391a1dd674aadb4a9,
   "@/components/admin/AbuseScore/AbuseScoreCell#default": default_acdce971efa051c30eee554c2f9f8336,
   "@/components/admin/AbuseScore/AbuseScoreField#default": default_d600b4f81bb40d92e487891c4971de20,
   "@/components/admin/InstallGuide/InstallView#default": default_a86ea17da05fe19d05690105977131bd,
@@ -188,8 +192,6 @@ export const importMap = {
   "@/components/admin/ScheduleSummary#default": default_694d4100fd066d11aca6d41604a80bc0,
   "@/components/admin/RangeSlider#default": default_7994614945cfe693dd6db5da6470f962,
   "@/components/admin/RegionCreatePrefill#default": default_b3cee161bebb1edefc1eda122400dd67,
-  "@/components/admin/ManagerContacts#default": default_d9e2d7280c4a9b9d049a85dcf55601cd,
-  "@/components/admin/ManagerPicker#default": default_920b932a5bbe99ab29bad016b2f00f28,
   "@/components/admin/AddressSearchField#default": default_ef5838f2c1b8d0747618a584b33f2f1e,
   "@/components/admin/RegionEvents#default": default_efabfd45ae44c926b547917c01146c1d,
   "@/components/admin/AddChildRegionButton#default": default_f15760648f21b91f3f2a0494c08e91bc,

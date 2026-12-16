@@ -1,3 +1,4 @@
+import type { Appearance } from './AppearancePreview'
 import type { DocumentViewServerProps } from 'payload'
 
 import { Gutter, SetDocumentStepNav } from '@payloadcms/ui'
@@ -16,7 +17,8 @@ import type { Client } from '@/payload-types'
 import { USER_EMAIL_FROM } from '@/plugins/email'
 
 import { CenteredNotice } from '../CenteredNotice'
-import { type Appearance, InstallGuide } from './InstallGuide'
+import { AppGuide } from './AppGuide'
+import { InstallGuide } from './InstallGuide'
 import styles from './InstallGuide.module.css'
 import { loadInstallRecord } from './installRecord'
 
@@ -33,7 +35,7 @@ import { loadInstallRecord } from './installRecord'
  * the database adapter rather than through `payload.findByID`, and why it does
  * that **after** re-reading the document with the caller's own `req` and
  * `overrideAccess: false`. That read is the gate: a manager who does not manage
- * this service is refused there, and the tab is never rendered.
+ * this website or app is refused there, and the tab is never rendered.
  *
  * ⚠ **This is the same authority `POST /api/clients/:id/api-key/reveal`
  * requires**, and all four of its gates are applied: admin access (by routing —
@@ -66,7 +68,7 @@ export default async function InstallView(
     <SetDocumentStepNav
       collectionSlug="clients"
       id={Number.isInteger(clientId) ? clientId : undefined}
-      pluralLabel="Services"
+      pluralLabel="Websites / Apps"
       useAsTitle={req.payload.collections.clients.config.admin?.useAsTitle}
       view="Install"
     />
@@ -81,9 +83,15 @@ export default async function InstallView(
   if (!Number.isInteger(clientId)) {
     return notice(
       'Not yet',
-      'Save this service first. There is nothing to install until it has a key.',
+      'Save this website or app first. There is nothing to install until it has a key.',
     )
   }
+
+  const unavailable = () =>
+    notice(
+      'Not available',
+      'You do not manage this website or app, so its install details are not shown.',
+    )
 
   // The gate. `overrideAccess: false` with the caller's own `req` is what makes
   // the document-manager path decide, exactly as it does for the edit view.
@@ -97,16 +105,39 @@ export default async function InstallView(
       req,
     })
   } catch {
-    return notice(
-      'Not available',
-      'You do not manage this service, so its install details are not shown.',
-    )
+    return unavailable()
   }
+  const record = await loadInstallRecord(req, clientId)
+  if (!record) return unavailable()
 
   if (!client.roles?.includes('sahaj-atlas-client')) {
     return notice(
       'No atlas to install',
-      'This service does not use the Sahaj Atlas yet. An admin can turn it on under Edit → Config → Access.',
+      `This ${record.client.type === 'app' ? 'app' : 'website'} does not use the Sahaj Atlas yet. An admin can turn it on under Edit → Config → Access.`,
+    )
+  }
+
+  const apiKey = await revealApiKey(props, clientId)
+  const appearance = await readAppearance(props, client)
+  const editUrl = formatAdminURL({
+    adminRoute: req.payload.config.routes.admin,
+    path: `/collections/clients/${clientId}`,
+  })
+
+  if (client.type === 'app') {
+    return (
+      <>
+        {stepNav}
+        <AppGuide
+          apiKey={apiKey}
+          appearance={appearance}
+          banners={record.banners}
+          editUrl={editUrl}
+          milestones={record.milestones}
+          regionName={record.region.name}
+          widgetUrl={serverEnv.SAHAJATLAS_URL}
+        />
+      </>
     )
   }
 
@@ -114,23 +145,18 @@ export default async function InstallView(
     <>
       {stepNav}
       <InstallGuide
-        apiKey={await revealApiKey(props, clientId)}
+        apiKey={apiKey}
         clientId={clientId}
         cmsUrl={getServerUrl()}
-        editUrl={formatAdminURL({
-          adminRoute: req.payload.config.routes.admin,
-          path: `/collections/clients/${clientId}`,
-        })}
+        editUrl={editUrl}
         initialEmbedMetadata={(client.embedMetadata ?? null) as EmbedMetadata | null}
         initialLanguage={client.language ?? null}
         initialPages={client.canonical?.pages ?? null}
         initialOwned={ownedHost(client) !== null}
         initialSite={client.site ?? null}
         languageOptions={getLanguageOptions()}
-        appearance={await readAppearance(props, client)}
-        regionName={
-          (await loadInstallRecord(props.initPageResult.req, client.id))?.regionName ?? null
-        }
+        appearance={appearance}
+        region={record.region}
         widgetUrl={serverEnv.SAHAJATLAS_URL}
       />
     </>
@@ -148,7 +174,9 @@ async function readAppearance(props: DocumentViewServerProps, client: Client): P
       color3: client.color3 ?? null,
     },
     replyTo: client.supportEmail || USER_EMAIL_FROM,
-    mailingList: list?.provider ? MAILING_LIST_PROVIDER_LABELS[list.provider] : null,
+    ...(client.type === 'app'
+      ? {}
+      : { mailingList: list?.provider ? MAILING_LIST_PROVIDER_LABELS[list.provider] : null }),
   }
 }
 
@@ -173,7 +201,7 @@ async function readLogoUrl(
 }
 
 /**
- * The service's own API key, in plaintext, or `null`.
+ * The website's or app's own API key, in plaintext, or `null`.
  *
  * ⚠ **The `apiKey` field's `update` lock is evaluated here**, which is the last
  * gate Payload's own reveal endpoint applies. `managersOnlyFieldAccess` passes

@@ -75,23 +75,33 @@ export function windowStart(
 const sentToday = (watermark: null | string | undefined, runStart: Date): boolean =>
   Boolean(watermark) && watermark!.slice(0, 10) === runStart.toISOString().slice(0, 10)
 
+interface RoleWords {
+  heading: string
+  reason: string
+}
+
 /**
  * What each role is called in a digest's heading and subject, and why its email
  * reaches its reader — the `reason` finishing "You’re getting this because…".
  *
  * One entry per role, so a new role cannot be half-added.
  */
-const ROLES: Record<ManagerRole, { heading: string; reason: string }> = {
+const ROLES: Record<Exclude<ManagerRole, 'service'>, RoleWords> = {
   program: {
     heading: 'Your events',
     reason: 'you’re the contact person for classes on Sahaj Atlas',
   },
   region: { heading: 'Your regions', reason: 'you’re a region manager on Sahaj Atlas' },
-  service: {
-    heading: 'Your websites',
-    reason: 'you look after the Sahaj Atlas class map on a website',
-  },
   admin: { heading: 'Sahaj Atlas', reason: 'you’re a Sahaj Atlas administrator' },
+}
+
+/** A service manager's email says "website" or "app" by what it lists. */
+function serviceWords(items: OpenItem[]): RoleWords {
+  const apps = items.filter(({ row }) => row.kind === 'service' && row.app).length
+  const map = 'you look after the Sahaj Atlas class map'
+  if (apps === 0) return { heading: 'Your websites', reason: `${map} on a website` }
+  if (apps === items.length) return { heading: 'Your apps', reason: `${map} in an app` }
+  return { heading: 'Your websites and apps', reason: `${map} on a website and in an app` }
 }
 
 /** One role's email, plus what the run needs to record afterwards. */
@@ -254,6 +264,7 @@ export async function buildDigest(args: {
   }
 
   let openItems: DigestEmailProps['openItems']
+  let listed: OpenItem[] = []
   let closingNotes: DigestEmailProps['closingNotes'] = null
   const wholeList = due('open_items')
   const newProposals = due('new_proposals')
@@ -277,6 +288,7 @@ export async function buildDigest(args: {
       })
 
       if (items.length) {
+        listed = items
         openItems = { rows: items.map(toEmailRow) }
         parts.push(`${items.length} open item${items.length === 1 ? '' : 's'}`)
       }
@@ -314,8 +326,7 @@ export async function buildDigest(args: {
       closingNotes,
       dashboardUrl: adminUrl('/'),
       date: formatLongDate(runStart.toISOString()),
-      heading: ROLES[role].heading,
-      reason: ROLES[role].reason,
+      ...(role === 'service' ? serviceWords(listed) : ROLES[role]),
       notificationsUrl: adminUrl('/account'),
       openItems,
       recipientName: manager.name || null,

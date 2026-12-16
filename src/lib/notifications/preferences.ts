@@ -65,7 +65,7 @@ interface NotificationTypeShape<Key extends string = string> {
 
 const EVERYONE: readonly ManagerRole[] = ['program', 'region', 'service', 'admin']
 
-/** The hats that look after events. A service's managers look after its website. */
+/** The hats that look after events. A website's or app's managers look after its map. */
 const EVENT_ROLES: readonly ManagerRole[] = ['program', 'region', 'admin']
 
 /**
@@ -81,7 +81,7 @@ export const NOTIFICATION_TYPES = [
     key: 'invitation',
     title: 'New responsibilities',
     description:
-      "Sent when you're made the contact person for a class, or given a region, website, page or role",
+      "Sent when you're made the contact person for a class, or given a region, website, app, page or role",
     frequencyOptions: ['Immediate', NEVER_FREQUENCY],
     defaultFrequency: 'Immediate',
     roles: EVERYONE,

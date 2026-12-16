@@ -9,6 +9,7 @@ import type { PayloadRequest } from 'payload'
 import { APIError } from 'payload'
 
 import { hasSiteDomain, siteHosts } from '@/lib/clients/site'
+import { serverEnv } from '@/lib/env'
 import { isLivePreviewRequest } from '@/lib/utilities/previewSecret'
 import type { Client } from '@/payload-types'
 
@@ -380,8 +381,9 @@ function describeStringPreview(value: unknown): string | null {
  * (`GET /api/atlas/seo`) call it. Rules:
  *
  * - Non-client requests (managers, admin UI, server tasks): untouched.
- * - No `site.domain`: ALLOW any origin. An app's key has no site, and its
- *   requests carry no browser origin to check.
+ * - An app's key: only the map itself (`SAHAJATLAS_URL` or its www twin), which is
+ *   the one page a WebView opens with it, so a website cannot run on it.
+ * - No `site.domain` on a website: ALLOW any origin, until its address is chosen.
  * - A `site.domain`: the request `Origin` (or the `Referer` host) must be that
  *   host or its www twin (`siteHosts`), else 403.
  * - A `site.domain` naming no host — a wildcard, or anything raw SQL wrote past
@@ -412,7 +414,8 @@ export function assertClientOriginAllowed(req: PayloadRequest): void {
     return
   }
 
-  const domain = (req.user as Client).site?.domain
+  const client = req.user as Client
+  const domain = client.type === 'app' ? serverEnv.SAHAJATLAS_URL : client.site?.domain
   const patterns = siteHosts(domain)
 
   const refuse = (host: string | null, msg: string): never => {
@@ -429,13 +432,13 @@ export function assertClientOriginAllowed(req: PayloadRequest): void {
 
   if (patterns.length === 0) {
     if (!hasSiteDomain(domain)) {
-      return // No site, so no browser origin to enforce (an app's key).
+      return // No address chosen yet, so no browser origin to enforce.
     }
-    // A domain that names no host is a service nobody can enforce an origin for,
+    // A domain that names no host is a website nobody can enforce an origin for,
     // so it gets none. `hasSiteDomain` carries why this is not the branch above.
     return refuse(
       extractRequestHost(req),
-      'Client origin validation rejected: the service’s domain names no host',
+      'Client origin validation rejected: the client’s domain names no host',
     )
   }
 
@@ -448,7 +451,7 @@ export function assertClientOriginAllowed(req: PayloadRequest): void {
     return
   }
 
-  refuse(host, 'Client origin validation rejected: request host is not the service’s domain')
+  refuse(host, 'Client origin validation rejected: request host is not the client’s domain')
 }
 
 /**

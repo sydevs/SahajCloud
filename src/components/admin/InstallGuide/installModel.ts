@@ -20,7 +20,7 @@ import { isAtFailureLimit } from '@/lib/clients/verification'
 import type { Client, ClientMapPages } from '@/payload-types'
 
 import { mapPageRows, mapPagesVerdict } from './mapPageRows'
-import { PLATFORM_LABELS, SIZING_HELP, stepForCheck, TRACK_META } from './steps'
+import { SIZING_HELP, stepForCheck, TRACK_META } from './steps'
 
 /**
  * What the Install tab is showing, derived from the service's own record.
@@ -512,21 +512,18 @@ export function installBanners(model: InstallModel): BannerContent[] {
 /**
  * How one row of the progress table stands.
  *
- * `na` is a row the chosen track can never finish. It is shown, so the volunteer
- * sees what the track gives up, and left out of the count, so the count can
- * still reach the end.
+ * `elsewhere` is another website's: shown, so the volunteer learns why their page is not the
+ * region's home, and left out of the count, because it is nothing for them to finish. `quiet` is a
+ * question rather than a fault: nothing says an app nobody opened is broken.
  */
-export type MilestoneState = 'done' | 'failed' | 'todo' | 'na'
+export type MilestoneState = 'done' | 'failed' | 'todo' | 'elsewhere' | 'quiet'
 
 export interface Milestone {
-  /** One of {@link INSTALL_CONCERNS}, and the rows are in that order. */
-  id: InstallConcern
+  /** One of {@link INSTALL_CONCERNS}, and the rows are in that order; or an app's own. */
+  id: InstallConcern | 'opened' | 'channel'
   label: string
   state: MilestoneState
-  /**
-   * One of {@link MILESTONE_STATUS}, "Checking…" while a check runs, or "Not
-   * available for <kind of site>" for a row the site can never finish.
-   */
+  /** One of {@link MILESTONE_STATUS}, or "Checking…" while a check runs. */
   status: string
   /** A second line under the label, where there is something specific to say. */
   note?: string
@@ -537,22 +534,42 @@ export const MILESTONE_STATUS: Record<MilestoneState, string> = {
   done: 'Done',
   todo: 'Not yet',
   failed: 'Needs fixing',
-  na: 'Not available',
+  elsewhere: 'Claimed by another website',
+  quiet: 'Still working?',
+}
+
+/** One row of the progress table, its status the state's own word. */
+export function milestone(
+  id: Milestone['id'],
+  label: string,
+  state: MilestoneState,
+  note?: string,
+): Milestone {
+  return { id, label, state, status: MILESTONE_STATUS[state], ...(note ? { note } : {}) }
+}
+
+/** The region this website could hold the atlas links of, and who holds them now. */
+export interface RegionStanding {
+  /** The region's name, or `null` for a worldwide map. */
+  name: string | null
+  /** Whether the Atlas config names this website for every region without one of its own. */
+  fallback: boolean
+  /** The public name of another website holding them, or `null`. */
+  heldBy: string | null
 }
 
 /**
  * The progress table: what is done, in the order it happens.
  *
  * Every label is a thing and its state ("Atlas detected"), and every status is
- * one of four words, so the rows can be read down the column. What is specific
+ * one of a few words, so the rows can be read down the column. What is specific
  * to one row — where the atlas was found, how many search problems — goes in
  * its note.
  *
- * ⚠ **A row the track can never finish is `na`**: shown, and out of the count.
- * An iframe has neither class addresses nor search listings; a Squarespace page
- * has addresses, as `?atlas=` links, but no listings (`TrackMeta.classAddresses`,
- * `TrackMeta.searchListings`). Every track needs room for the map, so that row is
- * never `na`.
+ * ⚠ **A row the site can never finish is left out**: a worldwide map claims no region, an iframe
+ * has neither class addresses nor search listings, and a Squarespace page has addresses, as
+ * `?atlas=` links, but no listings (`TrackMeta.classAddresses`, `TrackMeta.searchListings`). What
+ * such a track gives up is its own caveat, shown where the track is chosen.
  *
  * **Class addresses are done in either shape.** A `?atlas=` link is an address a
  * visitor can share and land on; serving `/classes/ca/ontario` as well is what
@@ -560,129 +577,117 @@ export const MILESTONE_STATUS: Record<MilestoneState, string> = {
  */
 export function buildMilestones(args: {
   model: InstallModel
-  /** Whether this service's site is the home for its region's links (`canonical.owned`). */
+  /** Whether this website is the home for its region's links (`canonical.owned`). */
   owned: boolean
-  /** `null` until one is chosen. Its platform names a Not available status — "Iframe only". */
+  /** `null` until one is chosen. */
   track: TrackMeta | null
-  /** The service's region, named in the Region claimed note; `null` is Worldwide. */
-  regionName: string | null
+  region: RegionStanding
   /** The host the volunteer typed, for the notes, until a canonical embed names one. */
   host?: string | null
 }): Milestone[] {
-  const { model, owned, regionName, track } = args
+  const { model, owned, region, track } = args
   // Off the model, so the banners and the progress table cannot read two different records of
   // the same page.
   const verification = model.setupPage
   const searchListings = track?.searchListings !== false
   const classAddresses = track?.classAddresses !== false
-  const siteKind = track ? PLATFORM_LABELS[track.platform] : undefined
   const [first, ...rest] = model.reported
   const site = verification?.verified?.domain ?? args.host ?? first?.host ?? 'your site'
   const problems = model.failures.length + model.mapPagesVerdict.problems.length
-  const row = (
-    id: Milestone['id'],
-    label: string,
-    state: MilestoneState,
-    note?: string,
-    /** What a `na` row is not available for, when it is not the kind of site. */
-    naFor?: string,
-  ): Milestone => ({
-    id,
-    label,
-    state,
-    status:
-      state === 'na' && (naFor ?? siteKind)
-        ? `${MILESTONE_STATUS.na} for ${naFor ?? siteKind}`
-        : MILESTONE_STATUS[state],
-    ...(note ? { note } : {}),
-  })
-
   // Off the stage, never `verification.verified` again: that one reads a
-  // released service as confirmed, which is the defect the stage above fixes.
-  const confirmed: Milestone = ['verified', 'warnings'].includes(model.stage)
-    ? row('confirmed', 'Install confirmed', 'done')
+  // released website as confirmed, which is the defect the stage above fixes.
+  const live = model.stage === 'verified' || model.stage === 'warnings'
+
+  const confirmed: Milestone = live
+    ? milestone('confirmed', 'Install confirmed', 'done')
     : model.stage === 'failed'
-      ? row('confirmed', 'Install confirmed', 'failed', 'We could not open your page')
+      ? milestone('confirmed', 'Install confirmed', 'failed', 'We could not open your page')
       : {
-          ...row('confirmed', 'Install confirmed', 'todo'),
+          ...milestone('confirmed', 'Install confirmed', 'todo'),
           ...(model.stage === 'verifying' ? { status: 'Checking…' } : {}),
         }
 
   // Only a confirmed install has an answer about its size. Read off `problems`, so the row and the
   // banner agree; the banner is what quotes the measured box.
   const room: Milestone = model.problems.includes('room')
-    ? row(
+    ? milestone(
         'room',
         'Map size',
         'failed',
         `Embed size must be increased to at least ${MIN_EMBED_BOX} pixels.`,
       )
-    : ['verified', 'warnings'].includes(model.stage)
-      ? row('room', 'Map size', 'done', `The map has room where you put it on ${site}`)
-      : row('room', 'Map size', 'todo')
+    : live
+      ? milestone('room', 'Map size', 'done', `The map has room where you put it on ${site}`)
+      : milestone('room', 'Map size', 'todo')
 
   const probe = verification?.routingProbe?.verdict
   return [
     first
-      ? row(
+      ? milestone(
           'seen',
           'Atlas detected',
           'done',
           `${first.host}${first.mount}${rest.length > 0 ? ` and ${rest.length} more` : ''}`,
         )
-      : row('seen', 'Atlas detected', 'todo'),
+      : milestone('seen', 'Atlas detected', 'todo'),
     confirmed,
     room,
-    owned
-      ? row(
-          'region',
-          'Region claimed',
-          'done',
-          `Atlas links for ${regionName ?? 'regions without a site of their own'} lead to ${site}`,
-        )
-      : !classAddresses
-        ? row('region', 'Region claimed', 'na', 'Only a page that gives each class its own link')
-        : regionName === null
-          ? row(
-              'region',
-              'Region claimed',
-              'na',
-              'Your map shows the whole world',
-              'a worldwide map',
-            )
-          : row(
-              'region',
-              'Region claimed',
-              'todo',
-              `Atlas links for ${regionName} will lead to ${site}`,
-            ),
-    !classAddresses
-      ? row('routing', 'Class addresses', 'na', 'An iframe cannot change your page’s address')
-      : probe
-        ? row(
-            'routing',
-            'Class addresses',
-            'done',
-            `Each class has its own shareable link on ${site}`,
-          )
-        : row('routing', 'Class addresses', 'todo'),
-    !searchListings
-      ? row('search', 'Search listings', 'na', 'Search engines see one page, not each class')
-      : !verification?.seo
-        ? row('search', 'Search listings', 'todo')
-        : problems > 0
-          ? row(
-              'search',
-              'Search listings',
-              'failed',
-              `${problems} problem${problems === 1 ? '' : 's'}, marked in red`,
-            )
-          : row(
-              'search',
-              'Search listings',
-              'done',
-              `Google can read information about your classes on ${site}`,
-            ),
+    ...regionMilestone({ classAddresses, owned, region, site }),
+    ...(!classAddresses
+      ? []
+      : [
+          probe
+            ? milestone(
+                'routing',
+                'Class addresses',
+                'done',
+                `Each class has its own shareable link on ${site}`,
+              )
+            : milestone('routing', 'Class addresses', 'todo'),
+        ]),
+    ...(!searchListings
+      ? []
+      : [
+          !verification?.seo
+            ? milestone('search', 'Search listings', 'todo')
+            : problems > 0
+              ? milestone(
+                  'search',
+                  'Search listings',
+                  'failed',
+                  `${problems} problem${problems === 1 ? '' : 's'}, marked in red`,
+                )
+              : milestone(
+                  'search',
+                  'Search listings',
+                  'done',
+                  `Google can read information about your classes on ${site}`,
+                ),
+        ]),
+  ]
+}
+
+/** The Region claimed row, or none for a website that can never hold a region's links. */
+function regionMilestone(args: {
+  classAddresses: boolean
+  owned: boolean
+  region: RegionStanding
+  site: string
+}): Milestone[] {
+  const { classAddresses, owned, region, site } = args
+  const place = region.name ?? 'regions without a website of their own'
+  const row = (state: MilestoneState, note: string) => [
+    milestone('region', 'Region claimed', state, note),
+  ]
+  if (owned) return row('done', `Atlas links for ${place} lead to ${site}`)
+  if (!classAddresses || (region.name === null && !region.fallback)) return []
+  if (!region.heldBy) return row('todo', `Atlas links for ${place} will lead to ${site}`)
+  const note = `Atlas links for ${place} lead there. Ask an admin if that’s wrong.`
+  return [
+    {
+      ...milestone('region', 'Region claimed', 'elsewhere', note),
+      status: `Claimed by ${region.heldBy}`,
+    },
   ]
 }
 
@@ -695,8 +700,7 @@ interface RecordArgs {
   pages: ClientMapPages | null | undefined
   embedMetadata: EmbedMetadata | null | undefined
   owned: boolean
-  /** `null` for a worldwide map. */
-  regionName: string | null
+  region: RegionStanding
 }
 
 /**
@@ -714,7 +718,7 @@ export function installForRecord(args: RecordArgs): {
   model: InstallModel
   milestones: Milestone[]
 } {
-  const { site, embedMetadata, pages, owned, regionName } = args
+  const { site, embedMetadata, pages, owned, region } = args
   const model = buildInstallModel({
     embedMetadata,
     site,
@@ -729,15 +733,15 @@ export function installForRecord(args: RecordArgs): {
       model,
       owned,
       track: site?.track ? TRACK_META[site.track] : null,
-      regionName,
+      region,
       host: site?.domain,
     }),
   }
 }
 
-/** How many of the milestones a site can reach are done. A `na` row is in neither count. */
+/** How many of the milestones are done. A row another website holds is in neither count. */
 export function installProgress(milestones: Milestone[]): { done: number; total: number } {
-  const counted = milestones.filter((milestone) => milestone.state !== 'na')
+  const counted = milestones.filter((milestone) => milestone.state !== 'elsewhere')
   return {
     done: counted.filter((milestone) => milestone.state === 'done').length,
     total: counted.length,
@@ -746,11 +750,10 @@ export function installProgress(milestones: Milestone[]): { done: number; total:
 
 /**
  * The claim answers worth a banner of their own. `worldwide` and
- * `no-class-addresses` are not here: neither is something to fix, and the status
- * table already says what each means.
+ * `no-class-addresses` are not here: neither is something to fix.
  */
 const CLAIM_TITLES: Partial<Record<ClaimResult['status'], string>> = {
-  taken: 'Another site already has this region',
+  taken: 'Another website already has this region’s links',
   'unknown-mount': 'We have not seen this page yet',
 }
 

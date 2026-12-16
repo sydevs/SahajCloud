@@ -10,7 +10,7 @@ import { InstallProgressBar } from './InstallProgress'
 import { loadInstallRecord } from './installRecord'
 
 /**
- * Where this service's atlas lives, read-only, at the top of the Atlas tab.
+ * Where this website's or app's atlas lives, read-only, at the top of the Atlas tab.
  *
  * The Install tab owns all of it — the address, the region's meaning, how far
  * the install has got — so this shows the answer and links there, rather than
@@ -24,7 +24,8 @@ const InstallSummary: UIFieldServerComponent = async ({ data, payload, req }) =>
 
   const record = await loadInstallRecord(req, id)
   if (!record) return null
-  const { client, owned, regionName, milestones } = record
+  const { client, owned, region, milestones } = record
+  const app = client.type === 'app'
   const installUrl = formatAdminURL({
     adminRoute: payload.config.routes.admin,
     path: `/collections/clients/${id}/install`,
@@ -33,19 +34,24 @@ const InstallSummary: UIFieldServerComponent = async ({ data, payload, req }) =>
   return (
     <SummaryCard
       items={[
-        { label: 'Embed location', value: primaryPageUrl(client.site) ?? 'Not set yet' },
+        ...(app
+          ? []
+          : [{ label: 'Embed location', value: primaryPageUrl(client.site) ?? 'Not set yet' }]),
         {
           label: 'Region',
-          value: `${regionName ?? 'Worldwide'}${
+          value: `${region.name ?? 'Worldwide'}${
             owned
-              ? regionName === null
+              ? region.name === null
                 ? ' — classes in regions without a site of their own are linked to your website'
                 : ' — all classes in this region are linked to your website'
               : ''
           }`,
         },
       ]}
-      link={{ href: installUrl, label: 'Change these on the Install tab' }}
+      link={{
+        href: installUrl,
+        label: app ? 'Open the Install tab' : 'Change these on the Install tab',
+      }}
     >
       <InstallProgressBar milestones={milestones} />
     </SummaryCard>

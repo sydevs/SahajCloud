@@ -104,8 +104,8 @@ export interface SiteFields {
  * ⚠ **One domain, exactly, plus its twin.** A site served at both
  * `sahajayoga.ca` and `www.sahajayoga.ca` is one site, and the browser sends
  * whichever the visitor typed; any other host is another site, which needs a
- * service of its own. Empty when no domain is set, which the origin check reads
- * as "no browser origin to enforce" — an app's key, whose requests carry none.
+ * record of its own. Empty when no domain is set, which the origin check reads
+ * as "no browser origin to enforce".
  */
 export function siteHosts(domain: string | null | undefined): string[] {
   const host = normalizeHost(domain)
@@ -122,8 +122,7 @@ export function siteHosts(domain: string | null | undefined): string[] {
  * whose domain is no bare host — a wildcard, or a value raw SQL wrote past
  * `siteDomainValidate`. Reading those two alike turns the gate off for the
  * second: a key restricted to `*.sahajayoga.ca` would be accepted from every
- * origin. No domain is an app's key, whose requests carry no browser origin. A
- * domain we refuse is a misconfigured site, and gets no origin.
+ * origin. A domain we refuse is a misconfigured site, and gets no origin.
  */
 export function hasSiteDomain(domain: string | null | undefined): boolean {
   return Boolean(domain?.trim())

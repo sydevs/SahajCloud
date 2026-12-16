@@ -23,7 +23,7 @@ function toRow(item: OpenItem): OpenItemsRow {
       : null,
     href: adminDocPath(own.collection, own.id, own.view),
     id: `${item.row.kind}-${item.row.id}`,
-    kind: item.row.kind,
+    kind: item.row.kind === 'service' && item.row.app ? 'app' : item.row.kind,
     lines: item.placing.lines,
     statuses: item.statuses.map(({ key, label, pill }) => ({ key, label, pill })),
     subtitle: item.row.kind === 'event' ? (item.row.timing ?? '') : '',

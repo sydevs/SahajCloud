@@ -15,14 +15,15 @@ import { installProgress } from './installModel'
 
 /**
  * One look per state, shared by the row's badge and its status word: filled in
- * the state's colour once it has an answer, outlined before, dashed when the
- * site can never reach it.
+ * the state's colour once it has an answer, outlined before, dashed when
+ * another website holds it.
  */
 const STATE_LOOK: Record<MilestoneState, { tone: Tone; fill: NumberBadgeFill; status: string }> = {
   done: { tone: 'success', fill: 'solid', status: styles.statusDone },
   failed: { tone: 'danger', fill: 'solid', status: styles.statusFailed },
   todo: { tone: 'neutral', fill: 'outline', status: styles.statusTodo },
-  na: { tone: 'neutral', fill: 'dashed', status: styles.statusNa },
+  elsewhere: { tone: 'neutral', fill: 'dashed', status: styles.statusElsewhere },
+  quiet: { tone: 'warning', fill: 'solid', status: styles.statusWarning },
 }
 
 /** The sidebar's progress: a count, a bar, and one row per milestone. */
@@ -43,13 +44,7 @@ export function InstallProgress({ milestones }: { milestones: Milestone[] }): Re
                   value={index + 1}
                 />
                 <span>
-                  <span
-                    className={
-                      milestone.state === 'na' ? styles.milestoneNa : styles.milestoneLabel
-                    }
-                  >
-                    {milestone.label}
-                  </span>
+                  <span className={styles.milestoneLabel}>{milestone.label}</span>
                   {milestone.note ? (
                     <span className={styles.milestoneNote}>{milestone.note}</span>
                   ) : null}
@@ -76,8 +71,7 @@ export function InstallProgress({ milestones }: { milestones: Milestone[] }): Re
 
 /**
  * The count and the bar on their own, for a place that shows how far an install
- * has got without its table — the Atlas tab's summary. A row the site can never
- * finish is out of the count, as it is in the table.
+ * has got without its table — the Atlas tab's summary.
  */
 export function InstallProgressBar({
   milestones,

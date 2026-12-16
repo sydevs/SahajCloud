@@ -110,14 +110,17 @@ function resolveClientLogoUrl(logo: Client['logo']): string | null {
   return getCloudflareImagesUrl(logo.filename, EMAIL_LOGO_VARIANT) ?? null
 }
 
+/** The name seekers know. Not a project's label, which managers read ("WeMeditate Web"). */
+const DEFAULT_PUBLIC_TITLE = 'We Meditate'
+
 /**
- * Resolve the branding for an email sent on behalf of a **client service**.
+ * Resolve the branding for an email sent on behalf of a **website or app**.
  *
- * Registrant-facing mail is branded with the service the registration came
- * from, not with Sahaj Atlas itself. Each field falls back independently: the
- * name and colours to the `sahaj-atlas` project brand, the logo to the We
- * Meditate icon — the default logo the Install tab previews for a service with
- * none (`DEFAULT_SERVICE_LOGO`) — so a client that has configured only a colour
+ * Registrant-facing mail is branded with the one the registration came through,
+ * not with Sahaj Atlas itself. Each field falls back independently: the colours
+ * to the `sahaj-atlas` project brand, the name and logo to We Meditate's — a
+ * seeker knows that name, and the Install tab previews that logo
+ * (`DEFAULT_SERVICE_LOGO`) — so a client that has configured only a colour
  * still gets a sensible product name and icon.
  *
  * Only the client-scoped path is new — `getEmailBrand` and every manager/auth
@@ -138,7 +141,7 @@ export function getClientEmailBrand(
   }
 
   return {
-    productName: clientPublicTitle(client) ?? fallback.productName,
+    productName: clientPublicTitle(client) ?? DEFAULT_PUBLIC_TITLE,
     colors,
     linkColor: brandLinkColor(colors),
     // A service has no icons of its own, so an action icon stays the Atlas one.

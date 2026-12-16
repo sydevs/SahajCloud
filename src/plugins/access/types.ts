@@ -61,11 +61,13 @@ export type VirtualRoleUser = Partial<
  * Works with any auth collection (managers, clients, or custom).
  */
 export type TypedAuthUser = TypedUser &
-  Partial<Pick<Manager, 'currentProject' | 'type'>> &
+  Partial<Pick<Manager, 'currentProject'>> &
   Partial<Pick<Client, 'enabled'>> &
   VirtualRoleUser & {
     /** Auth collection this user belongs to */
     collection: 'managers' | 'clients'
+    /** ⚠ Each collection has a `type` of its own, so read `collection` before it. */
+    type?: Client['type'] | Manager['type']
     /**
      * User's roles — a flat array for clients, a per-locale record for managers.
      *

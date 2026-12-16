@@ -5,9 +5,11 @@ import { isValidWixPrefix } from '@/lib/atlas/wixPrefix'
 import type { SiteTrack } from '@/lib/clients/site'
 import { siteHosts } from '@/lib/clients/site'
 import type { SeoCheckId } from '@/lib/clients/verification'
+import { LOCALE_CODES } from '@/lib/locales'
 
 import {
   CONTENT_ELEMENT_ID,
+  customServerTemplate,
   widgetSnippet,
   wixCustomElementSettings,
   wixPageCodeTemplate,
@@ -65,6 +67,8 @@ export type StepId =
   | 'snippet'
   | 'catch-all'
   | 'render-seo'
+  | 'app-screen'
+  | 'try-it'
 
 /**
  * The plugin's release zip, at an address that never changes.
@@ -114,7 +118,14 @@ export type Action =
       items?: string[]
       /** A choice the volunteer makes here, which changes the snippet below it. */
       choice?: 'embed-height'
+      table?: ReferenceTable
     }
+
+/** Rows a developer looks one thing up in. The first cell names the row. */
+export interface ReferenceTable {
+  headings: string[]
+  rows: string[][]
+}
 
 export interface Step {
   id: StepId
@@ -186,8 +197,8 @@ export interface TrackMeta {
    * a site whose own canonical tag sends every class address back to the page.
    *
    * The CMS skips its search checks on such a site (`hasSearchListings`, which
-   * must agree), and the tab ignores any stored from an earlier track: the
-   * Search listings row reads Not available.
+   * must agree), and the tab ignores any stored from an earlier track and
+   * leaves the Search listings row out.
    */
   searchListings?: false
   /**
@@ -699,7 +710,7 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
                   kind: 'html',
                 },
               },
-              'The map starts using the new addresses once Region claimed shows Done. From then on, links already shared in the ?atlas= form open the main atlas page.',
+              'From then on, links already shared in the ?atlas= form open the main atlas page.',
             ],
           },
           {
@@ -707,11 +718,35 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
             title: 'Add each page’s title and text on your server',
             actions: [
               {
-                text: `Each time your server builds a page under ${values.atlasUrl}, have it ask Sahaj Atlas about that page first. Send the part of the address after ${values.atlasUrl} as \`route\` (\`/\` for the atlas page itself), and the page’s language as \`locale\`, such as \`en\` or \`de\`:`,
+                text: `Each time your server builds a page under ${values.atlasUrl}, have it ask Sahaj Atlas about that page first:`,
                 snippet: {
                   label: 'Page details',
-                  value: `GET ${cms}/api/atlas/seo?route=/ca/ontario&locale=en\n${auth}`,
+                  value: `GET ${cms}/api/atlas/seo?route=/ca/ontario&locale=en&page=${encodeURIComponent(values.pageUrl)}&home=\n${auth}`,
                   kind: 'text',
+                },
+              },
+              {
+                text: 'Send these with it:',
+                table: {
+                  headings: ['Name', 'What to send'],
+                  rows: [
+                    [
+                      '`route`',
+                      `The part of the address after ${values.atlasUrl}, such as \`/ca/ontario\`. For the atlas page itself, send \`/\`.`,
+                    ],
+                    [
+                      '`locale`',
+                      `The page’s language, as one of: ${LOCALE_CODES.join(', ')}. Anything else gets an error, so send \`en\` for \`en-GB\`.`,
+                    ],
+                    [
+                      '`page`',
+                      'The atlas page’s own address, without the route. If each language has its own atlas page, send the one being built.',
+                    ],
+                    [
+                      '`home`',
+                      'Empty. If you add a `home` to the snippet from step 3, send the same value here.',
+                    ],
+                  ],
                 },
               },
               {
@@ -725,13 +760,29 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
                   '`content` as text in the page body, beside the map rather than inside it: class names, times and addresses, so search engines can read what the map shows.',
                 ],
               },
+              {
+                text: 'Three answers need something else:',
+                items: [
+                  'Status 404: there is no such class or place. Show your own “Page not found” page, with status 404.',
+                  `A \`canonical\` under ${values.pageUrl} that is not the address being built: the place has moved. Redirect there, with status 301.`,
+                  'Any other error, or no answer within four seconds: show the page with a title of your own, because the map still works. Unless it is the atlas page itself, add `<meta name="robots" content="noindex">`, so search engines come back for it later.',
+                ],
+              },
               'Keep each answer for up to five minutes, for each address and language, instead of asking again on every visit.',
               {
-                text: 'Add every address this lists to your site’s own sitemap, so search engines find each class:',
+                text: 'Add every address this lists to your site’s own sitemap, so search engines find each class. Ask again once a day, and keep the last list when there is no answer:',
                 snippet: {
                   label: 'Sitemap',
-                  value: `GET ${cms}/api/atlas/sitemap\n${auth}`,
+                  value: `GET ${cms}/api/atlas/sitemap?page=${encodeURIComponent(values.pageUrl)}&home=\n${auth}`,
                   kind: 'text',
+                },
+              },
+              {
+                text: 'Here is all of it in JavaScript. In another language, the steps are the same:',
+                snippet: {
+                  label: 'Example server code',
+                  value: customServerTemplate(values),
+                  kind: 'javascript',
                 },
               },
             ],
@@ -741,6 +792,10 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
     }),
 
     squarespace: track('squarespace', {
+      caveat: {
+        title: 'No search listings',
+        text: 'Each class has a link to share, but Squarespace shows search engines only your one atlas page, so classes do not get search results of their own.',
+      },
       requires: {
         title: 'Requires Squarespace Core or higher',
         text: 'The map needs a paid Core, Plus or Advanced plan (or an older Business or Commerce plan), on a site set to Public.',
@@ -807,9 +862,8 @@ export function stepForCheck(track: Track, check: StepCheckId): StepId {
  * deliberately no server-side detection: a guess about somebody's hosting that
  * turns out wrong is worse than asking.
  *
- * `savedDomain` is the domain the service had when the tab opened. A service is
- * one site, and its key works on that site alone, so an address on another
- * domain moves the whole service there — which deserves a warning, not silence.
+ * `savedDomain` is the domain the website had when the tab opened. Its key works
+ * on that domain alone, so an address on another one moves the whole install there — which deserves a warning, not silence.
  */
 export function hostHints(args: {
   address: AtlasAddress
@@ -827,8 +881,8 @@ export function hostHints(args: {
   if (saved.length > 0 && !saved.includes(host)) {
     hints.push({
       tone: 'warning',
-      title: `This moves the service to ${host}`,
-      text: `The map will only load on ${host} from now on. A second site needs a service of its own.`,
+      title: `This moves your map to ${host}`,
+      text: `The map will only load on ${host} from now on. A second website needs its own entry in Websites / Apps, which an admin can add.`,
     })
   }
 

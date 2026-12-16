@@ -96,9 +96,10 @@ export const verifyEmbedOnDemand: Endpoint = {
     const client = found.client
     const clientId = client.id
 
-    const mount = primaryPageUrl(client.site)
+    // An app's record may still name a site from before it was one, and has no page to load.
+    const mount = client.type === 'app' ? null : primaryPageUrl(client.site)
     if (!mount) {
-      return errorResponse('This service has no atlas address yet.', 400)
+      return errorResponse('There is no atlas address to check yet.', 400)
     }
 
     const claim = await claimRegion(req, client)
@@ -234,12 +235,13 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
     if (!errors?.some((entry) => entry.path === 'canonical.owned')) {
       return {
         status: 'not-claimed',
-        message: `We could not update this service, so nothing was changed. Ask a maintainer to take a look. (${said})`,
+        message: `We could not save that, so nothing was changed. Ask an admin to take a look. (${said})`,
       }
     }
     return {
       status: 'taken',
-      message: `Another site is already the home for this region’s atlas links, so nothing was changed. Ask a maintainer which site should have them. (${said})`,
+      message:
+        'Another website already has this region’s atlas links, so nothing was changed. Ask an admin if that’s wrong.',
     }
   }
 

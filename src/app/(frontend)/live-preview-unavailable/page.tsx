@@ -31,12 +31,12 @@ const REASONS: Record<string, { title: string; body: string }> = {
     body: 'There is nothing on this tab for it to show. Open the Atlas tab to see the map, and the colours and logo as a visitor will.',
   },
   'no-atlas-role': {
-    title: 'This service has no atlas',
-    body: 'An administrator can give this service the Sahaj Atlas role under Access. The map appears here once it has one.',
+    title: 'No atlas to preview',
+    body: 'An administrator can give this website or app the Sahaj Atlas role under Access. The map appears here once it has one.',
   },
   'no-classes': {
     title: 'This region has no published classes yet',
-    body: 'The map shows the classes published in this service’s region, and there are none yet. Publish one under Events and it will appear here.',
+    body: 'The map shows the classes published in the region of this website or app, and there are none yet. Publish one under Events and it will appear here.',
   },
   'no-key': {
     title: 'Live preview is not configured',

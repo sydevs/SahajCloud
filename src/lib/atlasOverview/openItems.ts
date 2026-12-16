@@ -8,6 +8,7 @@ import { labelForPath } from '@/collections/UserSubmissions/lifecycle/proposedCh
 import { OPEN_REVIEW_STATUSES, VERDICT_LABELS } from '@/collections/UserSubmissions/statuses'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import { getRegionManagers, getRegionTree, type RegionTree } from '@/lib/atlas/regionTree'
+import { appQuietSince } from '@/lib/clients/appReport'
 import {
   hasSearchListings,
   ownedHost,
@@ -308,13 +309,13 @@ function loadFailedDeliveries(req: PayloadRequest): Promise<OpenItemRow[]> {
 }
 
 /**
- * The atlas services whose map is missing or whose last SEO checks failed: a
- * service scope's own, or every one for an admin (#1055). Read off the stored
+ * The websites whose map is missing or whose last SEO checks failed, and the
+ * apps whose map nobody has opened for a long while: a service scope's own, or every one for an admin (#1055). Read off the stored
  * verification, so nothing here renders a page.
  *
- * An admin's list also holds every service no check has confirmed or missed
- * yet, to follow up. A service manager's digest leaves those out: the Install
- * tab already says so.
+ * An admin's list also holds every website no check has confirmed or missed
+ * yet, and every app that has never opened its map, to follow up. A service
+ * manager's digest leaves those out: the Install tab already says so.
  *
  * ⚠ **A track with no search listings is never a search problem**, whatever
  * the snapshot holds, as on the Install tab (`installModel.ts`).
@@ -322,7 +323,7 @@ function loadFailedDeliveries(req: PayloadRequest): Promise<OpenItemRow[]> {
 async function readServiceRows(
   args: OverviewArgs & { scope: Extract<OverviewScope, { role: 'admin' | 'service' }> },
 ): Promise<OpenItemRow[]> {
-  const { req, scope } = args
+  const { now, req, scope } = args
   const { docs } = await req.payload.find({
     collection: 'clients',
     where: {
@@ -339,10 +340,12 @@ async function readServiceRows(
     overrideAccess: args.overrideAccess,
     req: localeIsolatedReq(req),
     select: {
+      type: true,
       label: true,
       createdAt: true,
       updatedAt: true,
       enabled: true,
+      appReport: true,
       site: { domain: true, page: true, track: true },
       canonical: { owned: true, pages: true },
       embedMetadata: true,
@@ -352,10 +355,20 @@ async function readServiceRows(
     const head = {
       kind: 'service',
       id: doc.id,
-      title: doc.label?.trim() || 'Untitled service',
+      title: doc.label?.trim() || 'Untitled website or app',
+      app: doc.type === 'app',
     } as const
+    if (head.app) {
+      if (!doc.appReport) {
+        return scope.role === 'admin'
+          ? [{ ...head, notInstalled: 'not-detected', addedAt: doc.createdAt }]
+          : []
+      }
+      const quietSince = appQuietSince(doc.appReport, now)
+      return quietSince ? [{ ...head, notInstalled: null, quietSince }] : []
+    }
     const verification = setupPageRecord(doc)
-    // Only a service with a page is checked, so only one can have missed.
+    // Only a website with a page is checked, so only one can have missed.
     const missingOn = verification?.failureCount ? primaryPageUrl(doc.site) : null
     // ⚠ A page never confirmed but already missed by a check stays "Map not
     // found" (`!missingOn`): that install started, and the miss says why.
@@ -465,7 +478,7 @@ async function countRegionPrograms(
  */
 export async function loadOpenItems(args: OverviewArgs): Promise<OpenItemsResult> {
   const { now, req, scope } = args
-  // A service's list is its websites alone: no events, no region tree.
+  // A service manager's list is their websites and apps alone: no events, no region tree.
   if (scope.role === 'service') {
     const rows = await readServiceRows({ ...args, scope })
     return { items: sortOpenItems(rows.map((row) => openItem(row, now))), progress: null }

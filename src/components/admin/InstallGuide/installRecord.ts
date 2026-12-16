@@ -2,38 +2,57 @@ import type { PayloadRequest } from 'payload'
 
 import { cache } from 'react'
 
+import { regionHolder } from '@/collections/Clients/regionClaim'
+import { getCanonicalFallbackClientId } from '@/lib/atlas/regionOwners'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { ownedHost } from '@/lib/clients/site'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
 
-import { installForRecord, type InstallModel, type Milestone } from './installModel'
+import { appInstall } from './appModel'
+import {
+  type BannerContent,
+  installBanners,
+  installForRecord,
+  installNeedsAttention,
+  type Milestone,
+  type RegionStanding,
+} from './installModel'
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
 
 interface InstallRecord {
   client: Pick<
     Client,
-    'roles' | 'enabled' | 'site' | 'region' | 'canonical' | 'embedMetadata' | 'language'
+    | 'type'
+    | 'roles'
+    | 'enabled'
+    | 'site'
+    | 'region'
+    | 'canonical'
+    | 'embedMetadata'
+    | 'language'
+    | 'appReport'
   >
-  /** Whether the service has the atlas role, and so an install at all. */
+  /** Whether the website or app has the atlas role, and so an install at all. */
   atlas: boolean
-  /** Whether its site is the home for its region's links right now (`ownedHost`). */
+  /** Whether it is the home for its region's links right now (`ownedHost`). Never, for an app. */
   owned: boolean
-  /** The region's name, `'Set'` when it cannot be read, `null` for a worldwide map. */
-  regionName: string | null
-  /** What the row says the install is showing, for the banners outside the tab. */
-  model: InstallModel
+  region: RegionStanding
+  /** What the Install tab says about the install, for the surfaces outside it. */
+  banners: BannerContent[]
+  /** Whether those banners are worth showing where nobody came to look. */
+  attention: boolean
   milestones: Milestone[]
 }
 
 /**
- * A service's install, off its stored row, for the server components that show
- * it outside the Install tab: the edit form's banners and the Atlas tab's summary.
+ * An install, off its stored row, for the server components that show it: the
+ * edit form's banners, the Atlas tab's summary, and an app's whole Install tab.
  *
  * ⚠ **`readAsRequestUser` has to come first.** A `form-state` request names its
  * own `id` past nothing but `canAccessAdmin`, so without a read under the
- * caller's own access any manager is handed any service's address, region and
+ * caller's own access any manager is handed any website's address, region and
  * install progress (#1126, `docs/rules/admin-ui.md`). Gating here rather than
  * at each caller is what covers the next one.
  *
@@ -54,6 +73,7 @@ export const loadInstallRecord = cache(
       id,
       depth: 1,
       select: {
+        type: true,
         roles: true,
         enabled: true,
         site: true,
@@ -61,6 +81,7 @@ export const loadInstallRecord = cache(
         canonical: true,
         embedMetadata: true,
         language: true,
+        appReport: true,
       },
       populate: { regions: { name: true } },
       overrideAccess: true,
@@ -69,26 +90,59 @@ export const loadInstallRecord = cache(
     })) as InstallRecord['client'] | null
     if (!client) return null
 
-    const regionName =
-      relationId(client.region) == null
-        ? null
-        : client.region && typeof client.region === 'object'
-          ? (client.region.name ?? 'Set')
-          : 'Set'
+    const atlas = Boolean(client.roles?.includes('sahaj-atlas-client'))
+    if (client.type === 'app') {
+      const region = { name: regionNameOf(client.region), fallback: false, heldBy: null }
+      return { client, atlas, owned: false, region, ...appInstall(client.appReport) }
+    }
+
     const owned = ownedHost(client) !== null
+    const region = await regionStanding(req, { id, region: client.region, owned })
+    const { model, milestones } = installForRecord({
+      site: client.site,
+      language: client.language,
+      pages: client.canonical?.pages,
+      embedMetadata: (client.embedMetadata ?? null) as EmbedMetadata | null,
+      owned,
+      region,
+    })
     return {
       client,
-      atlas: Boolean(client.roles?.includes('sahaj-atlas-client')),
+      atlas,
       owned,
-      regionName,
-      ...installForRecord({
-        site: client.site,
-        language: client.language,
-        pages: client.canonical?.pages,
-        embedMetadata: (client.embedMetadata ?? null) as EmbedMetadata | null,
-        owned,
-        regionName,
-      }),
+      region,
+      banners: installBanners(model),
+      attention: installNeedsAttention(model),
+      milestones,
     }
   },
 )
+
+/** The region's name, `'Set'` when it cannot be read, `null` for a worldwide map. */
+function regionNameOf(region: Client['region']): string | null {
+  if (relationId(region) == null) return null
+  return region && typeof region === 'object' ? (region.name ?? 'Set') : 'Set'
+}
+
+/**
+ * Who holds the region's atlas links, named for a manager of *this* website: by the other one's
+ * public address, never by the internal name an admin gave it.
+ */
+async function regionStanding(
+  req: PayloadRequest,
+  client: { id: number; region: Client['region']; owned: boolean },
+): Promise<RegionStanding> {
+  const name = regionNameOf(client.region)
+  const regionId = relationId(client.region)
+  if (regionId === null) {
+    const fallbackId = await getCanonicalFallbackClientId(localeIsolatedReq(req))
+    return { name, fallback: fallbackId === client.id, heldBy: null }
+  }
+  if (client.owned) return { name, fallback: false, heldBy: null }
+  const holder = await regionHolder(localeIsolatedReq(req), regionId, client.id)
+  return {
+    name,
+    fallback: false,
+    heldBy: holder ? (holder.site?.domain ?? holder.title ?? 'another website') : null,
+  }
+}

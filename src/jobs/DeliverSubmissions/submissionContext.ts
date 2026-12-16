@@ -3,32 +3,43 @@ import type { PayloadRequest } from 'payload'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import type { UserMessageContext } from '@/emails/UserMessageEmail'
 
-/** Said in an email subject when the relaying service cannot be resolved. */
-const UNKNOWN_CLIENT = 'Unknown service'
+/** What a message came through, for its subject and details. */
+interface MessageSource {
+  name: string
+  /** The details row's label: which of the two it is, where that is known. */
+  label: string
+}
+
+const UNKNOWN_SOURCE: MessageSource = {
+  name: 'Unknown website or app',
+  label: 'Website / App',
+}
 
 /**
- * The relaying service's name, for an email subject.
+ * The website or app a message came through.
  *
  * Read here rather than populated at `depth: 1` so the submission read stays a
  * single narrow query — and so a deleted client degrades to a label instead of
  * throwing in a job nobody is watching.
  */
-export async function clientNameFor(req: PayloadRequest, clientId: number | null): Promise<string> {
-  if (clientId == null) return UNKNOWN_CLIENT
+export async function messageSource(
+  req: PayloadRequest,
+  clientId: number | null,
+): Promise<MessageSource> {
+  if (clientId == null) return UNKNOWN_SOURCE
 
   const client = await req.payload.findByID({
     collection: 'clients',
     id: clientId,
     depth: 0,
-    select: { label: true },
+    select: { label: true, type: true },
     overrideAccess: true,
     disableErrors: true,
     req,
   })
 
-  return typeof client?.label === 'string' && client.label.trim() !== ''
-    ? client.label
-    : UNKNOWN_CLIENT
+  if (!client?.label?.trim()) return UNKNOWN_SOURCE
+  return { name: client.label, label: client.type === 'app' ? 'App' : 'Website' }
 }
 
 /**

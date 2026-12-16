@@ -835,8 +835,8 @@ export const testData = {
       collection: 'clients',
       data: createData<'clients'>({
         label: 'Test Client',
+        type: 'website',
         managers: [managerId],
-        primaryContact: managerId,
         enableAPIKey: true,
         enabled: true, // `Clients.enabled` is the key's switch
         ...overrides,

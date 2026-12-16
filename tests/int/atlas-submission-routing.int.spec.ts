@@ -311,6 +311,20 @@ describe('atlas submission routing', () => {
       }
     })
 
+    it('never offers an app’s list, whose region only says where its map opens', async () => {
+      const app = await testData.createClient(payload, admin.id, {
+        type: 'app',
+        label: 'State App',
+        region: region.state,
+        mailingList: { provider: 'brevo', listId: 'app-list', apiKey: 'key' },
+      } as never)
+      try {
+        expect(await offersMailingList(region.city)).toBe(false)
+      } finally {
+        await payload.delete({ collection: 'clients', id: app.id, overrideAccess: true })
+      }
+    })
+
     it('answers a client selecting only the flag, and skips list reads', async () => {
       const stateList = await listClient('State List 2', region.state, 'state-list-2')
       try {

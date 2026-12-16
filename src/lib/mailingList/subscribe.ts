@@ -39,7 +39,7 @@ export async function subscribeToMailingList(
     return {
       ok: false,
       code: 'not_configured',
-      message: 'This service has no mailing list configured.',
+      message: 'This website has no mailing list configured.',
       // Terminal: a job retrying this would call nothing, three times.
       retryable: false,
     }

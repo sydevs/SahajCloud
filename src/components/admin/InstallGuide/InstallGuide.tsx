@@ -1,32 +1,15 @@
 'use client'
 
-import type { Action, Notice, PlatformId, Step, TrackId } from './steps'
+import type { Appearance } from './AppearancePreview'
+import type { PlatformId, Step, TrackId } from './steps'
 import type { InstallValues } from './templates'
 
-import {
-  Button,
-  Collapsible,
-  FieldDescription,
-  FieldError,
-  SelectInput,
-  TextInput,
-} from '@payloadcms/ui'
+import { Button, FieldDescription, FieldError, SelectInput, TextInput } from '@payloadcms/ui'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
-import { CopyBlock } from '@/components/admin/CopyBlock'
 import { payloadFetcher, sendJson } from '@/components/admin/helpers/payloadApi'
-import { StackedTable } from '@/components/admin/helpers/stackedTable'
-import InfoBanner from '@/components/admin/InfoBanner'
-import { StatusIcon } from '@/components/admin/ReadinessField/StatusIcon'
 import { ToggleGroup } from '@/components/admin/ToggleGroupField/ToggleGroup'
-import {
-  ATLAS_DEFAULT_COLORS,
-  BRAND_COLOR_LABELS,
-  DEFAULT_SERVICE_LOGO,
-  effectiveColor,
-  isBrandColor,
-} from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { EmbedHeight } from '@/lib/clients/site'
 import {
@@ -40,6 +23,7 @@ import type { Client, ClientMapPages } from '@/payload-types'
 
 import { InstallBanners } from './InstallBanners'
 import styles from './InstallGuide.module.css'
+import { InstallLayout, MakeItYours } from './InstallLayout'
 import {
   alreadyVerified,
   type BannerContent,
@@ -48,11 +32,11 @@ import {
   checkOutcome,
   installBanners,
   installSettled,
+  type RegionStanding,
   sectionConfirmed,
-  type StepStatus,
 } from './installModel'
-import { InstallProgress } from './InstallProgress'
 import { MapPages } from './MapPages'
+import { Inline, NoticeBanner, StepBody, StepCard } from './StepCard'
 import {
   hostHints,
   PLATFORM_LABELS,
@@ -80,7 +64,7 @@ import {
  * step 4 waits until the atlas is detected and confirmed: it builds on a working
  * map, and on Wix it starts by renaming the page step 3 made.
  *
- * **Everything it knows comes off the service's own record**, re-read on a
+ * **Everything it knows comes off the website's own record**, re-read on a
  * timer, and every choice made here is saved back to it as it is made
  * (`useSiteSave`): the kind of site, the address, the map's height and the
  * site's language. Reopening the tab picks up where it was left. The edit form
@@ -98,11 +82,11 @@ type CheckSource = 'sidebar' | 'section3' | 'section4'
 
 interface InstallGuideProps {
   clientId: number
-  /** The service's API key, revealed server-side for this one render. */
+  /** The website's API key, revealed server-side for this one render. */
   apiKey: string | null
   cmsUrl: string
   widgetUrl: string
-  /** This service's Edit view, where its API key is generated and its branding set. */
+  /** This website's Edit view, where its API key is generated and its branding set. */
   editUrl: string
   /** What the tab saved last time: the kind of site, the address, the map's height. */
   initialSite: Client['site'] | null
@@ -111,90 +95,12 @@ interface InstallGuideProps {
   initialEmbedMetadata: EmbedMetadata | null
   /** The pages in other languages the nightly check found (`canonical.pages`). */
   initialPages: ClientMapPages | null
-  /** Whether this service's site is the home for its region's links. */
+  /** Whether this website is the home for its region's links. */
   initialOwned: boolean
-  /** The region's name, or `null` for a worldwide map. Set by an admin, read-only here. */
-  regionName: string | null
+  /** Its region, and who holds that region's links. Set by an admin, read-only here. */
+  region: RegionStanding
   /** What "Make it yours" previews, as stored — `null` where nothing is set. */
   appearance: Appearance
-}
-
-/** A service's look, as the Atlas tab holds it. */
-export interface Appearance {
-  logoUrl: string | null
-  colors: Record<keyof typeof ATLAS_DEFAULT_COLORS, string | null>
-  /**
-   * Where a seeker's reply lands: the support email, else the sender address
-   * (`USER_EMAIL_FROM`, server-only), since a registration email without one
-   * carries no Reply-To.
-   */
-  replyTo: string
-  /** The mailing-list provider's name while the list is on, else `null`. */
-  mailingList: string | null
-}
-
-/**
- * Four small tiles — the logo and the three brand colours — each showing the
- * default when the service has none of its own, and a two-row table of where
- * replies and subscribers go, the other two things the Atlas tab sets.
- */
-function AppearancePreview({ appearance }: { appearance: Appearance }) {
-  return (
-    <>
-      <div className={styles.appearance}>
-        <figure className={styles.tile}>
-          <img
-            alt=""
-            className={styles.tileLogo}
-            src={appearance.logoUrl ?? DEFAULT_SERVICE_LOGO}
-          />
-          <figcaption>
-            Logo
-            <span className={styles.tileNote}>{appearance.logoUrl ? 'Yours' : 'Default'}</span>
-          </figcaption>
-        </figure>
-        {(Object.keys(BRAND_COLOR_LABELS) as Array<keyof typeof ATLAS_DEFAULT_COLORS>).map(
-          (column) => {
-            const value = appearance.colors[column]
-            const color = effectiveColor(column, value)
-            return (
-              <figure className={styles.tile} key={column}>
-                <span className={styles.tileColor} style={{ background: color }} />
-                <figcaption>
-                  {BRAND_COLOR_LABELS[column]}
-                  <span className={styles.tileNote}>
-                    {color.toUpperCase()} {isBrandColor(value) ? '' : '· Default'}
-                  </span>
-                </figcaption>
-              </figure>
-            )
-          },
-        )}
-      </div>
-      <div className={styles.appearanceTable}>
-        <StackedTable
-          appearance="condensed"
-          columns={[
-            {
-              accessor: 'setting',
-              cells: ['Contact Email', 'Mailing List'],
-              heading: 'Setting',
-            },
-            {
-              accessor: 'value',
-              cells: [
-                `${appearance.replyTo} — Seekers’ replies to emails are sent here`,
-                appearance.mailingList ??
-                  'None configured — configure it to automatically subscribe new seekers to your mailing list',
-              ],
-              heading: 'Current',
-            },
-          ]}
-          rows={[{ id: 'replies' }, { id: 'list' }]}
-        />
-      </div>
-    </>
-  )
 }
 
 export function InstallGuide(props: InstallGuideProps): React.ReactElement {
@@ -240,12 +146,13 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
       apiKey: apiKey ?? 'YOUR-API-KEY',
       prefix: path.slice(1),
       atlasUrl: path,
+      pageUrl: `https://${address.host ?? 'yoursite.org'}${path}`,
       cmsUrl,
       widgetUrl,
       embedHeight,
       language,
     }
-  }, [apiKey, atlasPath, cmsUrl, widgetUrl, embedHeight, language])
+  }, [apiKey, atlasPath, address.host, cmsUrl, widgetUrl, embedHeight, language])
 
   const tracks = useMemo(() => tracksFor(values), [values])
   const activeTrack = track ? tracks[track] : null
@@ -280,7 +187,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
     model,
     owned,
     track: activeTrack,
-    regionName: props.regionName,
+    region: props.region,
     host: address.host,
   })
   const confirmedNow = milestones
@@ -488,8 +395,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
       unobservable={step.unobservable}
     >
       <StepBody
-        embedHeight={embedHeight}
-        onEmbedHeight={setEmbedHeight}
+        height={{ value: embedHeight, onChange: setEmbedHeight }}
         onSwitch={switchTo}
         status={model.stepStatus[step.id]}
         step={step}
@@ -498,284 +404,263 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   )
 
   return (
-    <div className={styles.layout}>
-      <div className={styles.main}>
-        <InstallBanners banners={banners} liveUrl={livePage} />
-        {apiKey === null ? (
-          <div className={styles.banners}>
-            <InfoBanner
-              action={{ href: editUrl, label: 'Generate one on the Edit tab' }}
-              title="No API key yet"
-              type="error"
-            >
-              Every value below needs one.
-            </InfoBanner>
-          </div>
+    <InstallLayout
+      apiKey={apiKey}
+      banners={banners}
+      editUrl={editUrl}
+      liveUrl={livePage}
+      milestones={milestones}
+      sidebar={
+        <>
+          <Button
+            buttonStyle="secondary"
+            disabled={busy}
+            margin={false}
+            onClick={() => void recheck('sidebar')}
+          >
+            {busy ? 'Checking…' : 'Check again'}
+          </Button>
+          {result?.from === 'sidebar' ? <ResultBanner banner={result.banner} /> : null}
+        </>
+      }
+    >
+      <section className={styles.section}>
+        <h3 className={styles.heading}>
+          1. What kind of site is it? <SaveState state={saveState} />
+        </h3>
+        <div className={styles.choice}>
+          <ToggleGroup
+            aria-label="What kind of site is it?"
+            onChange={(next) => choosePlatform(next as PlatformId)}
+            options={(Object.keys(PLATFORM_LABELS) as PlatformId[]).map((id) => ({
+              label: PLATFORM_LABELS[id],
+              value: id,
+            }))}
+            value={platform ?? ''}
+          />
+        </div>
+        <FieldDescription
+          description={
+            platform
+              ? PLATFORM_RECOGNISE[platform]
+              : 'Choose how your site is built. A mobile app needs its own entry in Websites / Apps, which an admin can add.'
+          }
+          path="platform"
+        />
+
+        {tracksHere.length > 1 ? (
+          <>
+            <div className={styles.choice}>
+              <ToggleGroup
+                aria-label="Which version?"
+                onChange={(next) => setTrack(next as TrackId)}
+                options={tracksHere.map((id) => ({ label: TRACK_META[id].label, value: id }))}
+                value={track ?? ''}
+              />
+            </div>
+            <FieldDescription
+              description={activeTrack ? activeTrack.recognise : 'Which version is it?'}
+              path="track"
+            />
+          </>
         ) : null}
 
+        {activeTrack?.caveat ? (
+          <div className={styles.banners}>
+            <NoticeBanner notice={{ ...activeTrack.caveat, tone: 'warning' }} onSwitch={switchTo} />
+          </div>
+        ) : null}
+      </section>
+
+      {activeTrack ? (
         <section className={styles.section}>
-          <h3 className={styles.heading}>
-            1. What kind of site is it? <SaveState state={saveState} />
-          </h3>
-          <div className={styles.choice}>
-            <ToggleGroup
-              aria-label="What kind of site is it?"
-              onChange={(next) => choosePlatform(next as PlatformId)}
-              options={(Object.keys(PLATFORM_LABELS) as PlatformId[]).map((id) => ({
-                label: PLATFORM_LABELS[id],
-                value: id,
-              }))}
-              value={platform ?? ''}
+          <h3 className={styles.heading}>2. Where should the atlas live?</h3>
+          {/* Not a control: it saves when focus leaves the group, and the
+                input inside it is what a keyboard reaches. */}
+          {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+          <div className={styles.urlField} onBlur={saveAddress}>
+            <TextInput
+              // Payload's error tooltip truncates a sentence, so the whole
+              // message goes in the description and the tooltip stays short.
+              Description={
+                <FieldDescription
+                  className={showProblem ? styles.problem : undefined}
+                  description={
+                    showProblem && address.problem
+                      ? address.problem
+                      : addressHelp(activeTrack.platform)
+                  }
+                  path="atlasUrl"
+                />
+              }
+              Error={
+                showProblem ? <FieldError message="Check this address" showError /> : undefined
+              }
+              label="Atlas address"
+              onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+                setAddressInput(event.target.value)
+              }
+              path="atlasUrl"
+              placeholder="https://yoursite.org/classes"
+              showError={showProblem}
+              value={addressInput}
             />
           </div>
-          <FieldDescription
-            description={platform ? PLATFORM_RECOGNISE[platform] : 'Choose how your site is built.'}
-            path="platform"
-          />
-
-          {tracksHere.length > 1 ? (
-            <>
-              <div className={styles.choice}>
-                <ToggleGroup
-                  aria-label="Which version?"
-                  onChange={(next) => setTrack(next as TrackId)}
-                  options={tracksHere.map((id) => ({ label: TRACK_META[id].label, value: id }))}
-                  value={track ?? ''}
-                />
-              </div>
-              <FieldDescription
-                description={activeTrack ? activeTrack.recognise : 'Which version is it?'}
-                path="track"
+          {activeTrack.languageHelp ? (
+            <div className={styles.urlField}>
+              <SelectInput
+                description={activeTrack.languageHelp}
+                Error={
+                  model.languageProblem ? (
+                    <FieldError message={model.languageProblem} showError />
+                  ) : undefined
+                }
+                label="Language of your site"
+                name="language"
+                onChange={(option) =>
+                  setLanguage((option as { value?: string } | null)?.value ?? null)
+                }
+                options={props.languageOptions}
+                path="language"
+                showError={Boolean(model.languageProblem)}
+                value={language ?? ''}
               />
-            </>
+            </div>
           ) : null}
-
-          {activeTrack?.caveat ? (
+          <div className={styles.urlField}>
+            <TextInput
+              Description={
+                <FieldDescription
+                  description={regionHelp(props.region, activeTrack.classAddresses !== false)}
+                  path="region"
+                />
+              }
+              label="Region"
+              path="region"
+              readOnly
+              value={props.region.name ?? 'Worldwide'}
+            />
+          </div>
+          {hints.length > 0 ? (
             <div className={styles.banners}>
-              <NoticeBanner
-                notice={{ ...activeTrack.caveat, tone: 'warning' }}
-                onSwitch={switchTo}
-              />
+              {hints.map((hint) => (
+                <NoticeBanner key={hint.title} notice={hint} onSwitch={switchTo} />
+              ))}
             </div>
           ) : null}
         </section>
+      ) : null}
 
-        {activeTrack ? (
-          <section className={styles.section}>
-            <h3 className={styles.heading}>2. Where should the atlas live?</h3>
-            {/* Not a control: it saves when focus leaves the group, and the
-                input inside it is what a keyboard reaches. */}
-            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
-            <div className={styles.urlField} onBlur={saveAddress}>
-              <TextInput
-                // Payload's error tooltip truncates a sentence, so the whole
-                // message goes in the description and the tooltip stays short.
-                Description={
-                  <FieldDescription
-                    className={showProblem ? styles.problem : undefined}
-                    description={
-                      showProblem && address.problem
-                        ? address.problem
-                        : addressHelp(activeTrack.platform)
+      {ready ? (
+        <section className={styles.section}>
+          <h3 className={styles.heading}>3. Get the atlas on your site</h3>
+          {activeTrack.requires ? (
+            <NoticeBanner notice={activeTrack.requires} onSwitch={switchTo} />
+          ) : null}
+          <ol className={styles.steps}>
+            {activeTrack.steps.map((step, index) =>
+              stepCard(step, activeTrack.steps.length === 1 ? null : index + 1, false),
+            )}
+          </ol>
+          {sectionConfirmed(activeTrack.steps, model.stepStatus) ? null : (
+            <CheckButton busy={busy} onClick={() => void recheck('section3')} />
+          )}
+          {result?.from === 'section3' ? <ResultBanner banner={result.banner} /> : null}
+        </section>
+      ) : null}
+
+      {ready && working && activeTrack.more ? (
+        <section className={styles.section}>
+          <h3 className={styles.heading}>4. {activeTrack.more.title}</h3>
+          <p className={styles.intro}>{activeTrack.more.intro}</p>
+          <ol className={styles.steps}>
+            {activeTrack.more.steps.map((step) =>
+              stepCard(step, null, Boolean(activeTrack.more?.optional)),
+            )}
+            {model.mapPages.length > 0 ? (
+              <StepCard
+                id="map-pages"
+                status={{ messages: [], state: model.mapPagesVerdict.state }}
+                title="Your map pages"
+              >
+                {/* No list of problems under the table: its Status column already names each. */}
+                <MapPages
+                  onPick={(row, { mount }) => {
+                    if (row.isDefault) {
+                      // The setup page's language: its page is the Atlas address, and step 2's
+                      // field follows.
+                      const domain = address.host ?? saved?.domain
+                      if (!domain) return
+                      setAddressInput(`https://${domain}${mount}`)
+                      saveSite({ domain, page: mount })
+                      return
                     }
-                    path="atlasUrl"
-                  />
-                }
-                Error={
-                  showProblem ? <FieldError message="Check this address" showError /> : undefined
-                }
-                label="Atlas address"
-                onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-                  setAddressInput(event.target.value)
-                }
-                path="atlasUrl"
-                placeholder="https://yoursite.org/classes"
-                showError={showProblem}
-                value={addressInput}
-              />
-            </div>
-            {activeTrack.languageHelp ? (
-              <div className={styles.urlField}>
-                <SelectInput
-                  description={activeTrack.languageHelp}
-                  Error={
-                    model.languageProblem ? (
-                      <FieldError message={model.languageProblem} showError />
-                    ) : undefined
-                  }
-                  label="Language of your site"
-                  name="language"
-                  onChange={(option) =>
-                    setLanguage((option as { value?: string } | null)?.value ?? null)
-                  }
-                  options={props.languageOptions}
-                  path="language"
-                  showError={Boolean(model.languageProblem)}
-                  value={language ?? ''}
-                />
-              </div>
-            ) : null}
-            <div className={styles.urlField}>
-              <TextInput
-                Description={
-                  <FieldDescription
-                    description={regionHelp(props.regionName, activeTrack.classAddresses !== false)}
-                    path="region"
-                  />
-                }
-                label="Region"
-                path="region"
-                readOnly
-                value={props.regionName ?? 'Worldwide'}
-              />
-            </div>
-            {hints.length > 0 ? (
-              <div className={styles.banners}>
-                {hints.map((hint) => (
-                  <NoticeBanner key={hint.title} notice={hint} onSwitch={switchTo} />
-                ))}
-              </div>
-            ) : null}
-          </section>
-        ) : null}
-
-        {ready ? (
-          <section className={styles.section}>
-            <h3 className={styles.heading}>3. Get the atlas on your site</h3>
-            {activeTrack.requires ? (
-              <NoticeBanner notice={activeTrack.requires} onSwitch={switchTo} />
-            ) : null}
-            <ol className={styles.steps}>
-              {activeTrack.steps.map((step, index) =>
-                stepCard(step, activeTrack.steps.length === 1 ? null : index + 1, false),
-              )}
-            </ol>
-            {sectionConfirmed(activeTrack.steps, model.stepStatus) ? null : (
-              <CheckButton busy={busy} onClick={() => void recheck('section3')} />
-            )}
-            {result?.from === 'section3' ? <ResultBanner banner={result.banner} /> : null}
-          </section>
-        ) : null}
-
-        {ready && working && activeTrack.more ? (
-          <section className={styles.section}>
-            <h3 className={styles.heading}>4. {activeTrack.more.title}</h3>
-            <p className={styles.intro}>{activeTrack.more.intro}</p>
-            <ol className={styles.steps}>
-              {activeTrack.more.steps.map((step) =>
-                stepCard(step, null, Boolean(activeTrack.more?.optional)),
-              )}
-              {model.mapPages.length > 0 ? (
-                <StepCard
-                  id="map-pages"
-                  status={{ messages: [], state: model.mapPagesVerdict.state }}
-                  title="Your map pages"
-                >
-                  {/* No list of problems under the table: its Status column already names each. */}
-                  <MapPages
-                    onPick={(row, { mount }) => {
-                      if (row.isDefault) {
-                        // The setup page's language: its page is the Atlas address, and step 2's
-                        // field follows.
-                        const domain = address.host ?? saved?.domain
-                        if (!domain) return
-                        setAddressInput(`https://${domain}${mount}`)
-                        saveSite({ domain, page: mount })
-                        return
-                      }
-                      const next = { ...pageChoices, [row.locale]: mount }
+                    const next = { ...pageChoices, [row.locale]: mount }
+                    setPageChoices(next)
+                    // A group saved in part keeps its other fields: Payload fills them from the row.
+                    save({ site: { languagePages: next } })
+                  }}
+                  onRemove={async (option) => {
+                    report('saving')
+                    const dropped = await post(`/api/clients/${clientId}/forget-page`, {
+                      page: option.key,
+                    })
+                    if (!dropped) {
+                      report('error')
+                      return
+                    }
+                    report('saved')
+                    // A pick naming the page goes with it, so a page put back later is not
+                    // chosen again unseen.
+                    const kept = Object.entries(pageChoices ?? {}).filter(
+                      ([, mount]) => !sameMount(mount, option.mount),
+                    )
+                    if (kept.length !== Object.keys(pageChoices ?? {}).length) {
+                      const next = Object.fromEntries(kept)
                       setPageChoices(next)
-                      // A group saved in part keeps its other fields: Payload fills them from the row.
                       save({ site: { languagePages: next } })
-                    }}
-                    onRemove={async (option) => {
-                      report('saving')
-                      const dropped = await post(`/api/clients/${clientId}/forget-page`, {
-                        page: option.key,
-                      })
-                      if (!dropped) {
-                        report('error')
-                        return
-                      }
-                      report('saved')
-                      // A pick naming the page goes with it, so a page put back later is not
-                      // chosen again unseen.
-                      const kept = Object.entries(pageChoices ?? {}).filter(
-                        ([, mount]) => !sameMount(mount, option.mount),
-                      )
-                      if (kept.length !== Object.keys(pageChoices ?? {}).length) {
-                        const next = Object.fromEntries(kept)
-                        setPageChoices(next)
-                        save({ site: { languagePages: next } })
-                      }
-                      await reread()
-                    }}
-                    rows={model.mapPages}
-                  />
-                </StepCard>
-              ) : null}
-            </ol>
-            {activeTrack.more.optional ||
-            sectionConfirmed(activeTrack.more.steps, model.stepStatus) ? null : (
-              <CheckButton busy={busy} onClick={() => void recheck('section4')} />
-            )}
-            {result?.from === 'section4' ? <ResultBanner banner={result.banner} /> : null}
-          </section>
-        ) : null}
+                    }
+                    await reread()
+                  }}
+                  rows={model.mapPages}
+                />
+              </StepCard>
+            ) : null}
+          </ol>
+          {activeTrack.more.optional ||
+          sectionConfirmed(activeTrack.more.steps, model.stepStatus) ? null : (
+            <CheckButton busy={busy} onClick={() => void recheck('section4')} />
+          )}
+          {result?.from === 'section4' ? <ResultBanner banner={result.banner} /> : null}
+        </section>
+      ) : null}
 
-        {ready ? (
-          <section className={styles.section}>
-            <h3 className={styles.heading}>{nextSection}. Make it yours</h3>
-            <p className={styles.intro}>
-              This is how your map and the emails people get after registering look right now.
-              Anything you haven’t chosen yet uses a default.
-            </p>
-            <AppearancePreview appearance={props.appearance} />
-            <div>
-              <Button buttonStyle="secondary" el="link" margin={false} url={editUrl}>
-                Customize Atlas appearance
-              </Button>
-            </div>
-          </section>
-        ) : null}
+      {ready ? (
+        <MakeItYours appearance={props.appearance} editUrl={editUrl} number={nextSection} />
+      ) : null}
 
-        {/* Last, and only while the widget reported a box too small to browse in: it is a
+      {/* Last, and only while the widget reported a box too small to browse in: it is a
             problem to fix rather than a step in the install, so it carries no number. */}
-        {model.problems.includes('room') ? (
-          <section className={styles.section} id={SIZING_HELP.anchor}>
-            <h3 className={styles.heading}>{SIZING_HELP.title}</h3>
-            <p className={styles.intro}>
-              <Inline text={SIZING_HELP.intro} />
-            </p>
-            <ol className={styles.actions}>
-              {SIZING_HELP.steps.map((step) => (
-                <li key={step}>
-                  <Inline text={step} />
-                </li>
-              ))}
-            </ol>
-          </section>
-        ) : null}
-      </div>
-
-      <aside className={styles.sidebar}>
-        <h3 className={styles.heading}>Where this install stands</h3>
-        <InstallProgress milestones={milestones} />
-        <Button
-          buttonStyle="secondary"
-          disabled={busy}
-          margin={false}
-          onClick={() => void recheck('sidebar')}
-        >
-          {busy ? 'Checking…' : 'Check again'}
-        </Button>
-        {result?.from === 'sidebar' ? <ResultBanner banner={result.banner} /> : null}
-      </aside>
-    </div>
+      {model.problems.includes('room') ? (
+        <section className={styles.section} id={SIZING_HELP.anchor}>
+          <h3 className={styles.heading}>{SIZING_HELP.title}</h3>
+          <p className={styles.intro}>
+            <Inline text={SIZING_HELP.intro} />
+          </p>
+          <ol className={styles.actions}>
+            {SIZING_HELP.steps.map((step) => (
+              <li key={step}>
+                <Inline text={step} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+    </InstallLayout>
   )
 }
 
-/** POST to one of this service's endpoints; `null` for anything but a JSON 200. */
+/** POST to one of this website's endpoints; `null` for anything but a JSON 200. */
 async function post<T>(url: string, body?: unknown): Promise<T | null> {
   const { body: answer, ok } = await sendJson(url, { body })
   return ok ? (answer as T) : null
@@ -833,13 +718,16 @@ function SaveState({ state }: { state: SaveStatus }) {
 }
 
 /** What the read-only region means for this site. */
-function regionHelp(regionName: string | null, classAddresses: boolean): string {
-  if (regionName === null) {
-    return 'The map opens on the whole world. Only an admin can change this.'
-  }
-  return classAddresses
-    ? `The map opens on ${regionName}, and atlas links for ${regionName} lead to your site once it is confirmed. Only an admin can change this.`
-    : `The map opens on ${regionName}. Only an admin can change this.`
+function regionHelp(region: RegionStanding, classAddresses: boolean): string {
+  const { name, heldBy } = region
+  const opens = `The map opens on ${name ?? 'the whole world'}`
+  const links =
+    name === null || !classAddresses
+      ? ''
+      : heldBy
+        ? `. Atlas links for ${name} lead to ${heldBy}`
+        : `, and atlas links for ${name} lead to your site once it is confirmed`
+  return `${opens}${links}. Only an admin can change this.`
 }
 
 /** What the address field asks for before anything is typed. */
@@ -870,230 +758,4 @@ function ResultBanner({ banner }: { banner: BannerContent }) {
       <InstallBanners banners={[banner]} />
     </div>
   )
-}
-
-/** What each map height does, in the volunteer's terms. */
-const EMBED_HEIGHT_LABELS: Record<EmbedHeight, { label: string; description: string }> = {
-  fixed: {
-    label: '640 pixels',
-    description: 'A fixed box between your header and footer. Fits any page.',
-  },
-  screen: {
-    label: '80% of screen',
-    description: 'Grows with the screen, leaving room for your header.',
-  },
-  window: {
-    label: 'Whole window',
-    description: 'Covers the browser window, your header included, like an app.',
-  },
-}
-
-/** A step's or a track's notice, with a button where it offers another track. */
-function NoticeBanner({ notice, onSwitch }: { notice: Notice; onSwitch: (to: TrackId) => void }) {
-  const { action } = notice
-  return (
-    <InfoBanner
-      action={action ? { label: action.label, onClick: () => onSwitch(action.to) } : undefined}
-      title={notice.title}
-      type={notice.tone ?? 'default'}
-    >
-      {notice.text}
-    </InfoBanner>
-  )
-}
-
-/** One card in a section: its title, its light, and whatever a check says folds or opens it. */
-function StepCard({
-  id,
-  title,
-  status,
-  unobservable,
-  quiet = false,
-  children,
-}: {
-  id: string
-  title: string
-  status?: StepStatus
-  unobservable?: boolean
-  /** A card nothing checks, in a section where saying so on each one is noise. */
-  quiet?: boolean
-  children: React.ReactNode
-}): React.ReactElement {
-  const foldKey = useFoldKey(status?.state)
-  return (
-    <li data-step={id}>
-      <Collapsible
-        key={foldKey}
-        actions={quiet ? null : <StepState status={status} unobservable={unobservable} />}
-        collapsibleStyle={status?.state === 'fail' ? 'error' : 'default'}
-        header={<span className={styles.stepTitle}>{title}</span>}
-        initCollapsed={status?.state === 'pass' || status?.state === 'done'}
-      >
-        {children}
-      </Collapsible>
-    </li>
-  )
-}
-
-/** A step's instructions, and what the checks say is wrong with it. */
-function StepBody({
-  step,
-  status,
-  embedHeight,
-  onEmbedHeight,
-  onSwitch,
-}: {
-  step: Step
-  status?: StepStatus
-  embedHeight: EmbedHeight
-  onEmbedHeight: (next: EmbedHeight) => void
-  onSwitch: (to: TrackId) => void
-}): React.ReactElement {
-  const failed = status?.state === 'fail'
-  return (
-    <>
-      {step.notice ? (
-        <div className={styles.stepNotice}>
-          <NoticeBanner notice={step.notice} onSwitch={onSwitch} />
-        </div>
-      ) : null}
-      <ol className={styles.actions}>
-        {/* By position: a step's actions are a fixed list, and the custom snippet's
-            text changes with the height chosen inside it. */}
-        {step.actions.map((action, index) => (
-          <ActionItem
-            action={action}
-            embedHeight={embedHeight}
-            key={index}
-            onEmbedHeight={onEmbedHeight}
-          />
-        ))}
-      </ol>
-
-      {failed && status.messages.length > 0 ? (
-        <ul className={styles.stepMessages}>
-          {status.messages.map((message) => (
-            <li key={message}>{message}</li>
-          ))}
-        </ul>
-      ) : null}
-    </>
-  )
-}
-
-/**
- * The key a step card remounts on, which is when `initCollapsed` is read again: a check that
- * confirms the step folds it, and one that fails it opens it. An edit that only returns it to
- * unchecked keeps the key, so changing an answer leaves every card as it was.
- */
-function useFoldKey(state: StepStatus['state'] | undefined): string {
-  const [key, setKey] = useState<string>(state ?? 'none')
-  if (state && state !== 'unknown' && state !== key) setKey(state)
-  return state && state !== 'unknown' ? state : key
-}
-
-/**
- * One instruction, with what it needs right under it: a value to copy, or a file
- * to download.
- */
-function ActionItem({
-  action,
-  embedHeight,
-  onEmbedHeight,
-}: {
-  action: Action
-  embedHeight: EmbedHeight
-  onEmbedHeight: (next: EmbedHeight) => void
-}) {
-  if (typeof action === 'string') {
-    return (
-      <li>
-        <Inline text={action} />
-      </li>
-    )
-  }
-  const { text, snippet, download, choice, items } = action
-  return (
-    <li>
-      <Inline text={text} />
-      {items ? (
-        <ul className={styles.subItems}>
-          {items.map((item) => (
-            <li key={item}>
-              <Inline text={item} />
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {choice === 'embed-height' ? (
-        <div className={styles.inlineChoice}>
-          <ToggleGroup
-            aria-label="Map height"
-            onChange={(next) => onEmbedHeight(next as EmbedHeight)}
-            options={(Object.keys(EMBED_HEIGHT_LABELS) as EmbedHeight[]).map((id) => ({
-              label: EMBED_HEIGHT_LABELS[id].label,
-              value: id,
-            }))}
-            value={embedHeight}
-          />
-          <FieldDescription
-            description={EMBED_HEIGHT_LABELS[embedHeight].description}
-            path="embedHeight"
-          />
-        </div>
-      ) : null}
-      {download ? (
-        <div className={styles.inlineValue}>
-          <Button buttonStyle="primary" el="anchor" margin={false} size="small" url={download.url}>
-            {download.label}
-          </Button>
-        </div>
-      ) : null}
-      {snippet ? <CopyBlock snippet={snippet} /> : null}
-    </li>
-  )
-}
-
-/**
- * Step text, with the two marks a step may carry: `**bold**` for a button the
- * volunteer has to find, and `` `code` `` for a name a developer types.
- */
-function Inline({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((part, index) =>
-        part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
-          <strong key={index}>{part.slice(2, -2)}</strong>
-        ) : part.startsWith('`') && part.endsWith('`') && part.length > 2 ? (
-          <code className={styles.inlineMark} key={index}>
-            {part.slice(1, -1)}
-          </code>
-        ) : (
-          part
-        ),
-      )}
-    </>
-  )
-}
-
-/** The step's check result, quiet unless there is one. */
-function StepState({ status, unobservable }: { status?: StepStatus; unobservable?: boolean }) {
-  if (status?.state === 'done') {
-    return (
-      <span className={styles.statePass} title="A later step is confirmed, so this one was done.">
-        <StatusIcon passed title="Done" />
-        Done
-      </span>
-    )
-  }
-  if (status && status.state !== 'unknown') {
-    const passed = status.state === 'pass'
-    return (
-      <span className={passed ? styles.statePass : styles.stateFail}>
-        <StatusIcon passed={passed} />
-        {passed ? 'Confirmed' : 'Check this step'}
-      </span>
-    )
-  }
-  return unobservable ? <span className={styles.stateQuiet}>Not checked automatically</span> : null
 }

@@ -8,7 +8,7 @@ import { sendUserMessage } from '@/lib/notifications/sendUserMessage'
 import { relationId } from '@/lib/utilities/relationId'
 
 import { buildFormAnswers } from './formAnswers'
-import { clientNameFor, contextFromSubmissionData } from './submissionContext'
+import { contextFromSubmissionData, messageSource } from './submissionContext'
 
 /**
  * Deliver a contact submission: email it to whoever the form names.
@@ -21,12 +21,13 @@ export async function deliverContact({
   submission,
 }: DeliveryContext): Promise<DeliveryOutcome> {
   const { to, answers } = await formDelivery(req, submission)
-  const clientName = await clientNameFor(req, relationId(submission.client))
+  const source = await messageSource(req, relationId(submission.client))
 
   try {
     await sendUserMessage({
       payload: req.payload,
-      clientName,
+      clientName: source.name,
+      clientLabel: source.label,
       answers,
       subject: submission.subject || 'Message',
       senderEmail: submission.senderEmail ?? undefined,

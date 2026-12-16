@@ -32,7 +32,7 @@ const openapi = {
   description:
     "Use this from a Wix site's router to render an atlas page; other hosts use `GET " +
     '/api/atlas/seo`. Call it through the `backend/routers.js` generated on the ' +
-    "service's Install tab. Always HTTP 200, with the outcome in `status`. Cache the " +
+    "website's Install tab. Always HTTP 200, with the outcome in `status`. Cache the " +
     'answer for `cacheSeconds`.',
   operationId: 'atlasWixRoute',
   parameters: queryParameters(wixRouteQuery),

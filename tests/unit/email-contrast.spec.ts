@@ -104,6 +104,10 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
             viewUrl: URL,
           },
         ],
+        apps: [
+          { title: 'Lyon app', status: 'waiting', guideUrl: URL },
+          { title: 'Paris app', status: 'working', guideUrl: URL },
+        ],
         pages: [{ title: 'Home', editUrl: URL, viewUrl: URL }],
         roles: ['translate the website', 'edit meditations'],
         openUrl: URL,

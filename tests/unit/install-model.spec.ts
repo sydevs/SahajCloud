@@ -44,8 +44,12 @@ const TRACK = tracksFor({
   prefix: 'free-classes',
   atlasUrl: '/free-classes',
   cmsUrl: 'https://cms.example.org',
+  pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com',
 }).wix
+
+const ONTARIO = { name: 'Ontario', fallback: false, heldBy: null }
+const WORLDWIDE = { name: null, fallback: false, heldBy: null }
 
 const mount = (key: string, lastSeen: string): EmbedMetadata => ({
   [key]: {
@@ -396,7 +400,7 @@ describe('buildMilestones', () => {
       model,
       owned: args.owned ?? false,
       track: args.trackId ? TRACK_META[args.trackId] : null,
-      regionName: args.worldwide ? null : 'Ontario',
+      region: args.worldwide ? WORLDWIDE : ONTARIO,
     })
   }
   const states = (list: ReturnType<typeof milestones>) =>
@@ -455,9 +459,7 @@ describe('buildMilestones', () => {
       milestones({ trackId: 'iframe' }),
     ]) {
       for (const milestone of list) {
-        expect(vocabulary).toContain(
-          milestone.state === 'na' ? MILESTONE_STATUS.na : milestone.status,
-        )
+        expect(vocabulary).toContain(milestone.status)
       }
     }
   })
@@ -493,7 +495,7 @@ describe('buildMilestones', () => {
     })
   })
 
-  it('counts search problems, and marks a worldwide map as owning no region', () => {
+  it('counts search problems, and leaves the region row out for a worldwide map', () => {
     const list = milestones({
       worldwide: true,
       verification: verified({
@@ -506,7 +508,7 @@ describe('buildMilestones', () => {
     const byId = Object.fromEntries(list.map((milestone) => [milestone.id, milestone]))
     expect(byId.search).toMatchObject({ state: 'failed', status: 'Needs fixing' })
     expect(byId.search.note).toMatch(/^2 problems/)
-    expect(byId.region).toMatchObject({ state: 'na', status: 'Not available for a worldwide map' })
+    expect(byId.region).toBeUndefined()
   })
 
   it('names the regions a worldwide fallback owner is the home for', () => {
@@ -515,13 +517,30 @@ describe('buildMilestones', () => {
     )
     expect(region).toMatchObject({
       state: 'done',
-      note: 'Atlas links for regions without a site of their own lead to sahajayoga.ca',
+      note: 'Atlas links for regions without a website of their own lead to sahajayoga.ca',
     })
   })
 
-  it('gives a page with no class addresses no region to own, whatever its region', () => {
-    const region = milestones({ trackId: 'iframe' }).find((milestone) => milestone.id === 'region')
-    expect(region).toMatchObject({ state: 'na', status: 'Not available for Iframe only' })
+  it('keeps the region row for the worldwide website the Atlas config names', () => {
+    const list = buildMilestones({
+      model: buildInstallModel({ site: SITE, track: TRACK, embedMetadata, pages: null }),
+      owned: false,
+      track: null,
+      region: { ...WORLDWIDE, fallback: true },
+    })
+    expect(list.find((m) => m.id === 'region')).toMatchObject({ state: 'todo' })
+  })
+
+  it('says which website holds the region when another one does', () => {
+    const list = buildMilestones({
+      model: buildInstallModel({ site: SITE, track: TRACK, embedMetadata, pages: null }),
+      owned: false,
+      track: null,
+      region: { ...ONTARIO, heldBy: 'yogaontario.ca' },
+    })
+    const region = list.find((m) => m.id === 'region')
+    expect(region?.state).toBe('elsewhere')
+    expect(region?.status).toBe('Claimed by yogaontario.ca')
   })
 
   it('counts ?atlas= links as class addresses', () => {
@@ -544,25 +563,15 @@ describe('buildMilestones', () => {
       }),
     })
     const byId = Object.fromEntries(list.map((m) => [m.id, m.state]))
-    expect(byId).toMatchObject({ routing: 'done', search: 'na' })
-    expect(list.find((m) => m.id === 'search')?.status).toBe('Not available for Squarespace')
+    expect(byId.routing).toBe('done')
+    expect(byId).not.toHaveProperty('search')
   })
 
-  it('shows an iframe the two rows it can never finish, as not available', () => {
-    const states = Object.fromEntries(
-      milestones({ trackId: 'iframe' }).map((milestone) => [milestone.id, milestone.state]),
-    )
-    expect(states).toMatchObject({ routing: 'na', search: 'na' })
-    expect(states.seen).toBe('done')
-  })
-
-  it('names the kind of site in a Not available status', () => {
-    const list = milestones({ trackId: 'iframe' }).filter((milestone) => milestone.state === 'na')
-    // Region, class addresses and search listings: an iframe can have none of them.
-    expect(list.map((milestone) => milestone.status)).toEqual([
-      'Not available for Iframe only',
-      'Not available for Iframe only',
-      'Not available for Iframe only',
+  it('leaves out every row an iframe can never finish', () => {
+    expect(milestones({ trackId: 'iframe' }).map((milestone) => milestone.id)).toEqual([
+      'seen',
+      'confirmed',
+      'room',
     ])
   })
 })
@@ -608,7 +617,10 @@ describe('checkOutcome', () => {
       claim: { status: 'taken', message: 'Another site already owns it.' },
       verify: null,
     })
-    expect(banner).toMatchObject({ type: 'warning', title: 'Another site already has this region' })
+    expect(banner).toMatchObject({
+      type: 'warning',
+      title: 'Another website already has this region’s links',
+    })
     expect(banner.text).toBe('Another site already owns it.')
   })
 
@@ -718,6 +730,7 @@ describe('buildInstallModel — class addresses on a custom site', () => {
     prefix: 'free-classes',
     atlasUrl: '/free-classes',
     cmsUrl: 'https://cms.example.org',
+    pageUrl: 'https://sahajayoga.ca/free-classes',
     widgetUrl: 'https://sahajatlas.com',
   }).custom
   const KEY = 'https://sahajayoga.ca/free-classes'
@@ -766,6 +779,7 @@ describe('a track with no search listings', () => {
     prefix: 'free-classes',
     atlasUrl: '/free-classes',
     cmsUrl: 'https://cms.example.org',
+    pageUrl: 'https://sahajayoga.ca/free-classes',
     widgetUrl: 'https://sahajatlas.com',
   }).iframe
   const embedMetadata = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
@@ -1028,7 +1042,7 @@ describe('installForRecord — what the stored record alone says', () => {
       site: null,
       embedMetadata: null,
       owned: false,
-      regionName: 'Ontario',
+      region: ONTARIO,
       language: 'en',
       pages: null,
     })
@@ -1042,7 +1056,7 @@ describe('installForRecord — what the stored record alone says', () => {
       site,
       embedMetadata: reported,
       owned: true,
-      regionName: 'Ontario',
+      region: ONTARIO,
       language: 'en',
       pages: stored(
         verified({
@@ -1062,7 +1076,7 @@ describe('installForRecord — what the stored record alone says', () => {
       site,
       embedMetadata: reported,
       owned: true,
-      regionName: 'Ontario',
+      region: ONTARIO,
       language: 'en',
       pages: stored(
         verified({ verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } } }),
@@ -1078,7 +1092,7 @@ describe('installForRecord — what the stored record alone says', () => {
       site,
       embedMetadata: reported,
       owned: true,
-      regionName: 'Ontario',
+      region: ONTARIO,
       language: 'en',
       pages: stored(
         verified({
@@ -1111,7 +1125,7 @@ describe('installForRecord — what the stored record alone says', () => {
       site,
       embedMetadata: mount('https://elsewhere.example/free-classes', '2026-10-01T00:00:00.000Z'),
       owned: false,
-      regionName: 'Ontario',
+      region: ONTARIO,
       language: 'en',
       pages: null,
     })

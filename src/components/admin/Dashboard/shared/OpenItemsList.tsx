@@ -1,7 +1,15 @@
 'use client'
 
 import { Banner, Button, CheckIcon, Pill } from '@payloadcms/ui'
-import { CalendarDays, FilePlus, Globe, type LucideIcon, MailWarning, UserX } from 'lucide-react'
+import {
+  CalendarDays,
+  FilePlus,
+  Globe,
+  type LucideIcon,
+  MailWarning,
+  Smartphone,
+  UserX,
+} from 'lucide-react'
 import Link from 'next/link'
 
 import styles from './Dashboard.module.css'
@@ -34,6 +42,7 @@ const KIND: Record<OpenItemsRow['kind'], { icon: LucideIcon; label: string }> = 
   refusal: { icon: UserX, label: 'Sign-up' },
   'delivery-failed': { icon: MailWarning, label: 'Undelivered' },
   service: { icon: Globe, label: 'Website' },
+  app: { icon: Smartphone, label: 'App' },
 }
 
 function StatusPill({ status }: { status: OpenItemsRow['statuses'][number] }) {

@@ -11,6 +11,7 @@ import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import SelectDescription from '@/components/admin/SelectDescription'
 
 import { ToggleGroup, type ToggleGroupOption } from './ToggleGroup'
+import styles from './ToggleGroup.module.css'
 
 /**
  * Toggle Group Field Component
@@ -20,7 +21,8 @@ import { ToggleGroup, type ToggleGroupOption } from './ToggleGroup'
  * - Label rendering with FieldLabel
  * - Error display with FieldError
  * - Description display with SelectDescription (supports dynamic descriptions via admin.custom.descriptions)
- * - Automatic value initialization for single-select (uses defaultValue or first option)
+ * - Automatic value initialization for single-select (uses defaultValue or first option), unless
+ *   `admin.custom.startEmpty` leaves the choice to the reader
  * - Multi-select support via `hasMany` field property
  * - Proper field wrapper structure matching PayloadCMS SelectInput
  *
@@ -61,7 +63,7 @@ const ToggleGroupField: FieldClientComponent = ({ field, readOnly }) => {
     required,
     hasMany = false,
     options: fieldOptions,
-    admin: { className } = {},
+    admin: { className, custom } = {},
   } = selectField
 
   // Use Payload's field hook for state management
@@ -86,17 +88,19 @@ const ToggleGroupField: FieldClientComponent = ({ field, readOnly }) => {
 
   // For single-select: ensure we always have a value (use first option if empty)
   // For multi-select: skip auto-initialization (empty array is valid)
+  const startEmpty = custom?.startEmpty === true
   useEffect(() => {
-    if (!hasMany && !value && options.length > 0) {
+    if (!hasMany && !startEmpty && !value && options.length > 0) {
       setValue(options[0].value)
     }
-  }, [hasMany, value, options, setValue])
+  }, [hasMany, startEmpty, value, options, setValue])
 
   // Build CSS classes following PayloadCMS conventions
   // Note: PayloadCMS uses 'field-type' as the base class, not 'field'
   const fieldClasses = [
     'field-type',
     'select',
+    styles.field,
     className,
     showError && 'error',
     readOnly && 'read-only',

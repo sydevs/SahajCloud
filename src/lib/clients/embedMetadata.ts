@@ -243,7 +243,7 @@ function sameObservation(record: EmbedMountRecord, observation: EmbedMountObserv
  * Compared as an absolute difference so a clock running ahead on either side
  * doesn't turn every report into a write. An unparseable stamp is not fresh.
  */
-function isRecentlySeen(lastSeen: string, at: string): boolean {
+export function isRecentlySeen(lastSeen: string, at: string): boolean {
   const seenMs = Date.parse(lastSeen)
   const atMs = Date.parse(at)
   if (Number.isNaN(seenMs) || Number.isNaN(atMs)) return false

@@ -6,6 +6,7 @@
  * (`openapiOptions.ts`).
  */
 
+import { appReportBody } from '@/collections/Clients/endpoints/appReport'
 import { embedReportBody } from '@/collections/Clients/endpoints/report'
 import { wixRouteResponse, wixSitemapEntry } from '@/endpoints/atlas/wix/contract'
 import { LOCALE_CODES } from '@/lib/locales'
@@ -200,11 +201,29 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       ok: { type: 'boolean', enum: [true] },
       mounts: {
         type: 'integer',
-        description: 'Distinct mounts stored for this service after the merge.',
+        description: 'Distinct mounts stored for this client after the merge.',
       },
       updated: {
         type: 'boolean',
         description: 'False when the report repeated a recent, identical observation.',
+      },
+    },
+  },
+  // `POST /api/clients/app-report`'s request body, from the handler's own schema.
+  ClientAppReportRequest: {
+    ...fromZod(appReportBody),
+    additionalProperties: false,
+  } as OpenAPISchemaObject,
+  /** `POST /api/clients/app-report` success body. */
+  ClientAppReportResponse: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['ok', 'updated'],
+    properties: {
+      ok: { type: 'boolean', enum: [true] },
+      updated: {
+        type: 'boolean',
+        description: 'False when the report repeated a recent one.',
       },
     },
   },

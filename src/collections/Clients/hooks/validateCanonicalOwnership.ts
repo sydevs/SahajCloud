@@ -6,11 +6,13 @@ import { getCanonicalFallbackClientId } from '@/lib/atlas/regionOwners'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
 
+import { regionHolder } from '../regionClaim'
+
 /**
  * Enforce the rule that makes "who owns this region's atlas links?" answerable
  * at all (#633).
  *
- * `client.region` alone cannot identify an owner — several services map to one
+ * `client.region` alone cannot identify an owner — several clients map to one
  * country. Ownership is therefore a flag (`canonical.owned`), set by the Install
  * tab's claim, plus a uniqueness rule:
  *
@@ -28,9 +30,7 @@ import type { Client } from '@/payload-types'
  * owner, or the flag turning on — runs the incumbent query; every other write,
  * the Install tab's saves and the report endpoint's included, skips it.
  *
- * ⚠ **An inactive owner is no incumbent**, as it owns nothing by the read rule
- * (`CANONICAL_ELIGIBLE`): counting it would lock its region until an admin
- * noticed.
+ * An app owns nothing whatever is written: its `region` only says where the map opens.
  */
 export const validateCanonicalOwnership: CollectionBeforeChangeHook = async ({
   data,
@@ -38,6 +38,10 @@ export const validateCanonicalOwnership: CollectionBeforeChangeHook = async ({
   req,
 }) => {
   if (!data) return data
+  if (data.type === 'app') {
+    if (data.canonical?.owned) data.canonical = { ...data.canonical, owned: false }
+    return data
+  }
   const before = originalDoc as Partial<Client> | undefined
   const region = relationId(data.region)
   const wasOwned = Boolean(before?.canonical?.owned)
@@ -63,47 +67,29 @@ export const validateCanonicalOwnership: CollectionBeforeChangeHook = async ({
         {
           path: 'canonical.owned',
           message:
-            'A worldwide service owns no region’s atlas links. Set a region first, or name this service as the fallback on the Atlas config.',
+            'A website with a worldwide map owns no region’s atlas links. Set a region first, or name it as the fallback on the Atlas config.',
         },
       ],
     })
   }
 
-  const { docs: incumbents } = await req.payload.find({
-    collection: 'clients',
-    where: {
-      and: [
-        { 'canonical.owned': { equals: true } },
-        { enabled: { equals: true } },
-        { region: { equals: region } },
-        ...(before?.id ? [{ id: { not_equals: before.id } }] : []),
-      ],
-    },
-    limit: 1,
-    depth: 0,
-    select: { label: true },
-    overrideAccess: true,
-    req,
-  })
+  const incumbent = await regionHolder(req, region, before?.id)
+  if (!incumbent) return data
 
-  if (incumbents.length > 0 && reactivated) {
+  if (reactivated) {
     data.canonical = { ...data.canonical, owned: false }
     return data
   }
 
-  if (incumbents.length > 0) {
-    throw new ValidationError({
-      collection: 'clients',
-      errors: [
-        {
-          path: 'canonical.owned',
-          message:
-            `"${incumbents[0].label}" is already the home for this region’s atlas links. ` +
-            'Release it there first, or pick a different region.',
-        },
-      ],
-    })
-  }
-
-  return data
+  throw new ValidationError({
+    collection: 'clients',
+    errors: [
+      {
+        path: 'canonical.owned',
+        message:
+          `"${incumbent.label}" is already the home for this region’s atlas links. ` +
+          'An admin can move them here on the Config tab.',
+      },
+    ],
+  })
 }

@@ -11,13 +11,13 @@ import { BRAND_COLOR_LABELS, isBrandColor, type BrandColorColumn } from '@/lib/c
 const COLUMNS = Object.keys(BRAND_COLOR_LABELS) as BrandColorColumn[]
 
 /**
- * The Branding Colors group's title, with Reset colors beside it while any
+ * The Branding group's title, with Reset colors beside it while any
  * colour is the service's own.
  *
  * It clears the columns rather than writing the defaults: an unset colour
  * follows a later change to the defaults, and a copied one would not.
  */
-const BrandingColorsLabel: GroupFieldLabelClientComponent = ({ field }) => {
+const BrandingLabel: GroupFieldLabelClientComponent = ({ field }) => {
   const fields = {
     color1: useField<null | string>({ path: 'color1' }),
     color2: useField<null | string>({ path: 'color2' }),
@@ -42,4 +42,4 @@ const BrandingColorsLabel: GroupFieldLabelClientComponent = ({ field }) => {
   )
 }
 
-export default BrandingColorsLabel
+export default BrandingLabel

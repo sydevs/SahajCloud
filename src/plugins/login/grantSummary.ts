@@ -3,9 +3,10 @@ import type { CollectionSlug, Field, Payload, PayloadRequest, Where } from 'payl
 import { flattenAllFields } from 'payload'
 
 import { buildInstallModel } from '@/components/admin/InstallGuide/installModel'
-import type { InstallIssue } from '@/emails/ResponsibilityEmail'
+import type { AppStatus, InstallIssue } from '@/emails/ResponsibilityEmail'
 import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
+import { appQuietSince } from '@/lib/clients/appReport'
 import { primaryPageUrl } from '@/lib/clients/site'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
 import { computeCommunityVerdict } from '@/lib/eventVerification/communityFeedback'
@@ -108,7 +109,7 @@ export type ItemDetails =
       classCount: null | number
     }
   | {
-      kind: 'client'
+      kind: 'website'
       /** The site's own host, or `null` before the Install tab has one. */
       domain: null | string
       /** What still stands between the site and a working map, in Install tab order; none once it works. */
@@ -116,6 +117,7 @@ export type ItemDetails =
       /** The page the map is meant to be on, or `null` before the Install tab names one. */
       mapPage: null | string
     }
+  | { kind: 'app'; status: AppStatus }
   | {
       kind: 'page'
       /** The page's path on the site, or `null` while it is unpublished. */
@@ -576,10 +578,20 @@ async function countClasses(region: Region, req: PayloadRequest): Promise<number
 }
 
 /**
- * A website's host, the page the map belongs on, and what its install still needs — read off
+ * A website's host, the page the map belongs on, and what its install still needs, or whether an
+ * app's map has been opened — read off
  * the same model as the Install tab's banners, so the email and the tab cannot disagree.
  */
 function describeClient(client: Client): ItemDetails {
+  if (client.type === 'app') {
+    const { appReport } = client
+    const status = !appReport
+      ? 'waiting'
+      : appQuietSince(appReport, new Date())
+        ? 'quiet'
+        : 'working'
+    return { kind: 'app', status }
+  }
   const domain = client.site?.domain?.trim() || null
   const { problems, situation } = buildInstallModel({
     embedMetadata: client.embedMetadata,
@@ -589,5 +601,5 @@ function describeClient(client: Client): ItemDetails {
   })
   const issues: InstallIssue[] =
     situation === 'waiting' || situation === 'failed' ? [situation] : problems
-  return { kind: 'client', domain, issues, mapPage: primaryPageUrl(client.site) }
+  return { kind: 'website', domain, issues, mapPage: primaryPageUrl(client.site) }
 }

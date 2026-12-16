@@ -836,7 +836,7 @@ export const Events: CollectionConfig = {
           admin: {
             readOnly: true,
             description:
-              'Registrants are offered a mailing list: this region, one above it, or the atlas fallback service has one switched on.',
+              'Registrants are offered a mailing list: this region, one above it, or the website every other region falls back to has one switched on.',
           },
           hooks: {
             afterRead: [

@@ -734,6 +734,16 @@ export type ClientLanguagePageChoices = {
    */
   [k: string]: string;
 } | null;
+export type ClientAppReport = {
+  /**
+   * When the map was last opened with this key.
+   */
+  lastSeen: string;
+  /**
+   * When it was last opened with the `SahajAtlasHost` channel present.
+   */
+  channelSeen?: string;
+} | null;
 export type DigestWatermarks = {
   [k: string]: {
     /**
@@ -1321,7 +1331,7 @@ export interface Manager {
     totalDocs?: number;
   };
   /**
-   * Sahaj Atlas services — websites — this manager looks after.
+   * Websites and apps with the Sahaj Atlas that this manager looks after.
    */
   managedClients?: {
     docs?: (number | Client)[];
@@ -2098,7 +2108,7 @@ export interface Event {
    */
   registrationsFull?: boolean | null;
   /**
-   * Registrants are offered a mailing list: this region, one above it, or the atlas fallback service has one switched on.
+   * Registrants are offered a mailing list: this region, one above it, or the website every other region falls back to has one switched on.
    */
   offersMailingList?: boolean | null;
   /**
@@ -2526,54 +2536,40 @@ export interface SubmissionScreeningResult {
 export interface Client {
   id: number;
   /**
-   * How this service is known inside SahajCloud. Never shown to the public.
+   * This can’t be changed later. A website and an app each need a record and an API key of their own.
+   */
+  type: 'website' | 'app';
+  /**
+   * How this website or app is known inside SahajCloud. Never shown to the public.
    */
   label: string;
   /**
-   * This service’s API key works only while this is on.
+   * The API key works only while this is on.
    */
   enabled?: boolean | null;
   /**
-   * Purpose and usage notes for this client
+   * What it is for, and anything another admin should know.
    */
   notes?: string | null;
   /**
-   * What this service’s API key may read and write, in every locale.
+   * What the API key may read and write, in every locale.
    */
   roles?: ('wemeditate-web-client' | 'wemeditate-app-client' | 'sahaj-atlas-client')[] | null;
   /**
-   * Users who can manage this client
+   * Managers who look after this website or app. Type an email address to invite someone who has no account yet.
    */
   managers: (number | Manager)[];
-  /**
-   * Primary user contact for this client. Only needed when more than one manager is assigned.
-   */
-  primaryContact?: (number | null) | Manager;
-  /**
-   * Where the map opens, and the region whose atlas links this service’s site becomes the home for. Leave empty for a worldwide map.
-   */
   region?: (number | null) | Region;
-  /**
-   * The name registrants see, e.g. in their confirmation emails. Leave empty to use the site’s domain.
-   */
-  title?: string | null;
   /**
    * This sets the Reply-To on registration emails, so replies reach you instead of us.
    */
   supportEmail?: string | null;
   /**
-   * Logo shown in registrant emails.
-   */
-  logo?: (number | null) | Image;
-  color1?: string | null;
-  color2?: string | null;
-  color3?: string | null;
-  /**
    * Add people who sign up for news on this site to your own mailing list.
    */
   mailingList?: {
     /**
-     * Leave empty if this service has no mailing list.
+     * Leave empty if this website has no mailing list.
      */
     provider?: ('mailchimp' | 'brevo' | 'klaviyo' | 'cleverreach') | null;
     /**
@@ -2595,6 +2591,17 @@ export interface Client {
      */
     doiFlowId?: string | null;
   };
+  /**
+   * The name people see in the emails they get after registering. If empty, a website uses its domain and an app uses “We Meditate”.
+   */
+  title?: string | null;
+  /**
+   * Logo shown in registrant emails.
+   */
+  logo?: (number | null) | Image;
+  color1?: string | null;
+  color2?: string | null;
+  color3?: string | null;
   usage?: {
     abuseScore?: ClientAbuseScore;
     /**
@@ -2626,13 +2633,6 @@ export interface Client {
      */
     firstRequestAt?: string | null;
   };
-  canonical?: {
-    owned?: boolean | null;
-    pages?: ClientMapPages;
-    nextVerifyAt?: string | null;
-    embed?: string | null;
-  };
-  embedMetadata?: ClientEmbedMetadata;
   site?: {
     domain?: string | null;
     page?: string | null;
@@ -2829,8 +2829,16 @@ export interface Client {
     | null;
   allowedDomains?: string | null;
   domain?: string | null;
+  canonical?: {
+    owned?: boolean | null;
+    pages?: ClientMapPages;
+    nextVerifyAt?: string | null;
+    embed?: string | null;
+  };
+  embedMetadata?: ClientEmbedMetadata;
+  appReport?: ClientAppReport;
   /**
-   * Public identifier for this service. Auto-generated, or the Atlas public key for imported services.
+   * Public identifier. Auto-generated, or the Atlas public key for an imported one.
    */
   clientId?: string | null;
   legacyId?: number | null;
@@ -5082,19 +5090,14 @@ export interface ManagersSelect<T extends boolean = true> {
  * via the `definition` "clients_select".
  */
 export interface ClientsSelect<T extends boolean = true> {
+  type?: T;
   label?: T;
   enabled?: T;
   notes?: T;
   roles?: T;
   managers?: T;
-  primaryContact?: T;
   region?: T;
-  title?: T;
   supportEmail?: T;
-  logo?: T;
-  color1?: T;
-  color2?: T;
-  color3?: T;
   mailingList?:
     | T
     | {
@@ -5106,6 +5109,11 @@ export interface ClientsSelect<T extends boolean = true> {
         doubleOptIn?: T;
         doiFlowId?: T;
       };
+  title?: T;
+  logo?: T;
+  color1?: T;
+  color2?: T;
+  color3?: T;
   usage?:
     | T
     | {
@@ -5118,15 +5126,6 @@ export interface ClientsSelect<T extends boolean = true> {
         lastHighUsageAt?: T;
         firstRequestAt?: T;
       };
-  canonical?:
-    | T
-    | {
-        owned?: T;
-        pages?: T;
-        nextVerifyAt?: T;
-        embed?: T;
-      };
-  embedMetadata?: T;
   site?:
     | T
     | {
@@ -5139,6 +5138,16 @@ export interface ClientsSelect<T extends boolean = true> {
   language?: T;
   allowedDomains?: T;
   domain?: T;
+  canonical?:
+    | T
+    | {
+        owned?: T;
+        pages?: T;
+        nextVerifyAt?: T;
+        embed?: T;
+      };
+  embedMetadata?: T;
+  appReport?: T;
   clientId?: T;
   legacyId?: T;
   legacyData?: T;
@@ -9546,7 +9555,7 @@ export interface SyAtlasTranslationsFiltersTimeStrings {
 }
 export interface SyAtlasTranslationsFiltersLanguageStrings {
   /**
-   * Heading of the language question, and the Language button.
+   * Heading of the question that asks which language a class is held in, and the button that opens it. It means the class’s language, never the website’s.
    */
   label?: string;
   /**
@@ -9554,7 +9563,7 @@ export interface SyAtlasTranslationsFiltersLanguageStrings {
    */
   all?: string;
   /**
-   * The Language button once several languages are picked. %{number} = how many.
+   * The Class language button once several languages are picked. %{number} = how many.
    */
   count?: string;
   [k: string]: unknown;

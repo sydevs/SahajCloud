@@ -28,7 +28,7 @@ export async function requireManagedClient(
 
   const id = Number(req.routeParams?.id)
   if (!Number.isInteger(id)) {
-    return { ok: false, response: errorResponse('Invalid service id.', 400) }
+    return { ok: false, response: errorResponse('Invalid website or app id.', 400) }
   }
 
   try {
@@ -41,6 +41,6 @@ export async function requireManagedClient(
     })
     return { ok: true, client }
   } catch {
-    return { ok: false, response: errorResponse('Service not found.', 404) }
+    return { ok: false, response: errorResponse('Website or app not found.', 404) }
   }
 }

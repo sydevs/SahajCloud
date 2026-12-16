@@ -27,6 +27,7 @@ const VALUES = {
   prefix: 'free-classes',
   atlasUrl: '/free-classes',
   cmsUrl: 'https://cms.sahajatlas.com/',
+  pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com/',
 }
 

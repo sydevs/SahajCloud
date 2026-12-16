@@ -325,6 +325,7 @@ describe('openItem', () => {
     const service = (
       overrides: Partial<Extract<OpenItemRow, { kind: 'service'; notInstalled: null }>> = {},
     ): OpenItemRow => ({
+      app: false,
       checkedAt: '2026-11-04T07:00:00.000Z',
       id: 43,
       kind: 'service',
@@ -452,14 +453,32 @@ describe('openItem', () => {
       })
     })
 
+    it('asks whether an app nobody opened for a long while still works', () => {
+      const item = openItem(
+        {
+          app: true,
+          id: 47,
+          kind: 'service',
+          notInstalled: null,
+          quietSince: '2026-08-04T07:00:00.000Z',
+          title: 'Atlas App',
+        },
+        NOW,
+      )
+      expect(item.statuses.map((s) => s.key)).toEqual(['app-quiet'])
+      expect(item.placing.lines).toEqual(['Last opened 4 Aug 2026'])
+      expect(item.since).toBe('2026-08-04T07:00:00.000Z')
+    })
+
     const notInstalled = (state: 'not-detected' | 'unconfirmed'): OpenItemRow => ({
       addedAt: '2026-11-04T07:00:00.000Z',
+      app: false,
       id: 43,
       kind: 'service',
       notInstalled: state,
       title: 'Yoga Essonne',
     })
-    const followUp = { after: ' and follow up with the service.', link: 'Review the install' }
+    const followUp = { after: ' and follow up with its managers.', link: 'Review the install' }
 
     it('lists a service that never installed, dated from when it was added', () => {
       const item = openItem(notInstalled('not-detected'), NOW)

@@ -406,8 +406,8 @@ describe('SendDigests job', () => {
 
   /**
    * A missing map and a failing SEO check send no mail of their own (#1055):
-   * each is an open item, read by the service's own managers under "Your
-   * websites" and by an admin in their list.
+   * each is an open item, read by the service's own managers
+   * and by an admin in their list.
    */
   describe('a service with a problem on its site', () => {
     it("reaches the service's managers and the admins, at the open-items pace", async () => {
@@ -551,6 +551,35 @@ describe('SendDigests job', () => {
       expect(adminHtml).toContain('Reported Digest Site')
       expect(adminHtml).toContain('Atlas detected, not yet confirmed')
       expect(html).not.toContain('Uninstalled Digest Site')
+    })
+
+    it('asks the managers of an app nobody opened for two months, as an app', async () => {
+      const managerId = await createManager('apps@example.com', {
+        open_items: { frequency: 'Weekly' },
+      })
+      const app = await testData.createClient(payload, managerId, {
+        type: 'app',
+        appReport: { lastSeen: '2026-08-01T07:00:00.000Z' },
+        label: 'Quiet Digest App',
+        roles: ['sahaj-atlas-client'],
+      })
+      // Never opened: the admin's to follow up, as a website never installed is.
+      await testData.createClient(payload, managerId, {
+        type: 'app',
+        label: 'Unopened Digest App',
+        roles: ['sahaj-atlas-client'],
+      })
+
+      emailAdapter.clearCapturedEmails()
+      await runDigests(payload, new Date('2026-11-16T07:00:00.000Z'))
+
+      const sent = emailsTo('apps@example.com')
+      expect(sent).toHaveLength(1)
+      expect(String(sent[0]!.subject)).toBe('Your apps: 1 open item')
+      const html = String(sent[0]!.html)
+      expect(html).toContain('Quiet Digest App')
+      expect(html).toContain(`/admin/collections/clients/${app.id}/install`)
+      expect(html).not.toContain('Unopened Digest App')
     })
   })
 
