@@ -639,6 +639,27 @@ describe('atlasSitemap endpoint', () => {
         expect(await localesAt(fallbackClient, '/france/lyon')).toEqual(['en'])
       })
 
+      it('lists a new language from the save that opens a class in it, and drops it after the last', async () => {
+        const lyon = async () => {
+          const { alternates } = await callSeo('/france/lyon', fallbackClient)
+          return [
+            await localesAt(fallbackClient, '/france/lyon'),
+            alternates.map(({ hreflang }) => hreflang).filter((lang) => lang !== 'x-default'),
+          ]
+        }
+        expect(await lyon()).toEqual([['en'], ['en']])
+        const id = await createEvent({ region: region.lyon, languages: ['fr'] })
+        try {
+          expect(await lyon()).toEqual([
+            ['en', 'fr'],
+            ['en', 'fr'],
+          ])
+        } finally {
+          await payload.delete({ collection: 'events', id, overrideAccess: true })
+        }
+        expect(await lyon()).toEqual([['en'], ['en']])
+      })
+
       it('lists the world list in every enabled locale, on the fallback client alone', async () => {
         expect(await localesAt(fallbackClient, '/world')).toEqual(['de', 'en', 'fr', 'nl'])
         expect(await localesAt(nlClient, '/world')).toEqual([])

@@ -211,38 +211,14 @@ async function regionSeo(
   // prefix resolves here and is answered with the route it should have used.
   const route = region.webPath ?? `/${region.slug}`
 
-  const [breadcrumbs, listing, locales] = await Promise.all([
+  // Every class, though the page lists a bounded few: all of them decide which languages the place
+  // is listed in.
+  const [breadcrumbs, classes, locales] = await Promise.all([
     regionBreadcrumbs(req, region.id, locale, requesting),
-    req.payload.find({
-      collection: 'events',
-      where: { region: { in: regionIds } },
-      limit: REGION_EVENT_LIMIT,
-      // Stable ordering, so the same region yields a byte-identical body on
-      // every request and the edge cache is worth having. The stored English
-      // `label`: the title itself is computed per reader and cannot sort.
-      sort: 'label',
-      depth: 0,
-      select: EVENT_CARD_SELECT,
-      locale,
-      overrideAccess: false,
-      req,
-    }),
-    // ^ Finished events drop out of that read without being asked for: the
-    // `excludeFinishedEvents` beforeOperation hook ANDs its predicate onto the
-    // list read, exactly as it does for `GET /api/events`. A region page
-    // listing classes that have already ended would be the one surface
-    // contradicting the feed.
-    //
-    // The enabled languages ride along rather than being awaited afterwards —
-    // one more independent read, and the first caller in a request pays a real
-    // round trip for it.
+    currentClassesIn(req, regionIds, EVENT_CARD_SELECT, locale),
     getAtlasLocales(req),
   ])
 
-  // Every class decides which languages the place is listed in, so a capped listing is not enough.
-  const classes = listing.hasNextPage
-    ? await currentClassesIn(req, regionIds, { languages: true })
-    : (listing.docs as Event[])
   const urls = await getLocalizedUrls(req, {
     regionId: region.id,
     webPath: route,
@@ -254,7 +230,7 @@ async function regionSeo(
 
   // Each class's address in the reader's language, off the same memoized ownership maps.
   const events: AtlasSeoEventCard[] = await Promise.all(
-    (listing.docs as Event[]).map(async (doc) => {
+    classes.slice(0, REGION_EVENT_LIMIT).map(async (doc) => {
       const url = doc.webPath
         ? await getCanonicalUrl(req, relationId(doc.region), doc.webPath, locale, requesting)
         : null
@@ -272,7 +248,7 @@ async function regionSeo(
     canonical: urls.canonical,
     breadcrumbs,
     events,
-    eventCount: listing.totalDocs,
+    eventCount: classes.length,
     locale,
   })
 }

@@ -127,7 +127,7 @@ interface ListedPage {
   clientId: number | null
 }
 
-/** What places one route's pages. */
+/** What places one route's pages. Read from the live rows on every request, never stored. */
 interface RoutePages {
   owner: CanonicalOwner | undefined
   pathById: ReadonlyMap<number, string>

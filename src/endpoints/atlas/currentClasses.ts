@@ -2,6 +2,7 @@ import type { PayloadRequest, SelectType } from 'payload'
 
 import { andWhere } from '@/collections/Events/lifecycle/finished'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
+import type { LocaleCode } from '@/lib/locales'
 import type { Event } from '@/payload-types'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
@@ -19,13 +20,18 @@ export async function currentClassesIn(
   req: PayloadRequest,
   regionIds: readonly number[],
   select: SelectType,
+  locale?: LocaleCode,
 ): Promise<Event[]> {
   const { docs } = await req.payload.find({
     collection: 'events',
     where: andWhere({ region: { in: regionIds } }, drawnOnMapWhere(new Date())),
     pagination: false,
+    // Stable ordering, so a page's body is byte-identical on every request and the edge cache is
+    // worth having. The stored English `label`: the title is computed per reader and cannot sort.
+    sort: 'label',
     depth: 0,
     select,
+    ...(locale && { locale }),
     overrideAccess: false,
     req: asTrustedReq(req),
   })
