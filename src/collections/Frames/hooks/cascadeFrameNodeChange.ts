@@ -9,13 +9,17 @@ import {
   persistMeditationNodeWeightsCache,
   reportMeditationNodeWeightsCacheError,
 } from '@/lib/meditations/frames'
-import { recomputeWeightsForMeditation } from '@/lib/meditations/nodeWeights'
+import {
+  recomputeNodeCacheForMeditation,
+  type MeditationNodeCache,
+} from '@/lib/meditations/nodeWeights'
 import type { Meditation } from '@/payload-types'
 
 /**
  * afterChange hook on Frames. When a frame's `subtleSystemNode`
  * relationship changes, find every meditation whose JSON `frames` array
- * references this frame and recompute its cached `subtleSystemNodeWeights`.
+ * references this frame and recompute its cached `subtleSystemNodeWeights` and
+ * `primaryNode`.
  *
  * Full-table scan: meditations store `frames` as a JSON column (array of
  * `{ id, timestamp }`), so we walk all meditations and filter in app code
@@ -85,9 +89,9 @@ export const cascadeFrameNodeChange: CollectionAfterChangeHook = async ({
           ...getFrameDiagnosticsLogContext(normalized),
         }
 
-        let weights: Record<string, number>
+        let cache: MeditationNodeCache
         try {
-          weights = await recomputeWeightsForMeditation(req.payload, meditation, req)
+          cache = await recomputeNodeCacheForMeditation(req.payload, meditation, req)
         } catch (error) {
           reportMeditationNodeWeightsCacheError({
             payload: req.payload,
@@ -103,7 +107,7 @@ export const cascadeFrameNodeChange: CollectionAfterChangeHook = async ({
         await persistMeditationNodeWeightsCache({
           payload: req.payload,
           meditationId: meditation.id,
-          weights,
+          cache,
           reason: 'frame-cascade',
           diagnostics,
           req,
