@@ -7,7 +7,9 @@ import {
   EMBED_REPORT_REFRESH_MS,
   MAX_EMBED_MOUNTS,
   MAX_MOUNT_KEY_LENGTH,
+  MAX_NOMINATED_PAGES,
   mergeEmbedReport,
+  mergeNominations,
   parseMountKey,
   sanitizeEmbedMetadata,
 } from '../../src/lib/clients/embedMetadata'
@@ -285,5 +287,143 @@ describe('stored shape agrees with the generated type', () => {
   it('is assignable in both directions', () => {
     expectTypeOf<EmbedMetadata>().toExtend<NonNullable<Client['embedMetadata']>>()
     expectTypeOf<NonNullable<Client['embedMetadata']>>().toExtend<EmbedMetadata>()
+  })
+})
+
+describe('mergeNominations', () => {
+  const named = (locale: string, lastSeen = AT) => ({ locale, lastSeen })
+
+  it('stores every page a report names, stamped with this report’s clock', () => {
+    const result = mergeNominations({
+      stored: null,
+      entries: [
+        { key: 'https://sahajayoga.nl/nl/lessen', locale: 'nl' },
+        { key: 'https://sahajayoga.nl/de/kurse', locale: 'de' },
+      ],
+      at: AT,
+    })
+    expect(result.changed).toBe(true)
+    expect(result.pages).toEqual({
+      'https://sahajayoga.nl/nl/lessen': named('nl'),
+      'https://sahajayoga.nl/de/kurse': named('de'),
+    })
+  })
+
+  it('merges rather than replaces, so another page’s report keeps this one’s', () => {
+    const result = mergeNominations({
+      stored: { 'https://sahajayoga.nl/nl/lessen': named('nl', shift(-1000)) },
+      entries: [{ key: 'https://sahajayoga.nl/de/kurse', locale: 'de' }],
+      at: AT,
+    })
+    expect(Object.keys(result.pages).sort()).toEqual([
+      'https://sahajayoga.nl/de/kurse',
+      'https://sahajayoga.nl/nl/lessen',
+    ])
+  })
+
+  it('answers unchanged when every named page is already stored and fresh', () => {
+    // The quiet path. The widget names the same translations on every page load,
+    // so a write per visit is exactly what this spares the row.
+    const result = mergeNominations({
+      stored: { 'https://sahajayoga.nl/nl/lessen': named('nl', shift(-1000)) },
+      entries: [{ key: 'https://sahajayoga.nl/nl/lessen', locale: 'nl' }],
+      at: AT,
+    })
+    expect(result.changed).toBe(false)
+    expect(result.pages['https://sahajayoga.nl/nl/lessen'].lastSeen).toBe(shift(-1000))
+  })
+
+  it('writes again once a stored page falls outside the refresh window', () => {
+    const result = mergeNominations({
+      stored: {
+        'https://sahajayoga.nl/nl/lessen': named('nl', shift(-EMBED_REPORT_REFRESH_MS - 1)),
+      },
+      entries: [{ key: 'https://sahajayoga.nl/nl/lessen', locale: 'nl' }],
+      at: AT,
+    })
+    expect(result.changed).toBe(true)
+    expect(result.pages['https://sahajayoga.nl/nl/lessen'].lastSeen).toBe(AT)
+  })
+
+  it('writes when a page changes language, however recently it was named', () => {
+    const result = mergeNominations({
+      stored: { 'https://sahajayoga.nl/nl/lessen': named('nl') },
+      entries: [{ key: 'https://sahajayoga.nl/nl/lessen', locale: 'de' }],
+      at: AT,
+    })
+    expect(result.changed).toBe(true)
+    expect(result.pages['https://sahajayoga.nl/nl/lessen'].locale).toBe('de')
+  })
+
+  it('names nothing, so changes nothing', () => {
+    const result = mergeNominations({ stored: null, entries: [], at: AT })
+    expect(result).toEqual({ pages: {}, changed: false, evicted: [] })
+  })
+
+  it('drops a malformed record and repairs the column on that write', () => {
+    const result = mergeNominations({
+      stored: {
+        'https://sahajayoga.nl/ok': named('nl'),
+        'https://sahajayoga.nl/no-locale': { lastSeen: AT },
+        'https://sahajayoga.nl/unparseable': { locale: 'de', lastSeen: 'not a date' },
+      },
+      entries: [],
+      at: AT,
+    })
+    // Nothing was named, and the repair alone is what makes this a write.
+    expect(result.changed).toBe(true)
+    expect(Object.keys(result.pages)).toEqual(['https://sahajayoga.nl/ok'])
+  })
+
+  it('evicts the least recently named, never a page this report named', () => {
+    const stored = Object.fromEntries(
+      Array.from({ length: MAX_NOMINATED_PAGES }, (_, index) => [
+        `https://sahajayoga.nl/old/${index}`,
+        // Oldest first, so index 0 is the one with least claim to its slot.
+        named('nl', shift(index * 1000)),
+      ]),
+    )
+    const result = mergeNominations({
+      stored,
+      entries: [{ key: 'https://sahajayoga.nl/fresh', locale: 'de' }],
+      at: shift(-999_999),
+    })
+    expect(Object.keys(result.pages)).toHaveLength(MAX_NOMINATED_PAGES)
+    expect(result.evicted).toEqual(['https://sahajayoga.nl/old/0'])
+    // Stamped behind every stored page, so a comparator reading the clock alone
+    // would evict the very write this report came to make.
+    expect(result.pages['https://sahajayoga.nl/fresh']).toBeDefined()
+  })
+
+  it('breaks an equal stamp by key, so which page the cap drops is not arbitrary', () => {
+    // One report stamps every page it names with one instant, so a column at the cap
+    // is the ordinary case rather than the rare one — and with no tie-break the
+    // comparator would drop whichever two `Object.keys` happened to list first.
+    // Inserted in reverse, so insertion order disagrees with key order: a sort with
+    // no tie-break is stable, and would drop the highest-numbered page instead.
+    const stored = Object.fromEntries(
+      Array.from({ length: MAX_NOMINATED_PAGES }, (_, index) => [
+        `https://sahajayoga.nl/page/${String(MAX_NOMINATED_PAGES - 1 - index).padStart(2, '0')}`,
+        named('nl'),
+      ]),
+    )
+    const result = mergeNominations({
+      stored,
+      entries: [{ key: 'https://sahajayoga.nl/fresh', locale: 'de' }],
+      at: shift(1000),
+    })
+    expect(result.evicted).toEqual(['https://sahajayoga.nl/page/00'])
+    expect(Object.keys(result.pages)).toHaveLength(MAX_NOMINATED_PAGES)
+  })
+})
+
+describe('the nominated shape agrees with the generated type', () => {
+  it('stores what the column declares', () => {
+    const { pages } = mergeNominations({
+      stored: null,
+      entries: [{ key: 'https://sahajayoga.nl/nl/lessen', locale: 'nl' }],
+      at: AT,
+    })
+    expectTypeOf(pages).toExtend<NonNullable<Client['nominatedPages']>>()
   })
 })
