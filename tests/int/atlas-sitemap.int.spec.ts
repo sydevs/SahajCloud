@@ -12,9 +12,9 @@ import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
  * `GET /api/atlas/sitemap` (#650) — the half that needs a database: resolving
- * ownership to a set of regions, reading each document's own canonical rather
- * than composing one, and proving that canonical is the *same string*
- * `GET /api/atlas/seo` answers with. The pure ownership/shaping rules are in
+ * ownership to a set of regions, listing each place in the languages its classes
+ * are offered in, and proving every `loc` is the *same string*
+ * `GET /api/atlas/seo` answers with in that row's locale. The pure ownership/shaping rules are in
  * `tests/unit/atlas-sitemap.spec.ts`.
  *
  * The tree, built once for the suite:
@@ -64,26 +64,6 @@ const UTRECHT_MOUNT = '/lessen/'
 /** The routes of the regions those two clients own themselves. */
 const NL_HOME = '/netherlands'
 const UTRECHT_HOME = '/netherlands/utrecht'
-
-/** One map page's stored record, as the checks write it. */
-const pageRecord = (args: {
-  domain: string
-  mount: string
-  routing: 'path' | 'query'
-  locale?: string
-}) => ({
-  verified: {
-    domain: args.domain,
-    mount: args.mount,
-    widgetVersion: 2,
-    at: '2026-08-18T00:00:00.000Z',
-    ...(args.locale ? { locale: args.locale, base: args.mount, home: null } : {}),
-  },
-  failureCount: 0,
-  attempts: [],
-  // The shape is the derived verdict (#644).
-  routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: args.routing, failedAttempts: 0 },
-})
 
 describe('atlasSitemap endpoint', () => {
   let payload: Payload
@@ -195,7 +175,7 @@ describe('atlasSitemap endpoint', () => {
       site: { domain: args.domain, page: args.mount },
       canonical: {
         owned: true,
-        pages: { [`https://${args.domain}${args.mount}`]: pageRecord(args) },
+        pages: { [`https://${args.domain}${args.mount}`]: testData.mapPageRecord(args) },
       },
       enabled: true,
     } as never)
@@ -333,9 +313,8 @@ describe('atlasSitemap endpoint', () => {
       ])
     })
 
-    // Owner decision on #1417, reversing the earlier one: the page is a name and an empty
-    // list, and 267 of production's 701 places were one. It still opens, and comes back here
-    // with its first class.
+    // Owner decision (#1417): such a page is a name and an empty list. It still opens, and is
+    // listed from its first class.
     it('leaves out a place with no class beneath it, though its page still resolves', async () => {
       expect(await routesFor(nlClient)).not.toContain('/netherlands/groningen')
       const seo = await callSeo('/netherlands/groningen', nlClient)
@@ -580,7 +559,7 @@ describe('atlasSitemap endpoint', () => {
     // The second half of what the field buys: an unclaimed region's canonical
     // stops being asserted from env vars and becomes the host the verification
     // job observed — and `/seo` and the sitemap move together, because both run
-    // `getCanonicalUrl`.
+    // `listedPagesFor`.
     it('builds the unclaimed routes on the fallback client’s verified host', async () => {
       const { body } = await callSitemap(fallbackClient)
       expect(body.urls.length).toBeGreaterThan(0)
@@ -617,7 +596,7 @@ describe('atlasSitemap endpoint', () => {
               pages: Object.fromEntries(
                 [{ mount: NL_MOUNT }, ...others].map((page) => [
                   `https://${NL_DOMAIN}${page.mount}`,
-                  pageRecord({ domain: NL_DOMAIN, routing: 'path', ...page }),
+                  testData.mapPageRecord({ domain: NL_DOMAIN, routing: 'path', ...page }),
                 ]),
               ),
             },

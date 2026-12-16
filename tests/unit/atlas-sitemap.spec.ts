@@ -9,8 +9,8 @@ import type { CanonicalOwner } from '@/lib/atlas/regionOwners'
 import { resolveOwnersByRegion } from '@/lib/atlas/regionOwners'
 
 /**
- * The pure half of `GET /api/atlas/sitemap` (#650): who owns which routes, and
- * which documents are publishable as entries. The database-backed half — that
+ * The pure half of `GET /api/atlas/sitemap` (#650): who owns which routes,
+ * which classes a place's page shows, and the row order. The database-backed half — that
  * every `loc` matches what `/api/atlas/seo` returns as `canonical` — is in
  * `tests/int/atlas-sitemap.int.spec.ts`.
  */

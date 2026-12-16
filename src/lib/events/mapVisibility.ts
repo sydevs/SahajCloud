@@ -21,15 +21,12 @@ const PLACED_IN_REGION: Where = { region: { exists: true } }
 /**
  * Which classes the Atlas map draws.
  *
- * Two surfaces ask different questions of this one predicate, and a copy that
+ * Its callers ask different questions of this one predicate, and a copy that
  * drifted would answer them differently: `GET /api/events/geojson` returns the
- * classes, and the Clients preview panel only asks whether any exist before it
- * tells a manager their region is empty. A clause in one and not the other is
- * that notice over a map with a pin on it.
- *
- * The sitemap is deliberately not a third caller: a crawler's reach is settled
- * by the client's own published-only access, and it lists a region's routes
- * rather than what is drawn.
+ * classes, the Clients preview panel only asks whether any exist before it
+ * tells a manager their region is empty, and the sitemap and `/api/atlas/seo`
+ * list a place in the languages of the classes on it (`currentClassesIn`). A
+ * clause in one and not another is an empty-region notice over a map with a pin.
  */
 export function drawnOnMapWhere(now: Date): Where {
   return { and: [notFinishedWhere(now), PUBLISHED, PLACED_IN_REGION] }

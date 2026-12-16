@@ -8,8 +8,8 @@ import { wixSitemapEntries } from '../../src/endpoints/atlas/wix/shape'
  * Which of a client's owned URLs reach a Wix sitemap, and how they are spelled.
  *
  * ⚠ **Fixture pre-mortem.** `resolution` is declared as the real
- * `AtlasSitemapResolution`, whose `urls` are `AtlasSitemapUrl` rows
- * (`loc` / `lastmod` / `route` / `locale`) and whose `titleByRoute` is keyed on `route` —
+ * `AtlasSitemapResolution`, whose `urls` are `AtlasSitemapUrl` rows and whose
+ * `titleByRoute` is keyed on `route` —
  * verified against `src/endpoints/atlas/sitemap/resolve.ts`, which builds it
  * from each document's own `webPath`. A drift there is a compile error here.
  */

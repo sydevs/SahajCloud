@@ -34,29 +34,6 @@ export function weMeditateTarget(locale?: string | null): CanonicalTarget {
   }
 }
 
-/** The page `owner` publishes `locale` on — its setup page when `locale` is omitted. */
-function ownerPage(owner: CanonicalOwner, locale: string | null | undefined) {
-  // The setup page is `owner` itself while it is verified, whether or not it counts yet.
-  return (
-    owner.pages.get(locale || owner.language) ??
-    (!locale || locale === owner.language ? { ...owner, home: null } : undefined)
-  )
-}
-
-/**
- * The route `owner`'s setup page shows bare: its script's `home`, else the region it claims.
- * `undefined` when it shows the world list.
- */
-function ownerHomeRoute(
-  owner: CanonicalOwner,
-  pathById: ReadonlyMap<number, string>,
-): string | undefined {
-  return (
-    ownerPage(owner, null)?.home ??
-    (owner.regionId == null ? undefined : pathById.get(owner.regionId))
-  )
-}
-
 /**
  * The page `owner` publishes `locale` on, as a target — the page counting in that language, its
  * setup page in its own language or for no language at all — or `null` when it has none there it
@@ -73,7 +50,11 @@ export function ownerPageTarget(
   pathById: ReadonlyMap<number, string>,
   homeView = true,
 ): CanonicalTarget | null {
-  const page = owner && ownerPage(owner, locale)
+  if (!owner) return null
+  const page =
+    owner.pages.get(locale || owner.language) ??
+    // The setup page is `owner` itself while it is verified, whether or not it counts yet.
+    (!locale || locale === owner.language ? { ...owner, home: null } : undefined)
   if (!page) return null
   // A host that is not a bare host cannot make a canonical URL — see `canonicalTargetForHost` —
   // and reads as no page, rather than publishing a host nobody chose.
@@ -84,14 +65,9 @@ export function ownerPageTarget(
 }
 
 /**
- * The locale this request named for itself, or `undefined` where it named none.
- *
- * `req.locale` cannot answer this. `createPayloadRequest` reads `?locale=`, then `sanitizeLocales`
- * resolves an absent, empty or unknown value to the default locale — so by the time a hook runs, a
- * read that named nothing looks exactly like one that named the default, and only the query
- * parameter's presence separates them. `all` and `*` name no single language, so they answer
- * `undefined` too. The value is `req.locale` rather than the raw parameter, so the caller gets the
- * locale the rest of the response is in.
+ * The locale this request named for itself, or `undefined` where it named none. `req.locale` alone
+ * cannot say: Payload resolves an absent or empty `?locale=` to the default, so a read that named
+ * nothing looks like one that named English. `all` (what `*` becomes) names no single language.
  *
  * A nested read names none: `localeIsolatedReq` drops the parameter from its copy.
  */
@@ -144,7 +120,7 @@ export interface LocalizedUrls {
 }
 
 /** One page search engines are asked to index. */
-export interface ListedPage {
+interface ListedPage {
   locale: string
   url: string
   /** The client whose own page this is, or `null` on the We Meditate surface. */
@@ -263,17 +239,6 @@ export async function getLocalizedUrls(
   return localizedUrlsFor({ ...args, owner, pathById })
 }
 
-/** A region's URL in `locale`, from its id alone — a breadcrumb rung. */
-export async function getLocalizedUrlForRegion(
-  req: PayloadRequest,
-  regionId: number,
-  locale: string,
-  requesting?: RequestingPage,
-): Promise<string | null> {
-  const webPath = (await getRegionTree(req)).pathById.get(regionId)
-  return webPath === undefined ? null : getCanonicalUrl(req, regionId, webPath, locale, requesting)
-}
-
 /**
  * The route `clientId`'s primary page shows bare — its home view — while it owns the region it
  * claims, else `null`. Read off the resolved ownership map, so a client that cannot publish a
@@ -289,7 +254,7 @@ export async function getClientHomeRoute(
   const [owners, { pathById }] = await Promise.all([getRegionOwners(req), getRegionTree(req)])
   for (const [regionId, owner] of owners) {
     if (owner.clientId === clientId && owner.regionId === regionId) {
-      return ownerHomeRoute(withRequestingPage(owner, requesting), pathById) ?? null
+      return ownerPageTarget(withRequestingPage(owner, requesting), null, pathById)?.home ?? null
     }
   }
   return null

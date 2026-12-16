@@ -3,7 +3,6 @@ import type { PayloadRequest } from 'payload'
 import { parseAtlasRoute } from '@/endpoints/atlas/seo/atlasRoute'
 import { resolveAtlasSeo } from '@/endpoints/atlas/seo/resolve'
 import { resolveAtlasSitemap } from '@/endpoints/atlas/sitemap/resolve'
-import { WORLD_ROUTE } from '@/lib/atlas/canonicalUrl'
 import { asksInSiteLanguage, hasSearchListings, primaryPageUrl } from '@/lib/clients/site'
 import type {
   MapPageRecord,
@@ -87,10 +86,10 @@ async function runSeoChecksForClient(args: {
         const target = parseAtlasRoute(route)
         return target ? resolveAtlasSeo({ req: auditReq, target, locale }) : null
       },
-      // The checked page's own rows: the other languages are other pages, on other checks.
+      // The main page's rows alone: the checks run on the atlas address and on no other page.
       resolveSitemap: async () => {
         const { urls, mainLocale } = await resolveAtlasSitemap({ req: auditReq, clientId })
-        return urls.filter((url) => url.locale === mainLocale && url.route !== WORLD_ROUTE)
+        return urls.filter((url) => url.locale === mainLocale)
       },
     },
   })

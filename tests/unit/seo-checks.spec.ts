@@ -590,6 +590,11 @@ describe('sampleRegion', () => {
     expect(sampleRegion([home], MOUNT)).toBeNull()
   })
 
+  it('never takes the world list, which is no region', () => {
+    expect(sampleRegion([url('/world'), url('/ca/ontario')], MOUNT)?.route).toBe('/ca/ontario')
+    expect(sampleRegion([url('/world')], MOUNT)).toBeNull()
+  })
+
   it('is null for a client owning nothing publishable', () => {
     expect(sampleRegion([], MOUNT)).toBeNull()
   })

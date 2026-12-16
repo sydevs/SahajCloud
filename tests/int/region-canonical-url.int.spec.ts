@@ -56,25 +56,6 @@ describe('per-region canonical webUrl', () => {
   const createRegion = (slug: string, level: string, parent?: number): Promise<number> =>
     testData.createRegionNode(payload, { prefix: 'mb', slug, level, parent })
 
-  /** One map page's stored record, as the checks write it. */
-  const pageRecord = (args: {
-    domain: string
-    mount: string
-    routing: 'query' | 'path'
-    locale?: string
-  }) => ({
-    verified: {
-      domain: args.domain,
-      mount: args.mount,
-      widgetVersion: 2,
-      at: '2026-08-18T00:00:00.000Z',
-      ...(args.locale ? { locale: args.locale, base: args.mount, home: null } : {}),
-    },
-    failureCount: 0,
-    attempts: [],
-    routingProbe: { at: '2026-08-18T00:00:00.000Z', verdict: args.routing, failedAttempts: 0 },
-  })
-
   /**
    * Seed a client that owns a region.
    *
@@ -110,7 +91,7 @@ describe('per-region canonical webUrl', () => {
       canonical: {
         owned: enabled,
         pages: {
-          [`https://${domain}${mount}`]: pageRecord({ domain, mount, routing }),
+          [`https://${domain}${mount}`]: testData.mapPageRecord({ domain, mount, routing }),
           ...args.pages,
         },
       },
@@ -216,7 +197,7 @@ describe('per-region canonical webUrl', () => {
       routing: 'path',
       language: 'fr',
       pages: {
-        [`https://${BE_DOMAIN}${BE_NL_MOUNT}`]: pageRecord({
+        [`https://${BE_DOMAIN}${BE_NL_MOUNT}`]: testData.mapPageRecord({
           domain: BE_DOMAIN,
           mount: BE_NL_MOUNT,
           routing: 'path',

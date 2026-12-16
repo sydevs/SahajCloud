@@ -28,9 +28,8 @@ import { getAtlasLocales } from '../seo/atlasLocales'
 
 /**
  * The fields one sitemap row is built from — no URL field, since every `loc` is composed below.
- * `webPath` carries the publish gate, so a draft class still drops out; its inputs (`region`,
- * `_status`) the field's own declaration adds back, and `region` is named anyway to match the seo
- * endpoint's selects. `name` and `title` are Wix's (#1055): one more column, never a second query.
+ * `webPath` carries the publish gate, so a draft class still drops out. `region` is what places a
+ * class under its ancestors, and `languages` what the rows are listed in. `name` and `title` are Wix's (#1055): one more column, never a second query.
  */
 const REGION_SELECT: SelectType = { webPath: true, updatedAt: true, name: true }
 const EVENT_SELECT: SelectType = {
@@ -46,7 +45,7 @@ export interface AtlasSitemapResolution {
   urls: AtlasSitemapUrl[]
   /**
    * Each route's display name. Not a key on `AtlasSitemapUrl`, which client
-   * repos sync by raw GitHub URL — a fifth key there changes three repos' contract.
+   * repos sync by raw GitHub URL — a key added there changes three repos' contract.
    */
   titleByRoute: Map<string, string>
   /**
@@ -94,7 +93,9 @@ export async function resolveAtlasSitemap(args: {
   const listed = new Set(regionIds)
   // A place is listed in its classes' languages, wherever beneath it they are — a subtree a
   // nearer client owns included, since the place's own page shows those classes too.
-  const beneath = [...chainById].filter(([, chain]) => chain.some((id) => listed.has(id)))
+  const beneath = [...chainById]
+    .filter(([, chain]) => chain.some((id) => listed.has(id)))
+    .map(([id]) => id)
   const [locales, regions, classes] = await Promise.all([
     getAtlasLocales(req),
     req.payload.find({
@@ -106,28 +107,22 @@ export async function resolveAtlasSitemap(args: {
       overrideAccess: false,
       req: asTrustedReq(req),
     }),
-    currentClassesIn(
-      req,
-      beneath.map(([id]) => id),
-      EVENT_SELECT,
-    ),
+    currentClassesIn(req, beneath, EVENT_SELECT),
   ])
 
-  const ownerOf = (regionId: number | null): CanonicalOwner | undefined =>
-    withRequestingPage(
-      (regionId === null ? undefined : ownerById.get(regionId)) ?? fallback,
-      requesting,
-    )
+  const ownerOf = (regionId: number): CanonicalOwner | undefined =>
+    withRequestingPage(ownerById.get(regionId) ?? fallback, requesting)
   const titleByRoute = new Map<string, string>()
   const urls: AtlasSitemapUrl[] = []
   const list = (row: {
-    route: string
     webPath: string
+    /** Where the document lives, when not at `webPath`. */
+    route?: string
     lastmod: string
     owner: CanonicalOwner | undefined
     languages?: ReadonlySet<string>
   }) => {
-    const { route, webPath, lastmod, owner, languages } = row
+    const { webPath, route = webPath, lastmod, owner, languages } = row
     for (const page of listedPagesFor({ owner, pathById, webPath, locales, languages })) {
       // A page on no client's site is We Meditate's, which is the fallback client's to list.
       if ((page.clientId ?? fallback?.clientId) !== clientId) continue
@@ -139,9 +134,8 @@ export async function resolveAtlasSitemap(args: {
   for (const doc of regions.docs as Region[]) {
     const held = beneathRegion.get(doc.id)
     if (!held || !doc.webPath) continue
-    titleByRoute.set(doc.webPath, doc.name ?? doc.webPath)
+    if (doc.name) titleByRoute.set(doc.webPath, doc.name)
     list({
-      route: doc.webPath,
       webPath: doc.webPath,
       lastmod: doc.updatedAt,
       owner: ownerOf(doc.id),
@@ -153,7 +147,6 @@ export async function resolveAtlasSitemap(args: {
     if (regionId === null || !listed.has(regionId) || !doc.webPath) continue
     if (doc.title) titleByRoute.set(doc.webPath, doc.title)
     list({
-      route: doc.webPath,
       webPath: doc.webPath,
       lastmod: doc.updatedAt,
       owner: ownerOf(regionId),

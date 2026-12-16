@@ -2,7 +2,7 @@ import ISO6391 from 'iso-639-1'
 
 import type { AtlasSeoDocument } from '@/endpoints/atlas/seo/seoDocument'
 import type { AtlasSitemapUrl } from '@/endpoints/responseTypes'
-import { canonicalMountUrl } from '@/lib/atlas/canonicalUrl'
+import { canonicalMountUrl, WORLD_ROUTE } from '@/lib/atlas/canonicalUrl'
 import { isValidCanonicalDomain } from '@/lib/clients/canonical'
 import { siteHosts } from '@/lib/clients/site'
 import type { SeoCheckResult, VerifiedEmbed } from '@/lib/clients/verification'
@@ -508,7 +508,8 @@ interface SeoAuditResolvers {
  * shallowest is the most linked and least likely to have been re-slugged.
  *
  * Never the mount page: the client's own region is that page (#1384), which the
- * root check already reads, and which a site lists for reasons of its own.
+ * root check already reads, and which a site lists for reasons of its own. Nor the
+ * world list, which is no region.
  */
 export function sampleRegion(
   urls: readonly AtlasSitemapUrl[],
@@ -517,7 +518,10 @@ export function sampleRegion(
   const regions = urls.filter((url) => {
     const segments = url.route.split('/').filter(Boolean)
     return (
-      url.loc !== mountUrl && segments.length > 0 && !/^\d+$/.test(segments[segments.length - 1])
+      url.loc !== mountUrl &&
+      url.route !== WORLD_ROUTE &&
+      segments.length > 0 &&
+      !/^\d+$/.test(segments[segments.length - 1])
     )
   })
   if (regions.length === 0) return null

@@ -45,8 +45,8 @@ const openapi = {
     "with the view your page shows bare — the script's `home`, which you send as `home` " +
     'where you know it (empty when it names none), else the region your service claims — and ' +
     '`/world` is the world ' +
-    'list. `canonical` and `alternates` are ' +
-    "the page for each language: yours where you have one, else We Meditate's.",
+    'list. `canonical` and `alternates` name the pages of the languages the route is listed ' +
+    "in: yours where you have one, else We Meditate's.",
   operationId: 'atlasSeo',
   parameters: [
     {
@@ -61,7 +61,8 @@ const openapi = {
       in: 'query',
       required: false,
       description:
-        'Locale to render, and the language whose page `canonical` names. Defaults to `en`.',
+        'Locale to render, and the language whose page `canonical` names where the route is ' +
+        'listed in it. Defaults to `en`.',
       schema: { type: 'string', enum: LOCALE_CODES },
     },
     ...queryParameters(z.object(requestingPageQuery)),

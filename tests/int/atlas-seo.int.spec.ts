@@ -725,10 +725,10 @@ describe('atlasSeo endpoint', () => {
       })
     })
 
-    // The capped listing, and the languages of every class beneath it (#1417).
-    it('adds exactly two events reads for a region route', async () => {
+    // The listing holds the languages too, unless it was capped (#1417).
+    it('adds exactly one events read for a region route', async () => {
       const counts = await countFinds(() => callSeo({ route: '/united-kingdom' }))
-      expect(counts).toEqual({ regions: 2, clients: 1, events: 2 })
+      expect(counts).toEqual({ regions: 2, clients: 1, events: 1 })
     })
   })
 
@@ -1136,6 +1136,35 @@ describe('atlasSeo endpoint', () => {
         },
         { hreflang: 'x-default', href: primary },
       ])
+    })
+
+    it('reads every class for the languages of a place whose listing was capped', async () => {
+      const original = payload.find.bind(payload)
+      const spy = vi
+        .spyOn(payload, 'find')
+        .mockImplementation(((args: { limit?: number }) =>
+          original({ ...args, ...(args.limit === 50 && { limit: 1 }) } as never)) as never)
+      try {
+        const { body } = await callSeo({ route: LONDON })
+        expect(body.content).toMatchObject({ events: [{ title: expect.any(String) }] })
+        expect(body.alternates.map(({ hreflang }) => hreflang)).toEqual([
+          'en',
+          'fr',
+          'de',
+          'x-default',
+        ])
+        // The one class listed is in English alone, so the languages came from the rest.
+        expect(body.content).not.toMatchObject({ events: [{ id: offered }] })
+      } finally {
+        spy.mockRestore()
+      }
+    })
+
+    it('keeps a class’s own breadcrumb in the reader’s language, unlike its canonical', async () => {
+      const { webPath } = await readEvent(event.venue)
+      const { body } = await callSeo({ route: webPath!, locale: 'fr' })
+      expect(body.canonical).toBe(`https://${OWNER_DOMAIN}${OWNER_MOUNT}${webPath}`)
+      expect(body.breadcrumbs.at(-1)?.url).toBe(`${FR_PAGE}${webPath}`)
     })
 
     it("answers the language page's own home view with the bare page", async () => {

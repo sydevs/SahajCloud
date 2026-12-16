@@ -236,10 +236,6 @@ export interface RootSeoInput {
   /** The world list on the caller's page in `locale`, built by `localizedUrlsFor`. */
   canonical: string | null
   locale: string
-  /**
-   * The hreflang rows: this route on each listed language's page, the owner's else We Meditate's,
-   * plus `x-default` (`localizedUrlsFor`). Empty with no canonical.
-   */
   alternates: AtlasSeoAlternate[]
   /** The route this document lives at. `/`, unless a home view took that (`/world`). */
   route?: string
@@ -250,7 +246,6 @@ export interface EventSeoInput {
   event: Event
   /** Normalized atlas route, e.g. `/gb/london/1204`. */
   route: string
-  /** The listed page this route names as canonical when read in `locale` (`localizedUrlsFor`). */
   canonical: string | null
   /** Region ancestry, root first, with the event itself as the last rung. */
   breadcrumbs: AtlasSeoBreadcrumb[]
@@ -262,10 +257,6 @@ export interface EventSeoInput {
    */
   images: AtlasSeoImage[]
   locale: string
-  /**
-   * The hreflang rows: this route on each listed language's page, the owner's else We Meditate's,
-   * plus `x-default` (`localizedUrlsFor`). Empty with no canonical.
-   */
   alternates: AtlasSeoAlternate[]
 }
 
@@ -277,17 +268,12 @@ export interface RegionSeoInput {
   level: string
   /** Normalized atlas route, e.g. `/gb/london`. */
   route: string
-  /** The listed page this route names as canonical when read in `locale` (`localizedUrlsFor`). */
   canonical: string | null
   /** Region ancestry, root first, ending at this region. */
   breadcrumbs: AtlasSeoBreadcrumb[]
   events: AtlasSeoEventCard[]
   eventCount: number
   locale: string
-  /**
-   * The hreflang rows: this route on each listed language's page, the owner's else We Meditate's,
-   * plus `x-default` (`localizedUrlsFor`). Empty with no canonical.
-   */
   alternates: AtlasSeoAlternate[]
 }
 
