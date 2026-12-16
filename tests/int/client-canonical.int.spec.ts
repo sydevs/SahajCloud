@@ -207,15 +207,6 @@ describe('client canonical ownership + embed metadata', () => {
       }
     })
 
-    it('declares canonical.routing derived and untypeable, never an operator setting', () => {
-      // `virtual` is the whole guarantee: no stored column, so a write has
-      // nowhere to land, whatever the admin panel or a client sends.
-      const routing = findField(Clients.fields as unknown[], 'routing')
-      expect(routing?.virtual).toBe(true)
-      expect((routing?.admin as { readOnly?: boolean } | undefined)?.readOnly).toBe(true)
-      expect(routing?.hooks).toBeDefined()
-    })
-
     it('computes both compatibility fields from `site` for a read that selects neither', async () => {
       // The widget's own read selects `canonical` and `allowedDomains`, never
       // `site`, so the hook has to find `site` itself.
@@ -1207,7 +1198,6 @@ describe('client canonical ownership + embed metadata', () => {
         verdict: 'path',
         failedAttempts: 0,
       })
-      expect(doc.canonical?.routing).toBe('path')
     })
 
     /**
@@ -1219,17 +1209,17 @@ describe('client canonical ownership + embed metadata', () => {
     it('demotes only on the third consecutive negative, and never disables ownership', async () => {
       const id = await createOwner('Probe Demote', 'probe-demote', PROBE_MOUNT)
       await runProbing({ mount: verified, probe: positive, now: daysAfter(50) })
-      expect((await read(id)).canonical?.routing).toBe('path')
+      expect(setupPageRecord(await read(id))?.routingProbe?.verdict).toBe('path')
 
       await runProbing({ mount: verified, probe: negative, now: daysAfter(51) })
       await runProbing({ mount: verified, probe: negative, now: daysAfter(52) })
       let doc = await read(id)
-      expect(doc.canonical?.routing).toBe('path')
+      expect(setupPageRecord(doc)?.routingProbe?.verdict).toBe('path')
       expect(setupPageRecord(doc)?.routingProbe?.failedAttempts).toBe(2)
 
       await runProbing({ mount: verified, probe: negative, now: daysAfter(53) })
       doc = await read(id)
-      expect(doc.canonical?.routing).toBe('query')
+      expect(setupPageRecord(doc)?.routingProbe?.verdict).toBe('query')
       // The embed is present and publishing — in `?atlas=` shape, which is a
       // real canonical. Nothing about ownership may have moved.
       expect(doc.canonical?.owned).toBe(true)
@@ -1295,7 +1285,7 @@ describe('client canonical ownership + embed metadata', () => {
 
       const doc = await read(id)
       expect(setupPageRecord(doc)?.verified ?? null).toBeNull()
-      expect(doc.canonical?.routing).toBe('path')
+      expect(setupPageRecord(doc)?.routingProbe?.verdict).toBe('path')
     })
 
     // The column is closed (`additionalProperties: false`) and validated on
@@ -1325,9 +1315,8 @@ describe('client canonical ownership + embed metadata', () => {
         overrideAccess: true,
       })
 
-      // With no probe, the routing is the read path's default.
       const doc = await read(id)
-      expect(doc.canonical?.routing).toBe('query')
+      expect(setupPageRecord(doc)?.routingProbe).toBeUndefined()
 
       // And it saves again untouched, which is what a closed column makes fragile.
       await expect(

@@ -210,8 +210,6 @@ export async function runVerifyEmbeds(args: {
 
     // Counted after the write, not before: an owner whose row could not be
     // persisted has not changed its verdict, whatever the fold said.
-    // Compared across this job's own raw UPDATE, so neither side has been read
-    // back through Payload and the `canonical.routing` default is applied here.
     const before = current?.routingProbe?.verdict ?? 'query'
     const after = record.routingProbe?.verdict ?? 'query'
     if (before !== after) {

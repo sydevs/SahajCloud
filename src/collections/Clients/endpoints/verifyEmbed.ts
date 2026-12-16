@@ -145,8 +145,7 @@ export const verifyEmbedOnDemand: Endpoint = {
       status: result.status,
       ...(reason ? { reason } : {}),
       message: MESSAGES[result.status](reason),
-      // Answered from this check's own fold, never re-read through Payload, so
-      // the `canonical.routing` hook's default is applied here by hand (#644).
+      // Answered from this check's own fold, never re-read through Payload (#644).
       routing: record.routingProbe?.verdict ?? 'query',
       seo,
       // Off this press's own result, never the stored fold: a failed or inconclusive check

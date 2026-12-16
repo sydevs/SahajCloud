@@ -95,9 +95,9 @@ The primary page is only a nomination. A canonical URL is built from the `verifi
 
 ### Routing is derived, never configured (#644)
 
-Nothing lets an operator — or a script tag — say how a client's URLs are shaped. **`verification.routingProbe.verdict`** (`src/lib/clients/verification.ts`) is the one answer, read by `canonicalOwnerFrom`, by the Install tab, and by the widget through the virtual `canonical.routing` field on `GET /api/clients/me`.
+Nothing lets an operator — or a script tag — say how a client's URLs are shaped. **`routingProbe.verdict` on a page's record in `canonical.pages`** (`src/lib/clients/verification.ts`) is the one answer, one per map page, read by `canonicalOwnerFrom`, `mapPages` and the Install tab. No field states a service-wide one: pages of one site can differ.
 
-Read it at the call site, as `verification?.routingProbe?.verdict ?? 'query'` — there is no accessor to wrap it, because the default belongs to the read path and the `canonical.routing` field's `afterRead` hook applies it for anything reading through Payload.
+Read it at the call site, as `record?.routingProbe?.verdict ?? 'query'` — there is no accessor to wrap it.
 
 `routingProbe` is a sibling of `verified`, and it is the record's only routing answer. The readiness marker's copy of the widget's own script parameter is not recorded on `verified`: shaping a public URL from it was circular, and a second stored answer is a second thing to read by mistake. The widget's report is still kept as a report, per mount, in `embedMetadata`.
 

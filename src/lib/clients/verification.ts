@@ -338,7 +338,7 @@ export function nextSeoCheckState(args: {
 }
 
 /**
- * **How to read the routing verdict:** `verification?.routingProbe?.verdict ??
+ * **How to read the routing verdict:** `record?.routingProbe?.verdict ??
  * 'query'`, at the call site. There is deliberately no accessor wrapping it.
  *
  * `path` only where the probe has seen the host serve our atlas under the
@@ -350,10 +350,7 @@ export function nextSeoCheckState(args: {
  * the record carries the observation and nothing else. The widget's report is
  * still kept as a report, per mount, in `embedMetadata`. (#644)
  *
- * The default belongs to the read path: the `canonical.routing` field's
- * `afterRead` hook (`Clients.ts`) is what the widget reads, and it applies it
- * once. The remaining sites hold a verification object they are about to
- * write, or have just written, and never read through Payload at all.
+ * Each page's record carries its own verdict, so there is no service-wide one.
  *
  * Canonical URLs are built by `@/lib/atlas/canonicalUrl` — `buildCanonicalUrl`
  * over a `canonicalTargetForHost(verified, routing)` target, the routing

@@ -180,8 +180,7 @@ function canonicalOwnerFrom(row: ClientRow): CanonicalOwner | undefined {
     regionId: relationId(row.region),
     mount: record?.verified?.mount ?? '/',
     // Derived, not reported (#644): the probe is what the host's server
-    // actually does. The resolver reads the row with its own `select`, which
-    // does not run the `canonical.routing` hook, so the default is applied here.
+    // actually does.
     routing: record?.routingProbe?.verdict ?? 'query',
     language: localeForLanguage(row.language),
     pages: countingPages(row),

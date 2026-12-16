@@ -523,10 +523,8 @@ describe('the routing-probe ladder', () => {
 })
 
 describe('the stored verdict', () => {
-  // Nothing observed stores no verdict, so every reader supplies `?? 'query'`.
-  // That default is applied on the read path by the `canonical.routing`
-  // `afterRead` hook, pinned in `client-canonical.int.spec.ts` — there is no
-  // accessor here to pin it on (#644).
+  // Nothing observed stores no verdict, so every reader supplies `?? 'query'`;
+  // there is no accessor here to pin that default on (#644).
   it('is absent until a probe has run', () => {
     expect(EMPTY_PAGE_RECORD.routingProbe).toBeUndefined()
   })

@@ -11,12 +11,11 @@ import { ATLAS_DEFAULT_COLORS, BRAND_COLOR_LABELS } from '@/lib/clients/appearan
 import {
   CANONICAL_DOMAIN_PATTERN,
   normalizeCanonicalDomain,
-  ROUTING_MODE_OPTIONS,
   ROUTING_MODES,
 } from '@/lib/clients/canonical'
 import { embedMetadataJsonSchema, parseMountKey } from '@/lib/clients/embedMetadata'
 import type { SiteFields } from '@/lib/clients/site'
-import { EMBED_HEIGHTS, primaryPageUrl, setupPageRecord, SITE_TRACKS } from '@/lib/clients/site'
+import { EMBED_HEIGHTS, primaryPageUrl, SITE_TRACKS } from '@/lib/clients/site'
 import {
   SEO_CHECK_IDS,
   SEO_CHECK_STATUSES,
@@ -29,7 +28,6 @@ import { getLanguageOptions } from '@/lib/locales'
 import type { MailingListProvider } from '@/lib/mailingList/types'
 import { MAILING_LIST_PROVIDER_LABELS, MAILING_LIST_PROVIDERS } from '@/lib/mailingList/types'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
-import type { ClientMapPages } from '@/payload-types'
 import {
   adminOnlyFieldAccess,
   getRoleOptions,
@@ -838,56 +836,19 @@ export const Clients: CollectionConfig = {
                   label: 'This service’s site is the home for its region’s atlas links',
                   index: true,
                 },
-                {
-                  // How the widget should express its state in this host's URL,
-                  // derived from what the probe observed (#644). Virtual: no
-                  // stored column, computed on read from `verification`.
-                  //
-                  // It rides the `canonical` group the widget already selects
-                  // (`GET /api/clients/me`), so it reaches the client with no
-                  // change to the select, the endpoint, or its permissions.
-                  name: 'routing',
-                  type: 'select',
-                  virtual: true,
-                  options: ROUTING_MODE_OPTIONS,
-                  label: 'Routing',
-                  admin: {
-                    readOnly: true,
-                    description:
-                      'Derived, never chosen: “Path segment” once the CMS has seen this host serve the atlas under the embed’s own subtree, “Query parameter” otherwise.',
-                  },
-                  hooks: {
-                    afterRead: [
-                      async ({ data, req, siblingData }) => {
-                        // The one place the `query` default is applied on a read
-                        // path: this hook is what the widget's `canonical.routing`
-                        // comes from (#644). The verdict lives on the atlas
-                        // address's own page record, so it needs `site` — which
-                        // the widget's select omits, exactly as `embed` below.
-                        const pages = (siblingData as { pages?: ClientMapPages | null } | null)
-                          ?.pages
-                        const site = await siteOf(req, data)
-                        return (
-                          setupPageRecord({ site, canonical: { pages } })?.routingProbe?.verdict ??
-                          'query'
-                        )
-                      },
-                    ],
-                  },
-                },
                 jsonField({
                   // Written only by the VerifyEmbeds job and verify-on-demand, from what
                   // the CMS saw on each page itself — never by a client report, so a
                   // forged report can nominate a page but never reshape a public URL
                   // (sydevs/SahajAtlasWeb#667).
                   name: 'pages',
-                  label: 'Map pages',
+                  label: 'Pages checked by us',
                   schemaTitle: 'ClientMapPages',
                   schema: { type: 'object', additionalProperties: mapPageRecordSchema },
                   admin: {
                     readOnly: true,
                     description:
-                      'Every map page, the Atlas address included, that the CMS loaded itself, keyed by address. A page counts for its language once verified.',
+                      'Every map page the CMS loaded itself, the Atlas address included. A page counts for its language once verified. Its “routingProbe” verdict is whether the site was seen to serve addresses below the page, and it shapes public links: none yet means “query”.',
                   },
                 }),
                 {
@@ -917,13 +878,13 @@ export const Clients: CollectionConfig = {
               // `POST /api/clients/report`, hence read-only here. One record per
               // mount, keyed by origin + pathname; see ./embedMetadata.ts.
               name: 'embedMetadata',
-              label: 'Discovered Embeds',
+              label: 'Pages reported by the widget',
               schemaTitle: 'ClientEmbedMetadata',
               schema: embedMetadataJsonSchema,
               admin: {
                 readOnly: true,
                 description:
-                  'What the widget reported about each page it is installed on. Reported, never configured — the legacy hand-maintained embed type was wrong in the field.',
+                  'What the widget said about each page it loaded on, in a visitor’s browser. Its “routing” is what the embed was asked to do, so it can differ from what our own check found.',
               },
             }),
           ],

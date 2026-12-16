@@ -2628,10 +2628,6 @@ export interface Client {
   };
   canonical?: {
     owned?: boolean | null;
-    /**
-     * Derived, never chosen: “Path segment” once the CMS has seen this host serve the atlas under the embed’s own subtree, “Query parameter” otherwise.
-     */
-    routing?: ('query' | 'path') | null;
     pages?: ClientMapPages;
     nextVerifyAt?: string | null;
     embed?: string | null;
@@ -5126,7 +5122,6 @@ export interface ClientsSelect<T extends boolean = true> {
     | T
     | {
         owned?: T;
-        routing?: T;
         pages?: T;
         nextVerifyAt?: T;
         embed?: T;
