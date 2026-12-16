@@ -161,6 +161,7 @@ describe('buildInstallModel — the stage', () => {
     busy?: boolean
   }) =>
     buildInstallModel({
+      nominatedPages: null,
       site: SITE,
       track: TRACK,
       embedMetadata: args.embedMetadata ?? null,
@@ -252,6 +253,7 @@ describe('buildInstallModel — the stage', () => {
 describe('buildInstallModel — what each step says', () => {
   const build = (verification: MapPageRecord | null, reported = true) =>
     buildInstallModel({
+      nominatedPages: null,
       site: SITE,
       track: TRACK,
       embedMetadata: reported
@@ -351,6 +353,7 @@ describe('buildInstallModel — before the volunteer has chosen', () => {
 
   it('still finds the report with no track, and marks no step', () => {
     const model = buildInstallModel({
+      nominatedPages: null,
       site: SITE,
       track: null,
       embedMetadata,
@@ -366,6 +369,7 @@ describe('buildInstallModel — before the volunteer has chosen', () => {
     expect(reportedMountsFor(embedMetadata, { page: null })).toEqual([])
     expect(
       buildInstallModel({
+        nominatedPages: null,
         site: { ...SITE, page: null },
         track: TRACK,
         embedMetadata,
@@ -387,6 +391,7 @@ describe('buildMilestones', () => {
   }) => {
     const verification = args.verification ?? null
     const model = buildInstallModel({
+      nominatedPages: null,
       site: SITE,
       track: TRACK,
       embedMetadata: args.reported === false ? null : embedMetadata,
@@ -686,6 +691,7 @@ describe('buildInstallModel — steps a later confirmation implies', () => {
   const embedMetadata = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
   const status = (verification: MapPageRecord | null, reported = true) =>
     buildInstallModel({
+      nominatedPages: null,
       site: SITE,
       track: TRACK,
       embedMetadata: reported ? embedMetadata : null,
@@ -727,8 +733,13 @@ describe('buildInstallModel — class addresses on a custom site', () => {
   const probe = (verdict: 'path' | 'query', at = '2026-10-02T00:00:00.000Z') =>
     verified({ routingProbe: { at, verdict, failedAttempts: verdict === 'path' ? 0 : 1 } })
   const catchAll = (embedMetadata: EmbedMetadata, verification: MapPageRecord) =>
-    buildInstallModel({ site: SITE, track: CUSTOM, embedMetadata, pages: atPage(verification) })
-      .stepStatus['catch-all']
+    buildInstallModel({
+      nominatedPages: null,
+      site: SITE,
+      track: CUSTOM,
+      embedMetadata,
+      pages: atPage(verification),
+    }).stepStatus['catch-all']
 
   it('confirms the step once the snippet asks for paths and the server answers them', () => {
     expect(catchAll(report('path'), probe('path'))?.state).toBe('pass')
@@ -750,6 +761,7 @@ describe('buildInstallModel — class addresses on a custom site', () => {
 
   it('infers nothing in the follow-on section, whose steps have no order', () => {
     const status = buildInstallModel({
+      nominatedPages: null,
       site: SITE,
       track: CUSTOM,
       embedMetadata: report('query'),
@@ -773,6 +785,7 @@ describe('a track with no search listings', () => {
 
   it('ignores the search checks the CMS ran anyway, rather than calling it broken', () => {
     const model = buildInstallModel({
+      nominatedPages: null,
       site: SITE,
       track: iframe,
       embedMetadata,
@@ -787,6 +800,7 @@ describe('a track with no search listings', () => {
   // iframe's success promises nothing about search engines, because its checks say nothing.
   it('promises nothing about search engines in its live banner', () => {
     const model = buildInstallModel({
+      nominatedPages: null,
       site: SITE,
       track: iframe,
       embedMetadata,
@@ -817,6 +831,7 @@ describe('sectionConfirmed — when a section stops offering Check my site', () 
   const embedMetadata = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
   const model = (verification: MapPageRecord | null, reported = true) =>
     buildInstallModel({
+      nominatedPages: null,
       site: SITE,
       track: TRACK,
       embedMetadata: reported ? embedMetadata : null,
@@ -861,6 +876,7 @@ describe('buildInstallModel — an embed too small to browse in', () => {
 
   const build = (verification: MapPageRecord) =>
     buildInstallModel({
+      nominatedPages: null,
       site: SITE,
       track: TRACK,
       embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
@@ -989,6 +1005,7 @@ describe('INSTALL_PROBLEMS — the banner order is the progress order', () => {
 describe('installNeedsAttention — what a surface outside the tab raises', () => {
   const build = (verification: MapPageRecord | null) =>
     buildInstallModel({
+      nominatedPages: null,
       site: SITE,
       track: TRACK,
       embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
@@ -1025,6 +1042,7 @@ describe('installForRecord — what the stored record alone says', () => {
 
   it('counts nothing done for a service with no page yet', () => {
     const { milestones: list } = installForRecord({
+      nominatedPages: null,
       site: null,
       embedMetadata: null,
       owned: false,
@@ -1039,6 +1057,7 @@ describe('installForRecord — what the stored record alone says', () => {
 
   it('is complete when every row it can reach is done', () => {
     const { milestones: list } = installForRecord({
+      nominatedPages: null,
       site,
       embedMetadata: reported,
       owned: true,
@@ -1059,6 +1078,7 @@ describe('installForRecord — what the stored record alone says', () => {
   // disagree about the same row.
   it('answers the banners and the progress table off one model', () => {
     const { model, milestones } = installForRecord({
+      nominatedPages: null,
       site,
       embedMetadata: reported,
       owned: true,
@@ -1075,6 +1095,7 @@ describe('installForRecord — what the stored record alone says', () => {
 
   it('counts a map page that needs fixing among the search problems', () => {
     const { model, milestones } = installForRecord({
+      nominatedPages: null,
       site,
       embedMetadata: reported,
       owned: true,
@@ -1108,6 +1129,7 @@ describe('installForRecord — what the stored record alone says', () => {
 
   it('reads a reported page on another domain as not this site', () => {
     const { milestones: list } = installForRecord({
+      nominatedPages: null,
       site,
       embedMetadata: mount('https://elsewhere.example/free-classes', '2026-10-01T00:00:00.000Z'),
       owned: false,

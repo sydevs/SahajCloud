@@ -130,7 +130,7 @@ function sizeWarningFor(box: NonNullable<VerifiedEmbed['tooSmall']>): string {
 export function buildInstallModel(args: {
   embedMetadata: EmbedMetadata | null | undefined
   /** `nominatedPages` — a page listed from the site naming it, before any visit to it. */
-  nominatedPages?: ClientNominatedPages
+  nominatedPages: ClientNominatedPages
   /** Where the atlas lives, as the caller has it: saved, or overlaid with what is being typed. */
   site: MapPagesClient['site']
   /** `canonical.pages` — every page's record, the atlas address's included. */

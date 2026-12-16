@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { runVerifyEmbeds } from '@/jobs/VerifyEmbeds/VerifyEmbeds'
 import type { RoutingProbeResult, VerificationResult } from '@/lib/clients/verification'
+import { countingPages } from '@/lib/clients/mapPages'
 import { persistMapPage } from '@/lib/embedVerification/persistMapPage'
 
 import { testData } from '../utils/testData'
@@ -40,12 +41,17 @@ describe('the nightly pass over a service’s map pages', () => {
   const req = () => ({ payload, context: {}, headers: new Headers() }) as unknown as PayloadRequest
 
   /** A service whose atlas address is the French page, with an English page reported beside it. */
-  const createService = (label: string, embedMetadata: Record<string, unknown>) =>
+  const createService = (
+    label: string,
+    embedMetadata: Record<string, unknown>,
+    nominatedPages?: Record<string, unknown>,
+  ) =>
     testData.createClient(payload, managerId, {
       label,
       site: { domain: DOMAIN, page: '/fr/carte' },
       language: 'fr',
       embedMetadata,
+      ...(nominatedPages ? { nominatedPages } : {}),
     } as never)
 
   const verifiedAt = (mount: string, locale: string): VerificationResult => ({
@@ -180,5 +186,57 @@ describe('the nightly pass over a service’s map pages', () => {
     })
 
     expect(Object.keys((await pagesOf(client.id)) ?? {})).toEqual([FR])
+  })
+
+  it('checks a page the site only named, and only then does it count', async () => {
+    // The producer's whole promise: naming a page gets it loaded, and nothing else.
+    // Before the pass it is listed and counts for nobody; after it, it counts exactly
+    // as a reported page does.
+    const NL = `https://${DOMAIN}/nl/kaart`
+    const client = await createService(
+      'Named Atlas',
+      { [FR]: report('fr', null) },
+      {
+        [NL]: { locale: 'nl', lastSeen: '2026-12-09T00:00:00.000Z' },
+      },
+    )
+
+    const before = await payload.findByID({
+      collection: 'clients',
+      id: client.id,
+      depth: 0,
+      overrideAccess: true,
+    })
+    expect(countingPages(before).get('nl')).toBeUndefined()
+
+    const rendered: string[] = []
+    await runVerifyEmbeds({
+      payload,
+      req: req(),
+      now: NOW,
+      deps: {
+        verify: async (key: string) => {
+          rendered.push(key)
+          return verifiedAt(key === FR ? '/fr/carte' : '/nl/kaart', key === FR ? 'fr' : 'nl')
+        },
+        probe,
+      },
+    })
+
+    // The named page was loaded, after the atlas address.
+    expect(rendered).toEqual([FR, NL])
+    const pages = await pagesOf(client.id)
+    expect(pages?.[NL]).toMatchObject({
+      verified: { mount: '/nl/kaart', locale: 'nl' },
+      failureCount: 0,
+    })
+
+    const after = await payload.findByID({
+      collection: 'clients',
+      id: client.id,
+      depth: 0,
+      overrideAccess: true,
+    })
+    expect(countingPages(after).get('nl')).toMatchObject({ mount: '/nl/kaart', health: 'live' })
   })
 })
