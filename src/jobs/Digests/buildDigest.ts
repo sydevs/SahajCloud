@@ -13,7 +13,7 @@ import { SPAM_SIGNUPS_PATH, spamSignups } from '@/lib/atlasOverview/refusals'
 import type { OverviewScope } from '@/lib/atlasOverview/scope'
 import { loadStatistics, type StatTile } from '@/lib/atlasOverview/statistics'
 import { actionPrompt, type OpenItem, type OpenItemStatus } from '@/lib/atlasOverview/status'
-import { formatLongDate } from '@/lib/notifications'
+import { formatLongDate, formatMonth } from '@/lib/datetime'
 import type { ManagerRole } from '@/lib/notifications/managerRoles'
 import {
   isSummaryFrequency,
@@ -74,9 +74,6 @@ export function windowStart(
 /** Whether a section was already sent on `runStart`'s UTC day — a retry or a second manual run. */
 const sentToday = (watermark: null | string | undefined, runStart: Date): boolean =>
   Boolean(watermark) && watermark!.slice(0, 10) === runStart.toISOString().slice(0, 10)
-
-/** The month a statistics section is named for, e.g. "November". */
-const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' })
 
 /**
  * What each role is called in a digest's heading and subject, and why its email
@@ -252,7 +249,7 @@ export async function buildDigest(args: {
       // click, and this is the one surface where clicking costs a page load.
       statistics.push({ heading: 'Statistics', tiles: stats.analytics.map(tileText) })
       advance.push('statistics')
-      parts.push(`${MONTH.format(runStart)} statistics`)
+      parts.push(`${formatMonth(runStart)} statistics`)
     })
   }
 

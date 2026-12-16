@@ -120,7 +120,6 @@ export const createWorkerSafeLogger = (
     const consoleMethod = CONSOLE_METHODS[method]
     const normalizedArgs = mergeBindings(state.bindings, args.map(normalizeLogValue))
 
-    // eslint-disable-next-line no-console
     ;(console[consoleMethod] as (...consoleArgs: LogArgument[]) => void)(...normalizedArgs)
   }
 

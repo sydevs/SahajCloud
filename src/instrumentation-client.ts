@@ -38,7 +38,6 @@ if (dsn && isProduction) {
     tracesSampleRate: 0,
   })
 } else if (!isProduction) {
-  // eslint-disable-next-line no-console
   console.info('[Sentry] Client-side error tracking disabled outside a deployment')
 }
 

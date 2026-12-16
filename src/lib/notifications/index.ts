@@ -1,9 +1,4 @@
-export {
-  buildEventEmailDetails,
-  formatLongDate,
-  formatShortDate,
-  humanDurationSince,
-} from './eventDetails'
+export { buildEventEmailDetails, humanDurationSince } from './eventDetails'
 export { buildEventListingProgress, listingProgressFromReport } from './listingProgress'
 export { buildManagerContacts, pickChannel, resolveRecipients } from './recipients'
 export { sendNotification } from './send'

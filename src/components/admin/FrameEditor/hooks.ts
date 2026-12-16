@@ -3,12 +3,10 @@
 import { useLocale } from '@payloadcms/ui'
 import useSWR from 'swr'
 
-import { payloadListFetcher } from '@/components/admin/helpers/payloadListFetcher'
+import { type PayloadList, payloadFetcher } from '@/components/admin/helpers/payloadApi'
 import type { Frame } from '@/payload-types'
 
 import { framesByNarratorKey } from './utils'
-
-const readFrames = payloadListFetcher<Frame>
 
 /**
  * Hook to fetch and cache available frames for a narrator
@@ -30,11 +28,15 @@ export const useAvailableFrames = (
 } => {
   const { code } = useLocale()
 
-  const { data, error, isLoading } = useSWR(framesByNarratorKey(narratorId, code), readFrames, {
-    revalidateOnFocus: false, // Don't refetch when window regains focus
-    revalidateOnReconnect: false, // Don't refetch on network reconnect
-    dedupingInterval: 300000, // 5 minutes - deduplication window
-  })
+  const { data, error, isLoading } = useSWR(
+    framesByNarratorKey(narratorId, code),
+    payloadFetcher<PayloadList<Frame>>,
+    {
+      revalidateOnFocus: false, // Don't refetch when window regains focus
+      revalidateOnReconnect: false, // Don't refetch on network reconnect
+      dedupingInterval: 300000, // 5 minutes - deduplication window
+    },
+  )
 
   return {
     frames: data?.docs || [],

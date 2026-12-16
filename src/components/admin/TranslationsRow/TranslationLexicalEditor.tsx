@@ -27,6 +27,8 @@ import {
 } from 'lexical'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
+import { clientLogger } from '@/lib/logger/clientLogger'
+
 /**
  * A minimal controlled Lexical editor for a richText translation key, with
  * `basicRichTextEditor`'s Bold, Italic and Link. Payload's own Lexical pipeline
@@ -54,8 +56,7 @@ const emptyEditorState =
   '{"root":{"children":[{"children":[],"direction":null,"format":"","indent":0,"type":"paragraph","version":1}],"direction":null,"format":"","indent":0,"type":"root","version":1}}'
 
 const onError = (e: Error) => {
-  // eslint-disable-next-line no-console
-  console.error('[TranslationLexicalEditor]', e)
+  clientLogger.error('[TranslationLexicalEditor]', e)
 }
 
 export const TranslationLexicalEditor: React.FC<TranslationLexicalEditorProps> = ({

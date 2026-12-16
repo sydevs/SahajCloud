@@ -20,6 +20,7 @@ import { formatDate } from '@payloadcms/ui/shared'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 
+import { refusalMessages, sendJson } from '../helpers/payloadApi'
 import { StackedTable } from '../helpers/stackedTable'
 
 import './styles.css'
@@ -168,27 +169,21 @@ export const ImportResultsTable: React.FC<{
   const act = async () => {
     const ids = publishing ? toPublish : toDelete
     const query = `where[and][0][id][in]=${ids.join(',')}&where[and][1][importBatch][equals]=${importId}&where[and][2][_status][equals]=draft`
-    const response = await fetch(
+    const response = await sendJson(
       `${config.serverURL}${config.routes.api}/events?${query}&depth=0&locale=${locale.code}`,
       {
         method: publishing ? 'PATCH' : 'DELETE',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        ...(publishing ? { body: JSON.stringify({ _status: 'published' }) } : {}),
+        ...(publishing ? { body: { _status: 'published' } } : {}),
       },
     )
-    const body = (await response.json().catch(() => ({}))) as {
-      docs?: unknown[]
-      errors?: { message?: string }[]
-    }
-    const done = body.docs?.length ?? 0
+    const errors = refusalMessages(response.body)
+    const done = ((response.body as { docs?: unknown[] } | null)?.docs ?? []).length
     if (done)
       toast.success(
         `${done} ${done === 1 ? 'class' : 'classes'} ${publishing ? 'published' : 'deleted'}.`,
       )
-    for (const error of body.errors ?? [])
-      toast.error(error.message ?? 'A class could not be changed.')
-    if (!response.ok && !body.errors?.length) toast.error('The change could not be made.')
+    for (const error of errors) toast.error(error)
+    if (!response.ok && errors.length === 0) toast.error('The change could not be made.')
     refresh()
   }
 
