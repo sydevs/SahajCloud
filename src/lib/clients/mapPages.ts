@@ -101,10 +101,9 @@ export function setupPageLocale(client: MapPagesClient): string {
 /**
  * The page each language is published on, as a path on the service's domain.
  *
- * The atlas address **is** the choice for the language it speaks, so there is one place a
- * maintainer's pick is stored and one rule reading it: picking another page in that language
- * rewrites the address, with everything a new address costs. A pick for any other language stands
- * until a check sees its page in a different one.
+ * The atlas address **is** the choice for the language it speaks, so picking another page in that
+ * language rewrites the address. A pick for any other language stands until a check sees its page
+ * in a different one.
  */
 function languageChoices(client: MapPagesClient): Record<string, string> {
   const page = client.site?.page

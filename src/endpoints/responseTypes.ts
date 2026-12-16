@@ -219,14 +219,9 @@ export type AtlasSitemapUrl = {
  *
  * **One client may additionally be the canonical *fallback*** (#652), named on
  * `sy-atlas-config`: We Meditate. It lists the regions no client owns, each language an
- * owner has no page in, and the world list in every atlas locale. The response shape is
- * unchanged, and no other client's answer is affected.
+ * owner has no page in, and the world list in every atlas locale.
  *
- * Unpaginated. That was justified by a client owning a *subtree*, which the
- * fallback client does not: its answer approaches the whole corpus, low
- * thousands of documents and a few hundred KB. Still one response — a cursor is
- * easier to add later than to remove — but size it against the corpus, not
- * against a subtree.
+ * Unpaginated. The fallback client's answer approaches the whole corpus, low thousands of rows.
  */
 export type AtlasSitemapResponse = {
   /**

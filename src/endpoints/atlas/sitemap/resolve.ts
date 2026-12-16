@@ -21,15 +21,13 @@ import { getAtlasLocales } from '../seo/atlasLocales'
  * and `GET /api/atlas/wix/sitemap` (#1055) both serialize.
  *
  * **A page is listed by the site its canonical is on, in every language it is listed in**
- * (`listedPagesFor`, which `/api/atlas/seo` answers its `alternates` from). A second
- * implementation of the URL rule is free to disagree, and a sitemap that disagrees is a set of
- * 404s submitted to a crawler (#650).
+ * (`listedPagesFor`, which `/api/atlas/seo` answers its `alternates` from, so the two agree: #650).
  */
 
 /**
  * The fields one sitemap row is built from — no URL field, since every `loc` is composed below.
- * `webPath` carries the publish gate, so a draft class still drops out. `region` is what places a
- * class under its ancestors, and `languages` what the rows are listed in. `name` and `title` are Wix's (#1055): one more column, never a second query.
+ * `webPath` carries the publish gate, so a draft class still drops out. `name` and `title` are
+ * Wix's (#1055): one more column, never a second query.
  */
 const REGION_SELECT: SelectType = { webPath: true, updatedAt: true, name: true }
 const EVENT_SELECT: SelectType = {

@@ -192,12 +192,7 @@ describe('usage metering, per client-reachable route (#891)', () => {
     // reads its regions and its classes and lists both. A client owning nothing returns
     // before those reads, and that case would pass for the wrong reason.
     //
-    // Ownership needs BOTH halves (#633): `canonical.owned`, which the Install
-    // tab's claim sets, and the CMS-written `verification.verified` snapshot that
-    // `canonicalOwnerFrom` requires before it will publish a URL. Shape copied
-    // from `tests/int/atlas-sitemap.int.spec.ts`, which owns this fixture's
-    // reasoning — checked against `src/lib/clients/verification.ts`, the closed
-    // schema every `clients` save validates this object against.
+    // Ownership needs BOTH halves (#633): the claim, and the snapshot a check wrote.
     const client = await testData.createClient(payload, managerId, {
       label: 'Usage Meter Client',
       roles: ROLES,
