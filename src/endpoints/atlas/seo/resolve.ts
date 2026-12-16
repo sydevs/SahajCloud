@@ -21,7 +21,6 @@ import { relationId } from '@/lib/utilities/relationId'
 import type { Event, Region } from '@/payload-types'
 
 import { currentClassesIn, languagesOf } from '../currentClasses'
-
 import { getAtlasLocales } from './atlasLocales'
 import { parseAtlasRoute } from './atlasRoute'
 import { callerHomeRoute } from './callerHome'

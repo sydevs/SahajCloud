@@ -1,8 +1,8 @@
 import type { AtlasSitemapUrl } from '../../responseTypes'
 import type { PayloadRequest, SelectType } from 'payload'
 
-import { getClientHomeRoute, listedPagesFor } from '@/lib/atlas/ownerPages'
 import { WORLD_ROUTE } from '@/lib/atlas/canonicalUrl'
+import { getClientHomeRoute, listedPagesFor, ownerPageTarget } from '@/lib/atlas/ownerPages'
 import type { CanonicalOwner } from '@/lib/atlas/regionOwners'
 import { getCanonicalFallbackOwner, getRegionOwners } from '@/lib/atlas/regionOwners'
 import { getRegionTree } from '@/lib/atlas/regionTree'
@@ -13,8 +13,8 @@ import type { Region } from '@/payload-types'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
 import { currentClassesIn, languagesOf } from '../currentClasses'
-import { getAtlasLocales } from '../seo/atlasLocales'
 import { classesByRegion, ownedRegionIds, sortSitemapUrls } from './sitemapUrls'
+import { getAtlasLocales } from '../seo/atlasLocales'
 
 /**
  * Which atlas pages one client's sitemap lists — the one resolution `GET /api/atlas/sitemap`
@@ -167,8 +167,9 @@ export async function resolveAtlasSitemap(args: {
   if (isFallback && urls.length > 0) {
     // The world list names no document, and its copy is translated into every locale.
     const newest = urls.reduce((last, { lastmod }) => (lastmod > last ? lastmod : last), '')
-    const route = mountRoute === null ? '/' : WORLD_ROUTE
-    list({ route, webPath: '/', lastmod: newest, owner: withRequestingPage(fallback, requesting) })
+    const owner = withRequestingPage(fallback, requesting)
+    const route = ownerPageTarget(owner, null, pathById)?.home ? WORLD_ROUTE : '/'
+    list({ route, webPath: '/', lastmod: newest, owner })
   }
 
   const main = isFallback ? fallback : ownerById.get(regionIds[0])

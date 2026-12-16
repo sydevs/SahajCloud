@@ -664,6 +664,44 @@ describe('atlasSitemap endpoint', () => {
         expect(await localesAt(nlClient, '/world')).toEqual([])
       })
 
+      // We Meditate's own shape: worldwide, so its bare page is the world list.
+      it('lists the world list at the bare page of a fallback client with no region', async () => {
+        const save = (data: Record<string, unknown>) =>
+          payload.update({
+            collection: 'clients',
+            id: Number(fallbackClient!.id),
+            data: data as never,
+            overrideAccess: true,
+          })
+        // Moving a service releases its ownership, so claiming it back is a second save.
+        const moveTo = async (regionId: number | null) => {
+          await save({ region: regionId })
+          await save({ canonical: { owned: true } })
+        }
+        const english = async (query: Record<string, unknown> = {}) =>
+          new Map(
+            (await callSitemap(fallbackClient, query)).body.urls
+              .filter(({ locale }) => locale === 'en')
+              .map(({ route, loc }) => [route, loc]),
+          )
+        const mount = `https://${WM_DOMAIN}${WM_MOUNT}`
+
+        await moveTo(null)
+        try {
+          expect(await localesAt(fallbackClient, '/')).toEqual(['de', 'en', 'fr', 'nl'])
+          const bare = await english()
+          expect(bare.get('/')).toBe(mount)
+          expect(bare.get('/belgium')).toBe(`${mount}/belgium`)
+
+          const homed = await english({ home: '/france' })
+          expect(homed.get('/france')).toBe(mount)
+          expect(homed.get('/world')).toBe(`${mount}/world`)
+          expect(homed.has('/')).toBe(false)
+        } finally {
+          await moveTo(region.belgium)
+        }
+      })
+
       it('gives every row the canonical /seo answers in its locale, and lists no URL twice', async () => {
         const rows = []
         for (const user of [nlClient, utrechtClient, fallbackClient]) {
@@ -754,10 +792,9 @@ describe('atlasSitemap endpoint', () => {
 
   describe('a locale it is sent', () => {
     /**
-     * The sitemap covers every relevant language through `/seo`'s alternates, and
-     * `route` is the key every consumer joins on — so one page per route, whatever
-     * the caller asks in (#1391). `generated` is a timestamp, so the comparison is
-     * of `urls`, which is the whole of the rest of the body.
+     * The answer already holds a row per language, so the one the caller asks in moves
+     * nothing (#1391). `generated` is a timestamp, so the comparison is of `urls`, which is
+     * the whole of the rest of the body.
      */
     it('publishes the same URLs with and without one', async () => {
       const plain = await callSitemap(nlClient)
