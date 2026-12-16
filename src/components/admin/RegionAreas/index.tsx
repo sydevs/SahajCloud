@@ -2,7 +2,7 @@
 
 import type { UIFieldClientComponent } from 'payload'
 
-import { useDocumentInfo, useFormFields, useLocale, useTranslation } from '@payloadcms/ui'
+import { useDocumentInfo, useLocale, useTranslation } from '@payloadcms/ui'
 import * as qs from 'qs-esm'
 import { useMemo } from 'react'
 import useSWR from 'swr'
@@ -28,8 +28,11 @@ import { regionAreasQuery } from './regionAreasQuery'
  * drawer redraws the tree without reloading the form around it.
  */
 const RegionAreas: UIFieldClientComponent = ({ field, path }) => {
-  const { id } = useDocumentInfo()
-  const level = useFormFields(([fields]) => fields.level?.value)
+  const { id, savedDocumentData } = useDocumentInfo()
+  // ⚠ The stored level, not the form's: a child created here names this id as
+  // its `parent`, which that field's `filterOptions` admits only against the
+  // level the row holds — never against an unsaved change to it.
+  const level = savedDocumentData?.level
   const { code: locale } = useLocale()
   const { t } = useTranslation()
   const { data, error, mutate } = useSWR(
