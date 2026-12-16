@@ -359,7 +359,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
    *
    * Two bounds, both because this runs every {@link POLL_MS} for as long as the
    * tab is open — and the tab is the one page a volunteer is told to leave open
-   * while they work: it asks for the four fields the tab reads rather than the
+   * while they work: it asks for the fields the tab reads rather than the
    * whole document, and it leaves state untouched when the answer is byte-for-byte
    * the previous one, so an unchanged poll costs no re-render.
    */
