@@ -186,7 +186,7 @@ describe('usage metering, per client-reachable route (#891)', () => {
       level: 'country',
     })
     const city = await testData.createRegion(payload, { level: 'city', parent: country.id })
-    await testData.createEvent(payload, { region: city.id })
+    await testData.createEvent(payload, { region: city.id, _status: 'published' })
 
     // The client owns `usageland` and a class runs there, so `GET /api/atlas/sitemap`
     // reads its regions and its classes and lists both. A client owning nothing returns
@@ -402,7 +402,7 @@ describe('usage metering, per client-reachable route (#891)', () => {
         })
         // Non-vacuous only if the field resolved: a null `webPath` would mean
         // the resolver returned before reading anything.
-        expect(result.docs[0]).toMatchObject({ webPath: '/usageland' })
+        expect(result.docs).toContainEqual(expect.objectContaining({ webPath: '/usageland' }))
       })
       expect(counted).toBe(1)
     })
