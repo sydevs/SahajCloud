@@ -39,7 +39,7 @@ const RegionAreas: UIFieldClientComponent = ({ field, path }) => {
     payloadFetcher<PayloadList<Pick<Region, 'id' | 'level' | 'name' | 'parent'>>>,
     { revalidateOnFocus: false },
   )
-  const { Drawer, open } = useDrawerLink('regions')
+  const { Drawer, Trigger } = useDrawerLink('regions')
 
   const rows = useMemo(
     () =>
@@ -77,13 +77,7 @@ const RegionAreas: UIFieldClientComponent = ({ field, path }) => {
             {
               accessor: 'name',
               heading: 'Name',
-              // ⚠ A button, not a link: with unsaved edits on the form, Payload
-              // answers a click on any link with "Leave without saving".
-              cell: (row) => (
-                <button className={styles.name} onClick={() => open(row.id)} type="button">
-                  {row.title}
-                </button>
-              ),
+              cell: (row) => <Trigger id={row.id}>{row.title}</Trigger>,
             },
             { accessor: 'level', heading: 'Type', cell: (row) => regionLevelLabel(row.level) },
           ]}

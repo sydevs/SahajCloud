@@ -20,6 +20,7 @@ import { formatDate } from '@payloadcms/ui/shared'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { LinkButton } from '../helpers/LinkButton'
 import { refusalMessages, sendJson } from '../helpers/payloadApi'
 import { StackedTable } from '../helpers/stackedTable'
 import { useDrawerLink } from '../helpers/useDrawerLink'
@@ -198,12 +199,9 @@ export const ImportResultsTable: React.FC<{
   const when = (iso: null | string) =>
     iso ? ` ${formatDate({ date: iso, i18n, pattern: 'MMM d, h:mm a' })}` : ''
 
-  const link = (onClick: () => void, text: string) => (
-    <button className="event-import__link" onClick={onClick} type="button">
-      {text || 'Untitled'}
-    </button>
+  const eventLink = (id: number, text: string) => (
+    <eventDrawer.Trigger id={id}>{text || 'Untitled'}</eventDrawer.Trigger>
   )
-  const eventLink = (id: number, text: string) => link(() => eventDrawer.open(id), text)
 
   const statusOf = (row: ResultRow): React.ReactNode => {
     switch (row.status) {
@@ -227,10 +225,14 @@ export const ImportResultsTable: React.FC<{
         return (
           <>
             {`Error: ${error.slice(0, -CREATE_IT.length)}`}
-            {link(() => {
-              setNewCity({ level: 'city', name: city.name, parent: targetId })
-              openRegionDrawer()
-            }, CREATE_IT)}
+            <LinkButton
+              onClick={() => {
+                setNewCity({ level: 'city', name: city.name, parent: targetId })
+                openRegionDrawer()
+              }}
+            >
+              {CREATE_IT}
+            </LinkButton>
           </>
         )
       }
@@ -260,7 +262,13 @@ export const ImportResultsTable: React.FC<{
               {
                 accessor: 'name',
                 cells: regions.map(({ id, name, removed }) =>
-                  removed ? name : link(() => regionDrawer.open(id), name),
+                  removed ? (
+                    name
+                  ) : (
+                    <regionDrawer.Trigger id={id} key={id}>
+                      {name}
+                    </regionDrawer.Trigger>
+                  ),
                 ),
                 heading: 'City',
               },
@@ -358,10 +366,14 @@ export const ImportResultsTable: React.FC<{
           },
           {
             accessor: 'manager',
-            cells: rows.map(({ manager }) =>
-              manager?.id !== undefined
-                ? link(() => managerDrawer.open(manager.id!), manager.name)
-                : (manager?.name ?? '—'),
+            cells: rows.map(({ manager, row }) =>
+              manager?.id !== undefined ? (
+                <managerDrawer.Trigger id={manager.id} key={row}>
+                  {manager.name}
+                </managerDrawer.Trigger>
+              ) : (
+                (manager?.name ?? '—')
+              ),
             ),
             heading: 'Manager',
           },
