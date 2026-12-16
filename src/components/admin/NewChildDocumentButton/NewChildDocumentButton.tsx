@@ -2,7 +2,7 @@ import type { CollectionSlug } from 'payload'
 
 import { Button } from '@payloadcms/ui'
 
-import { childCreateUrl } from '@/lib/utilities/childCreateUrl'
+import { adminCreatePath } from '@/lib/utilities/adminCreatePath'
 
 export interface NewChildDocument {
   collectionSlug: CollectionSlug
@@ -25,7 +25,7 @@ export const NewChildDocumentButton = ({
     iconPosition="left"
     margin={false}
     size="small"
-    to={childCreateUrl(collectionSlug, parentId, params)}
+    to={adminCreatePath(collectionSlug, { parent: parentId, ...params })}
   >
     {label}
   </Button>
