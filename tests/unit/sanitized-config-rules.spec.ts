@@ -6,7 +6,11 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { generateImportMap } from 'payload'
-import { flattenTopLevelFields, parsePayloadComponent } from 'payload/shared'
+import {
+  fieldIsHiddenOrDisabled,
+  flattenTopLevelFields,
+  parsePayloadComponent,
+} from 'payload/shared'
 import { describe, expect, it } from 'vitest'
 
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
@@ -544,22 +548,22 @@ describe('root endpoints in the filtered spec (OpenAPI)', { timeout: TIMEOUT }, 
 })
 
 /**
- * A `defaultColumns` entry is a column path, and one the list view cannot render
- * gives no warning and no empty column, just a list missing what someone put
- * there. `buildColumnState` is what renders, so this mirrors it rather than
- * `uiNameClashes`' namespace rules: it hoists, so a named group's and a named
- * tab's subfields are legitimate dotted entries, it matches on `accessor ?? name`,
- * and it drops a group carrying no custom `Cell` — whose own name resolves and
- * still renders nothing.
+ * The columns `buildColumnState` can render. It drops any other `defaultColumns`
+ * entry with no warning, so this mirrors its rules: subfields hoist to dotted
+ * accessors, and a `hidden` or `admin.disabled` field (never `admin.hidden`, which
+ * still lists) or a group with no custom `Cell` renders nothing.
  */
-const unresolvedDefaultColumns = (collection: SanitizedCollectionConfig): string[] => {
-  const names = new Set(
+const listableColumns = (collection: SanitizedCollectionConfig): Set<string> =>
+  new Set(
     flattenTopLevelFields(collection.fields, {
       keepPresentationalFields: true,
       moveSubFieldsToTop: true,
     }).flatMap((field) => {
       const accessor = field.accessor ?? ('name' in field ? field.name : undefined)
       if (!accessor) return []
+      if (fieldIsHiddenOrDisabled(field)) return []
+      if (field.admin && 'disableListColumn' in field.admin && field.admin.disableListColumn)
+        return []
       const hasCustomCell =
         'admin' in field &&
         field.admin &&
@@ -570,9 +574,14 @@ const unresolvedDefaultColumns = (collection: SanitizedCollectionConfig): string
     }),
   )
 
-  return (collection.admin?.defaultColumns ?? [])
-    .filter((column) => !names.has(column))
-    .map((column) => `${collection.slug} > ${column}`)
+const unresolvedColumns = (
+  columns: string[],
+  listed: SanitizedCollectionConfig,
+  label: string,
+): string[] => {
+  const names = listableColumns(listed)
+
+  return columns.filter((column) => !names.has(column)).map((column) => `${label} > ${column}`)
 }
 
 describe('every default column names a field the list can render', { timeout: TIMEOUT }, () => {
@@ -582,7 +591,32 @@ describe('every default column names a field the list can render', { timeout: TI
     )
 
     expect(declaring.length).toBeGreaterThan(0)
-    expect(declaring.flatMap(unresolvedDefaultColumns)).toEqual([])
+    expect(
+      declaring.flatMap((collection) =>
+        unresolvedColumns(collection.admin.defaultColumns ?? [], collection, collection.slug),
+      ),
+    ).toEqual([])
+  })
+
+  // A join's table lists the joined collection, so its columns are that one's.
+  it('resolves every entry a join declares', async () => {
+    const { collections } = await config
+    const declaring = collections.flatMap((collection) =>
+      Object.entries(collection.joins).flatMap(([target, joins]) =>
+        joins
+          .filter(({ field }) => field.admin?.defaultColumns?.length)
+          .map(({ field, joinPath }) => ({
+            columns: field.admin?.defaultColumns ?? [],
+            label: `${collection.slug} > ${joinPath}`,
+            target: collections.find(({ slug }) => slug === target)!,
+          })),
+      ),
+    )
+
+    expect(declaring.map(({ label }) => label)).toContain('regions > events')
+    expect(
+      declaring.flatMap(({ columns, label, target }) => unresolvedColumns(columns, target, label)),
+    ).toEqual([])
   })
 })
 

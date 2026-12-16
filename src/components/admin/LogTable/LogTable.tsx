@@ -9,6 +9,7 @@ import React, { useState } from 'react'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import type { LogCell, LogColumn, LogEntry } from '@/fields/logField'
 import { asLog } from '@/fields/logField'
+import { formatDateTime, readerZone } from '@/lib/datetime'
 
 import { StackedTable } from '../helpers/stackedTable'
 import { useLogValue } from '../helpers/useLogValue'
@@ -110,7 +111,7 @@ const LogTable: ArrayFieldClientComponent = ({ field, path }) => {
                   // The one tab stop per row — the keyboard's way in.
                   cells: entries.map((entry, index) => (
                     <span key={index} tabIndex={0} style={focusableStyle}>
-                      {formatLogDate(entry.at)}
+                      {formatDateTime(entry.at, readerZone()) || entry.at}
                     </span>
                   )),
                   heading: 'When',
@@ -180,13 +181,6 @@ function CellView({ cell }: { cell: LogCell | undefined }) {
       {cell.sub ? <span style={subStyle}>{cell.sub}</span> : null}
     </div>
   )
-}
-
-/** `21 Jul 2026, 14:30` — compact, unambiguous, and stable across deploys. */
-function formatLogDate(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
 /** The keyboard entry point; the focus ring is the browser's own. */

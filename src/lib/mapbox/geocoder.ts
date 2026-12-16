@@ -131,6 +131,11 @@ async function attemptForward(url: string): Promise<ForwardAnswer | null> {
   return { status: 'answered', feature: (data.features[0] as MapboxFeature | undefined) ?? null }
 }
 
+/**
+ * ⚠ **The literal read, not `serverEnv`.** The admin's address picker reads
+ * this key in the browser, where a literal member expression is the only form
+ * Next substitutes (#760), so both readers spell it one way.
+ */
 function accessToken(): string | null {
   return process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN || null
 }

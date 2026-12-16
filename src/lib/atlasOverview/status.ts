@@ -12,13 +12,13 @@ import type { OpenItemFilter, OpenItemPill } from './filters'
 
 import { formatEmbedBox, MIN_EMBED_BOX } from '@/lib/clients/site'
 import type { VerifiedEmbed } from '@/lib/clients/verification'
+import { formatShortDate } from '@/lib/datetime'
 import {
   isPublishedStage,
   LADDER_STEPS,
   unpublishDate,
   type VerificationStage,
 } from '@/lib/eventVerification/stages'
-import { formatShortDate } from '@/lib/notifications/eventDetails'
 
 /** Every stage a reminder lands on — the ladder's own steps, past its first. */
 const REMINDED_STAGES: VerificationStage[] = LADDER_STEPS.map((step) => step.to)

@@ -15,6 +15,7 @@ import {
   reportedMountsFor,
   verifiedPageUrl,
 } from '@/lib/clients/site'
+import { formatTimeOfDay, formatWeekdayDate } from '@/lib/datetime'
 import { buildEventQualityReport } from '@/lib/eventQuality'
 import { resolveTitleTemplates } from '@/lib/eventTitle/autoTitle'
 import { listingProgressFromReport } from '@/lib/notifications/listingProgress'
@@ -121,12 +122,7 @@ function cadence(schedule: NonNullable<Event['schedule']>, start: Date, zone: st
       }
       return schedule.monthDay ? `Day ${schedule.monthDay} monthly` : 'Monthly'
     default:
-      return new Intl.DateTimeFormat('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        timeZone: zone,
-        weekday: 'short',
-      }).format(start)
+      return formatWeekdayDate(start, zone)
   }
 }
 
@@ -139,12 +135,7 @@ function eventSubtitle(schedule: Event['schedule'], place: null | string): strin
   const start = schedule?.firstDate ? new Date(schedule.firstDate) : null
   const when =
     start && !Number.isNaN(start.getTime())
-      ? [
-          new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone })
-            .format(start)
-            .replace(/\u202F/g, ' '),
-          cadence(schedule!, start, zone),
-        ]
+      ? [formatTimeOfDay(start, zone), cadence(schedule!, start, zone)]
       : []
   return [...when, place].filter(Boolean).join(', ')
 }

@@ -7,9 +7,9 @@ import {
   readSubmissionValue,
   registrationAnswers,
 } from '@/collections/UserSubmissions/submissionData'
+import { formatShortDate } from '@/lib/datetime'
 import { EVENT_QUALITY_CHECK_METADATA, SKIP_REASON_LABELS } from '@/lib/eventQuality'
 import { addDays } from '@/lib/eventVerification/periods'
-import { formatShortDate } from '@/lib/notifications/eventDetails'
 import type { RegistrationAnswer } from '@/lib/registrations/questions'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'

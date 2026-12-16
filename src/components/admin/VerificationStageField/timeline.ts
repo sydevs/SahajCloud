@@ -1,3 +1,4 @@
+import { formatShortDate, readerZone } from '@/lib/datetime'
 import { asNotificationLog } from '@/lib/eventVerification/log'
 import {
   isPreAdoptionStage,
@@ -329,16 +330,7 @@ function stepDate(args: {
   }
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-})
-
-/** Compact, words date for a step, e.g. `13 Jun 2026`. */
+/** Compact, words date for a step, e.g. `13 Jun 2026`, in the reader's own zone. */
 export function formatStageDate(iso: string | null): string | null {
-  if (!iso) return null
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return null
-  return DATE_FORMAT.format(date)
+  return formatShortDate(iso, readerZone()) || null
 }

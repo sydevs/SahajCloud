@@ -4,6 +4,7 @@ import type { Payload, PayloadRequest, TaskConfig } from 'payload'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import { asLog, hasLogEntry } from '@/fields'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
+import { formatDateTime } from '@/lib/datetime'
 import { runClock } from '@/lib/jobs/runClock'
 import type { LocaleCode } from '@/lib/locales'
 import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
@@ -19,15 +20,6 @@ import { sendSessionReminder } from './sendSessionReminder'
 
 /** `type` slug for reminder entries in the registration's `activityLog`. */
 const REMINDER_LOG_EVENT = 'session-reminder'
-
-/** Short, unambiguous date for the log's one-line summary. */
-function formatOccurrenceLabel(occurrenceIso: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(occurrenceIso))
-}
 
 const PAGINATION_LIMIT = 200
 
@@ -252,7 +244,7 @@ async function remindForEvent(args: {
           type: REMINDER_LOG_EVENT,
           key: occurrence,
           cells: {
-            activity: `Session reminder for ${formatOccurrenceLabel(occurrence)}`,
+            activity: `Session reminder for ${formatDateTime(occurrence, 'UTC')}`,
             sentTo: { label: 'email', text: registrantEmail },
           },
         },
