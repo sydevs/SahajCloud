@@ -32,6 +32,7 @@ import { PAGE } from '@/fixture/content-ids'
 import { EVENT_IDS } from '@/fixture/events'
 import { ID } from '@/fixture/ids'
 import { REGION_IDS } from '@/fixture/regions'
+import { primaryPageUrl } from '@/lib/clients/site'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
@@ -298,18 +299,25 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
       req,
       select: { canonical: true, site: true },
     })
-    const verification = canonical?.verification as
-      undefined | { verified?: null | Record<string, unknown> }
+    // One record per page, keyed by its address, so a new domain and page re-key the
+    // atlas address's own record as well as re-stamping the host inside it.
+    const pages = Object.fromEntries(
+      Object.entries(canonical?.pages ?? {}).map(([key, record]) => {
+        const setup = key === primaryPageUrl(site)
+        if (!setup) return [key, record]
+        return [
+          `https://${domain}${page}`,
+          record.verified
+            ? { ...record, verified: { ...record.verified, domain, mount: page } }
+            : record,
+        ]
+      }),
+    )
     await write('clients', id, {
       title,
       label: title,
       site: { ...site, domain, page },
-      canonical: {
-        ...canonical,
-        verification: verification?.verified
-          ? { ...verification, verified: { ...verification.verified, domain } }
-          : verification,
-      },
+      canonical: { ...canonical, pages },
     })
   }
 
@@ -320,20 +328,25 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
     depth: 0,
     overrideAccess: true,
     req,
-    select: { canonical: true },
+    select: { canonical: true, site: true },
   })
-  const seo = narrow.canonical?.verification?.seo
-  if (seo) {
+  const narrowKey = primaryPageUrl(narrow.site)
+  const narrowPage = narrowKey ? narrow.canonical?.pages?.[narrowKey] : undefined
+  const seo = narrowPage?.seo
+  if (narrowKey && narrowPage && seo) {
     await write('clients', CLIENT_IDS.tooSmall, {
       canonical: {
         ...narrow.canonical,
-        verification: {
-          ...narrow.canonical!.verification!,
-          seo: {
-            ...seo,
-            results: seo.results?.map((result) =>
-              result.check === 'title' ? { ...result, status: 'fail' as const } : result,
-            ),
+        pages: {
+          ...narrow.canonical?.pages,
+          [narrowKey]: {
+            ...narrowPage,
+            seo: {
+              ...seo,
+              results: seo.results.map((result) =>
+                result.check === 'title' ? { ...result, status: 'fail' as const } : result,
+              ),
+            },
           },
         },
       },

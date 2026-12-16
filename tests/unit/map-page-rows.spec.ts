@@ -6,9 +6,8 @@ import { describe, expect, it } from 'vitest'
 
 import { mapPageRows, mapPagesVerdict } from '@/components/admin/InstallGuide/mapPageRows'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import type { CanonicalVerification } from '@/lib/clients/verification'
-import { CANONICAL_FAILURE_LIMIT, EMPTY_VERIFICATION } from '@/lib/clients/verification'
-import type { ClientLanguagePageChoices, ClientLanguagePages } from '@/payload-types'
+import { CANONICAL_FAILURE_LIMIT } from '@/lib/clients/verification'
+import type { ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
 
 const SITE = { domain: 'sahajayoga.ca', page: '/classes' }
 
@@ -22,23 +21,50 @@ const report = (locale: string): EmbedMetadata[string] => ({
   locale,
 })
 
-const VERIFIED: CanonicalVerification = {
-  ...EMPTY_VERIFICATION,
-  verified: { domain: 'sahajayoga.ca', mount: '/classes', widgetVersion: 3, at: '2026-12-01' },
-}
+/** One page's stored record, as a check writes it. */
+const page = (
+  mount: string,
+  extra: {
+    locale?: string
+    at?: null | string
+    base?: null | string
+    routing?: 'path' | 'query'
+    failureCount?: number
+  } = {},
+) => ({
+  verified: {
+    domain: 'sahajayoga.ca',
+    mount,
+    widgetVersion: 3,
+    at: extra.at ?? '2026-12-01',
+    locale: extra.locale,
+    base: extra.base ?? null,
+    home: null,
+  },
+  failureCount: extra.failureCount ?? 0,
+  attempts: [],
+  ...(extra.routing
+    ? { routingProbe: { at: '2026-12-01', verdict: extra.routing, failedAttempts: 0 } }
+    : {}),
+})
 
 const rows = (input: {
-  pages?: ClientLanguagePages
+  pages?: ClientMapPages
   choices?: ClientLanguagePageChoices
   site?: typeof SITE
   embedMetadata?: EmbedMetadata
-}) =>
-  mapPageRows({
-    site: { ...(input.site ?? SITE), languagePages: input.choices },
+}) => {
+  const site = input.site ?? SITE
+  return mapPageRows({
+    site: { ...site, languagePages: input.choices },
     language: 'en',
     embedMetadata: input.embedMetadata,
-    canonical: { pages: input.pages, verification: VERIFIED },
+    // The atlas address's own record sits in the same store as every other page's.
+    canonical: {
+      pages: { [`https://${site.domain}${site.page}`]: page(site.page), ...input.pages },
+    },
   })
+}
 
 describe('mapPageRows', () => {
   it('lists nothing while the setup page is the only page', () => {
@@ -48,8 +74,8 @@ describe('mapPageRows', () => {
   it('puts the default language first, its pick being the setup page', () => {
     const list = rows({
       pages: {
-        'https://sahajayoga.ca/fr/cours': { locale: 'fr', verifiedAt: '2026-12-01' },
-        'https://sahajayoga.ca/en/other': { locale: 'en', verifiedAt: '2026-12-01' },
+        'https://sahajayoga.ca/fr/cours': page('/fr/cours', { locale: 'fr' }),
+        'https://sahajayoga.ca/en/other': page('/en/other', { locale: 'en' }),
       },
     })
     expect(list.map((row) => [row.locale, row.isDefault])).toEqual([
@@ -60,7 +86,7 @@ describe('mapPageRows', () => {
     // Ordered by address, not by which one is the setup page.
     const moved = rows({
       site: { ...SITE, page: '/en/other' },
-      pages: { 'https://sahajayoga.ca/classes': { locale: 'en', verifiedAt: '2026-12-01' } },
+      pages: { 'https://sahajayoga.ca/classes': page('/classes', { locale: 'en' }) },
     })
     expect(moved[0].options.map((option) => option.mount)).toEqual(['/classes', '/en/other'])
     expect(list[0].selected).toMatchObject({ mount: '/classes', health: 'live' })
@@ -78,22 +104,16 @@ describe('mapPageRows', () => {
   it('reads each stored state, and counts what needs the volunteer as problems', () => {
     const list = rows({
       pages: {
-        'https://sahajayoga.ca/fr/cours': {
-          locale: 'fr',
-          verifiedAt: '2026-12-01',
-          failureCount: 1,
-        },
-        'https://sahajayoga.ca/es/clases': {
+        'https://sahajayoga.ca/fr/cours': page('/fr/cours', { locale: 'fr', failureCount: 1 }),
+        'https://sahajayoga.ca/es/clases': page('/es/clases', {
           locale: 'es',
-          verifiedAt: null,
           failureCount: CANONICAL_FAILURE_LIMIT,
-        },
-        'https://sahajayoga.ca/de/kurse': {
+        }),
+        'https://sahajayoga.ca/de/kurse': page('/de/kurse', {
           locale: 'de',
-          verifiedAt: '2026-12-01',
           routing: 'query',
           base: '/de/kurse',
-        },
+        }),
       },
     })
     expect(Object.fromEntries(list.map((row) => [row.locale, row.selected.health]))).toEqual({

@@ -56,88 +56,122 @@ export default fixture('clients', [
       canonical: {
         owned: true,
         nextVerifyAt: at({ days: 1, hour: 3 }),
-        // Pages beside the setup page the nightly check loaded (sydevs/SahajAtlasWeb#667), one in
-        // each state "Your map pages" reports. English has a second page beside the setup page and
-        // German two, so both offer a choice. French failed its last check but still counts, and
-        // is the SEO answer's `fr` alternate. German's first page is served by query routing only.
+        // Every page the nightly check loaded (sydevs/SahajAtlasWeb#667), one in each state
+        // "Your map pages" reports. English has a second page beside the atlas address and German
+        // two, so both offer a choice. French failed its last check but still counts, and is the
+        // SEO answer's `fr` alternate. German's first page is served by query routing only.
         // Spanish failed three checks and counts no longer.
         pages: {
-          'https://classes.fixture-vasanta.example.invalid/harbourton': {
-            locale: 'en',
-            routing: 'path',
-            base: '/harbourton',
-            home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
-            verifiedAt: at({ days: -2, hour: 3 }),
-            checkedAt: at({ days: -2, hour: 3 }),
+          // The atlas address itself: `Clients.language` is the language it serves.
+          'https://classes.fixture-vasanta.example.invalid/classes': {
+            verified: {
+              domain: 'classes.fixture-vasanta.example.invalid',
+              mount: '/classes',
+              widgetVersion: 12,
+              at: at({ days: -2, hour: 3 }),
+              locale: 'en',
+              base: '/classes',
+              home: null,
+            },
             failureCount: 0,
+            attempts: [
+              { at: at({ days: -2, hour: 3 }), status: 'verified' },
+              { at: at({ days: -3, hour: 3 }), status: 'inconclusive', reason: 'quota' },
+            ],
+            routingProbe: { at: at({ days: -2, hour: 3 }), verdict: 'path', failedAttempts: 0 },
+            seo: {
+              at: at({ days: -2, hour: 3 }),
+              results: [
+                { route: '/', check: 'title', status: 'pass' },
+                { route: '/', check: 'canonical', status: 'pass' },
+                { route: '/', check: 'json-ld', status: 'pass' },
+                { route: '/', check: 'body', status: 'pass' },
+                {
+                  route: '/fixture-harbourton',
+                  check: 'sitemap',
+                  status: 'fail',
+                  detail: 'Not listed in robots.txt.',
+                },
+              ],
+            },
+          },
+          'https://classes.fixture-vasanta.example.invalid/harbourton': {
+            verified: {
+              domain: 'classes.fixture-vasanta.example.invalid',
+              mount: '/harbourton',
+              widgetVersion: 12,
+              at: at({ days: -2, hour: 3 }),
+              locale: 'en',
+              base: '/harbourton',
+              home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
+            },
+            failureCount: 0,
+            attempts: [{ at: at({ days: -2, hour: 3 }), status: 'verified' }],
+            routingProbe: { at: at({ days: -2, hour: 3 }), verdict: 'path', failedAttempts: 0 },
           },
           'https://classes.fixture-vasanta.example.invalid/fr/cours': {
-            locale: 'fr',
-            routing: 'path',
-            base: '/fr/cours',
-            home: null,
-            verifiedAt: at({ days: -2, hour: 3 }),
-            checkedAt: at({ days: -1, hour: 3 }),
+            verified: {
+              domain: 'classes.fixture-vasanta.example.invalid',
+              mount: '/fr/cours',
+              widgetVersion: 12,
+              at: at({ days: -2, hour: 3 }),
+              locale: 'fr',
+              base: '/fr/cours',
+              home: null,
+            },
             failureCount: 1,
+            attempts: [
+              { at: at({ days: -1, hour: 3 }), status: 'failed', reason: 'marker-absent' },
+              { at: at({ days: -2, hour: 3 }), status: 'verified' },
+            ],
+            routingProbe: { at: at({ days: -2, hour: 3 }), verdict: 'path', failedAttempts: 0 },
           },
           'https://classes.fixture-vasanta.example.invalid/es/clases': {
-            locale: 'es',
-            routing: 'path',
-            base: '/es/clases',
-            home: null,
-            verifiedAt: null,
-            checkedAt: at({ days: -1, hour: 3 }),
+            verified: {
+              domain: 'classes.fixture-vasanta.example.invalid',
+              mount: '/es/clases',
+              widgetVersion: 12,
+              at: at({ days: -4, hour: 3 }),
+              locale: 'es',
+              base: '/es/clases',
+              home: null,
+            },
             failureCount: 3,
+            attempts: [
+              { at: at({ days: -1, hour: 3 }), status: 'failed', reason: 'marker-absent' },
+              { at: at({ days: -2, hour: 3 }), status: 'failed', reason: 'marker-absent' },
+              { at: at({ days: -3, hour: 3 }), status: 'failed', reason: 'http' },
+              { at: at({ days: -4, hour: 3 }), status: 'verified' },
+            ],
+            routingProbe: { at: at({ days: -4, hour: 3 }), verdict: 'path', failedAttempts: 0 },
           },
           'https://classes.fixture-vasanta.example.invalid/de/kurse': {
-            locale: 'de',
-            routing: 'query',
-            base: '/de/kurse',
-            home: null,
-            verifiedAt: at({ days: -2, hour: 3 }),
-            checkedAt: at({ days: -2, hour: 3 }),
+            verified: {
+              domain: 'classes.fixture-vasanta.example.invalid',
+              mount: '/de/kurse',
+              widgetVersion: 12,
+              at: at({ days: -2, hour: 3 }),
+              locale: 'de',
+              base: '/de/kurse',
+              home: null,
+            },
             failureCount: 0,
+            attempts: [{ at: at({ days: -2, hour: 3 }), status: 'verified' }],
+            routingProbe: { at: at({ days: -2, hour: 3 }), verdict: 'query', failedAttempts: 3 },
           },
           'https://classes.fixture-vasanta.example.invalid/de/hafenstadt': {
-            locale: 'de',
-            routing: 'path',
-            base: '/de/hafenstadt',
-            home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
-            verifiedAt: at({ days: -1, hour: 3 }),
-            checkedAt: at({ days: -1, hour: 3 }),
+            verified: {
+              domain: 'classes.fixture-vasanta.example.invalid',
+              mount: '/de/hafenstadt',
+              widgetVersion: 12,
+              at: at({ days: -1, hour: 3 }),
+              locale: 'de',
+              base: '/de/hafenstadt',
+              home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
+            },
             failureCount: 0,
-          },
-        },
-        verification: {
-          verified: {
-            domain: 'classes.fixture-vasanta.example.invalid',
-            mount: '/classes',
-            widgetVersion: 12,
-            at: at({ days: -2, hour: 3 }),
-            locale: 'en',
-            base: '/classes',
-            home: null,
-          },
-          failureCount: 0,
-          attempts: [
-            { at: at({ days: -3, hour: 3 }), status: 'inconclusive', reason: 'quota' },
-            { at: at({ days: -2, hour: 3 }), status: 'verified' },
-          ],
-          routingProbe: { at: at({ days: -2, hour: 3 }), verdict: 'path', failedAttempts: 0 },
-          seo: {
-            at: at({ days: -2, hour: 3 }),
-            results: [
-              { route: '/', check: 'title', status: 'pass' },
-              { route: '/', check: 'canonical', status: 'pass' },
-              { route: '/', check: 'json-ld', status: 'pass' },
-              { route: '/', check: 'body', status: 'pass' },
-              {
-                route: '/fixture-harbourton',
-                check: 'sitemap',
-                status: 'fail',
-                detail: 'Not listed in robots.txt.',
-              },
-            ],
+            attempts: [{ at: at({ days: -1, hour: 3 }), status: 'verified' }],
+            routingProbe: { at: at({ days: -1, hour: 3 }), verdict: 'path', failedAttempts: 0 },
           },
         },
       },
@@ -229,7 +263,8 @@ export default fixture('clients', [
       },
     },
   },
-  // Install begun and failing: the embed is not found on its page yet.
+  // Install begun and failing: the widget reported its page, and the checks then could not find
+  // it there. Without the report the Install tab reads "Not installed yet", not failed.
   {
     id: ID.clients.second,
     data: {
@@ -256,13 +291,25 @@ export default fixture('clients', [
       canonical: {
         owned: false,
         nextVerifyAt: at({ days: 0, hour: 3 }),
-        verification: {
-          verified: null,
-          failureCount: 2,
-          attempts: [
-            { at: at({ days: -2, hour: 3 }), status: 'failed', reason: 'marker-absent' },
-            { at: at({ days: -1, hour: 3 }), status: 'failed', reason: 'http' },
-          ],
+        pages: {
+          'https://harbourton-centre.example.invalid/?p=42': {
+            verified: null,
+            failureCount: 2,
+            attempts: [
+              { at: at({ days: -1, hour: 3 }), status: 'failed', reason: 'http' },
+              { at: at({ days: -2, hour: 3 }), status: 'failed', reason: 'marker-absent' },
+            ],
+          },
+        },
+      },
+      embedMetadata: {
+        'https://harbourton-centre.example.invalid/?p=42': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'query',
+          lastSeen: at({ days: -3, hour: 15 }),
         },
       },
       usage: { dailyRequests: 12, totalRequests: 310, firstRequestAt: at({ days: -9, hour: 15 }) },
@@ -296,34 +343,36 @@ export default fixture('clients', [
       canonical: {
         owned: false,
         nextVerifyAt: at({ days: 2, hour: 3 }),
-        verification: {
-          verified: {
-            domain: 'saltmere-meditation.example.invalid',
-            mount: '/map',
-            widgetVersion: 12,
-            at: at({ days: -1, hour: 3 }),
-          },
-          failureCount: 0,
-          attempts: [
-            { at: at({ days: -2, hour: 3 }), status: 'inconclusive', reason: 'bot-challenge' },
-            { at: at({ days: -1, hour: 3 }), status: 'verified' },
-          ],
-          routingProbe: { at: at({ days: -1, hour: 3 }), verdict: 'query', failedAttempts: 1 },
-          seo: {
-            at: at({ days: -1, hour: 3 }),
-            results: [
-              { route: '/', check: 'title', status: 'pass' },
-              { route: '/', check: 'canonical', status: 'pass' },
-              { route: '/', check: 'json-ld', status: 'pass' },
-              { route: '/', check: 'body', status: 'pass' },
-              {
-                route: '/',
-                check: 'language',
-                status: 'fail',
-                detail:
-                  'Your site is in English, but “Language of your site” says German, so search engines get German class pages.',
-              },
+        pages: {
+          'https://saltmere-meditation.example.invalid/map': {
+            verified: {
+              domain: 'saltmere-meditation.example.invalid',
+              mount: '/map',
+              widgetVersion: 12,
+              at: at({ days: -1, hour: 3 }),
+            },
+            failureCount: 0,
+            attempts: [
+              { at: at({ days: -1, hour: 3 }), status: 'verified' },
+              { at: at({ days: -2, hour: 3 }), status: 'inconclusive', reason: 'bot-challenge' },
             ],
+            routingProbe: { at: at({ days: -1, hour: 3 }), verdict: 'query', failedAttempts: 1 },
+            seo: {
+              at: at({ days: -1, hour: 3 }),
+              results: [
+                { route: '/', check: 'title', status: 'pass' },
+                { route: '/', check: 'canonical', status: 'pass' },
+                { route: '/', check: 'json-ld', status: 'pass' },
+                { route: '/', check: 'body', status: 'pass' },
+                {
+                  route: '/',
+                  check: 'language',
+                  status: 'fail',
+                  detail:
+                    'Your site is in English, but “Language of your site” says German, so search engines get German class pages.',
+                },
+              ],
+            },
           },
         },
       },
@@ -437,25 +486,27 @@ export default fixture('clients', [
       canonical: {
         owned: true,
         nextVerifyAt: at({ days: 1, hour: 3 }),
-        verification: {
-          verified: {
-            domain: 'narrowfield-classes.example.invalid',
-            mount: '/meditation-classes',
-            widgetVersion: 3,
-            tooSmall: { width: 220, height: 640 },
-            at: at({ days: -1, hour: 3 }),
-          },
-          failureCount: 0,
-          attempts: [{ at: at({ days: -1, hour: 3 }), status: 'verified' }],
-          routingProbe: { at: at({ days: -1, hour: 3 }), verdict: 'path', failedAttempts: 0 },
-          seo: {
-            at: at({ days: -1, hour: 3 }),
-            results: [
-              { route: '/', check: 'title', status: 'pass' },
-              { route: '/', check: 'canonical', status: 'pass' },
-              { route: '/', check: 'json-ld', status: 'pass' },
-              { route: '/', check: 'body', status: 'pass' },
-            ],
+        pages: {
+          'https://narrowfield-classes.example.invalid/meditation-classes': {
+            verified: {
+              domain: 'narrowfield-classes.example.invalid',
+              mount: '/meditation-classes',
+              widgetVersion: 3,
+              tooSmall: { width: 220, height: 640 },
+              at: at({ days: -1, hour: 3 }),
+            },
+            failureCount: 0,
+            attempts: [{ at: at({ days: -1, hour: 3 }), status: 'verified' }],
+            routingProbe: { at: at({ days: -1, hour: 3 }), verdict: 'path', failedAttempts: 0 },
+            seo: {
+              at: at({ days: -1, hour: 3 }),
+              results: [
+                { route: '/', check: 'title', status: 'pass' },
+                { route: '/', check: 'canonical', status: 'pass' },
+                { route: '/', check: 'json-ld', status: 'pass' },
+                { route: '/', check: 'body', status: 'pass' },
+              ],
+            },
           },
         },
       },

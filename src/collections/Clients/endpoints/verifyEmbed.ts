@@ -5,9 +5,14 @@ import { APIError } from 'payload'
 import { getCanonicalFallbackClientId } from '@/lib/atlas/regionOwners'
 import type { RoutingMode } from '@/lib/clients/canonical'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import { primaryPageUrl, reportedMountsFor, supportsClassAddresses } from '@/lib/clients/site'
+import {
+  primaryPageUrl,
+  reportedMountsFor,
+  setupPageRecord,
+  supportsClassAddresses,
+} from '@/lib/clients/site'
 import type { SeoCheckResult } from '@/lib/clients/verification'
-import { persistVerification } from '@/lib/embedVerification/persistVerification'
+import { persistMapPage } from '@/lib/embedVerification/persistMapPage'
 import { verifyMount } from '@/lib/embedVerification/seoCheckRun'
 import { probeRouting, verifyEmbed } from '@/lib/embedVerification/verifyEmbed'
 import { errorResponse, requireManagedClient } from '@/lib/endpoints'
@@ -98,11 +103,11 @@ export const verifyEmbedOnDemand: Endpoint = {
 
     const claim = await claimRegion(req, client)
 
-    const current = client.canonical?.verification ?? null
+    const current = setupPageRecord(client)
     const {
       outcome: result,
       transition,
-      verification,
+      record,
       seo,
     } = await verifyMount({
       req,
@@ -112,22 +117,19 @@ export const verifyEmbedOnDemand: Endpoint = {
       now: new Date(),
       verify: verifyEmbed,
       probe: probeRouting,
-      // Wherever the CMS has confirmed the widget and this pass did not find it
-      // gone — an inconclusive render still has a page worth checking.
-      runSeo: (outcome) => outcome.status !== 'failed',
       countsStrikes: false,
     })
 
-    // Only the two keys this owns, and only while the stored verification is
-    // still the one the fold above was computed from: the nightly job renders
-    // the same page on its own schedule, and whichever of the two finishes
-    // second would otherwise discard the other's attempt and failure count
-    // (#1116). `disable` is deliberately false here — see the note above.
-    const written = await persistVerification({
+    // This page's own key, and only while it still holds the record the fold above was computed
+    // from: the nightly job renders the same page on its own schedule and checks the other
+    // languages besides, so a whole-column write would discard one of the two (#1116, #1396).
+    // `disable` is deliberately false here — see the note above.
+    const written = await persistMapPage({
       req,
       clientId,
+      key: mount,
       expect: current,
-      verification,
+      record,
       nextVerifyAt: transition.nextVerifyAt,
       disable: false,
     })
@@ -143,9 +145,8 @@ export const verifyEmbedOnDemand: Endpoint = {
       status: result.status,
       ...(reason ? { reason } : {}),
       message: MESSAGES[result.status](reason),
-      // Answered from this check's own fold, never re-read through Payload, so
-      // the `canonical.routing` hook's default is applied here by hand (#644).
-      routing: verification.routingProbe?.verdict ?? 'query',
+      // Answered from this check's own fold, never re-read through Payload (#644).
+      routing: record.routingProbe?.verdict ?? 'query',
       seo,
       // Off this press's own result, never the stored fold: a failed or inconclusive check
       // keeps the last-good snapshot (`nextVerificationState`), whose box this check never saw.

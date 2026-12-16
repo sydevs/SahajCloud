@@ -29,8 +29,8 @@ export const SahajAtlasConfig: GlobalConfig = {
       // `WEMEDITATE_WEB_URL` + `WEMEDITATE_ATLAS_BASE_PATH` and is therefore the
       // one canonical target nobody verifies. Naming a client here puts it
       // through the same pipeline as every other owner — the URL comes from
-      // `canonical.verification.verified`, written by the verification job from
-      // what it observed on the live page — and, because ownership then covers
+      // the atlas address's record in `canonical.pages`, job-written from what
+      // it observed on the live page — and, because ownership then covers
       // the whole tree, gives those regions a sitemap to appear in.
       //
       // Unset, or naming a client that cannot publish a canonical, leaves the

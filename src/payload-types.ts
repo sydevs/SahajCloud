@@ -2628,12 +2628,7 @@ export interface Client {
   };
   canonical?: {
     owned?: boolean | null;
-    verification?: ClientCanonicalVerification;
-    /**
-     * Derived, never chosen: “Path segment” once the CMS has seen this host serve the atlas under the embed’s own subtree, “Query parameter” otherwise.
-     */
-    routing?: ('query' | 'path') | null;
-    pages?: ClientLanguagePages;
+    pages?: ClientMapPages;
     nextVerifyAt?: string | null;
     embed?: string | null;
   };
@@ -2880,11 +2875,14 @@ export interface ClientAbuseScore {
     current: number;
   };
 }
-export interface ClientCanonicalVerification {
+export interface ClientMapPages {
+  [k: string]: ClientMapPageRecord;
+}
+export interface ClientMapPageRecord {
   verified: {
     domain: string;
     mount: string;
-    widgetVersion: number;
+    widgetVersion?: number;
     at: string;
     tooSmall?: {
       width: number;
@@ -2915,17 +2913,6 @@ export interface ClientCanonicalVerification {
     status: 'verified' | 'failed' | 'inconclusive';
     reason?: 'dns' | 'http' | 'marker-absent' | 'not-configured' | 'provider-error' | 'quota' | 'bot-challenge';
   }[];
-}
-export interface ClientLanguagePages {
-  [k: string]: {
-    locale?: string;
-    routing?: 'query' | 'path';
-    base?: string | null;
-    home?: string | null;
-    verifiedAt?: string | null;
-    checkedAt?: string;
-    failureCount?: number;
-  };
 }
 export interface ClientEmbedMetadata {
   [k: string]: {
@@ -5145,8 +5132,6 @@ export interface ClientsSelect<T extends boolean = true> {
     | T
     | {
         owned?: T;
-        verification?: T;
-        routing?: T;
         pages?: T;
         nextVerifyAt?: T;
         embed?: T;
@@ -9571,7 +9556,7 @@ export interface SyAtlasTranslationsFiltersTimeStrings {
 }
 export interface SyAtlasTranslationsFiltersLanguageStrings {
   /**
-   * Heading of the language question, and the Language button.
+   * Heading of the question that asks which language a class is held in, and the button that opens it. It means the class’s language, never the website’s.
    */
   label?: string;
   /**
@@ -9579,7 +9564,7 @@ export interface SyAtlasTranslationsFiltersLanguageStrings {
    */
   all?: string;
   /**
-   * The Language button once several languages are picked. %{number} = how many.
+   * The Class language button once several languages are picked. %{number} = how many.
    */
   count?: string;
   [k: string]: unknown;

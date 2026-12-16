@@ -1,5 +1,5 @@
 import type {
-  CanonicalVerification,
+  MapPageRecord,
   RoutingProbeResult,
   VerificationResult,
 } from '../../src/lib/clients/verification'
@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { buildCanonicalUrl, canonicalTargetForHost } from '../../src/lib/atlas/canonicalUrl'
 import {
-  EMPTY_VERIFICATION,
+  EMPTY_PAGE_RECORD,
   nextRoutingProbeState,
   nextVerificationState,
   ROUTING_PROBE_FAILURE_LIMIT,
@@ -453,9 +453,9 @@ describe('probeRouting', () => {
 describe('the routing-probe ladder', () => {
   const now = new Date('2026-09-12T03:00:00.000Z')
   const fold = (
-    current: CanonicalVerification | null,
+    current: MapPageRecord | null,
     status: RoutingProbeResult['status'],
-  ): CanonicalVerification => nextRoutingProbeState({ current, result: { status }, now })
+  ): MapPageRecord => nextRoutingProbeState({ current, result: { status }, now })
 
   it('promotes on a single positive', () => {
     const next = fold(null, 'positive')
@@ -493,7 +493,7 @@ describe('the routing-probe ladder', () => {
     const failed: VerificationResult = { status: 'failed', reason: 'marker-absent' }
     let state = fold(null, 'positive')
     for (let i = 0; i < 3; i++) {
-      state = nextVerificationState({ current: state, result: failed, now }).verification
+      state = nextVerificationState({ current: state, result: failed, now }).record
     }
     expect(state.failureCount).toBe(3)
     expect(state.routingProbe).toMatchObject({ verdict: 'path', failedAttempts: 0 })
@@ -517,18 +517,16 @@ describe('the routing-probe ladder', () => {
         },
       },
       now,
-    }).verification
+    }).record
     expect(verified.routingProbe?.verdict).toBe('path')
   })
 })
 
 describe('the stored verdict', () => {
-  // Nothing observed stores no verdict, so every reader supplies `?? 'query'`.
-  // That default is applied on the read path by the `canonical.routing`
-  // `afterRead` hook, pinned in `client-canonical.int.spec.ts` — there is no
-  // accessor here to pin it on (#644).
+  // Nothing observed stores no verdict, so every reader supplies `?? 'query'`;
+  // there is no accessor here to pin that default on (#644).
   it('is absent until a probe has run', () => {
-    expect(EMPTY_VERIFICATION.routingProbe).toBeUndefined()
+    expect(EMPTY_PAGE_RECORD.routingProbe).toBeUndefined()
   })
 
   // Why the verdict sits beside `verified` rather than inside it: the widget
@@ -536,7 +534,7 @@ describe('the stored verdict', () => {
   // the mount verification has ever succeeded.
   it('answers path for a client whose mount has never verified', () => {
     const state = nextRoutingProbeState({
-      current: EMPTY_VERIFICATION,
+      current: EMPTY_PAGE_RECORD,
       result: { status: 'positive' },
       now: new Date('2026-09-12T03:00:00.000Z'),
     })

@@ -107,9 +107,16 @@ const brandedClient: EmailClient = {
   color2: '#B08BD4',
   logo: null, // no Cloudflare image locally: falls back to the Atlas icon
   enabled: true,
+  site: { domain: 'www.sahajayogalondon.example', page: '/classes' },
   canonical: {
     owned: true,
-    verification: { verified: { domain: 'www.sahajayogalondon.example', mount: '/classes' } },
+    pages: {
+      'https://www.sahajayogalondon.example/classes': {
+        verified: { domain: 'www.sahajayogalondon.example', mount: '/classes', at: '' },
+        failureCount: 0,
+        attempts: [],
+      },
+    },
   },
   supportEmail: 'hello@sahajayogalondon.example',
 }
