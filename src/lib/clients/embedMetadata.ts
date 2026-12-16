@@ -35,10 +35,11 @@
  * is a thin transport shell around {@link parseMountKey},
  * {@link mergeEmbedReport} and {@link mergeNominations}.
  */
-import type { ClientNominatedPages } from '@/payload-types'
 
 import type { RoutingMode } from './canonical'
 import type { JSONSchema4 } from 'json-schema'
+
+import type { ClientNominatedPages } from '@/payload-types'
 
 import { ROUTING_MODES } from './canonical'
 

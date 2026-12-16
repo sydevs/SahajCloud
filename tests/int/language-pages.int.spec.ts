@@ -3,8 +3,8 @@ import type { Payload, PayloadRequest } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { runVerifyEmbeds } from '@/jobs/VerifyEmbeds/VerifyEmbeds'
-import type { RoutingProbeResult, VerificationResult } from '@/lib/clients/verification'
 import { countingPages } from '@/lib/clients/mapPages'
+import type { RoutingProbeResult, VerificationResult } from '@/lib/clients/verification'
 import { persistMapPage } from '@/lib/embedVerification/persistMapPage'
 
 import { testData } from '../utils/testData'
