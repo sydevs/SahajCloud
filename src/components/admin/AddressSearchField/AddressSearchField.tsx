@@ -278,7 +278,7 @@ const AddressSearchField: TextFieldClientComponent = ({ field, path, readOnly })
             options={[]}
             value={
               [
-                { label: isManualMapboxId(value) ? 'Manual' : value, value },
+                { label: isManualMapboxId(value) ? 'Custom location' : value, value },
               ] as unknown as ReactSelectOption[]
             }
             onChange={() => {
