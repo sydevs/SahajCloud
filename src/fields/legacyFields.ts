@@ -9,8 +9,11 @@ import { adminOnlyCondition, adminOnlyFieldAccess } from '@/plugins/access/admin
  *
  * Fresh objects on each call, or Payload's field sanitizer would mutate one
  * config shared across collections.
+ *
+ * `ownFields` joins the section, first, for a collection with an identifier of its
+ * own to show there.
  */
-export function legacyMigrationFields(): Field[] {
+export function legacyMigrationFields(ownFields: Field[] = []): Field[] {
   return [
     {
       label: 'Legacy',
@@ -19,6 +22,7 @@ export function legacyMigrationFields(): Field[] {
       // non-admin's form too, rather than leaving a section holding one field.
       admin: { initCollapsed: true, condition: adminOnlyCondition },
       fields: [
+        ...ownFields,
         {
           // No lock of its own: the source row's integer key says nothing about
           // a person, and relationship rewiring and idempotent seed re-runs read

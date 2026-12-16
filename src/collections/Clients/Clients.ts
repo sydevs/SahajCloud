@@ -1021,17 +1021,17 @@ export const Clients: CollectionConfig = {
         afterRead: [({ data, req }) => siteOf(req, data).then((site) => site?.domain ?? null)],
       },
     },
-    {
-      name: 'clientId',
-      type: 'text',
-      admin: {
-        position: 'sidebar',
-        readOnly: true,
-        description:
-          'Public identifier for this service. Auto-generated, or the Atlas public key for imported services.',
+    ...legacyMigrationFields([
+      {
+        name: 'clientId',
+        type: 'text',
+        admin: {
+          readOnly: true,
+          description:
+            'Public identifier for this service. Auto-generated, or the Atlas public key for imported services.',
+        },
       },
-    },
-    ...legacyMigrationFields(),
+    ]),
   ],
   endpoints: [
     clientEmailPreview,
