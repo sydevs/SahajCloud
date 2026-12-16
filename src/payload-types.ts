@@ -9526,7 +9526,7 @@ export interface SyAtlasTranslationsFiltersTimeStrings {
 }
 export interface SyAtlasTranslationsFiltersLanguageStrings {
   /**
-   * Heading of the language question, and the Language button.
+   * Heading of the question that asks which language a class is held in, and the button that opens it. It means the class’s language, never the website’s.
    */
   label?: string;
   /**
@@ -9534,7 +9534,7 @@ export interface SyAtlasTranslationsFiltersLanguageStrings {
    */
   all?: string;
   /**
-   * The Language button once several languages are picked. %{number} = how many.
+   * The Class language button once several languages are picked. %{number} = how many.
    */
   count?: string;
   [k: string]: unknown;
