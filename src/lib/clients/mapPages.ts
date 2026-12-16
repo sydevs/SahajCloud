@@ -6,8 +6,8 @@
  * Each page is in one language, and every language is alike to a reader of this list. **One store
  * lies behind it** (#1396): `canonical.pages` holds one record per page, the service's atlas
  * address included, written only by a check that loaded that page itself. A page no check has
- * loaded yet is listed as unchecked — from its report, or from the site having named it as a
- * translation of a page the widget does run on (`nominatedPages`, #1414).
+ * loaded yet is listed unchecked — from its report, or from the site naming it (`nominatedPages`,
+ * #1414).
  *
  * Which language a page serves is the maintainer's choice, never the page's own marker: the atlas
  * address serves `Clients.language`, and `site.languagePages` names the page for every other.
@@ -307,27 +307,18 @@ export function findMapPage(
  * The pages worth loading: on the service's domain, not the setup page, and carrying a language —
  * every page the widget reported, and every page the site named as a translation of one (#1414).
  *
- * ⚠ **The page a language rests on is checked first, and the languages then take turns.** The
- * job prunes the keys no pass checked, so a page crowded out of the window loses its stored
- * record — and its language loses the canonical and the alternate built on it. Report order alone
- * let one busy language spend the whole window on its own pages.
+ * ⚠ **The page a language rests on is checked first, and the languages then take turns.** The job
+ * prunes the keys no pass checked, so a page crowded out loses its stored record, and its language
+ * the canonical built on it. Report order alone let one busy language spend the whole window.
  *
- * ⚠ **A nomination never takes a reported page's turn**, which is why being named is its own
- * ranking tier above the two below. One report stamps every page it names with the same instant,
- * so a nomination's `lastSeen` is as fresh as the freshest report on the site — ranked on that
- * alone, a page nobody has opened would outrank the page the map demonstrably runs on.
+ * ⚠ **Being named is its own tier, behind every reported page.** One report stamps all the pages
+ * it names alike, so on recency a page nobody has opened ranks with the site's freshest report.
  *
- * ⚠ **Nothing ages an unchecked page upward, so the surplus past the window is checked never,
- * not later.** A report's `lastSeen` churns with traffic, which rotates the window on its own; a
- * nomination's is one instant per report, so the order among them is rank, then key, and it does
- * not move between nights. A site publishing in more languages than the window holds therefore has
- * the same first eight checked every night. `VerifyEmbeds` also prunes the stored record of any
- * page the window drops, so a page crowded out loses what a check had already found.
- *
- * shortcut: a site with pages in more than {@link MAX_LANGUAGE_PAGE_CANDIDATES} languages has the
- * rest checked never, and nominations make that reachable at eight languages rather than at eight
- * reporting ones. Upgrade when a service publishes in more than that many: order the window by
- * when each page was last checked, and carry a page it drops through the prune.
+ * shortcut: nothing ages an unchecked page upward, so a site with pages in more than
+ * {@link MAX_LANGUAGE_PAGE_CANDIDATES} languages has the same first eight checked nightly and the
+ * rest never — reachable at eight languages now, where it took eight reporting ones. Upgrade when
+ * a service publishes in more: order the window by when each page was last checked, and carry a
+ * page it drops through the prune.
  */
 export function languagePageCandidates(
   client: MapPagesClient,

@@ -783,6 +783,47 @@ describe('client canonical ownership + embed metadata', () => {
         expect(Object.keys((await storedNominations(client.id)) ?? {})).toEqual([])
       })
 
+      it('writes nothing of the mount when only the nomination changed', async () => {
+        // Either half can make the one statement run, so the quiet half must say
+        // nothing: writing the snapshot read at authentication time back would merge
+        // it over whatever landed since. Here the stored column holds a mount the
+        // handler's own `req.user` snapshot does not.
+        const client = await createClient('Alternate Quiet Half')
+        const stale = new Date(Date.now() - 60_000).toISOString()
+        const landed = new Date().toISOString()
+        await payload.update({
+          collection: 'clients',
+          id: client.id,
+          data: {
+            embedMetadata: { 'https://sahajayoga.nl/x': { ...OBSERVATION, lastSeen: landed } },
+          },
+          overrideAccess: true,
+        })
+
+        const res = await clientEmbedReport.handler(
+          reportReq({
+            clientId: client.id,
+            // The snapshot authentication loaded, now a minute behind the row: another
+            // report of the same mount landed in between.
+            embedMetadata: { 'https://sahajayoga.nl/x': { ...OBSERVATION, lastSeen: stale } },
+            body: {
+              origin: 'https://sahajayoga.nl',
+              pathname: '/x',
+              ...OBSERVATION,
+              alternates: [{ ...ALTERNATE, pathname: '/nl/lessen' }],
+            },
+          }),
+        )
+        expect(await res.json()).toMatchObject({ updated: true })
+        expect(await storedNominations(client.id)).toHaveProperty('https://sahajayoga.nl/nl/lessen')
+        // The newer stamp stands: the nomination's write said nothing about the mount.
+        expect(
+          ((await storedMetadata(client.id)) as Record<string, { lastSeen: string }>)[
+            'https://sahajayoga.nl/x'
+          ].lastSeen,
+        ).toBe(landed)
+      })
+
       it('leaves the no-read-no-write repeat path exactly as it was', async () => {
         const client = await createClient('Alternate Quiet')
         const fresh = new Date().toISOString()

@@ -214,19 +214,14 @@ function isEmbedMountRecord(value: unknown): value is EmbedMountRecord {
 }
 
 /**
- * Narrow the stored column to well-formed records, reporting how many were
- * dropped.
+ * Narrow the stored column to well-formed records, reporting how many were dropped.
  *
- * The field's JSON Schema rejects a malformed *write*, which is exactly why
- * reads have to be defensive: one bad sibling record — a row written before the
- * schema shipped, or a hand-edit — would make every later report fail
- * validation and the endpoint would 500 forever. Dropping it keeps the endpoint
- * answering.
+ * One bad sibling record — a row written before the schema shipped, or a hand-edit — would make
+ * every later report fail validation and the endpoint 500 forever.
  *
- * ⚠ **It does not repair the column**, though `dropped` reads as though it does.
- * The write is `(col || $1) - $2`, and a dropped key is in neither argument, so
- * it survives and every later report counts it again. Deleting it would mean
- * naming it in `$2`; until something does, `dropped` only forces a write.
+ * ⚠ **It does not repair the column**, though `dropped` reads as though it does: the write is
+ * `(col || $1) - $2` and a dropped key is in neither argument, so every later report counts it
+ * again and writes. Repairing it means naming it in `$2`.
  */
 export function sanitizeEmbedMetadata(stored: unknown): {
   metadata: EmbedMetadata
@@ -274,18 +269,12 @@ function isRecentlySeen(lastSeen: string, at: string): boolean {
 }
 
 /**
- * Drop least-recently-seen records until at most `cap` remain, sparing `keep` —
- * the keys this write came to make, which a clock running behind would
- * otherwise make look oldest, deleting the very write we came to make.
+ * Drop least-recently-seen records until at most `cap` remain, sparing `keep` — the keys this
+ * write came to make, which a clock running behind would otherwise make look oldest.
  *
- * Evicts the whole overflow, not one record: one written before the cap existed
- * can start out above it.
- *
- * The comparator can't see a NaN: every record here has been through its store's
- * own sanitize, which rejects an unparseable `lastSeen`, and the ones this pass
- * added were stamped from the caller's clock. **Equal stamps are broken by key**,
- * because one report stamps every page it names with one instant — so without it
- * which of twenty nominations the cap drops would be arbitrary.
+ * Evicts the whole overflow: a record written before the cap existed can start out above it.
+ * **Equal stamps are broken by key**, because one report stamps every page it names at one
+ * instant, so which of twenty nominations the cap drops would otherwise be arbitrary.
  */
 function evictOldest<T extends { lastSeen: string }>(
   records: Record<string, T>,
@@ -372,16 +361,10 @@ type NominatedPages = NonNullable<ClientNominatedPages>
 export const MAX_NOMINATED_PAGES = 20
 
 /**
- * The column as an object, or an empty one.
- *
- * **No per-record narrowing, unlike {@link sanitizeEmbedMetadata}.** That one
- * answers rows written before its schema shipped; this column is created with
- * its schema, the report endpoint builds every record itself and stamps
- * `lastSeen` from its own clock, and the field is `readOnly` on the
- * admin-locked Diagnostics tab — so the only other door, an admin PATCH, runs
- * the field's own Ajv validator. There is no path that writes a malformed
- * record, so there is nothing to drop. The shape is still checked, because a
- * non-object here would spread into {@link evictOldest}'s comparator.
+ * The column as an object, or an empty one. **No per-record narrowing, unlike
+ * {@link sanitizeEmbedMetadata}**, which answers rows written before its schema shipped: this
+ * column ships with its schema and the report endpoint builds every record in it. The shape is
+ * still checked, because a non-object would reach {@link evictOldest}'s comparator.
  */
 function storedNominations(stored: unknown): NominatedPages {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return {}

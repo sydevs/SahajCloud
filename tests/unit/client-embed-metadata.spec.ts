@@ -397,11 +397,8 @@ describe('mergeNominations', () => {
   })
 
   it('breaks an equal stamp by key, so which page the cap drops is not arbitrary', () => {
-    // One report stamps every page it names with one instant, so a column at the cap
-    // is the ordinary case rather than the rare one — and with no tie-break the
-    // comparator would drop whichever two `Object.keys` happened to list first.
-    // Inserted in reverse, so insertion order disagrees with key order: a sort with
-    // no tie-break is stable, and would drop the highest-numbered page instead.
+    // Inserted in reverse, so insertion order disagrees with key order: a stable sort
+    // with no tie-break would drop the highest-numbered page instead.
     const stored = Object.fromEntries(
       Array.from({ length: MAX_NOMINATED_PAGES }, (_, index) => [
         `https://sahajayoga.nl/page/${String(MAX_NOMINATED_PAGES - 1 - index).padStart(2, '0')}`,
