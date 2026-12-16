@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { treeOrder, type TreeRow } from '@/components/admin/TreeTable/treeOrder'
+import { treeOrder, type TreeRow } from '@/lib/utilities/treeOrder'
 
 const row = (id: number, parentId: number | null = null): TreeRow => ({ id, parentId })
 

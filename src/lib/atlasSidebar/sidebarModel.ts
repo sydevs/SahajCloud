@@ -10,6 +10,7 @@
 
 import { REGION_LEVEL_OPTIONS } from '@/collections/Regions/regionLevels'
 import type { VerificationStage } from '@/lib/eventVerification/stages'
+import { groupByParent } from '@/lib/utilities/treeOrder'
 import type { Region } from '@/payload-types'
 
 // --- Events ---
@@ -250,19 +251,7 @@ export function buildRegionTree(
   regions: SidebarRegionInput[],
   counts: Map<number, RegionCounts>,
 ): RegionTreeNode[] {
-  const idSet = new Set(regions.map((region) => region.id))
-  const childrenByParent = new Map<number, SidebarRegionInput[]>()
-  const roots: SidebarRegionInput[] = []
-
-  for (const region of regions) {
-    if (region.parentId !== null && idSet.has(region.parentId)) {
-      const siblings = childrenByParent.get(region.parentId) ?? []
-      siblings.push(region)
-      childrenByParent.set(region.parentId, siblings)
-    } else {
-      roots.push(region)
-    }
-  }
+  const { childrenByParent, roots } = groupByParent(regions)
 
   const build = (region: SidebarRegionInput): RegionTreeNode => ({
     id: region.id,
