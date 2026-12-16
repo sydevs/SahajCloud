@@ -149,6 +149,10 @@ export const VIEWS: ViewRegistry = {
     doc('regions', REGION_REGION),
     doc('regions', REGION_CITY),
   ),
+  '@/components/admin/RegionAreas#default': links(
+    doc('regions', REGION_COUNTRY),
+    doc('regions', REGION_REGION),
+  ),
   '@/components/admin/LockedSlugField#default': links(
     doc('regions', REGION_CITY),
     doc('pages', 1_014_001),

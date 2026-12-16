@@ -36,6 +36,10 @@ A `join` resolves one reverse lookup, so a tab that must list rows reached throu
 
 `RegionEvents` (`src/components/admin/RegionEvents/`) is the worked example: `events.region` takes a city or a venue, so a country's Events tab is empty under `on: 'region'`, and the component swaps in `region: { in: descendantRegionIds(…) }`. Three things it has to do itself, because replacing the `Field` replaces all of them: render the join's `Label`, pass `parent`, and seed `initialDrawerData` for an Add New the picker's own `filterOptions` would accept — which is why `allowCreate` follows the **stored** level. ⚠ The stored join still answers `on` for every API reader, so the widening is the admin table's alone, and `clientField` arrives with `type` optional while the element requires it.
 
+### A tree of one collection — `TreeTable`
+
+Payload 3 has no tree table: a list or join table orders rows by a sort alone, and `plugin-nested-docs` ships hooks and fields, no view. `TreeTable` (`src/components/admin/helpers/TreeTable.tsx`) draws one through `StackedTable` — each parent followed by its children, indented and collapsible. Hand it every row at once, with `parentId` and the siblings already sorted; it needs no breadcrumbs, so it suits `pages` too. It has no paging, column picker or sorting. `RegionAreas` is the worked example; its names open in a document drawer, through `useDrawerLink` (`src/components/admin/helpers/useDrawerLink.ts`).
+
 ### A multipart save renders its own feedback
 
 Payload publishes the state and renders nothing for it. `Form` holds `processing` and exposes it through `useFormProcessing()`; `<Upload>` reads that hook only to reset its remove-file state, and no `upload` option covers progress. So between submit and the response a document with a file attached shows a faded button and nothing else, which on a large file reads as a frozen page (#888).

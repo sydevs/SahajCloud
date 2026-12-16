@@ -18,10 +18,11 @@ import {
 } from '@payloadcms/ui'
 import { formatDate } from '@payloadcms/ui/shared'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { refusalMessages, sendJson } from '../helpers/payloadApi'
 import { StackedTable } from '../helpers/stackedTable'
+import { useDrawerLink } from '../helpers/useDrawerLink'
 
 import './styles.css'
 
@@ -398,26 +399,4 @@ export const ImportResultsTable: React.FC<{
       />
     </div>
   )
-}
-
-/**
- * One document drawer serving every link to a collection, opened on the id
- * clicked — the way Payload's own relationship table does it. The id is set
- * first and the drawer opened once the hook has it.
- */
-function useDrawerLink(collectionSlug: string) {
-  const [id, setId] = useState<number>()
-  const opening = useRef(false)
-  const [Drawer, , { openDrawer }] = useDocumentDrawer({ collectionSlug, id })
-  useEffect(() => {
-    if (!opening.current) return
-    opening.current = false
-    openDrawer()
-  }, [id, openDrawer])
-  const open = (next: number) => {
-    opening.current = true
-    if (next === id) openDrawer()
-    setId(next)
-  }
-  return { Drawer, open }
 }
