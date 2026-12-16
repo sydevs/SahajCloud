@@ -548,13 +548,9 @@ describe('root endpoints in the filtered spec (OpenAPI)', { timeout: TIMEOUT }, 
 })
 
 /**
- * A `defaultColumns` entry is a column path, and one the list view cannot render
- * gives no warning and no empty column, just a list missing what someone put
- * there. `buildColumnState` is what renders, so this mirrors it rather than
- * `uiNameClashes`' namespace rules: it hoists, so a named group's and a named
- * tab's subfields are legitimate dotted entries, it matches on `accessor ?? name`,
- * and it drops a field the admin hides from lists, and a group carrying no custom
- * `Cell` — whose own names resolve and still render nothing.
+ * The columns `buildColumnState` can render. It drops any other `defaultColumns`
+ * entry with no warning, so this mirrors its rules: subfields hoist to dotted
+ * accessors, and a hidden field or a group with no custom `Cell` renders nothing.
  */
 const listableColumns = (collection: SanitizedCollectionConfig): Set<string> =>
   new Set(
@@ -577,12 +573,14 @@ const listableColumns = (collection: SanitizedCollectionConfig): Set<string> =>
     }),
   )
 
-const unresolvedDefaultColumns = (collection: SanitizedCollectionConfig): string[] => {
-  const names = listableColumns(collection)
+const unresolvedColumns = (
+  columns: string[],
+  listed: SanitizedCollectionConfig,
+  label: string,
+): string[] => {
+  const names = listableColumns(listed)
 
-  return (collection.admin?.defaultColumns ?? [])
-    .filter((column) => !names.has(column))
-    .map((column) => `${collection.slug} > ${column}`)
+  return columns.filter((column) => !names.has(column)).map((column) => `${label} > ${column}`)
 }
 
 describe('every default column names a field the list can render', { timeout: TIMEOUT }, () => {
@@ -592,7 +590,11 @@ describe('every default column names a field the list can render', { timeout: TI
     )
 
     expect(declaring.length).toBeGreaterThan(0)
-    expect(declaring.flatMap(unresolvedDefaultColumns)).toEqual([])
+    expect(
+      declaring.flatMap((collection) =>
+        unresolvedColumns(collection.admin.defaultColumns ?? [], collection, collection.slug),
+      ),
+    ).toEqual([])
   })
 
   // A join's table lists the joined collection, so its columns are that one's.
@@ -612,12 +614,7 @@ describe('every default column names a field the list can render', { timeout: TI
 
     expect(declaring.map(({ label }) => label)).toContain('regions > events')
     expect(
-      declaring.flatMap(({ columns, label, target }) => {
-        const names = listableColumns(target)
-        return columns
-          .filter((column) => !names.has(column))
-          .map((column) => `${label} > ${column}`)
-      }),
+      declaring.flatMap(({ columns, label, target }) => unresolvedColumns(columns, target, label)),
     ).toEqual([])
   })
 })
