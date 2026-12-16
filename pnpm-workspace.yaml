@@ -111,11 +111,3 @@ patchedDependencies:
   # comes back undefined. Still broken upstream through drizzle-kit 0.31.10,
   # and @payloadcms/db-postgres pins 0.31.7 exactly, so patch rather than bump.
   drizzle-kit@0.31.7: patches/drizzle-kit@0.31.7.patch
-  # In development, opening a document drawer or switching a tab inside one could
-  # replace the admin with "InstantiationService has been disposed". The Monaco
-  # wrapper Payload bundles (@monaco-editor/react 4.7.0) disposes its editor on
-  # cleanup but keeps using it when React re-runs the effects, which StrictMode
-  # does each time a suspended subtree reappears. It is bundled, so an override
-  # cannot reach it. Re-cut this on a Payload bump, and drop it once
-  # payloadcms/payload#19671 ships a fix.
-  '@payloadcms/ui@3.96.0': patches/@payloadcms__ui@3.96.0.patch
