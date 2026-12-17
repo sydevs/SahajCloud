@@ -1,23 +1,11 @@
 /**
- * Operator script: send the two scheduled emails — the registrant session
- * reminder (#589) and a manager's per-role digest (#1070) — in each
- * meaningful state to the Mailpit capture inbox, for visual review.
- * Prints a direct preview link per scenario.
+ * Operator script: send the two scheduled emails — the registrant session reminder (#589)
+ * and a manager's per-role digest (#1070) — in each meaningful state to the Mailpit
+ * capture inbox, and print a direct preview link per scenario. No database is touched:
+ * both halves drive the real send paths through a stub `payload`.
  *
  * Usage:
  *   pnpm tsx scripts/preview-reminder-digest-emails.ts
- *
- * No database is touched. Both halves drive the real send paths
- * (`sendSessionReminder` and `sendDigest`) through a stub `payload` covering
- * `findGlobal`, `sendEmail`, `logger` and `secret`, so the subject, `From`,
- * `Reply-To`, HTML and plain-text part are composed as a job composes them.
- * The reminder's inputs are fixture events run through the real builders; the
- * digest's props are hand-written here rather than built by `buildDigest`, so
- * they show the template's states, not what a run would select.
- *
- * Header logos use absolute URLs. `SAHAJCLOUD_URL` defaults to
- * production, so the icon and the unsubscribe link's origin both
- * resolve in the preview.
  */
 
 import type { DigestEmailProps, DigestRegistrationGroup, ItemTableRow } from '@/emails/DigestEmail'
@@ -36,6 +24,8 @@ import { createCaptureTransport } from './mailpit-transport'
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
 loadEnvFiles()
 
+// The header logos and the unsubscribe link are absolute, so this defaults to production
+// to make both resolve in the preview.
 process.env.SAHAJCLOUD_URL ||= 'https://cloud.sydevelopers.com'
 
 const LONDON = 'Europe/London'
@@ -354,6 +344,8 @@ const OPEN_ITEMS: OpenItemRow[] = [
   },
 ]
 
+// The digest's props are hand-written, unlike the reminder's fixture events run through
+// the real builders: they show the template's states, not what a run would select.
 function digestScenarios(
   rows: ItemTableRow[],
   shape: (raw: Record<string, string>) => { label: string; value: string }[],

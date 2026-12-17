@@ -1,24 +1,11 @@
 #!/usr/bin/env node
 /**
- * Write and check the machine translations each translations global serves
- * under its editors' overrides (`src/lib/translations/AGENTS.md`).
+ * Write and check the machine translations each translations global serves under its
+ * editors' overrides (`src/lib/translations/AGENTS.md`). The translating is an agent's:
+ * this script says what is owed and refuses what does not fit. Touches no database —
+ * commit what it writes.
  *
- * The translating is an agent's: this script says what is owed and refuses
- * what does not fit. Touches no database — commit what it writes.
- *
- *   todo   [--global <slug>] [--locale <code>] [--out <dir>]
- *          One `<slug>.<locale>.todo.json` per file that falls short: every key
- *          to (re)translate, with its English, its limits, the plural forms the
- *          locale needs and the glossary terms it uses.
- *   apply  <done.json>…
- *          Each `{ global, locale, strings: { <path>: <value> } }` is checked
- *          and written into `src/lib/translations/machine/<slug>/<locale>.json`;
- *          a value that fails is reported and left out.
- *   check  Every file against its schema, and the registry against the files.
- *          Exit 1 on any problem — the same rule as the unit check.
- *   prune  Drop every key a schema no longer declares, from every file.
- *
- * Usage: pnpm translations:machine <command> …
+ * Usage: pnpm translations:machine <todo|apply|check|prune> …
  */
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
@@ -91,6 +78,11 @@ function pairs(global?: string, locale?: string): { slug: TranslationsSlug; loca
   )
 }
 
+/**
+ * One `<slug>.<locale>.todo.json` per file that falls short: every key to (re)translate,
+ * with its English, its limits, the plural forms the locale needs and the glossary terms
+ * it uses.
+ */
 async function todo(args: string[]): Promise<void> {
   const { values } = parseArgs({
     args,
@@ -123,6 +115,11 @@ interface Done {
   strings: Record<string, MachineValue>
 }
 
+/**
+ * Each `{ global, locale, strings: { <path>: <value> } }` is checked and written into
+ * `src/lib/translations/machine/<slug>/<locale>.json`; a value that fails is reported and
+ * left out.
+ */
 async function apply(files: string[]): Promise<void> {
   let failed = false
   for (const file of files) {
@@ -149,6 +146,10 @@ async function apply(files: string[]): Promise<void> {
   if (failed) process.exitCode = 1
 }
 
+/**
+ * Every file against its schema, and the registry against the files. Exit 1 on any
+ * problem — the same rule as the unit check.
+ */
 async function check(): Promise<void> {
   let problems = 0
   for (const { slug, locale } of pairs()) {
@@ -171,6 +172,7 @@ async function check(): Promise<void> {
   if (problems > 0) process.exitCode = 1
 }
 
+/** Drop every key a schema no longer declares, from every file. */
 async function prune(): Promise<void> {
   for (const { slug, locale } of await filesOnDisk()) {
     const current = await readMachineFile(slug, locale)

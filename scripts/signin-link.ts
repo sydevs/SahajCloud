@@ -1,30 +1,14 @@
 #!/usr/bin/env node
 /**
  * Print a sign-in link for an existing manager, without sending mail (#840).
+ * ⚠ **This is production's break-glass entry**: a manager holds no password and
+ * `POST /api/managers/login` is closed, so an emailed link is the only way in — and email
+ * delivery is exactly what fails when you need to get in. It grants nothing on its own,
+ * running only where `DATABASE_URL` and `PAYLOAD_SECRET` already are, which is why it
+ * stays a script: an exchange route is one env-var typo from a way in on production.
  *
- * ⚠ **This is production's break-glass entry.** A manager holds no password
- * and `POST /api/managers/login` is closed, so an emailed link is the only way
- * in — and email delivery is exactly what fails when you need to get in. This
- * script mints the same token the mail carries and prints the URL instead.
- *
- * It is not a credential: it runs only where `DATABASE_URL` and
- * `PAYLOAD_SECRET` already are — a Railway shell, a deploy console — so it
- * grants nothing to anyone who does not already hold the database and the
- * signing key. That is why it stays a script and never became an endpoint: the
- * exchange route this PR deleted was one env-var typo away from being a way in
- * on production.
- *
- * The link is valid for `SIGNIN_TOKEN_TTL_MS` (15 minutes) and burns on use,
- * like every other one. ⚠ It is minted by `mintSignInLink`, which stamps
- * `magicLinkIssuedAt` — the redeem route spends a link only while its issue
- * time matches that stamp, so an unstamped token would be refused on the one
- * click that matters. Running it replaces any link already mailed.
- *
- * Usage:
- *   pnpm tsx scripts/signin-link.ts <email>
- *
- * Env vars required: DATABASE_URL, PAYLOAD_SECRET, and SAHAJCLOUD_URL for the
- * host the link addresses.
+ * Usage: `pnpm tsx scripts/signin-link.ts <email>`, with `SAHAJCLOUD_URL` naming the host
+ * the link addresses.
  */
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
@@ -69,6 +53,10 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
+  // ⚠ `mintSignInLink` stamps `magicLinkIssuedAt`, and the redeem route spends a link only
+  // while its issue time matches that stamp — an unstamped token would be refused on the one
+  // click that matters. The link lasts `SIGNIN_TOKEN_TTL_MS`, burns on use, and replaces any
+  // link already mailed.
   console.log(await mintSignInLink({ config: managersLogin, id: account.id, payload }))
   process.exit(0)
 }

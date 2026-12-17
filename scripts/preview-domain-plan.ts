@@ -31,20 +31,15 @@ export interface SweepTarget {
 }
 
 /**
- * The addresses to delete, given every Custom Domain on the Worker and the
- * state of the pull requests they name.
+ * The addresses to delete, given every Custom Domain on the Worker and the state of the pull
+ * requests they name. A PR is often reopened minutes after closing, and recreating a Custom
+ * Domain costs a new edge certificate — hence the grace window.
  *
- * Two rules, and the second is the load-bearing one:
- *
- * - **An open PR keeps its address however old it is.** A long-running PR is
- *   exactly the one a reviewer comes back to, so age alone is never a reason.
- * - **A PR nobody can account for is left alone.** An address whose PR GitHub
- *   did not report — a read that failed, a number from another repository — is
- *   not evidence the PR is closed, and deleting on that unknown would take a
- *   live preview down.
- *
- * The grace window exists because a PR is often reopened within minutes of
- * closing, and recreating the Custom Domain costs a new edge certificate.
+ * - **An open PR keeps its address however old it is.** A long-running PR is exactly the one a
+ *   reviewer comes back to, so age alone is never a reason.
+ * - **A PR nobody can account for is left alone**, the load-bearing rule. An address whose PR
+ *   GitHub did not report — a failed read, a number from another repo — is no evidence it
+ *   closed, and deleting on that unknown would take a live preview down.
  */
 export function sweepTargets({
   domains,
