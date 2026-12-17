@@ -1,25 +1,13 @@
 /**
- * A file's transcript (#1016): an MP3 is transcribed when it is saved and again
- * when its spoken language changes, a video when Cloudflare Stream reports it
- * ready, the run detects a language the file does not state and writes it there,
- * and a Path Step reads its intro subtitles from the file rather than storing
- * them.
+ * A file's transcript (#1016): an MP3 is transcribed when it is saved and again when its spoken
+ * language changes, a video when Cloudflare Stream reports it ready, the run detects a language
+ * the file does not state and writes it there, and a Path Step reads its intro subtitles from the
+ * file rather than storing them.
  *
- * **Fixture pre-mortem.** The vendor is mocked at
- * `@/jobs/TranscribeRecording/lemonfoxClient` — `tests/AGENTS.md`'s boundary
- * rule — so no case can make a paid call. Claims the fixtures make, each
- * checked against the code they stand in for:
+ * **Fixture pre-mortem.** Each mock below is pinned to the code it stands in for, and the vendor
+ * is mocked at the boundary (`tests/AGENTS.md`'s rule) so no case can make a paid call.
  *
- * - The body is `verbose_json` with per-segment word timings and a top-level
- *   `language` name, which is what `src/jobs/TranscribeRecording/normalize.ts` reads.
- * - `getR2Url` is mocked at the `@/plugins/storage` barrel, where the job
- *   imports it: `CLOUDFLARE_R2_DELIVERY_URL` is unset in the lane, so the real
- *   one answers `undefined` and every run would refuse before the vendor.
- * - `runQueueSoon` is a no-op under `NODE_ENV=test`, so a queued run waits for
- *   `runTaskHandler` here.
- * - `path-editor` holds `files: ['create']` and no `update`, per locale
- *   (`src/plugins/access/config/roles.ts`), which is the grant the transcribe
- *   endpoint gates on.
+ * `runQueueSoon` is a no-op under `NODE_ENV=test`, so a queued run waits for `runTaskHandler`.
  */
 import type { Payload } from 'payload'
 
@@ -48,12 +36,19 @@ vi.mock('@/jobs/TranscribeRecording/lemonfoxClient', async (importOriginal) => (
 
 const storage = vi.hoisted(() => ({ getR2Url: vi.fn<(filename: string) => string | undefined>() }))
 
+// `getR2Url` is mocked at the barrel where the job imports it: `CLOUDFLARE_R2_DELIVERY_URL` is
+// unset in this lane, so the real one answers `undefined` and every run would refuse before the
+// vendor is ever reached.
 vi.mock('@/plugins/storage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/plugins/storage')>()),
   ...storage,
 }))
 
-/** Two cues once grouped, heard as Czech — the language a file run detects. */
+/**
+ * Two cues once grouped, heard as Czech — the language a file run detects. `verbose_json` with
+ * per-segment word timings and a top-level `language` name is what
+ * `src/jobs/TranscribeRecording/normalize.ts` reads.
+ */
 const VENDOR_BODY = {
   language: 'czech',
   segments: [
@@ -391,6 +386,8 @@ describe('file transcripts', () => {
     let bystander: RestClient
 
     beforeAll(async () => {
+      // `path-editor` holds `files: ['create']` and no `update`, per locale
+      // (`src/plugins/access/config/roles.ts`) — the grant this endpoint gates on.
       const pathEditor = await testData.createManager(payload, {
         type: 'manager',
         roles: { cs: ['path-editor'] },

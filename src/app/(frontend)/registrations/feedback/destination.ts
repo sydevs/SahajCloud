@@ -14,22 +14,16 @@ function webUrlOf(doc: unknown): string | null {
 }
 
 /**
- * Where to send the reader once their answer is recorded, so the last step of
- * a feedback email becomes a way back into Atlas rather than a dead end
- * (sydevs/SahajAtlasWeb#164). `?feedback=` is both the banner trigger over
- * there and the only marker that the visit came from a follow-up email.
+ * Where to send the reader once their answer is recorded, so a feedback email's
+ * last step becomes a way back into Atlas (sydevs/SahajAtlasWeb#164). `?feedback=`
+ * is the banner trigger there, and the only marker the visit came from an email.
  *
  * **A denial never lands on the event.** They have just said the class isn't
- * there, so showing them the listing is confusing — and if theirs was the
- * fifth denial, that vote has already unpublished it and `webUrl` is null,
- * because the field is publish-gated. Regions aren't (`requirePublished:
- * false` in `Regions.ts`), so the region page resolves either way.
+ * there, and a fifth denial has already unpublished it, leaving `webUrl` null
+ * (publish-gated). Regions aren't (`requirePublished: false` in `Regions.ts`).
  *
- * Pure, and takes already-loaded docs: the decision is the part worth pinning
- * in a test, and the read belongs to the caller.
- *
- * Returns null when nothing resolves — the caller keeps the reader on our own
- * confirmation card, which is also what happens until the Atlas half ships.
+ * Pure, on already-loaded docs: the decision is what a test pins, the read is
+ * the caller's. Null when nothing resolves keeps the reader on our own card.
  */
 export function feedbackDestination(args: {
   vote: 'confirmed' | 'denied'

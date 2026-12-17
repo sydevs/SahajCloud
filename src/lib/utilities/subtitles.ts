@@ -1,14 +1,10 @@
 import { z } from 'zod'
 
 /**
- * Parser for subtitle payloads arriving from **outside** the CMS — cues read
- * off a third-party response by an importer, before anything is written. Payload validates the stored column itself (see
- * `subtitlesSchema` below), so this is not a second gate on writes.
- *
- * It is the same cue shape the column declares below — one literal, read in two
- * modes. `tests/unit/subtitles.spec.ts` pins the pair against one fixture set in
- * both directions. They part company on empty values only, which an optional
- * column accepts either way.
+ * Parser for subtitle payloads arriving from **outside** the CMS — cues an
+ * importer reads off a third-party response, before anything is written. Payload
+ * validates the stored column itself, so this is no second gate on writes. One
+ * cue literal in two modes, pinned as a pair by `tests/unit/subtitles.spec.ts`.
  */
 /**
  * The one cue shape for every timed phrase this app stores. The two readers
@@ -29,20 +25,13 @@ export type Subtitles = z.infer<typeof subtitlesZodSchema>
 
 /**
  * The shape every `subtitles` column declares, passed to `jsonField` as
- * `Subtitles` at each of its three fields. Declaring it makes Payload BOTH
- * generate the TypeScript type AND validate on write with Ajv.
+ * `Subtitles`. Declaring it makes Payload BOTH generate the TypeScript type AND
+ * validate on write with Ajv, which compiles through `new Function()` — refused
+ * by a Cloudflare Workers isolate, fine on Railway/Node (#317). Empty values
+ * pass either way (`payload/dist/fields/validations.js`).
  *
- * It replaces a hand-rolled `validate` that ran the Zod mirror instead. That
- * function existed because Ajv compiles through `new Function()`, which the
- * Cloudflare Workers isolate refuses (#317) — this app has run on Railway/Node
- * since, so the constraint is gone. The two agree on empty values as well as on
- * shape: Payload's built-in `json` validator skips `null`, `undefined`, `[]`
- * and `{}` exactly as the old `isEmpty` guard did
- * (`payload/dist/fields/validations.js`).
- *
- * `looseObject`, not `object`: the stored column keeps an unknown key, because
- * the validator this replaced did. Closing the shape would make a cue written
- * under an earlier one fail every later save of its document, including one
- * that never touched the subtitles.
+ * `looseObject`, not `object`: closing the shape would make a cue written under
+ * an earlier one fail every later save of its document, including one that never
+ * touched the subtitles.
  */
 export const subtitlesSchema = z.array(z.looseObject(subtitleCue))

@@ -2,17 +2,13 @@
  * Who reaches a manager's contact details beyond their own row (#908).
  *
  * Every field on another manager but `name` is locked to that manager and to
- * admins (`managers-access.int.spec.ts`). These are the two surfaces that hand
- * the details back to the people who have to follow up, both behind
- * `mayReadManagerContacts`: the contacts table under `Regions.managers` and
- * `Events.manager`, and an event's activity log, whose reminder entries record
- * where each one went. A third, the drawer behind a class manager's "Add new
- * event", is deliberately wider than that gate (#1140).
+ * admins (`managers-access.int.spec.ts`). Two surfaces hand the details to
+ * whoever must follow up, both behind `mayReadManagerContacts`: the contacts
+ * table under `Regions.managers` and `Events.manager`, and an event's activity
+ * log. The drawer behind "Add new event" is deliberately wider (#1140).
  *
- * The tree: a country above a region above a city, with the event in the city.
- * Each level has its own manager, the region two, and an unrelated region holds
- * the outsider. The city lists a deactivated manager beside its own, who may
- * add nothing and so is nobody to ask.
+ * The fixture's city lists a deactivated manager, who may add nothing and so is
+ * nobody to ask.
  */
 import type { Payload, PayloadRequest } from 'payload'
 

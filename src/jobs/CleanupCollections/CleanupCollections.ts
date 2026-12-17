@@ -9,19 +9,14 @@ import { dueWindows, SweepFailure, sweepCollection } from './sweepCollection'
  * The one nightly retention sweep, over every collection that declares
  * retention on its own `custom.retention` (#987).
  *
- * Replaces `purgeSubmissions`, `sweepEventImports` and `cleanupJobs`, which
- * differed only in their declaration: three slugs, three input schemas, three
- * output schemas and three crons around one loop. A collection joins retention
- * by declaring windows beside the fields they age, not by gaining a job folder.
+ * A collection joins retention by declaring windows beside the fields they age, not a folder.
  *
- * ⚠ **One task carries one schedule, and the three it replaces were not one.**
- * `cleanupJobs` ran weekly; here every collection runs nightly and its own
- * window does the bounding. See `@/collections/PayloadJobs/retention` for what
- * that costs.
+ * ⚠ **One task carries one schedule.** `cleanupJobs`, one of the three jobs this replaced,
+ * ran weekly; here every collection runs nightly and its own window does the bounding. See
+ * `@/collections/PayloadJobs/retention` for what that costs.
  *
- * Runs on the existing `nightly` queue at 04:00 UTC, after the 02:00 event
- * expiry and 03:00 notification sweeps, so a slow night does not have three
- * jobs contending.
+ * Runs on the `nightly` queue at 04:00 UTC, after the 02:00 event expiry and 03:00
+ * notification sweeps, so a slow night does not have three jobs contending.
  */
 export const CleanupCollections: TaskConfig<'cleanupCollections'> = {
   slug: 'cleanupCollections',
@@ -40,16 +35,11 @@ export const CleanupCollections: TaskConfig<'cleanupCollections'> = {
       type: 'checkbox',
     },
     {
-      // One task over the whole config costs the operator the three queueable
-      // rows the admin Jobs UI used to show, so a run can name one collection
-      // instead.
+      // A run can name one collection, restoring the per-collection rows the admin Jobs UI lost.
       //
-      // ⚠ **Not a `select`, because its options could only be a copy.** A
-      // field's options are fixed when this task is declared, and which
-      // collections carry retention is not known until `buildConfig` has run
-      // the plugins — so a dropdown here would be a second list to keep in
-      // step. The guard below answers a typo instead, naming what the config
-      // does declare.
+      // ⚠ **Not a `select`:** which collections carry retention is unknown until `buildConfig`
+      // has run the plugins, so options here could only be a second copy. The guard below
+      // answers a typo instead, naming what the config does declare.
       name: 'collection',
       type: 'text',
       admin: {
@@ -104,12 +94,10 @@ export const CleanupCollections: TaskConfig<'cleanupCollections'> = {
       const windows = dueWindows(entry.windows, now)
       const hooks = entry.hooks?.({ dryRun, req, wheres: windows.map((due) => due.where) }) ?? {}
 
-      // ⚠ One task means one failure, where three tasks could not fail each
-      // other. Nothing else bounds `payload-jobs`, so a collection that throws
-      // must not cost the ones after it their run — the throw is re-raised
-      // below instead, once every collection has had its turn. The job runner
-      // gives the handler a `req` with no transaction of its own, so a failed
-      // delete leaves the next collection's reads working.
+      // ⚠ One task means one failure, where three tasks could not fail each other. Nothing
+      // else bounds `payload-jobs`, so a collection that throws must not cost the ones after
+      // it their run — the throw is re-raised below, once every collection has had its turn.
+      // The handler's `req` carries no transaction, so a failed delete leaves later reads working.
       try {
         collections.push({
           collection,

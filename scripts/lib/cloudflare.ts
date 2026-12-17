@@ -59,11 +59,10 @@ export async function cfFetch(
     try {
       parsed = JSON.parse(text) as CloudflareEnvelope
     } catch {
-      // ⚠ **An empty body is fine; an unparseable one is not.** A KV write
-      // answers 200 with nothing, so `{}` has to be a valid reading of that —
-      // but reading an edge error page the same way hands the caller an empty
-      // envelope, and `setup-stream-webhook.ts` would take it for "nothing
-      // registered" and overwrite the live webhook without `--force`.
+      // ⚠ **An empty body is fine; an unparseable one is not.** A KV write answers 200
+      // with nothing, so `{}` must be a valid reading of that — but reading an edge error
+      // page the same way hands back an empty envelope, which `setup-stream-webhook.ts`
+      // takes for "nothing registered" and overwrites the live webhook without `--force`.
       throw new CloudflareError(
         `Cloudflare ${method} ${path}: HTTP ${res.status}, and the body is not JSON`,
         res.status,

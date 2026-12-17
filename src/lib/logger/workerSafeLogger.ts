@@ -3,17 +3,9 @@ import type { Config } from 'payload'
 /**
  * Worker-safe logger used by Payload in every environment.
  *
- * Why this exists:
- * - Payload expects a Pino-compatible logger shape.
- * - Pino's default destination ultimately writes through fs-backed transports.
- * - In Cloudflare Workers, Node compatibility around those write paths can fail on
- *   string encodings such as `fs.write(fd, value, 'utf8')`.
- *
- * How it works:
- * - It implements the subset of the Pino logger interface that Payload and this repo use.
- * - It routes all log output to `console`, which is reliable in Workers and local Node.
- * - It keeps `child()` bindings and normalizes `Error` instances into plain objects so
- *   logs stay readable in JSON-like console output.
+ * Payload wants a Pino-compatible shape, but Pino's default destination writes
+ * through fs-backed transports, where Cloudflare Workers' Node compatibility can
+ * fail on encodings such as `fs.write(fd, value, 'utf8')`. So output goes to `console`.
  */
 
 type LogArgument = unknown

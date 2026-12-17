@@ -24,18 +24,12 @@ const PAGINATION_LIMIT = 1000
 const ORIENTATION_TAG_TITLES = ['landscape', 'portrait', 'square']
 
 /**
- * How long an item stays recoverable in the media trash before Phase A may
- * delete it for good.
+ * How long an item stays recoverable in the media trash before Phase A deletes it for good.
  *
- * ⚠ Phase A had no age check at all, which is why this job sat off every
- * automatic queue (#878): a run could permanently delete an item an editor had
- * hand-trashed minutes earlier.
+ * ⚠ With no age check Phase A could delete an item an editor hand-trashed minutes ago, which
+ * is why this job sat off every automatic queue (#878).
  *
- * ⚠ It must outlast the longest month, not match the cadence. Runs fall 28 to
- * 31 days apart, so at 30 days a run after any 31-day month found the previous
- * run's trash already past the cutoff and deleted it one run later — 7 runs in
- * 12. At 45, what one run trashes survives the next with two weeks to spare and
- * goes at the run after, 59 or more days on.
+ * ⚠ 45, not 30: runs fall 28 to 31 days apart, so 30 let a run delete the previous run's trash.
  */
 const TRASH_RETENTION_DAYS = 45
 
@@ -52,14 +46,9 @@ const GRACE_PERIOD_HOURS = 24
 /**
  * How far back Phase B looks for orphans by `createdAt`.
  *
- * ⚠ Every run scans the whole span. It used to scan one of three one-month
- * bands — 0-1, 1-2 or 2-3 months old — picked by `month % 3`. The band and the
- * clock both advance a month per run, so they cancelled out: all three runs of a
- * quarter scanned the same calendar month (December, March, June, September),
- * and uploads from the other eight months were never scanned at all. The whole
- * span gives every upload the three checks the bands meant to, at 0-1, 1-2 and
- * 2-3 months old, and a missed run loses nothing because the next one overlaps
- * it.
+ * ⚠ Every run scans the whole span, never a band. A band picked by `month % 3` advanced in
+ * step with the clock, so all three runs of a quarter scanned one calendar month and uploads
+ * from the other eight were never scanned at all. Overlapping spans cost a missed run nothing.
  */
 const SCAN_WINDOW_MONTHS = 3
 
@@ -97,34 +86,25 @@ type ReferencedIds = Record<MediaCollection, Set<number>>
 /**
  * Cleanup job for orphaned media files.
  *
- * Two-phase cleanup:
- * - Phase A: Permanently delete items trashed longer ago than
- *   TRASH_RETENTION_DAYS and referenced by nothing
- * - Phase B: Move newly detected orphans to trash (soft delete)
+ * Phase A permanently deletes items trashed longer ago than `TRASH_RETENTION_DAYS` that
+ * nothing references; Phase B trashes newly detected orphans. An image counts as an orphan
+ * only when it also carries no content tag — an auto-generated orientation tag is not one.
  *
  * `dryRun` counts both phases without writing anything. It is how a run is
  * reviewed against real data before the next scheduled one acts on it.
  *
- * Orphan detection:
- * - Files: Any file not referenced by any document in any collection
- * - Images: Any image not referenced by any document AND has no content tags
- *   (auto-generated orientation tags like 'landscape', 'portrait', 'square' are ignored)
- *
- * References are auto-discovered via schema introspection - no hardcoded collection
- * or field knowledge required. Adding new collections with file/image references
- * requires no changes to this job.
+ * References are auto-discovered by schema introspection, so a new collection pointing at a
+ * file or an image needs no change here.
  */
 export const CleanupOrphanedMedia: TaskConfig<'cleanupOrphanedMedia'> = {
   retries: 2,
   label: 'Cleanup Orphaned Media',
   slug: 'cleanupOrphanedMedia',
   inputSchema: [
-    // The cleanup span, normally `orphanScanWindow()`. Both together override
-    // it; either alone is ignored. Only the integration spec passes them — a
-    // run with a hand-picked span is a run that skips the uploads outside it,
-    // so there is no reason to offer one half of it in the admin.
-    // `inputSchema` types the input and nothing validates it at runtime, which
-    // is why the handler tests both before it trusts either.
+    // The cleanup span, normally `orphanScanWindow()`. Both together override it; either alone
+    // is ignored, because a run with a hand-picked span skips every upload outside it. Only the
+    // integration spec passes them. `inputSchema` types the input and nothing validates it at
+    // runtime, which is why the handler tests both before it trusts either.
     { name: 'rangeStart', type: 'date', required: false },
     { name: 'rangeEnd', type: 'date', required: false },
     {
@@ -355,14 +335,9 @@ async function processItems(config: {
 /**
  * Phase A: Permanently delete items trashed before the retention cutoff.
  *
- * ⚠ `exists: true` stays beside `less_than`. A null `deletedAt` compares false
- * either way in SQL, but losing the existence term would make the age the only
- * thing standing between a live document and a permanent delete.
- *
- * ⚠ Age alone was the whole test, so an item hand-trashed while a page still
- * showed it, or pointed at again by a restored version, went for good and left
- * the page showing nothing (#1118). A referenced item stays in the trash, and
- * whether to restore it is a person's call — it may have been trashed on purpose.
+ * ⚠ Age alone was the whole test, so an item hand-trashed while a page still showed it, or
+ * pointed at again by a restored version, went for good (#1118). A referenced item stays in
+ * the trash, and whether to restore it is a person's call.
  */
 async function permanentlyDeleteTrashedItems(
   req: PayloadRequest,
@@ -377,6 +352,9 @@ async function permanentlyDeleteTrashedItems(
     trashCutoff: trashCutoff.toISOString(),
   })
 
+  // ⚠ `exists: true` stays beside `less_than`. A null `deletedAt` compares false either way
+  // in SQL, but losing the existence term would make age the only thing standing between a
+  // live document and a permanent delete.
   const expiredTrash: Where = {
     and: [{ deletedAt: { exists: true } }, { deletedAt: { less_than: trashCutoff.toISOString() } }],
   }
@@ -437,14 +415,11 @@ async function permanentlyDeleteTrashedItems(
 }
 
 /**
- * Pages `collection` until `keep` has passed `wanted` rows, or the pages run
- * out. `keep` is also where a caller counts and logs what it rejected.
+ * Pages `collection` until `keep` has passed `wanted` rows, or the pages run out.
  *
- * ⚠ Pages rather than filtering one page it already holds. What `keep`
- * rejects it rejects on every later run too — a referenced id stays
- * referenced, a tagged image stays tagged — so a page's worth of them would
- * starve every operation behind them, in every run from then on. Lowering
- * `PAGINATION_LIMIT` instead only makes that starvation cheaper to reach.
+ * ⚠ Pages rather than filtering one page it holds: what `keep` rejects it rejects on every
+ * later run too — a referenced id stays referenced — so a page's worth would starve every
+ * operation behind them for good. A lower `PAGINATION_LIMIT` only makes that cheaper to reach.
  */
 async function collectPaged(config: {
   req: PayloadRequest

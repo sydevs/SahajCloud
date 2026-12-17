@@ -17,9 +17,8 @@ import { createClientAuthenticatedRequest, createTestEnvironment } from '../util
 /**
  * Emulate Payload's REST URL → args parse pipeline:
  *   createPayloadRequest → qs.parse(search) → parseParams(query)
- * Same `qs.parse` options as `createPayloadRequest` (depth: 10, arrayLimit:
- * 1000), then payload's own `parseParams`. Returns the args shape that
- * beforeOperation hooks receive when a real HTTP request hits the REST handler.
+ * Same `qs.parse` options as `createPayloadRequest` (depth: 10, arrayLimit: 1000), then
+ * payload's own `parseParams`. Returns the args a `beforeOperation` hook receives.
  */
 function parseRestQuery(url: string): Record<string, unknown> {
   const search = url.split('?')[1] || ''
@@ -28,10 +27,8 @@ function parseRestQuery(url: string): Record<string, unknown> {
     depth: 10,
     ignoreQueryPrefix: true,
   }) as Record<string, unknown>
-  // `parseParams` is payload's own second stage, exported from `payload`, so
-  // this helper reproduces none of it. Reaching for it rather than coercing the
-  // params a case happens to use is what keeps the emulation faithful: it
-  // parses all 11, so a case added for a new one cannot assert vacuously
+  // `parseParams` is payload's own second stage, so this helper coerces nothing itself:
+  // it parses all 11 params, and a case added for a new one cannot assert vacuously
   // against an uncoerced string ('2001' is not > 2000, and 'false' is truthy).
   // It mutates its argument, which is why the spread above is not reused.
   return parseParams({ ...query }) as Record<string, unknown>
@@ -285,21 +282,12 @@ describe('Client query parameter validation', () => {
     })
   })
 
-  // SahajCloud reads unpaginated on the caller's own `req` in three places, and
-  // the gate reads its arguments rather than the URL — so it cannot tell those
-  // from a client asking for the whole table. Each forwards `asTrustedReq` as of
-  // #889; without that the refusal 400s from inside SahajCloud, on a request the
-  // client spelled correctly.
+  // SahajCloud reads unpaginated on the caller's own `req` in three places, and the gate
+  // reads its arguments, not the URL — each forwards `asTrustedReq` as of #889.
   //
-  // Only the region tree's case lives here, because this is the spec that owns
-  // the gate's contract and that read is reachable from a plain collection read.
-  // The others are covered where their own contract lives, by cases asserting a
-  // whole response rather than a status: reverting the wraps reds 23 cases in
-  // `atlas-sitemap.int.spec.ts`, 36 in `atlas-seo.int.spec.ts`, and
-  // `events.int.spec.ts`'s client `findByID` selecting `webPath`.
+  // Only the region tree's read is covered here; the others where their own contract lives.
   //
-  // `wm-app-status`'s own fan-out reads are deliberately NOT wrapped — see
-  // `globals-client-reads.int.spec.ts`, which pins that refusal.
+  // `wm-app-status`'s reads are deliberately NOT wrapped (`globals-client-reads.int.spec.ts`).
   describe("SahajCloud's own unpaginated reads on a client req", () => {
     beforeAll(async () => {
       // A country, so its `webPath` is its own slug alone: the assertion below
@@ -396,13 +384,11 @@ describe('Client query parameter validation', () => {
     })
   })
 
-  // A live-preview read renders the whole document, so the select/populate
-  // gate is skipped. Without the bypass the admin panel 400s because it does
-  // not enumerate select — the breakage #294 introduced.
+  // A live-preview read renders the whole document, so the select/populate gate is
+  // skipped: without the bypass the admin panel 400s, as #294 introduced.
   //
-  // ⚠ These reads call `resolveLivePreviewHook` explicitly. Payload runs it as
-  // the first `beforeOperation` hook in a real request; a spec that only set
-  // the header would leave the verdict unstamped and the bypass inert.
+  // ⚠ These reads call `resolveLivePreviewHook` explicitly. Payload runs it as the first
+  // `beforeOperation` hook in a real request; setting only the header leaves it inert.
   describe('live preview bypass', () => {
     const previewClientReq = async (token?: string): Promise<PayloadRequest> => {
       const req = clientReq()

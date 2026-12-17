@@ -5,15 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { collections } from '@/collections'
 
 /**
- * Where the Transcript tab sits, and the deliberate choices that one tab makes.
- *
- * It reads the **real** collection array rather than a fixture, which would
- * assume the very thing under test — the tab tree, and the names already in
- * it. The import boots no Payload instance.
- *
- * Two rules this file used to state by hand are now general, in
- * `sanitized-config-rules.spec.ts`: that the component's path resolves in the
- * import map, and that `transcriptPanel` does not shadow the `transcript` join.
+ * Where the Transcript tab sits, and the deliberate choices that one tab makes. It
+ * reads the **real** collection array, not a fixture, which would assume the very thing
+ * under test. `sanitized-config-rules.spec.ts` holds the general rules: the import-map
+ * path, and `transcriptPanel` not shadowing the `transcript` join.
  */
 
 const PANEL = '@/components/admin/TranscriptPanel#MeditationTranscriptField'

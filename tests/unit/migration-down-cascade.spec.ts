@@ -4,17 +4,10 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * `DROP TABLE "x" CASCADE` also drops every foreign-key constraint that
- * references `x`. A `down` that then drops one of those by name aborts with
- * `constraint … does not exist`, and takes the whole batch rollback with it.
- *
- * Three migrations shipped that shape and broke `migrate:down` for anything
- * reaching back to 2026-06-08 (#682). Production rolls forward, so nothing
- * caught it — the cost is the local escape hatch.
- *
- * `migrate:create` emits the pair, so this is a generator shape, not a typo.
- * The check runs over the whole chain because a single bad `down` fails the
- * batch, whichever migration holds it.
+ * `DROP TABLE "x" CASCADE` also drops every foreign-key constraint referencing `x`, so
+ * a `down` that then drops one by name aborts with `constraint … does not exist` and
+ * fails the whole batch rollback (#682). Production rolls forward, so only the local
+ * escape hatch pays. `migrate:create` emits the pair: a generator shape, not a typo.
  */
 
 const MIGRATIONS_DIR = join(process.cwd(), 'src/migrations')

@@ -7,15 +7,10 @@ import {
 } from '@/endpoints/atlas/seo/rootStrings'
 
 /**
- * The atlas landing page's fallback chain (#739) — the one decision
- * `rootStrings.ts` exists to make, extracted so it is testable without a
- * database.
- *
- * The asymmetry is the whole point: `<title>` is mandatory markup, so it falls
- * back — first within the locale, to the name the widget already uses there,
- * and only then to English and a constant. `<meta name="description">` is
- * optional, so it never falls back at all: the host writes that line in its own
- * language, which is the rule #646 set for regions.
+ * The atlas landing page's fallback chain (#739). `<title>` is mandatory markup,
+ * so it falls back — within the locale to the name the widget already uses, then
+ * to English, then a constant. `<meta name="description">` is optional and never
+ * falls back: the host writes it in its own language (#646).
  */
 describe('resolveRootStrings', () => {
   // `common` is a group of collapsibles since #706, and the chain reads exactly

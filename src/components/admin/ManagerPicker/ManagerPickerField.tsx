@@ -56,19 +56,11 @@ async function requestInvite(
 }
 
 /**
- * `Regions.managers` and `Events.manager`: Payload's relationship picker, plus
- * an "Invite …" option while the search box holds an email address. It finds
- * that person's account, or asks for their name and opens one, then puts them
- * in the field for the Save to assign (`docs/rules/access.md`).
+ * The picker for `Regions.managers` and `Events.manager` (`docs/rules/access.md`), plus an
+ * "Invite …" option that opens an account and puts it in the field for the Save to assign.
  *
- * ⚠ **Payload's input exposes neither its search text nor its menu**, so this
- * stands on six of its internals: the search text read off bubbling events,
- * the input root's `field-<path>` id, `formatDisplayedOptions`, a
- * `filterOption` matching the label, `onChange` before `setValue`, and
- * `relationTo` keeping one identity. Each fails silently, the option or a
- * held manager's label just going missing, so
- * `tests/unit/manager-picker-payload-seams.spec.ts` pins all but the first,
- * which no source line carries.
+ * ⚠ **Payload's input exposes neither its search text nor its menu**, so this stands on six of
+ * its internals, each failing silently. `tests/unit/manager-picker-payload-seams.spec.ts` pins five.
  */
 const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) => {
   const {
@@ -112,10 +104,9 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
   const [search, setSearch] = useState('')
   const [invite, setInvite] = useState<Invite | null>(null)
   // ⚠ **Bumped on a single-value field's invite, to remount Payload's input.**
-  // The input records the option picked before `onChange` runs and clears
-  // every other option when the menu closes, so without a remount the field
-  // loses the label of the manager it already held. A multi-value pick hands
-  // over every held option, so it keeps them.
+  // The input records the option picked before `onChange` runs and clears every other option
+  // when the menu closes, so without a remount the field loses the label of the manager it held.
+  // A multi-value pick hands over every held option, so it keeps them.
   const [generation, setGeneration] = useState(0)
   /** The request whose answer still counts; Cancel and a new invite move it on. */
   const requestRef = useRef(0)
@@ -180,12 +171,10 @@ const ManagerPickerFieldComponent: RelationshipFieldClientComponent = (props) =>
     setValue(hasMany ? next : (next[0] ?? null), same)
   }
 
-  // ⚠ **Listened for on `document`, and matched to the input's root by id.**
-  // A wrapper element would take the field's bottom margin away: Payload
-  // spaces fields with `.render-fields > .field-type`, `display: contents`
-  // included. And a listener on the root itself runs before React's own, so
-  // the re-render it starts resets react-select's input and drops the
-  // character just typed.
+  // ⚠ **Listened for on `document`, and matched to the input's root by id.** A wrapper element
+  // would take the field's bottom margin away — Payload spaces fields with
+  // `.render-fields > .field-type`, `display: contents` included. And a listener on the root
+  // itself runs before React's own, so the re-render it starts drops the character just typed.
   useEffect(() => {
     const inField = (event: Event) =>
       event.target instanceof HTMLInputElement &&

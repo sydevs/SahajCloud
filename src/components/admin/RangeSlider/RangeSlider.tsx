@@ -15,20 +15,12 @@ export interface RangeSliderProps {
 }
 
 /**
- * Discrete Range Slider Component
- *
- * A draggable range slider built on react-range with discrete step markers
- * and optional custom labels. Styled with PayloadCMS CSS variables.
+ * A draggable range slider on react-range, with discrete step markers and
+ * optional custom labels, styled with PayloadCMS CSS variables.
  *
  * @example
  * ```tsx
- * <RangeSlider
- *   value={3}
- *   onChange={setValue}
- *   min={1}
- *   max={5}
- *   labels={{ 1: 'Low', 3: 'Medium', 5: 'High' }}
- * />
+ * <RangeSlider value={3} onChange={setValue} min={1} max={5} labels={{ 1: 'Low', 5: 'High' }} />
  * ```
  */
 export const RangeSlider: React.FC<RangeSliderProps> = ({

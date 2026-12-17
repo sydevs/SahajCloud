@@ -1,23 +1,13 @@
 /**
  * Observed embed metadata for a white-label Atlas client (#633).
  *
- * The widget reports what it *observed* about the page it is installed on
- * rather than someone ticking a box in the admin: the hand-maintained legacy
- * `embed_type` was wrong in the field (`sahajayoga.at` was recorded as `script`
- * and in fact serves an `<iframe>`), so observation is the only trustworthy
- * source.
+ * The widget reports what it *observed*, not what someone ticked in the admin: the legacy
+ * hand-kept `embed_type` called `sahajayoga.at` a `script` when it serves an `<iframe>`.
+ * Records are keyed by **origin + pathname**, one per mount. A JSON column because nothing
+ * queries it — the ownership resolver loads every client with `pagination: false` (~31 rows)
+ * and filters in memory. ⚠ Revisit that if the client count grows by an order of magnitude.
  *
- * Records are keyed by **origin + pathname**, so a site with several embeds
- * accumulates one record per mount instead of overwriting a single one. A JSON
- * column rather than a collection or indexed columns because nothing queries
- * it — the ownership resolver loads every client with `pagination: false`
- * (~31 rows) and filters in memory.
- *
- * ⚠ Revisit the JSON-column choice if the client count grows by an order of
- * magnitude.
- *
- * Everything here is pure: `POST /api/clients/report`
- * (`./endpoints/report.ts`) is the only writer, and it is a thin transport
+ * `POST /api/clients/report` (`./endpoints/report.ts`) is the only writer, a thin transport
  * shell around {@link parseMountKey} and {@link mergeEmbedReport}.
  */
 import type { RoutingMode } from './canonical'
@@ -134,15 +124,13 @@ export type MountKeyResult =
 /**
  * Validate and normalize a reported mount URL into its storage key.
  *
- * The widget strips the host page's query string and fragment before sending,
- * on the same grounds `hostPageUrl()` already does for Sentry — a host page's
- * query can carry session tokens and personal data we have no business
- * storing. This **re-checks** rather than trusting the client, and rejects
- * rather than silently truncating: a payload that still carries either means
- * the widget is misbehaving, and quietly cleaning it up would hide that.
+ * The widget strips the host page's query and fragment before sending, as `hostPageUrl()` does
+ * for Sentry — a host page's query can carry session tokens we have no business storing. This
+ * **re-checks** rather than trusting the client, and rejects rather than truncating: a payload
+ * still carrying either means the widget is misbehaving, and cleaning it up would hide that.
  *
- * Returns the normalized `origin + pathname` key plus the bare `host`, which
- * the caller checks against the client's domain (`siteHosts`).
+ * Returns the normalized `origin + pathname` key plus the bare `host`, which the caller checks
+ * against the client's domain (`siteHosts`).
  */
 export function parseMountKey(raw: string): MountKeyResult {
   if (raw.length > MAX_MOUNT_KEY_LENGTH) return { ok: false, reason: 'too_long' }
@@ -157,11 +145,10 @@ export function parseMountKey(raw: string): MountKeyResult {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     return { ok: false, reason: 'unsupported_scheme' }
   }
-  // A WordPress site on default permalinks has no other way to name its page:
-  // every post is `/?p=<id>`, so discarding the query would collapse the whole
-  // site onto one mount and leave the canonical page unnameable. `?p=<digits>`
-  // is a post id, not seeker input — every other query string is still refused,
-  // `?p=123&utm_source=…` included.
+  // A WordPress site on default permalinks has no other way to name its page: every post is
+  // `/?p=<id>`, so discarding the query would collapse the whole site onto one mount and leave
+  // the canonical page unnameable. `?p=<digits>` is a post id, not seeker input; every other
+  // query string is still refused, `?p=123&utm_source=…` included.
   const permalink = WORDPRESS_PERMALINK_RE.test(url.search) ? url.search : ''
   if ((url.search && !permalink) || url.hash) {
     return { ok: false, reason: 'query_or_fragment' }
@@ -182,11 +169,10 @@ function isEmbedMountRecord(value: unknown): value is EmbedMountRecord {
     typeof record.urlWritable === 'boolean' &&
     typeof record.paramPersisted === 'boolean' &&
     ROUTING_MODES.includes(record.routing as RoutingMode) &&
-    // Parseable, not merely a string: `lastSeen` is the eviction sort key, and
-    // an unparseable stamp would make that comparator return NaN — which is not
-    // "sorts last", it corrupts the ordering of the whole array. Rejecting it
-    // here means the corrupt record is dropped and repaired on the next write,
-    // which is what this layer already promises for every other field.
+    // Parseable, not merely a string: `lastSeen` is the eviction sort key, and an unparseable
+    // stamp makes that comparator return NaN — which corrupts the ordering of the whole array
+    // rather than sorting last. Dropping the record here repairs it on the next write, as this
+    // layer already promises for every other field.
     typeof record.lastSeen === 'string' &&
     !Number.isNaN(Date.parse(record.lastSeen)) &&
     (record.locale === undefined || typeof record.locale === 'string') &&
@@ -251,17 +237,10 @@ function isRecentlySeen(lastSeen: string, at: string): boolean {
 }
 
 /**
- * Drop least-recently-seen mounts until at most {@link MAX_EMBED_MOUNTS}
- * remain, sparing `kept` — the mount just reported, which a clock running
- * behind would otherwise make look oldest, deleting the very write we came to
- * make.
- *
- * Evicts the whole overflow, not one mount: a record written before the cap
- * existed can start out above it.
- *
- * The comparator can't see a NaN: every record here has been through
- * {@link sanitizeEmbedMetadata}, which rejects an unparseable `lastSeen`, and
- * the one record this pass added was stamped from the caller's clock.
+ * Drop least-recently-seen mounts until at most {@link MAX_EMBED_MOUNTS} remain, sparing `kept`:
+ * a clock running behind would make the mount just reported look oldest, deleting the write we
+ * came to make. Evicts the whole overflow, since a record written before the cap existed can
+ * start above it. No NaN reaches the comparator: {@link sanitizeEmbedMetadata} refuses one.
  */
 function evictOldest(metadata: EmbedMetadata, kept: string): string[] {
   const keys = Object.keys(metadata)

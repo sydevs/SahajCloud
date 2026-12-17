@@ -11,9 +11,8 @@ const RANDOM_SUFFIX_LENGTH = 6
 const buildSlug = (baseName: string): string => {
   // The library's ASCII transliteration, unlike `@/fields/slugify`'s native
   // letters: a storage key and a Cloudflare Images id stay unescaped in a URL.
-  // Fall back to "file" when slugify strips the entire base name (e.g.
-  // all-Unicode input like "文件名"). Without this, the slug would start
-  // with a hyphen, which Cloudflare Images may reject as a custom ID.
+  // The `|| 'file'` covers an all-Unicode base name slugify strips entirely,
+  // which would leave a leading hyphen Cloudflare Images may reject as an ID.
   const slugified = asciiSlugify(baseName, { strict: true, lower: true }) || 'file'
   // (Math.random() + 1) forces the integer part to 1, guaranteeing
   // toString(36) yields a long enough base36 expansion for the slice

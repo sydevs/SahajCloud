@@ -1,21 +1,16 @@
 /**
  * @vitest-environment jsdom
  *
- * `WorkflowButtons` — the document-control buttons every staged collection
- * declares as data (#907).
+ * `WorkflowButtons` — the document-control buttons a staged collection declares as data (#907).
  *
- * It needs a DOM for the half that is wiring rather than logic: which hook feeds
- * the stage, what reaches `submit`, and whether a button is disabled. The stage
- * rule itself is pure and asserted directly, with no mount.
+ * It needs a DOM for the half that is wiring rather than logic: which hook feeds the
+ * stage, what reaches `submit`, whether a button is disabled. The stage rule itself is
+ * pure and asserted directly, with no mount.
  *
- * The stand-in reproduces five `@payloadcms/ui` behaviours, read from
- * `node_modules/@payloadcms/ui/dist/`: `useDocumentInfo().id` is absent on a
- * create (`providers/DocumentInfo`), `useFormFields` selects over form state,
- * `useFormModified` is false until the form is touched, `useAuth().user` is the
- * signed-in user or null (`providers/Auth`), and `FormSubmit` renders a
- * `<button>` that is disabled when its `disabled` prop is true
- * (`forms/Submit/index.js` — it also disables on `processing`, which is Payload's
- * own concern and not this component's).
+ * The stand-in reproduces four behaviours, read from `node_modules/@payloadcms/ui/dist/`:
+ * `useFormFields` selects over form state, `useFormModified` is false until the form is
+ * touched, `useAuth().user` is the signed-in user or null (`providers/Auth`), and
+ * `FormSubmit` renders a `<button>` disabled by its prop (`forms/Submit/index.js`).
  */
 import type { ReactNode } from 'react'
 
@@ -253,15 +248,9 @@ describe('WorkflowButtons', () => {
   })
 
   /**
-   * The distinction the `stages` map rests on. Meditations declares an empty
-   * create stage for its Publish slot — a stage with no action — and falling
-   * through to the fallback there would put Publish back on the create screen,
-   * which is the behaviour the slot exists to remove.
-   *
-   * ⚠ **The markup, not just the buttons.** An empty actions array used to
-   * render the flex wrapper with no children, which is a stray gap in
-   * `.doc-controls__controls` rather than the nothing the old create-screen
-   * Publish slot rendered — invisible to a count of buttons.
+   * The distinction the `stages` map rests on: Meditations declares an empty create stage
+   * for its Publish slot, and falling through to the fallback there would put Publish
+   * back on the create screen — the behaviour the slot exists to remove.
    */
   it('renders nothing at all for a stage declared with no actions', () => {
     form.operation = 'update'
@@ -274,6 +263,8 @@ describe('WorkflowButtons', () => {
     })
 
     expect(labels()).toEqual([])
+    // ⚠ An empty actions array once rendered the flex wrapper with no children: a stray
+    // gap in `.doc-controls__controls`, invisible to a count of buttons.
     expect(container.innerHTML).toBe('')
   })
 
@@ -410,11 +401,10 @@ describe('WorkflowButtons', () => {
   })
 
   /**
-   * ⚠ **A rule offering a privileged move names the viewer, or the offer is a
-   * button that can only answer 403.** `SUBMISSION_MACHINE` lets an admin alone settle
-   * a spam refusal, and `managerSubmissionScope` does admit a region manager to
-   * a refused contact row addressed to them — so an ungated spam rule would
-   * show that manager two buttons the server refuses.
+   * ⚠ **A rule offering a privileged move names the viewer, or the offer is a button
+   * that can only answer 403.** `SUBMISSION_MACHINE` lets an admin alone settle a spam
+   * refusal, and `managerSubmissionScope` admits a region manager to a refused contact
+   * row addressed to them — so an ungated spam rule would show two buttons the server refuses.
    */
   it('keeps an admin-only settlement off a non-admin’s refused row', () => {
     form.operation = 'update'

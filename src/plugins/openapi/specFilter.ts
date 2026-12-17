@@ -1,15 +1,10 @@
 /**
  * OpenAPI Spec Filter
  *
- * Filters and transforms OpenAPI specifications for client documentation:
- * - Marks internal operations with `x-internal: true` (hidden from Scalar UI)
- * - Filters by client role permissions (project-based filtering)
- * - Injects API-Key security scheme for client authentication
- *
- * Three-tier filtering approach:
- * 1. ALWAYS_HIDDEN_COLLECTIONS - System collections always hidden from public docs
- * 2. Client role filtering - Content collections filtered by project-based implicit reads
- * 3. CUSTOM_ENDPOINTS_ONLY_COLLECTIONS - Base CRUD paths hidden; custom subpaths remain visible
+ * Hides what a client may not call: system collections, operations outside the client's
+ * project, and the base CRUD paths of collections served only through custom subpaths.
+ * Each is marked `x-internal: true` rather than removed, and the API-Key security scheme
+ * replaces the generated one.
  */
 
 import type { CollectionSlug } from 'payload'
@@ -73,11 +68,10 @@ export interface FilterOptions {
   /** Project/client role to filter collections by (null = all client role collections) */
   project?: ProjectSlug | null
   /**
-   * Spec paths served by **root** endpoints (`config.endpoints`), which belong to
-   * no collection and so can't be judged by the project-visibility tiers. They're
-   * exempted from filtering and stay visible in every project's spec.
-   * Build with {@link rootEndpointPathsFrom}; omitting it means "no root
-   * endpoints", which would hide any that exist.
+   * Spec paths served by **root** endpoints (`config.endpoints`), which belong to no
+   * collection and so can't be judged by the project-visibility tiers; they stay visible in
+   * every project's spec. Build with {@link rootEndpointPathsFrom} — omitting it means "no
+   * root endpoints", which would hide any that exist.
    */
   rootEndpointPaths?: string[]
 }
@@ -135,20 +129,16 @@ export interface OpenAPISpec {
 }
 
 /**
- * Turn a Payload config's root `endpoints` into the `/api/…` path keys they
- * occupy in the spec.
+ * Turn a Payload config's root `endpoints` into the `/api/…` path keys they occupy in
+ * the spec.
  *
- * A **root** endpoint (registered on `config.endpoints` rather than on a
- * collection) has a first path segment that looks like a collection slug but
- * names no collection, so the project-visibility tiers below can't judge it —
- * and would hide every one as "not in this project's collections". Passing the
- * result to {@link filterSpec} as `rootEndpointPaths` exempts them, which is
- * right: a root endpoint is project-agnostic by nature (`/api/atlas/seo`
- * answers for any client app's route).
+ * A **root** endpoint has a first path segment that looks like a collection slug but names
+ * no collection, so the project-visibility tiers below would hide every one as "not in
+ * this project's collections". Exempting them is right: a root endpoint is
+ * project-agnostic by nature (`/api/atlas/seo` answers for any client app's route).
  *
- * Derived from the live config rather than a hand-kept list, so adding an
- * endpoint to `config.endpoints` is the only edit needed to keep `/api/docs`
- * honest.
+ * Derived from the live config rather than a hand-kept list, so adding an endpoint to
+ * `config.endpoints` is the only edit needed to keep `/api/docs` honest.
  */
 export function rootEndpointPathsFrom(
   endpoints: readonly { path: string }[],
@@ -253,12 +243,8 @@ function injectSecurityScheme(spec: OpenAPISpec): OpenAPISpec {
 }
 
 /**
- * Injects the X-User-ID parameter into the OpenAPI spec.
- * This parameter is used for per-user rate limiting to provide isolated quotas.
- *
- * The parameter is:
- * 1. Added to spec.components.parameters as a reusable definition
- * 2. Referenced in all non-internal GET operations
+ * Injects the X-User-ID parameter into the OpenAPI spec, which per-user rate limiting
+ * reads to give each user an isolated quota.
  *
  * @param spec - The OpenAPI specification object
  * @returns Modified spec with X-User-ID parameter injected
@@ -302,15 +288,10 @@ function injectRateLimitingParameter(spec: OpenAPISpec): OpenAPISpec {
 }
 
 /**
- * Recognizes auto-generated collection CRUD paths so we only inject client-read
- * params there (not on custom subpath endpoints like `/for-audience`, which have
- * hand-authored parameter lists).
- *
- * - List GET: `/api/{collection}` (no trailing segment)
- * - FindByID GET: `/api/{collection}/{id}` (single brace-bracketed segment)
- *
- * `/api/globals/*` paths are deliberately excluded — they have their own param
- * surface and don't accept the same shape.
+ * Recognizes auto-generated collection CRUD paths, so client-read params are injected
+ * there and not on a custom subpath like `/for-audience`, which has a hand-authored
+ * parameter list. `/api/globals/*` is excluded for the same reason: it has its own param
+ * surface and doesn't accept the same shape.
  */
 function classifyCollectionGetPath(path: string): 'list' | 'findById' | null {
   if (path.startsWith('/api/globals/')) return null
@@ -325,17 +306,10 @@ function isBaseCollectionPath(path: string): boolean {
 }
 
 /**
- * Injects `select` / `populate` / `depth` / `limit` / `page` parameters into
- * collection list + findByID GET operations.
- *
- * `payload-oapi` documents neither `select` nor `populate`, and the rest as bare
- * types, so Scalar's request-builder panel says nothing of the contract. This
- * walks the filtered spec and adds `$ref`s so clients can discover the
- * bracket-notation format (the source of the #419 confusion).
- *
- * Mirrors `injectRateLimitingParameter()` below — the same walk-and-inject
- * pattern. Only attaches to GET operations not marked `x-internal: true` and
- * not on `/api/globals/*` or custom subpaths.
+ * `payload-oapi` documents neither `select` nor `populate`, and the rest as bare types,
+ * so Scalar's request-builder panel says nothing of the contract. These `$ref`s on the
+ * collection list and findByID GETs are what lets a client discover the bracket-notation
+ * format (the source of the #419 confusion).
  */
 function injectClientReadParameters(spec: OpenAPISpec): OpenAPISpec {
   if (!spec.components) spec.components = {}
@@ -373,16 +347,13 @@ function injectClientReadParameters(spec: OpenAPISpec): OpenAPISpec {
 /**
  * Filters an OpenAPI spec for client documentation.
  *
- * Three-tier filtering approach:
- * 1. Always hides ALWAYS_HIDDEN_COLLECTIONS (system collections)
- * 2. When project is specified, only shows that project's collections
- *    When project is null/undefined, shows union of all client role collections
- * 3. Hides base CRUD paths for CUSTOM_ENDPOINTS_ONLY_COLLECTIONS; custom subpaths remain visible
- * Also hides DELETE and PATCH operations; hides POST except for ALLOW_POST_FOR collections
+ * Three tiers: `ALWAYS_HIDDEN_COLLECTIONS` always; with a project, only that project's
+ * collections, else the union of every client role's; and the base CRUD paths of
+ * `CUSTOM_ENDPOINTS_ONLY_COLLECTIONS`, whose custom subpaths stay visible. `DELETE` and
+ * `PATCH` go too, and `POST` outside `ALLOW_POST_FOR`.
  *
- * Operations marked with `x-internal: true` will be hidden from
- * Scalar's documentation UI while remaining in the spec.
- * Also injects the API-Key security scheme for client authentication.
+ * An operation is marked `x-internal: true` rather than removed, so it stays in the spec
+ * and only Scalar's UI hides it. Also injects the API-Key security scheme.
  *
  * @param spec - The OpenAPI specification object
  * @param options - Configuration for filtering (optional project parameter)

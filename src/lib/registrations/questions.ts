@@ -19,10 +19,8 @@ import { toWords } from 'payload/shared'
  *
  * **These are the four questions Sahaj Atlas actually asked**, and the `name`s
  * are the keys its dump stores answers under — deliberately verbatim, so the
- * importer needs no translation layer between the two and the 310 registrations
- * carrying legacy answers import as they stand. The previous set was invented
- * placeholder wording that nothing had ever collected an answer to, and its
- * `additionalProperties: false` schema rejected every real answer in the dump.
+ * importer needs no translation layer and the 310 registrations carrying legacy
+ * answers import as they stand.
  */
 export const EVENT_REGISTRATION_QUESTIONS = [
   { name: 'experience', label: 'Have you practised Sahaja Yoga meditation before?' },

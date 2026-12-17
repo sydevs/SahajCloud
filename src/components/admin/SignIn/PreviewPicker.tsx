@@ -20,19 +20,16 @@ import { SignInAsForm } from './SignInAsForm'
 const PICKER_LIMIT = 25
 
 /**
- * The accounts in this preview, each a button that signs you in as it. On a preview this replaces the email form: nobody there reads mail.
+ * The accounts in this preview, each a button that signs you in as it. On a
+ * preview this replaces the email form: nobody there reads mail.
  *
- * ⚠ **Rendered only where `previewSignInHere()` holds** — see the caller. It is
- * an anonymous list of every account in the environment, which is exactly what
- * `request-magic-link` refuses to be on production, and it is safe here only
- * because Cloudflare Access and the proxy gate decided who may ask before the
- * request arrived.
+ * ⚠ **Rendered only where `previewSignInHere()` holds.** An anonymous list of
+ * every account in the environment is what `request-magic-link` refuses to be
+ * on production; it is safe here only because Cloudflare Access and the proxy
+ * gate decided who may ask before the request arrived.
  *
- * ⚠ **A row signs in through `request-magic-link`**, the endpoint CI's fill
- * uses, and then loads the panel in full — see `SignInAsForm` for why it must
- * not navigate client-side. Nothing here builds a response carrying a `user`,
- * whose `roles` would arrive flat and default-locale because three
- * auth-*response* hooks resolve them.
+ * ⚠ **A row signs in through `request-magic-link`** and then loads the panel
+ * in full — `SignInAsForm` says why it must not navigate client-side.
  */
 export async function PreviewPicker({
   notice,
@@ -79,6 +76,9 @@ export async function PreviewPicker({
     })
   }
 
+  // Nothing here builds a response carrying a `user`: its `roles` would arrive
+  // flat and default-locale, because three auth-*response* hooks resolve them.
+  // A row posts to `request-magic-link` instead, the endpoint CI's fill uses.
   const endpoint = `${payload.config.routes.api}/${managersLogin.slug}${REQUEST_MAGIC_LINK_PATH}`
   const to = returnPath(payload, returnTo) ?? payload.config.routes.admin
 

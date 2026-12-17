@@ -15,18 +15,13 @@ const MESSAGE_BLOCKS = ['textarea', 'text'] as const
  * What each action needs from the authored field list, what the form's own
  * configuration must carry, and which field names are not the author's to use.
  *
- * The action rules are per-action, so they cannot live on a field: `required: true` on
- * `client` would demand one from a contact form too, and no `validate` on the
- * `fields` blocks array can see `actionType`.
+ * Per-action, so none of it can live on a field: `required: true` on `client` would
+ * demand one from a contact form too, and no `validate` on the `fields` blocks
+ * array can see `actionType`.
  *
- * **Why save time and not submit time.** A subscribe form with no email field
- * collects nothing a subscription can be made from, and a contact form with no
- * message body collects nothing to deliver. Both fail on every submission,
- * one visitor at a time, with the author never seeing it. Refusing the save is
- * the only moment the person who can fix it is present.
- *
- * Note `message` is *not* a message field: the plugin's `message` block is
- * static rich text the author writes, not an input the visitor fills.
+ * **At save time, not submit time.** A subscribe form with no email field, or a
+ * contact form with no message body, collects nothing and fails on every
+ * submission unseen. The save is the only moment its author is present.
  */
 export const validateFormAction: CollectionBeforeValidateHook<Form> = ({
   data,
@@ -35,27 +30,18 @@ export const validateFormAction: CollectionBeforeValidateHook<Form> = ({
 }) => {
   if (!data) return data
 
-  // ⚠ **On update, `data` is already merged with the stored document**, so it
-  // holds the effective value of every field whether the patch named it or not.
-  // Two consequences, and both were wrong before:
-  //
-  // - `data.client ?? originalDoc?.client` is not a merge — it is a second one
-  //   on top of Payload's, and it reads an explicitly cleared relationship
-  //   (normalised to `null`) as the old value. The one save that breaks the
-  //   rule would have passed it. Read `data` alone.
-  // - `'fields' in data` cannot tell whether the patch touched the field list,
-  //   because the merge puts it there either way. Compare against
-  //   `originalDoc` instead.
+  // ⚠ **On update, `data` is already merged with the stored document**, so it holds
+  // every field's effective value whether the patch named it or not. Read `data`
+  // alone: `data.client ?? originalDoc?.client` is a second merge, which reads an
+  // explicitly cleared relationship as the old value. `'fields' in data` is always true.
   const actionType = data.actionType
   const fields = data.fields
   const client = data.client
 
-  // ⚠ **Only a save that changes what this rule governs is judged by it.**
-  // Every form predating `actionType` back-fills to `contact` through the
-  // column default, and a legacy one may hold no message field — so judging
-  // every save would refuse a coordinator renaming such a form, citing a field
-  // list they never touched, and leave the row unsaveable in the admin for
-  // good.
+  // ⚠ **Only a save that changes what this rule governs is judged by it.** Every
+  // form predating `actionType` back-fills to `contact`, and a legacy one may hold
+  // no message field — so judging every save would refuse a coordinator renaming
+  // such a form, and leave the row unsaveable in the admin for good.
   if (operation === 'update' && originalDoc) {
     const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
     if (
@@ -92,10 +78,8 @@ export const validateFormAction: CollectionBeforeValidateHook<Form> = ({
     })
   }
 
-  // Refused for the same reason as the missing fields above: an answer stored
-  // under one of these names is overwritten by the client's own context, and
-  // the author is the only person who could notice. See `CLIENT_CONTEXT_KEYS`.
-  //
+  // An answer stored under one of these names is overwritten by the client's own
+  // context, and the author is the only person who could notice.
   // ⚠ Not every `BASE_SUBMISSION_KEYS` entry — reserving `name` or `message`
   // would make the production Contact Form unsaveable.
   const reserved: readonly string[] = CLIENT_CONTEXT_KEYS

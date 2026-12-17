@@ -9,14 +9,9 @@ import { GIT_SPEC_TIMEOUT_MS } from '../utils/gitSpecTimeout'
 
 /**
  * **Markdown is the one place a conflict marker is silent.** Every other tracked
- * format breaks a parser or the type-checker, and no lint covers `docs/`, so a
- * block survived four merges inside a `docs/rules/` rule — loading both halves
- * into every agent session that read it (#787, #810).
- *
- * ⚠ **Build the patterns by concatenation.** A literal marker at the start of a
- * line in this file would make the guard fail on the day it is added.
- *
- * Scope is tracked files, which is what can land on `main`.
+ * format breaks a parser or the type-checker, and no lint covers `docs/` — a block
+ * survived four merges inside a `docs/rules/` rule (#787, #810). ⚠ The patterns
+ * below are concatenated: a literal marker here would red the guard itself.
  */
 
 const ROOT = resolve(__dirname, '../..')
@@ -31,11 +26,9 @@ const CONFLICT_MARKER = `^(${OURS} |${SEPARATOR}$|${THEIRS} )`
 /**
  * Matching `<path>:<line>:<text>` rows in `cwd`'s tracked files, or `[]`.
  *
- * `grep.column` is pinned because a contributor who sets it globally would
- * otherwise get an extra column in every row. `-I` is deliberately absent: it
- * skips whatever git calls binary, which includes a plain text file marked
- * `-diff` in `.gitattributes`, and a guard should rather report a media file
- * loudly than miss a real block quietly.
+ * `grep.column` is pinned against a contributor who sets it globally. `-I` is
+ * deliberately absent: it skips whatever git calls binary, a text file marked
+ * `-diff` in `.gitattributes` included, and a loud media file beats a missed block.
  */
 function grepConflictMarkers(cwd: string): string[] {
   let out: string
@@ -66,15 +59,10 @@ describe('no tracked file carries an unresolved conflict block', () => {
   )
 
   /**
-   * A guard that has never matched anything has not been tested: a pattern
-   * typo, a `git grep` that cannot see the tree, and an exit code read the
-   * wrong way all produce the same green a clean tree does.
-   *
-   * The fixture is a real repository with the file really tracked, because
-   * that is the only way to exercise the path the test above takes. Grepping a
-   * loose file with `--no-index` would prove the pattern while bypassing index
-   * enumeration, the pathspec and `.gitattributes` — every structural way the
-   * scan can come back empty.
+   * A guard that never matched anything has not been tested: a pattern typo, a
+   * `git grep` blind to the tree, and an exit code read the wrong way all go green.
+   * So the fixture is a real tracked repository — `--no-index` would prove the
+   * pattern while bypassing index enumeration, the pathspec and `.gitattributes`.
    */
   it(
     'matches all three marker lines in a tracked file',

@@ -7,21 +7,17 @@ import { readFollowToken } from '../token'
 export const FOLLOW_PATH = '/follow'
 
 /**
- * `GET /api/<slug>/follow?link=…` — the one stop a public link in a manager
- * email makes on its way to the page: record that the email reached its reader
- * (`recordReached`), then forward.
+ * `GET /api/<slug>/follow?link=…` — the one stop a public link in a manager email makes
+ * on its way to the page: record that the email reached its reader, then forward.
  *
- * ⚠ **The one route in this plugin that writes on a `GET`, and all it writes
- * is that flag.** A scanner that fetches the link confirms the address too —
- * accepted (owner decision, 2026-12-04). It mints no session and spends
- * nothing, and the page it forwards to is public, so the link never expires.
+ * ⚠ **The one route in this plugin that writes on a `GET`, and all it writes is that
+ * flag.** A scanner that fetches the link confirms the address too — accepted (owner
+ * decision, 2026-12-04). It mints no session and spends nothing, so the link never expires.
  *
- * The destination is the token's own signed `url`, never the request's, so the
- * route cannot be pointed anywhere else. A link that does not verify answers
- * 404 rather than guessing a destination.
+ * The destination is the token's own signed `url`, never the request's, so the route
+ * cannot be pointed anywhere else; a link that does not verify answers 404.
  *
- * Auth: **intentionally anonymous** — the token is the credential, as on
- * `redeem`. Absent from the OpenAPI client spec for the same reason.
+ * Auth: **intentionally anonymous** — the token is the credential, as on `redeem`.
  */
 export function follow(config: LoginCollectionConfig): Endpoint {
   return {

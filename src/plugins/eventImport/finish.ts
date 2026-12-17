@@ -109,17 +109,16 @@ function lostImportId(job: Pick<PayloadJob, 'input' | 'taskSlug'>): number | nul
 }
 
 /**
- * Fail every import whose run was lost, given the job rows the stale-job sweep
- * cancelled (`@/jobs/RecoverLostJobs/RecoverLostJobs`).
+ * Fail every import whose run was lost, given the job rows the stale-job sweep cancelled
+ * (`@/jobs/RecoverLostJobs/RecoverLostJobs`).
  *
- * The task marks the import from its own `catch` (`task.ts`), which a lost run
- * never reaches — so the row stays `pending`, its schedule cannot queue
- * another, and the import page waits on a worker that is gone. `status` is
- * closed to every writer, so there is no retry a volunteer could reach either.
+ * The task marks the import from its own `catch` (`task.ts`), which a lost run never reaches
+ * — so the row stays `pending`, its schedule cannot queue another, and the import page waits
+ * on a worker that is gone. `status` is closed to every writer, so no volunteer can retry.
  *
- * ⚠ **Only a `pending` import is touched.** The sweep reads its rows before it
- * cancels them, so one of those runs may have landed in between and written its
- * own outcome — overwriting that would replace a real result with this notice.
+ * ⚠ **Only a `pending` import is touched.** The sweep reads its rows before it cancels
+ * them, so one of those runs may have landed in between and written its own outcome —
+ * overwriting that would replace a real result with this notice.
  */
 export async function failLostImports(
   payload: Payload,

@@ -36,18 +36,15 @@ const bodySchema = z.object({
 /**
  * POST /api/managers/help-request
  *
- * The "Need help?" form's send: emails the support inbox with `Reply-To` set to
- * the caller.
+ * The "Need help?" form's send: emails support with `Reply-To` set to the caller.
  *
- * Auth: intentionally NOT `requireActiveClient` — this serves a signed-in
- * admin-panel manager, never an API client, so it is absent from the OpenAPI
- * client spec like `set-project`. The sender is always `req.user`: the body
- * carries the message and context, never a name or an address.
+ * Auth: intentionally NOT `requireActiveClient` — a signed-in admin-panel
+ * manager is the only caller, so it has no OpenAPI entry. The sender is always
+ * `req.user`: the body carries the message and context, never an address.
  *
- * ⚠ **The send is inline**, as `issueMagicLink` sends from its own request path.
- * Queued, a failure lands out of sight after the manager has been told the
- * message is on its way; inline, the refusal reaches the form, which keeps the
- * support address and a Copy button in view until a send succeeds.
+ * ⚠ **The send is inline.** Queued, a failure lands out of sight after the
+ * manager has been told the message is on its way; inline, the refusal reaches
+ * the form, which keeps the support address and a Copy button in view.
  */
 export const helpRequest: Endpoint = {
   path: '/help-request',

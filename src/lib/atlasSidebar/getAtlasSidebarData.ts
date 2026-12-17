@@ -1,19 +1,12 @@
 /**
- * Atlas sidebar data fetch + cache.
+ * The per-manager Atlas sidebar payload — the bucketed event list and the owned-region
+ * subtree with rolled-up counts — in four queries, whatever the number of rows.
  *
- * Computes the per-manager sidebar payload — the bucketed event list and the
- * owned-region subtree with rolled-up counts — with a bounded number of queries:
+ * The subtree's events are read apart from the manager's own: a pre-adoption event has no
+ * manager, so the query for the manager's events cannot see one they could adopt.
  *
- *   1. the manager's own events (incl. trashed) for the event list,
- *   2. the regions they directly manage,
- *   3. those regions' whole subtree (one breadcrumb query),
- *   4. all non-trashed events in that subtree — for the region counts *and*
- *      the pre-adoption events the manager could adopt (those have no manager,
- *      so query 1 can't see them).
- *
- * The result is memoized per (manager, locale) via `unstable_cache` under the
- * `atlas-sidebar` tag(s); see `cache.ts` for invalidation. The cached function
- * returns plain serializable data — the React rendering happens by the caller.
+ * Memoized per (manager, locale) via `unstable_cache` under the `atlas-sidebar` tag(s);
+ * `cache.ts` holds the invalidation. It returns plain serializable data, and the caller renders.
  */
 
 import type { TypedLocale } from 'payload'

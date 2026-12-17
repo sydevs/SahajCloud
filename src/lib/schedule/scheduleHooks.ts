@@ -1,23 +1,13 @@
 /**
- * Schedule Field Hooks
+ * Computes the virtual `icalRule` and `upcomingDates` from the Group field's
+ * sub-fields, plus the **stored** `lastDate` column — end of the final
+ * occurrence's local day, `null` when it never ends. Being a real column is what
+ * makes "has this schedule run out?" answerable in a `where`
+ * (`@/lib/schedule/scheduleStatus`).
  *
- * Computes virtual fields from the Group field sub-fields:
- * - `icalRule`: iCalendar string (DTSTART;TZID=... + RRULE:FREQ=... + optional EXDATE:...)
- * - `upcomingDates`: Next 10 occurrences from now as ISO 8601 UTC strings
- *
- * …plus one **stored** derived column, recomputed on every write:
- * - `lastDate`: end of the final occurrence's local day, or `null` when the
- *   recurrence never ends. Unlike `upcomingDates` this is a real column, so
- *   "has this schedule run out?" is answerable in a `where` (see
- *   `@/lib/schedule/scheduleStatus`).
- *
- * Uses `rrule-temporal` for timezone-correct recurrence expansion via the
- * Temporal API. Unlike the legacy `rrule` library, rrule-temporal handles
- * DST transitions natively through `Temporal.ZonedDateTime`, eliminating
- * the double-timezone-conversion bug that caused incorrect UTC times.
- *
- * Field values are stored in RFC 5545 conventions (uppercase DAILY/WEEKLY/
- * MONTHLY, two-letter weekday codes MO-SU) to minimize mapping logic.
+ * `rrule-temporal` expands recurrences through `Temporal.ZonedDateTime`, so a DST
+ * transition needs no conversion of ours. Values are stored in iCalendar conventions
+ * (uppercase DAILY/WEEKLY/MONTHLY, weekday codes MO-SU), so nothing maps to RRULE.
  *
  * @see https://icalendar.org/iCalendar-RFC-5545/3-8-5-3-recurrence-rule.html
  * @see https://github.com/ggaabe/rrule-temporal
@@ -91,12 +81,9 @@ function isRecurring(fields: Partial<EventSchedule>): boolean {
 /**
  * Expand exclusion date ranges into individual exDate entries for rrule-temporal.
  *
- * For each exclusion range, finds all occurrences of the base rule that fall
- * within the range by comparing the occurrence's local calendar day (in the
- * event's timezone) against the exclusion range's calendar days. This ensures
- * correct behavior across DST transitions.
- *
- * When endDate is omitted, treats the range as [startDate, startDate].
+ * A range matches on the occurrence's local calendar day in the event's timezone,
+ * so a DST transition cannot shift one out of its range. An omitted `endDate` is
+ * the single day [startDate, startDate].
  */
 function expandExclusionRanges(
   baseRule: ScheduleRule,
@@ -249,10 +236,7 @@ export function buildRRuleTemporal(fields: Partial<EventSchedule>): ScheduleRule
  * afterRead hook: Compute iCalendar rule string from schedule sub-fields.
  *
  * Returns the full iCalendar string (DTSTART;TZID + RRULE + optional EXDATE)
- * for both recurring and one-off events. Uses rrule-temporal's toString()
- * which produces standards-compliant RFC 5545 output.
- *
- * Returns null only when firstDate is missing.
+ * for both recurring and one-off events, or null when firstDate is missing.
  */
 export const computeIcalRule: FieldHook = ({ siblingData }) => {
   const fields = siblingData as Partial<EventSchedule>
@@ -263,16 +247,9 @@ export const computeIcalRule: FieldHook = ({ siblingData }) => {
 /**
  * afterRead hook: Compute next upcoming occurrences from schedule sub-fields.
  *
- * Returns an array of up to 10 ISO 8601 UTC date strings representing the
- * next occurrences from the current time. Handles both recurring and one-off
- * events with correct DST handling via rrule-temporal's Temporal API:
- * - Recurring: uses between() which returns timezone-aware ZonedDateTime[]
- * - One-off: returns a single-element array if the event is in the future
- * - Returns `[]` when firstDate is missing or invalid (no event data)
- * - Returns `[]` when the event (or all occurrences) are in the past
- *
- * Exclusion dates are automatically excluded by rrule-temporal's between()
- * and all() methods — no additional filtering is needed.
+ * Up to `UPCOMING_COUNT` ISO 8601 UTC strings from now, and `[]` when the schedule
+ * has none ahead of it. rrule-temporal's between() and all() drop exclusion dates
+ * themselves, so nothing here filters them again.
  */
 export const computeUpcomingDates: FieldHook = ({ siblingData }) =>
   upcomingOccurrences(siblingData as Partial<EventSchedule>, UPCOMING_COUNT)
@@ -318,30 +295,23 @@ function upcomingOccurrences(fields: Partial<EventSchedule>, limit: number): str
  * End of the final occurrence's **local day**, as a UTC instant — or `null` when
  * the schedule has no last occurrence to speak of.
  *
- * Pure, and deterministic (no `now`): this is exactly what the stored
- * `schedule.lastDate` column holds, so the column is just this function's
- * DB-queryable projection.
+ * Pure and deterministic (no `now`), which is what lets the stored
+ * `schedule.lastDate` column be its DB-queryable projection.
  *
- * `null` means "never runs out" and is returned for an open-ended recurrence
- * (`endingType` `never`) or a schedule with no usable `firstDate`. Otherwise the
- * rule terminates — a one-off, or `endingType` `count`/`until` — and the final
- * occurrence is taken from `rule.all()`. Exclusions are applied inside
- * `buildRRuleTemporal`, so a trailing excluded occurrence pulls the answer
- * earlier for free.
+ * `null` means "never runs out" — an open-ended recurrence, or no usable `firstDate`.
+ * Exclusions apply inside `buildRRuleTemporal`, so a trailing excluded one pulls the answer in.
  *
- * Local end-of-day (23:59:59.999 in `firstDate_tz`) rather than the occurrence's
- * own start time, so an event running *today* is still live until midnight in
- * its own timezone.
+ * Local end-of-day (23:59:59.999 in `firstDate_tz`), not the occurrence's own start
+ * time, so an event running *today* stays live until midnight in its own timezone.
  */
 export function lastOccurrenceEnd(fields: Partial<EventSchedule>): string | null {
   const rule = buildRRuleTemporal(fields)
   if (!rule) return null
 
-  // Read termination off the built rule rather than re-deriving it from the
-  // sub-fields: buildRRuleTemporal only honours `count`/`until` under its own
-  // conditions (a positive count, a parseable untilDate), and this can't drift
-  // from them. Neither set → the recurrence is open-ended, and `all()` would
-  // run to its iteration cap.
+  // Read termination off the built rule, not the sub-fields: buildRRuleTemporal
+  // only honours `count`/`until` under its own conditions (a positive count, a
+  // parseable untilDate), so this cannot drift from them. Neither set means
+  // open-ended, where `all()` would run to its iteration cap.
   const options = rule.options()
   if (options.count == null && options.until == null) return null
 
@@ -370,15 +340,12 @@ function endOfLocalDay(zdt: Temporal.ZonedDateTime): string {
  * beforeChange field hook for the stored `lastDate` column: recompute it from
  * the schedule's sub-fields on every write.
  *
- * Computed from `{ ...previousSiblingDoc, ...siblingData }` rather than
- * `siblingData` alone. Field `beforeChange` hooks only receive the incoming
- * patch, and Payload materialises an empty `{}` for a group the patch omits — so
- * reading `siblingData` alone would NULL `lastDate` on every unrelated write
- * (e.g. the ExpireEvents job's `activityLog` patch). Merging over the
- * previous doc makes a partial schedule patch recompute correctly and an
- * unrelated patch a no-op — which also means any event write back-fills a NULL
- * `lastDate` for free. Spread, not deep merge: an explicit `null` in the patch
- * (a cleared `recurrenceType`) must win over the previous value.
+ * Computed from `{ ...previousSiblingDoc, ...siblingData }`: a field `beforeChange`
+ * hook receives only the incoming patch, and Payload materialises an empty `{}` for
+ * a group the patch omits, so `siblingData` alone would NULL `lastDate` on every
+ * unrelated write (the ExpireEvents job's `activityLog` patch, say). Merging makes
+ * a partial patch recompute and an unrelated one a no-op. Spread, not deep merge:
+ * an explicit `null` in the patch (a cleared `recurrenceType`) must win.
  */
 export const computeLastDate: FieldHook = ({ previousSiblingDoc, siblingData }) =>
   lastOccurrenceEnd({ ...previousSiblingDoc, ...siblingData } as Partial<EventSchedule>)

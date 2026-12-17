@@ -6,23 +6,14 @@ import type { Lecture } from '@/payload-types'
 /**
  * Order a pool of lectures into the audience-feed shape shared by
  * `/api/lectures/for-audience` and the empty-result fallback of
- * `/api/meditations/:id/related-lectures`.
+ * `/api/meditations/:id/related-lectures`. Pinned lectures (`priority > 0`) lead, shuffled
+ * within a tie, as the `priority` field's admin description says; the rest is shuffled too.
  *
- * Selection rules (mirrors the `priority` field's admin description):
- *   - Lectures with `priority > 0` are pinned ahead of the normal pool and
- *     sorted by priority descending; ties within the pinned group are shuffled.
- *   - The normal pool (`priority ≤ 0` / unset) is uniformly shuffled.
- *   - Unplayable lectures (no usable `metadata.hlsUrl`) are dropped by
- *     `shapeLecture`.
- *   - The combined `[...pinned, ...normal]` list is sliced to `limit`.
+ * Requires `depth ≥ 2` on the source `payload.find`, or a clip's `fullLecture` is unpopulated.
  *
- * Requires the source `payload.find` to use `depth ≥ 2` so a clip's
- * `fullLecture` is populated (clips source their metadata from the parent).
- *
- * @param eligibleAudienceIds - Passed through to `shapeLecture` to gate a
- *   clip's `fullLectureId` on parent-audience intersection (#341).
- * @param random - Injectable RNG (defaults to `Math.random`) so tests can make
- *   the shuffle deterministic.
+ * @param eligibleAudienceIds - gates a clip's `fullLectureId` on parent-audience
+ *   intersection, through `shapeLecture` (#341).
+ * @param random - Injectable RNG, so a test can fix the shuffle.
  */
 export function selectAudienceFeed(args: {
   lectures: Lecture[]

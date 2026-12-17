@@ -27,30 +27,10 @@ import { loadInstallRecord } from './installRecord'
  * view `locale` and `permissions` objects carrying methods, which a client
  * component cannot receive (`docs/rules/admin-ui.md`).
  *
- * **Its one job is the API key.** Payload strips a stored key from every read
- * (3.90+), so the only way to put it in front of a volunteer is
- * `payload.decrypt` on the raw column — which is why this reads the row through
- * the database adapter rather than through `payload.findByID`, and why it does
- * that **after** re-reading the document with the caller's own `req` and
- * `overrideAccess: false`. That read is the gate: a manager who does not manage
- * this service is refused there, and the tab is never rendered.
- *
- * ⚠ **This is the same authority `POST /api/clients/:id/api-key/reveal`
- * requires**, and all four of its gates are applied: admin access (by routing —
- * a document view is reachable only with read access to the row, which for
- * `clients` comes from the document-manager path), the `overrideAccess: false`
- * read below, the row's own `update` access, and the `apiKey` field's
- * `managersOnlyFieldAccess` lock. A tab that revealed a key to anyone who could
- * open the document would be a wider grant than that endpoint, on a page with no
- * button to press.
- *
- * ⚠ **The key reaches the browser as a prop, not as a POST response.** That is
- * the feature — every value on the tab is prefilled and copyable — so unlike the
- * endpoint there is no `Cache-Control: no-store` to lean on. What makes it safe
- * is that the route is cookie-authenticated and therefore uncacheable, and that
- * no session replay is configured. A page that ever becomes cacheable, or a
- * replay integration, makes this a disclosure: check both before changing
- * either.
+ * ⚠ **Revealing the key is the same authority
+ * `POST /api/clients/:id/api-key/reveal` requires**, so all four of its gates
+ * apply: admin access by routing, the `overrideAccess: false` read below, the
+ * row's own `update` access, and the `apiKey` field's `managersOnlyFieldAccess`.
  */
 export default async function InstallView(
   props: DocumentViewServerProps,
@@ -110,6 +90,10 @@ export default async function InstallView(
     )
   }
 
+  // ⚠ **The key reaches the browser as a prop, not a POST response**, so no
+  // `Cache-Control: no-store` guards it. What keeps that safe is a
+  // cookie-authenticated — hence uncacheable — route and no session replay:
+  // check both before changing either.
   return (
     <>
       {stepNav}
@@ -175,16 +159,9 @@ async function readLogoUrl(
 /**
  * The service's own API key, in plaintext, or `null`.
  *
- * ⚠ **The `apiKey` field's `update` lock is evaluated here**, which is the last
- * gate Payload's own reveal endpoint applies. `managersOnlyFieldAccess` passes
- * any `managers` caller and refuses everyone else, so an anonymous or
- * client-authenticated request — which cannot reach a document view anyway —
- * gets nothing if one ever can.
- *
- * ⚠ **Read through the database adapter, not `payload.findByID`.** Every read
- * path runs `omitEncryptedAPIKey`, so the column is simply absent from a normal
- * read; the adapter's own `findOne` is what Payload's reveal endpoint uses for
- * the same reason.
+ * ⚠ **The `apiKey` field's `update` lock is evaluated here**, the last gate
+ * Payload's own reveal endpoint applies: `managersOnlyFieldAccess` passes a
+ * `managers` caller and refuses everyone else.
  */
 async function revealApiKey(
   props: DocumentViewServerProps,
@@ -195,18 +172,19 @@ async function revealApiKey(
 
   try {
     // ⚠ **The row's `update` access, evaluated and combined into the query** —
-    // the one gate the endpoint applies that routing does not. For `clients`
-    // today `read` and `update` both fall to the same document-manager branch,
-    // so this is equal to reaching the view at all; it is here because that
-    // equality is an invariant nobody states, and `docs/rules/access.md` warns
-    // this collection is where the next narrowed grant arrives. With one, the
-    // tab would silently become wider than the endpoint it mirrors.
+    // the one gate the endpoint applies that routing does not. `read` and
+    // `update` fall to the same document-manager branch today, but
+    // `docs/rules/access.md` warns this collection is where a narrowing lands.
     const update = await executeAccess(
       { id: clientId, data: {}, disableErrors: true, req },
       req.payload.collections.clients.config.access.update,
     )
     if (!update) return null
 
+    // ⚠ **Read through the database adapter, not `payload.findByID`.** Every
+    // read path runs `omitEncryptedAPIKey`, so the column is absent from a
+    // normal read; Payload's own reveal endpoint uses `findOne` for the same
+    // reason.
     const row = await req.payload.db.findOne({
       collection: 'clients',
       req,

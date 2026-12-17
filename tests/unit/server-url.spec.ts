@@ -1,23 +1,14 @@
 /**
  * Which URL this deployment calls its own, and which origins may write to it.
  *
- * ⚠ **A Railway PR preview inherits production's `SAHAJCLOUD_URL`.** Two
- * separate failures come out of that, and fixing either one alone reproduces
- * the other:
+ * ⚠ **A Railway PR preview inherits production's `SAHAJCLOUD_URL`.** Two failures come out of
+ * that, and fixing either alone reproduces the other: every link the preview composes pointed at
+ * the live site, and without the origin a reviewer's browser sends — through the Worker, the fixed
+ * `pr-<n>` address — in Payload's `csrf` list, each write 403s while page loads keep working.
  *
- * - Every link the preview composes — a sign-in link, an unsubscribe — pointed
- *   at the live site, so following one left the preview.
- * - Without the origin a reviewer's browser actually sends in Payload's `csrf`
- *   list, each write from the preview is treated as anonymous and refused 403,
- *   while page loads, which send no `Origin`, keep working.
- *
- * Through the Worker that origin is the fixed `pr-<n>` address, so both answers
- * changed together.
- *
- * ⚠ **Both read Railway's environment NAME, not its public domain.** The name is
- * what the gate and the sign-in bypass read too, so a deployment cannot compose
- * links for an address nothing serves it at. `RAILWAY_PUBLIC_DOMAIN` is still
- * `ownOrigins`' second entry, as the domain the app is literally served on.
+ * ⚠ **Both read Railway's environment NAME, not its public domain**, as the gate and the sign-in
+ * bypass do, so a deployment cannot compose links for an address nothing serves it at.
+ * `RAILWAY_PUBLIC_DOMAIN` is still `ownOrigins`' second entry, the domain the app is served on.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

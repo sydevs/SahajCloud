@@ -1,3 +1,10 @@
+/**
+ * The derived roles are read off the `managedPages` / `managedRegions` / `managedEvents`
+ * joins, so nothing stores them and nothing can assign them. `Managers.ts` declares both
+ * joins, Payload's JWT strategy loads the user with `findByID` and no `joins: false`
+ * (`payload/dist/auth/strategies/jwt.js`), and `tests/int/role-based-access.int.spec.ts`
+ * asserts the joins really arrive on a re-read manager.
+ */
 import { describe, expect, it } from 'vitest'
 
 import { managerRoles } from '@/lib/notifications/managerRoles'
@@ -7,18 +14,9 @@ import { hasPermission } from '@/plugins/access/permissions'
 import type { TypedAuthUser } from '@/plugins/access/types'
 
 /**
- * The derived roles are read off the `managedPages` / `managedRegions` /
- * `managedEvents` joins, so nothing stores them and nothing can assign them.
- *
- * ⚠ **The fixtures below carry `roles: {}`** — an empty per-locale record, the
- * shape `hydrateLocalizedRoles` produces for a manager with no stored role —
- * because that is the whole point: a listed manager holds the role with
- * nothing written on their document. Verified against the real wiring rather
- * than assumed: `Managers.ts` declares both joins, Payload's JWT strategy
- * loads the user with `findByID` and no `joins: false`
- * (`payload/dist/auth/strategies/jwt.js`), and
- * `tests/int/role-based-access.int.spec.ts` asserts the joins really arrive on
- * a re-read manager.
+ * ⚠ **The fixtures below carry `roles: {}`** — the empty per-locale record
+ * `hydrateLocalizedRoles` produces for a manager with no stored role. That is the point:
+ * a listed manager holds the role with nothing written on their document.
  */
 const manager = (overrides: Partial<TypedAuthUser> = {}): TypedAuthUser =>
   ({

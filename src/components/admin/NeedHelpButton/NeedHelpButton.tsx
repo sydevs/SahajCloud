@@ -9,14 +9,11 @@ import { HelpModal } from '@/components/admin/helpers/HelpModal'
 const MODAL_SLUG = 'need-help'
 
 /**
- * "Need help?" in the admin header, to the right of the locale select. It
- * opens `HelpModal`, which emails support rather than handing off to a mail app.
+ * "Need help?" in the admin header, which opens `HelpModal` rather than handing off to a mail app.
  *
- * ⚠ Payload's header has no slot there. `admin.components.actions` renders to
- * the left of the localizer, which Payload pins absolutely so its popup escapes
- * the header's clipped row. So this mounts as an action, portals itself into the
- * header beside the localizer, and publishes its width as `--need-help-width`
- * for `custom.scss` to move the localizer and its hidden spacer in by.
+ * ⚠ Payload's header has no slot right of the locale select, so this mounts as an
+ * `admin.components.actions` action and portals itself in beside the localizer, publishing its
+ * width as `--need-help-width` for `custom.scss` to move the localizer and its spacer in by.
  */
 function NeedHelpButton(): React.ReactElement {
   const markerRef = useRef<HTMLSpanElement>(null)

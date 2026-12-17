@@ -1,16 +1,10 @@
 import { serverEnv } from '@/lib/env/server'
 
 /**
- * Cloudflare Browser Rendering — render a third-party page and hand back its DOM.
- *
- * Used to confirm an embed actually booted before its mount may yield a canonical URL. A real
- * browser is the only thing that can answer that: the widget is JavaScript, so fetching HTML would
- * only prove a `<script>` tag exists, and would false-FAIL every site that renders client-side.
- *
- * Follows the outbound-HTTP idiom already used by `@/lib/turnstile` and `@/lib/mapbox` —
- * `AbortSignal.timeout()`, and **never throw**: every failure resolves to a result object, because
- * the caller has to tell "their embed is broken" from "we could not look", and an exception erases
- * that distinction.
+ * Cloudflare Browser Rendering — render a third-party page and hand back its DOM, to confirm an
+ * embed booted before its mount may yield a canonical URL. The widget is JavaScript, so fetching
+ * HTML would only prove a `<script>` tag exists, and would false-FAIL every client-rendered site.
+ * **Never throws**: the caller has to tell "their embed is broken" from "we could not look".
  */
 
 const ENDPOINT = 'https://api.cloudflare.com/client/v4/accounts'
@@ -44,15 +38,14 @@ const RENDER_ERROR_CODES: Record<number, Extract<RenderResult, { ok: false }>['k
 /**
  * Classify a Cloudflare failure.
  *
- * Prefers the numeric code and falls back to the message only for codes we have not met. **Anything
- * unrecognised is treated as our fault, not theirs** — a misread auto-disables a working canonical,
- * which is the one outcome worth biasing hard against.
+ * Prefers the numeric code, falling back to the message only for codes we have not met. **Anything
+ * unrecognised is our fault, not theirs**: a misread auto-disables a working canonical.
  *
- * The one deliberate exception is `5006`. Cloudflare's own detail says it "can *also* happen due to
- * failure to resolve DNS", so it is genuinely ambiguous between a dead customer domain and a
- * transient fault at their end. It counts as `navigation` (a real failure) because detecting dead
- * domains is the main thing this job exists for, and the three-consecutive-failures ladder is what
- * makes that safe: a blip does not repeat on three separate nights, a dead domain does.
+ * The one deliberate exception is `5006`. Cloudflare's own detail says it "can *also* happen due
+ * to failure to resolve DNS", so it is genuinely ambiguous between a dead customer domain and a
+ * transient fault at their end. It counts as `navigation` because detecting dead domains is the
+ * main thing this job exists for, and the three-consecutive-failures ladder is what makes that
+ * safe: a blip does not repeat on three separate nights, a dead domain does.
  */
 export function classifyRenderError(
   message: string,

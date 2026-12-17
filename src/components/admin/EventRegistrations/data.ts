@@ -127,20 +127,15 @@ export function parseRegistrationQuery(
 
 /**
  * The event, when the caller may read its registrants — its own active manager
- * or an admin — and `null` otherwise.
- *
- * That is narrower than the Events collection's `read` (project-wide) and its
- * `update` (a whole region subtree), so Payload's document gate cannot answer
- * it (`docs/rules/access.md`, "A collection's own `update` is wider than its
- * role grants"). `isManager` keeps out an inactive manager still named on the
- * event, whom the admin shell still admits.
- *
- * ⚠ **It reads the event itself rather than the `doc` prop Payload passes the
- * view.** That one is a `draft: true` read, and a region manager holds `update`
- * on every event in their subtree — so a draft-only reassignment of `manager`
- * would hand them the registrants of an event they do not run.
+ * or an admin — and `null` otherwise. Narrower than the Events collection's `read`
+ * (project-wide) and its `update` (a whole region subtree), so Payload's document
+ * gate cannot answer it (`docs/rules/access.md`).
  */
 async function readableEvent(req: PayloadRequest, docID: number | string | undefined) {
+  // ⚠ **This reads the event itself rather than the `doc` prop Payload passes the
+  // view.** That prop is a `draft: true` read, and a region manager holds `update` on
+  // every event in their subtree — so a draft-only reassignment of `manager` would
+  // hand them the registrants of an event they do not run.
   if (docID == null) return null
 
   // One read per request: the tab's pill, the Registration tab's banner and the
@@ -164,6 +159,8 @@ async function readableEvent(req: PayloadRequest, docID: number | string | undef
   if (!event) return null
 
   const managerId = event.manager == null ? null : extractID(event.manager)
+  // `isManager` keeps out an inactive manager still named on the event, whom the
+  // admin shell still admits.
   const ownManager = isManager(req.user) && managerId !== null && req.user.id === managerId
   return ownManager || isAdminManager(req.user) ? event : null
 }

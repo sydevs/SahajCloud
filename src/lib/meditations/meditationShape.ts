@@ -6,21 +6,14 @@ import type { Meditation, MeditationsSelect, Narrator } from '@/payload-types'
 
 /**
  * Bounded include-mode `select` covering exactly the fields {@link shapeMeditation}
- * reads. Pass it to any internal `depth ≥ 1` meditations read whose only purpose
- * is to build cards (e.g. the candidate-pool reads in
- * `/api/lectures/:id/related-meditations`). An include-mode select strips every
- * unselected field *before* its `afterRead` runs, so the expensive per-row
- * virtual-field hooks — `tagAssignments` (≈4 user-choices queries/row) and
- * `frames` enrichment — never fire. Without it those hooks turn a card read into
- * an N+1 that scales with the candidate pool (see #541).
+ * reads. Pass it to any internal `depth ≥ 1` meditations read that only builds cards,
+ * such as the candidate pool in `/api/lectures/:id/related-meditations`. An
+ * include-mode select strips unselected fields *before* `afterRead` runs, so the
+ * per-row virtual-field hooks — `tagAssignments` (≈4 user-choices queries/row) and
+ * `frames` enrichment — never fire. Without it a card read is an N+1 over the pool (#541).
  *
- * Each virtual field's `afterRead` reads a sibling an include-mode `select`
- * would otherwise strip first: `duration` feeds `durationMinutes`, and
- * `subtleSystemNodeWeights` feeds `title`. Each field declares
- * that input on itself, and `virtualFieldsPlugin` puts it back for any caller (#1084), so
- * naming them here no longer carries that on its own — `scoreMeditationByNodes`
- * in `/api/lectures/:id/related-meditations` reads the weights itself, which is
- * what still earns `subtleSystemNodeWeights` its place.
+ * `subtleSystemNodeWeights` is here for a reader, not a hook: `scoreMeditationByNodes`
+ * reads the weights. `virtualFieldsPlugin` restores a virtual field's declared input (#1084).
  */
 export const MEDITATION_CARD_SELECT = {
   title: true,
@@ -44,15 +37,13 @@ export const MEDITATION_CARD_POPULATE = {
  * Flat, card-ready shape for a meditation returned from the related-content
  * endpoints (e.g. /api/lectures/:id/related-meditations).
  *
- * `title` is the meditation's *public* virtual title (auto-derived from its
- * dominant subtle-system node) — never the internal `label`. `durationMinutes`
- * and `thumbnailUrl` are always present: {@link shapeMeditation} returns `null`
- * rather than emit a card missing any of these three, so consumers never expose
- * a placeholder or internal name. `narratorName` is best-effort (`null` when the
- * narrator relationship isn't populated).
+ * `title` is the *public* virtual title derived from the dominant subtle-system node,
+ * never the internal `label`. {@link shapeMeditation} returns `null` rather than a card
+ * missing `title`, `durationMinutes` or `thumbnailUrl`, so no consumer shows a
+ * placeholder or an internal name. `narratorName` is `null` when unpopulated.
  *
- * `primaryNode` is that same node, with its name in the requested locale, for
- * a consumer wording the meditation's name in the visitor's own language.
+ * `primaryNode` carries that node's name in the requested locale, for a consumer
+ * wording the meditation in the visitor's language.
  */
 export type MeditationCardData = {
   id: number

@@ -91,10 +91,9 @@ export function brandLinkColor(colors: BrandColors): string {
 /**
  * Cloudflare Images variant for a client logo in an email.
  *
- * `format=png` is deliberate: Cloudflare's default `auto` negotiates WebP/AVIF
- * from the request headers, but an email client fetching the image sends no
- * usable `Accept`, and Outlook can't render either format. A fixed-width raster
- * also stops a large upload from blowing out the header on mobile.
+ * `format=png` is deliberate: Cloudflare's default `auto` negotiates WebP/AVIF from the
+ * request headers, an email client fetching the image sends no usable `Accept`, and Outlook
+ * renders neither. The fixed width also stops a large upload blowing out the header.
  */
 const EMAIL_LOGO_VARIANT = 'format=png,width=192'
 
@@ -119,9 +118,6 @@ function resolveClientLogoUrl(logo: Client['logo']): string | null {
  * Meditate icon — the default logo the Install tab previews for a service with
  * none (`DEFAULT_SERVICE_LOGO`) — so a client that has configured only a colour
  * still gets a sensible product name and icon.
- *
- * Only the client-scoped path is new — `getEmailBrand` and every manager/auth
- * template that calls it are untouched.
  *
  * @param client - The client service, with `logo` populated (`depth >= 1`).
  */

@@ -263,17 +263,10 @@ describe('resultFromRender', () => {
 
 describe('what a render waits for (#1264)', () => {
   /**
-   * Both selectors in one case, because the pair is the point: the mount render waits for the box
-   * the widget measures a frame after it attests the mount, and the routing probe must **not** —
-   * it asks only whether the host serves the widget under the subtree.
-   *
-   * Spelled out rather than read off the export: this is the cross-repo contract with
-   * sydevs/SahajAtlasWeb's `src/lib/readiness.ts`, and a selector that drifts costs every
-   * verification a 15-second timeout.
-   *
-   * ⚠ The quotes the fit selector names are the **decoded** ones. A host's serializer writes the
-   * attribute escaped (`&quot;tooSmall&quot;`), and an attribute selector matches the parsed DOM
-   * value, so the two agree — which is also why the parse cases above go through that form.
+   * Both selectors in one case, because the pair is the point: a mount render waits for the
+   * box the widget measures after attesting the mount, and the routing probe must **not** —
+   * it asks only whether the host serves the widget. Spelled out, not read off the export:
+   * sydevs/SahajAtlasWeb's `src/lib/readiness.ts` is the contract; drift times out at 15 s.
    */
   it('waits for the marker’s tooSmall key on a mount, and the bare attribute on a probe', async () => {
     vi.resetModules()
@@ -297,6 +290,10 @@ describe('what a render waits for (#1264)', () => {
       await verification.verifyEmbed(MOUNT, { fetchFn })
       await verification.probeRouting(MOUNT, { fetchFn, token: () => 'sahaj-atlas-probe-abc' })
 
+      // ⚠ The quotes the fit selector names are the **decoded** ones. A host's serializer
+      // writes the attribute escaped (`&quot;tooSmall&quot;`), and an attribute selector
+      // matches the parsed DOM value, so the two agree — which is also why the parse cases
+      // above go through that form.
       expect(selectors[0]).toBe(`html[${READY_ATTR}*='"tooSmall"']`)
       expect(selectors.slice(1)).toEqual([`[${READY_ATTR}]`, `[${READY_ATTR}]`])
     } finally {
@@ -390,14 +387,10 @@ describe('probeRouting', () => {
   })
 
   /**
-   * The latency property, not a verdict property — and the reason the verdict
-   * logic above is worth re-reading rather than rewriting.
-   *
-   * Sequentially the promote path ran mount, probe and control end to end at
-   * 45s each (`browserRendering.ts`), and Cloudflare abandons an origin
-   * response at 100s — so "Verify now" answered a 524 on the very press that
-   * promoted the service, after the row was already written. Overlapping the
-   * two probe renders puts the worst case under that ceiling.
+   * The latency property, not a verdict property. Sequentially the promote path ran mount,
+   * probe and control end to end at 45s each (`browserRendering.ts`), and Cloudflare drops
+   * an origin response at 100s — so "Verify now" answered a 524 on the very press that had
+   * already promoted the service. Overlapping the two probe renders stays under that.
    */
   it('starts both probe renders before either resolves', async () => {
     let inFlight = 0

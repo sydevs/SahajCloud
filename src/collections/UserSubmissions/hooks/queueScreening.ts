@@ -12,18 +12,14 @@ import { runQueueSoon } from '@/lib/jobs/runQueueSoon'
  */
 export const queueScreening: CollectionAfterChangeHook = async ({ data, doc, operation, req }) => {
   if (operation !== 'create') return doc
-  // `pending` is the status a row carries while it waits to be screened. Only a
-  // fresh intake is: an import, or a spec that pins a terminal status at create
-  // time, has already decided, and re-screening would overwrite that decision
-  // with a machine's.
-  //
-  // ⚠ **Read from `data`, the input, never from `doc`** (#1093). `doc` is the
-  // `afterRead` projection, narrowed by a `select` the caller sets on the create
-  // and no gate polices — so `POST …?select[id]=true` left `doc.status`
-  // undefined and this guard returned, skipping screening altogether. Of the
-  // four hooks that request reached, this was the one that mattered: an
-  // unscreened row gets no disposable-address check, no content scan, no `spam`
-  // verdict and no abuse strike, and is delivered as though one had cleared it.
+  // `pending` is the status a row carries while it waits to be screened, and only
+  // a fresh intake carries it: an import, or a spec pinning a terminal status at
+  // create time, has decided already, and re-screening would overwrite it.
+
+  // ⚠ **Read from `data`, the input, never from `doc`** (#1093). A caller-set
+  // `select` on the create narrows the `afterRead` projection, so
+  // `POST …?select[id]=true` left `doc.status` undefined and this guard skipped
+  // screening — no address check, no content scan, no `spam` verdict, delivered.
   if (data.status !== 'pending') return doc
   // The preview fixture's rows are invented: screening one queues its delivery mail.
   if (req.context.fixture) return doc

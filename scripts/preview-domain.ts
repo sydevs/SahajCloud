@@ -2,36 +2,14 @@
 /**
  * Create and sweep the fixed per-PR preview addresses in front of Railway.
  *
- * `create` runs on every push to a pull request, from `ci.yml`, once the
- * Railway host is discovered. It registers a Workers Custom Domain at
- * `pr-<n>.cloud-preview.sydevelopers.com`, writes the KV mapping the Worker
- * reads, and waits for the address to answer. ⚠ **It takes the Railway host as
- * an argument and never builds one**: Railway appends a random suffix to some
- * generated domains, so a constructed host turns #661's loud failure into a 502.
+ * Usage: `pnpm tsx scripts/preview-domain.ts create --pr 470 --host sahajcloud-…up.railway.app`,
+ * and `pnpm tsx scripts/preview-domain.ts sweep [--apply]` (or `--force`), a dry run without it.
  *
- * `sweep` runs nightly beside `cleanup-preview-assets.ts` and deletes the
- * address and KV key of a pull request closed more than a day ago. It defends
- * two per-zone ceilings rather than tidying: 100 Custom Domains per zone, and
- * the Advanced Certificate each one generates. ⚠ **Deleting a Custom Domain
- * does not delete that certificate** — those are cleared by hand, and are known
- * residue this script cannot reach.
- *
- * Usage:
- *   pnpm tsx scripts/preview-domain.ts create --pr 470 --host sahajcloud-…up.railway.app
- *   pnpm tsx scripts/preview-domain.ts sweep             # dry run
- *   pnpm tsx scripts/preview-domain.ts sweep --apply     # or --force
- *
- * Env required:
- *   CLOUDFLARE_ACCOUNT_ID
- *   CLOUDFLARE_API_KEY          Workers KV Storage:Edit, Workers Scripts:Edit,
- *                               Zone:Read, and the zone's Workers Routes:Edit — the
- *                               Custom Domain attach needs that last one
- *   CLOUDFLARE_ZONE_ID          the sydevelopers.com zone
- *   PREVIEW_KV_NAMESPACE_ID     the Worker's PREVIEW_HOSTS namespace
- * Also for `sweep`:
- *   GITHUB_TOKEN, GITHUB_REPOSITORY   to read which pull requests are closed
- * Optional:
- *   PREVIEW_WORKER_NAME         default `sahajcloud-preview-proxy`
+ * Env: CLOUDFLARE_ACCOUNT_ID; CLOUDFLARE_API_KEY with Workers KV Storage:Edit, Workers
+ * Scripts:Edit, Zone:Read and the zone's Workers Routes:Edit, which the Custom Domain attach
+ * needs; CLOUDFLARE_ZONE_ID, the sydevelopers.com zone; PREVIEW_KV_NAMESPACE_ID, the Worker's
+ * PREVIEW_HOSTS namespace; GITHUB_TOKEN and GITHUB_REPOSITORY for `sweep`, to read which pull
+ * requests are closed; and optionally PREVIEW_WORKER_NAME, default `sahajcloud-preview-proxy`.
  */
 import {
   previewHostKey,
@@ -45,27 +23,19 @@ const WORKER_NAME = process.env.PREVIEW_WORKER_NAME || 'sahajcloud-preview-proxy
 /** A PR reopened within the day keeps its address, and its certificate. */
 const SWEEP_GRACE_MS = 24 * 60 * 60_000
 /**
- * How long to wait for a fresh Custom Domain's certificate, and how often to look.
- *
- * ⚠ Cloudflare takes several minutes to provision a brand-new address's edge
- * certificate, so a bound in single minutes fails the first push of every PR
- * while the address itself is fine: two first attaches minutes apart answered at
- * 2m32s and past 3m, and the old 3-minute bound failed the second (#1129). The
- * ceiling is `ci.yml`'s `timeout-minutes`: a wait that outlives the job replaces
- * this step's named error with an opaque job timeout, which reads as
- * infrastructure rather than as a missing Worker.
+ * ⚠ Cloudflare takes several minutes to provision a brand-new address's edge certificate, so a
+ * bound in single minutes fails the first push of every PR while the address itself is fine: two
+ * first attaches minutes apart answered at 2m32s and past 3m, and the old 3-minute bound failed
+ * the second (#1129). Ceiling: `ci.yml`'s `timeout-minutes`, past which the named error is lost.
  */
 const REACHABLE_TIMEOUT_MS = 10 * 60_000
 const REACHABLE_POLL_MS = 10_000
 
 /**
- * The Railway hosts this script will write into KV.
- *
- * ⚠ **The KV value is what the Worker proxies to, carrying the shared secret
- * and the caller's Access session with it**, so a wrong one would hand both to
- * whatever host it named. `scripts/get-railway-preview-url.ts` already
- * constrains its output to this shape; asserting it here makes that a guarantee
- * rather than a convention.
+ * ⚠ **The KV value is what the Worker proxies to, carrying the shared secret and the caller's
+ * Access session with it**, so a wrong one would hand both to whatever host it named.
+ * `scripts/get-railway-preview-url.ts` already constrains its output to this shape; asserting it
+ * here makes that a guarantee rather than a convention.
  */
 const RAILWAY_HOST = /^[a-z0-9-]+\.(?:up\.)?railway\.app$/i
 
@@ -100,6 +70,13 @@ async function waitReachable(hostname: string): Promise<void> {
   process.exit(1)
 }
 
+/**
+ * Register the Custom Domain at `pr-<n>.cloud-preview.sydevelopers.com`, write the KV mapping the
+ * Worker reads, and wait for the address to answer. Runs on every push to a PR, from `ci.yml`.
+ *
+ * ⚠ **The Railway host is an argument, never built here**: Railway appends a random suffix to
+ * some generated domains, so a constructed host turns #661's loud failure into a 502.
+ */
 async function create(pr: string, railwayHost: string): Promise<void> {
   const account = requireEnv('CLOUDFLARE_ACCOUNT_ID')
   const namespace = requireEnv('PREVIEW_KV_NAMESPACE_ID')
@@ -124,14 +101,10 @@ async function create(pr: string, railwayHost: string): Promise<void> {
   )
   console.error(`KV ${previewHostKey(pr)} → ${railwayHost}`)
 
-  // ⚠ **`PUT`, not `POST`.** Cloudflare's attach-domain operation is a PUT and
-  // answers a POST 405, which would fail this CI step before the preview was
-  // ever reachable. Being an upsert is also what makes "every push runs this"
-  // free: a second push gets a 200 rather than a conflict, so there is no error
-  // to swallow — and a REAL conflict, a hostname already holding a CNAME, still
-  // fails loudly. Swallowing that one had CI seed and smoke an address the
-  // Worker does not serve. It is also why this key cannot take over the live
-  // `cloud.sydevelopers.com`.
+  // ⚠ **`PUT`, not `POST`.** The attach-domain operation answers a POST 405. As an upsert, a
+  // second push gets a 200 rather than a conflict. A REAL conflict — a hostname already holding
+  // a CNAME, the live `cloud.sydevelopers.com` among them — still fails loudly; swallowing it
+  // had CI seed and smoke an address the Worker does not serve.
   await cfFetch('PUT', `/accounts/${account}/workers/domains`, {
     body: JSON.stringify({ hostname, service: WORKER_NAME, zone_id: zone }),
   })
@@ -189,6 +162,12 @@ async function listPullRequests(numbers: string[]): Promise<PullRequestState[]> 
   return states
 }
 
+/**
+ * Delete the address and KV key of a pull request closed more than a day ago. Runs nightly beside
+ * `cleanup-preview-assets.ts`, defending two per-zone ceilings rather than tidying: 100 Custom
+ * Domains per zone, and the Advanced Certificate each one generates. ⚠ **Deleting a Custom Domain
+ * does not delete that certificate** — those are known residue, cleared by hand.
+ */
 async function sweep(apply: boolean): Promise<void> {
   const account = requireEnv('CLOUDFLARE_ACCOUNT_ID')
   const namespace = requireEnv('PREVIEW_KV_NAMESPACE_ID')

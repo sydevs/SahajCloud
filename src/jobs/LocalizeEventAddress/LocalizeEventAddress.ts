@@ -13,18 +13,15 @@ import { localizedNames } from './localizedNames'
 /**
  * Name an offline class's street and town in every locale (`localizedNames`).
  *
- * Queued by `queueAddressLocalization` when a published class gets a new
- * address or new languages, or is first published, and by the backfill script.
- * The `mapboxId` the save stored is what is looked up; a manual address, or a
- * street a manager typed over, is copied into every locale from `sourceLocale`,
- * the locale that save wrote.
+ * Queued by `queueAddressLocalization` when a published class gets a new address or new
+ * languages, or is first published, and by the backfill script. The stored `mapboxId` is what
+ * is looked up; a hand-typed street is copied into every locale from `sourceLocale`.
  *
- * ⚠ **A draft is left alone.** The write lands on the main row, so localizing a
- * draft's address would publish it; publishing queues this again.
+ * ⚠ **A draft is left alone.** The write lands on the main row, so localizing a draft's
+ * address would publish it; publishing queues this again.
  *
- * ⚠ **The write is guarded on the address it looked up**, so a manager who
- * picks another place while Mapbox answers keeps theirs, and the job their save
- * queued names it.
+ * ⚠ **The write is guarded on the address it looked up**, so a manager who picks another
+ * place while Mapbox answers keeps theirs, and the job their save queued names it.
  */
 export const LocalizeEventAddress: TaskConfig<'localizeEventAddress'> = {
   slug: 'localizeEventAddress',

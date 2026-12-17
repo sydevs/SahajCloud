@@ -5,23 +5,16 @@ import { transcribableMedia } from '@/lib/transcripts/media'
 import { requestTranscript, transcriptRefusal as refusal } from '@/lib/transcripts/request'
 
 /**
- * POST /api/files/:id/transcribe — ask for this file's recording to be
- * transcribed again.
+ * POST /api/files/:id/transcribe — transcribe this file's recording again, in its
+ * own `spokenLanguage`. The admin panel is the only caller (`useRetryTranscript`).
  *
- * The admin panel is the only caller: Transcribe again on a file's transcript,
- * on the file itself or on a Path Step showing it (`useRetryTranscript`). Past
- * the gate and the read below it is `requestTranscript`: the same flow and the
- * same bounds as `POST /api/meditations/:id/transcribe`. The run is in the
- * file's own `spokenLanguage`, which a save changes, not this.
- *
- * ⚠ **No `requireActiveClient`: admin-panel only**, so no API client may call
- * it, and it is absent from the OpenAPI spec
+ * ⚠ **No `requireActiveClient`: admin-panel only**, so no API client may call it,
+ * and it is absent from the OpenAPI spec
  * (`tests/unit/openapi-custom-endpoints.spec.ts`).
  *
- * **Gated on `files: create`, not `update`.** Every editor role uploads files
- * but none edits them (`roles.ts`), and uploading one already transcribes it —
- * so the right to upload is the right to ask for the run again. A file is not
- * per locale, so the gate's locale scope narrows nothing here.
+ * **Gated on `files: create`, not `update`.** Every editor role uploads files but
+ * none edits them (`roles.ts`), and uploading one already transcribes it. A file is
+ * not per locale, so the gate's locale scope narrows nothing here.
  */
 export const fileTranscribe: Endpoint = {
   path: '/:id/transcribe',

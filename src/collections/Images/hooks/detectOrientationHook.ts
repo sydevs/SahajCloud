@@ -21,10 +21,9 @@ function getOrientationFromDimensions(width: number, height: number): Orientatio
  * before any `beforeChange` hook, and a magic-byte parser fed the raw upload can
  * hang on crafted bytes where a throw would have been caught (#780).
  *
- * SVG is skipped explicitly — Payload does measure it, off `width`/`height` or
- * `viewBox`, so declining the format is this hook's job now. The type comes from
- * `data.mimeType`, which Payload sniffed off the bytes. `req.file.mimetype` is
- * the client's own claim, and would let an SVG posted as `image/png` through.
+ * SVG is skipped explicitly: Payload does measure it, so declining the format is
+ * this hook's job. The type comes from `data.mimeType`, sniffed off the bytes —
+ * `req.file.mimetype` is a claim, and would pass an SVG posted as `image/png`.
  */
 export const detectOrientationHook: CollectionBeforeChangeHook = async ({
   data,

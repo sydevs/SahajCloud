@@ -87,10 +87,9 @@ const ADMIN_SETTLES_SPAM = 'Only an admin can settle a spam refusal.'
 /**
  * What a person may do, with the decision each move is.
  *
- * ⚠ **Settling a spam refusal is an admin's on every intake**; reopening a
- * refused *proposal* stays a reviewer's call, because narrowing it would take a
- * reviewer's own false-positive recovery away. Withdrawing a confirmed strike
- * is an admin's on every intake too.
+ * ⚠ **Settling a spam refusal, and withdrawing a confirmed strike, are an admin's on
+ * every intake.** Reopening a refused *proposal* stays a reviewer's call, or a reviewer
+ * would lose their own false-positive recovery.
  */
 const REVIEW_MOVES: (Move<Status, SubmissionActor, UserSubmission> & { name: ReviewAction })[] = [
   { name: 'accept', from: OPEN_REVIEW_STATUSES, to: 'accepted', by: REVIEWERS, when: acceptable },
@@ -158,19 +157,14 @@ export const SUBMISSION_MACHINE = defineStateMachine<Status, SubmissionActor, Us
     (actor) => !(REVIEWERS as readonly SubmissionActor[]).includes(actor),
   ),
   /**
-   * ⚠ **A reviewer is a manager holding the `update` grant, not merely a
-   * manager named on the row.** The collection's own `update` is wider: when
-   * the role grants deny, `createAccessConfig` falls back to document-level
-   * manager access, so whoever a submission's `manager` field names may edit
-   * that row with no grant at all (`accessConfigs.ts`). Reading the
-   * collection's `update` here would make being assigned a proposal authority
-   * to publish the Events row accepting it writes. `holdsCollectionPermission`
-   * is the grant alone.
-   *
-   * A request carrying no manager is nobody's: screening, delivery, the block
-   * endpoint and the repeat-signup fold each name themselves instead.
+   * ⚠ **A reviewer is a manager holding the `update` grant, not merely a manager named
+   * on the row.** Where the role grants deny, `createAccessConfig` falls back to
+   * document-level manager access (`accessConfigs.ts`), so reading the collection's own
+   * `update` here would make being assigned a proposal authority to publish the Events row.
    */
   person: (req) => {
+    // A request carrying no manager is nobody's: screening, delivery, the block endpoint
+    // and the repeat-signup fold each name themselves instead.
     if (req.user?.collection !== 'managers') return null
     if (!holdsCollectionPermission({ req, collection: 'user-submissions', operation: 'update' })) {
       return { refused: 'You do not have permission to review submissions.' }

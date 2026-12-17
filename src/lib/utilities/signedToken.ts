@@ -1,41 +1,26 @@
 import { errors, jwtVerify, SignJWT } from 'jose'
 
 /**
- * Signed, self-contained tokens for logged-out email links — a JWT (HS256)
- * over the Payload `secret`, with no server-side store.
- *
- * **The crypto is `jose`'s, not ours.** This module used to hand-roll HMAC,
- * base64url and a timing-safe compare, and by the time three link types wanted
- * one there were three copies of it. `jose` is already in the tree as Payload's
- * own dependency — it signs the auth JWTs — so this is the primitive the
- * framework already trusts, and pinning to the same version keeps one copy in
- * the install.
- *
- * What that buys beyond deleting code: the algorithm is pinned on verify, so a
- * token can't talk us into `none` or into an asymmetric alg; `exp` is checked
- * by the library against an injectable clock; and an authentic-but-aged token
- * raises a distinct error, which is what lets a caller say "this link expired"
- * rather than "this link is wrong".
- *
- * `kind` is carried as the JWT **audience**, which `jwtVerify` checks natively.
- * A token minted for one link type therefore cannot be replayed against
- * another — the verification fails before any claim is read.
+ * Signed, self-contained tokens for logged-out email links — a JWT (HS256) over
+ * the Payload `secret`, with no server-side store. **The crypto is `jose`'s, not
+ * ours**: it is already in the tree as Payload's own dependency, and pinning the
+ * same version keeps one copy in the install.
  */
 
-/** The only algorithm signed or accepted. Pinned on both sides. */
+/**
+ * The only algorithm signed or accepted, pinned on both sides: a token cannot
+ * talk us into `none` or into an asymmetric alg.
+ */
 const ALGORITHM = 'HS256'
 
 export interface SignedTokenOptions {
   /** Discriminates link types (the JWT audience); verification requires a match. */
   kind: string
   /**
-   * Lifetime, or `null` for a token that never expires.
-   *
-   * Never-expiring is right for a narrow, idempotent action whose link may be
-   * clicked arbitrarily late — the reminder unsubscribe link is the case: it
-   * can only ever unsubscribe the one registration named in its signed claims,
-   * doing so twice is a no-op, and an expiry would break legitimate links
-   * months into a course while preventing nothing.
+   * Lifetime, or `null` for a token that never expires. Never-expiring suits a
+   * narrow, idempotent action clicked arbitrarily late: the reminder unsubscribe
+   * link only ever unsubscribes the one registration in its signed claims, and an
+   * expiry would break real links months into a course while preventing nothing.
    */
   ttlMs: number | null
 }

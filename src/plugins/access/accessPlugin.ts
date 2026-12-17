@@ -47,18 +47,10 @@ export interface AccessPluginOptions {
  *
  * @example
  * ```typescript
- * plugins: [
- *   accessPlugin({
- *     enabled: true,
- *     bypassPermissions: (user, context) => {
- *       if (user.collection === 'managers') {
- *         if (user.type === 'inactive') return 'deny'
- *         if (user.type === 'admin') return 'allow'
- *       }
- *       return 'continue'
- *     },
- *   }),
- * ]
+ * accessPlugin({
+ *   bypassPermissions: (user) =>
+ *     user.type === 'inactive' ? 'deny' : user.type === 'admin' ? 'allow' : 'continue',
+ * })
  * ```
  */
 export function accessPlugin(options: AccessPluginOptions = {}): (config: Config) => Config {
@@ -90,24 +82,18 @@ export function accessPlugin(options: AccessPluginOptions = {}): (config: Config
             ...(collection.auth && {
               afterRead: [...(collection.hooks?.afterRead ?? []), stripLockedFieldsOnSelfRead],
             }),
-            // `access.create` runs before the field pass, so a create that
-            // states no language is only answerable here — appended last, so
-            // it reads whatever the collection's own hooks settled on. It
-            // attaches everywhere and answers for its own collections, off the
-            // `flattenedFields` a write decision reads: a verdict taken here
-            // instead would have to walk the raw `fields`, reproducing
-            // Payload's flattening rule a second time. See
-            // localeScopedWrites.ts (#980).
+            // `access.create` runs before the field pass, so a create stating no
+            // language is only answerable here, appended last to read whatever the
+            // collection's hooks settled on. Deciding in `access` would mean walking
+            // raw `fields`, redoing Payload's flattening — localeScopedWrites.ts (#980).
             beforeValidate: [
               ...(collection.hooks?.beforeValidate ?? []),
               restrictCreateToRequestLocale,
             ],
           },
-          // Apply role-based access control (preserve existing overrides).
-          // `readVersions` and `unlock` are derived from the MERGED `update` by
-          // one table-driven pass, so an override carries into version history
-          // and into the login-lockout reset too — see accessConfigs.ts
-          // (#719, #748).
+          // `readVersions` and `unlock` are derived from the MERGED `update` by one
+          // table-driven pass, so an override carries into version history and into
+          // the login-lockout reset too — see accessConfigs.ts (#719, #748).
           access: withDerivedGrants(
             {
               ...createAccessConfig(
@@ -119,11 +105,11 @@ export function accessPlugin(options: AccessPluginOptions = {}): (config: Config
             },
             ['readVersions', 'unlock'],
           ),
-          // ⚠ A duplicate runs create access with EMPTY data, so it cannot see
-          // the copied `region` or `parent` — and reads are project-wide, so a
-          // region manager could copy any class or region into an area they do
-          // not own. Set here because being region-scoped is what forces it: a
-          // slug added to `REGION_SUBTREE_COLLECTIONS` needs no second edit.
+          // ⚠ A duplicate runs create access with EMPTY data, so it cannot see the
+          // copied `region` or `parent` — and reads are project-wide, so a region
+          // manager could copy any class into an area they do not own. Set here, so
+          // a slug added to `REGION_SUBTREE_COLLECTIONS` needs no second edit.
+
           // ⚠ **A conditional spread, because this key may only ever be written
           // `true`.** `sanitizeConfig` runs after every plugin and gives an auth
           // collection `disableDuplicate ?? true`, so writing `false` here would

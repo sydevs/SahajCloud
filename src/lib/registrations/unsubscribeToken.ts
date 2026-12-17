@@ -1,21 +1,11 @@
 import { signToken, verifyToken } from '@/lib/utilities/signedToken'
 
 /**
- * Signed unsubscribe-link token.
+ * Signed unsubscribe-link token: the kind and the claim shape.
  *
  * A session-reminder email's "Unsubscribe" link must work while logged out, so
  * it carries a self-contained token over `{ submissionId }`, signed with the
  * Payload `secret`. The page verifies the signature — no server-side store.
- *
- * **No expiry.** A reminder link may be clicked weeks into a multi-month
- * course, long after any reasonable TTL. The action it authorizes is narrow and
- * idempotent — it only ever unsubscribes the one submission named in the
- * (signed, unforgeable) claims, and doing so twice is a no-op — so a replayed
- * or aged link can't cause harm, while an expiry would break legitimate links
- * and prevent nothing. `ttlMs: null` in the shared helper is that choice.
- *
- * The crypto lives in `@/lib/utilities/signedToken`; this module is the kind
- * and the claim shape.
  */
 
 // ⚠ Versioned with the claim below — the integer now addresses a
@@ -33,12 +23,19 @@ export interface UnsubscribeTokenClaims {
  * - `valid` — signature matches (carries the claims).
  * - `invalid` — missing / malformed / tampered / bad signature (treat as 404).
  *
- * There is no `expired` state: these tokens never expire (see the module note).
+ * There is no `expired` state: these tokens never expire (see `signUnsubscribeToken`).
  */
 export type UnsubscribeTokenResult =
   { status: 'valid'; claims: UnsubscribeTokenClaims } | { status: 'invalid' }
 
-/** Sign an unsubscribe-link token for a registration. */
+/**
+ * Sign an unsubscribe-link token for a registration.
+ *
+ * **No expiry** (`ttlMs: null`). A reminder link may be clicked weeks into a
+ * multi-month course, long after any reasonable TTL, and unsubscribing the one
+ * submission the signed claims name is idempotent — so an aged or replayed
+ * link cannot cause harm, while an expiry would break legitimate links.
+ */
 export function signUnsubscribeToken(
   claims: UnsubscribeTokenClaims,
   secret: string,

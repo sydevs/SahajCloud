@@ -1,24 +1,15 @@
 /**
  * Document-Level Manager Access
  *
- * Collection-agnostic document-level access for managers. Any collection that
- * declares a `managers` (hasMany → managers) or `manager` (→ managers)
- * relationship grants read + update on its documents to the managers listed
- * there. A self-referential `parent` relationship lets a document inherit
- * managers from its ancestors, recursively.
+ * Any collection declaring a `managers` or `manager` relationship grants read +
+ * update on its documents to the managers listed there, and a self-referential
+ * `parent` inherits them from ancestors. Fields are found by introspection.
  *
- * Fields are discovered by introspection — no collection slugs are hardcoded —
- * so the behavior applies to any collection that adds the conventional fields
- * (currently Pages, Regions, and Clients).
+ * Inheritance resolves through the nested-docs `breadcrumbs` trail, so it costs
+ * ≤ 2 queries whatever the depth; a bare `parent` falls back to a guarded walk.
  *
- * Parent inheritance is resolved through the nested-docs `breadcrumbs` trail
- * (the ancestor chain `@payloadcms/plugin-nested-docs` maintains: `[root, …,
- * parent, self]`), which makes it depth-independent — ≤ 2 queries regardless of
- * tree depth. Collections with a bare `parent` and no `breadcrumbs` fall back to
- * a cycle-guarded recursive parent walk.
- *
- * All internal queries pass `overrideAccess: true` — they run *from inside* the
- * access layer, so re-running access checks would recurse infinitely.
+ * Every internal query passes `overrideAccess: true`: they run from inside the
+ * access layer, so re-checking access would recurse infinitely.
  */
 
 import type { ContentSlug } from './types'
@@ -172,12 +163,9 @@ function loadDoc(
 /**
  * Ids matching `where`, and nothing else off the row.
  *
- * The `select` is the point: without it each row arrives whole and runs its
- * full `afterRead` chain — on `clients` that decrypts every managed service's
- * `apiKey`, server-side, to collect a primary key (#822). Every query in this
- * module selects for that reason, `loadDoc` included. The casts are because the
- * slug is only known at runtime, so both the `select` and the returned doc
- * widen to a union of every collection's shape.
+ * The `select` is the point: without it each row arrives whole and runs its full
+ * `afterRead` chain — on `clients` that decrypts every managed service's `apiKey`
+ * to collect a primary key (#822). Every query here selects for that reason.
  */
 async function findManagedIds(
   req: PayloadRequest,
@@ -190,6 +178,8 @@ async function findManagedIds(
     depth: 0,
     pagination: false,
     overrideAccess: true,
+    // The slug is only known at runtime, so the `select` and the returned doc
+    // widen to a union of every collection's shape.
     select: { id: true } as never,
     req,
   })) as unknown as { docs: { id: number }[] }
@@ -245,33 +235,14 @@ async function loadManagedDocIds(
 
 /**
  * Ids of the roots the user directly manages plus every descendant, resolved at
- * most **once per `(collection, userId)` per request**.
+ * most **once per `(collection, userId)` per request** — why, in
+ * `docs/rules/access.md` (#749). The key lives here, not at the two call sites, so
+ * both share one entry: they resolve the identical set and normalize the id differently.
  *
- * Why it is memoized at all: "Document-level manager access" in
- * `docs/rules/access.md` (#749). The key belongs here rather than at the two
- * call sites (`accessConfigs.ts`, `regionSubtreeAccess.ts`) so both share one
- * entry — they resolve the identical set for `regions`, and they normalize the
- * user id differently, which one shared template literal settles.
- *
- * `fields` is deliberately out of the key: it is a pure function of
- * `collection`, already `WeakMap`-cached by `getDocManagerFields`.
- *
- * ⚠ **The memo pins the managed set for the life of `req`.** A request that
- * writes a `managers` field and then makes a *second* access decision on the
- * same `req` reads the pre-write set. Payload evaluates access before the write,
- * and the only `overrideAccess: false` **write** in `src/`
- * (`Events/endpoints/verifyEventAction.ts`) touches no manager field — every
- * other such call site is a read — so the window is narrow, but it is new.
- *
- * ⚠ **Do not lift this memo to the access function.** That answer depends on
- * `id` and `data`, which this key does not carry: `createAccessConfig` returns a
- * boolean about one document when `id` is set, `withDerivedGrants` strips
- * `id` so the two calls must disagree, and `scopeRegionSubtreeWrite` branches on
- * `data.parent` / `data.region`. It also resolves `roleScopeFromLocale`, and
- * `localeIsolatedReq` shares `req.context` by reference across locale copies, so
- * a locale-insensitive key there would hand one locale's roles to another
- * (#665). This load is safe on that count — it queries non-localized
- * relationship fields and reads only `doc.id`.
+ * ⚠ **Do not lift this memo to the access function.** That answer depends on `id`
+ * and `data`, which this key does not carry, and it resolves `roleScopeFromLocale`:
+ * `localeIsolatedReq` shares `req.context` by reference, so a locale-insensitive
+ * key there would hand one locale's roles to another (#665).
  */
 export function resolveManagedDocIds(
   req: PayloadRequest,
@@ -279,7 +250,13 @@ export function resolveManagedDocIds(
   userId: number | string,
   fields: DocManagerFields,
 ): Promise<number[]> {
+  // ⚠ **The memo pins the managed set for the life of `req`.** A request writing
+  // a `managers` field and then deciding access again on the same `req` reads the
+  // pre-write set; `src/`'s one `overrideAccess: false` write
+  // (`Events/endpoints/verifyEventAction.ts`) touches no manager field.
   return memoizeOnRequest(req, `managedDocIds:${collection}:${userId}`, () =>
+    // `fields` is out of the key: a pure function of `collection`, already
+    // `WeakMap`-cached by `getDocManagerFields`.
     loadManagedDocIds(req, collection, userId, fields),
   )
 }

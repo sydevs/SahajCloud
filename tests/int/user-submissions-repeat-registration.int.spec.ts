@@ -332,11 +332,10 @@ describe('a repeat registration updates the existing one', () => {
   })
 
   it('merges a REST create whose `select` hides the fields the hook keys on', async () => {
-    // ⚠ A create's `select` is a query parameter the caller sets, and nothing
-    // polices it: the client query gate only guards reads. It narrows the
-    // `afterRead` projection the `afterChange` hooks are handed, so a hook
-    // reading its inputs off `doc` can be switched off from the request — while
-    // `gateRegistration`, which reads `data`, has already waived `event_full`.
+    // ⚠ A create's `select` is a caller-set query parameter nothing polices: the
+    // client query gate only guards reads. It narrows the `afterRead` projection the
+    // `afterChange` hooks are handed, so a hook reading its inputs off `doc` can be
+    // switched off from the request — while `gateRegistration` reads `data` instead.
     const event = await createEvent({ registrationLimit: 1 })
     const address = email()
     const first = await register({ event: event.id, email: address, name: 'Ann' })
@@ -456,11 +455,10 @@ describe('a repeat registration updates the existing one', () => {
   })
 
   /**
-   * A repeat signup is a **create** — the merge above folds it in and then
-   * deletes the new row — so `spawnSubscribeFromRegistration` fires on every
-   * one of them. Without a dedupe the consent rows accumulate, each with its
-   * own status and delivery, and the provider is asked to subscribe the same
-   * address once per signup.
+   * A repeat signup is a **create** — the merge folds it in and deletes the new
+   * row — so `spawnSubscribeFromRegistration` fires on every one. Without a dedupe
+   * the consent rows accumulate, each with its own status and delivery, and the
+   * provider is asked to subscribe the same address once per signup.
    */
   describe('the mailing-list opt-in', () => {
     it('leaves one consent row however many times the registrant signs up', async () => {
@@ -476,13 +474,11 @@ describe('a repeat registration updates the existing one', () => {
     })
 
     /**
-     * Every status counts. Each is an answer about this person's consent, and
-     * a second row would neither deliver what the first could not nor
-     * overturn a refusal (#1099, decision 2A).
+     * Every status counts: each is an answer about this person's consent, and a
+     * second row would neither deliver what the first could not nor overturn a
+     * refusal (#1099, decision 2A).
      *
-     * The hook's `where` names no status at all, so these four are one code
-     * path. The list is the decision, pinned so narrowing it later has to be
-     * deliberate.
+     * The hook's `where` names no status, so these four are one code path.
      */
     it.each(['failed', 'rejected', 'spam', 'accepted'] as const)(
       'does not spawn a second one beside a consent row at %s',

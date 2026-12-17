@@ -54,14 +54,11 @@ const siblingReadsOf = (source: string): string[] => {
 }
 
 /**
- * `siblingData` is the data at the field's own level, so Payload's own
- * flattening answers which names that level declares: a `row`, a `collapsible`
- * and an unnamed `group` or `tab` hold no data, so their children belong to the
- * level above, while a named one contributes its own name and nothing inside it.
+ * `siblingData` is the data at the field's own level, so Payload's flattening answers
+ * which names it declares: a `row` or an unnamed `group` or `tab` holds none itself.
  *
- * `keepPresentationalFields` stays off: a `ui` field carries a name but no
- * data, so it never reaches `siblingData`, and admitting one would let this
- * spec pass the very shape it refuses.
+ * `keepPresentationalFields` stays off: a `ui` field has a name but never reaches
+ * `siblingData`, so admitting one would let this spec pass the shape it refuses.
  */
 const scopeOf = (fields: Field[]): Set<string> =>
   new Set(
@@ -145,11 +142,10 @@ const allSites = (): ConditionSite[] => {
 }
 
 /**
- * It runs over the real configs, which boot no Payload instance. A condition is
- * a closure, so its own source text is the only instrument: one that computes a
- * field name, or reads it through a helper, is invisible here. The two floors
- * and the parameter case below are what bound that — either the walk keeps
- * reaching what it claims to, or the lane goes red.
+ * It runs over the real configs, which boot no Payload instance. A condition is a
+ * closure, so its source text is the only instrument: one that computes a field name,
+ * or reads it through a helper, is invisible here. The two floors and the parameter
+ * case below bound that — either the walk keeps reaching, or the lane goes red.
  */
 describe('admin.condition reads a declared sibling', () => {
   const sites = allSites()

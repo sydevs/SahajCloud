@@ -29,24 +29,16 @@ class UndeclaredCheckKeyError extends Error {
 }
 
 /**
- * Execute one section's spec and return its `ReadinessReport`. Runs
- * `prepare` once, dispatches to each group's `evaluate`, then aggregates.
+ * Execute one section's spec and return its `ReadinessReport`.
  *
- * Group evaluators run via `Promise.allSettled` so a single failure
- * degrades to an `errored` placeholder group instead of sinking the
- * whole section. Programming errors (undeclared check keys) still throw
- * loudly — we don't want typos hiding behind the graceful-degradation
- * path.
+ * Group evaluators run via `Promise.allSettled`, so one failure degrades to an
+ * `errored` placeholder group instead of sinking the whole section; an undeclared
+ * check key still throws, so a typo cannot hide behind that path.
  *
- * The caller's request is passed through untouched, and copying it is the
- * reading section's job. One status global is several virtual fields, and
- * Payload awaits every field's `afterRead` in one `Promise.all`, so the
- * sections run concurrently on one request — while `createLocalReq` assigns
- * `locale` and `fallbackLocale` onto whatever request it is handed. So every
- * read takes a `localeIsolatedReq` copy (#982), which a copy here could not
- * replace: reads inside one section differ from each other too. A copy here
- * would also hide a section that forgot its own, since the spec asserting the
- * caller's request survives every section would then pass off this one.
+ * The caller's request passes through untouched — copying it is the reading section's
+ * job, because Payload awaits a global's virtual fields in one `Promise.all`, so the
+ * sections run concurrently while `createLocalReq` assigns `locale` and `fallbackLocale`
+ * onto whatever request it is handed. Each read copies through `localeIsolatedReq` (#982).
  */
 export async function runSection<TConfig, TSectionCtx>(
   spec: SectionSpec<TConfig, TSectionCtx>,

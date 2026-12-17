@@ -1,20 +1,15 @@
 /**
- * `pnpm seed file-transcripts` — ask for a transcript of every audio and video
- * file that has none (#1016).
+ * `pnpm seed file-transcripts` — a transcript for every audio/video file with none (#1016).
  *
- * Uploads are transcribed as they are saved from #1016 on, so this is the
- * one-off for files uploaded before it: about 40 short vibe-check prompts and a
- * handful of panel videos in production when it shipped. The 28 Path Step
- * intro recordings are not among them — the migration carried their hand-made
- * cues into transcripts.
+ * Uploads are transcribed as they are saved from #1016 on, so this is the one-off for files
+ * uploaded before it: about 40 short vibe-check prompts and a handful of panel videos. The 28 Path
+ * Step intro recordings are not among them — a migration carried their hand-made cues in.
  *
- * Each missing transcript is created the way an upload creates one
- * (`replaceTranscript`), so its run is queued and started by the
- * transcript's own hook, on the target's own server and with its own vendor key.
- * Re-running finds nothing left to do. `--dry-run` counts the files and stops.
+ * Each missing transcript is created the way an upload creates one (`replaceTranscript`), so the
+ * transcript's own hook queues and starts its run, on the target's own server and vendor key.
+ * Re-running finds nothing left to do; `--dry-run` counts the files and stops.
  *
- * ⚠ Each run costs a Lemonfox call, which is why this is never in the seed
- * order and runs only by name.
+ * ⚠ Each run costs a Lemonfox call, so this is never in the seed order and runs only by name.
  */
 import path from 'path'
 

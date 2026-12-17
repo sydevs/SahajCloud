@@ -5,15 +5,8 @@ import { errorResponse } from './errorResponse'
 /**
  * Admin-endpoint auth guard: the caller must be an **active** `managers` user.
  * The self-service counterpart to {@link requireActiveClient} (which guards
- * published API `clients`). Returns a `403` {@link Response} for anyone who is
- * not an active manager — unauthenticated callers, API clients, and `inactive`
- * managers alike — or `null` when allowed through. Handlers short-circuit on a
- * non-null return:
- *
- * ```typescript
- * const denied = requireActiveManager(req)
- * if (denied) return denied
- * ```
+ * published API `clients`). Returns a `403` {@link Response} to anyone else —
+ * unauthenticated callers, API clients and `inactive` managers alike.
  *
  * Rejecting `inactive` mirrors the access bypass (`bypassPermissions.ts`:
  * inactive → deny, checked before self-access), so an admin-panel self-service

@@ -12,10 +12,9 @@ import { MANAGER_EMAIL_FROM } from './senders'
 /**
  * Flatten nodemailer's `Address | string` forms to the strings Resend takes.
  *
- * Payload's adapter keeps only an `Address`'s `address`, so a region manager's
- * name would be dropped from Reply-To; it is written into the string here,
- * through `headerDisplayName`, which quotes a name holding a comma. An entry
- * with no `address` (nodemailer 10 made it optional) is dropped with a warning.
+ * Payload's adapter keeps only an `Address`'s `address`, dropping a region manager's name
+ * from Reply-To, so `headerDisplayName` writes it into the string here and quotes a name
+ * holding a comma. An entry with no `address` (nodemailer 10 made it optional) is warned on.
  */
 function toAddressList(
   value: SendEmailOptions['replyTo'],
@@ -48,16 +47,14 @@ function toAddressList(
 }
 
 /**
- * Production mail: Payload's own Resend adapter (`@payloadcms/email-resend`),
- * wrapped for the two things it leaves to us — Reply-To display names, and a
- * failed send reaching Sentry.
+ * Production mail: Payload's own Resend adapter (`@payloadcms/email-resend`), wrapped for
+ * the two things it leaves to us — Reply-To display names, and a failed send reaching Sentry.
  *
- * ⚠ **A failure is captured here, then thrown.** Most callers catch the throw to
- * answer "not sent" — the sign-in routes must answer uniformly whatever
- * happened — so nothing would otherwise reach the Sentry plugin, and a delivery
- * failure would exist only as a pino line (#320). No part of the message goes
- * with it: a `user-messages` send carries a viewer-authored subject, and that
- * collection sits in no project because it holds personal data.
+ * ⚠ **A failure is captured here, then thrown.** Most callers catch the throw to answer
+ * "not sent" — the sign-in routes must answer uniformly whatever happened — so nothing
+ * would otherwise reach the Sentry plugin, and a delivery failure would exist only as a
+ * pino line (#320). No part of the message goes with it: a `user-messages` send carries a
+ * viewer-authored subject, and that collection sits in no project: it holds personal data.
  */
 export const resendAdapter = (): EmailAdapter => {
   return (args) => {

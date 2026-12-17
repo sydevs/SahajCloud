@@ -6,24 +6,10 @@ import dotenv from 'dotenv'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 /**
- * Guards how the CLI-side entry points load `.env` files.
- *
- * Seeding a remote target takes its admin credentials from the shell:
- *
- *   ADMIN_TOKEN=… pnpm seed file-transcripts
- *
- * That only works while the loaders leave an already-set variable alone. The
- * original pair — `dotenv.config({ path: '.env' })` followed by
- * `dotenv.config({ path: '.env.local', override: true })` — did not: the blank
- * `ADMIN_TOKEN=` that local dev keeps in `.env.local` overwrote the value
- * passed on the command line, and `seeds/env.ts` then rejected it as missing.
- *
- * Three assertions below, because no one of them holds alone: the first pins
- * dotenv's own precedence semantics (an upgrade could change them), the second
- * pins that `loadEnvFiles` — the one `dotenv.config` call in the tree — asks
- * for those semantics *explicitly*, since dotenv 18 fills an omitted option
- * from the environment, and the third pins that nothing else loads env files,
- * which is what keeps the second a statement about every entry point.
+ * Seeding a remote target passes `ADMIN_TOKEN=…` in the shell, which works only while the
+ * loaders leave an already-set variable alone. The original `.env` then `.env.local` pair,
+ * the second with `override: true`, did not: the blank `ADMIN_TOKEN=` local dev keeps in
+ * `.env.local` erased the shell's value, and `seeds/env.ts` rejected it as missing.
  */
 
 const REPO_ROOT = path.resolve(__dirname, '../..')

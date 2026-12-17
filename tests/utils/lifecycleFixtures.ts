@@ -9,19 +9,12 @@ import { seedLatestVersion } from './storeInvalidEvent'
  *
  * ⚠ **Straight to the row, below the hooks.** Each lifecycle's guard refuses a
  * state change that names no writer (#1121), and most states a case needs to
- * start from are nobody's to write twice — a reviewer's own decision, or a
- * ladder step the job reaches over weeks. Writing the column directly says what
- * this is: the state the case starts from, never the transition under test.
- * Same reason `storeInvalidEvent` exists.
+ * start from are nobody's to write twice — a reviewer's own decision, or a ladder
+ * step the job reaches over weeks. The row is the state the case starts from,
+ * never the transition under test.
  *
- * ⚠ **Use it for the setup, never for the behaviour.** A case asserting that a
- * writer may make a move has to make the move, or it asserts nothing about the
- * guard.
- *
- * ⚠ **A collection carrying drafts needs its `latest: true` version row too**,
- * which is why this delegates to `seedLatestVersion`: `updateByID` loads the
- * document it is about to write from that row, so seeding the main row alone
- * leaves the next ordinary save putting the old state back.
+ * ⚠ **Setup, never the behaviour.** A case asserting that a writer may make a
+ * move has to make the move, or it asserts nothing about the guard.
  */
 export function setLifecycleState(args: {
   payload: Payload
@@ -30,6 +23,10 @@ export function setLifecycleState(args: {
   data: Record<string, unknown>
 }): Promise<unknown> {
   const { payload, collection, id, data } = args
+  // ⚠ A collection carrying drafts needs its `latest: true` version row too:
+  // `updateByID` loads the document it is about to write from that row, so
+  // seeding the main row alone leaves the next ordinary save putting the old
+  // state back.
   if (hasDraftsEnabled(payload.collections[collection]?.config)) {
     // `seedLatestVersion` is typed to the two collections its own callers seed;
     // the body is slug-agnostic, and a collection with no version row throws

@@ -25,12 +25,10 @@ export const HISTORY_WINDOW_HOURS = 24
 export const REPEAT_SENDER_MAX = 5
 
 /**
- * How many of a sender's recent rows are loaded to judge them.
- *
- * A hard cap, because the duplicate check compares bodies in memory and so
- * needs the rows themselves. Comfortably above `REPEAT_SENDER_MAX`, so the
- * threshold is reachable, and small enough that a sender blasting thousands of
- * submissions costs one bounded read rather than a table scan.
+ * How many of a sender's recent rows are loaded to judge them. The duplicate check
+ * compares bodies in memory, so the rows themselves are needed: above
+ * `REPEAT_SENDER_MAX`, so the threshold stays reachable, and low enough that a sender
+ * blasting thousands of submissions costs one bounded read rather than a table scan.
  */
 const HISTORY_SCAN_LIMIT = 50
 
@@ -43,23 +41,15 @@ export interface SenderHistory {
 }
 
 /**
- * Look up what this sender has been doing lately — **across every intake**,
- * which is the whole reason for one table. A sender hitting contact, proposals
- * and registrations is one history, and no per-collection design could express
- * that.
+ * Look up what this sender has been doing lately — **across every intake**, which is
+ * the whole reason for one table: a sender hitting contact, proposals and registrations
+ * is one history. An anonymous submission carries no `user`, so it has none here and is
+ * judged by the address checks alone.
  *
- * ⚠ **Both counts come off one bounded page**, selected by the indexed `user`
- * and `createdAt` columns. The duplicate check has to compare bodies in memory,
- * so the page is already loaded and counting `spam` over it costs nothing — a
- * second `count` query on `status` would buy only exactness above
+ * ⚠ **Both counts come off one bounded page**, selected by the indexed `user` and
+ * `createdAt` columns. The duplicate check has to compare bodies in memory, so the page
+ * is loaded anyway; a second `count` on `status` would buy only exactness above
  * `HISTORY_SCAN_LIMIT`, well past the threshold either way.
- *
- * ⚠ **The duplicate check is scoped to one sender**, unlike the cross-sender
- * check it descends from, which could see one payload blasted from many
- * addresses. That check needed a queryable `bodyHash` column, and
- * `user-submissions` has none — see the follow-up ticket named in this job's
- * docblock. An anonymous submission carries no `user`, so it has no history
- * here at all and is judged by the address checks alone.
  */
 export async function loadSenderHistory({
   req,
@@ -91,6 +81,9 @@ export async function loadSenderHistory({
     req,
   })
 
+  // ⚠ **The duplicate check sees one sender only**, unlike the cross-sender check it
+  // descends from, which caught one payload blasted from many addresses. shortcut: that
+  // needs a queryable `bodyHash` column, which `user-submissions` has yet to carry.
   return {
     spamCount: docs.filter(isSpamStrike).length,
     duplicate:
@@ -101,17 +94,13 @@ export async function loadSenderHistory({
 /**
  * A stable digest of a submission's free text, for the duplicate check.
  *
- * Keys are **sorted** before hashing, because `submissionData` is an array and
- * its order is whatever the caller sent — two identical submissions with their
- * pairs in a different order must hash the same, or the check sees nothing.
+ * Keys are **sorted** before hashing: `submissionData` is an array in whatever order
+ * the caller sent it, and two identical submissions must still hash alike.
  *
- * Returns `null` when there is no free text to compare: a submission carrying
- * only a name and an address is not "the same message" as another one, and
- * hashing the empty string would make every such row a duplicate of every other.
- *
- * `BODY_KEYS` is the prose keys only. `name`, `locale` and the context keys are
- * the same on every submission a person sends, so including them would make two
- * unrelated submissions from one visitor hash alike.
+ * `null` where there is no free text, because hashing the empty string would make every
+ * name-and-address row a duplicate of every other. `BODY_KEYS` holds the prose keys
+ * only — `name`, `locale` and the context keys repeat on every submission one person
+ * sends, so including them would make two unrelated ones hash alike.
  */
 export function hashSubmissionBody(entries: unknown): string | null {
   if (!Array.isArray(entries)) return null

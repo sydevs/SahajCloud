@@ -10,21 +10,16 @@ export type RetiredGroupSeed = Record<string, Record<string, string> | string[]>
 const PLACEHOLDER = 'Old copy'
 
 /**
- * Seeds the keys a retired leaf group still holds in a migrated database, past
- * the vanished field and the validator, putting the group's jsonb columns back
- * first.
+ * Seeds the keys a retired leaf group holds, past the vanished field and validator.
  *
  * ⚠ **Call it per case, not once.** A save rewrites the locales row, and a
  * column no field declares any more is not carried over — so seeding in
- * `beforeAll` would leave a sweep running against an empty group.
+ * `beforeAll` leaves a sweep running against an empty group.
  *
- * ⚠ **This lane builds its schema from today's config with `push`, so a group
- * a producer has retired has no column here** — while production, and any
- * database the migration chain built, still holds one: a retired group's column
- * is dropped a deploy later than its keys, so the boot's rename can read it
- * (`src/globals/AGENTS.md`). The `ADD COLUMN IF NOT EXISTS` pair supplies what
- * this lane no longer builds, which is why a frozen sweep naming the column
- * directly can run at all.
+ * ⚠ **This lane builds its schema from today's config with `push`, so a retired
+ * group has no column here** — while production, and any database the migration
+ * chain built, still holds one, dropped a deploy later than its keys so the boot's
+ * rename can read it (`src/globals/AGENTS.md`). Hence `ADD COLUMN IF NOT EXISTS`.
  */
 export const seedRetiredGroups = (payload: Payload, table: string, groups: RetiredGroupSeed) =>
   withSchema(payload, async (tx) => {

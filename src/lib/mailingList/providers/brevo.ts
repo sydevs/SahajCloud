@@ -12,14 +12,9 @@ import { statusFailure } from '../types'
 /**
  * Subscribe one address to a Brevo list.
  *
- * **Always single opt-in**, and the admin UI says so rather than pretending
- * otherwise: `POST /v3/contacts` adds the contact immediately, and Brevo's own
- * double opt-in is a different call needing a template id and a redirect URL —
- * fields the generic provider trio does not carry. So this adapter never
- * returns `pending`, and `doubleOptIn` is not rendered for it.
- *
- * `updateEnabled` makes a repeat address a no-op update rather than a 400, so
- * there is no already-a-member branch to write.
+ * **Always single opt-in**: Brevo's double opt-in needs a template id and redirect
+ * URL the generic provider trio does not carry, so this never returns `pending`
+ * and `doubleOptIn` is not rendered. `updateEnabled` makes a repeat a no-op.
  */
 async function subscribeBrevo(args: SubscribeArgs): Promise<MailingListResult> {
   const { config, email, name, locale, source, signal } = args

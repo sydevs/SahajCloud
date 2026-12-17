@@ -70,12 +70,10 @@ export interface SidebarEventItem {
 }
 
 /**
- * Which bucket each stage falls in, declared once for every stage.
- *
- * ⚠ **An exhaustive `Record`, never a `switch` with a `default:`.** That
- * `default:` silently labelled both pre-adoption stages "verified" until #624
- * added explicit cases, and would have done it again for any stage added
- * since (#1121).
+ * Which bucket each stage falls in, declared once for every stage. ⚠ **An exhaustive
+ * `Record`, never a `switch` with a `default:`.** That `default:` silently labelled both
+ * pre-adoption stages "verified" until #624 added explicit cases, and would have done it
+ * again for any stage added since (#1121).
  */
 const BUCKET_BY_STAGE: Record<VerificationStage, EventBucket> = {
   verified: 'verified',
@@ -131,23 +129,18 @@ export function sortEventsIntoBuckets(events: SidebarEventInput[]): SidebarEvent
 // --- Regions ---
 
 /**
- * A region's level in the geographic tree (Country → Region → City → Venue).
- *
- * Local shorthand — every signature below names the level. Not exported: a
- * caller naming it once should write `Region['level']`, so there is one
- * definition and no chain of re-exports to keep honest. Declaring a *second
- * union* here is what let the `center` → `venue` rename typecheck cleanly while
- * leaving stale values below; the import is type-only, so nothing of
- * `@/payload-types` reaches the client bundle this module feeds.
+ * A region's level in the geographic tree (Country → Region → City → Venue). Local
+ * shorthand, not exported: a caller naming it writes `Region['level']` instead, because a
+ * *second union* spelled here is what let the `center` → `venue` rename typecheck while
+ * leaving stale values below. The import is type-only: `@/payload-types` stays out of the bundle.
  */
 type RegionLevel = Region['level']
 
 /**
- * The level a node's direct child would have — the natural "add child" target
- * (Country → Region, Region → City, City → Venue). A Venue is a leaf, so it
- * has no child level. This is the inverse of the Regions collection's
- * `ALLOWED_PARENT_LEVELS`; a Country can technically also parent a City, but a
- * Region is the conventional next level down, so that's what "add child" offers.
+ * The level a node's direct child would have — the natural "add child" target, and the
+ * inverse of the Regions collection's `ALLOWED_PARENT_LEVELS`. A Country can technically
+ * parent a City too, but a Region is the conventional next level down, so that is what
+ * "add child" offers.
  */
 const CHILD_LEVEL: Record<RegionLevel, RegionLevel | null> = {
   country: 'region',

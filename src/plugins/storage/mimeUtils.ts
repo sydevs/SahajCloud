@@ -11,22 +11,8 @@ export type MimeCategory = 'image' | 'video' | 'other'
 /**
  * Determine the media category for a given MIME type
  *
- * Used to route files to appropriate storage backends:
- * - 'image' → Cloudflare Images
- * - 'video' → Cloudflare Stream
- * - 'other' → R2 Storage (PDFs, audio, etc.)
- *
- * @param mimeType - The MIME type to classify (e.g., 'image/jpeg', 'video/mp4')
- * @returns The media category
- *
- * @example
- * ```typescript
- * getMimeCategory('image/jpeg')     // returns 'image'
- * getMimeCategory('video/mp4')      // returns 'video'
- * getMimeCategory('application/pdf') // returns 'other'
- * getMimeCategory('audio/mpeg')     // returns 'other'
- * getMimeCategory(undefined)        // returns 'other'
- * ```
+ * The routing the storage adapters and the URL field factories share: `image`
+ * → Cloudflare Images, `video` → Cloudflare Stream, `other` → R2 (PDFs, audio).
  */
 export function getMimeCategory(mimeType: string | undefined): MimeCategory {
   if (!mimeType) return 'other'

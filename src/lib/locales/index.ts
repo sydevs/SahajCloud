@@ -110,10 +110,9 @@ export function matchLocale(lang: string | null | undefined): LocaleCode | null 
 /**
  * The language of a code that need not be a locale, for a caller holding one.
  *
- * ⚠ **An admin locale is not a language.** `pt-BR` and `en-AU` are two of our
- * locales and neither is an ISO 639-1 code, so anything feeding a value into a
- * `getLanguageOptions()` field — `Events.languages`, and the batch default an
- * import falls back to — needs the base subtag rather than the locale.
+ * ⚠ **An admin locale is not a language.** `pt-BR` and `en-AU` are locales but
+ * not ISO 639-1 codes, so anything feeding a `getLanguageOptions()` field —
+ * `Events.languages`, and an import's batch default — needs the base subtag.
  *
  * ⚠ **`req.locale` is request-supplied and need not be a locale at all.**
  * `?locale=all` reaches here as `'all'`, whose base subtag is `'all'` — not a

@@ -231,17 +231,15 @@ describe('eventsGeoJson endpoint', () => {
     })
 
     /**
-     * sydevs/SahajCloud#670. This handler forwards `where` verbatim and catches its own
-     * errors, so Payload's root `afterError` hook — which only `routeError` invokes —
-     * never sees a cast failure raised here. Without the explicit
-     * `mapPostgresCastError` call in the catch, this is a flat 500 naming nothing.
-     *
-     * `eventType` is a `select` field (`Events.ts`), hence a Postgres enum column, and
-     * the OpenAPI docs advertise filtering on it — so this is a documented client route,
-     * not a contrived one. Driven against a real Postgres because the SQLSTATE is the
-     * whole assertion. A mocked `find` could only re-assert the fixture.
+     * sydevs/SahajCloud#670. This handler forwards `where` verbatim and catches its own errors, so
+     * Payload's root `afterError` hook — which only `routeError` invokes — never sees a cast
+     * failure raised here: without the explicit `mapPostgresCastError` in the catch, this is a
+     * flat 500 naming nothing. Driven against real Postgres — the SQLSTATE is the whole assertion.
      */
     it('returns 400 naming the value when a where filter fails an enum cast', async () => {
+      // `eventType` is a `select` field (`Events.ts`), hence a Postgres enum column, and the
+      // OpenAPI docs advertise filtering on it — a documented client route, not a contrived one.
+      // A mocked `find` could only re-assert the fixture.
       const { status, body } = await callGeoJson({
         ...SELECT,
         where: { eventType: { equals: 'bogus' } },
@@ -537,11 +535,10 @@ describe('eventsGeoJson endpoint', () => {
     })
 
     it('keeps an event whose final occurrence is today until midnight in its own timezone', async () => {
-      // A one-off whose only occurrence is *now* — so it has already happened,
-      // yet the event stays listed because its local day has not ended. Anchored
-      // to the current instant rather than a fixed clock: end-of-local-day is at
-      // or after `now` in every timezone, so this cannot straddle a midnight.
-      // The timezone contrast itself is pinned in tests/unit/schedule-status.spec.ts.
+      // A one-off whose only occurrence is *now* — already happened, yet the event stays listed
+      // because its local day has not ended. Anchored to the current instant rather than a fixed
+      // clock: end-of-local-day is at or after `now` in every timezone, so this cannot straddle a
+      // midnight. The timezone contrast itself is pinned in tests/unit/schedule-status.spec.ts.
       const firstDate = new Date().toISOString()
       const endsToday = await createEvent('Ends Today', {
         firstDate,
@@ -571,12 +568,10 @@ describe('eventsGeoJson endpoint', () => {
     })
 
     it('drops an event whose trailing occurrence is excluded', async () => {
-      // Two occurrences 60 days apart, straddling now: one 30 days back, one 30
-      // days ahead. Excluding the future one pulls lastDate into the past, so the
-      // event leaves the feed — while the same un-excluded rule stays. The two
-      // start half an hour apart only because the same rule at the same minute
-      // would be refused as a duplicate class.
-      // Dates are calendar-anchored at midday so no local date can drift.
+      // Two occurrences 60 days apart, straddling now. Excluding the future one pulls lastDate
+      // into the past, so the event leaves the feed — while the same un-excluded rule stays. The
+      // two start half an hour apart only because the same rule at the same minute would be
+      // refused as a duplicate class, and are anchored at midday so no local date can drift.
       const day = (offsetDays: number) =>
         new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10)
       const schedule = {

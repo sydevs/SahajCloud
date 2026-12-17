@@ -214,11 +214,10 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
     })
 
     /**
-     * ⚠ Through a **client** create, which is the only way one really arrives.
-     * The spawn hook used to read `doc.senderEmail`, and that now resolves
-     * through `users` under the caller's access — which a client lacks — so a
-     * Local-API create (overrideAccess) would pass while every real opt-in
-     * spawned nothing.
+     * ⚠ Through a **client** create, the only way one really arrives. The spawn
+     * hook resolves the sender through `users` under the caller's access, which a
+     * client lacks — so a Local-API create (overrideAccess) would pass while every
+     * real opt-in spawned nothing.
      */
     it('spawns the opt-in subscribe row for a client registration', async () => {
       const event = await publishedEvent()
@@ -279,12 +278,10 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
     })
 
     /**
-     * ⚠ Asserted on `contactPhone`, and the column is the point (#948). The
-     * guard listed four `proposed.*` paths — `description`, `contactName`,
-     * `address`, `title` — while the screening job walked the whole column, so
-     * a link in any other proposable free-text column earned a clean 201 and
-     * then a terminal `spam` bin an hour later, with nothing told to the
-     * sender. `contactPhone` is live proof the list was already short.
+     * ⚠ Asserted on `contactPhone`, and the column is the point (#948). The guard
+     * listed four `proposed.*` paths while the screening job walked the whole column,
+     * so a link in any other proposable free-text column earned a clean 201 and a
+     * terminal `spam` bin an hour later, with nothing told to the sender.
      */
     it('refuses a link in a proposable Events column no path list named', async () => {
       await expect(
@@ -359,11 +356,10 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
     })
 
     /**
-     * ⚠ What a fixture cannot prove: the scanned set is read off the config
-     * this app boots with. The columns are walked here rather than listed, so
-     * a path list replacing the derivation fails on the column it forgot
-     * rather than at a submitter — the mirror of
-     * `screen-submissions.int.spec.ts`' exemption walk.
+     * ⚠ What a fixture cannot prove: the scanned set is read off the config this
+     * app boots with. The columns are walked here rather than listed, so a path list
+     * replacing the derivation fails on the column it forgot rather than at a
+     * submitter — the mirror of `screen-submissions.int.spec.ts`' exemption walk.
      */
     it('leaves no proposable plain-text Events column unscanned at create', () => {
       const eventFields = payload.collections.events.config.flattenedFields
@@ -627,21 +623,17 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
   })
 
   /**
-   * ⚠ Every case here runs through the **API** path, and that is the point.
-   * The requirement is `required` plus `admin.condition` since the #791 review,
-   * and a condition is widely assumed to be an admin-UI affordance — so these
-   * assert the rule where an API client meets it, not where a form renders.
-   * (Payload evaluates the condition server-side and skips `required` with it:
-   * `payload/dist/fields/hooks/beforeChange/promise.js`.)
+   * ⚠ Every case here runs through the **API** path, and that is the point. The
+   * requirement is `required` plus `admin.condition` since the #791 review, and a
+   * condition reads as an admin-UI affordance — but Payload evaluates it server-side
+   * and skips `required` with it: `payload/dist/fields/hooks/beforeChange/promise.js`.
    */
   describe('the per-type form requirement', () => {
     /**
      * The per-field messages a Payload `ValidationError` **buries**: its own
-     * `message` is composed from the field labels alone ("The following field
-     * is invalid: Form"), so `rejects.toThrow(/…/)` can only ever match a
-     * label. Reading `data.errors` is what tells "refused by this field, for
-     * this reason" apart from "refused by the write guard, three steps
-     * earlier" — every case below throws something.
+     * `message` is composed from the field labels alone, so `rejects.toThrow(/…/)`
+     * can only ever match a label. `data.errors` is what tells "refused by this
+     * field" apart from "refused by the write guard, three steps earlier".
      */
     const refusalFor = async (promise: Promise<unknown>): Promise<string[]> => {
       try {
@@ -681,12 +673,10 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
     })
 
     it('accepts a formless subscribe row that carries an event', async () => {
-      // The exemption a registration opt-in relies on: the spawned consent row
-      // has no form of its own, and its `event` is both the link back to the
-      // registration and what resolves the target list at delivery
-      // (`hooks/spawnSubscribeFromRegistration.ts`). Asserted here as well as
-      // through the spawn path, because the spawn is what would break if the
-      // condition gating `required` lost this clause.
+      // The exemption a registration opt-in relies on: the spawned consent row has
+      // no form of its own, and its `event` resolves the target list at delivery
+      // (`hooks/spawnSubscribeFromRegistration.ts`). Asserted here too, because the
+      // spawn is what breaks if the condition gating `required` loses this clause.
       const event = await testData.createEvent(payload, { manager: manager.id })
       const doc = await send({
         type: 'subscribe',
@@ -833,12 +823,10 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
     })
 
     /**
-     * A client may name **another** service's subscribe form, deliberately
-     * (#791 review). A registration opt-in already spawns a subscribe row for
-     * whichever service runs the class, so cross-service subscription is
-     * reachable regardless, and a gate on the direct path would only make the
-     * two routes disagree. Asserted rather than left unpinned, so re-adding
-     * the gate is a red test rather than a silent narrowing.
+     * A client may name **another** service's subscribe form, deliberately (#791
+     * review). A registration opt-in already spawns a subscribe row for whichever
+     * service runs the class, so cross-service subscription is reachable anyway and
+     * a gate on the direct path would only make the two routes disagree.
      */
     it('accepts a subscribe row naming another service’s form', async () => {
       const foreignForm = (await payload.create({
@@ -868,10 +856,8 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
       // Every access rule and retention window keys on `type`, and a manager
       // holds update. `admin.readOnly` is the admin UI only.
       //
-      // The manager has to hold `user-submissions: update` AND be one the row is
-      // actually reachable by, or the per-row scope refuses the update first
-      // and this proves nothing about the field. So: a region manager — the
-      // listing is the role — who is also the form's own recipient.
+      // The manager must also be one the row is reachable by, or the per-row scope
+      // refuses the update first and this proves nothing about the field.
       const listed = await testData.createManager(payload, {
         name: 'Meddling Manager',
         email: 'meddler@example.com',
@@ -1040,16 +1026,11 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
 
   describe('subject composition', () => {
     it('does not echo the title of an unpublished event', async () => {
-      // `event` is client-writable, and `titleOf` elevates — so without the
-      // published check a create-only client could name any event id and read
-      // its title back out of `subject`, one row at a time, routing around the
-      // published-only narrowing its own reads get.
+      // `event` is client-writable and `titleOf` elevates, so without the published
+      // check a create-only client could read any event's title out of `subject`.
       //
-      // ⚠ Asserted on a **proposal**, not a registration. Since #797 a client
-      // registration naming an event it cannot read is refused 404 outright, so
-      // the registration shape no longer reaches `titleOf` at all — and a case
-      // that cannot reach the code it names is not covering it. A proposal is
-      // not gated, so it still is the shape that probes this.
+      // ⚠ Asserted on a **proposal**: since #797 a client registration naming an
+      // unreadable event is refused 404 before `titleOf` runs at all.
       const draft = await testData.createEvent(payload, { manager: manager.id })
       await payload.update({
         collection: 'events',
@@ -1116,15 +1097,10 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
   })
 
   describe('the review projections', () => {
-    // ⚠ Both are `virtual` fields with an `afterRead` hook, and Payload runs
-    // field `afterRead` hooks on the response of a **create** — with no
-    // `findMany` argument, so their own list-read guard does not fire there.
-    // `loadTargetEvent` reads the named event with `overrideAccess: true,
-    // draft: true, trash: true`, and `mergeProposal` returns the whole
-    // document. Without field-level `read` access denying clients, a published
-    // key could POST a proposal naming any event id and read that event back
-    // out of the 201 body — past the published-only filter (which applies on
-    // `read` alone), past the trash filter, and past the `select` requirement.
+    // ⚠ Both are `virtual` fields whose `afterRead` hook runs on a **create**
+    // response with no `findMany` argument, so their own list-read guard never fires
+    // there. Without field-level `read` denying clients, a published key could POST
+    // a proposal naming any event id and read it back out of the 201 body.
     it('are absent from a client’s create response, even naming a draft event', async () => {
       const draft = await testData.createEvent(payload, { manager: manager.id })
       await payload.update({

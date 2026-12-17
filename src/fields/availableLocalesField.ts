@@ -24,17 +24,15 @@ export interface AvailableLocalesFieldOptions {
 /**
  * The set of languages a web project offers.
  *
- * Two invariants, both here rather than in a consumer because a stored value
- * that breaks one is a wrong `hreflang` on every page:
+ * Two invariants, both here rather than in a consumer because a stored value that breaks
+ * one is a wrong `hreflang` on every page:
  *
  * 1. **`en` is always available.** Every other locale falls back to it.
- * 2. **A locale can only be offered once code translates it** — a committed
- *    machine file (`src/lib/translations/AGENTS.md`). Otherwise the SEO
- *    cluster promises a crawler a page in a language the CMS renders as
- *    English. Publishing a locale only releases its editors' overrides.
+ * 2. **A locale can only be offered once code translates it** — a committed machine file
+ *    (`src/lib/translations/AGENTS.md`); otherwise the SEO cluster promises a crawler a page
+ *    in a language the CMS renders as English. Publishing only releases editors' overrides.
  *
- * Supplying `validate` replaces Payload's built-in one, so this composes the
- * built-in `select` validator rather than reimplementing it.
+ * `validate` replaces Payload's built-in one, so this composes the `select` validator.
  */
 export function availableLocalesField({
   description,

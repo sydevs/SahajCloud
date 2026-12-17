@@ -82,88 +82,25 @@ const openapi = {
 /**
  * GET /api/atlas/seo?route=/gb/london&locale=fr
  *
- * Everything a host page needs to render one atlas route: its `<head>` metadata
- * **and** the content it renders as children of `<sahaj-atlas>`, in one call
- * (#645, stage C3 of the white-label & SEO programme).
+ * Everything a host page needs to render one atlas route: its `<head>` metadata **and** the
+ * content it renders as children of `<sahaj-atlas>`, in one call (#645).
  *
- * **Keyed by route, not by id.** What a consumer holds is the `?atlas=/gb/london`
- * string off its own URL. An id-keyed endpoint would make every consumer resolve
- * path → id first — two round trips per page render, and the same resolution
- * logic written once in PHP and once in TypeScript, which is precisely what
- * "generated once, served as data" exists to avoid. The route is parsed with the
- * **same rule the widget applies to the same string** (see `./atlasRoute`), so
- * the server-rendered page and the widget that upgrades over it can never
- * disagree about which document a URL names.
+ * **Keyed by route, not by id**, and parsed by the same rule the widget applies to the same string
+ * (`./atlasRoute`), so a server-rendered page and the widget upgrading over it can never disagree
+ * about which document a URL names; an id-keyed one would resolve path → id in PHP and TS both.
  *
- * **A route is keyed by its terminal segment**, so ancestry that has gone stale
- * — a region moved in the tree, a country re-slugged to its ISO code (#556) —
- * still resolves, and the `route` and `canonical` in the answer name the URL the
- * host should redirect to. The alternative would 404 every inbound link into a
- * restructured subtree, which is the opposite of what an SEO endpoint is for.
- *
- * **Why it lives in SahajCloud rather than a shared package.** Only this service
- * can walk region ownership to the client that owns a region's canonical URLs
- * (#640), and only it holds the Lexical description. Three consumers in three
- * toolchains — Vike/TypeScript, PHP, and the widget — would otherwise need three
- * implementations of all of it.
- *
- * **Contract notes a consumer must not guess at:**
- *
- * - `canonical` is the route on **the owner's page in `locale`**, else We
- *   Meditate's page in it (sydevs/SahajAtlasWeb#667), where the route is listed in that
- *   language; elsewhere it names the English page, else the first offered language's (#1391), so
- *   it is not always the document's `webUrl`. `alternates` is one row per listed language, and
- *   `x-default` is the owner's setup page.
- * - `jsonLd` is **already serialized and escaped** for a
- *   `<script type="application/ld+json">`. Emit it verbatim; do not
- *   re-serialize it and do not HTML-escape it again.
- * - **No HTML crosses this wire.** A description arrives as
- *   `content.paragraphs`, plain text, one entry per block. The WordPress plugin
- *   echoes this into a template that never passes through `wp_kses`, so markup
- *   we emit is markup nothing downstream sanitizes.
- * - A **region has no description** in the CMS, so `description` is `null` and
- *   `og:description` is absent on a region route. The host writes that line, in
- *   its own language — we would only be able to write it in English.
- * - `og:site_name` is deliberately absent: the host knows what site it is.
- * - A region's `content.events` covers **the region and everything beneath it**,
- *   capped at 50; `content.eventCount` is the true total.
- * - **The atlas root is answered, not refused** (#739). `/` and every bare view
- *   route (`/search`, `/calendar`, `/filters`, `/online`, `/share`, `/add`) return one
- *   document, of `type: 'root'`, with `id: null`, `route: '/'` and empty
- *   `breadcrumbs`. Those are the routes most hosts mount, so refusing them left
- *   the one page a host links from its own nav as the only page with no
- *   metadata of its own. Its title and description are seeded on
- *   `sy-atlas-translations`, and its `canonical` is the caller's own verified
- *   mount page — a host remains free to ignore both and write its own.
- * - A **404 now means the string is not a route we will read** — carrying a
- *   query, fragment or whitespace, or over the segment cap — or names a region
- *   or event that does not exist. "Names nothing" and "is not a route" are
- *   deliberately different answers. A route past
- *   {@link MAX_ATLAS_ROUTE_LENGTH} is a **400**: the query schema refuses it
- *   before the parser sees it, as it does an empty one.
- * - A root route's `description` is `null` in any locale carrying none — the
- *   same rule a region follows, and since #778 that is a locale outside the ten
- *   the seed writes. Its `title` is always a
- *   non-blank string, because `<title>` is mandatory markup, and it exhausts
- *   the locale's own words before it borrows another language's —
- *   {@link getRootSeoStrings} owns that order, and `./rootStrings` is the only
- *   place it is written down.
- *
- * Registered at the config root rather than on a collection because the route
- * may name a region *or* an event, so no collection owns it — which means the
- * usage plugin's `beforeOperation` gates don't fire for the handler itself, so
- * `requireClientAccess` and `countClientRead` stand in for them (see
- * `docs/rules/endpoints.md`). The collection reads it forwards *do* run them, so
- * published-only access and project visibility apply as usual, and the meter is
- * idempotent per request, so they add nothing to the one count (#891).
- *
- * Returns `AtlasSeoResponse` (see ./responseTypes).
+ * **It lives here, not in a shared package**: only this service can walk region ownership to the
+ * client that owns a region's canonical URLs (#640), and only it holds the Lexical description.
  */
 export const atlasSeo: Endpoint = {
   path: '/atlas/seo',
   method: 'get',
   custom: { openapi },
   handler: async (req) => {
+    // Registered at the config root (the route may name a region *or* an event), so the usage
+    // plugin's `beforeOperation` gates never fire for the handler: `requireClientAccess` and
+    // `countClientRead` stand in for them (`docs/rules/endpoints.md`, #891). The reads it
+    // forwards do run them, so published-only access and project visibility still apply.
     const denied = requireClientAccess(req)
     if (denied) return denied
 
@@ -173,6 +110,10 @@ export const atlasSeo: Endpoint = {
     // locale union the reads take, without a cast.
     const locale: LocaleCode = parsed.data.locale ?? DEFAULT_LOCALE
 
+    // **Keyed by the terminal segment**, so stale ancestry — a region moved, a country re-slugged
+    // to its ISO code (#556) — still resolves, and the answer's `route` and `canonical` name the
+    // URL the host should redirect to. A route past {@link MAX_ATLAS_ROUTE_LENGTH}, or an empty
+    // one, is a 400 instead: the query schema refuses it before the parser is reached.
     const target = parseAtlasRoute(parsed.data.route)
     if (!target) return errorResponse('That is not a valid atlas route.', 404)
 
@@ -184,15 +125,26 @@ export const atlasSeo: Endpoint = {
 
     try {
       const requesting = requestingPageFrom(req, parsed.data)
+      // The atlas root is answered, not refused (#739): `/` and every bare view route come back as
+      // `type: 'root'`, titled from `sy-atlas-translations` and never blank — `./rootStrings` owns
+      // that fallback order. A `description` is `null` wherever the locale carries none (#778), a
+      // region's always. A region's `content.events` caps at 50, with `eventCount` the true total.
       const seo = await resolveAtlasSeo({ req, target, locale, requesting })
+      // "Names nothing" and "is not a route" are deliberately different answers: this 404 is a
+      // region or event that does not exist, the one above a string we refuse to read.
       if (!seo) return errorResponse('That route does not name a region or an event.', 404)
 
       // ⚠ **The one place the graph is serialized** (#1055), so no other reader
       // parses its way back out. Annotated, not inferred: `Response.json` takes
       // `unknown`, and dropping `jsonLd` would silently break 13 installed plugins.
+      // A consumer emits the string verbatim: already escaped for a `<script>`, never re-escaped.
       const { jsonLdGraph, ...rest } = seo
       const body: AtlasSeoResponse = { ...rest, jsonLd: jsonLdEscape(jsonLdGraph) }
 
+      // `canonical` is the route on the owner's page in `locale`, else We Meditate's
+      // (sydevs/SahajAtlasWeb#667); where the route is not listed in that language it names the
+      // English page (#1391), so it need not equal `webUrl`. No HTML crosses this wire: the
+      // WordPress plugin echoes `content.paragraphs` into a template `wp_kses` never sees.
       return Response.json(body, { headers: publicReadCacheHeaders(req, ['events', 'regions']) })
     } catch (error) {
       return readFailureResponse(req, error, 'Failed to build the SEO metadata for that route.', {

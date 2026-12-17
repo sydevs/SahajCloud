@@ -99,11 +99,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
   },
   /**
    * Flat, card-ready meditation returned by `GET /api/lectures/{id}/related-meditations`.
-   * Keep in lockstep with `MeditationCardData` in `src/lib/meditations/meditationShape.ts` —
-   * the shaper drops any meditation missing `title` / `durationMinutes` / a thumbnail URL,
-   * so those three are always present (non-null); `primaryNode` is present but nullable, and
-   * `narratorName` is best-effort (nullable).
-   * `additionalProperties: false` keeps the shape tight so no other Meditation field leaks.
+   * Keep in lockstep with `MeditationCardData` in `src/lib/meditations/meditationShape.ts`:
+   * the shaper drops any meditation missing `title` / `durationMinutes` / a thumbnail, so
+   * those three are non-null, `primaryNode` is nullable, and `narratorName` best-effort.
    */
   MeditationCardData: {
     type: 'object',
@@ -422,10 +420,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
   /**
    * The body content of the atlas landing page — `content` when `type` is `root`.
    *
-   * `additionalProperties: false` is load-bearing here, not tidiness: an
-   * event's `content` also carries a `paragraphs` array, so an open shape would
-   * match two branches of `AtlasSeoResponse.content`'s `oneOf` and a strict
-   * validator would reject a correct event response.
+   * `additionalProperties: false` is load-bearing, not tidiness: an event's `content` also
+   * carries `paragraphs`, so an open shape would match two branches of
+   * `AtlasSeoResponse.content`'s `oneOf` and a strict validator would reject a valid event.
    */
   AtlasSeoRootContent: {
     type: 'object',
@@ -610,11 +607,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
   AtlasWixRouteResponse: fromZod(wixRouteResponse) as OpenAPISchemaObject,
   AtlasWixSitemapEntry: fromZod(wixSitemapEntry) as OpenAPISchemaObject,
   /**
-   * Shape of 4xx response bodies emitted by the custom endpoints. Zod errors
-   * use `{ errors: ZodIssue[] }` (each issue has at minimum `message` + `path`);
-   * framesByNarrator's 404 emits `{ errors: [{ message }] }`. Both flow through
-   * this schema — `path` is declared optional to cover the narrator-not-found
-   * case.
+   * Shape of 4xx response bodies emitted by the custom endpoints. Zod errors use
+   * `{ errors: ZodIssue[] }` (each issue has at minimum `message` + `path`);
+   * framesByNarrator's 404 emits `{ errors: [{ message }] }`, so `path` is optional.
    */
   ErrorResponse: {
     type: 'object',

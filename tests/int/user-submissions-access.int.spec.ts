@@ -1,23 +1,14 @@
 /**
  * Who may read, create and update `user-submissions` (#723).
  *
- * The collection folds four intakes into one table, so the access rules that
- * used to be spread over three collections now have to be told apart *by row*.
- * Two halves, and both matter:
+ * The collection folds four intakes into one table, so rules once spread over three
+ * collections have to be told apart *by row*. The query-free grants (`hasPermission`) say
+ * whether a role reaches the collection at all; the per-row narrowing in
+ * `createAccessConfig` stops a manager's proposal grant handing them every registrant's
+ * address. The read cases use `overrideAccess: false`, so that `Where` is applied.
  *
- * - the query-free grants (`hasPermission`), which say whether a role reaches
- *   the collection at all;
- * - the per-row narrowing in `createAccessConfig`, which is the only thing
- *   stopping a manager's proposal grant from also handing them every
- *   registrant's address.
- *
- * The read cases go through `payload.find` with `overrideAccess: false`, so the
- * `Where` the access layer returns is actually applied. Asserting the grant
- * alone would say nothing about which rows come back.
- *
- * `users` is here too, for the two places a submission's sender is reachable
- * from: the join a manager reads them through, and the block an admin sets on
- * them (#630).
+ * `users` is here too, for the two places a submission's sender is reachable from: the
+ * join a manager reads them through, and the block an admin sets on them (#630).
  */
 import type { Payload, PayloadRequest } from 'payload'
 
@@ -317,20 +308,17 @@ describe('User submissions access', () => {
   })
 
   describe('the Users join', () => {
+    /**
+     * ⚠ Should any role regain `users: ['read']`, this case has to go back to asserting
+     * the join's own scope: read the registrant as that role and require
+     * `submissions.docs` to hold only the rows the per-row scope admits. A read refused by
+     * the collection proves nothing about a join.
+     */
     it('is unreachable, because no manager role reads a registrant', async () => {
-      // `Users.submissions` is a join on `user-submissions.user`, so a join
-      // running outside the joined collection's access would hand a manager
-      // reading a registrant every submission that registrant ever sent —
-      // contact messages addressed to somebody else included. The Atlas role
-      // held `users: ['read']` and made that reachable; #1068 withdrew it,
-      // since registrations moved to `user-submissions` (#723) and nothing
-      // needs it. So the leak is now closed one layer earlier, and this is the
-      // layer to assert.
-      //
-      // ⚠ Should any role regain `users: ['read']`, this case has to go back
-      // to asserting the join's own scope: read the registrant as that role
-      // and require `submissions.docs` to hold only the rows the per-row scope
-      // admits. A read refused by the collection proves nothing about a join.
+      // `Users.submissions` is a join on `user-submissions.user`, so a join running outside
+      // the joined collection's access would hand a manager reading a registrant every
+      // submission that registrant ever sent. The Atlas role held `users: ['read']`; #1068
+      // withdrew it once registrations moved to `user-submissions` (#723).
       for (const manager of [recipient, otherManager, eventAssignee]) {
         await expect(
           payload.find({

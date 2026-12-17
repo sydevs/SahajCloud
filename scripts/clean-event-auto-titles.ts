@@ -1,26 +1,14 @@
 #!/usr/bin/env node
 /**
- * Re-save every published class once its copy moved into translation rows:
+ * Re-save every published class once its copy moved into translation rows: it drops a stored
+ * auto-title, and restamps `label` (the English title, else the English auto-title) and the
+ * listing-quality count, which every save computes.
  *
- * - **drops a stored auto-title.** The auto-fill used to store "Evening
- *   Meditation at …" as the title; now a class with no title of its own reads
- *   the auto-title in each reader's language, so a stored English one would
- *   show to every reader in English. Recognised as the listing-quality tier
- *   recognises it (`isAutoFilledTitle`, #611), in the row's own language.
- * - **restamps `label`** (the English title, else the English auto-title) and
- *   the listing-quality count, which every save computes.
+ * The auto-fill used to store "Evening Meditation at …" as the title; a class with no title of
+ * its own now reads the auto-title in each reader's language, so a stored English one would show
+ * to every reader in English (#611).
  *
- * Also lists every class offered in more than one language, with the language
- * its copy was filed under, for a person to check: the migration filed it under
- * the first listed language (English for Kannada and English).
- *
- * **A dry run unless `--apply` is passed.** A class whose latest version is a
- * draft is left alone and listed: writing it would bury the draft.
- *
- * Usage:
- *   pnpm tsx scripts/clean-event-auto-titles.ts            # dry run
- *   pnpm tsx scripts/clean-event-auto-titles.ts --apply
- *
+ * Usage: `pnpm tsx scripts/clean-event-auto-titles.ts [--apply]`, a dry run without `--apply`.
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET.
  */
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -69,11 +57,14 @@ async function main(): Promise<void> {
   for (const event of docs) {
     const languages = event.languages ?? []
     const rows = event.titleTranslations ?? []
+    // A person checks these: the migration filed a multi-language class's copy under the first
+    // listed language (English for Kannada and English).
     if (languages.length > 1) {
       bilingual.push(
         `${event.id} [${languages.join(', ')}] filed as ${rows.map((row) => row.language).join(', ') || '—'}: ${event.label ?? ''}`,
       )
     }
+    // Writing a class whose latest version is a draft would bury the draft, so list it instead.
     if (event._status === 'draft') {
       drafts.push(event.id)
       continue

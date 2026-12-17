@@ -18,25 +18,14 @@ import { deriveTranscriptStatus, loadTranscriptJob, transcriptJobError } from '.
 /**
  * The timestamped cues of one recording, one row per source.
  *
- * Kept off the source itself: Meditations carries drafts and keeps three
- * versions, so a job writing there would push out the versions an editor
- * restores from, and would race their draft. It sits in the two projects that
- * carry `meditations` (`config/projects.ts`), so whoever may read a recording
- * may read its transcript — there is no second **read** permission to hold.
+ * Kept off the source itself: Meditations carries drafts and keeps three versions, so a job
+ * writing there would push out the versions an editor restores from. It sits in the projects
+ * carrying `meditations` (`config/projects.ts`), so a recording's readers read its transcript
+ * too, and holds no language column to disagree with the recording's own (#1016). It grants
+ * no write — `POST /api/meditations/:id/transcribe` (#984) gates on `meditations: update`.
  *
- * **No language column.** The language is the recording's — a meditation's
- * `locale`, a file's `spokenLanguage` — and a copy here could disagree with it
- * (#1016). The run and the glossary pass read it off the recording.
- *
- * Nor is there a write grant here. The one write an editor can ask for is
- * `POST /api/meditations/:id/transcribe` (#984), which gates on
- * `meditations: update` and writes these rows with `overrideAccess`, so the
- * authority to re-transcribe stays the authority to edit the meditation.
- *
- * A row lives exactly as long as its source: `deleteChildren` on `meditations`
- * and on `files` takes it before the parent row goes, so no source-less row can
- * exist and there is no orphan window to sweep. Trashing a parent is an
- * `update`, so a trashed one keeps its transcript until the permanent delete.
+ * `deleteChildren` on `meditations` and on `files` takes a row before its parent goes, so no
+ * source-less row can exist. Trashing a parent is an `update`, so it keeps its transcript.
  */
 export const Transcripts: CollectionConfig = {
   slug: 'transcripts',
@@ -46,11 +35,10 @@ export const Transcripts: CollectionConfig = {
         edit: { default: { Component: '@/components/admin/JobStageView/JobStageView' } },
       },
     },
-    // `processing` is every wait: a row waiting on a worker and one held by it
-    // are indistinguishable to a reader, so `status` spells neither separately.
-    // `staleAfterMs` releases the gate on a run lost to a restart, which would
-    // otherwise hold the row behind the waiting view for good — the job row it
-    // derives from stays incomplete with nothing left to finish it.
+    // `processing` is every wait: a row waiting on a worker and one held by it are
+    // indistinguishable to a reader, so `status` spells neither separately. `staleAfterMs`
+    // releases the gate on a run lost to a restart, which would otherwise hold the row behind
+    // the waiting view for good — its job row stays incomplete with nothing to finish it.
     custom: {
       jobStage: {
         runningStages: ['processing'],
@@ -66,21 +54,17 @@ export const Transcripts: CollectionConfig = {
   },
   fields: [
     {
-      // Polymorphic, so one value states exactly-one-of and `required` is that
-      // rule: there is no second column for "both" to fill. It costs no
-      // `NOT NULL` either — the value lives in `transcripts_rels`, not in a
-      // column here — and `unique` becomes one `UNIQUE(<target>_id, path)` per
-      // target there, so one transcript per meditation and per file both hold.
-      //
-      // ⚠ **Query it as `{ source: { equals: { relationTo, value } } }`, the
-      // one spelling Payload resolves.** `Where` is loosely typed, so two
-      // wrong ones compile and fail only at run time: a bare `source` throws
-      // `APIError('Not supported')` when the query is built, and
-      // `source.value` ORs one raw id column per target, matching meditation 5
-      // **or** file 5.
+      // ⚠ **Query it as `{ source: { equals: { relationTo, value } } }`, the one spelling
+      // Payload resolves.** `Where` is loosely typed, so two wrong ones compile and fail only
+      // at run time: a bare `source` throws `APIError('Not supported')`, and `source.value`
+      // ORs one raw id column per target, matching meditation 5 **or** file 5.
       name: 'source',
       type: 'relationship',
       relationTo: ['meditations', 'files'],
+      // Polymorphic, so one value states exactly-one-of and `required` is that rule: there is
+      // no second column for "both" to fill, and no `NOT NULL` either — the value lives in
+      // `transcripts_rels`. `unique` becomes one `UNIQUE(<target>_id, path)` per target there,
+      // so one transcript per meditation and per file both hold.
       required: true,
       unique: true,
     },
@@ -112,13 +96,10 @@ export const Transcripts: CollectionConfig = {
       admin: { hidden: true, readOnly: true },
     },
     {
-      // The run, kept so a reader can see what happened to it.
-      // `deleteJobOnComplete` is off for this reason (`payload.config.ts`).
-      //
-      // `maxDepth: 0` never populates it: `payload-jobs` is admin-only, and a
-      // client reading a recording reads its transcript, so the row must carry
-      // the id and nothing more. The two virtual fields below read the job
-      // themselves, with `overrideAccess`.
+      // The run, kept so a reader can see what happened to it; `deleteJobOnComplete` is off
+      // for this reason (`payload.config.ts`). `maxDepth: 0` never populates it: `payload-jobs`
+      // is admin-only and a client reading a recording reads its transcript, so the row carries
+      // the id alone. The two virtual fields below read the job with `overrideAccess`.
       name: 'job',
       type: 'relationship',
       relationTo: 'payload-jobs',

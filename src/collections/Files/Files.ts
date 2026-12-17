@@ -63,11 +63,10 @@ export const Files: CollectionConfig = {
     mp4UrlField({ collection: 'files' }),
     previewUrlField({ collection: 'files' }),
     jsonField({
-      // The recording's transcript cues, wherever the file is used (#1016): a
-      // Path Step's intro audio and panel videos read their subtitles here, in
-      // the language the recording is spoken in. A virtual field rather than a
-      // join, because a join on a populated upload answers bare ids at any
-      // depth. Hidden, because the panel below shows the same cues.
+      // The recording's transcript cues, wherever the file is used (#1016), in the
+      // language it is spoken in. A virtual field rather than a join, because a join
+      // on a populated upload answers bare ids at any depth. Hidden, because the
+      // panel below shows the same cues.
       name: 'subtitles',
       schemaTitle: 'Subtitles',
       schema: subtitlesSchema,
@@ -86,13 +85,10 @@ export const Files: CollectionConfig = {
       },
     }),
     {
-      // The language the recording is in (#1016), which its transcript is made
-      // in and a Path Step compares with the language being edited. Empty until
-      // someone states it or the first run detects it, which writes it here.
-      //
-      // ⚠ **Admins alone change it after upload.** Every editor role holds
-      // `files: create` and no `update` (`roles.ts`), so an editor states it on
-      // upload and reads it after.
+      // The language the recording is in (#1016), which its transcript is made in
+      // and a Path Step compares with the language being edited.
+      // ⚠ **Admins alone change it after upload**: every editor role holds
+      // `files: create` and no `update` (`roles.ts`).
       name: 'spokenLanguage',
       type: 'select',
       options: getLocaleOptions(),

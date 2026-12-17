@@ -236,13 +236,10 @@ describe('framesByNarrator endpoint', () => {
   })
 
   /**
-   * The handler-level cases above build `req` by hand and hardcode
-   * `locale: 'en'`, so none of them can see how `req.locale` is DERIVED. That
-   * is where #701 lived: the admin's hand-rolled fetch sent no `?locale=`,
-   * Payload resolved the default locale, and the gate read the manager's
-   * English roles — empty for a French-only manager, so 403.
-   *
-   * These drive Payload's real REST pipeline instead, as that manager.
+   * The handler-level cases above build `req` by hand and hardcode `locale: 'en'`, so none can see
+   * how `req.locale` is DERIVED — that is where #701 lived: the admin's fetch sent no `?locale=`,
+   * Payload resolved the default locale, and the gate read the manager's English roles, empty for
+   * a French-only manager, so 403. These drive the real REST pipeline instead, as that manager.
    */
   describe('REST path — locale resolution gates a non-default-locale manager', () => {
     let rest: RestClient

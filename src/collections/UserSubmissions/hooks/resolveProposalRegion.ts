@@ -9,15 +9,9 @@ import type { Region, SubmissionLocation } from '@/payload-types'
  * can match a venue) and the layers in `location` — matched against
  * `regions.mapboxId`.
  *
- * Only a venue or city becomes `region`, because an event must sit in one.
- * `routingRegion` takes the deepest match at whatever level, so delivery and a
- * region manager's own read still reach the manager above a city the atlas
- * does not have yet. A correction keeps its target's region. Every output
- * carries `systemFieldAccess`, which strips a client's own value before this
- * runs.
- *
- * Read without `req`: a nested read joining the create's transaction can take
- * the create down with it.
+ * Only a venue or city becomes `region`, because an event must sit in one. A
+ * correction keeps its target's region. Every output carries
+ * `systemFieldAccess`, which strips a client's own value before this runs.
  */
 export const resolveProposalRegion: CollectionBeforeValidateHook = async ({
   data,
@@ -36,6 +30,8 @@ export const resolveProposalRegion: CollectionBeforeValidateHook = async ({
   )
   if (ids.length === 0) return data
 
+  // Read without `req`: a nested read joining the create's transaction can take
+  // the create down with it.
   const { docs } = await req.payload.find({
     collection: 'regions',
     where: { mapboxId: { in: ids } },
@@ -51,8 +47,9 @@ export const resolveProposalRegion: CollectionBeforeValidateHook = async ({
 
   const anchorRegion = first('venue') ?? first('city')
   // Deepest first: a venue or city beats the state above it, which beats the
-  // country. One column, so the access clause and `deliverProposal` read an
-  // answer rather than walking a chain.
+  // country, so delivery and a region manager's own read still reach the manager
+  // above a city the atlas does not have yet. One column, so the access clause
+  // and `deliverProposal` read an answer rather than walking a chain.
   const routingRegion = anchorRegion ?? first('region') ?? first('country') ?? null
   return {
     ...data,

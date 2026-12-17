@@ -36,14 +36,11 @@ export function minutesOfDay(value: string | null | undefined): number | null {
 }
 
 /**
- * What to do with a wall time that does not exist, because the clocks moved
- * forward over it.
+ * What to do with a wall time that does not exist, because the clocks moved forward.
  *
- * ⚠ **`shift` is Temporal's default and it is silent.** `02:30` on a
- * spring-forward date becomes `03:30`, so a start time the caller accepted
- * reads back an hour later — and a start/end pair that was an hour apart can
- * come back inverted, which `scheduleFields`' own validator then refuses. A
- * caller with somebody to report to wants `reject`.
+ * ⚠ **`shift` is Temporal's default and it is silent.** `02:30` on a spring-forward
+ * date becomes `03:30`, so a start/end pair an hour apart can come back inverted and
+ * `scheduleFields`' own validator then refuses it. `reject` reports instead.
  */
 type GapPolicy = 'shift' | 'reject'
 
@@ -66,12 +63,10 @@ export function localWallTimeToInstant(
 ): string {
   const zoned = Temporal.ZonedDateTime.from(`${date}T${time}:00[${timeZone}]`)
 
-  // ⚠ **`disambiguation: 'reject'` is NOT the check for a gap** — it also
-  // refuses an AMBIGUOUS time, the hour a fall-back transition repeats. That
-  // time genuinely exists, so refusing it would reject a valid class one day a
-  // year. A gap is instead identified by the shift itself: `compatible` moves a
-  // nonexistent wall time forward, so the result reads back as a different
-  // wall time, while an ambiguous one round-trips unchanged.
+  // ⚠ **`disambiguation: 'reject'` is NOT the check for a gap** — it also refuses
+  // an AMBIGUOUS time, the hour a fall-back repeats, which genuinely exists: that
+  // would reject a valid class one day a year. A gap shows in the shift itself, since
+  // `compatible` moves a nonexistent wall time forward and an ambiguous one not.
   if (onGap === 'reject' && zoned.toPlainTime().toString({ smallestUnit: 'minute' }) !== time) {
     throw new RangeError(`${time} does not exist on ${date} in ${timeZone}`)
   }

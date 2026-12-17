@@ -1,20 +1,16 @@
 import type { CollectionConfig, Config, GlobalConfig } from 'payload'
 
 /**
- * Appends a component to the document controls of every entity a predicate
- * accepts, leaving the rest as they were.
+ * Appends a component to the document controls of every entity a predicate accepts.
  *
  * ⚠ **A global's slot sits under `components.elements`, a collection's under
- * `components.edit`.** `renderDocumentSlots` reads exactly those two paths, so
- * the other spelling type-checks, ships, and mounts nothing.
+ * `components.edit`.** `renderDocumentSlots` reads exactly those two paths, so the other
+ * spelling type-checks, ships, and mounts nothing.
  *
- * `component` is a string path, not an import: Payload resolves
- * `admin.components` through the generated import map, and importing a client
- * component into a config would pull it into the server graph.
- *
- * `beforeDocumentControls` is **additive**, rendered unconditionally beside the
- * Save button, so what one plugin appends cannot displace an entity's own
- * component or another plugin's.
+ * `component` is a string path, not an import: Payload resolves `admin.components`
+ * through the generated import map, and importing a client component into a config would
+ * pull it into the server graph. `beforeDocumentControls` is additive, so what one plugin
+ * appends cannot displace an entity's own component or another plugin's.
  */
 export function appendDocumentControl(
   config: Config,

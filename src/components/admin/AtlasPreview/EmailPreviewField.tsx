@@ -15,12 +15,10 @@ import { isRecord } from '@/lib/utilities/isRecord'
 const SETTLE_MS = 500
 
 /**
- * A rendered sample registration email, under the colours.
- *
- * The branding reaches exactly one thing a visitor receives, and until now a
- * manager could only find out by registering for one of their own classes. It
- * renders through the real template, server-side, so what it shows is what a
- * send produces.
+ * A rendered sample registration email, under the colours. The branding reaches
+ * exactly one thing a visitor receives, and a manager could otherwise only find
+ * out by registering for one of their own classes. It renders through the real
+ * template, server-side, so what it shows is what a send produces.
  */
 const EmailPreviewField: UIFieldClientComponent = ({ field }) => {
   const { id } = useDocumentInfo()
@@ -42,11 +40,9 @@ const EmailPreviewField: UIFieldClientComponent = ({ field }) => {
     if (id == null || !open) return
 
     // One render per pause in typing, not per keystroke: each is a full
-    // server-side template render. The abort is what keeps an older render from
-    // landing after a newer one and showing colours nobody is looking at.
-    //
-    // ⚠ Not `useDebouncedEffect`: it discards the effect's return value, so
-    // there is nowhere to hang the abort, and a stale render wins the race.
+    // server-side template render, and the abort keeps an older one from landing
+    // after a newer. ⚠ Not `useDebouncedEffect`: it discards the effect's return
+    // value, so there is nowhere to hang the abort and a stale render wins.
     const abort = new AbortController()
     const timer = setTimeout(async () => {
       const {

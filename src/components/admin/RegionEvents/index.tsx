@@ -6,19 +6,10 @@ import { RegionEventsTable } from './RegionEventsTable'
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
 
 /**
- * The Regions "Events" tab's table: every class in this region's **subtree**,
- * not only the ones stored against the node itself.
- *
- * A join resolves one reverse lookup, and `events.region` admits a city or a
- * venue only, so the native `on: 'region'` table is empty on a country and a
- * region — the absence #1145 answered by hiding the tab. The child-level tabs
- * reach their descendants through `breadcrumbs.doc`; events carry no
- * breadcrumbs, so the same trick is unavailable and the subtree is resolved
- * here instead, as `region: { in: … }` — the predicate the home's "Total
- * events" tile already counts by.
- *
- * ⚠ The stored `events` join still answers `on: 'region'` for every API reader.
- * This widening is the admin table's alone.
+ * The Regions "Events" tab's table: every class in this region's **subtree**. `events.region`
+ * admits a city or a venue only, so the native `on: 'region'` table is empty on a country or a
+ * region — the absence #1145 answered by hiding the tab. ⚠ That stored join still answers
+ * `on: 'region'` for every API reader; the widening is this table's alone.
  */
 const RegionEvents: JoinFieldServerComponent = async ({ clientField, id, path, req }) => {
   const regionId = Number(id)
@@ -31,6 +22,9 @@ const RegionEvents: JoinFieldServerComponent = async ({ clientField, id, path, r
   const stored = await readAsRequestUser(req, 'regions', regionId, { level: true })
   if (!stored) return null
 
+  // Events carry no `breadcrumbs`, so the subtree cannot be reached the way the
+  // child-level tabs reach theirs. It is resolved here as `region: { in: … }`,
+  // the predicate the home's "Total events" tile already counts by.
   const { chainById } = await getRegionTree(req)
 
   return (

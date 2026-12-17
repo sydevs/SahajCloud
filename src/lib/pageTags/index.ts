@@ -1,17 +1,14 @@
 /**
  * Page tag options.
  *
- * Shared across owners — the `pages` collection (the `tags` select options),
- * the configuration globals' Page tags and the richEditor `ContentIndexBlock` —
- * so it lives in `src/lib/` per project-structure rule 4 rather than in the
- * Pages collection folder (which a richEditor block must not reach into
- * cross-owner).
+ * Shared across owners — the `pages` collection's `tags` select, the configuration
+ * globals' Page tags, and the richEditor `ContentIndexBlock`, which must not reach into
+ * the Pages folder cross-owner — so it lives in `src/lib/` per project-structure rule 4.
  *
- * ⚠ **The list stays here, not on a configuration.** It is a `select`'s
- * options, so Payload builds the `pages` and `_pages_v` tag enums from it: a
- * value an editor typed into a document could never be one a page may carry.
- * Which of these tags *places* a page is the configuration's to say
- * (`src/lib/pageServices`).
+ * ⚠ **The list stays here, not on a configuration.** It is a `select`'s options, so
+ * Payload builds the `pages` and `_pages_v` tag enums from it: a value an editor typed
+ * into a document could never be one a page may carry. Which of these tags *places* a
+ * page is the configuration's to say (`src/lib/pageServices`).
  */
 
 /** The tags a reader filters pages by. Each has an `article.general.tag_*` label. */

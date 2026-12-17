@@ -43,12 +43,10 @@ const MapPreviewField: UIFieldClientComponent = ({ field }) => {
       if (origin) frame.contentWindow?.postMessage({ mode, type: PREVIEW_MODE_MESSAGE }, origin)
     }
 
-    // ⚠ **Sent again on the atlas's first message after each load**, not on the load
-    // alone. The atlas listens only once it has verified its preview token, which
-    // is after `load`, so a mode posted then is dropped and the map keeps the
-    // viewer's system theme while the toggle says otherwise. Its first message is
-    // the earliest proof it is listening; answering only the first keeps the
-    // repaint each mode change causes from echoing back forever.
+    // ⚠ **Sent again on the atlas's first message after each load**, not on the
+    // load alone. The atlas listens only once it has verified its preview token,
+    // after `load`, so a mode posted then is dropped. Its first message is the
+    // earliest proof it listens; answering only that one stops an echo forever.
     let heard = false
     const onLoad = () => {
       heard = false

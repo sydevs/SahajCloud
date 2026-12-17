@@ -1,22 +1,13 @@
 /**
- * Cloudflare Stream Webhook Handler
+ * The Cloudflare Stream webhook: Cloudflare notifies on a terminal state, and a
+ * ready video gets the downloads API call that enables MP4 — the last step
+ * before an `<video>` tag can play `/downloads/default.mp4`. A ready `files` row
+ * also starts its transcript (#1016), the one step here that needs Payload.
  *
- * Receives webhook notifications from Cloudflare when a video reaches a
- * terminal state (`ready` or `error`). For ready videos we call the downloads
- * API to enable MP4 downloads, which is the final step needed before an
- * `<video>` tag can play the file via `/downloads/default.mp4`.
- *
- * The webhook is account-scoped: only production subscribes to it. Dev
- * deployments have the route mounted but will 503 because the signing secret
- * is not set. See `docs/rules/storage.md`.
- *
- * The actual verification and processing logic lives in
+ * Account-scoped: only production subscribes, and a deployment with no signing
+ * secret 503s (`docs/rules/storage.md`). Verification and processing live in
  * `src/plugins/storage/cloudflareStreamWebhook.ts`, which reports its own
- * failures to Sentry (#1182). This file is just a Next.js route handler
- * wrapper.
- *
- * A ready video that is a `files` row also starts its transcript (#1016) —
- * the one step here that needs Payload, so it is booted only for that step.
+ * failures to Sentry (#1182).
  *
  * @see https://developers.cloudflare.com/stream/manage-video-library/using-webhooks/
  */

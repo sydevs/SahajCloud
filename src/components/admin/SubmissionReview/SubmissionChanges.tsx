@@ -67,13 +67,10 @@ function DiffLine({
 }
 
 /**
- * Emphasise the `Key:` at the start of each line of a rendered group, so the
- * block scans as a table rather than a paragraph.
- *
- * Walks the diff segments rather than the finished string, because a segment
- * can begin mid-line — only a key that genuinely starts a line is a key, and
- * "10:30" inside a value must not become one. `atLineStart` carries that
- * across segment boundaries.
+ * Emphasise the `Key:` at the start of each line of a rendered group, so the block scans as a
+ * table. Walks the diff segments rather than the finished string, because a segment can begin
+ * mid-line: "10:30" inside a value must not become a key, and `atLineStart` carries that across
+ * segment boundaries.
  */
 function blockPieces(segments: DiffSegment[]): React.ReactNode[] {
   const nodes: React.ReactNode[] = []
@@ -134,23 +131,16 @@ function WordDiff({ change }: { change: ProposedChange }) {
 }
 
 /**
- * The reviewer's whole job: what this submission would change about the event.
- *
- * Rendered as a **unified** diff — the current value struck out in red above
- * the proposed value in green — rather than side-by-side columns. With live
- * preview open this field gets about a third of the window, and a
- * current/proposed table wrapped every value onto three lines there.
- *
- * Long values (a description) collapse to a single line with just the edited
- * words highlighted; short ones stay as two lines, which is quicker to compare.
- *
- * Draws the `proposedChanges` virtual field, computed server-side because the
- * browser has the proposal but not the event it would land on (see
- * `computeReviewFields.ts`). Keeping the diffing there leaves this component
- * free of logic and unit-testable without a DOM.
+ * The reviewer's whole job: what this submission would change about the event. A **unified** diff
+ * — the current value struck out in red above the proposed value in green — and not side-by-side
+ * columns, because with live preview open this field gets about a third of the window, where a
+ * current/proposed table wrapped every value onto three lines.
  */
 const SubmissionChanges: FieldClientComponent = ({ field }) => {
   const { label } = field as JSONFieldClient
+  // `proposedChanges` is computed server-side (`computeReviewFields.ts`): the browser has the
+  // proposal but not the event it would land on. Keeping the diffing there leaves this component
+  // free of logic and unit-testable without a DOM.
   const { value } = useField<ProposedChange[]>()
   const changes = Array.isArray(value) ? value : []
 

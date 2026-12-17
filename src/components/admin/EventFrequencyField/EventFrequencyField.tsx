@@ -32,10 +32,8 @@ const LABEL = 'How often does this class meet?'
 /**
  * One control for two stored facts: whether a class is on-demand (`inactive`)
  * and how its schedule repeats (`schedule.recurrenceType`). It only writes the
- * form, so every other writer sets the two fields directly.
- *
- * Choosing On-demand leaves the recurrence alone — the schedule is hidden, not
- * cleared — so choosing a pace again restores it.
+ * form, so every other writer sets the two fields directly. On-demand leaves the
+ * recurrence alone — hidden, not cleared — so choosing a pace again restores it.
  */
 const EventFrequencyField: UIFieldClientComponent = ({ field, readOnly }) => {
   const inactive = useField<boolean>({ path: 'inactive' })

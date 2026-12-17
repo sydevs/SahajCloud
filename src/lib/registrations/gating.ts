@@ -22,16 +22,12 @@ export interface RegistrationGateRejection {
 const CONFLICT = 409
 
 /**
- * Decide whether a registration for `event` must be refused, and why. Pure: the
- * caller supplies a live `registrationCount` (for the capacity check) and `now`.
- * Returns the first applicable rejection, or `null` when registration is open.
+ * Decide whether a registration for `event` must be refused, and why. Pure: the caller
+ * supplies a live `registrationCount` and `now`. Returns the first applicable rejection,
+ * or `null` when registration is open.
  *
- * Order is deliberate — the most terminal / mode-level reason wins:
- * 1. `external` mode — the native endpoint doesn't own these registrations.
- * 2. ended — the schedule has fully run out (reuses `shouldFinish`).
- * 3. started — a limited-run course closes once its first session begins, and
- *    a session once it does.
- * 4. full — the count has reached the limit.
+ * Order is deliberate — the most terminal, mode-level reason wins: `external` mode (whose
+ * registrations the native endpoint does not own), then ended, then started, then full.
  */
 export function evaluateRegistrationGate(args: {
   event: RegistrationGateInput
@@ -74,13 +70,10 @@ export function evaluateRegistrationGate(args: {
 }
 
 /**
- * A limited-run course that has already begun. A course is a recurring schedule
- * (`recurrenceType`) with a defined end (`endingType` `count`/`until`, plus its
- * value). It binds to the whole run and closes at the first session
- * (`firstDate`, a stored UTC instant — a plain instant comparison is
- * timezone-correct). An open-ended recurring class (no ending) never closes, and
- * a one-off has no ongoing run to be mid-way through (an elapsed one-off is
- * caught by `shouldFinish` as `event_ended` instead).
+ * A limited-run course — a recurring schedule with a defined end — that has already begun.
+ * Registration binds to the whole run, so it closes at the first session (`firstDate` is a
+ * stored UTC instant, so a plain instant comparison is timezone-correct). An open-ended
+ * recurring class never closes, and an elapsed one-off is `shouldFinish`'s `event_ended`.
  */
 function isStartedLimitedCourse(
   schedule: Partial<EventSchedule> | null | undefined,

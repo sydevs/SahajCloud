@@ -13,35 +13,20 @@ import { testData } from 'tests/utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
- * End-to-end wiring for the usage plugin's four `beforeOperation` gates on the
- * **global** surface (#710). Before it, `GET /api/globals/*` was unmetered,
- * outside origin enforcement, and exempt from the `select` gate — while every
- * atlas widget boot and every WeMeditateWeb request reads a global.
- *
- * ## ⚠ `overrideAccess: false` is what makes these reads realistic
- *
- * It is not a convenience here, the way `overrideAccess: true` is in the
- * collection specs. The global wrapper (`onlyOnCallerAuthority`) uses this flag
- * as its internal-read exemption, so a spec that omitted it would read
- * `overrideAccess: true` — payload's local-API default — and every gate would
- * correctly skip, leaving four vacuous assertions.
- *
- * Payload's REST handler for a global never passes the flag, so a real client
- * read arrives `false`. That is what these reads reproduce. The sibling
- * `describe` at the bottom asserts the other half: an internal read, which
- * arrives `true`, is skipped.
- *
- * ⚠ **Reproducing a value is not pinning it.** Every case below supplies
- * `overrideAccess` itself, so together they prove the adapter and say nothing
- * about what payload hands it on a real request. If a REST global read ever
- * arrives with the flag `undefined` — a payload bump, a handler rewrite — all
- * three gates no-op and #710 ships inert with each of those cases still green.
- * `the REST default` at the bottom is what closes that: it drives
- * `handleEndpoints`, payload's own REST entry point, and supplies nothing.
+ * End-to-end wiring for the usage plugin's four `beforeOperation` gates on the **global** surface
+ * (#710). Before it, `GET /api/globals/*` was unmetered, outside origin enforcement, and exempt
+ * from the `select` gate — while every atlas widget boot and every WeMeditateWeb request reads a
+ * global.
  */
 /** The plaintext API key `restGet` authenticates with. See the fixture below. */
 const REST_API_KEY = 'globals-client-reads-spec-key'
 
+/**
+ * ⚠ `overrideAccess: false` is not a convenience here, the way `overrideAccess: true` is in the
+ * collection specs. The global wrapper (`onlyOnCallerAuthority`) uses that flag as its
+ * internal-read exemption, and payload's REST handler never passes it, so a real client read
+ * arrives `false`. Omit it and every one of #710's gates correctly skips, leaving a vacuous case.
+ */
 describe('client reads of a global (#710)', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
@@ -50,13 +35,11 @@ describe('client reads of a global (#710)', () => {
   let adminUserId: number
 
   /**
-   * A client request, exactly as API-key auth builds one: `req.user` is the
-   * client doc.
+   * A client request, exactly as API-key auth builds one: `req.user` is the client doc.
    *
-   * `roles` matters because these reads run under real access control (see the
-   * `overrideAccess` note above). A client role grants implicit read only over
-   * its own project's globals, so a `wm-*` read needs the web role, not the
-   * atlas one.
+   * `roles` matters because these reads run under real access control. A client role grants
+   * implicit read only over its own project's globals, so a `wm-*` read needs the web role, not
+   * the atlas one.
    */
   function clientReq(
     opts: { domain?: string | null; origin?: string; roles?: string[] } = {},
@@ -92,9 +75,8 @@ describe('client reads of a global (#710)', () => {
    * A real REST global read, authenticated with the test client's own API key.
    *
    * `handleEndpoints` is payload's public REST entry point — the same function
-   * `@payloadcms/next`'s `REST_GET` calls (see `tests/utils/restRequest.ts`).
-   * Nothing here passes `overrideAccess`: what the hooks see is whatever
-   * payload's own `findOne` operation defaults it to, which is the whole point.
+   * `@payloadcms/next`'s `REST_GET` calls (see `tests/utils/restRequest.ts`). Nothing here passes
+   * `overrideAccess`: the hooks see whatever payload's own `findOne` operation defaults it to.
    */
   async function restGet(path: string): Promise<{ status: number; raw: string }> {
     const response = await handleEndpoints({
@@ -129,12 +111,10 @@ describe('client reads of a global (#710)', () => {
 
   describe('the select gate', () => {
     it('refuses a client global read carrying no select', async () => {
-      // This also settles the one claim #710 could not settle from the
-      // checkout: a global read reports `operation: 'read'`. Two of the four
-      // hooks return early unless it does, so this refusal is only reachable
-      // if the gate saw that literal — behaviour, rather than a reading of
-      // payload's types. Were it spelled differently, metering would silently
-      // count nothing and this read would succeed.
+      // This also settles the one claim #710 could not settle from the checkout: a global read
+      // reports `operation: 'read'`. Two of the four hooks return early unless it does, so this
+      // refusal is only reachable if the gate saw that literal. Were it spelled differently,
+      // metering would silently count nothing and this read would succeed.
       await expect(
         payload.findGlobal({ slug: 'sy-atlas-config', req: clientReq(), overrideAccess: false }),
       ).rejects.toThrow(/select/)
@@ -152,18 +132,11 @@ describe('client reads of a global (#710)', () => {
     })
   })
 
-  // `onlyOnCallerAuthority` skips a *global* read made on our own authority, and
-  // nothing about this global's own arguments is unbounded. Its readiness fields
-  // are the catch: each one's `afterRead` fans out into **collection** reads,
-  // which get the gates raw, on a copy of the caller's `req` carrying the client
-  // by reference — and those reads are deliberately unpaginated.
+  // `onlyOnCallerAuthority` skips a *global* read made on our own authority, but a readiness
+  // field's `afterRead` fans out into **collection** reads that get the gates raw, unpaginated.
   //
-  // So a client selecting one is refused from inside SahajCloud, and that is the
-  // intended end state rather than a gap to wrap away (#889). `wm-app-status` is
-  // an operator report over cookie auth — the one global excluded from edge
-  // caching for that reason — and five of its six sections were already refused
-  // because their reads pass no `select`. `asTrustedReq` in `isolatedReq` would
-  // relax the select gate too, opening all six.
+  // So a client selecting one is refused from inside SahajCloud — the intended end state, not a
+  // gap to wrap away (#889). `asTrustedReq` in `isolatedReq` would relax the select gate too.
   describe('a readiness field is not a client surface', () => {
     it('refuses an app client the readiness fields of wm-app-status', async () => {
       await expect(
@@ -272,13 +245,11 @@ describe('client reads of a global (#710)', () => {
 
   describe('an internal global read is exempt', () => {
     it('is neither metered nor refused for passing no select', async () => {
-      // The shape every internal caller uses: `payload.findGlobal({ …, req })`,
-      // where `overrideAccess` defaults to true. The translations
-      // resolver re-reads its own global this way while serving a client read.
+      // The shape every internal caller uses: `payload.findGlobal({ …, req })`, where
+      // `overrideAccess` defaults to true. The translations resolver re-reads its own global this
+      // way while serving a client read.
       //
-      // Left ungated, this read would be refused 400 for carrying no select —
-      // which for the resolver is caught and logged, serving storage as it is
-      // — and metered a second time.
+      // Left ungated it would be refused 400 for carrying no select, and metered a second time.
       const before = await dailyRequests()
       const result = await payload.findGlobal({
         slug: 'sy-atlas-translations',
@@ -291,38 +262,17 @@ describe('client reads of a global (#710)', () => {
   })
 
   /**
-   * The wiring, not the adapter. Every other case in this file hands the hooks
-   * `overrideAccess: false`; these two hand them nothing and let payload's REST
-   * handler supply it.
-   *
-   * That makes this the one place the three gates can be observed reaching a
-   * real client request. `onlyOnCallerAuthority` returns early unless the
-   * flag is exactly `false`, so a default of `true` or `undefined` skips all
-   * four — and the refusal below becomes a 200. No assertion elsewhere can see
-   * that, which is how #710 could otherwise ship inert with a green suite.
-   */
-  /**
-   * The published-only gate, on the **global** surface.
-   *
-   * `createAccessConfig` constrains a client read of a draft-enabled entity to
-   * `{ _status: { equals: 'published' } }` unless the request carries a valid
-   * preview secret. On a collection that clause fires. On a global it never
-   * has: `collectionHasDrafts` resolves the slug through
-   * `req.payload.collections[...]`, and a global is not in that map, so it
-   * answers `false` and the clause is skipped entirely.
-   *
-   * The three translations globals all declare `versions.drafts`, so an
-   * ordinary client key plus `?draft=true` reads unpublished copy.
-   *
-   * ⚠ #777 raised the stakes: `/api/globals/<slug>` is now edge-cacheable, and
-   * `matchCacheableRead` keys on the pathname while the middleware gates
-   * `no-store` on the preview-secret *header*. So this read is not merely
-   * leaked, it is storable — `public, s-maxage=600` against a shared API key.
+   * The published-only gate, on the **global** surface. `createAccessConfig` constrains a client
+   * read of a draft-enabled entity to `{ _status: { equals: 'published' } }` unless the request
+   * carries a valid preview secret — but `collectionHasDrafts` resolves the slug through
+   * `req.payload.collections[...]`, where no global appears, so on a global the clause never fired.
    */
   describe('the published-only gate', () => {
     const PUBLISHED = 'Published widget label'
     const UNPUBLISHED = 'Unpublished draft widget label'
 
+    // The three translations globals all declare `versions.drafts`, so an ordinary client key
+    // plus `?draft=true` read unpublished copy until this gate.
     beforeAll(async () => {
       await payload.updateGlobal({
         slug: 'sy-atlas-translations',
@@ -398,6 +348,10 @@ describe('client reads of a global (#710)', () => {
     })
 
     it('serves published copy over REST with ?draft=true', async () => {
+      // ⚠ #777 raised the stakes: `/api/globals/<slug>` is edge-cacheable, and
+      // `matchCacheableRead` keys on the pathname while the middleware gates `no-store` on the
+      // preview-secret *header*. A leak here is not merely leaked but storable —
+      // `public, s-maxage=600` against a shared API key.
       const { status, raw } = await restGet(
         '/api/globals/sy-atlas-translations?select[common][chrome]=true&depth=0&draft=true',
       )
@@ -406,6 +360,12 @@ describe('client reads of a global (#710)', () => {
     })
   })
 
+  /**
+   * The wiring, not the adapter. Every other case in this file hands the hooks
+   * `overrideAccess: false`; these two hand them nothing and let payload's REST handler supply it.
+   * ⚠ Reproducing a value is not pinning it: were a REST global read to arrive with the flag
+   * `true` or `undefined`, all four gates no-op and #710 ships inert with the rest still green.
+   */
   describe('the REST default for overrideAccess', () => {
     it('refuses a REST client global read carrying no select', async () => {
       const { status, raw } = await restGet('/api/globals/sy-atlas-config')

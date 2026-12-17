@@ -23,25 +23,19 @@ import { resetUsageTask } from '@/plugins/usage'
 import { sourceFiles, sourceOf, SRC } from '../utils/importGraph'
 
 /**
- * Every queue a task schedules onto either runs unattended or says why it does
- * not.
+ * Every queue a task schedules onto either runs unattended or says why it does not.
  *
- * ⚠ The failure this pins leaves no trace at all. A `schedule` enqueues nothing
- * by itself: Payload calls `handleSchedules({ queue })` only from an `autoRun`
- * cron for that same queue. So a schedule on a queue with no entry is simply
- * never consulted — no error, no log line, no job row. `monthly` was in that
- * state for about ten months, and #715 fixed a crash on a path that had never
- * run (#878).
+ * ⚠ The failure this pins leaves no trace: Payload calls `handleSchedules({ queue })` only from an
+ * `autoRun` cron for that queue, so a schedule on a queue with no entry is never consulted.
+ * `monthly` sat there about ten months, and #715 fixed a crash on a path that had never run (#878).
  */
 
 /**
- * Every task Payload ends up with a schedule for — `src/jobs/index.ts`'s own,
- * plus the two a plugin appends to `jobs.tasks`.
+ * Every task Payload ends up with a schedule for — `src/jobs/index.ts`'s own, plus the two a
+ * plugin appends to `jobs.tasks`.
  *
- * ⚠ The plugin pair is the half that matters here. `tasks` alone is what the
- * first version of this spec read, which left the seam #878 came through
- * unguarded: a plugin task scheduling onto a dead queue would have passed. The
- * sweep below is what makes a third one impossible to forget.
+ * ⚠ The plugin pair is the half that matters. Reading `tasks` alone leaves the seam #878 came
+ * through unguarded, and the sweep below is what makes a third plugin task impossible to forget.
  */
 const SCHEDULED_TASKS: { schedule?: { queue?: string }[]; slug: string }[] = [
   ...tasks,
@@ -162,12 +156,10 @@ describe('Job schedules', () => {
   })
 
   /**
-   * ⚠ **A tick interval is a worst-case start delay, and a stall bound measured
-   * from the request has to carry it.** The `transcription` cron is the safety
-   * net for a kick lost to a restart, so a run it picks up starts a whole tick
-   * after the row was written and then spends the vendor's own timeout. Below
-   * that sum the Transcript tab calls a working run stalled, and the retry it
-   * then offers deletes the row under it.
+   * ⚠ **A tick interval is a worst-case start delay, and a stall bound measured from the request
+   * has to carry it.** The `transcription` cron is the safety net for a kick lost to a restart, so
+   * a run it picks up starts a whole tick late and then spends the vendor's own timeout. Below that
+   * sum the Transcript tab calls a working run stalled, and the retry it offers deletes the row.
    */
   it('lets a transcription the safety net picked up finish before calling it stalled', () => {
     const cron = JOB_AUTO_RUN.find((entry) => entry.queue === 'transcription')?.cron
@@ -257,11 +249,10 @@ describe('Job schedules', () => {
   })
 
   /**
-   * The assertions above read `JOB_AUTO_RUN`, so they are worth nothing unless
-   * the config is what hands it to Payload — through `jobAutoRun()`, which the
-   * `jobAutoRun` cases below pin to this same array everywhere but a preview.
-   * Checked as source text because importing `payload.config.ts` would build
-   * the whole config.
+   * The assertions above read `JOB_AUTO_RUN`, so they are worth nothing unless the config hands it
+   * to Payload through `jobAutoRun()`, which the `jobAutoRun` cases below pin to this same array
+   * everywhere but a preview. Checked as source text because importing `payload.config.ts` would
+   * build the whole config.
    */
   it('is the array the config passes to Payload', () => {
     expect(sourceOf(join(SRC, 'payload.config.ts'))).toContain('autoRun: jobAutoRun()')
@@ -270,11 +261,9 @@ describe('Job schedules', () => {
   /**
    * The other half of the same failure, and the half nothing covered.
    *
-   * ⚠ Every assertion above reads a task's `schedule`, so a queue only a
-   * `jobs.queue` call names is invisible to all of them. Such a row is enqueued
-   * for real and then waits forever, with no error and no log line — #878's
-   * failure exactly, reached from the other direction: there the queue had no
-   * tick, here the row's queue is simply one nothing ticks.
+   * ⚠ Every assertion above reads a task's `schedule`, so a queue only a `jobs.queue` call names
+   * is invisible to all of them. Such a row is enqueued for real and then waits forever, silently
+   * — #878 from the other direction: there the queue had no tick, here it is one nothing ticks.
    */
   describe('a queue a row is enqueued onto', () => {
     /** Files holding a `payload.jobs.queue(…)` call. */
@@ -282,11 +271,10 @@ describe('Job schedules', () => {
       sourceFiles(SRC).filter((file) => sourceOf(file).includes('jobs.queue('))
 
     /**
-     * ⚠ The case below asserts over a derived file set, so an empty one passes
-     * it silently. `jobs.queue(` is matched as text, so a rename upstream or a
-     * narrower `sourceFiles` empties the set while failing nothing else. Pin the
-     * count, never the names: the set is re-derived per call, so a third enqueue
-     * site is covered here with no edit.
+     * ⚠ The case below asserts over a derived file set, so an empty one passes it silently.
+     * `jobs.queue(` is matched as text, so a rename upstream or a narrower `sourceFiles` empties
+     * the set while failing nothing else. Pin the count, never the names: the set is re-derived
+     * per call, so a third enqueue site is covered here with no edit.
      */
     it('finds the files that enqueue a job row', () => {
       expect(enqueueingFiles().length).toBeGreaterThan(0)
@@ -311,14 +299,10 @@ describe('Job schedules', () => {
       })
 
     /**
-     * ⚠ The driven-queue scan below matches `queue: '<literal>'`, and neither
-     * shape it cannot see is checked at all. No `queue:` key takes `default`,
-     * whose one `autoRun` entry is the class import's safety net — so such a
-     * row rides a tick kept for another job, and nothing here would notice if
-     * that tick went. And `queue: CONSTANT`, the shape
-     * `plugins/login/invitations.ts` uses for its own name, reads as no queue at
-     * all. So a literal is the contract at an enqueue site: widen both this case
-     * and that scan before spelling one any other way.
+     * ⚠ The driven-queue scan below matches `queue: '<literal>'` and sees neither other shape: a
+     * row taking `default` rides the tick kept for the class import's safety net, and nothing here
+     * would notice that tick going, while `queue: CONSTANT` — how `plugins/login/invitations.ts`
+     * spells its own name — reads as no queue at all. Widen this case and that scan before either.
      */
     it('names its queue with a literal at every call', () => {
       const unnamed: string[] = []
@@ -338,11 +322,10 @@ describe('Job schedules', () => {
     })
 
     /**
-     * Read from the file's whole text rather than from inside the call, so a
-     * queue named by a `schedule:` entry or a queue-run helper in the same file
-     * is checked too. Over-inclusive on purpose: every queue named anywhere in
-     * a file that enqueues has to be driven, and checking one twice costs
-     * nothing.
+     * Read from the file's whole text rather than from inside the call, so a queue named by a
+     * `schedule:` entry or a queue-run helper in the same file is checked too. Over-inclusive on
+     * purpose: every queue named anywhere in a file that enqueues has to be driven, and checking
+     * one twice costs nothing.
      */
     it('is a queue something ticks, or one that says why not', () => {
       const driven = autoRunQueues()

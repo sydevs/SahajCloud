@@ -1,17 +1,14 @@
 /**
- * Access to the entities Payload creates itself — `payload-jobs`,
- * `payload-jobs-stats`, `payload-locked-documents`, `payload-preferences`,
- * `payload-migrations`, `payload-kv` — and to `jobs.access`.
+ * Access to the entities Payload appends itself (`payload-*`), and to `jobs.access`.
  *
- * `accessPlugin` never sees them: `sanitizeConfig` appends them after every
- * plugin has run, most with `Boolean(user)` access, which a published client's
- * API key satisfies. `restrictPayloadSystemEntities` sets their access on the
- * sanitized config instead (`src/plugins/access/systemEntities.ts`).
+ * `accessPlugin` never sees them: `sanitizeConfig` appends them after every plugin has run, most
+ * with `Boolean(user)` access, which a published client's API key satisfies.
+ * `restrictPayloadSystemEntities` sets theirs on the sanitized config instead
+ * (`src/plugins/access/systemEntities.ts`).
  *
- * ⚠ The write cases assert by **reading the row back** at `overrideAccess:
- * true`, not by the status alone. Before the fix, a client PATCH of another
- * user's preference row answered 200 *and* reassigned the row to the client —
- * only the row says which of the two a refusal prevented.
+ * ⚠ The write cases assert by **reading the row back** at `overrideAccess: true`, not by the
+ * status alone: before the fix a client PATCH of another user's preference row answered 200
+ * *and* reassigned the row to the client, and only the row tells the two apart.
  */
 import type { RestClient } from '../utils/restRequest'
 import type { Payload, PayloadRequest } from 'payload'
@@ -264,12 +261,10 @@ describe('Payload system entities access', () => {
     })
 
     /**
-     * ⚠ The one production path that queues a job carries a **client** `req`:
-     * `queueScreening` forwards it with no `overrideAccess`, and
-     * Payload defaults that to `true`, so admin-only `jobs.access.queue` is
-     * never consulted. That default is the whole reason the public intake
-     * still works, and it is a Payload internal — pin it here, or a version
-     * that flips it takes down every Atlas and app form submission.
+     * ⚠ The one production path that queues a job carries a **client** `req`: `queueScreening`
+     * forwards it with no `overrideAccess`, and Payload defaults that to `true`, so admin-only
+     * `jobs.access.queue` is never consulted. That default is a Payload internal and the whole
+     * reason public intake works — a version flipping it takes down every Atlas and app form.
      */
     it('still queues screening for a client submission over REST', async () => {
       const before = await payload.count({ collection: 'payload-jobs' })
@@ -314,11 +309,9 @@ describe('Payload system entities access', () => {
     })
 
     /**
-     * ⚠ **`admin.hidden` unregisters the routes as well as the nav entry**, so
-     * Payload's own `hidden: true` left the Jobs UI reachable by nobody — an
-     * admin could not queue a sweep or read a dry run's output. The override
-     * narrows it to admins rather than lifting it (#1013); access was already
-     * admin-only, and this is the half the admin panel reads.
+     * ⚠ **`admin.hidden` unregisters the routes as well as the nav entry**, so Payload's own
+     * `hidden: true` left the Jobs UI reachable by nobody — an admin could not queue a sweep or
+     * read a dry run's output. The override narrows it to admins rather than lifting it (#1013).
      */
     it('shows the Jobs UI to an admin and to nobody else', async () => {
       const jobs = payload.config.collections.find((entry) => entry.slug === 'payload-jobs')

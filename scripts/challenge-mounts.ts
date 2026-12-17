@@ -55,13 +55,6 @@ export function storedMounts(clients: readonly AuditedClient[]): StoredMount[] {
  * ⚠ **No date window.** A service with no domain can no longer report (`report.ts` refuses a host
  * outside `siteHosts`), so its rows are frozen at their last report. A window would hide exactly
  * the services this audit exists to find.
- *
- * A disabled service is judged as if re-enabled, with its own domain back on the list, so a row
- * from one names an embed that would still break.
- *
- * ⚠ **That counterfactual stays per row.** Lending every disabled domain to every service would
- * drop a mount the live gate refuses today, which is the one thing this audit exists to find.
- * `ownedBy` carries the owner instead, so such a row names the service to enable.
  */
 export function refusedMounts(
   mounts: readonly StoredMount[],
@@ -70,6 +63,10 @@ export function refusedMounts(
 ): RefusedMount[] {
   return mounts
     .filter(({ client, mount }) => {
+      // ⚠ **A disabled service is judged as if re-enabled, per row**, with its own domain back
+      // on the list, so a row from one names an embed that would still break. Lending every
+      // disabled domain to every service would instead drop a mount the live gate refuses today.
+      // `ownedBy` carries the owner, so such a row names the service to enable.
       const allowed = client.enabled ? patterns : [...patterns, ...siteHosts(client.site?.domain)]
       return !isParentAllowed(originOf(mount), allowed)
     })

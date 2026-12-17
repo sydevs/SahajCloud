@@ -10,18 +10,15 @@ const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home
 /**
  * Scroll the playing phrase into view when it moves off screen.
  *
- * A wheel, touch or scroll key pauses that for a few seconds, so following
- * never fights an editor reading elsewhere. Those events are the signal
- * because the scroll this hook starts fires none of them, while a plain
- * `scroll` listener could not tell the two apart.
+ * A wheel, touch or scroll key pauses that for a few seconds, so following never
+ * fights an editor reading elsewhere. They are the signal because the scroll this
+ * hook starts fires none of them, where a plain `scroll` listener cannot tell.
  *
- * ⚠ `' '` is deliberately not a scroll key here, although it scrolls a page:
- * every phrase is a `role="button"` that takes Space to play from, so reading
- * it as a manual scroll would stand following down on each one pressed.
+ * ⚠ `' '` is deliberately not a scroll key, although it scrolls a page: every
+ * phrase takes Space to play from, so it would stand following down on each press.
  *
- * `enabled` is false while there is nothing to follow. The hook is called
- * above the component's early returns, as the rules require, so without it
- * every meditation with no transcript would still listen on `window`.
+ * `enabled` is false with nothing to follow — the hook runs above the component's
+ * early returns, so a meditation with no transcript would otherwise listen on `window`.
  */
 export function useFollowPlayhead(
   container: RefObject<HTMLElement | null>,

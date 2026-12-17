@@ -33,18 +33,14 @@ export const markJobLost = (payload: Payload, id: number): Promise<unknown> =>
 /**
  * Invoke a job task's `handler` directly, bypassing the queue.
  *
- * Five int specs used to hand-roll this, and each one reached for
- * `Parameters<typeof SomeTask.handler>[0]` to type the args. That never
- * compiled: `TaskConfig['handler']` is `string | TaskHandler<TSlug>` — a task
- * may point at a module path instead of a function — and `Parameters<T>`
- * rejects the union (`TS2344`, 20 of #606 Phase 2's errors). The `typeof`
- * guard below narrows the union properly, so `TaskHandlerArgs<TSlug>` is
- * available for the stub fields and the whole thing typechecks without casts.
+ * Never type the args with `Parameters<typeof SomeTask.handler>[0]`: a task may
+ * point at a module path, so `TaskConfig['handler']` is `string | TaskHandler<TSlug>`
+ * and `Parameters<T>` rejects the union (`TS2344`, 20 of #606 Phase 2's errors).
+ * The `typeof` guard below narrows it, so `TaskHandlerArgs<TSlug>` types the stub
+ * fields with no casts.
  *
- * The return type comes from the generated `TypedJobs` output schema, so the
- * shapes each spec used to redeclare by hand (`ExpireResult`, `DigestResult`,
- * `SyncOutput`, …) are now checked against the job's real contract instead of
- * drifting from it.
+ * The return type comes from the generated `TypedJobs` output schema, so a spec
+ * checks its result against the job's real contract instead of redeclaring it.
  */
 export async function runTaskHandler<TSlug extends TaskType>(
   task: TaskConfig<TSlug>,

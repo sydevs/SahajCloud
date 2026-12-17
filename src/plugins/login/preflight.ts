@@ -87,10 +87,9 @@ export type Preflight =
   | { reason: string; status: 'refused' }
 
 /**
- * Every check a delivered link passes before either caller acts on it: authentic,
- * unexpired, this collection's audience, an existing and eligible account, and
- * unspent. `select` adds fields the caller reads off that account, beside the
- * rule's own and the collection's.
+ * Every check a delivered link passes before either caller acts: authentic, unexpired,
+ * this collection's audience, an existing and eligible account, unspent. `select` adds
+ * fields the caller reads off the account, beside the rule's own and the collection's.
  *
  * ⚠ **One function, because the sign-in page must ask what the route answers.**
  * The page offered "Continue" on used and superseded links while it asked a

@@ -2,15 +2,9 @@
  * The responsibility email: what it may claim, how it is branded, and what it
  * mints (#839).
  *
- * Reachable without a Payload bootstrap:
- *
- * - `summarizeGrants` — the roles and managed documents an email names, split
- *   by project, narrowed to what was newly assigned when the queue sends it,
- *   and the locale isolation that keeps its roles read from repointing a
- *   caller's request.
- * - `composeResponsibilityEmails` — the emails: one per project, each link's
- *   target, and the AUDIENCE of the token in it, asserted on the wire rather
- *   than the template.
+ * `summarizeGrants` and `composeResponsibilityEmails` are both reachable without a
+ * Payload bootstrap. The AUDIENCE of the token in each email is asserted on the
+ * wire rather than through the template.
  *
  * ⚠ The fake `payload` below emulates `createLocalReq`'s one load-bearing
  * behaviour: it assigns `locale` onto the request object it is handed. Without

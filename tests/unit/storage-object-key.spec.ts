@@ -1,20 +1,14 @@
 /**
- * The storage collections carry one schema whether or not the Cloudflare
- * credentials are set.
+ * The storage collections carry one schema whether or not the Cloudflare credentials are set.
  *
- * `cloudStoragePlugin` inserts its own columns — `_objectKey`, and `prefix`
- * under `alwaysInsertFields` — for exactly the slugs its `collections` option
- * names. `storagePlugin` derives that one map from `STORAGE_BACKENDS`, so the
- * eight agree by construction; these cases are what proves it, on each of the
- * three paths. PR #865 shipped a migration generated without that agreement, and
- * every upload on its Railway preview failed with `column images._objectkey
- * does not exist`. Nothing local could see it, because nothing local ran the
- * plugin enabled. These cases do, with the credentials stubbed.
+ * `cloudStoragePlugin` inserts its own columns — `_objectKey`, and `prefix` under
+ * `alwaysInsertFields` — for exactly the slugs its `collections` option names, and `storagePlugin`
+ * derives that map from `STORAGE_BACKENDS`, so the eight agree by construction. PR #865 shipped a
+ * migration generated without it: every upload on its Railway preview failed with `column
+ * images._objectkey does not exist`, invisible locally because nothing local ran the plugin on.
  *
- * They run over the **real** collection array, the way `upload-notice-coverage`
- * does. A fixture would have to restate which URL factory each collection
- * mounts — and the last case is there to prove what upstream does to those
- * fields, so a fixture would be assuming half of what it checks.
+ * These cases stub the credentials and run over the **real** collection array — a fixture would
+ * restate which URL factory each collection mounts, half of what the last case checks.
  */
 import type { CollectionConfig, Config, Field } from 'payload'
 

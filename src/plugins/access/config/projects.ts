@@ -81,20 +81,17 @@ const PROJECTS = {
     label: 'Sahaj Atlas',
     icon: '/images/sahaj-atlas.webp',
     emailIcon: '/images/sahaj-atlas.png',
-    // `users` (registrants) is intentionally omitted — it stays admin-only.
-    // `forms` is here for the report-issue form named on `sy-atlas-config`.
-    // It changes the OpenAPI spec and the admin nav, not the widget's read:
-    // the form-builder plugin ships `forms` with `read: () => true`, which
-    // `accessPlugin` spreads last (`docs/rules/access.md`).
+    // `users` (registrants) is intentionally omitted — it stays admin-only. `forms`
+    // is here for the report-issue form named on `sy-atlas-config`, and changes the
+    // OpenAPI spec and the admin nav rather than the widget's read: the form-builder
+    // ships `forms` with `read: () => true`, spread last (`docs/rules/access.md`).
     collections: ['regions', 'events', 'forms', 'images', 'files'],
     globals: ['sy-atlas-config', 'sy-atlas-translations'],
   },
-  // `satisfies` pins the keys to the generated `ProjectSlug`, which
-  // `accessPlugin.ts` builds from these same keys. The one drift it catches is
-  // a stale `payload-types.ts`: someone edited this object and skipped
-  // `pnpm generate:types`. That fails `pnpm typecheck` here, at the line being
-  // edited, rather than letting `isValidProject` narrow to a slug Payload
-  // rejects.
+  // `satisfies` pins the keys to the generated `ProjectSlug`, which `accessPlugin.ts`
+  // builds from these same keys. The drift it catches is a stale `payload-types.ts`:
+  // an edit here with no `pnpm generate:types` fails `pnpm typecheck` at this line,
+  // rather than letting `isValidProject` narrow to a slug Payload rejects.
 } as const satisfies Record<ProjectSlug, unknown>
 
 /** Admin view constants (for null project handling) */
@@ -154,50 +151,14 @@ const ALL_PROJECT_COLLECTIONS: ContentSlug[] = (() => {
 // --- Implicit read ---
 
 /**
- * Whether a role in `project` may read this collection with no explicit grant:
- * only when the collection is named in that project.
+ * Whether a role in `project` may read this collection with no explicit grant.
  *
- * ⚠ **A collection in no project fails closed**: reachable by an explicit
- * `read` grant in a role, the admin bypass, or — for the caller's own document —
- * self-access, and nothing else (`docs/rules/access.md`). Admin-nav visibility is a separate question,
- * answered by {@link isCollectionVisibleInProject}.
- *
- * Why each project-less collection must stay that way, and must not be added
- * to a project to make a picker work:
- *
- * - `users` — Atlas registrants (names + emails). Was implicitly readable by
- *   any published API client — including the Atlas widget's public key.
- *   ⚠ **No role holds an explicit grant.** The Atlas manager role carried one
- *   until registrations moved to `user-submissions` (#723), after which the
- *   only `users` relations left were record-keeping — `Events.submitter` and
- *   `UserSubmissions.user` — which now render a bare id for a manager, the same
- *   accepted cost `web-translator` pays on `managers`.
- * - `user-submissions` — the unified public intake (#723): contact messages,
- *   subscriptions, registrations and proposals in one table, so it carries
- *   every kind of personal data the collections it replaced held. It was the
- *   form-builder's `form-submissions`, which sat in the `wemeditate-web`
- *   project and was therefore implicitly readable by every role in it; that
- *   membership is gone. Clients may create and never read. A manager's read is
- *   narrowed further, per row, in `accessConfigs.ts`.
- * - `managers` — names and email addresses of the people who run the org
- *   (#821). No client key may read one, ever. `atlas-region-manager` holds the
- *   only explicit grant, because it picks on `Events.manager` and
- *   `Regions.managers`; `atlas-event-manager` runs one listing and picks on
- *   neither, so it gets none.
- *   ⚠ **This reaches a relationship, never a copy** — a field holding a
- *   manager's name or address as a value needs its own field lock. Ask which
- *   kind you have before trusting this (`docs/rules/access.md`).
- * - ⚠ `clients` — every service's credentials, origin allowlist and usage
- *   counters. Shared read let any published key scrape every other service's
- *   decrypted `apiKey` (#822). Admins and a service's own listed managers now,
- *   the latter through the document-manager path in `accessConfigs.ts`.
- *   `GET /api/clients/me` is the deliberate exception — self-access answers it
- *   before this check, and `Clients.apiKey`'s field lock is what makes that
- *   safe.
- * - `imports` — a bulk class import, kept for the retention window: the rows
- *   it skipped, with contact names, phone numbers and email addresses. The
- *   collection's own `access` narrows it to admins and the managers of its
- *   target region's subtree (`src/plugins/eventImport/importCollection.ts`).
+ * ⚠ **A collection in no project fails closed**, reachable only by an explicit
+ * `read` grant, the admin bypass or self-access — and none may be added to a project
+ * to make a picker work: `users` and `user-submissions` (#723), `managers` (#821),
+ * `clients` (#822) and `imports` (#907, narrowed by its own `access` in
+ * `src/plugins/eventImport/importCollection.ts`) each hold personal data or
+ * credentials a published API key once read. `docs/rules/access.md` has each case.
  */
 export function isImplicitlyReadable(
   collection: ContentSlug,
@@ -278,15 +239,12 @@ export function getProjectOptions(): Array<{ value: ProjectSlug; label: string }
  * Validate if a value is a valid project slug
  *
  * ⚠ `Object.hasOwn`, never `in`. `in` walks the prototype chain, so
- * `isValidProject('toString')` was `true`. That passed `set-project`'s zod
- * refine, and Payload's own select validation then refused the write inside
- * the handler's `try` — so the caller got a 500 where the schema promises a
- * 400 (#671).
+ * `isValidProject('toString')` was `true`, passed `set-project`'s zod refine, and
+ * was then refused by Payload's select validation inside the handler's `try` — a
+ * 500 where the schema promises a 400 (#671).
  *
- * Narrows to the generated `ProjectSlug`, so a caller holding the result hands
- * it to Payload without a cast. The `satisfies` clause on `PROJECTS` pins that
- * type to these keys, so a stale `payload-types.ts` is a failing type-check
- * rather than a silent widening here.
+ * Narrows to the generated `ProjectSlug`, so a caller hands the result to Payload
+ * without a cast.
  *
  * @param value - Value to validate
  * @returns True if value is a valid project slug or null

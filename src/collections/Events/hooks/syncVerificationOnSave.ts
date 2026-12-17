@@ -11,41 +11,16 @@ import type { EventSchedule } from '@/types/schedule'
 import { actorFromUser, computeVerifyFields, managerCadence } from '../lifecycle/verify'
 
 /**
- * Maintain an event's verification fields on every save. Two mutually
- * exclusive branches, split by whether the event has a manager:
+ * Maintain an event's verification fields on every save, in two mutually exclusive
+ * branches split by whether the event has a manager.
  *
- * - **Pre-adoption** (`unverified` / `denied`, no manager) — nothing is
- *   verified; the save only re-derives the `nextCheckAt` watermark from the
- *   schedule, which is what lets the nightly job find the event when its
- *   schedule runs out. Editing an unverified listing's text is not vouching
- *   that it exists, so the stage is deliberately left alone; assigning a
- *   manager and saving (adoption) is what verifies it — and that save has a
- *   manager, so it takes the branch below.
- * - **Managed** — any meaningful manager edit re-opens the verification cycle
- *   (Atlas re-verified on every save): stage → `verified`, fresh `nextCheckAt`,
- *   `activityLog` reset with a `re-save` first entry. `_status` is left to
- *   the manager's save choice (publish vs draft); the explicit verify endpoints
- *   are what re-publish an unpublished event. **Adoption is the exception** —
- *   see below.
- * - **Adoption** is the managed branch reached from a pre-adoption stage, and
- *   it publishes as well as verifies (#1120 decision 4).
+ * **Pre-adoption** (`unverified` / `denied`, no manager): nothing is verified; the save
+ * re-derives the `nextCheckAt` watermark alone, which is what lets the nightly job find
+ * the event when its schedule runs out. Editing an unverified listing's text is not
+ * vouching that it exists, so the stage is left alone.
  *
- * A save that clears `deletedAt` crosses both branches: the event keeps the
- * stage and the elapsed watermark it was trashed on, so it is re-armed from the
- * restore rather than left for that night's sweep to trash again (#1116).
- *
- * **The two branches treat `skipVerifyHook` differently, on purpose.** That
- * flag means "don't re-open the verification cycle" — a decision, which only
- * the managed branch makes. The watermark is *derived data* (like
- * `computeLastDate`), and both paths that create an unverified event — the
- * submission accept op and the bulk importer — set the flag, so honouring it
- * there would leave those events with no watermark and they would never
- * finish. Hence the pre-adoption branch runs first, above the guard.
- *
- * Schedule-derived values are computed from `{ ...originalDoc, ...data }`
- * rather than read off `schedule.lastDate`: collection `beforeChange` hooks run
- * *before* the field hook that writes that column, so the stored value isn't
- * current yet.
+ * **Managed**: any meaningful edit re-opens the cycle, and `_status` follows the manager's
+ * own save choice. Adoption and a restore are the exceptions (#1120, #1116).
  */
 export const syncVerificationOnSave: CollectionBeforeChangeHook = async ({
   data,
@@ -61,7 +36,10 @@ export const syncVerificationOnSave: CollectionBeforeChangeHook = async ({
   const managerId = relationId(data.manager ?? originalDoc?.manager)
   const stage = (data.verificationStage ?? originalDoc?.verificationStage) as string | undefined
 
-  // Pre-adoption branch — derived data only, so it ignores `skipVerifyHook`.
+  // Pre-adoption branch — derived data only, so it ignores `skipVerifyHook`, which means
+  // "don't re-open the verification cycle", a decision only the managed branch makes. Both
+  // paths that create an unverified event set the flag, so honouring it here would leave
+  // those events with no watermark, and they would never finish. Hence it runs first.
   if (!managerId && isPreAdoptionStage(stage)) {
     return { ...data, nextCheckAt: resolveNextCheckAt({ stage: 'unverified', schedule, inactive }) }
   }
@@ -95,13 +73,10 @@ export const syncVerificationOnSave: CollectionBeforeChangeHook = async ({
     .findByID({ collection: 'managers', id: managerId, depth: 0, overrideAccess: true, req })
     .catch(() => null)
 
-  // Adoption: a manager has just taken on a listing the community had either
-  // not vouched for or voted down. It lands published as well as verified
-  // (#1120 decision 4) — a manager vouching for a class is what puts it back on
-  // the map, and leaving it hidden made the adoption invisible to everyone but
-  // its new manager. A draft too incomplete to publish refuses the save with
-  // its own validation errors, which is the same answer `applyVerification`
-  // gives.
+  // Adoption: a manager taking on a listing the community had not vouched for, or had
+  // voted down. It lands published as well as verified (#1120 decision 4) — a manager
+  // vouching for a class is what puts it back on the map, and leaving it hidden made the
+  // adoption invisible to everyone but its new manager.
   const adopted = isPreAdoptionStage(originalDoc?.verificationStage)
   declareActor(req, EVENT_MACHINE, adopted ? 'adoption' : 'hook:save')
 
@@ -122,7 +97,13 @@ export const syncVerificationOnSave: CollectionBeforeChangeHook = async ({
   }
 }
 
-/** The schedule this save lands on: an explicit patch value wins over the stored one. */
+/**
+ * The schedule this save lands on: an explicit patch value wins over the stored one.
+ *
+ * Read from `{ ...originalDoc, ...data }` rather than off `schedule.lastDate`, because a
+ * collection `beforeChange` hook runs before the field hook that writes that column, so
+ * the stored value is not current yet.
+ */
 function mergedSchedule(
   data: Record<string, unknown>,
   originalDoc: Record<string, unknown> | undefined,
@@ -134,17 +115,10 @@ function mergedSchedule(
 }
 
 /**
- * Whether this save brings a `finished` event back to life — i.e. it extends
- * the schedule so the final occurrence is no longer behind us.
- *
- * Needed because #603 decoupled the public feeds from `verificationStage`: they
- * filter on `schedule.lastDate`, so extending the schedule already puts the event
- * back on the map. Without reviving the stage too, it would sit there publicly
- * listed but stuck at `finished` — never re-verified, and counted *inactive* by
- * the Atlas manager sidebar. The admin notice tells managers to update the
- * schedule and save, so that has to be the whole story.
- *
- * A `null` result means the recurrence never ends, which also counts as revived.
+ * Whether this save brings a `finished` event back to life — it extends the schedule past
+ * now, a never-ending recurrence included. The public feeds filter on `schedule.lastDate`
+ * (#603), so without reviving the stage too the event sits publicly listed, never
+ * re-verified, and counted *inactive* by the Atlas manager sidebar.
  */
 function revivesFinishedEvent(schedule: Partial<EventSchedule> | null): boolean {
   if (!schedule) return false

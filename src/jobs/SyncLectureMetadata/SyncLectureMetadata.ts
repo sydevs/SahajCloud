@@ -21,15 +21,11 @@ const FETCH_RETRIES = 2
 /**
  * Monthly sync job — refreshes `lectures.metadata` from the Nirmala Vidya API.
  *
- * - Iterates non-trashed lectures (optionally filtered by `input.lectureIds`).
- * - For each lecture with a valid Vimeo URL, fetches NV data and writes the
- *   full metadata JSON (title, hlsUrl, thumbnailUrl, subtitles, lastSyncedAt).
- * - Per-lecture API failures are logged and counted; the batch continues.
- * - DB / config errors propagate, triggering the task-level retry.
+ * A per-lecture API failure is logged and counted and the batch carries on; a DB or
+ * config error propagates instead, so the task-level retry sees it.
  *
- * To run one now, queue it from the admin Jobs UI. `jobs:run --queue monthly`
- * only drains a row already past its `waitUntil`, so it usually prints nothing
- * and exits 0.
+ * To run one now, queue it from the admin Jobs UI. `jobs:run --queue monthly` only
+ * drains a row already past its `waitUntil`, so it usually prints nothing and exits 0.
  */
 export const SyncLectureMetadata: TaskConfig<'syncLectureMetadata'> = {
   slug: 'syncLectureMetadata',

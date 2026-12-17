@@ -7,11 +7,9 @@ import { wixSitemapEntries } from '../../src/endpoints/atlas/wix/shape'
 /**
  * Which of a client's owned URLs reach a Wix sitemap, and how they are spelled.
  *
- * ⚠ **Fixture pre-mortem.** `resolution` is declared as the real
- * `AtlasSitemapResolution`, whose `urls` are `AtlasSitemapUrl` rows and whose
- * `titleByRoute` is keyed on `route` —
- * verified against `src/endpoints/atlas/sitemap/resolve.ts`, which builds it
- * from each document's own `webPath`. A drift there is a compile error here.
+ * ⚠ **Fixture pre-mortem.** `resolution` is the real `AtlasSitemapResolution` — `urls`
+ * of `AtlasSitemapUrl` rows, `titleByRoute` keyed on `route`, built from each document's
+ * own `webPath` (`src/endpoints/atlas/sitemap/resolve.ts`), so a drift fails `tsc`.
  */
 
 const resolution = (

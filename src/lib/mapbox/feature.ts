@@ -1,20 +1,14 @@
 /**
- * One Mapbox Geocoding v6 feature, as the two readers of a v6 answer see it:
- * the server-side forward geocoder (`geocoder.ts`) and the admin location
- * picker (`@/components/admin/AddressSearchField/pickedPlace`).
+ * One Mapbox Geocoding v6 feature, as its two readers see it: the server-side
+ * geocoder (`geocoder.ts`) and `@/components/admin/AddressSearchField/pickedPlace`.
  *
- * ⚠ **Three things stop the library's own `GeocodingFeature` standing in
- * here.** `@mapbox/search-js-core`, which declares it, is not a dependency of
- * this repo — only `@mapbox/search-js-react` is, and it re-exports none of the
- * geocoding types. Its `GeocodingFeatureContextComponent` declares neither
- * `region_code`/`region_code_full` nor `country_code`, which the picker reads
- * to fill the address siblings, though Mapbox's reference documents all three.
- * And every field it declares is required, which holds for a body its own
- * client parsed and not for the one the server reader is handed.
+ * ⚠ **The library's own `GeocodingFeature` cannot stand in here.** Its declaring
+ * package `@mapbox/search-js-core` is not a dependency, and the installed
+ * `@mapbox/search-js-react` re-exports no geocoding type; its context type omits
+ * `region_code` and `country_code`, which the picker reads, and marks all required.
  *
- * The picker's mount is what keeps the two compatible: the library types
- * `onRetrieve` as `(feature: GeocodingFeature) => void`, so a shape this type
- * stops accepting fails to compile there.
+ * The picker types `onRetrieve` as `(feature: GeocodingFeature) => void`, so a
+ * shape this type stops accepting fails to compile there.
  */
 
 import type { RegionBbox } from '@/payload-types'
@@ -24,9 +18,8 @@ export interface MapboxContextLayer {
   /**
    * ⚠ **A context layer's id arrives under one of two keys.**
    * `@mapbox/search-js-core` spells it `id` in its Search Box types
-   * (`dist/searchbox/types.d.ts`, `ContextEntry`) and `mapbox_id` in its
-   * Geocoding ones. Reading both is the only way to be right either way, and
-   * `contextLayerId` is where that choice lives.
+   * (`dist/searchbox/types.d.ts`, `ContextEntry`) and `mapbox_id` in its Geocoding
+   * ones, so `contextLayerId` reads both.
    */
   id?: string
   mapbox_id?: string

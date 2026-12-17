@@ -2,9 +2,7 @@
  * Pages nest under a parent, and a page's address is its ancestors' slugs
  * joined with its own (#1250).
  *
- * Every case here needs a database: the property under test is a walk over
- * stored rows, and the refusals are Payload's own validation path. The pure
- * half — locale prefixing, the home page, an unusable slug — is
+ * The pure half — locale prefixing, the home page, an unusable slug — is
  * `tests/unit/page-web-path.spec.ts`, which runs with no Payload at all.
  *
  * ⚠ **`nestedDocsPlugin` is deliberately not registered on `pages`**, so there
@@ -33,12 +31,9 @@ const CLIENT_API_KEY = 'pages-nesting-spec-key'
 type Address = Pick<Page, 'path' | 'webPath' | 'webUrl'>
 
 /**
- * The message a named field refused the write with, or `null` when it went
- * through.
- *
- * ⚠ **Payload's thrown `message` is only the envelope** — "The following field
- * is invalid: Parent" — and says nothing about which of the page's own
- * relatives it was handed. The field's own words are in `data.errors`.
+ * ⚠ **Payload's thrown `message` is only the envelope** — "The following field is invalid:
+ * Parent" — and says nothing about which of the page's own relatives it was handed. The
+ * field's own words are in `data.errors`, which is what this returns.
  */
 async function refusalFor(path: string, write: () => Promise<unknown>): Promise<string | null> {
   try {
@@ -202,11 +197,10 @@ describe('nested pages', () => {
 
   describe('an ancestor the caller cannot read', () => {
     it('still composes the whole address for a client', async () => {
-      // The hazard the walk's `overrideAccess` exists for: a client reads only
-      // published pages, so an unpublished ancestor is invisible to it. Under
-      // the caller's authority the chain would come back short and the client
-      // would be handed `nesting-hidden-child` — routing, linking and
-      // advertising the page at an address the site does not serve.
+      // The hazard the walk's `overrideAccess` exists for: a client reads only published
+      // pages, so an unpublished ancestor is invisible to it. Under the caller's authority
+      // the chain comes back short and the client is handed `nesting-hidden-child`, an
+      // address the site does not serve.
       const hiddenParent = await testData.createPage(payload, {
         title: 'Nesting hidden parent',
         slug: 'nesting-hidden-parent',
@@ -426,12 +420,10 @@ describe('nested pages', () => {
 
   describe('a parent no validator saw', () => {
     it('does not move a published address, and never loops the walk', async () => {
-      // ⚠ `pages` declares no `drafts.validate`, so Payload skips validation on
-      // every draft save — an autosave stores whatever `parent` the form holds,
-      // including a descendant every refusal above would reject. It lands in the
-      // version row, so the published address is unaffected; what the walk can
-      // be handed is that unvalidated value as its FIRST hop, on a `draft: true`
-      // read. It has to terminate on one.
+      // ⚠ `pages` declares no `drafts.validate`, so Payload skips validation on every draft
+      // save: an autosave stores whatever `parent` the form holds, a descendant every refusal
+      // above would reject included. It lands in the version row, so the published address is
+      // unaffected — but a `draft: true` read hands the walk that value as its FIRST hop.
       const [root, child] = await chainOf('nesting-unvalidated', 2)
 
       await payload.update({
@@ -498,10 +490,9 @@ describe('nested pages', () => {
   describe('page editors inherit down the tree', () => {
     it('gives a manager listed on a section the pages beneath it', async () => {
       // ⚠ Naming the field `parent` is the whole opt-in: `detectDocManagerFields`
-      // (`src/plugins/access/documentManagers.ts`) finds a self-referential
-      // relationship by that literal name, so this collection's "Page Editors"
-      // now inherit to descendants. Nothing in this change declares it, and
-      // nothing else asserts it.
+      // (`src/plugins/access/documentManagers.ts`) finds a self-referential relationship by
+      // that literal name, so this collection's "Page Editors" inherit to descendants.
+      // Nothing else asserts it.
       const editor = await testData.createManager(payload, { type: 'manager', roles: [] })
       const section = await publish('nesting-owned-section')
       await payload.update({

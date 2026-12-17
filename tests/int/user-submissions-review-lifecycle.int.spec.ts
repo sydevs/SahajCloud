@@ -1,24 +1,15 @@
 /**
- * The proposal review lifecycle on `user-submissions` (#796, #909): the two
- * read-only projections a reviewer works from, and every review decision as the
- * admin now makes one — by moving `status` on the document form.
+ * The proposal review lifecycle on `user-submissions` (#796, #909): the projections
+ * a reviewer works from, and every decision as a `status` move on the document form.
  *
- * ⚠ **The subject is `payload.update` as a manager, not `applyReview`.** #909
- * deleted `POST /api/user-submissions/:id/review` and put the whole decision on
- * the collection's own hooks: the `status` column's guard judges the move
- * against `SUBMISSION_MACHINE`, and `applyReviewDecision` applies it. Calling the lifecycle function directly
- * would test neither, and both are where the refusals now live — so each case
- * posts the transition the button posts.
+ * ⚠ **The subject is `payload.update` as a manager, not `applyReview`.** #909 put
+ * the whole decision on the collection's own hooks, where the refusals now live.
  *
- * Both hooks bind a **manager's** write and nothing else, which is why every
- * case here passes `user`. A write with no user is a system write (screening,
- * delivery) and passes untouched — `screen-submissions.int.spec.ts` holds that
- * side.
+ * Both hooks bind a **manager's** write, which is why every case passes `user`; a
+ * write with no user is a system write — `screen-submissions.int.spec.ts` has it.
  *
- * Rows are created with `overrideAccess: true` rather than through a client key.
- * The write guard, the per-type gates and screening are
- * `user-submissions-create.int.spec.ts`'s subject, and nothing here depends on
- * them — so this file needs no external stubs at all.
+ * Rows are created with `overrideAccess: true`: the write guard and the per-type
+ * gates are `user-submissions-create.int.spec.ts`'s subject, so this file stubs none.
  */
 import type { Payload, PayloadRequest } from 'payload'
 
@@ -76,11 +67,10 @@ describe('User submission review lifecycle', () => {
   }
 
   /**
-   * A `proposal` row, as the intake leaves one: the Events patch under
-   * `proposed`, the submitter's address, and the targeting the widget sent.
-   * `region` / `manager` are what screening resolved or a reviewer set, so they
-   * are passed flat rather than buried in the patch — `validateProposal` refuses
-   * either one inside it.
+   * A `proposal` row, as the intake leaves one: the Events patch under `proposed`,
+   * the submitter's address, and the targeting the widget sent. `region` / `manager`
+   * are what screening resolved or a reviewer set, so they are passed flat —
+   * `validateProposal` refuses either one inside the patch.
    */
   const createProposal = async (
     fixture: {
@@ -122,10 +112,9 @@ describe('User submission review lifecycle', () => {
   /**
    * The write a review button posts: a status move, as the reviewing manager.
    *
-   * `user` is the whole reason this is not an ordinary update — both review
-   * hooks bind `req.user.collection === 'managers'`, and `createLocalReq` would
-   * otherwise leave `collection` to a fallback rather than to this spec.
-   * `data` carries anything the reviewer edited in the same post.
+   * `user` is why this is not an ordinary update — both review hooks bind
+   * `req.user.collection === 'managers'`, and `createLocalReq` would otherwise
+   * leave `collection` to a fallback rather than to this spec.
    */
   const decide = (
     id: number,
@@ -380,11 +369,10 @@ describe('User submission review lifecycle', () => {
     })
 
     it('carries the assigned manager into both projections by name alone', async () => {
-      // ⚠ Both projections resolve the manager with `overrideAccess: true`, so
-      // the `managers` field locks (#908) do not apply — and `previewEvent` is
-      // readable by every manager, `atlas-region-manager` included. Unselected, this
-      // handed them a colleague's whole row through a copy rather than a
-      // relationship.
+      // ⚠ Both projections resolve the manager with `overrideAccess: true`, so the
+      // `managers` field locks (#908) do not apply — and `previewEvent` is readable
+      // by every manager, `atlas-region-manager` included. Unselected, this handed
+      // them a colleague's whole row through a copy rather than a relationship.
       const owner = await testData.createManager(payload, {
         email: 'assigned-owner@example.com',
         name: 'Assigned Owner',
@@ -456,11 +444,9 @@ describe('User submission review lifecycle', () => {
   /**
    * The buttons the admin offers, read off the live declaration.
    *
-   * Which statuses carry buttons is derived from the two status sets, so it
-   * cannot drift. Where each button *points* is not — `overrides.status` is
-   * written at the declaration, and a Reject aimed at `spam` would build the
-   * same map and be refused by the column's guard at the click. So the targets are
-   * pinned against the decision the server would make for them.
+   * Which statuses carry buttons is derived from the two status sets, so it cannot
+   * drift. Where each button *points* is not: a Reject aimed at `spam` builds the
+   * same map and is refused only at the click, so each target is pinned here.
    */
   describe('the review buttons', () => {
     const declaration = () => {
@@ -514,10 +500,9 @@ describe('User submission review lifecycle', () => {
 
     /**
      * The intake a rule is for: the one it names, else an intake with no review
-     * path at all. The admin-gated rules are deliberately intake-agnostic —
-     * settling a refusal and sending a delivery again are moves on every row —
-     * so judging them as a proposal would answer for the one intake they are
-     * not mainly for, and the resend rule would read as refused.
+     * path at all. The admin-gated rules are intake-agnostic — settling a refusal
+     * and resending a delivery are moves on every row — so judging them as a
+     * proposal would read the resend rule as refused.
      */
     const typeFor = (rule: WorkflowRule<UserSubmission['status']>): UserSubmission['type'] =>
       rule.when?.field === 'type'
@@ -562,12 +547,10 @@ describe('User submission review lifecycle', () => {
     })
 
     /**
-     * ⚠ **The coupling the viewer gate exists for.** A button is an offer and
-     * the server owes its own guard, so a move only an admin may make must not
-     * be offered through a rule every reviewer matches — that is a control which
-     * can only answer 403 (`src/components/admin/WorkflowButtons/AGENTS.md`). This reviewer holds the
-     * grant and is not an admin, so the only thing left for the machine to
-     * refuse is the authority the rule failed to name.
+     * ⚠ **The coupling the viewer gate exists for.** A move only an admin may make
+     * must not be offered through a rule every reviewer matches: that is a control
+     * which can only answer 403 (`src/components/admin/WorkflowButtons/AGENTS.md`).
+     * This reviewer holds the grant and is not an admin, so only authority is left.
      */
     it('offers a non-admin reviewer no move an admin alone may make', () => {
       for (const rule of declaration().rules.filter((r) => r.when?.userType !== 'admin')) {
@@ -679,17 +662,11 @@ describe('User submission review lifecycle', () => {
     })
 
     /**
-     * ⚠ **Two decisions on one request, which is what a bulk update is.**
-     * Payload runs every document of a bulk `update` on the same `req` — only
-     * `file` is isolated per document — and `createLocalReq` assigns a nested
-     * write's context onto the request it was handed. So the first accept's own
-     * follow-up write left its skip flag on the reviewer's request, and the
-     * second row reached `applyReviewDecision` already silenced: `accepted`,
-     * with no event created and no decision logged.
+     * ⚠ **Two decisions on one request, which is what a bulk update is.** Payload
+     * runs a bulk `update`'s documents on one `req`, and `createLocalReq` assigns a
+     * nested write's context onto it — so the first accept silenced the second row.
      *
-     * Driven sequentially rather than through `payload.update({ where })`,
-     * because that operation processes its documents in parallel — the leak is
-     * the shared request, and asserting it through the race would be flaky.
+     * Driven sequentially: `payload.update({ where })` races, which would be flaky.
      */
     it('applies a second decision made on the same request', async () => {
       const first = await createProposal({
@@ -756,11 +733,9 @@ describe('User submission review lifecycle', () => {
       const event = await testData.createEvent(payload, {
         manager: eventManager.id,
         // ⚠ In the reviewer's own region, because accepting is a manager save:
-        // `Events.region`'s `filterOptions` narrows to the saver's owned
-        // subtree, and it runs over the merged document even on a patch that
-        // never names `region`. A target outside that subtree is refused — the
-        // same answer the review endpoint gave, which forwarded the reviewer's
-        // `req` too.
+        // `Events.region`'s `filterOptions` narrows to the saver's owned subtree,
+        // and it runs over the merged document even on a patch that never names
+        // `region`. A target outside that subtree is refused.
         region: cityId,
         _status: 'published',
         contactPhone: '+1-555-0100',
@@ -949,14 +924,9 @@ describe('User submission review lifecycle', () => {
   /**
    * ⚠ **Being assigned a proposal is not authority to decide it.**
    *
-   * The deleted endpoint gated on the `user-submissions: update` **grant**
-   * alone. A plain `PATCH` is wider: when the role grants deny,
-   * `createAccessConfig` falls back to document-level manager access, and this
-   * collection has a `manager` field — so whoever it names may edit the row
-   * with no grant at all. Reading the collection's `update` to decide who may
-   * review would have turned that into authority to publish the Events row an
-   * accept writes, with `overrideAccess: true` behind it. The machine's `person`
-   * reads the grant instead.
+   * When the role grants deny, `createAccessConfig` falls back to document-level
+   * manager access, so this row's `manager` may edit it with no grant at all. Gating
+   * review on `update` would make that authority to publish, so `person` reads grants.
    */
   describe('a manager named on the row but holding no grant', () => {
     let assignee: Manager

@@ -185,11 +185,9 @@ describe('ExpireEvents job', () => {
     }
   })
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // Publish side effects (#603): finishing must NOT unpublish, because a
-  // finished event's Atlas page has to keep resolving for late arrivals. The
-  // unverified ladder is unchanged and still unpublishes at `expired`.
-  // ──────────────────────────────────────────────────────────────────────────
+  // Publish side effects (#603): finishing must NOT unpublish, because a finished event's Atlas
+  // page has to keep resolving for late arrivals. The unverified ladder is unchanged and still
+  // unpublishes at `expired`.
   describe('publish side effects', () => {
     /**
      * Put a due event into a given stage. Stage / nextCheckAt / _status are set
@@ -288,18 +286,10 @@ describe('ExpireEvents job', () => {
     })
   })
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // Stage-independent sweeps: pre-adoption (unverified/denied) events carry
-  // `nextCheckAt: null` and are invisible to the due sweep, so a separate pass
-  // finishes them when their schedule runs out. And finished events are
-  // trashed once their schedule ended 6+ months ago.
-  // ──────────────────────────────────────────────────────────────────────────
-  // ──────────────────────────────────────────────────────────────────────────
-  // Watermark-driven transitions. Pre-adoption (unverified/denied) events and
-  // the finished-retention terminal have no sweep of their own: each one sets
-  // `nextCheckAt`, so the single due-query above reaches them like any other
-  // stage. These pin that the watermark is armed on write and honoured on run.
-  // ──────────────────────────────────────────────────────────────────────────
+  // Watermark-driven transitions. Pre-adoption (unverified/denied) events and the
+  // finished-retention terminal have no sweep of their own: each one sets `nextCheckAt`, so the
+  // single due-query above reaches them like any other stage. These pin that the watermark is
+  // armed on write and honoured on run.
   describe('watermark-driven transitions', () => {
     /** An event at a pre-adoption stage (no manager). */
     async function createUnmanagedEvent(
@@ -406,11 +396,10 @@ describe('ExpireEvents job', () => {
     })
 
     it('does not advance a pre-adoption event through the reminder ladder even when due', async () => {
-      // Force a (stray) due watermark onto a dormant unverified event: the due
-      // query picks it up, the finished-check skips it (inactive), and its rule
-      // has no ladder transition — so nothing may change, and the drift guard
-      // must clear the stale watermark rather than leave it re-processing
-      // every night.
+      // Force a (stray) due watermark onto a dormant unverified event: the due query picks it up,
+      // the finished-check skips it (inactive), and its rule has no ladder transition — so nothing
+      // may change, and the drift guard must clear the stale watermark rather than leave it
+      // re-processing every night.
       const event = await createUnmanagedEvent(payload, 'Due Unverified', 'unverified')
       await payload.update({
         collection: 'events',
@@ -805,11 +794,10 @@ describe('ExpireEvents job', () => {
   // ──────────────────────────────────────────────────────────────────────────
   describe('the Reply-To a verification reminder carries', () => {
     /**
-     * How many times the run walked one event's region chain. Scoped to the
-     * chain starting at `regionId`, because a run processes every due event in
-     * the database and each contributes a walk of its own, and told apart from
-     * the run's other region reads by what the walk asks for: it is the one
-     * that selects `managers`, which is the whole reason it reads.
+     * How many times the run walked one event's region chain. Scoped to the chain starting at
+     * `regionId`, because a run processes every due event in the database and each contributes a
+     * walk of its own — and told apart from the run's other region reads by selecting `managers`,
+     * which is the whole reason it reads.
      */
     const chainLookups = (find: { mock: { calls: unknown[][] } }, regionId: number): number =>
       find.mock.calls.filter((call) => {

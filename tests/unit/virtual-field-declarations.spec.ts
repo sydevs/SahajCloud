@@ -2,15 +2,13 @@
  * The field-side half of the `select` repair: `collectVirtualFieldInputs`, and
  * the plugin that mounts a hook from what it finds.
  *
- * The declaration moved onto the field because a per-collection one is a thing
- * to forget, which is how #1084 happened. These cases are what says a mounted
- * field is enough — nothing else in the lane can, since a collection declares
- * no hook of its own any more.
+ * The declaration sits on the field because a per-collection one is a thing to forget,
+ * which is how #1084 happened. These cases are what says a mounted field is enough —
+ * no collection declares a hook of its own any more.
  *
- * Fixture pre-mortem: the cases assume `custom` survives onto a field config
- * unread by Payload, and that a plugin receives the config before
- * sanitization, so the collections it walks carry the fields as written.
- * Verified against `payload`'s `Plugin` type and `src/payload.config.ts`.
+ * Fixture pre-mortem: the cases assume `custom` survives onto a field config unread by
+ * Payload, and that a plugin receives the config before sanitization, so the fields are
+ * as written. Verified against `payload`'s `Plugin` type and `src/payload.config.ts`.
  */
 import type { CollectionConfig, Config, Field } from 'payload'
 

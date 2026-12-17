@@ -41,12 +41,10 @@ type Incoming = {
 }
 
 /**
- * One email in its own shadow root: its styles stay in it, and the
- * highlighter, which walks shadow roots, finds its marked strings in the same
- * pass as the page's (an iframe per email would need a highlighter each).
- *
- * The markup is this server's own escaped template render, parsed in an inert
- * document, so nothing in it runs.
+ * One email in its own shadow root: its styles stay in it, and the highlighter,
+ * which walks shadow roots, finds its marked strings in the same pass as the
+ * page's (an iframe per email would need a highlighter each). The markup is this
+ * server's own escaped template render, parsed inert, so nothing in it runs.
  */
 function EmailBody({ html }: { html: string }) {
   const host = useRef<HTMLDivElement>(null)

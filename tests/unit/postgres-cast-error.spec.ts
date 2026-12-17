@@ -7,17 +7,10 @@ import {
 } from '@/lib/databaseErrors'
 
 /**
- * The pure half of sydevs/SahajCloud#670.
- *
- * The **fixture assumption**, stated before it was written: a failing query
- * reaches an `afterError` hook as a `DrizzleQueryError` whose message is
- * `Failed query: …` and whose `cause` is `pg`'s `DatabaseError`, carrying
- * `code: '22P02'`. Verified against the real thing twice — in drizzle-orm
- * 0.45.2's own `errors.js` (`DrizzleQueryError` assigns `this.cause = cause`)
- * and `pg-core/session.js:41` (every failed query is rethrown wrapped) — and then
- * empirically, against a real Postgres, in
- * `tests/int/database-cast-errors.int.spec.ts`, which is where the shape is
- * pinned rather than assumed.
+ * The pure half of sydevs/SahajCloud#670. The **fixture assumption**: a failing query reaches an
+ * `afterError` hook as a `DrizzleQueryError` whose `cause` is `pg`'s `DatabaseError`, carrying
+ * `code: '22P02'`. Read off drizzle-orm 0.45.2's own `pg-core/session.js:41`, and pinned against a
+ * real Postgres in `tests/int/database-cast-errors.int.spec.ts` rather than assumed.
  */
 
 /** The shape drizzle throws: a wrapper whose `cause` is the driver's error. */
@@ -47,11 +40,10 @@ describe('findPostgresError', () => {
   })
 
   it('walks PAST an intermediate error that carries a code of its own', () => {
-    // The failure this guards: stopping at the first object with a `code`
-    // rather than the first with the code asked for. A `SystemError`
-    // (`ECONNRESET`) or any wrapper that sets one would hide the 22P02
-    // underneath it, and the caller would get back the 500 this module exists
-    // to remove — silently, since nothing in the chain is ours to constrain.
+    // The failure this guards: stopping at the first object with a `code` rather
+    // than the first with the code asked for. Any wrapper setting one of its own
+    // hides the 22P02 underneath, and the caller gets back the 500 this module
+    // exists to remove — silently, since the chain is not ours to constrain.
     const driver = postgresError(INVALID_TEXT_REPRESENTATION, ENUM_FAILURE)
     const decoy = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })
     ;(decoy as Error & { cause?: unknown }).cause = driver

@@ -6,37 +6,15 @@ import type { ReminderLevel } from '@/lib/notifications'
 import { addDays } from './periods'
 
 /**
- * The one configuration of the event verification lifecycle: which stages
- * exist, what each one means for visibility and management, and what the
- * nightly ExpireEvents job does when a stage's watermark comes due.
+ * The one configuration of the event verification lifecycle: which stages exist, what each
+ * means for visibility and management, and what the nightly ExpireEvents job does when a
+ * stage's watermark comes due. Everything downstream is **derived** from `STAGES` below,
+ * never restated — two encodings of one fact are free to disagree.
  *
- * Everything downstream is **derived** from `STAGES` below rather than
- * restated: `PUBLISHED_STAGES`, `UNMANAGED_STAGES`, `STAGE_DURATION_DAYS`, the
- * reminder ladder, and whether a transition unpublishes. That last one used to
- * be an `unpublish` boolean written on the transition *and* a `PUBLISHED_STAGES`
- * membership list — two encodings of the same fact, free to disagree. Now a
- * transition unpublishes exactly when the stage it lands on isn't published.
- *
- * Lives in the cross-cutting lib because it's read by the Events schema, the
- * job, the admin components, the Atlas sidebar and the seed importer — no
- * owner folder could hold it without forcing a cross-owner internal import.
- *
- * The lifecycle:
- *
- * - `unverified` / `denied` — **pre-adoption**: no manager, so no cadence.
- *   Imported or accepted from a public submission (`unverified`, published so
- *   the community can vouch for it), or community-rejected (`denied`,
- *   unpublished and closed to further voting). Assigning a manager and saving
- *   is the only exit from either, and it **publishes** as well as verifies —
- *   a manager vouching for a class is what puts it (back) on the map (#1120).
- * - `verified → reminded → escalated → urgent → expired` — the **reminder
- *   ladder**: each stage marks the last reminder sent, region managers join
- *   from `escalated`, and `expired` is unpublished then trashed.
- * - `finished` — the schedule ran out. Stays **published** so old Atlas links
- *   keep resolving (#603); dropped from the public feeds by `notFinishedWhere`
- *   rather than by unpublishing, and trashed once its retention window elapses.
- *
- * ("Archived" is a Payload soft-delete, not a stage.)
+ * `unverified` and `denied` are pre-adoption: no manager, so no cadence, and assigning one
+ * **publishes** as well as verifies (#1120). `verified → reminded → escalated → urgent →
+ * expired` is the reminder ladder. `finished` is the schedule run out, still published
+ * (#603). ("Archived" is a Payload soft-delete, not a stage.)
  */
 export const VERIFICATION_STAGES = [
   'unverified',
@@ -79,13 +57,9 @@ export type StageAction =
   /**
    * Nothing to do but re-arm the watermark from the schedule.
    *
-   * The pre-adoption stages have no manager and so no cadence — the only thing
-   * that can happen to them is the schedule running out, which the finish-check
-   * handles before this action is ever reached. It exists as the **drift
-   * guard**: without it, a due pre-adoption event (one whose schedule was
-   * extended between the watermark being set and the run) would have no
-   * transition, keep its past `nextCheckAt`, and be re-examined every night
-   * forever.
+   * The **drift guard** for the pre-adoption stages: without it a due event whose
+   * schedule was extended after its watermark was set would have no transition, keep its
+   * past `nextCheckAt`, and be re-examined every night forever.
    */
   | { kind: 'await-schedule' }
 

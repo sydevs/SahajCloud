@@ -13,32 +13,10 @@ import { CLIENT_CONTEXT_KEYS } from '@/lib/submissions/clientContext'
 import type { Form, UserSubmission } from '@/payload-types'
 
 /**
- * The bound on `submissionData` — the plugin's `[{ field, value }]` array,
- * which holds the free-form remainder of a submission.
- *
- * **Why a schema built here and not a `jsonSchema`.** `submissionData` is not a
- * JSON column; it is a Payload array field, and its `value` is a `textarea`. So
- * the guard every other blob on this collection gets from Ajv is composed
- * here — and it is composed *per submission*, because a contact row's
- * legitimate keys are whatever its form's author named, a registration row's
- * are the event's enabled questions, and which answer is judged as an address
- * is whichever block the author made an `email` one.
- *
- * **Why bound it at all.** The array is client-writable as one blob, so
- * field-level access cannot protect anything inside it, and Payload cannot pair
- * `field`/`value` conditions on one array element — so nothing queryable may
- * live here, and nothing unbounded may either. Without this check a caller
- * chooses both the keys and their sizes on a public endpoint.
- *
- * **One schema, one pass.** The key allow-list, the length caps and the
- * per-block content checks are one `submissionDataSchema` rather than three
- * walks over the same pairs: every allowed key carries its own value schema,
- * so adding a block type is a row in `valueSchemaFor` and not a fourth pass.
- * `checkContent` is the client-write half — a manager pasting a link into a
- * triage note is not spam, and nothing a manager writes is screened.
- *
- * Everything in this module is pure, so the whole matrix is testable in the
- * unit lane without booting Payload.
+ * The bound on `submissionData` — the plugin's `[{ field, value }]` array. It is no JSON
+ * column, so no `jsonSchema` guards it, and its legitimate keys are per submission: whatever
+ * the form's author named, or the event's enabled questions. It is client-writable as one
+ * blob field-level access cannot reach inside, so nothing queryable or unbounded lives here.
  */
 
 /** How many pairs one submission may carry, whatever its type. */
@@ -119,21 +97,15 @@ export const TYPE_SUBMISSION_KEYS: Record<UserSubmission['type'], readonly strin
 }
 
 /**
- * Keys whose value may legitimately contain a URL, and so are never URL-scanned.
- *
- * This is the exemption `user-messages` expressed by not scanning its `context`
- * column at all: a crash report names the page it happened on, and the host URL
- * of the embedding site *is* a URL. Flattening those keys into the same array
- * as the message body is what makes the exemption need spelling out — the
- * write-guard's `urlScanFields` walks a path's every string leaf, so it cannot
- * tell one pair from another. See `policies.ts`.
- *
- * ⚠ **A constraint on whatever renders these pairs.** Exempt does not mean
- * harmless: `error` holds up to 5000 characters a sender chose, links included.
- * The contact email renders every answer as an escaped React child and never
- * inside a `<Link>` (`formAnswers.ts`, `UserMessageEmail`), which is what keeps
- * that true now the pairs reach a renderer.
+ * Keys whose value may legitimately contain a URL, and so are never URL-scanned: a crash
+ * report names the page it happened on, and the embedding site's host URL *is* a URL. The
+ * write-guard's `urlScanFields` walks a path's every string leaf, so it cannot tell one pair
+ * from another. See `policies.ts`.
  */
+// ⚠ **A constraint on whatever renders these pairs.** Exempt does not mean harmless:
+// `error` holds up to 5000 characters a sender chose, links included. The contact email
+// renders every answer as an escaped React child, never inside a `<Link>`
+// (`formAnswers.ts`, `UserMessageEmail`).
 const URL_EXEMPT_KEYS: ReadonlySet<string> = new Set(CLIENT_CONTEXT_KEYS)
 
 /** One `submissionData` pair, as it arrives. */
@@ -191,17 +163,10 @@ export function authoredBlocks(form: Form | null): readonly AuthoredBlock[] {
 }
 
 /**
- * The value schema for one key: its length bound, plus the content checks a
- * client write gets.
- *
- * **The `email` arm is why this is per key rather than per blob.** An authored
- * email answer is judged as an address, never as free text: `URL_PATTERN`'s
- * bare-domain arm matches `gmail.com`, so the link scan refused most real
- * addresses and the atlas's required email field left the visitor no way to
- * clear the value (#899). Trimmed first, so a blank answer to an optional
- * question stays optional. The other eleven block types want the default: a
- * `date`, `state` or `country` code trips no arm of the pattern, and a
- * checkbox's value is not a string.
+ * The value schema for one key: its length bound, plus the content checks a client write
+ * gets. **The `email` arm is why this is per key rather than per blob.** `URL_PATTERN`'s
+ * bare-domain arm matches `gmail.com`, so the link scan refused most real addresses and the
+ * atlas's required email field left the visitor no way to clear the value (#899).
  */
 function valueSchemaFor(
   key: string,
@@ -215,6 +180,8 @@ function valueSchemaFor(
 
   if (!checkContent) return base.nullish()
 
+  // An authored email answer is judged as an address, never as free text. Trimmed first, so
+  // a blank answer to an optional question stays optional.
   if (blockType === 'email') {
     return (
       base
@@ -226,6 +193,8 @@ function valueSchemaFor(
 
   if (URL_EXEMPT_KEYS.has(key)) return base.nullish()
 
+  // Every other block type wants this default: a `date`, `state` or `country` code trips no
+  // arm of the pattern, and a checkbox's value is not a string.
   return (
     base
       // eslint-disable-next-line no-restricted-syntax -- the verdict carries its code and status in `params`
@@ -245,14 +214,10 @@ function addAntiSpamIssue(ctx: z.RefinementCtx, result: AntiSpamResult): void {
 }
 
 /**
- * The schema one submission's pairs are parsed against: every key it may carry,
- * each with its own value schema.
- *
- * The walk lives in one `superRefine` rather than in the element schema so that
- * a malformed blob reports every problem at once — the caller joins them into
- * one response, and Zod stops at the first failing element otherwise. The entry
- * cap returns early for the same reason: a 100k-entry array must not answer
- * with 100k sentences about a request already refused.
+ * The schema one submission's pairs are parsed against: every key it may carry, each with
+ * its own value schema. One `superRefine` rather than an element schema, so a malformed blob
+ * reports every problem at once. The entry cap returns early instead: a 100k-entry array
+ * must not answer with 100k sentences about a request already refused.
  */
 function submissionDataSchema(rules: SubmissionDataRules) {
   const { type, formFields = [], checkContent = false } = rules
@@ -381,16 +346,10 @@ export function submissionLocale(entries: unknown): LocaleCode {
 }
 
 /**
- * Every key a registration row may carry that is **not** an answer.
- *
- * ⚠ **Derived from the two declarations above, never listed.**
- * `buildRegistrationAnswers` labels any key it does not recognise by the key
- * itself, so every reserved key left in reaches a manager as something the
- * visitor was asked — `userAgent: Mozilla/5.0 …`, the registrant's own `name`,
- * or `subscribe: Yes`. Deriving it means a reserved key added to either
- * declaration is excluded the day it is declared, rather than the day someone
- * remembers this list. What survives is a configured question, or a legacy key
- * the Atlas dump carried, which is the only thing the extras branch is for.
+ * Every key a registration row may carry that is **not** an answer. ⚠ **Derived from the
+ * two declarations above, never listed**, so a key added to either is excluded the day it is
+ * declared: `buildRegistrationAnswers` labels an unrecognised key by the key itself, so a
+ * reserved one left in reaches a manager as a question — `userAgent: Mozilla/5.0 …`.
  */
 const NON_ANSWER_KEYS: ReadonlySet<string> = new Set(
   [...BASE_SUBMISSION_KEYS, ...TYPE_SUBMISSION_KEYS.registration].filter(

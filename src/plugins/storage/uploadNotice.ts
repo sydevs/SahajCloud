@@ -7,22 +7,15 @@ export const UPLOAD_NOTICE = '@/components/admin/UploadNotice'
 
 /**
  * Gives every upload collection the uploading notice, so a new one cannot ship
- * without feedback during a multipart save (#888).
+ * without feedback during a multipart save (#888). Keyed on `collection.upload`
+ * rather than `STORAGE_BACKENDS`, so a new collection needs no wiring.
  *
  * ⚠ `storagePlugin` applies this **above** its `cloudStoragePlugin` call, so it
- * does not depend on the credentials or on `enabled`. A save still posts a file
- * with the plugin disabled and with the Cloudflare credentials absent — local
- * dev, the test suite, `migrate:create` — and those are the paths a notice
- * mounted only where an adapter exists would miss.
- *
- * Keyed on `collection.upload` rather than `STORAGE_BACKENDS`, which is what
- * makes the coverage need no wiring: a new upload collection is covered before
- * anyone picks its backend.
+ * needs no Cloudflare credentials and ignores `enabled`: local dev, the test
+ * suite and `migrate:create` all post a file with no adapter at all.
  *
  * ⚠ **Not the `edit.Upload` slot**, which *replaces* Payload's upload box: a
- * collection with its own Upload component — `AudioUpload` today, and silently
- * every future one — would be skipped, and Payload's own call site, props
- * included, re-implemented.
+ * collection with its own — `AudioUpload` today — would be skipped.
  */
 export const withUploadNotice = (config: Config): Config =>
   appendDocumentControl(config, {

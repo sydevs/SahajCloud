@@ -29,20 +29,12 @@ const STATUS_WORDS: Record<ResultStatus, [string, string]> = {
  * The import's result, one line per CSV row, with each created class's live
  * status: it may have been published or cleaned up since the import ran — and,
  * above them, the city regions the run created for those classes.
- *
- * ⚠ **Read past access, on purpose.** Only admins and the managers of the
- * target region can open an import, and these are the classes it created there
- * — so "not found" here means deleted, never "you may not see it". Whether a
- * link then opens is the drawer's own access check.
- *
- * ⚠ **Which is true only of the stored row, so every value is read back rather
- * than taken from the form.** A `form-state` request carries its own `data`
- * past nothing but `canAccessAdmin`, so reading `results` from it resolved
- * whatever event ids the caller typed, each one populating its manager's name
- * and email (#1126, `docs/rules/admin-ui.md`). `results` is
- * `access.update: () => false`, so no form legitimately carries another value.
  */
 const ImportResultsField: JSONFieldServerComponent = async ({ clientField, id, path, req }) => {
+  // ⚠ **Every value is read back from the stored row, never taken from the form.**
+  // A `form-state` request carries its own `data` past nothing but `canAccessAdmin`,
+  // so reading `results` from it resolved whatever event ids the caller typed, each
+  // one populating its manager's name and email (#1126, `docs/rules/admin-ui.md`).
   const importId = Number(id)
   const stored = Number.isInteger(importId)
     ? await readAsRequestUser(req, 'imports', importId, {
@@ -59,6 +51,10 @@ const ImportResultsField: JSONFieldServerComponent = async ({ clientField, id, p
   const originals = results.flatMap((result) => originalOf(result) ?? [])
   const ids = [...new Set([...created, ...originals])]
 
+  // ⚠ **Read past access, on purpose.** Only admins and the managers of the target
+  // region can open an import, and these are the classes it created there — so "not
+  // found" here means deleted, never "you may not see it". Whether a link then opens
+  // is the drawer's own access check.
   const [[events, published], { docs: regionDocs }] = await Promise.all([
     ids.length
       ? Promise.all([

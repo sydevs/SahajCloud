@@ -2,15 +2,13 @@
  * `user-submissions` retention (#724, #987) — the per-type windows,
  * and the `users` orphan sweep its two hooks run.
  *
- * Rows are not aged by editing `createdAt`; the clock is moved instead. The
- * task takes an injected `now` for exactly this, so a case can assert a
- * ninety-day boundary without waiting for one, and the anchor is taken **after**
- * every create so each row's real `createdAt` provably precedes it.
+ * Rows are not aged by editing `createdAt`; the clock is moved instead, through the task's
+ * injected `now`, so a case can assert a ninety-day boundary without waiting for one. The anchor
+ * is taken **after** every create, so each row's real `createdAt` provably precedes it.
  *
- * The windows' own invariants — the lower bound against the screening window,
- * that no window may ever select a `failed` row — are pinned without a database
- * in `tests/unit/submission-retention.spec.ts`. This file is about what the
- * sweep does.
+ * The windows' own invariants — the lower bound against the screening window, that no window may
+ * ever select a `failed` row — are pinned without a database in
+ * `tests/unit/submission-retention.spec.ts`.
  */
 import type { Payload, PayloadRequest } from 'payload'
 
@@ -279,11 +277,10 @@ describe('Submission retention sweep', () => {
     })
 
     /**
-     * ⚠ The case above seeds `accepted` rows, and the difference is the whole
-     * rule: "forever" is a promise about an attendance and a consent, and a
-     * machine-refused sign-up is neither — nobody came and nobody subscribed.
-     * So these two are evidence like every other refusal, and age out with it
-     * rather than being kept for ever by a type clause.
+     * ⚠ The case above seeds `accepted` rows, and the difference is the whole rule: "forever" is
+     * a promise about an attendance and a consent, and a machine-refused sign-up is neither —
+     * nobody came and nobody subscribed. So these two age out as evidence like every other
+     * refusal, rather than being kept for ever by a type clause.
      */
     it('purges a refused registration and subscription on the spam window', async () => {
       const registration = await seed({
@@ -455,13 +452,10 @@ describe('Submission retention sweep', () => {
     })
 
     /**
-     * ⚠ A dry run has deleted nothing, so "would this sender be orphaned" has
-     * to be answered by subtraction. Reading the durable types alone reported
-     * this sender as going: their proposal is in a window too, 30 days out,
-     * and the real sweep at 8 days then kept them.
-     *
-     * Asserted as a delta, because the count is the whole run's and the cases
-     * above leave their own dry-run rows behind.
+     * ⚠ A dry run has deleted nothing, so "would this sender be orphaned" has to be answered by
+     * subtraction. Reading the durable types alone reported this sender as going: their proposal
+     * is in a window too, 30 days out, and the real sweep at 8 days then kept them. Asserted as a
+     * delta, because the count is the whole run's and the cases above leave dry-run rows behind.
      */
     it('keeps a sender whose other row is in a window but not yet due', async () => {
       const before = await sweep(Date.now(), CONTACT_ACCEPTED_DAYS + 1, true)

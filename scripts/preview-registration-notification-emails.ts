@@ -1,22 +1,10 @@
 /**
- * Operator script: send the manager-facing registration-notification
- * email (`EventRegistrationEmail`, #588) in each of its meaningful
- * states to a Mailpit capture inbox, for visual review. Prints a direct
- * preview link per scenario.
+ * Operator script: send the manager-facing registration-notification email
+ * (`EventRegistrationEmail`, #588) in each of its meaningful states to a Mailpit capture
+ * inbox, and print a direct preview link per scenario. No database is touched.
  *
  * Usage:
  *   pnpm tsx scripts/preview-registration-notification-emails.ts
- *
- * No database is touched. The script drives the real
- * `sendRegistrationNotification()` path through a stub `payload` object.
- * That stub only covers `sendEmail` and `logger`, the only Payload calls
- * this path makes. So what you see is what the endpoint sends: the same
- * `Subject`, `From`, and HTML. Nothing here is reimplemented, so this
- * preview cannot drift from production behavior.
- *
- * Header logos and the "View event" button use absolute URLs.
- * `SAHAJCLOUD_URL` defaults to production here, so both resolve in the
- * preview. Override it to point elsewhere.
  */
 
 import type { RegistrationRecipient } from '@/lib/notifications'

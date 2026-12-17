@@ -12,6 +12,10 @@ import { isParentAllowed, isTestSiteKey, readChallengeRequest } from './challeng
 function respond(config: ChallengeConfig, status: number): Response {
   return new Response(challengeDocument(config), {
     status,
+    // ⚠ **No `frame-ancestors`.** `next.config.ts` sets `Content-Security-Policy` on `/:path*`,
+    // and Next drops a route's own header of that name (`next/dist/server/send-response.js`).
+    // It also checks every ancestor, while the token only reaches the immediate parent — what
+    // the posted origin pins — and a refused frame is silent, so the widget could only time out.
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       // A refusal is never cached, so a domain an operator has just added works on the next
@@ -27,25 +31,9 @@ function respond(config: ChallengeConfig, status: number): Response {
 /**
  * GET /api/atlas/challenge?parent=<origin>&theme=<light|dark|auto>&language=<code>[&probe=1]
  *
- * The Turnstile challenge the Atlas widget frames (sydevs/SahajCloud#1072, sydevs/SahajAtlasWeb#343).
- * Turnstile checks the hostname of the document that renders it, so serving it here means one
- * hostname, this deployment's, covers every partner page — and this deployment holds both halves
- * of the Turnstile credential.
- *
- * **Only an allowed parent gets a challenge.** `parent` must be an origin whose host is in some
- * active client's `site.domain`, a first-party frontend, or loopback (`challengeRequest.ts`),
- * and the page posts every message to exactly that origin (`challengeDocument.ts`). The browser
- * then refuses to deliver a token to any other parent, whatever the frame URL claims.
- *
- * ⚠ **Why not `frame-ancestors`, which the ticket first proposed.** Three reasons, each sufficient:
- * - `next.config.ts` sets `Content-Security-Policy` on `/:path*`, and Next drops a route's own
- *   header of that name when config already set one (`next/dist/server/send-response.js`), so the
- *   directive would never have been sent.
- * - It checks every ancestor. An iframe embed puts the widget on the Atlas origin inside a partner
- *   page that no list names, and the token only ever reaches the immediate parent — which is what
- *   this pins.
- * - A refused frame is silent to its parent, so the widget could fail only at its handshake
- *   timeout. This page posts its refusal at once instead.
+ * The Turnstile challenge the Atlas widget frames (sydevs/SahajCloud#1072,
+ * sydevs/SahajAtlasWeb#343). Turnstile checks the hostname of the document that renders it, so
+ * this one deployment covers every partner page, and it holds both halves of the credential.
  *
  * ⚠ **Anonymous by necessity, so no `requireActiveClient`.** A frame navigation carries no
  * `Authorization` header, and the page reads nothing a client owns. For the same reason it is not
@@ -59,12 +47,11 @@ export const atlasChallenge: Endpoint = {
     const siteKey = serverEnv.TURNSTILE_SITE_KEY
 
     /**
-     * The page's own 503: reported, then answered as a document rather than the
-     * JSON envelope, because this is what the widget's frame renders.
+     * The page's own 503: reported, then answered as a document rather than the JSON envelope,
+     * because that is what the widget's frame renders.
      *
-     * All three are `error` everywhere — `.env` is tracked and carries
-     * Cloudflare's test pair, so every deployment configures this, unlike the
-     * Stream webhook, which dev deliberately leaves unset.
+     * All three are `error` everywhere: `.env` is tracked and carries Cloudflare's test pair, so
+     * every deployment configures this, unlike the Stream webhook dev leaves unset.
      */
     const unavailable = (message: string, error?: unknown): Response => {
       reportHandlerFailure({
@@ -90,6 +77,9 @@ export const atlasChallenge: Endpoint = {
       return unavailable('atlasChallenge: could not read the client allowlist', error)
     }
 
+    // Only an allowed parent gets a challenge: `parent` must be an active client's domain, a
+    // first-party frontend, or loopback (`challengeRequest.ts`), and the page posts every message
+    // to exactly that origin (`challengeDocument.ts`).
     if (!isParentAllowed(request.parent, patterns)) return respond({ refusal: 'origin' }, 403)
 
     return respond({ ...request, parent: request.parent, siteKey }, 200)

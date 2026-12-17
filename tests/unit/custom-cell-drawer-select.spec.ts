@@ -1,19 +1,16 @@
 /**
  * @vitest-environment jsdom
  *
- * The three non-thumbnail custom cells select their row in a list drawer's
- * linked column (#944), and are untouched everywhere else.
+ * The three non-thumbnail custom cells select their row in a list drawer's linked
+ * column (#944), and are untouched everywhere else.
  *
- * It needs a DOM for the reason `thumbnail-cell-drawer-select.spec.ts` gives:
- * which hook feeds the click is the whole property, so no extracted predicate
- * would cover it. The stand-in reproduces the one `@payloadcms/ui` behaviour
- * these cells rely on, read from `.../elements/ListDrawer/Provider.js`:
- * `ListDrawerContext` is created with `{}` as its default, so outside a drawer
- * the hook answers that, and `DrawerContent` is the one provider that sets
- * `drawerSlug` and `onSelect`.
+ * It needs a DOM for the reason `thumbnail-cell-drawer-select.spec.ts` gives: which hook
+ * feeds the click is the whole property. The stand-in reproduces one `@payloadcms/ui`
+ * behaviour, read from `.../elements/ListDrawer/Provider.js` — `ListDrawerContext`
+ * defaults to `{}`, and `DrawerContent` alone sets `drawerSlug` and `onSelect`.
  *
- * `RelationshipCountCell` is mounted whole, stub `payload` included, because
- * its server half composes the `href` its client half decides against.
+ * `RelationshipCountCell` is mounted whole, stub `payload` included, because its
+ * server half composes the `href` its client half decides against.
  */
 import type { JoinField } from 'payload'
 

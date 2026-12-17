@@ -1,16 +1,13 @@
 /**
  * The verification log's display cells, which its **entry builders** now emit.
  *
- * They used to be computed at render time by a bespoke component
- * (`NotificationLogTable/format.ts`, deleted). Moving the wording to the
- * builders is what let one shared `LogTable` render this log: the code that
- * knows a reminder's escalation level and recipient tier is the code that
- * writes the entry, so it says what happened rather than leaving a component to
- * infer it.
+ * They were once computed at render time by a bespoke component
+ * (`NotificationLogTable/format.ts`, deleted). Moving the wording into the builders is
+ * what let one shared `LogTable` render this log: the code that knows a reminder's
+ * escalation level and recipient tier is the code that writes the entry.
  *
- * The machine fields (`kind`, `stage`, `manager.id`) are asserted alongside,
- * because `hasReminderForStage` reads them back as data — display is additive,
- * never a replacement.
+ * The machine fields (`kind`, `stage`, `manager.id`) are asserted alongside: display is
+ * additive, never a replacement, and `hasReminderForStage` reads them back as data.
  */
 import { describe, expect, it } from 'vitest'
 

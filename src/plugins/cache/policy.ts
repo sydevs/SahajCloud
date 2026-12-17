@@ -1,30 +1,14 @@
 /**
- * Edge-cache policy — the single source of truth for **which** client reads are
- * cacheable and **for how long**, plus the pure header builder shared by both
- * application surfaces (the Next.js middleware for built-in REST reads and the
- * in-handler decorator for the custom endpoints).
+ * Edge-cache policy — the single source of truth for **which** client reads are cacheable
+ * and **for how long**, plus the pure header builder both application surfaces share.
  *
- * This module is **Edge-safe**: it imports nothing (no `serverEnv`, no Payload,
- * no Node APIs), so `src/middleware.ts` can pull it into the Edge runtime bundle
- * via `@/plugins/cache/middleware` without dragging server-only code along.
- * Keep it dependency-free.
+ * Keep it dependency-free: it imports nothing (no `serverEnv`, no Payload, no Node APIs),
+ * so `src/middleware.ts` can pull it into the Edge runtime bundle without server-only code.
  *
- * ## Per-slug TTLs
- *
- * {@link CACHE_TTLS} is the one place a cacheable slug is listed and the one
- * place its TTL lives, for collections and globals alike. Every other export
- * here is derived from it, so the cacheable set and the purge set cannot drift.
- * A built-in REST read uses its own slug's TTL; a custom endpoint's TTL is
- * *derived* as the lowest TTL among the collections it reads (see
- * {@link resolveTtl}), so it never outlives its freshest input.
- *
- * Clients only ever read published docs (`createAccessConfig` constrains
- * `clients` reads to `_status: published`), so anything cacheable here is
- * published-only. `cachePlugin`'s purge-on-write is the primary invalidation and
- * the TTL is its backstop for when a purge call fails or the credentials are
- * unset. Values are chosen conservatively against edit frequency (#555): 300s
- * for targeting, schedule and content churn, 600s for content edited
- * occasionally, 1800s for media.
+ * Clients only ever read published docs, so anything cacheable here is published-only. The
+ * TTL is only the backstop for a purge that failed or was never configured, so the values
+ * are conservative against edit frequency (#555): 300s for targeting, schedule and content
+ * churn, 600s for content edited occasionally, 1800s for media.
  */
 
 /** Default edge TTL (`s-maxage`, seconds) for a cacheable read; per-collection overrides below. */
@@ -39,15 +23,7 @@ export const DEFAULT_SMAXAGE = 600
  * The two halves stay separate because they are two different URL shapes —
  * `/api/<slug>` against `/api/globals/<slug>` — and only `collections` slugs may
  * be tagged by a custom endpoint. A slug in neither half stays `DYNAMIC`. Slugs
- * at {@link DEFAULT_SMAXAGE} still list it explicitly so both sets stay
- * self-evident.
- *
- * `globals` holds the client-read configuration and translation globals, each
- * fetched on boot by a widget or site (#710). ⚠ **`wm-app-status` is
- * deliberately absent.** It is an operator readiness report, read in the admin
- * over cookie auth, and it carries computed fields. `DYNAMIC` is the fail-safe
- * direction. Add a global here only when a client genuinely reads it and its
- * contents are published-only.
+ * at {@link DEFAULT_SMAXAGE} still list it explicitly so both sets stay self-evident.
  */
 export const CACHE_TTLS = {
   collections: {
@@ -63,6 +39,12 @@ export const CACHE_TTLS = {
     images: 1800,
     albums: 1800,
   },
+  /**
+   * The client-read configuration and translation globals, each fetched on boot by a widget
+   * or site (#710). ⚠ **`wm-app-status` is deliberately absent**: it is an operator
+   * readiness report, read in the admin over cookie auth, and it carries computed fields.
+   * Add a global here only when a client genuinely reads it and its contents are published-only.
+   */
   globals: {
     'wm-web-config': DEFAULT_SMAXAGE,
     'wm-web-translations': DEFAULT_SMAXAGE,
@@ -143,11 +125,9 @@ export function resolveTtl(tags: readonly string[]): number {
 /**
  * Values of a `draft` parameter that mean "no, give me published".
  *
- * Consumers pass the flag unconditionally — WeMeditateWeb sends
- * `draft: isPreview`, which serialises to `draft=false` on every ordinary read
- * — so treating the parameter's mere presence as a draft read would make the
- * whole site uncacheable. Anything outside this set is treated as a draft read,
- * so an unrecognised value fails closed.
+ * WeMeditateWeb sends `draft: isPreview` unconditionally, which serialises to `draft=false`
+ * on every ordinary read, so treating the parameter's mere presence as a draft read would
+ * make the whole site uncacheable. Anything outside this set is a draft read, failing closed.
  */
 const NON_DRAFT_VALUES: ReadonlySet<string> = new Set(['', 'false', '0'])
 
@@ -202,15 +182,11 @@ export function buildCacheHeaders(opts: {
  * Matches a pathname against the built-in cacheable-read shapes and returns its
  * `{ sMaxAge, tags }`, or `null` if not a cacheable built-in read.
  *
- * Cacheable:
- *
  * - `/api/<slug>` (list) and `/api/<slug>/<numericId>` (findByID) for a slug in
- *   {@link CACHEABLE_SLUGS}. The numeric-id guard keeps the custom endpoints out
- *   of scope — each is `/api/<slug>/<name>` or 3-segment — so they self-manage
- *   their headers via {@link publicReadCacheHeaders} in-handler.
- * - `/api/globals/<slug>`, exactly three segments, for a slug in
- *   {@link CACHEABLE_GLOBALS}. A versions read (`/api/globals/<slug>/versions`)
- *   carries drafts and stays `DYNAMIC`.
+ *   {@link CACHEABLE_SLUGS}. The numeric-id guard keeps the custom endpoints out of scope —
+ *   each is `/api/<slug>/<name>` or 3-segment — so they stamp their own headers in-handler.
+ * - `/api/globals/<slug>`, exactly three segments, for a slug in {@link CACHEABLE_GLOBALS}.
+ *   A versions read (`/api/globals/<slug>/versions`) carries drafts and stays `DYNAMIC`.
  */
 export function matchCacheableRead(pathname: string): { sMaxAge: number; tags: string[] } | null {
   const segments = pathname.replace(/\/+$/, '').split('/').filter(Boolean)

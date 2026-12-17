@@ -7,12 +7,9 @@ import type { JSONSchema4 } from 'json-schema'
  * alongside the indexed `confidenceScore` column (`Events.ts` carries why it is
  * real); read by the admin verification notice.
  *
- * Declared as a JSON Schema rather than parsed by a hand-written reader:
- * Payload generates the TypeScript type from this — so
- * `event.systemMeta?.communityFeedback?.denials` is checked at compile time —
- * and validates it on write, so a malformed tally can't reach the column in the
- * first place. A defensive runtime reader could only report that the data was
- * already wrong. `systemMetaField` generalizes this.
+ * A JSON Schema, not a hand-written reader: Payload generates the type from it
+ * and validates on write, so a malformed tally cannot reach the column at all.
+ * `systemMetaField` generalizes this.
  */
 export const communityFeedbackJsonSchema: JSONSchema4 = {
   type: 'object',
@@ -81,14 +78,10 @@ const Z = 1.96
 
 /**
  * The Wilson score interval for `up` successes in `total` trials, at 95%
- * confidence. Closed-form: https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval
+ * confidence. https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval
  *
- * Inlined rather than taken from `wilson-score-interval`, which was six lines
- * of the same arithmetic shipping no types — so it also obliged us to
- * hand-write an ambient module declaration, a contract that could silently
- * disagree with the package it described. The repo prefers a dependency over
- * hand-rolled code where the dependency absorbs edge cases; a closed-form
- * formula with a unit test pinning its values has none to absorb.
+ * Inlined, not `wilson-score-interval`: six lines of the same arithmetic with no
+ * types, so using it obliged a hand-written ambient declaration free to disagree.
  */
 function wilsonInterval(up: number, total: number): { left: number; right: number } {
   if (total === 0) return { left: 0, right: 0 }
@@ -125,10 +118,8 @@ export function readCommunityFeedback(systemMeta: unknown): CommunityFeedback | 
  * listing nobody has vouched for yet. Spelled at each, they were four chances
  * to disagree about when voting closes.
  *
- * Both halves are load-bearing. `unverified` is the only stage the vote means
- * anything on — every other stage has a manager who has vouched for the class,
- * or the community has already voted it down — and an unpublished listing is
- * one nobody can attend, so there is nothing to confirm.
+ * `unverified` is the only stage a vote means anything on, and an unpublished
+ * listing is one nobody can attend.
  */
 export function isFeedbackOpen(
   event: { _status?: string | null; verificationStage?: string | null } | null | undefined,

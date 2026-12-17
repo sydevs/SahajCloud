@@ -51,10 +51,9 @@ function toSiblingPath(path: string, siblingName: string): string {
 
 /**
  * Resolve a Payload theme CSS variable to a concrete `rgb()` color. Mapbox
- * *parses* its theme colors (to derive hover/active shades), so a raw
- * `var(--theme-…)` reference fails and falls back to its default dark text —
- * invisible on Payload's dark theme. Painting the var onto a throwaway element
- * and reading back the computed `color` yields a concrete value Mapbox accepts.
+ * *parses* its theme colors to derive hover/active shades, so a raw
+ * `var(--theme-…)` falls back to its default dark text — invisible on Payload's
+ * dark theme. Painting the var onto a throwaway element reads a concrete one back.
  */
 function resolveColor(cssVar: string, fallback: string): string {
   const probe = document.createElement('span')
@@ -94,45 +93,26 @@ function usePayloadSearchTheme(): GeocoderProps['theme'] {
 }
 
 /**
- * Mapbox Geocoding v6 field component, bound to a `mapboxId` text field — used
- * by the Event address (`addressFields`) and the Regions location. Selecting a
- * result stores the Mapbox feature id (this field's value).
- *
- * ⚠ **The search is asked for as permanent, because its answer is stored.**
- * Search Box, which this replaced, takes no such parameter at all, so nothing
- * it returns may be kept (#893). Two `admin.custom` options tune it:
- *  - `searchTypes` — the Mapbox `types` filter (default `address,street`).
- *  - `searchTypesField` + `searchTypesByValue` — scope `types` to a sibling
- *    field's value (Regions narrow the search by `level`); read reactively, with
- *    `searchTypes` as the fallback.
- *  - `populateAddress` — when set, also fills the sibling address fields
- *    (street/city/region/country/postCode/lat/long) from the result. Off for
- *    id-only use (Regions store just the id).
- *  - `populateName` — when set, fills the sibling `name` field from the result
- *    (used by Regions to name a node after the place picked).
- *  - `populateCountrySlug` — when set, writes a picked country's ISO code to the
- *    sibling `slug`, over any value there (Regions), so a new country's address
- *    reads like every other's (`/gb`). The atlas reads the code from `isoCode`.
- *  - `populateIsoCode` — when set, writes a picked country's or state's ISO code
- *    to the sibling `isoCode`, over any value there (Regions).
- *
- * Every sibling write but those last two is skip-if-already-populated, so a
- * selection never clobbers values already entered.
- *
- * Dependent fields reveal off this field's value (the address siblings in
- * `addressFields`; the manual-coordinates row in Regions), so writing it via
- * `useField().setValue` is what reveals them. "Enter manually" stores the
- * `manual` sentinel — also the fallback when no `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN`
- * is configured.
+ * Mapbox Geocoding v6 field component, bound to a `mapboxId` text field — the
+ * Event address (`addressFields`) and the Regions location. ⚠ **The search is
+ * asked for as permanent, because its answer is stored.** Search Box, which this
+ * replaced, takes no such parameter, so nothing it returns may be kept (#893).
  */
 const AddressSearchField: TextFieldClientComponent = ({ field, path, readOnly }) => {
   const { label, localized, required, admin } = field
   const description = admin?.description
   const config = (admin?.custom ?? {}) as {
     searchTypes?: string
+    /** Also fill the sibling address fields from the result; off for id-only use. */
     populateAddress?: boolean
+    /** Also name the sibling `name` field after the place picked. */
     populateName?: boolean
+    /**
+     * Write a picked country's ISO code to the sibling `slug`, over any value there,
+     * so a new country's address reads like every other's (`/gb`).
+     */
     populateCountrySlug?: boolean
+    /** Write a picked country's or state's ISO code to `isoCode`, over any value there. */
     populateIsoCode?: boolean
     searchTypesField?: string
     searchTypesByValue?: Record<string, string>
@@ -157,13 +137,10 @@ const AddressSearchField: TextFieldClientComponent = ({ field, path, readOnly })
   // flicker; resetting this empties the input on clear.
   const [query, setQuery] = useState('')
 
-  // Scope the Mapbox `types` filter to a sibling field's value when configured
-  // (Regions narrow the search by `level`); read it reactively via useField so
-  // the search re-scopes live as that field changes. Falls back to a static
-  // `searchTypes`, then to a street number and its street — nothing coarser,
-  // since `populateAddress` reads the picked feature into the sibling `street`.
-  // (Functions can't be passed through `admin.custom` — it's serialized to the
-  // client — so the mapping is data.)
+  // Scope the Mapbox `types` filter to a sibling field's value (Regions narrow
+  // by `level`), read reactively so the search re-scopes as that field changes.
+  // Falls back to `searchTypes`, then to a street number and its street — nothing
+  // coarser, since `populateAddress` reads the feature into the sibling `street`.
   const scopePath = config.searchTypesField ? toSiblingPath(path, config.searchTypesField) : path
   const { value: scopeValue } = useField<string>({ path: scopePath })
   const searchTypes =
@@ -171,11 +148,10 @@ const AddressSearchField: TextFieldClientComponent = ({ field, path, readOnly })
     config.searchTypes ??
     'address,street'
 
-  // Whether "Enter manually" is offered, resolved the same data-driven way as
-  // `searchTypes`: a per-scope override (e.g. Regions disallow it at `country`
-  // level) wins, then the static `allowManual`, then off. (Functions can't be
-  // passed through `admin.custom` — it's serialized to the client — so this is
-  // data, not a condition function.)
+  // Whether "Enter manually" is offered, resolved like `searchTypes`: a
+  // per-scope override (Regions disallow it at `country` level) wins, then the
+  // static `allowManual`, then off. `admin.custom` is serialized to the client,
+  // so each of these mappings is data, never a condition function.
   const manualAllowed =
     (config.searchTypesField ? config.allowManualByValue?.[scopeValue ?? ''] : undefined) ??
     config.allowManual ??
@@ -260,12 +236,10 @@ const AddressSearchField: TextFieldClientComponent = ({ field, path, readOnly })
           the group is what a screen reader reads on entering it instead. */}
       <div aria-label={ariaLabel} className="field-type__wrap" role="group">
         <FieldError path={path} showError={showError} />
-        {/* Selected: the stored id (or the `manual` sentinel) shown as a single
-            pill inside an input-styled control — the same chip ReactSelect
-            renders, so it matches the rest of the admin. The dropdown chevron
-            and clear-all indicator are removed (no menu here); the pill's own ✕
-            clears it, which resets the value, re-reveals the search box, and
-            re-hides the dependent fields. */}
+        {/* Selected: the stored id (or the `manual` sentinel) as a single pill
+            inside an input-styled control — the chip ReactSelect renders, so it
+            matches the admin. No menu here, so the chevron and clear-all go; the
+            pill's own ✕ resets the value, which re-reveals the search box. */}
         {value ? (
           <ReactSelect
             aria-label={ariaLabel}

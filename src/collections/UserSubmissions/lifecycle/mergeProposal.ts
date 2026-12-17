@@ -3,29 +3,10 @@ import { relationId } from '@/lib/utilities/relationId'
 import type { Event } from '@/payload-types'
 
 /**
- * What a submission would make the event look like.
- *
- * One merge, three consumers — the diff the reviewer reads
- * (`ProposedChangesField`), the live preview they see (`previewEvent`), and the
- * write Accept performs (`applyReview`). Keeping them on one function is the
- * point: a diff that disagreed with what Accept actually wrote would be worse
- * than no diff at all.
- *
- * **Merges the way Payload merges**, which is recursive through groups: a
- * `payload.update` given `{ address: { venueName } }` changes the venue name
- * and leaves street/city/country/coordinates exactly as they were (verified
- * against the running API, not assumed). An earlier version of this replaced a
- * group wholesale, and the diff then told the reviewer that accepting a
- * venue-name correction would erase the address — a diff that disagrees with
- * what Accept actually writes is worse than no diff at all.
- *
- * Arrays are replaced, not merged, because Payload replaces them: a proposed
- * `languages: ['de']` means those languages, not those plus the old ones. An
- * explicit `null` also wins — it is how a patch clears a value.
- *
- * **One field is deliberately outside the merge**: see {@link submissionRegionId}
- * for the region a new listing is created in, which the preview and the write
- * both name and the diff does not.
+ * What a submission would make the event look like — one merge behind the diff
+ * the reviewer reads (`ProposedChangesField`), the preview they see
+ * (`previewEvent`) and the write Accept performs (`applyReview`). A diff that
+ * disagreed with what Accept writes would be worse than no diff at all.
  */
 
 /** An Events data patch: keys are Events field names, validated on the way in. */
@@ -36,12 +17,10 @@ export type ProposedPatch = Record<string, unknown>
  * so the preview and the diff can't be optimistic about fields the submitter
  * never supplied.
  *
- * A **function** of the patch, not a constant, because two of those defaults are
- * derived from it: a submission proposing no schedule creates a *dormant*
- * listing, and one proposing a contact is created with contact details
- * switched on. As a constant the first was invisible to the reviewer, who
- * accepted a complete-looking diff and got an event that never appears on the
- * map until someone gives it a schedule.
+ * A **function** of the patch, not a constant, because two defaults derive from
+ * it: no proposed schedule creates a *dormant* listing, and a proposed contact
+ * switches contact details on. As a constant the dormancy was invisible, and
+ * reviewers accepted a complete-looking diff for an event that never appears.
  */
 export function newEventDefaults(
   proposed: ProposedPatch | null | undefined,
@@ -76,12 +55,10 @@ export function newEventDefaults(
  *
  * ⚠ **No fallback when a reviewer clears it.** `routingRegion` may be a state
  * or a country, and an event must sit in a city or venue, so a cleared Region
- * refuses the Accept on that field (the accept move in `machine.ts`) rather than
- * quietly creating the listing somewhere the reviewer just took away.
+ * refuses the Accept on that field (the accept move in `machine.ts`).
  *
- * Deliberately outside {@link newEventDefaults}. In the merge it would add a
- * Region line to every new-event diff, so `previewEvent` mirrors the write
- * through this function instead and `proposedChanges` is left as it was.
+ * Deliberately outside {@link newEventDefaults}: in the merge it would add a
+ * Region line to every new-event diff, so `previewEvent` mirrors it instead.
  */
 export function submissionRegionId(submission: { region?: unknown }): number | null {
   return relationId(submission.region)
@@ -92,14 +69,12 @@ export function submissionRegionId(submission: { region?: unknown }): number | n
  * else `routingRegion` — the deepest layer intake matched, which above a city
  * the atlas does not have yet is a state or a country.
  *
- * ⚠ **Never an Accept target.** An event must sit in a city or venue, and
- * `routingRegion` is whatever level matched, so the listing's own region is
- * {@link submissionRegionId}'s narrower answer. The two disagree exactly when
- * the atlas holds no city for the address.
+ * ⚠ **Never an Accept target.** An event must sit in a city or venue, so the
+ * listing's own region is {@link submissionRegionId}'s narrower answer; the two
+ * disagree exactly when the atlas holds no city for the address.
  *
- * `region` is read first because it is the one a reviewer can correct, and a
- * correction must move who reviews it. `routingRegion` is written once, at
- * intake.
+ * `region` is read first because a reviewer can correct it, and a correction
+ * must move who reviews it. `routingRegion` is written once, at intake.
  */
 export function submissionRoutingRegionId(submission: {
   region?: unknown
@@ -136,15 +111,20 @@ export function updatePatch(proposed: ProposedPatch): ProposedPatch {
 /**
  * A group value — merged into. Arrays and nulls are values, and replace.
  *
- * Lexical rich text is excluded: it is a plain object (`{ root: … }`) but a
- * *value*, not a group. Merging one into another would graft the target's root
- * attributes onto the proposal's tree — the same reason `proposedChanges`
- * keeps it off the block path. A proposed description replaces, whole.
+ * Lexical rich text is excluded: a plain object (`{ root: … }`) but a *value*.
+ * Merging one would graft the target's root attributes onto the proposal's tree
+ * — the same reason `proposedChanges` keeps it off the block path.
  */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) && !('root' in value)
 }
 
+/**
+ * Recursive through groups, as Payload's own `update` is (verified against the
+ * running API): `{ address: { venueName } }` leaves street and city as they
+ * were. Replacing a group wholesale once told the reviewer that accepting a
+ * venue-name correction would erase the address. An explicit `null` clears.
+ */
 function mergeInto(base: ProposedPatch, patch: ProposedPatch): ProposedPatch {
   const merged: ProposedPatch = { ...base }
   for (const [key, value] of Object.entries(patch)) {

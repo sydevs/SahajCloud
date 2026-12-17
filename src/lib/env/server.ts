@@ -1,35 +1,19 @@
 /**
- * Server environment variables.
- *
- * This module validates server environment variables with Zod, and gives
- * type-safe access to them. It extends the client environment with
- * server-only variables, such as secrets and API keys.
+ * Server environment variables, validated with Zod: the client environment
+ * extended with server-only variables, such as secrets and API keys.
  *
  * Import this file only from server-side code. Browser code reads a
  * `NEXT_PUBLIC_*` value as a literal `process.env.<KEY>` member expression
  * instead — the only form Next substitutes (#760).
- *
- * Usage:
- * ```typescript
- * import { serverEnv } from '@/lib/env'
- *
- * const secret = serverEnv.PAYLOAD_SECRET
- * const db = serverEnv.DATABASE_URL
- * ```
  */
 import { z } from 'zod'
 
 import { ClientEnvSchema } from './client'
 
 /**
- * Server-side environment variables schema.
- *
- * The client never sees these variables. They include:
- * - Secrets and API keys
- * - Database connection strings
- * - Internal service URLs
- *
- * The server schema also includes every client environment variable.
+ * Server-side environment variables schema. The client never sees these:
+ * secrets, API keys, database connection strings, internal service URLs. Every
+ * client environment variable is included here too.
  */
 const ServerEnvSchema = ClientEnvSchema.extend({
   // --- REQUIRED - Core Application ---
@@ -48,24 +32,19 @@ const ServerEnvSchema = ClientEnvSchema.extend({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required (Postgres connection string)'),
 
   /**
-   * Max size of the Postgres connection pool (node-postgres `pool.max`).
-   * The Payload Postgres adapter in `src/payload.config.ts` uses this value.
-   * Set it to the Railway Postgres connection limit, divided across the
-   * running instances. See the pool-sizing notes in `docs/architecture.md`.
-   * Prod, as of 2026-07: Postgres allows max_connections=100 (97 usable), with
-   * 1 app replica. The default of 20 leaves ample headroom, and doubles the
-   * bulk-publish burst capacity.
+   * Max size of the Postgres connection pool (node-postgres `pool.max`), read by the
+   * adapter in `src/payload.config.ts`. Set it to the Railway Postgres connection limit
+   * divided across the running instances (pool-sizing notes: `docs/architecture.md`).
+   * Prod, 2026-07: 97 usable connections, 1 replica — 20 leaves ample headroom.
    * @default 20
    */
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).default(20),
 
   /**
-   * Turn on Drizzle query logging (SQL and parameters, to the console).
-   * This is opt-in, and production always disables it.
-   * Use it to capture the query trail behind a slow admin operation, in dev
-   * or staging. Any truthy string (`true` or `1`) turns it on.
-   * Pair it with Railway Postgres `log_min_duration_statement`, for
-   * server-side timings. See `docs/architecture.md`.
+   * Turn on Drizzle query logging (SQL and parameters, to the console) to capture the
+   * query trail behind a slow admin operation in dev or staging. Any truthy string
+   * (`true` or `1`) turns it on; production always disables it. Pair it with Railway
+   * Postgres `log_min_duration_statement` for server-side timings (`docs/architecture.md`).
    * @default false
    */
   DB_QUERY_LOGGING: z
@@ -75,10 +54,9 @@ const ServerEnvSchema = ClientEnvSchema.extend({
 
   /**
    * Run the nightly `ExpireEvents` sweep, or pause it (`src/jobs/ExpireEvents`).
-   * Defaults to on, so an existing deployment, which sets nothing, keeps
-   * today's behaviour. Case-insensitive, unlike `DB_QUERY_LOGGING` above: this
-   * one is an emergency pause, and `FALSE` reading as "run" would send the mail
-   * the operator meant to stop.
+   * Defaults to on. Case-insensitive, unlike `DB_QUERY_LOGGING` above: this one is an
+   * emergency pause, and `FALSE` reading as "run" would send the mail the operator
+   * meant to stop.
    * @default true
    */
   EVENT_VERIFICATION_ENABLED: z
@@ -100,40 +78,26 @@ const ServerEnvSchema = ClientEnvSchema.extend({
     .optional(),
 
   /**
-   * Cloudflare Turnstile secret key.
-   * The write-guard plugin uses it to verify the captcha token server-side,
-   * on public collection writes (`src/lib/turnstile/verifyTurnstile.ts`).
-   *
-   * Required in production. Like `NIRMALA_VIDYA_API_KEY`, the app validates it
-   * at the point of use, not at startup, so a missing key cannot take down
-   * the whole app, including a per-PR Railway preview.
-   *
-   * The verifier fails closed when this key is unset: it refuses the write
-   * with a 500, and logs the failure. It never lets an unverified write pass.
-   * In development, use Cloudflare's always-passing test key
-   * `1x0000000000000000000000000000000AA` (see `.env.example`).
+   * Cloudflare Turnstile secret key, verifying the captcha token on public collection writes
+   * (`src/lib/turnstile/verifyTurnstile.ts`). Required in production, but validated at the
+   * point of use, so a missing key cannot take down the app or a per-PR Railway preview — the
+   * verifier fails closed with a 500. Dev test key: `1x0000000000000000000000000000000AA`.
    */
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
 
   /**
    * Cloudflare Turnstile site key — the public half of the pair above, baked into the challenge
    * page the Atlas widget frames (`GET /api/atlas/challenge`). Both halves live here, so a
-   * mismatched pair is one service's misconfiguration rather than two repos'.
-   *
-   * Required in production, and validated at the point of use like the secret: unset, the
-   * challenge page refuses with a 503, and the widget fails to its captcha-blocked screen.
-   * In development, use Cloudflare's always-passing test key `1x00000000000000000000AA`.
+   * mismatched pair is one service's misconfiguration rather than two repos'. Required in
+   * production; unset, the challenge page refuses with a 503. Dev key: `1x00000000000000000000AA`.
    */
   TURNSTILE_SITE_KEY: z.string().min(1).optional(),
 
   /**
    * Lemonfox speech-to-text API key, for meditation transcripts
-   * (`src/jobs/TranscribeRecording/`). Optional, and an empty value counts as
-   * unset — every other third-party key here is optional, and a required one
-   * would refuse to boot every environment without it.
-   *
-   * Without it, transcription is unavailable: a request writes a failed row
-   * saying so. Nothing stands in for a real transcript (#897, success line 13).
+   * (`src/jobs/TranscribeRecording/`). Optional, and an empty value counts as unset.
+   * Without it, transcription is unavailable: a request writes a failed row saying so,
+   * and nothing stands in for a real transcript (#897).
    */
   LEMONFOX_API_KEY: z
     .string()
@@ -142,10 +106,9 @@ const ServerEnvSchema = ClientEnvSchema.extend({
 
   // --- OPTIONAL: Cloudflare media services (Images, Stream), and R2 over S3 ---
   //
-  // Images and Stream stay on Cloudflare, over plain HTTPS APIs. The app now
-  // reaches R2 through the S3-compatible API (see `src/plugins/storage`), not
-  // a Workers binding. When the credentials are unset, storage falls back to
-  // local files in development.
+  // Images and Stream stay on Cloudflare, over plain HTTPS APIs; R2 goes through the
+  // S3-compatible API (`src/plugins/storage`). Unset credentials mean local-file
+  // storage in development.
 
   /**
    * Cloudflare account ID.
@@ -163,11 +126,10 @@ const ServerEnvSchema = ClientEnvSchema.extend({
   CLOUDFLARE_API_KEY: z.string().min(20).optional(),
 
   /**
-   * Cloudflare zone ID for the site's zone.
-   * With `CLOUDFLARE_API_KEY`, this turns on edge-cache purge-on-write in
-   * production. When unset, purging is off, and the app relies on the Cache
-   * Rule's TTL instead; in production the weekly `checkCachePurge` job reports
-   * it. See `src/plugins/cache`.
+   * Cloudflare zone ID for the site's zone. With `CLOUDFLARE_API_KEY`, it turns on
+   * edge-cache purge-on-write in production (`src/plugins/cache`). Unset, purging is off
+   * and the app relies on the Cache Rule's TTL instead; in production the weekly
+   * `checkCachePurge` job reports it.
    */
   CLOUDFLARE_ZONE_ID: z.string().optional(),
 
@@ -209,21 +171,18 @@ const ServerEnvSchema = ClientEnvSchema.extend({
   R2_SECRET_ACCESS_KEY: z.string().optional(),
 
   /**
-   * Optional override for the R2 S3 endpoint.
-   * Defaults to the account-derived endpoint
-   * `https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com`.
-   * Set this when the bucket lives in a jurisdiction, for example EU:
-   * `https://<CLOUDFLARE_ACCOUNT_ID>.eu.r2.cloudflarestorage.com`.
-   * The native R2 binding hid the jurisdiction. The S3 API needs the exact endpoint.
+   * Optional override for the R2 S3 endpoint, which otherwise derives from the account:
+   * `https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com`. Set it where the bucket
+   * lives in a jurisdiction, for example `<ID>.eu.r2.cloudflarestorage.com` — the S3 API
+   * needs the exact endpoint, which the native R2 binding hid.
    */
   R2_S3_ENDPOINT: z.url().optional(),
 
   /**
-   * Cloudflare Stream webhook signing secret.
-   * `PUT /accounts/{id}/stream/webhook` returns this value. The app uses it
-   * to verify HMAC-SHA256 signatures on inbound webhooks.
-   * Production only. Dev deployments do not subscribe to the account-scoped
-   * Stream webhook.
+   * Cloudflare Stream webhook signing secret, returned by
+   * `PUT /accounts/{id}/stream/webhook` and used to verify HMAC-SHA256 signatures on
+   * inbound webhooks. Production only: dev deployments do not subscribe to the
+   * account-scoped Stream webhook.
    */
   CLOUDFLARE_STREAM_WEBHOOK_SECRET: z.string().min(32).optional(),
 
@@ -243,13 +202,10 @@ const ServerEnvSchema = ClientEnvSchema.extend({
   RESEND_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
 
   /**
-   * SMTP endpoint for captured mail that Mailpit does not deliver.
-   * Local dev and Railway PR previews use this. Neither must ever deliver real mail.
-   * When set outside production, it overrides every other adapter choice.
-   * When unset outside production, email is off, and the app logs a warning
-   * instead of silently sending mail somewhere.
-   *
-   * Shape: smtp://user:pass@host:port
+   * SMTP endpoint for captured mail that Mailpit does not deliver, for local dev and
+   * Railway PR previews — neither must ever deliver real mail. Set outside production it
+   * overrides every other adapter choice; unset, email is off and the app logs a warning
+   * rather than silently sending mail somewhere. Shape: smtp://user:pass@host:port
    */
   SMTP_URL: z.url().optional(),
 
@@ -291,13 +247,10 @@ const ServerEnvSchema = ClientEnvSchema.extend({
   WEMEDITATE_PREVIEW_URL: z.url().optional(),
 
   /**
-   * Path where the Atlas widget mounts on the We Meditate web frontend.
-   *
-   * This is the canonical fallback for a region no client owns. When no
-   * canonical-enabled client sits anywhere in a region's ancestry, its
-   * `webUrl` resolves to `WEMEDITATE_WEB_URL + WEMEDITATE_ATLAS_BASE_PATH + webPath`.
-   * This value is a path only. The host comes from `WEMEDITATE_WEB_URL`.
-   * Use `''` to mount the widget at the root.
+   * Path where the Atlas widget mounts on the We Meditate web frontend, and the canonical
+   * fallback for a region no client owns: with no canonical-enabled client anywhere in a
+   * region's ancestry, its `webUrl` resolves to
+   * `WEMEDITATE_WEB_URL + WEMEDITATE_ATLAS_BASE_PATH + webPath`. `''` mounts it at the root.
    */
   WEMEDITATE_ATLAS_BASE_PATH: z
     .string()
@@ -306,21 +259,10 @@ const ServerEnvSchema = ClientEnvSchema.extend({
     .default('/map'),
 
   /**
-   * Ed25519 private key that signs live-preview tokens: base64 of a private
-   * JWK. A JWK carries the public `x` beside the private `d`, so this one
-   * variable also yields the key that VERIFIES a token a consumer forwards
-   * back — two variables would eventually drift apart in a way that looks
-   * exactly like a forged token.
-   *
-   * Generate with `pnpm generate:preview-keypair`. The matching public key is
-   * committed into each consumer — it is not a secret, which is the point of
-   * signing rather than sharing a symmetric secret: the atlas ships as a public
-   * bundle, so any key it holds is published.
-   *
-   * **Optional on purpose.** Unset, `mintLivePreviewToken` returns `null` and
-   * the admin panel points live preview at its "unavailable" page. A fresh
-   * checkout, or a preview deploy that never had the variable, should run
-   * without live preview rather than fail to boot.
+   * Ed25519 private key signing live-preview tokens: base64 of a private JWK, whose public `x`
+   * sits beside the private `d`, so one variable also yields the VERIFY key — two would drift
+   * into what looks exactly like a forged token. Mint it with `pnpm generate:preview-keypair`;
+   * consumers commit the public half, no secret. Optional: unset, live preview is off, not broken.
    */
   LIVE_PREVIEW_SIGNING_KEY: z.string().optional(),
 
@@ -344,13 +286,10 @@ const ServerEnvSchema = ClientEnvSchema.extend({
   // --- OBSERVABILITY - Sentry performance tracing ---
 
   /**
-   * Sentry performance-tracing sample rate (0 to 1).
-   * `src/sentry.server.config.ts` reads this value.
-   * A low non-zero rate, for example 0.1, keeps a representative sample of
-   * admin transactions and their DB-span breakdown, at little overhead.
-   * This sample includes bulk edits and the `/api/{collection}` reads that
-   * the admin list and edit views fire.
-   * Set this to 0 to turn tracing off.
+   * Sentry performance-tracing sample rate (0 to 1), read by
+   * `src/sentry.server.config.ts`. A low non-zero rate, for example 0.1, keeps a
+   * representative sample of admin transactions and their DB spans — bulk edits and the
+   * `/api/{collection}` reads the list and edit views fire — at little overhead.
    * @default 0.1
    */
   SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),

@@ -46,59 +46,24 @@ const openapi = {
 /**
  * GET /api/atlas/sitemap
  *
- * Every atlas URL the calling client owns, so a consumer can build a sitemap
- * (#650, the last piece of the white-label SEO programme). `GET /api/atlas/seo`
- * answers one route at a time and nothing enumerated the routes, which left both
- * WordPress (C5) and WeMeditateWeb able to render every page's metadata and
- * unable to tell a crawler those pages exist.
+ * Every atlas URL the calling client owns, so a consumer can build a sitemap (#650):
+ * `/seo` answers one route at a time and nothing else enumerates them. A consumer must
+ * not compose the routes itself — a second implementation of the URL rule, free to
+ * disagree with `canonicalUrl.ts`, publishes 404s to a crawler on purpose. Both read
+ * `listedPagesFor`, and `tests/int/atlas-sitemap.int.spec.ts` asserts the two agree.
  *
- * **Why the consumer must not derive this itself.** The obvious workaround is to
- * read `/api/events/geojson` and `/api/regions` and compose the routes
- * client-side — which would be a second implementation of the URL rule, in PHP,
- * free to disagree with `canonicalUrl.ts` about mount joining, trailing slashes
- * and query-vs-path routing. A sitemap is the one artefact whose whole job is to
- * publish URLs a crawler will fetch, so a disagreement there is a set of 404s
- * submitted to Google on purpose. Both endpoints therefore take their URLs from
- * `listedPagesFor`, and `tests/int/atlas-sitemap.int.spec.ts` asserts the two agree
- * rather than trusting that they do.
- *
- * **Contract notes a consumer must not guess at:**
- *
- * - **Only pages whose canonical is on this client's site**, one row per language each is
- *   listed in: the owner's main language always, and every enabled language a class there is
- *   offered in; a site's page in any language is listed at its bare address. `?locale=`
- *   changes nothing.
- * - **Ownership is per-subtree with the *nearest* declaring ancestor winning**, so a
- *   country-level client's sitemap excludes a city another client owns.
- * - **A client that owns nothing gets `{ urls: [] }`, not a 404.** Owning no
- *   subtree is a state, not an error; the count is the signal.
- * - **One client may additionally be the canonical *fallback*** (#652), named on
- *   `sy-atlas-config`: We Meditate, which also lists the languages other owners have no page
- *   in, and the world list in every enabled locale.
- * - **A place with no current class is left out**, and so are finished classes. Both pages
- *   still resolve.
- * - **Unpaginated.** See `currentClassesIn`.
- * - **`lastmod` is the document's `updatedAt`** — the one field a consumer
- *   genuinely cannot derive.
- *
- * **This answer is per-client**, unlike `/seo`. It is edge-cached on
- * `Vary: Authorization`, which keys a separate cached variant per API key.
- *
- * Registered at the config root rather than on a collection because the answer
- * spans regions *and* events, so no collection owns it — which means the usage
- * plugin's `beforeOperation` gates don't fire for the handler itself and
- * `requireClientAccess` stands in for them (see `docs/rules/endpoints.md`).
- * The collection reads it forwards *do* run them, so published-only access and
- * project visibility apply as usual, and the meter is idempotent per request, so
- * they add nothing to the one count (#891).
- *
- * Returns `AtlasSitemapResponse` (see ./responseTypes).
+ * Returns `AtlasSitemapResponse` (see ./responseTypes), per-client unlike `/seo`, so
+ * `Vary: Authorization` keys a separate cached variant per API key.
  */
 export const atlasSitemap: Endpoint = {
   path: '/atlas/sitemap',
   method: 'get',
   custom: { openapi },
   handler: async (req) => {
+    // Registered at the config root, because the answer spans regions *and* events, so no
+    // collection owns it — and the usage plugin's `beforeOperation` gates never fire here.
+    // `requireClientAccess` stands in for the access half and `countClientRead` for the
+    // meter (#891); the forwarded collection reads still run both (`docs/rules/endpoints.md`).
     const denied = requireClientAccess(req)
     if (denied) return denied
 
@@ -116,14 +81,17 @@ export const atlasSitemap: Endpoint = {
     const parsed = parseQuery(req, querySchema)
     if (!parsed.ok) return parsed.response
 
-    // A root endpoint runs no collection `beforeOperation` hook, so it counts
-    // itself (#891). The reads below happen to count it too — the region tree is
-    // read on every call — so this is the floor rather than the only count, and
-    // it is what keeps the route at 1 if that ever stops being true. Idempotent,
+    // A root endpoint runs no collection `beforeOperation` hook, so it counts itself
+    // (#891). The reads below happen to count it too, so this is the floor rather than the
+    // only count, and what keeps the route at 1 if that ever stops being true. Idempotent,
     // so the pair never costs two.
     await countClientRead(req)
 
     try {
+      // Only pages whose canonical is on this client's site, one row per listed language,
+      // whatever `?locale=` says; the *nearest* declaring ancestor owns a subtree, and one
+      // client may also be the canonical fallback (#652). Owning nothing answers
+      // `{ urls: [] }`, not a 404. `lastmod` is `updatedAt`, which a consumer cannot derive.
       const body: AtlasSitemapResponse = {
         generated: new Date().toISOString(),
         urls: (

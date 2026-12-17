@@ -1,11 +1,9 @@
 /**
- * Response shapes for the public Atlas Events endpoints — `GET /api/events/geojson`
- * — plus the registration refusal codes, which outlived the endpoint that
- * minted them. Exported and committed so the AtlasReact frontend can sync them
- * by raw GitHub URL, and kept in step with the OpenAPI schemas in
- * `src/plugins/openapi/endpointSchemas.ts` (a tripwire test asserts the runtime
- * shape). Deliberately self-contained — no `@/` imports — so a cross-repo fetch
- * of this single file resolves cleanly.
+ * Response shapes for the public Atlas Events endpoints — `GET /api/events/geojson` —
+ * plus the registration refusal codes, which outlived the endpoint that minted them.
+ * Kept in sync with the OpenAPI schemas in `src/plugins/openapi/endpointSchemas.ts`, and
+ * deliberately self-contained — no `@/` imports — so a cross-repo fetch of this one
+ * file resolves cleanly.
  *
  * ⚠ **Keep this file at this path.** sydevs/SahajAtlasWeb's `pnpm types:cms`
  * curls this exact raw URL with `curl -fsSL`, so a move or a delete 404s and
@@ -51,22 +49,15 @@ export type EventFeatureCollection = {
 }
 
 /**
- * Machine-readable reason a registration was refused, so the Atlas widget maps
- * each rejection to its registration-state UI rather than parsing prose.
+ * Machine-readable reason a registration was refused, so the Atlas widget maps each
+ * rejection to its registration-state UI rather than parsing prose. Emitted by the
+ * `user-submissions` create gate (#800), on the refusal responses only — the plain
+ * not-found 404 carries no `code`.
  *
- * Emitted by the `user-submissions` create gate since the register endpoint was
- * deleted (#800). The codes are unchanged; where they sit in the body is not —
- * see `EventRegistrationError`.
- *
- * - `external_registration` — the event registers off-Atlas, so the widget
- *   links out instead of taking a registration.
- * - `event_ended` — the schedule has fully run out (a one-off past its date, or
- *   a course whose last session is behind us).
- * - `registration_closed` — a limited-run course has already started, so its run
- *   is closed to new registrations, or the session a registration names has.
+ * - `external_registration` — the event registers off-Atlas, so the widget links out.
+ * - `event_ended` — the schedule has fully run out.
+ * - `registration_closed` — a limited-run course, or the session named, has started.
  * - `event_full` — the registration count has reached the event's limit.
- *
- * Sent on the refusal responses only; the plain not-found 404 carries no `code`.
  */
 export type EventRegistrationErrorCode =
   'external_registration' | 'event_ended' | 'registration_closed' | 'event_full'
