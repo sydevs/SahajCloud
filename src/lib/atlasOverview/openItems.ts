@@ -310,8 +310,9 @@ function loadFailedDeliveries(req: PayloadRequest): Promise<OpenItemRow[]> {
 
 /**
  * The websites whose map is missing or whose last SEO checks failed, and the
- * apps whose map nobody has opened for a long while: a service scope's own, or every one for an admin (#1055). Read off the stored
- * verification, so nothing here renders a page.
+ * apps whose map nobody has opened for a long while: a service scope's own, or
+ * every one for an admin (#1055). Read off the stored record, so nothing here
+ * renders a page.
  *
  * An admin's list also holds every website no check has confirmed or missed
  * yet, and every app that has never opened its map, to follow up. A service

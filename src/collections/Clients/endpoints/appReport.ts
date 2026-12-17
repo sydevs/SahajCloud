@@ -10,6 +10,8 @@ import type { Client, ClientAppReport } from '@/payload-types'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 import { getPgPool, quotedDbSchema } from '@/plugins/usage'
 
+import { isAppClient } from '../access'
+
 /** The request body, and the `ClientAppReportRequest` component published from it. */
 export const appReportBody = z.object({
   channel: z
@@ -39,13 +41,13 @@ const openapi = {
       'Report accepted. `updated` is false when nothing changed.',
     ),
     '400': errorResponseDoc('Invalid body.'),
-    '403': errorResponseDoc('Not an active API client, not an app’s key, or sent from a web page other than the map.'),
+    '403': errorResponseDoc(
+      'Not an active API client, not an app’s key, or sent from a web page other than the map.',
+    ),
   },
 } satisfies CustomEndpointDocumentation & { 'x-internal'?: boolean }
 
 /**
- * POST /api/clients/app-report
- *
  * An app's counterpart to `POST /api/clients/report`: a WebView opens our page, not one of the
  * app's, so there is no mount to record — only that the map opened, and whether the app's Share
  * channel was there.
@@ -65,7 +67,7 @@ export const clientAppReport: Endpoint = {
     if (denied) return denied
 
     const client = req.user as Client
-    if (client.type !== 'app') {
+    if (!isAppClient(client)) {
       return errorResponse('This key belongs to a website, not to an app.', 403)
     }
 

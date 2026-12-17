@@ -1,6 +1,6 @@
 import type { BannerContent, Milestone } from './installModel'
 
-import { appQuietSince } from '@/lib/clients/appReport'
+import { appStatus } from '@/lib/clients/appReport'
 import { formatShortDate } from '@/lib/datetime'
 import type { ClientAppReport } from '@/payload-types'
 
@@ -24,34 +24,33 @@ export function appInstall(
   report: ClientAppReport | null | undefined,
   now = new Date(),
 ): AppInstall {
-  const quiet = appQuietSince(report, now)
+  const status = appStatus(report, now)
   const lastOpened = report ? formatShortDate(report.lastSeen) : ''
   const connected = Boolean(report?.channelSeen)
 
-  const milestones = [
-    !report
-      ? milestone('opened', 'Atlas opened with your key', 'todo')
-      : milestone(
-          'opened',
-          'Atlas opened with your key',
-          quiet ? 'quiet' : 'done',
-          `Last opened ${lastOpened}`,
-        ),
-    connected
-      ? milestone('channel', 'Share and downloads connected', 'done')
-      : milestone('channel', 'Share and downloads connected', 'todo'),
-  ]
-  return { attention: !report || quiet !== null, banners: [banner()], milestones }
+  return {
+    attention: status !== 'working',
+    banners: [banner()],
+    milestones: [
+      milestone(
+        'opened',
+        'Atlas opened with your key',
+        ({ waiting: 'todo', quiet: 'quiet', working: 'done' } as const)[status],
+        report ? `Last opened ${lastOpened}` : undefined,
+      ),
+      milestone('channel', 'Share and downloads connected', connected ? 'done' : 'todo'),
+    ],
+  }
 
   function banner(): BannerContent {
-    if (!report) {
+    if (status === 'waiting') {
       return {
         type: 'default',
         title: 'Not opened yet',
         text: 'Follow the install steps. We notice by ourselves when someone opens the atlas in your app.',
       }
     }
-    if (quiet) {
+    if (status === 'quiet') {
       return {
         type: 'warning',
         title: `No one has opened the map in your app since ${lastOpened}`,

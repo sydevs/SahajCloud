@@ -10,13 +10,9 @@ import { InstallProgressBar } from './InstallProgress'
 import { loadInstallRecord } from './installRecord'
 
 /**
- * Where this website's or app's atlas lives, read-only, at the top of the Atlas tab.
- *
- * The Install tab owns all of it — the address, the region's meaning, how far
- * the install has got — so this shows the answer and links there, rather than
- * offering a second place to change it. A server component, so it reads the row
- * itself: `site` is `admin.disabled`, which keeps it out of the form state a
- * client component would read.
+ * Where this website's or app's atlas lives, read-only: the Install tab owns all of it, so this
+ * links there. A server component, because `site` is `admin.disabled` and so out of the form state
+ * a client component would read.
  */
 const InstallSummary: UIFieldServerComponent = async ({ data, payload, req }) => {
   const id = (data as { id?: unknown } | undefined)?.id

@@ -58,7 +58,7 @@ export const refuseDeleteWhileInUse: CollectionBeforeDeleteHook = async ({ id, r
 
   const blockers = services.docs.map(
     (service) =>
-      `the ${service.type === 'app' ? 'app' : 'website'} "${service.label}" has ${nameOf(service.region)} as its region`,
+      `the ${service.type} "${service.label}" has ${nameOf(service.region)} as its region`,
   )
   if (events.docs.length) blockers.unshift(describeEvents(events.docs, nameOf))
   // Named by region, not by manager: the places are what the caller clears,

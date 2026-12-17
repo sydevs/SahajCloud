@@ -3,10 +3,10 @@ import type { CollectionSlug, Field, Payload, PayloadRequest, Where } from 'payl
 import { flattenAllFields } from 'payload'
 
 import { buildInstallModel } from '@/components/admin/InstallGuide/installModel'
-import type { AppStatus, InstallIssue } from '@/emails/ResponsibilityEmail'
+import type { InstallIssue } from '@/emails/ResponsibilityEmail'
 import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
-import { appQuietSince } from '@/lib/clients/appReport'
+import { type AppStatus, appStatus } from '@/lib/clients/appReport'
 import { primaryPageUrl } from '@/lib/clients/site'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
 import { computeCommunityVerdict } from '@/lib/eventVerification/communityFeedback'
@@ -580,19 +580,12 @@ async function countClasses(region: Region, req: PayloadRequest): Promise<number
 }
 
 /**
- * A website's host, the page the map belongs on, and what its install still needs, or whether an
- * app's map has been opened — read off
- * the same model as the Install tab's banners, so the email and the tab cannot disagree.
+ * A website's host, its map page and what its install still needs, or whether an app's map has been
+ * opened. Read as the Install tab's banners read it, so the email and the tab cannot disagree.
  */
 function describeClient(client: Client): ItemDetails {
   if (client.type === 'app') {
-    const { appReport } = client
-    const status = !appReport
-      ? 'waiting'
-      : appQuietSince(appReport, new Date())
-        ? 'quiet'
-        : 'working'
-    return { kind: 'app', status }
+    return { kind: 'app', status: appStatus(client.appReport, new Date()) }
   }
   const domain = client.site?.domain?.trim() || null
   const { problems, situation } = buildInstallModel({

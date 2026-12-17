@@ -46,12 +46,11 @@ export function RegionOwnershipStatus({
 }) {
   const type = useFormFields(([fields]) => fields.type?.value)
   const region = useFormFields(([fields]) => relationId(fields[path]?.value))
-  const app = type === 'app'
 
   return (
     <>
-      <FieldDescription description={app ? HELP.app : HELP.website} path={path} />
-      {app ? null : links && links.region === region ? (
+      <FieldDescription description={type === 'app' ? HELP.app : HELP.website} path={path} />
+      {links && links.region === region ? (
         <div className={styles.status}>
           <LinksBanner links={links} />
         </div>

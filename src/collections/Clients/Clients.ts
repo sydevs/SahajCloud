@@ -941,12 +941,7 @@ export const Clients: CollectionConfig = {
             admin: { hideGutter: true },
             fields: [
               {
-                // Whether this website is the home for its region's atlas links. Written by
-                // the claim (the Install tab's Check) and Move links here, cleared by the
-                // VerifyEmbeds job after repeated failures; `validateCanonicalOwnership`
-                // holds the rest. Never a switch: the next Check claims a free region again,
-                // so a release by hand undid itself. `RegionOwnership` shows it.
-                //
+                // The home for its region's atlas links, never a switch (`docs/rules/clients.md`).
                 // `admin.disabled` keeps it out of form state, so saving a form opened
                 // before a claim cannot write the older answer back.
                 name: 'owned',
@@ -1037,7 +1032,7 @@ export const Clients: CollectionConfig = {
               .nullable(),
             admin: {
               readOnly: true,
-              condition: (data) => isAppClient(data),
+              condition: isAppClient,
               description: 'What the map said the last time someone opened it inside the app.',
             },
           }),

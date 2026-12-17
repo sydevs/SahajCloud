@@ -5,12 +5,7 @@ import { APIError } from 'payload'
 import { getCanonicalFallbackClientId } from '@/lib/atlas/regionOwners'
 import type { RoutingMode } from '@/lib/clients/canonical'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import {
-  primaryPageUrl,
-  reportedMountsFor,
-  setupPageRecord,
-  supportsClassAddresses,
-} from '@/lib/clients/site'
+import { primaryPageUrl, reportedMountsFor, setupPageRecord } from '@/lib/clients/site'
 import type { SeoCheckResult } from '@/lib/clients/verification'
 import { persistMapPage } from '@/lib/embedVerification/persistMapPage'
 import { verifyMount } from '@/lib/embedVerification/seoCheckRun'
@@ -18,6 +13,9 @@ import { probeRouting, verifyEmbed } from '@/lib/embedVerification/verifyEmbed'
 import { errorResponse, requireManagedClient } from '@/lib/endpoints'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
+
+import { isAppClient } from '../access'
+import { givesClassAddresses } from '../regionClaim'
 
 /** Whether this check made the service's site the home for its region's links, and why not. */
 export interface ClaimResult {
@@ -97,7 +95,7 @@ export const verifyEmbedOnDemand: Endpoint = {
     const clientId = client.id
 
     // An app's record may still name a site from before it was one, and has no page to load.
-    const mount = client.type === 'app' ? null : primaryPageUrl(client.site)
+    const mount = isAppClient(client) ? null : primaryPageUrl(client.site)
     if (!mount) {
       return errorResponse('There is no atlas address to check yet.', 400)
     }
@@ -195,7 +193,7 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
     }
   }
 
-  if (client.site?.track === 'iframe' || !supportsClassAddresses(report.record)) {
+  if (!givesClassAddresses(client, report.record)) {
     return {
       status: 'no-class-addresses',
       message:

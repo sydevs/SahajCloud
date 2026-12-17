@@ -7,7 +7,7 @@ import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { mayReadManagerContacts } from '@/plugins/access'
 import { relationId } from '@/plugins/access/documentManagers'
 
-export type ManagerContactsCollection = 'clients' | 'events' | 'regions'
+type ManagerContactsCollection = 'clients' | 'events' | 'regions'
 
 export type ManagerContactRow = {
   id: number
@@ -29,9 +29,9 @@ async function readPlace(
   id: number,
 ): Promise<null | { place: { region?: unknown; manager?: unknown }; managerIds: number[] }> {
   // Server components render concurrently, so each read takes its own `req`.
-  if (collection === 'regions') {
-    const region = await req.payload.findByID({
-      collection: 'regions',
+  if (collection !== 'events') {
+    const doc = await req.payload.findByID({
+      collection,
       id,
       depth: 0,
       disableErrors: true,
@@ -39,23 +39,11 @@ async function readPlace(
       select: { managers: true },
       req: localeIsolatedReq(req),
     })
-    if (!region) return null
-    return { place: { region: region.id }, managerIds: idsOf(region.managers) }
-  }
-
-  if (collection === 'clients') {
-    const client = await req.payload.findByID({
-      collection: 'clients',
-      id,
-      depth: 0,
-      disableErrors: true,
-      overrideAccess: true,
-      select: { managers: true },
-      req: localeIsolatedReq(req),
-    })
-    // No place: a website's region is not whose managers look after it, so the gate
+    if (!doc) return null
+    // No place for a client: its region is not whose managers look after it, so the gate
     // below admits admins alone, as the Config tab does.
-    return client ? { place: {}, managerIds: idsOf(client.managers) } : null
+    const place = collection === 'regions' ? { region: doc.id } : {}
+    return { place, managerIds: idsOf(doc.managers) }
   }
 
   const event = await req.payload.findByID({

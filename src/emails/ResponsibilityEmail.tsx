@@ -4,6 +4,7 @@ import { Fragment } from 'react'
 import { Link, Text } from 'react-email'
 
 import type { InstallProblem } from '@/components/admin/InstallGuide/installModel'
+import type { AppStatus } from '@/lib/clients/appReport'
 import { mailtoHref } from '@/lib/utilities/mailto'
 import type { ProjectSlug } from '@/payload-types'
 import type { EmailBrand } from '@/plugins/email'
@@ -77,9 +78,6 @@ export interface WebsiteEntry {
   /** The pass-through to that page — or, with no page chosen, to the site itself. */
   viewUrl: null | string
 }
-
-/** What an app's map last told us: never opened, not for a long while, or working. */
-export type AppStatus = 'quiet' | 'waiting' | 'working'
 
 const APP_STATUS_TEXT: Record<Exclude<AppStatus, 'working'>, string> = {
   waiting: 'No one has opened the map in the app yet. The install guide shows how to add it.',

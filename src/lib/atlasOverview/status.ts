@@ -258,8 +258,7 @@ const STATUS_TABLE = {
     filter: null,
     counts: true,
   },
-  // In no filter, like the three above. A question rather than a fault: an app nobody opened
-  // reads the same as one whose map broke.
+  // In no filter, like the three above.
   'app-quiet': {
     label: 'Still working?',
     pill: 'warning',

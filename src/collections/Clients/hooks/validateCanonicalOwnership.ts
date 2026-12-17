@@ -6,6 +6,7 @@ import { getCanonicalFallbackClientId } from '@/lib/atlas/regionOwners'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
 
+import { isAppClient } from '../access'
 import { regionHolder } from '../regionClaim'
 
 /**
@@ -38,7 +39,7 @@ export const validateCanonicalOwnership: CollectionBeforeChangeHook = async ({
   req,
 }) => {
   if (!data) return data
-  if (data.type === 'app') {
+  if (isAppClient(data)) {
     if (data.canonical?.owned) data.canonical = { ...data.canonical, owned: false }
     return data
   }

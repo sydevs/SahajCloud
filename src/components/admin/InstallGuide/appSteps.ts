@@ -13,27 +13,17 @@ import {
 } from './appTemplates'
 
 /**
- * How an app shows the atlas: one screen that opens the map's own page in a WebView.
- *
- * **Written for a developer adding it to an app they already have**, so it says what to add and
- * never how to start a project.
- *
- * The map's own search is where people look for a place, so the address carries the app's key and
- * nothing else. The place parameters SahajAtlasWeb's `docs/embedding.md` § "In a mobile app" also
- * offers are for an app that has asked for a place before it opens the map.
+ * For a developer adding the map to an app they already have, so never how to start a project. The
+ * map has its own search, so its address carries the key and none of the place parameters that
+ * SahajAtlasWeb's `docs/embedding.md` § "In a mobile app" also offers.
  */
 
 /** What the app is written in. `other` says in words what the pasted screens do. */
 export type AppTrack = 'react-native' | 'swift' | 'kotlin' | 'other'
 
-const infoPlist = (value: string): Action => ({
-  text: 'Add these to `Info.plist`:',
-  snippet: { label: 'Info.plist', value, kind: 'xml' },
-})
-
-const manifest = (value: string): Action => ({
-  text: 'Add these to `AndroidManifest.xml`:',
-  snippet: { label: 'AndroidManifest.xml', value, kind: 'xml' },
+const addTo = (file: string, value: string): Action => ({
+  text: `Add these to \`${file}\`:`,
+  snippet: { label: file, value, kind: 'xml' },
 })
 
 interface AppTrackSteps {
@@ -60,8 +50,8 @@ export const APP_TRACKS: Record<AppTrack, AppTrackSteps> = {
           kind: 'text',
         },
       },
-      infoPlist(IOS_PERMISSIONS),
-      manifest(ANDROID_PERMISSIONS),
+      addTo('Info.plist', IOS_PERMISSIONS),
+      addTo('AndroidManifest.xml', ANDROID_PERMISSIONS),
     ],
     screen: (origin) => [
       {
@@ -78,7 +68,7 @@ export const APP_TRACKS: Record<AppTrack, AppTrackSteps> = {
   swift: {
     label: 'Swift (iOS)',
     keyPlace: 'your build settings, in Xcode or your `.xcconfig` file',
-    setUp: [infoPlist(`${IOS_KEY}\n${IOS_PERMISSIONS}`)],
+    setUp: [addTo('Info.plist', `${IOS_KEY}\n${IOS_PERMISSIONS}`)],
     screen: (origin) => [
       {
         text: 'Create `AtlasScreen.swift` and paste this:',
@@ -95,7 +85,7 @@ export const APP_TRACKS: Record<AppTrack, AppTrackSteps> = {
         text: 'Add this to the end of your app’s `build.gradle.kts`:',
         snippet: { label: 'build.gradle.kts', value: ANDROID_KEY, kind: 'kotlin' },
       },
-      manifest(ANDROID_MANIFEST),
+      addTo('AndroidManifest.xml', ANDROID_MANIFEST),
       {
         text: 'Create `res/xml/atlas_files.xml` and paste this:',
         snippet: { label: 'atlas_files.xml', value: ANDROID_FILE_PATHS, kind: 'xml' },
@@ -112,7 +102,10 @@ export const APP_TRACKS: Record<AppTrack, AppTrackSteps> = {
   other: {
     label: 'Something else',
     keyPlace: 'your app’s settings',
-    setUp: [infoPlist(IOS_PERMISSIONS), manifest(ANDROID_PERMISSIONS)],
+    setUp: [
+      addTo('Info.plist', IOS_PERMISSIONS),
+      addTo('AndroidManifest.xml', ANDROID_PERMISSIONS),
+    ],
     screen: (origin) => [
       {
         text: 'Open this address in a full-screen WebView, with your key at the end. Turn on JavaScript and DOM storage:',

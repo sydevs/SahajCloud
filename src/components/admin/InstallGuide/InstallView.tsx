@@ -107,15 +107,16 @@ export default async function InstallView(
   } catch {
     return unavailable()
   }
-  const record = await loadInstallRecord(req, clientId)
-  if (!record) return unavailable()
 
   if (!client.roles?.includes('sahaj-atlas-client')) {
     return notice(
       'No atlas to install',
-      `This ${record.client.type === 'app' ? 'app' : 'website'} does not use the Sahaj Atlas yet. An admin can turn it on under Edit → Config → Access.`,
+      `This ${client.type} does not use the Sahaj Atlas yet. An admin can turn it on under Edit → Config → Access.`,
     )
   }
+
+  const record = await loadInstallRecord(req, clientId)
+  if (!record) return unavailable()
 
   const apiKey = await revealApiKey(props, clientId)
   const appearance = await readAppearance(props, client)

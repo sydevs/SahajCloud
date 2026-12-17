@@ -86,7 +86,7 @@ const FALLBACK_CLIENT_MEMO_KEY = 'atlas:canonicalFallbackClientId'
  * inactive service has not been signed off, which is a correctness rule, not a
  * read mode.
  */
-const CANONICAL_ELIGIBLE = [
+export const CANONICAL_ELIGIBLE = [
   { 'canonical.owned': { equals: true } },
   { enabled: { equals: true } },
 ] as const

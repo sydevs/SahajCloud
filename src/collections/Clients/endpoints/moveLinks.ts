@@ -11,8 +11,6 @@ import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 import { canHoldRegion, regionHolder } from '../regionClaim'
 
 /**
- * POST /api/clients/:id/move-links
- *
  * Move a region's atlas links from the website holding them to this one, as one change: releasing
  * them first by hand left the region's links on We Meditate until somebody ran the next Check.
  *

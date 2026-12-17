@@ -26,7 +26,16 @@ async function loadRegionLinks(
   const client = await req.payload.findByID({
     collection: 'clients',
     id,
-    depth: 0,
+    depth: 1,
+    select: {
+      type: true,
+      enabled: true,
+      region: true,
+      site: true,
+      canonical: true,
+      embedMetadata: true,
+    },
+    populate: { regions: { name: true } },
     overrideAccess: true,
     disableErrors: true,
     req: localeIsolatedReq(req),
@@ -39,16 +48,8 @@ async function loadRegionLinks(
     return owned ? { region, regionName: null, state: 'owned' } : null
   }
 
-  const place = await req.payload.findByID({
-    collection: 'regions',
-    id: region,
-    depth: 0,
-    select: { name: true },
-    overrideAccess: true,
-    disableErrors: true,
-    req: localeIsolatedReq(req),
-  })
-  const regionName = place?.name ?? 'this region'
+  const regionName =
+    (typeof client.region === 'object' ? client.region?.name : null) ?? 'this region'
   if (owned) return { region, regionName, state: 'owned' }
 
   const holder = await regionHolder(localeIsolatedReq(req), region, client.id)

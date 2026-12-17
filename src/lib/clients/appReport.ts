@@ -1,3 +1,4 @@
+import { addDays } from '@/lib/eventVerification/periods'
 import type { ClientAppReport } from '@/payload-types'
 
 /**
@@ -12,6 +13,13 @@ export function appQuietSince(
   now: Date,
 ): string | null {
   if (!report) return null
-  const quietFrom = now.getTime() - APP_QUIET_DAYS * 24 * 60 * 60 * 1000
-  return Date.parse(report.lastSeen) < quietFrom ? report.lastSeen : null
+  return new Date(report.lastSeen) < addDays(now, -APP_QUIET_DAYS) ? report.lastSeen : null
+}
+
+/** What an app's map last told us: never opened, not for a long while, or working. */
+export type AppStatus = 'quiet' | 'waiting' | 'working'
+
+export function appStatus(report: ClientAppReport | null | undefined, now: Date): AppStatus {
+  if (!report) return 'waiting'
+  return appQuietSince(report, now) ? 'quiet' : 'working'
 }

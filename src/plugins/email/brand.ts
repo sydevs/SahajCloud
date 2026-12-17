@@ -110,9 +110,6 @@ function resolveClientLogoUrl(logo: Client['logo']): string | null {
   return getCloudflareImagesUrl(logo.filename, EMAIL_LOGO_VARIANT) ?? null
 }
 
-/** The name seekers know. Not a project's label, which managers read ("WeMeditate Web"). */
-const DEFAULT_PUBLIC_TITLE = 'We Meditate'
-
 /**
  * Resolve the branding for an email sent on behalf of a **website or app**.
  *
@@ -141,7 +138,8 @@ export function getClientEmailBrand(
   }
 
   return {
-    productName: clientPublicTitle(client) ?? DEFAULT_PUBLIC_TITLE,
+    // The name seekers know. Not a project's label, which managers read ("WeMeditate Web").
+    productName: clientPublicTitle(client) ?? 'We Meditate',
     colors,
     linkColor: brandLinkColor(colors),
     // A service has no icons of its own, so an action icon stays the Atlas one.
