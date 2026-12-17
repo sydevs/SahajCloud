@@ -43,6 +43,21 @@ an offered language missing a title or description that another has (`translatio
 
 `GET /api/events/geojson` and `POST /api/user-submissions` back the Sahaj Atlas widget. A finished event stays published but drops off the feeds (#603/#604). `ExpireEvents` marks it `finished` without unpublishing, so `GET /api/events/:id` still renders an "Ended" panel. The public feeds exclude it via `excludeFinishedEvents`, keyed on `schedule.lastDate`. Registration is gated server-side (#599) on the unified intake: a `POST /api/user-submissions` with `type: registration` refuses external-mode, ended, started-course or full events with a `409` and a stable `code` at `errors[].data.code`. A denormalized `registrationsFull` boolean lets the widget show "Full" without a live count, from the `user-submissions` registration rows.
 
+## `publicStatus` says whether a class is public, and why not
+
+The admin's "Status" column is one stored value, derived from `_status`, `verificationStage` and
+`deletedAt` by `publicStatusOf` (`lifecycle/publicStatus.ts`) and written on every save by
+`stampPublicStatus`, which runs last. It replaces `_status` in every table of classes; the
+verification stage keeps a column of its own. It is for people reading the admin: nothing gates on
+it.
+
+⚠ **An admin list shows the newest version, not the live row**, so a draft saved over a public class
+stays `public` there: visitors still see the class. Payload gives a hook the same `_status: 'draft'`
+for that save and for Unpublish, so `noteDraftSave` notes the operation's `draft` argument first.
+
+⚠ **A write beneath the hooks (`payload.db`, SQL) that moves any of the three inputs must write
+`publicStatus` too**, on the row and on its latest version.
+
 ## One control, two stored facts
 
 "How often does this class meet?" is one control, `EventFrequencyField`, over

@@ -6,6 +6,9 @@
  * the Phase 3 importer.
  */
 
+import type { PublicStatus } from './lifecycle/publicStatus'
+
+import type { PillStyle } from '@/fields/pillCell'
 import type { VerificationStage } from '@/lib/eventVerification/stages'
 
 export const EVENT_TYPE_OPTIONS = [
@@ -23,6 +26,37 @@ export const VERIFICATION_STAGE_LABELS: Record<VerificationStage, string> = {
   urgent: 'Urgent',
   expired: 'Expired',
   finished: 'Finished',
+}
+
+/** Amber while the class is still up and needs someone, red once it is down or about to be. */
+export const VERIFICATION_STAGE_PILLS: Record<VerificationStage, PillStyle> = {
+  unverified: 'warning',
+  denied: 'error',
+  verified: 'success',
+  reminded: 'warning',
+  escalated: 'warning',
+  urgent: 'error',
+  expired: 'error',
+  finished: 'light-gray',
+}
+
+/** Whether people can see a class, and where they cannot, why not. */
+export const PUBLIC_STATUS_LABELS: Record<PublicStatus, string> = {
+  public: 'Public',
+  draft: 'Draft',
+  expired: 'Expired',
+  denied: 'Denied',
+  finished: 'Finished',
+  trashed: 'Trashed',
+}
+
+export const PUBLIC_STATUS_PILLS: Record<PublicStatus, PillStyle> = {
+  public: 'success',
+  draft: 'light-gray',
+  expired: 'error',
+  denied: 'error',
+  finished: 'light-gray',
+  trashed: 'light-gray',
 }
 
 /**

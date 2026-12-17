@@ -1,6 +1,7 @@
 import type { ViewRegistry } from './views'
 import type { FlattenedField, SanitizedCollectionConfig } from 'payload'
 
+import { publicStatusOf } from '@/collections/Events/lifecycle/publicStatus'
 import { mountedLifecycle } from '@/fields/stateMachineField'
 import { walkFieldValues } from '@/lib/utilities/walkFieldValues'
 
@@ -43,6 +44,14 @@ const OPEN_VOCABULARIES: { test: (slug: string, path: string) => boolean; why: s
 
 const isOpenVocabulary = (slug: string, path: string): boolean =>
   OPEN_VOCABULARIES.some((v) => v.test(slug, path))
+
+/**
+ * Selects a hook stamps from the rest of the row, by the rule it stamps them with. An entry
+ * declares what the rule reads, never the value, so the guard asks the rule what it will show.
+ */
+const DERIVED: Record<string, (data: Record<string, unknown>) => string> = {
+  'events.publicStatus': publicStatusOf,
+}
 
 type Values = Map<string, Set<string>>
 
@@ -150,7 +159,10 @@ export function fixtureGaps({ collections, fixtures, components, views }: Covera
     }
     for (const { path, options } of selectFields(config.flattenedFields, '')) {
       if (isOpenVocabulary(config.slug, path)) continue
-      const used = values.get(path) ?? new Set()
+      const derive = DERIVED[`${config.slug}.${path}`]
+      const used = derive
+        ? new Set(entries.map(({ data }) => derive(data as Record<string, unknown>)))
+        : (values.get(path) ?? new Set())
       for (const option of options) {
         if (!used.has(option)) gaps.push(`${config.slug}.${path}: no entry uses '${option}'`)
       }

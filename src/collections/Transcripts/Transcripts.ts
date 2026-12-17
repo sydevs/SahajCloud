@@ -2,11 +2,13 @@ import type { CollectionConfig } from 'payload'
 
 import type { JobStageConfig } from '@/components/admin/JobStageView/stages'
 import { jsonField } from '@/fields/jsonField'
+import { pillCell } from '@/fields/pillCell'
 import { TRANSCRIPTION_STALL_MS } from '@/lib/transcripts/bounds'
 import {
   TRANSCRIPT_PROVIDERS,
   TRANSCRIPT_STATUSES,
   transcriptSegmentsSchema,
+  type TranscriptStatus,
 } from '@/lib/transcripts/schema'
 import { virtualFieldInputs } from '@/plugins/virtualFields'
 
@@ -116,7 +118,14 @@ export const Transcripts: CollectionConfig = {
       // is not served the whole `segments` column to hear it.
       custom: virtualFieldInputs('segmentCount', 'job'),
       options: [...TRANSCRIPT_STATUSES],
-      admin: { readOnly: true },
+      admin: {
+        ...pillCell<TranscriptStatus>({
+          processing: 'light-gray',
+          completed: 'success',
+          failed: 'error',
+        }),
+        readOnly: true,
+      },
       hooks: {
         afterRead: [
           async ({ data, req }) =>

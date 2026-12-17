@@ -452,6 +452,38 @@ async function countRegionPrograms(
 }
 
 /**
+ * When each of the reader's own public classes was last edited without publishing, by id.
+ *
+ * ⚠ A read of its own: the rows come from the live class, which knows nothing of its newer draft.
+ */
+async function unpublishedEdits(
+  args: OverviewArgs,
+  regionIds: null | Set<number>,
+): Promise<Map<number, string>> {
+  const { req, scope } = args
+  const own: Where[] =
+    scope.role === 'program'
+      ? [{ manager: { equals: scope.managerId } }]
+      : scope.role === 'region'
+        ? ownEventsWhere(scope, regionIds)
+        : []
+  if (!own.length) return new Map()
+  const { docs } = await req.payload.find({
+    collection: 'events',
+    where: {
+      and: [...own, { _status: { equals: 'draft' } }, { publicStatus: { equals: 'public' } }],
+    },
+    depth: 0,
+    draft: true,
+    pagination: false,
+    overrideAccess: args.overrideAccess,
+    req: localeIsolatedReq(req),
+    select: { updatedAt: true },
+  })
+  return new Map(docs.map((doc) => [doc.id, doc.updatedAt]))
+}
+
+/**
  * Every row one role sees, already ordered.
  *
  * ⚠ **A change proposal is a status on the event it changes, never a row**, or
@@ -486,8 +518,9 @@ export async function loadOpenItems(args: OverviewArgs): Promise<OpenItemsResult
     ).docs
 
   const eventsWhere = scopedEventsWhere(scope, regionIds, unmanaged)
-  const [events, proposals] = await Promise.all([
+  const [events, editedAt, proposals] = await Promise.all([
     eventsWhere ? readEvents(eventsWhere) : [],
+    unpublishedEdits(args, regionIds),
     loadOpenProposals(req, scope.role === 'admin' ? [...unmanaged] : undefined),
   ])
 
@@ -553,6 +586,7 @@ export async function loadOpenItems(args: OverviewArgs): Promise<OpenItemsResult
       title: doc.title?.trim() || 'Untitled event',
       verificationStage: doc.verificationStage,
       draft: doc._status === 'draft',
+      unpublishedEditsAt: editedAt.get(doc.id) ?? null,
       createdAt: doc.createdAt,
       updatedAt: doc.updatedAt,
       nextCheckAt: doc.nextCheckAt ?? null,

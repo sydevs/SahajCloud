@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { mediaField, scheduleFields, urlField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
+import { publishStatusPill } from '@/fields/pillCell'
 import { isHHMM } from '@/lib/schedule/time'
 
 import { appCardsForAudience } from './endpoints/forAudience'
@@ -555,5 +556,6 @@ export const AppCards: CollectionConfig = {
         },
       ],
     },
+    publishStatusPill(),
   ],
 }

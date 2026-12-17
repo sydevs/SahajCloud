@@ -20,6 +20,7 @@ import {
   urlField,
 } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
+import { pillCell, publishStatusField } from '@/fields/pillCell'
 import { stateMachineField } from '@/fields/stateMachineField'
 import { mailingListClientFor } from '@/lib/atlas/mailingListOwners'
 import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
@@ -58,7 +59,10 @@ import { verifyEventAction } from './endpoints/verifyEventAction'
 import {
   EVENT_REGISTRATION_MODE_OPTIONS,
   EVENT_TYPE_OPTIONS,
+  PUBLIC_STATUS_LABELS,
+  PUBLIC_STATUS_PILLS,
   VERIFICATION_STAGE_LABELS,
+  VERIFICATION_STAGE_PILLS,
 } from './eventOptions'
 import { computeEventQualityReport, stampEventQuality } from './hooks/eventQuality'
 import { eventTitleFallback, eventTitleValidate, stampEventLabel } from './hooks/eventTitle'
@@ -67,13 +71,18 @@ import { keepRegionInSubtree } from './hooks/keepRegionInSubtree'
 import { queueAddressLocalization } from './hooks/queueAddressLocalization'
 import { refuseDuplicateClass } from './hooks/refuseDuplicateClass'
 import { requireRegion } from './hooks/requireRegion'
+import { noteDraftSave, stampPublicStatus } from './hooks/stampPublicStatus'
 import { syncEventFullness } from './hooks/syncFullness'
 import { syncVerificationOnSave } from './hooks/syncVerificationOnSave'
 import { refuseContactWithoutBox, withheldUnlessAllowed } from './hooks/withholdContact'
+import { PUBLIC_STATUSES } from './lifecycle/publicStatus'
 import { buildEventWebPath } from './webPath'
 
 const TOGGLE_GROUP_FIELD = '@/components/admin/ToggleGroupField'
+const VERIFICATION_STAGE_CELL = pillCell(VERIFICATION_STAGE_PILLS)
 const MANAGER_CONTACTS = '@/components/admin/ManagerContacts'
+
+const PUBLIC_STATUS_CELL = pillCell(PUBLIC_STATUS_PILLS)
 
 /** Bound for the free-text contact fields. Matches the address fields' limit. */
 const CONTACT_TEXT_MAX = 100
@@ -130,7 +139,7 @@ export const Events: CollectionConfig = {
   admin: {
     group: 'Classes',
     useAsTitle: 'label',
-    defaultColumns: ['label', 'region', 'manager', 'verificationStage', '_status'],
+    defaultColumns: ['label', 'region', 'manager', 'publicStatus', 'verificationStage'],
     components: {
       views: {
         edit: {
@@ -181,7 +190,7 @@ export const Events: CollectionConfig = {
     // their pages resolve, but should not be listed. See excludeFinishedEvents.
     // The `select` repair in front of it is `virtualFieldsPlugin`'s, built from
     // the inputs this collection's own computed fields declare.
-    beforeOperation: [excludeFinishedEvents],
+    beforeOperation: [excludeFinishedEvents, noteDraftSave],
     // A class that repeats one already listed is refused before anything else
     // runs, drafts included — see refuseDuplicateClass. `keepRegionInSubtree`
     // goes first: it refuses for less, and the restore and proposal-accept
@@ -189,8 +198,14 @@ export const Events: CollectionConfig = {
     beforeValidate: [keepRegionInSubtree, refuseDuplicateClass],
     // syncVerificationOnSave must run first: it decides the stage this save lands on,
     // and names the writer the stage column's own guard then judges. The stamping hooks
-    // follow because `stampEventQuality`'s skip rules read `verificationStage`.
-    beforeChange: [syncVerificationOnSave, syncEventFullness, stampEventLabel, stampEventQuality],
+    // follow because `stampEventQuality`'s skip rules and `stampPublicStatus` read the stage.
+    beforeChange: [
+      syncVerificationOnSave,
+      syncEventFullness,
+      stampEventLabel,
+      stampEventQuality,
+      stampPublicStatus,
+    ],
     // Clear the Atlas manager sidebar cache (event list and region counts)
     // whenever an event changes, or is trashed or restored.
     afterChange: [revalidateAtlasSidebarHook, queueAddressLocalization],
@@ -633,12 +648,18 @@ export const Events: CollectionConfig = {
               },
             },
             stateMachineField(EVENT_MACHINE, {
-              label: 'Verification Process',
+              label: 'Verification',
               labels: VERIFICATION_STAGE_LABELS,
               // Pinned so it never collides with the drafts `_status` enum
               // (`enum_events_status`).
               enumName: 'enum_events_verification_stage',
-              admin: { components: { Field: '@/components/admin/VerificationStageField' } },
+              admin: {
+                components: {
+                  ...VERIFICATION_STAGE_CELL.components,
+                  Field: '@/components/admin/VerificationStageField',
+                },
+                custom: VERIFICATION_STAGE_CELL.custom,
+              },
             }),
             logField({
               // Resets on every verification, which is why it is its own field rather
@@ -716,6 +737,24 @@ export const Events: CollectionConfig = {
       type: 'collapsible',
       admin: { initCollapsed: true },
       fields: [
+        {
+          // Whether people can see the class and, where they cannot, why not: one column to
+          // read, sort and filter by in every table of classes. `stampPublicStatus` writes it on
+          // every save, so a value sent here is overwritten.
+          name: 'publicStatus',
+          label: 'Status',
+          type: 'select',
+          enumName: 'enum_events_public_status',
+          defaultValue: 'draft',
+          index: true,
+          options: PUBLIC_STATUSES.map((value) => ({ label: PUBLIC_STATUS_LABELS[value], value })),
+          admin: {
+            ...PUBLIC_STATUS_CELL,
+            disableBulkEdit: true,
+            readOnly: true,
+            description: 'Whether people can see this class, and if not, why.',
+          },
+        },
         {
           // Who sent this listing in: the registrant record that the public
           // submission flow upserts, or the system user for bulk imports.
@@ -840,6 +879,8 @@ export const Events: CollectionConfig = {
         }),
       ],
     },
+    // Off the lists: `publicStatus` answers for it, and a second "Status" would contradict it.
+    publishStatusField({ disableListColumn: true, disableListFilter: true }),
     ...legacyMigrationFields(),
   ],
 }

@@ -17,9 +17,11 @@ import { z } from 'zod'
 import type { JobStageConfig } from '@/components/admin/JobStageView/stages'
 import { hideUntilCreated } from '@/fields/hideUntilCreated'
 import { jsonField } from '@/fields/jsonField'
+import { pillCell } from '@/fields/pillCell'
 import { requireManagerPermission } from '@/lib/endpoints'
 import { runQueueSoon } from '@/lib/jobs/runQueueSoon'
 import { baseLanguageOrDefault, getLanguageOptions } from '@/lib/locales'
+import type { Import } from '@/payload-types'
 import { isAdminManager, isManager, resolveOwnedRegionIds } from '@/plugins/access'
 import type { PurgeWindow, RetentionConfig } from '@/types/retention'
 
@@ -70,6 +72,13 @@ const STATUS_OPTIONS = [
   { label: 'Completed', value: 'completed' },
   { label: 'Failed', value: 'failed' },
 ]
+
+const STATUS_CELL = pillCell<NonNullable<Import['status']>>({
+  pending: 'light-gray',
+  review: 'warning',
+  completed: 'success',
+  failed: 'error',
+})
 
 /** What each import status means for the volunteer, under the Status field. */
 const STATUS_DESCRIPTIONS: Record<string, string> = {
@@ -203,8 +212,11 @@ const SIDEBAR_FIELDS: Field[] = [
       position: 'sidebar',
       readOnly: true,
       condition: hideUntilCreated,
-      custom: { descriptions: STATUS_DESCRIPTIONS },
-      components: { Description: '@/components/admin/SelectDescription' },
+      custom: { ...STATUS_CELL.custom, descriptions: STATUS_DESCRIPTIONS },
+      components: {
+        ...STATUS_CELL.components,
+        Description: '@/components/admin/SelectDescription',
+      },
     },
   },
   {

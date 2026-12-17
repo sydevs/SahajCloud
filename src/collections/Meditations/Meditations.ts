@@ -7,6 +7,7 @@ import type { WorkflowButtonsProps } from '@/components/admin/WorkflowButtons/st
 import { CREATE_STAGE, WORKFLOW_BUTTONS } from '@/components/admin/WorkflowButtons/stages'
 import { hideUntilCreated, mediaField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
+import { publishStatusPill } from '@/fields/pillCell'
 import { previewTargetField } from '@/fields/previewTargetField'
 import { extractAudioDuration } from '@/lib/audio/duration'
 import { deleteChildren } from '@/lib/cascadeDeletion'
@@ -608,5 +609,6 @@ export const Meditations: CollectionConfig = {
         },
       ],
     },
+    publishStatusPill(),
   ],
 }

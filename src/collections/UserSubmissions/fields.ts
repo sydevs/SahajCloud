@@ -12,6 +12,7 @@ import { z } from 'zod'
 
 import { logField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
+import { pillCell } from '@/fields/pillCell'
 import { previewTargetField } from '@/fields/previewTargetField'
 import { stateMachineField } from '@/fields/stateMachineField'
 import type { UserSubmission } from '@/payload-types'
@@ -19,7 +20,7 @@ import { asTrustedReq } from '@/plugins/usage/hooks'
 
 import { computePreviewEvent, computeProposedChanges } from './hooks/computeReviewFields'
 import { SUBMISSION_MACHINE } from './machine'
-import { STATUS_LABELS } from './statuses'
+import { STATUS_LABELS, STATUS_PILLS } from './statuses'
 
 /**
  * What a submission *is*. Every access rule, policy branch and retention window keys on this.
@@ -313,6 +314,7 @@ const statusField: Field = stateMachineField(SUBMISSION_MACHINE, {
   labels: STATUS_LABELS,
   index: true,
   enumName: 'enum_user_submissions_status',
+  admin: pillCell(STATUS_PILLS),
   access: systemFieldAccess,
 })
 
