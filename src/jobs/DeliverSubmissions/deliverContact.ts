@@ -26,8 +26,7 @@ export async function deliverContact({
   try {
     await sendUserMessage({
       payload: req.payload,
-      clientName: source.name,
-      clientLabel: source.label,
+      clientName: source,
       answers,
       subject: submission.subject || 'Message',
       senderEmail: submission.senderEmail ?? undefined,

@@ -3,43 +3,29 @@ import type { PayloadRequest } from 'payload'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import type { UserMessageContext } from '@/emails/UserMessageEmail'
 
-/** What a message came through, for its subject and details. */
-interface MessageSource {
-  name: string
-  /** The details row's label: which of the two it is, where that is known. */
-  label: string
-}
-
-const UNKNOWN_SOURCE: MessageSource = {
-  name: 'Unknown website or app',
-  label: 'Website / App',
-}
+const UNKNOWN_SOURCE = 'Unknown website or app'
 
 /**
- * The website or app a message came through.
+ * The name of the website or app a message came through.
  *
  * Read here rather than populated at `depth: 1` so the submission read stays a
  * single narrow query — and so a deleted client degrades to a label instead of
  * throwing in a job nobody is watching.
  */
-export async function messageSource(
-  req: PayloadRequest,
-  clientId: number | null,
-): Promise<MessageSource> {
+export async function messageSource(req: PayloadRequest, clientId: number | null): Promise<string> {
   if (clientId == null) return UNKNOWN_SOURCE
 
   const client = await req.payload.findByID({
     collection: 'clients',
     id: clientId,
     depth: 0,
-    select: { label: true, type: true },
+    select: { label: true },
     overrideAccess: true,
     disableErrors: true,
     req,
   })
 
-  if (!client?.label?.trim()) return UNKNOWN_SOURCE
-  return { name: client.label, label: client.type === 'app' ? 'App' : 'Website' }
+  return client?.label?.trim() || UNKNOWN_SOURCE
 }
 
 /**

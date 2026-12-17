@@ -31,8 +31,6 @@ export interface SendUserMessageArgs {
   payload: Payload
   /** Name of the website or app the message came through — the subject prefix. */
   clientName: string
-  /** What the details call it; see `buildUserMessageDetails`. */
-  clientLabel?: string
   /** The sender's answers to the form's own questions, in authoring order. */
   answers: UserMessageRow[]
   /** The caller's label for this channel, e.g. `"Issue report"`. */
@@ -48,8 +46,7 @@ export interface SendUserMessageArgs {
 }
 
 export async function sendUserMessage(args: SendUserMessageArgs): Promise<void> {
-  const { payload, clientLabel, clientName, answers, subject, senderEmail, context, receivedAt } =
-    args
+  const { payload, clientName, answers, subject, senderEmail, context, receivedAt } = args
   const to = args.to?.trim() || CONTACT_EMAIL
 
   const brand = getEmailBrand()
@@ -73,7 +70,7 @@ export async function sendUserMessage(args: SendUserMessageArgs): Promise<void> 
         senderEmail,
         subject,
         brand,
-        details: buildUserMessageDetails({ clientLabel, clientName, receivedAt, context }),
+        details: buildUserMessageDetails({ clientName, receivedAt, context }),
       }),
     )),
   })

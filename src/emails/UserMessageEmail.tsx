@@ -37,16 +37,14 @@ export interface UserMessageRow {
 export function buildUserMessageDetails(args: {
   /** Name of the website or app the message came through. */
   clientName: string
-  /** What to call it: "Website" or "App", where that is known. */
-  clientLabel?: string
   /** When the message was received (ISO 8601). */
   receivedAt: string
   context?: UserMessageContext
 }): UserMessageRow[] {
-  const { clientLabel = 'Sent from', clientName, receivedAt, context } = args
+  const { clientName, receivedAt, context } = args
 
   const rows: [string, string | undefined][] = [
-    [clientLabel, clientName],
+    ['Sent from', clientName],
     ['Locale', context?.locale],
     ['Path', context?.path],
     ['Host page', context?.hostUrl],
