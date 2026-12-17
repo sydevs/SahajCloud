@@ -14,7 +14,7 @@ const accessHeaders = accessTokenHeaders(
  *
  * CI sets PREVIEW_URL to the PR's fixed preview address
  * (`pr-<n>.cloud-preview.sydevelopers.com`) before invoking `pnpm test:smoke`.
- * Locally, falls back to the dev-server URL on port 3000 (dev-server skill).
+ * Locally, falls back to the dev-server URL on port 3000.
  *
  * ⚠ **That address sits behind Cloudflare Access**, so every request carries the
  * `github-ci` service token below. Without it each one is answered with an

@@ -164,6 +164,6 @@ SAHAJATLAS_URL=http://localhost:5173
 
 ### Production (Railway)
 
-Set variables in the Railway Dashboard (Service → Variables). They are encrypted at rest and injected at build and runtime. `SAHAJCLOUD_URL` must equal the public origin (`https://cloud.sydevelopers.com`) — it feeds CSP, CORS, and CSRF validation.
+Set variables in the Railway Dashboard (Service → Variables). They are encrypted at rest and injected at build and runtime. ⚠ **A dashboard edit is staged until someone clicks Deploy**: until then the running service does not have it, and `railway variables` does not list it. Deploying it restarts production. `SAHAJCLOUD_URL` must equal the public origin (`https://cloud.sydevelopers.com`) — it feeds CSP, CORS, and CSRF validation.
 
 See [DEPLOYMENT.md](../DEPLOYMENT.md) for the full deployment configuration and troubleshooting.

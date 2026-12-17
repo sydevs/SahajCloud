@@ -327,6 +327,11 @@ keep the file's timestamp so the snapshot stays newest.
 `timeout 300 pnpm db:migrations:create <probe> --skip-empty < /dev/null`
 must write no files.
 
+**Healing it while a retired column must stay**, because a follow-up PR drops it: a plain heal leaves the
+column out of the snapshot, and then nothing ever generates the drop. On the merged tree, put the
+retired field back for a moment, run `db:migrations:create`, empty `up`/`down`, and take the field out
+again. A probe must then emit that one `DROP COLUMN` and nothing else (#1324).
+
 ⚠ **One heal is enough, however many times the branch merges `main` after it.**
 `migrate:create` reads the newest snapshot alone, so an earlier heal's own
 snapshot is never diffed against again. Delete it and keep the newest rather

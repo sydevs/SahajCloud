@@ -30,6 +30,24 @@ refuses to start once the adapter stops carrying the keys that turn those off. A
 feature branch would migrate production (#1138). Only a local-only script, such as the
 `preview-*-emails` ones, may boot with a plain `getPayload`, to keep the dev schema push.
 
+## Writing content to production
+
+Ask the owner first, record by record. Take the code from the deployed commit
+(`railway deployment list --service SahajCloud --json`), not from your branch, and back up each
+document and its latest version before you write.
+
+- **Run it** as `railway run --service SahajCloud -- …` with `DATABASE_URL` set to Postgres's
+  `DATABASE_PUBLIC_URL`. ⚠ That proxy can drop a connection mid-write and leave the client waiting for
+  ever: give the script its own time limit, pass `< /dev/null`, and log to a file.
+- **A read-only run proves it first**: add `?options=-c%20default_transaction_read_only%3Don` to the URL,
+  and have the script stop unless `show default_transaction_read_only` answers `on`.
+- **Pass a user**: `{ ...adminManager, collection: 'managers', currentProject: null }`. Without one, or
+  with the admin's stored project, `filterOptions` hides collections and valid links fail validation.
+- **Publish one locale** (`src/collections/AGENTS.md`, _Publish state is per locale_), never
+  `publishAllLocales`, which publishes languages nobody finished. Then read every other locale back and
+  check that it did not change.
+- **Compare JSON without its key order.** Postgres reorders the keys of a `jsonb` column.
+
 ## Warnings by script
 
 - **`create-manager.ts`** — ⚠ **the only way to bootstrap an empty `managers` table**: Payload's

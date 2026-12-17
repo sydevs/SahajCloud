@@ -92,7 +92,6 @@
       "Bash(nohup:*)",
       "Bash(sleep:*)",
       "Bash(sed:*)",
-      "Bash(.claude/skills/dev-server/dev-server.sh:*)",
       "Bash(timeout 600 pnpm build:*)",
       "Bash(timeout 300 pnpm test:*)",
       "Bash(timeout 120 pnpm generate:*)",
