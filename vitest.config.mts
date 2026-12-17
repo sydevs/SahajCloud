@@ -49,22 +49,16 @@ const sharedTestEnv: Record<string, string> = {
   NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN: '',
 }
 
-// V8 coverage instruments the whole Payload module graph. This makes the
-// per-suite bootstrap (buildConfig, getPayload, Drizzle push) many times
-// slower, past the normal 60s/120s timeouts. `pnpm test:coverage` is an
-// opt-in run that takes about 20 minutes, so it gets 600s timeouts instead.
-// This flag is read from argv because Vitest does not expose it in config.
+// V8 coverage instruments the whole Payload module graph, so each suite's
+// bootstrap runs many times slower than the 60s/120s timeouts allow — an opt-in
+// run of about 20 minutes, with 600s timeouts. Read from argv because Vitest
+// exposes no coverage flag in config.
 const isCoverage = process.argv.includes('--coverage')
 
-// Upper bound on concurrent integration-suite forks (#499 §2). The int lane
-// is DB-bound. Every suite runs a full-schema Drizzle `push` against the
-// same Postgres, and each Payload instance opens a connection pool (the
-// node-pg default max is 10). Forks are capped for two reasons: to keep
-// total connections well under Postgres' default max_connections (100),
-// and to leave headroom on the local dev machine (see the CPU-guard rule
-// in docs/rules/testing-reqs.md). CI uses a dedicated service-container
-// Postgres, so it can use the whole (smaller) runner. Override this value
-// with VITEST_INT_MAX_FORKS.
+// The int lane is DB-bound: every suite pushes the full schema to the same
+// Postgres and each Payload instance opens a pool of up to 10, so the fork cap
+// keeps total connections under `max_connections` (100) and leaves the dev
+// machine headroom (the CPU guard in docs/rules/testing-reqs.md). #499
 const cpuCount = os.availableParallelism?.() ?? os.cpus().length
 const envMaxForks = Number(process.env.VITEST_INT_MAX_FORKS)
 const intMaxForks =
@@ -81,11 +75,8 @@ export default defineConfig({
         classNameStrategy: 'non-scoped',
       },
     },
-    // Coverage covers both the unit and int lanes (#499 §3). Run it with
-    // `pnpm test:coverage` (no --project flag runs all projects). Coverage
-    // is off by default, so CI's `pnpm test` never collects it. Thresholds
-    // apply only to the security-critical access plugin, as a soft signal,
-    // not a global gate, per the "test custom logic" rule.
+    // Both lanes, through `pnpm test:coverage` — no `--project` flag runs every
+    // project. Off by default, so CI's `pnpm test` never collects it. #499
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
@@ -101,13 +92,10 @@ export default defineConfig({
         '**/*.d.ts',
       ],
       thresholds: {
-        // This is a soft signal on the security-critical access plugin
-        // only, not a global gate. It follows the "test custom logic, not
-        // Payload internals" rule. The thresholds sit below current
-        // coverage (about 68% statements and 67% branches from
-        // role-based-access alone), so this flags a real regression
-        // without failing on small drift. Raise these numbers as access
-        // coverage improves.
+        // A soft signal on the access plugin alone, not a global gate. These sit
+        // below current coverage (about 68% statements, 67% branches from
+        // role-based-access alone), so small drift passes and a real regression
+        // does not. Raise them as access coverage improves.
         'src/plugins/access/**': {
           statements: 55,
           branches: 50,
@@ -138,13 +126,10 @@ export default defineConfig({
           globalSetup: ['./tests/setup/globalSetup.ts'],
           include: ['tests/int/**/*.int.spec.ts', 'seeds/**/*.test.ts'],
           pool: 'forks',
-          // File-level parallelism is explicit (#499 §2). `maxConcurrency: 1`
-          // only serializes tests within one file. It does not serialize
-          // files. Vitest defaults to `fileParallelism: true` for the forks
-          // pool. This line pins that value so it cannot silently change.
-          // It runs suites concurrently across forked workers, bounded by
-          // `maxWorkers` (see `intMaxForks` above for the connection-count
-          // reason).
+          // `maxConcurrency: 1` serializes tests within a file, never the files
+          // themselves. `fileParallelism` is spelled out to pin the forks pool's
+          // default, so suites run across workers bounded by `maxWorkers` — see
+          // `intMaxForks` for the connection count behind it. #499
           maxConcurrency: 1,
           fileParallelism: true,
           maxWorkers: intMaxForks,

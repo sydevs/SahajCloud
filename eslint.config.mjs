@@ -4,9 +4,8 @@ import coreWebVitals from 'eslint-config-next/core-web-vitals'
 import typescript from 'eslint-config-next/typescript'
 import unusedImports from 'eslint-plugin-unused-imports'
 
-// Zod ships a parser for most of what a `.refine` predicate spells, and
 // `z.toJSONSchema` drops a refinement silently, so one inside a `jsonField`
-// schema never runs on a save.
+// schema never runs on a save; Zod's parser spells most predicates anyway.
 // ⚠ The report lands on the METHOD: a `CallExpression` starts at the head of
 // its chain, so one disable there would cover every `.refine` below it.
 const NO_ZOD_REFINE = {
@@ -84,12 +83,10 @@ const NO_ADMIN_FETCH = {
     'An admin component reads and writes through payloadFetcher, sendJson or postAndReload (@/components/admin/helpers/payloadApi): they carry the admin cookie, the refusal message and the network-failure case (docs/rules/admin-ui.md).',
 }
 
-// One owner per package: shipped code imports the owner, never what it wraps.
-// `docs/stack.md` lists the jobs. An owner is a file, or a directory as
-// `dir/**`; with no owner the package is refused everywhere. `name` matches a
-// specifier exactly, where a `group` pattern would also match `@/fields/slugify`.
-// Specs, seeds and scripts are outside this: a spec may import what its
-// subject wraps.
+// One owner per package: shipped code imports the owner, never what it wraps
+// (`docs/stack.md` lists the jobs). An owner is a file or a `dir/**`; with none
+// the package is refused everywhere. `name` matches a specifier exactly, where a
+// `group` would also match `@/fields/slugify`. Specs, seeds and scripts are out.
 const OWNED = [
   {
     rule: 'imports',
@@ -286,12 +283,10 @@ const OWNER_BLOCKS = [...new Set(OWNED.flatMap(({ owners }) => owners))]
   .map((owner) => ({ files: [owner], rules: shipped(owner) }))
 
 export default defineConfig([
-  // ⚠ eslint-plugin-import 2.32 calls `sourceCode.getTokenOrCommentAfter`, which ESLint 10
-  // removed, so `import/order` crashes on its first report. `fixupConfigRules` restores the
-  // removed APIs. Drop it once eslint-plugin-import, eslint-plugin-react and
-  // eslint-plugin-jsx-a11y all declare ESLint 10 support.
-  // These configs register `import` and `react-hooks` themselves, so no block below may
-  // register its own copy: ESLint refuses a second plugin object under one name.
+  // ⚠ eslint-plugin-import 2.32 calls `sourceCode.getTokenOrCommentAfter`, which ESLint
+  // 10 removed, so `import/order` crashes on its first report until `fixupConfigRules`
+  // restores it. Drop that once import, react and jsx-a11y all declare ESLint 10.
+  // These configs register `import` and `react-hooks`, so no block below may do it again.
   ...fixupConfigRules([...coreWebVitals, ...typescript]),
 
   // Global rules
@@ -328,11 +323,10 @@ export default defineConfig([
       // Unused imports auto-removal
       'unused-imports/no-unused-imports': 'warn',
 
-      // `eslint-config-next` registers jsx-a11y and enables six of its rules,
-      // but not the two that catch a control built out of a `<div onClick>` —
-      // the shape that left a meditation's frames mouse-only (#1221). A row
-      // whose click is a mouse convenience beside a real control disables
-      // these by name, narrowly, with the control it defers to.
+      // `eslint-config-next` enables six jsx-a11y rules, but not the two that catch
+      // a control built out of a `<div onClick>` — the shape that left a meditation's
+      // frames mouse-only (#1221). A row whose click is a mouse convenience beside a
+      // real control disables these by name, naming the control it defers to.
       'jsx-a11y/click-events-have-key-events': 'error',
       'jsx-a11y/no-static-element-interactions': 'error',
 
