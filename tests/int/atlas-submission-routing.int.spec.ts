@@ -403,5 +403,30 @@ describe('atlas submission routing', () => {
         }
       }
     })
+
+    it('never delivers to a list an app’s row still holds', async () => {
+      subscribeMock.mockClear()
+      const app = await testData.createClient(payload, admin.id, {
+        type: 'app',
+        label: 'App With Old List',
+        mailingList: { provider: 'brevo', listId: 'old-list', apiKey: 'key' },
+      } as never)
+      try {
+        const row = {
+          senderEmail: 'app-user@example.com',
+          client: app.id,
+        } as UserSubmission
+
+        const outcome = await DELIVERERS.subscribe.deliver({
+          req: { payload, context: {} } as unknown as PayloadRequest,
+          submission: row,
+        })
+
+        expect(outcome).toMatchObject({ ok: false, retryable: false })
+        expect(subscribeMock).not.toHaveBeenCalled()
+      } finally {
+        await payload.delete({ collection: 'clients', id: app.id, overrideAccess: true })
+      }
+    })
   })
 })

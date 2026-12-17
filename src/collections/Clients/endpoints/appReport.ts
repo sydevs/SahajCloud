@@ -39,7 +39,7 @@ const openapi = {
       'Report accepted. `updated` is false when nothing changed.',
     ),
     '400': errorResponseDoc('Invalid body.'),
-    '403': errorResponseDoc('Not an active API client, not an app’s key, or not sent by the map.'),
+    '403': errorResponseDoc('Not an active API client, not an app’s key, or sent from a web page other than the map.'),
   },
 } satisfies CustomEndpointDocumentation & { 'x-internal'?: boolean }
 
