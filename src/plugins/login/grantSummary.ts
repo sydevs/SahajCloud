@@ -568,8 +568,8 @@ async function countClasses(region: Region, req: PayloadRequest): Promise<number
 }
 
 /**
- * A website's host, the page its map belongs on, and what its or an app's install still needs — read off
- * the same model as the Install tab's banners, so the email and the tab cannot disagree.
+ * What a website's or app's install still needs, read off the same model as the Install tab's
+ * banners, so the email and the tab cannot disagree.
  */
 function describeClient(client: Client): ItemDetails {
   const domain = client.site?.domain?.trim() || null
