@@ -23,7 +23,7 @@ export const appReportBody = z.object({
 
 /** Declared internal, as `POST /api/clients/report` is: the widget's own telemetry channel. */
 const openapi = {
-  tags: ['Clients'],
+  tags: ['Websites / Apps'],
   'x-internal': true,
   summary: 'Report a map opened in an app',
   description:

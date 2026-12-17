@@ -136,7 +136,7 @@ const MOUNT_KEY_MESSAGES = {
 
 /** Declared internal: the widget's own telemetry channel, not an integrator surface (`docs/rules/openapi.md`). */
 const openapi = {
-  tags: ['Clients'],
+  tags: ['Websites / Apps'],
   'x-internal': true,
   summary: 'Report an embed',
   description:
