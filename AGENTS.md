@@ -84,7 +84,7 @@ To add a migration: create it locally, commit it, and it auto-applies on the nex
 Batch CI runs: do not push, and so retrigger CI, on every small change.
 
 1. **Start** — `/workflow:start-change` for a small change, a ticket or a bug; `/workflow:start-feature` for anything larger; `/workflow:continue-pr` for an open PR. Each shows you the change running before it pushes.
-2. **Adjust** — commit each follow-up change locally as you go, and push them together in step 3. This is the one exception to "commit only when asked". A visible change is pushed only after the person has seen it.
+2. **Adjust** — commit each follow-up change locally as you go, and push them together in step 3. This is the one exception to "commit only when asked".
 3. **Finalize** — `/workflow:finalize-pr` ships the batch and opens or refreshes the PR. See the finalize-pr skill in the `workflow` plugin for the exact pipeline.
 
 These skills come from the `workflow` plugin (`sydevs/claude-workflow`), enabled in `.claude/settings.json`. Per-repo variation — the lean gate, the contract step, security-review trigger paths, the autonomy allowlist — lives in `.claude/workflow.json`.
