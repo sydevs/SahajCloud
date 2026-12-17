@@ -1,6 +1,6 @@
 'use client'
 
-import type { Appearance } from './AppearancePreview'
+import type { Appearance } from '@/lib/clients/appearance'
 import type { PlatformId, Step, TrackId } from './steps'
 import type { InstallValues } from './templates'
 

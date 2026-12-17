@@ -1,4 +1,4 @@
-import type { Appearance } from './AppearancePreview'
+import type { Appearance } from '@/lib/clients/appearance'
 import type { DocumentViewServerProps } from 'payload'
 
 import { Gutter, SetDocumentStepNav } from '@payloadcms/ui'

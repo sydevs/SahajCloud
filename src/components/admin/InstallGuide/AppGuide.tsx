@@ -1,6 +1,6 @@
 'use client'
 
-import type { Appearance } from './AppearancePreview'
+import type { Appearance } from '@/lib/clients/appearance'
 import type { AppTrack } from './appSteps'
 import type { BannerContent, Milestone, StepStatus } from './installModel'
 
