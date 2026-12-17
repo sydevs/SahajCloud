@@ -12,7 +12,7 @@ import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmation
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import type { EmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
-import { getClientEmailBrand, getEmailBrand, renderEmail } from '@/plugins/email'
+import { getSeekerEmailBrand, getEmailBrand, renderEmail } from '@/plugins/email'
 
 import { ENGLISH_EMAIL_STRINGS } from '../utils/emailStrings'
 
@@ -203,7 +203,7 @@ describe('RegistrationConfirmationEmail — localization', () => {
 
 describe('RegistrationConfirmationEmail — client branding', () => {
   it('uses the client service title and colour when configured', async () => {
-    const brand = getClientEmailBrand({
+    const brand = getSeekerEmailBrand({
       title: 'Sahaja Yoga London',
       site: { domain: 'sahajayogalondon.example' },
       color1: '#123456',
@@ -220,7 +220,7 @@ describe('RegistrationConfirmationEmail — client branding', () => {
   })
 
   it('names a service with no title by its site domain', () => {
-    const brand = getClientEmailBrand({
+    const brand = getSeekerEmailBrand({
       title: '  ',
       site: { domain: 'sahajayogalondon.example' },
       color1: null,
@@ -233,7 +233,7 @@ describe('RegistrationConfirmationEmail — client branding', () => {
 
   it('falls back to the Atlas colours and the We Meditate name for an unconfigured client', async () => {
     const fallback = getEmailBrand('sahaj-atlas')
-    const brand = getClientEmailBrand({
+    const brand = getSeekerEmailBrand({
       title: null,
       site: null,
       color1: null,

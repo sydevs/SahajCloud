@@ -1,4 +1,7 @@
 import type { Action, Step } from './steps'
+import type { InstallValues } from './templates'
+
+import type { AppTrackId } from '@/lib/clients/site'
 
 import {
   ANDROID_FILE_PATHS,
@@ -18,16 +21,12 @@ import {
  * SahajAtlasWeb's `docs/embedding.md` § "In a mobile app" also offers.
  */
 
-/** What the app is written in. `other` says in words what the pasted screens do. */
-export type AppTrack = 'react-native' | 'swift' | 'kotlin' | 'other'
-
 const addTo = (file: string, value: string): Action => ({
   text: `Add these to \`${file}\`:`,
   snippet: { label: file, value, kind: 'xml' },
 })
 
 interface AppTrackSteps {
-  label: string
   /** Where the app keeps its settings, after "Add your key to". */
   keyPlace: string
   /** What else the project needs. */
@@ -36,9 +35,9 @@ interface AppTrackSteps {
   screen: (origin: string) => Action[]
 }
 
-export const APP_TRACKS: Record<AppTrack, AppTrackSteps> = {
+/** What differs per framework. `other-app` says in words what the pasted screens do. */
+const APP_TRACKS: Record<AppTrackId, AppTrackSteps> = {
   'react-native': {
-    label: 'React Native',
     keyPlace: 'your `.env` file',
     setUp: [
       {
@@ -66,7 +65,6 @@ export const APP_TRACKS: Record<AppTrack, AppTrackSteps> = {
     ],
   },
   swift: {
-    label: 'Swift (iOS)',
     keyPlace: 'your build settings, in Xcode or your `.xcconfig` file',
     setUp: [addTo('Info.plist', `${IOS_KEY}\n${IOS_PERMISSIONS}`)],
     screen: (origin) => [
@@ -78,7 +76,6 @@ export const APP_TRACKS: Record<AppTrack, AppTrackSteps> = {
     ],
   },
   kotlin: {
-    label: 'Kotlin (Android)',
     keyPlace: '`gradle.properties`',
     setUp: [
       {
@@ -99,8 +96,7 @@ export const APP_TRACKS: Record<AppTrack, AppTrackSteps> = {
       'Open it from your app: `startActivity(Intent(this, AtlasActivity::class.java))`.',
     ],
   },
-  other: {
-    label: 'Something else',
+  'other-app': {
     keyPlace: 'your app’s settings',
     setUp: [
       addTo('Info.plist', IOS_PERMISSIONS),
@@ -145,14 +141,14 @@ const TRY_IT: Step = {
         '**Find my location**, in the search field, asks for permission and moves the map.',
       ],
     },
-    'Press **Refresh** on this page. The list shows the map as opened.',
+    'Within a few seconds, this page shows the map as opened.',
   ],
 }
 
 /** The steps for one framework, with the app's own key in the line that sets it. */
 export function appSteps(
-  track: AppTrack,
-  { apiKey, widgetUrl }: { apiKey: string; widgetUrl: string },
+  track: AppTrackId,
+  { apiKey, widgetUrl }: Pick<InstallValues, 'apiKey' | 'widgetUrl'>,
 ): Step[] {
   const { keyPlace, screen, setUp } = APP_TRACKS[track]
   return [

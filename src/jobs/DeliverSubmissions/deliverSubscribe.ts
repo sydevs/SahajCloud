@@ -71,8 +71,7 @@ export async function deliverSubscribe({
  * The form's `client` when an authored form produced the row. A
  * registration-spawned row names its event instead, and goes to the list that
  * owns the event's region (`mailingListClientFor`, #1022), never to the site
- * that relayed it. Anything else goes to its provenance client. An app has no
- * list, whatever its row still holds from before it was one.
+ * that relayed it. Anything else goes to its provenance client.
  *
  * ⚠ **Read from the `clients` document, never from `req.user`.** The API-key
  * strategy loads the whole client record onto the request — but
@@ -94,13 +93,12 @@ async function resolveMailingList(
     collection: 'clients',
     id: clientId,
     depth: 0,
-    select: { mailingList: true, type: true },
+    select: { mailingList: true },
     overrideAccess: true,
     disableErrors: true,
   })
 
-  if (!client || client.type === 'app') return null
-  return (client.mailingList as MailingListConfig | undefined) ?? null
+  return (client?.mailingList as MailingListConfig | undefined) ?? null
 }
 
 /** The client whose list owns the event's region, or `null` when none applies. */

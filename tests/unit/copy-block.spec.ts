@@ -36,7 +36,7 @@ vi.mock('@payloadcms/ui', () => ({
 }))
 
 const { CopyBlock } = await import('@/components/admin/CopyBlock')
-const { tracksFor } = await import('@/components/admin/InstallGuide/steps')
+const { tracksFor } = await import('@/components/admin/InstallGuide/steps/steps')
 
 const VALUES = {
   apiKey: 'abc-123',

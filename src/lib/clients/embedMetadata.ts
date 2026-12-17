@@ -55,6 +55,8 @@ export interface EmbedMountObservation {
   base?: string | null
   /** The home view the page's script names; `null` when it names none. */
   home?: string | null
+  /** Whether the app around the map answers the `SahajAtlasHost` channel. Absent on a website. */
+  channel?: boolean
 }
 
 /** One stored mount record — an observation plus when it was last reported. */
@@ -116,6 +118,7 @@ export const embedMetadataJsonSchema: JSONSchema4 = {
       locale: { type: 'string' },
       base: { type: ['string', 'null'] },
       home: { type: ['string', 'null'] },
+      channel: { type: 'boolean' },
       lastSeen: { type: 'string' },
     },
   },
@@ -191,7 +194,8 @@ function isEmbedMountRecord(value: unknown): value is EmbedMountRecord {
     !Number.isNaN(Date.parse(record.lastSeen)) &&
     (record.locale === undefined || typeof record.locale === 'string') &&
     (record.base === undefined || record.base === null || typeof record.base === 'string') &&
-    (record.home === undefined || record.home === null || typeof record.home === 'string')
+    (record.home === undefined || record.home === null || typeof record.home === 'string') &&
+    (record.channel === undefined || typeof record.channel === 'boolean')
   )
 }
 
@@ -234,7 +238,8 @@ function sameObservation(record: EmbedMountRecord, observation: EmbedMountObserv
     record.routing === observation.routing &&
     record.locale === observation.locale &&
     (record.base ?? null) === (observation.base ?? null) &&
-    (record.home ?? null) === (observation.home ?? null)
+    (record.home ?? null) === (observation.home ?? null) &&
+    record.channel === observation.channel
   )
 }
 
@@ -243,7 +248,7 @@ function sameObservation(record: EmbedMountRecord, observation: EmbedMountObserv
  * Compared as an absolute difference so a clock running ahead on either side
  * doesn't turn every report into a write. An unparseable stamp is not fresh.
  */
-export function isRecentlySeen(lastSeen: string, at: string): boolean {
+function isRecentlySeen(lastSeen: string, at: string): boolean {
   const seenMs = Date.parse(lastSeen)
   const atMs = Date.parse(at)
   if (Number.isNaN(seenMs) || Number.isNaN(atMs)) return false
@@ -302,9 +307,12 @@ export interface MergeEmbedReportResult {
  * reports from different pages of one site produce two keys.
  */
 export function mergeEmbedReport(args: MergeEmbedReportArgs): MergeEmbedReportResult {
-  const { stored, key, observation, at } = args
+  const { stored, key, at } = args
   const { metadata: current, dropped } = sanitizeEmbedMetadata(stored)
   const existing = current[key]
+  // Every installed version of an app reports one page, and an old one without the channel stays in
+  // use beside the new one. So once it has answered it stays answered.
+  const observation = existing?.channel ? { ...args.observation, channel: true } : args.observation
 
   // Nothing new to say, and nothing malformed to repair.
   if (

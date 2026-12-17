@@ -1,12 +1,11 @@
 import type { InstallValues } from './templates'
 
 import type { Snippet } from '@/components/admin/CopyBlock'
-import { isValidWixPrefix } from '@/lib/atlas/wixPrefix'
-import type { SiteTrack } from '@/lib/clients/site'
-import { siteHosts } from '@/lib/clients/site'
+import type { AppTrackId, SiteTrack } from '@/lib/clients/site'
 import type { SeoCheckId } from '@/lib/clients/verification'
 import { LOCALE_CODES } from '@/lib/locales'
 
+import { appSteps } from './appSteps'
 import {
   CONTENT_ELEMENT_ID,
   customServerTemplate,
@@ -38,8 +37,11 @@ import {
  * check routing names a step it does not have is a red light with nowhere to go.
  */
 
-/** Which family of site this is. The volunteer's first and only real choice. */
-export type PlatformId = 'wordpress' | 'wix' | 'squarespace' | 'custom' | 'iframe'
+/**
+ * Which family of site this is: the volunteer's first and only real choice. `app` is a mobile app's
+ * only one, which nobody picks, because the record's type settles it.
+ */
+export type PlatformId = 'wordpress' | 'wix' | 'squarespace' | 'custom' | 'iframe' | 'app'
 
 /**
  * The sub-choice inside a platform, or the platform itself where there is none:
@@ -186,6 +188,11 @@ interface CheckRouting {
   routing?: StepId
 }
 
+/** A track whose one step answers for every signal. */
+function allAt(step: StepId): CheckRouting {
+  return { noReport: step, head: step, body: step, sitemap: step }
+}
+
 /** What the tab knows of a track before building its steps. */
 export interface TrackMeta {
   platform: PlatformId
@@ -247,7 +254,13 @@ export const PLATFORM_LABELS: Record<PlatformId, string> = {
   wix: 'Wix',
   squarespace: 'Squarespace',
   iframe: 'Iframe only',
+  app: 'Mobile app',
 }
+
+/** What a website chooses between. */
+export const SITE_PLATFORMS = (Object.keys(PLATFORM_LABELS) as PlatformId[]).filter(
+  (platform) => platform !== 'app',
+)
 
 export const PLATFORM_RECOGNISE: Record<PlatformId, string> = {
   wordpress: 'Your admin address ends in /wp-admin, and the dashboard says “WordPress”.',
@@ -255,7 +268,11 @@ export const PLATFORM_RECOGNISE: Record<PlatformId, string> = {
   custom: 'A developer built your site and can add code to it.',
   squarespace: 'You edit the site at squarespace.com.',
   iframe: 'You can paste an embed box on a page, but not add code to the page itself.',
+  app: 'Choose what your app is made with.',
 }
+
+/** An app has no page of its own, so no class has an address or a search listing on one. */
+const APP_META = { platform: 'app', searchListings: false, classAddresses: false } as const
 
 /** Every track, in the order it is offered under its platform. */
 export const TRACK_META: Record<TrackId, TrackMeta> = {
@@ -294,6 +311,22 @@ export const TRACK_META: Record<TrackId, TrackMeta> = {
     // A frame cannot read the page around it, so the snippet names the language.
     languageHelp:
       'The language the map shows in. Without it, the map follows each visitor’s browser.',
+  },
+  'react-native': {
+    ...APP_META,
+    label: 'React Native',
+    recognise: 'One app for iPhone and Android, written in JavaScript.',
+  },
+  swift: { ...APP_META, label: 'Swift (iOS)', recognise: 'An iPhone app, made in Xcode.' },
+  kotlin: {
+    ...APP_META,
+    label: 'Kotlin (Android)',
+    recognise: 'An Android app, made in Android Studio.',
+  },
+  'other-app': {
+    ...APP_META,
+    label: 'Something else',
+    recognise: 'The steps say in words what your app has to do.',
   },
 }
 
@@ -458,12 +491,7 @@ const WIX_CHECKS: CheckRouting = {
  * All one step on purpose: the plugin owns the whole `<head>`, the body and the
  * sitemap, and every one of them follows from the key and the page it creates.
  */
-const WORDPRESS_CHECKS: CheckRouting = {
-  noReport: 'set-up',
-  head: 'set-up',
-  body: 'set-up',
-  sitemap: 'set-up',
-}
+const WORDPRESS_CHECKS = allAt('set-up')
 
 /**
  * The WordPress steps, which differ between the two tracks by one menu path —
@@ -625,7 +653,7 @@ function squarespaceSteps(values: InstallValues, snippet: string): Step[] {
   ]
 }
 
-/** Every track, prefilled from one service's own key and chosen address. */
+/** Every track, prefilled from one record's own key and, for a website, its chosen address. */
 export function tracksFor(values: InstallValues): Record<TrackId, Track> {
   const snippetWithRouting = widgetSnippet(values, { routing: true })
   const snippetPlain = widgetSnippet(values, { routing: false })
@@ -637,6 +665,9 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
     ...TRACK_META[id],
     ...rest,
   })
+
+  const app = (id: AppTrackId) =>
+    track(id, { checks: allAt('app-screen'), steps: appSteps(id, values) })
 
   return {
     'wp-selfhosted': track('wp-selfhosted', {
@@ -801,12 +832,7 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
         text: 'The map needs a paid Core, Plus or Advanced plan (or an older Business or Commerce plan), on a site set to Public.',
         action: { label: 'On Basic or Personal? Switch to Iframe only', to: 'iframe' },
       },
-      checks: {
-        noReport: 'snippet',
-        head: 'snippet',
-        body: 'snippet',
-        sitemap: 'snippet',
-      },
+      checks: allAt('snippet'),
       steps: squarespaceSteps(values, snippetPlain),
     }),
 
@@ -815,12 +841,7 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
         title: 'No search listings',
         text: 'With an iframe, classes do not get their own links or search results. Use it only when nothing else works.',
       },
-      checks: {
-        noReport: 'snippet',
-        head: 'snippet',
-        body: 'snippet',
-        sitemap: 'snippet',
-      },
+      checks: allAt('snippet'),
       steps: [
         {
           id: 'snippet',
@@ -835,6 +856,11 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
         },
       ],
     }),
+
+    'react-native': app('react-native'),
+    swift: app('swift'),
+    kotlin: app('kotlin'),
+    'other-app': app('other-app'),
   }
 }
 
@@ -851,170 +877,4 @@ export function signalFor(check: StepCheckId): 'head' | 'body' | 'sitemap' {
 /** The step a failing check tells the volunteer to redo. */
 export function stepForCheck(track: Track, check: StepCheckId): StepId {
   return track.checks[signalFor(check)]
-}
-
-/**
- * What a site's own address already tells us, before anything is installed.
- *
- * Each answers a question the volunteer would otherwise only discover at the
- * end — a claim refused for an undeclared domain, a free Wix site that cannot
- * run the element — and all are read off the address as it is typed. There is
- * deliberately no server-side detection: a guess about somebody's hosting that
- * turns out wrong is worse than asking.
- *
- * `savedDomain` is the domain the website had when the tab opened. Its key works
- * on that domain alone, so an address on another one moves the whole install there — which deserves a warning, not silence.
- */
-export function hostHints(args: {
-  address: AtlasAddress
-  platform: PlatformId
-  trackId: TrackId | null
-  savedDomain?: string | null
-}): Notice[] {
-  const { address, platform, trackId, savedDomain } = args
-  const host = address.host?.toLowerCase()
-  if (!host) return []
-  const hints: Notice[] = []
-  const under = (domain: string) => host === domain || host.endsWith(`.${domain}`)
-
-  const saved = siteHosts(savedDomain)
-  if (saved.length > 0 && !saved.includes(host)) {
-    hints.push({
-      tone: 'warning',
-      title: `This moves your map to ${host}`,
-      text: `The map will only load on ${host} from now on. A second website needs its own entry in Websites / Apps, which an admin can add.`,
-    })
-  }
-
-  if (!address.secure) {
-    hints.push({
-      tone: 'warning',
-      title: 'Use the address that starts with https',
-      text: 'Search engines link to the secure (https) version of your page. Use it if your site has one.',
-    })
-  }
-
-  if (platform === 'wix' && under('wixsite.com')) {
-    hints.push({
-      tone: 'warning',
-      title: 'This is a free Wix address',
-      text: 'The map needs Wix Premium and your own domain name. Until the site has both, use Iframe only.',
-      action: { label: 'Switch to Iframe only', to: 'iframe' },
-    })
-  }
-
-  if (platform === 'wordpress' && under('wordpress.com') && trackId !== 'wp-com') {
-    hints.push({
-      title: 'This is a WordPress.com site',
-      text: 'The steps for WordPress.com are slightly different.',
-      action: { label: 'Switch to WordPress.com', to: 'wp-com' },
-    })
-  }
-
-  return hints
-}
-
-/** The atlas address as the tab uses it, read off whatever the volunteer pasted. */
-export interface AtlasAddress {
-  /**
-   * The page's path, or `null` while there is a problem. This is what reports
-   * are matched on and what the steps name, so a whole URL and a bare path for
-   * the same page give the same answer.
-   */
-  path: string | null
-  /**
-   * The site's host, or `null` until the input parses as a web address — kept
-   * through a path problem, so a free Wix address is named as one.
-   */
-  host: string | null
-  /** Whether the address is https — the only scheme a canonical URL is built with. */
-  secure: boolean
-  problem: string | null
-}
-
-/**
- * Read the atlas address out of a whole URL, with or without its scheme.
- *
- * ⚠ **The domain is required.** A volunteer copies the address bar, so a whole
- * URL is what they have — and the host is what `hostHints` reads to warn about
- * an undeclared domain or a free Wix site before anything has reported. Reports
- * are matched on the path and that host (`reportedMountsFor`).
- *
- * ⚠ **The query survives only on the home page**, where it *is* the page: a
- * WordPress plain permalink is `/?p=42`. Anywhere else it is tracking noise
- * copied with the address.
- *
- * ⚠ **A Wix or Squarespace address is one lowercase segment** (`oneLevel`). A
- * Wix router prefix is exactly that, and a Squarespace URL slug takes no slash
- * and no capital, so any other address could never be the page the steps build.
- *
- * ⚠ **On Wix the router prefix *is* this path, and must stay the claimed
- * mount's.** The route endpoint decides whether a page is self-canonical by
- * comparing hosts, trusting that the router sits at the mount the client
- * designated — so the tab reopens on the saved address (`site`) rather than
- * an empty field.
- */
-export function readAtlasAddress(
-  input: string,
-  options: {
-    /**
-     * The platform whose address is one lowercase word after the domain — a Wix
-     * router prefix, a Squarespace URL slug — named for the message.
-     */
-    oneLevel?: string
-  } = {},
-): AtlasAddress {
-  const trimmed = input.trim()
-  const fail = (problem: string, url?: URL): AtlasAddress => ({
-    path: null,
-    host: url?.hostname ?? null,
-    secure: url?.protocol === 'https:',
-    problem,
-  })
-  if (trimmed === '') return fail('Paste the address of the page that will show the atlas.')
-
-  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
-  const bare = trimmed.replace(/^\/+/, '')
-  const looksLikeHost = !hasScheme && !trimmed.startsWith('/') && /^[^/?#]+\.[^/?#]+/.test(bare)
-  if (!hasScheme && !looksLikeHost) {
-    return fail('Paste the whole address, with your domain — such as https://yoursite.org/classes.')
-  }
-  const url = URL.parse(hasScheme ? trimmed : `https://${bare}`)
-  if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:') || !url.hostname) {
-    return fail('That does not look like a web address. Copy it from your browser’s address bar.')
-  }
-
-  const host = url.hostname
-  const segments = url.pathname.split('/').filter(Boolean)
-  const query = segments.length === 0 && url.search.length > 1 ? url.search : ''
-
-  if (segments.length === 0 && query === '') {
-    return fail(
-      'That is your site’s home page. The atlas needs a page of its own, such as /classes.',
-      url,
-    )
-  }
-
-  const { oneLevel } = options
-  if (oneLevel) {
-    if (segments.length !== 1) {
-      return fail(
-        `On ${oneLevel}, the atlas page must come straight after your domain, like /classes — not inside another page.`,
-        url,
-      )
-    }
-    if (!isValidWixPrefix(segments[0])) {
-      return fail(
-        `On ${oneLevel}, use lowercase letters, numbers and hyphens only, like /free-classes.`,
-        url,
-      )
-    }
-  }
-
-  return {
-    path: `/${segments.join('/')}${query}`,
-    host,
-    secure: url.protocol === 'https:',
-    problem: null,
-  }
 }

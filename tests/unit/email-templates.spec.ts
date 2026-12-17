@@ -39,7 +39,6 @@ const responsibility = (props: Partial<ResponsibilityEmailProps>): Responsibilit
   classes: null,
   regions: [],
   websites: [],
-  apps: [],
   pages: [],
   roles: [],
   openUrl: null,
@@ -192,6 +191,7 @@ describe('ResponsibilityEmail', () => {
           regions: [region('Lyon')],
           websites: [
             {
+              type: 'website',
               title: 'Lyon site',
               domain: 'lyon.test',
               issues: ['waiting'],
@@ -224,22 +224,34 @@ describe('ResponsibilityEmail', () => {
     }
   })
 
-  it('lists an app with its guide, and says nothing about a website', async () => {
+  it('gives an app its own status, and no page', async () => {
     const guideUrl = 'https://cloud.test/x?t=app-guide'
-    const html = (status: 'waiting' | 'working') =>
+    const html = (issues: WebsiteEntry['issues']) =>
       renderHtml(
         createElement(
           ResponsibilityEmail,
-          responsibility({ apps: [{ title: 'Lyon app', status, guideUrl }] }),
+          responsibility({
+            websites: [
+              {
+                type: 'app',
+                title: 'Lyon app',
+                domain: null,
+                issues,
+                guideUrl,
+                mapPage: null,
+                viewUrl: null,
+              },
+            ],
+          }),
         ),
       )
 
-    const waiting = await html('waiting')
+    const waiting = await html(['waiting'])
     expect(waiting).toContain('Lyon app')
     expect(waiting).toContain(guideUrl)
-    expect(waiting).not.toContain('website')
+    expect(waiting).not.toContain('Map page')
     expect(waiting).toContain('No one has opened the map in the app yet')
-    expect(await html('working')).not.toContain('No one has opened the map')
+    expect(await html([])).toContain('Opened in your app')
   })
 
   it('puts each of a website’s issues on its own line', async () => {
@@ -250,6 +262,7 @@ describe('ResponsibilityEmail', () => {
           responsibility({
             websites: [
               {
+                type: 'website',
                 title: 'Lyon site',
                 domain: 'lyon.test',
                 issues,

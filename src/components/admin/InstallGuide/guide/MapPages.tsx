@@ -1,14 +1,14 @@
 'use client'
 
-import type { MapPageRow, PageOption } from './mapPageRows'
+import type { MapPageRow, PageOption } from '../model/mapPageRows'
 
 import { Button, ExternalLinkIcon } from '@payloadcms/ui'
 import React from 'react'
 
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
 
-import styles from './InstallGuide.module.css'
-import { pageStatus } from './mapPageRows'
+import styles from '../InstallGuide.module.css'
+import { pageStatus } from '../model/mapPageRows'
 
 const TONE = {
   pass: styles.statusDone,

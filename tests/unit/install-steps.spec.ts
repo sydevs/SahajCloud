@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import { hostHints, readAtlasAddress } from '../../src/components/admin/InstallGuide/model/address'
 import {
   type Action,
-  hostHints,
   type PlatformId,
   PLATFORM_LABELS,
-  readAtlasAddress,
   signalFor,
   SIZING_HELP,
   type Step,
@@ -17,8 +16,8 @@ import {
   tracksFor,
   WORDPRESS_DEFAULT_PATH,
   WORDPRESS_PLUGIN_ZIP_URL,
-} from '../../src/components/admin/InstallGuide/steps'
-import { CONTENT_ELEMENT_ID } from '../../src/components/admin/InstallGuide/templates'
+} from '../../src/components/admin/InstallGuide/steps/steps'
+import { CONTENT_ELEMENT_ID } from '../../src/components/admin/InstallGuide/steps/templates'
 import { asksInSiteLanguage, hasSearchListings } from '../../src/lib/clients/site'
 
 /**
@@ -59,8 +58,9 @@ describe('the four platform choices', () => {
     expect(Object.keys(PLATFORM_LABELS)[0]).toBe('custom')
   })
 
-  it('offers the five platforms', () => {
+  it('offers the five website platforms, and one for apps', () => {
     expect(Object.keys(PLATFORM_LABELS).sort()).toEqual([
+      'app',
       'custom',
       'iframe',
       'squarespace',
@@ -182,7 +182,9 @@ describe('every track', () => {
     for (const id of TRACK_IDS) {
       for (const snippet of allSteps(tracks[id]).flatMap(snippetsOf)) {
         expect(snippet.value, `${id}/${snippet.label}`).not.toContain('undefined')
-        expect(snippet.value, `${id}/${snippet.label}`).not.toContain('${')
+        // Gradle fills these two in itself.
+        const value = snippet.value.replaceAll(/\$\{(property\(|applicationId\})/g, '')
+        expect(value, `${id}/${snippet.label}`).not.toContain('${')
       }
     }
   })

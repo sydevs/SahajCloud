@@ -1,10 +1,11 @@
 import type { MapPageRow } from './mapPageRows'
-import type { Step, StepId, Track, TrackMeta } from './steps'
+import type { Step, StepId, Track, TrackMeta } from '../steps/steps'
 
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
 import type { InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { MapPagesClient } from '@/lib/clients/mapPages'
+import { isQuiet } from '@/lib/clients/quietApp'
 import type { ReportedMount } from '@/lib/clients/site'
 import {
   formatEmbedBox,
@@ -17,13 +18,14 @@ import {
 } from '@/lib/clients/site'
 import type { MapPageRecord, SeoCheckResult, VerifiedEmbed } from '@/lib/clients/verification'
 import { isAtFailureLimit } from '@/lib/clients/verification'
+import { formatShortDate } from '@/lib/datetime'
 import type { Client, ClientMapPages } from '@/payload-types'
 
 import { mapPageRows, mapPagesVerdict } from './mapPageRows'
-import { SIZING_HELP, stepForCheck, TRACK_META } from './steps'
+import { SIZING_HELP, stepForCheck, TRACK_META } from '../steps/steps'
 
 /**
- * What the Install tab is showing, derived from the service's own record.
+ * What the Install tab is showing, derived from the website's or app's own record.
  *
  * Pure, so `tests/unit/install-model.spec.ts` drives every state the tab can be
  * in without a browser — including the two nobody can set up by hand: a report
@@ -59,6 +61,8 @@ export interface InstallModel {
   stage: InstallStage
   /** The mount this install will claim as canonical, newest report first. */
   candidate: ReportedMount | null
+  /** The day {@link candidate} last reported, for a line that names it. Empty until it has. */
+  lastSeen: string
   /** Every reported mount at the chosen address, for the status panel. */
   reported: ReportedMount[]
   /**
@@ -128,8 +132,9 @@ function sizeWarningFor(box: NonNullable<VerifiedEmbed['tooSmall']>): string {
  * unindexable.
  */
 export function buildInstallModel(args: {
+  type: Client['type']
   embedMetadata: EmbedMetadata | null | undefined
-  /** Where the atlas lives, as the caller has it: saved, or overlaid with what is being typed. */
+  /** Where the map runs (`mapSite`): as saved, or overlaid with what is being typed. */
   site: MapPagesClient['site']
   /** `canonical.pages` — every page's record, the atlas address's included. */
   pages?: ClientMapPages | null
@@ -239,16 +244,19 @@ export function buildInstallModel(args: {
     ? 'verifying'
     : candidate === null
       ? 'waiting'
-      : !live
-        ? refused
-          ? 'failed'
-          : 'seen'
-        : liveSituation(problems, track?.searchListings !== false)
+      : args.type === 'app'
+        ? openedSituation(candidate)
+        : !live
+          ? refused
+            ? 'failed'
+            : 'seen'
+          : liveSituation(problems, track?.searchListings !== false)
 
   return {
     situation,
     stage: STAGE_OF[situation],
     candidate,
+    lastSeen: candidate ? formatShortDate(candidate.record.lastSeen) : '',
     reported,
     setupPage: verification,
     stepStatus,
@@ -360,6 +368,7 @@ export const INSTALL_CONCERNS = [
   'region',
   'routing',
   'search',
+  'channel',
 ] as const
 
 export type InstallConcern = (typeof INSTALL_CONCERNS)[number]
@@ -387,11 +396,13 @@ export type InstallProblem = (typeof INSTALL_PROBLEMS)[number]
  */
 type InstallSituation =
   | 'waiting'
+  | 'quiet'
   | 'seen'
   | 'verifying'
   | 'failed'
   | 'live'
   | 'live-unlisted'
+  | 'live-unconnected'
   | 'live-no-room'
   | 'live-search-problems'
   | 'live-no-room-and-search'
@@ -399,11 +410,13 @@ type InstallSituation =
 /** Which rung of the ladder each situation sits on. */
 const STAGE_OF: Record<InstallSituation, InstallStage> = {
   waiting: 'waiting',
+  quiet: 'seen',
   seen: 'seen',
   verifying: 'verifying',
   failed: 'failed',
   live: 'verified',
   'live-unlisted': 'verified',
+  'live-unconnected': 'verified',
   'live-no-room': 'warnings',
   'live-search-problems': 'warnings',
   'live-no-room-and-search': 'warnings',
@@ -427,6 +440,18 @@ function liveSituation(
   return searchListings ? 'live' : 'live-unlisted'
 }
 
+/**
+ * What an app's map has come to, once somebody opened it. Opening it is the whole proof: there is
+ * no page here that a check could load.
+ *
+ * ⚠ **Quiet is a question, never a failure**: an app nobody opened for a while and an app whose map
+ * broke look the same from here.
+ */
+function openedSituation({ record }: ReportedMount): InstallSituation {
+  if (isQuiet(record.lastSeen, new Date())) return 'quiet'
+  return record.channel ? 'live-unlisted' : 'live-unconnected'
+}
+
 /** The headline for a box too small to browse in, on the tab and on the Check button's banner. */
 const NO_ROOM_TITLE = 'Live, but too small to use'
 
@@ -447,7 +472,14 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
     {
       type: 'default',
       title: 'Not installed yet',
-      text: 'Follow the install steps. We notice by ourselves as soon as the atlas appears on your site.',
+      text: 'Follow the install steps. We notice by ourselves as soon as someone opens the map.',
+    },
+  ],
+  quiet: ({ lastSeen }) => [
+    {
+      type: 'warning',
+      title: `No one has opened the map in your app since ${lastSeen}`,
+      text: 'Is it still working? Open it once in your app. If the map shows, this message goes away.',
     },
   ],
   seen: () => [{ type: 'default', title: 'Atlas found on your site', text: 'Confirming it now.' }],
@@ -473,8 +505,15 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
     {
       type: 'success',
       title: 'Your atlas is live',
-      text: 'Visitors can find classes on your site.',
+      text: 'People can use it to find classes.',
       linkLive: true,
+    },
+  ],
+  'live-unconnected': () => [
+    {
+      type: 'default',
+      title: 'The map works in your app',
+      text: 'Share and downloads are not connected yet, so some buttons in the map may do nothing.',
     },
   ],
   'live-search-problems': () => [
@@ -519,8 +558,8 @@ export function installBanners(model: InstallModel): BannerContent[] {
 export type MilestoneState = 'done' | 'failed' | 'todo' | 'elsewhere' | 'quiet'
 
 export interface Milestone {
-  /** One of {@link INSTALL_CONCERNS}, and the rows are in that order; or an app's own. */
-  id: InstallConcern | 'opened' | 'channel'
+  /** The rows are in {@link INSTALL_CONCERNS} order. */
+  id: InstallConcern
   label: string
   state: MilestoneState
   /** One of {@link MILESTONE_STATUS}, or "Checking…" while a check runs. */
@@ -539,7 +578,7 @@ export const MILESTONE_STATUS: Record<MilestoneState, string> = {
 }
 
 /** One row of the progress table, its status the state's own word. */
-export function milestone(
+function milestone(
   id: Milestone['id'],
   label: string,
   state: MilestoneState,
@@ -566,7 +605,8 @@ export interface RegionStanding {
  * to one row — where the atlas was found, how many search problems — goes in
  * its note.
  *
- * ⚠ **A row the site can never finish is left out**: a worldwide map claims no region, an iframe
+ * ⚠ **A row that can never be finished is left out**: an app has only what its map reports, a
+ * worldwide map claims no region, an iframe
  * has neither class addresses nor search listings, and a Squarespace page has addresses, as
  * `?atlas=` links, but no listings (`TrackMeta.classAddresses`, `TrackMeta.searchListings`). What
  * such a track gives up is its own caveat, shown where the track is chosen.
@@ -576,6 +616,7 @@ export interface RegionStanding {
  * search listings need, and that row says so.
  */
 export function buildMilestones(args: {
+  type: Client['type']
   model: InstallModel
   /** Whether this website is the home for its region's links (`canonical.owned`). */
   owned: boolean
@@ -586,6 +627,7 @@ export function buildMilestones(args: {
   host?: string | null
 }): Milestone[] {
   const { model, owned, region, track } = args
+  if (args.type === 'app') return appMilestones(model)
   // Off the model, so the banners and the progress table cannot read two different records of
   // the same page.
   const verification = model.setupPage
@@ -667,6 +709,23 @@ export function buildMilestones(args: {
   ]
 }
 
+function appMilestones({ candidate, lastSeen, situation }: InstallModel): Milestone[] {
+  const opened = candidate ? (situation === 'quiet' ? 'quiet' : 'done') : 'todo'
+  return [
+    milestone(
+      'seen',
+      'Atlas opened with your key',
+      opened,
+      lastSeen ? `Last opened ${lastSeen}` : undefined,
+    ),
+    milestone(
+      'channel',
+      'Share and downloads connected',
+      candidate?.record.channel ? 'done' : 'todo',
+    ),
+  ]
+}
+
 /** The Region claimed row, or none for a website that can never hold a region's links. */
 function regionMilestone(args: {
   classAddresses: boolean
@@ -693,6 +752,8 @@ function regionMilestone(args: {
 
 /** What the record alone says, for a surface that is not the tab. */
 interface RecordArgs {
+  type: Client['type']
+  /** Where the map runs (`mapSite`). */
   site: Client['site'] | null | undefined
   /** `Clients.language`, which names the atlas address's language until a check has. */
   language: string | null | undefined
@@ -718,8 +779,9 @@ export function installForRecord(args: RecordArgs): {
   model: InstallModel
   milestones: Milestone[]
 } {
-  const { site, embedMetadata, pages, owned, region } = args
+  const { type, site, embedMetadata, pages, owned, region } = args
   const model = buildInstallModel({
+    type,
     embedMetadata,
     site,
     pages,
@@ -730,6 +792,7 @@ export function installForRecord(args: RecordArgs): {
   return {
     model,
     milestones: buildMilestones({
+      type,
       model,
       owned,
       track: site?.track ? TRACK_META[site.track] : null,
@@ -831,6 +894,8 @@ export function checkOutcome(args: {
   }
 }
 
+const SETTLED: InstallSituation[] = ['live', 'live-unlisted', 'live-no-room']
+
 /**
  * Whether nothing the tab reads can change without a person, so its poll may stop.
  *
@@ -840,19 +905,21 @@ export function checkOutcome(args: {
  * avoid. "Check again" is the way back from either.
  */
 export function installSettled(model: InstallModel): boolean {
-  const live = model.stage === 'verified' || model.stage === 'warnings'
-  return live && !model.problems.includes('search')
+  return SETTLED.includes(model.situation)
 }
+
+/** The map works and nothing is broken. */
+const HEALTHY: InstallSituation[] = ['live', 'live-unlisted', 'live-unconnected']
 
 /**
  * Whether anything about this install is worth raising where the volunteer did not come to look.
  *
- * Everything but a live install with nothing standing — so a surface outside the Install tab
+ * Everything but a live install with nothing broken — so a surface outside the Install tab
  * shows the same banners the tab does, and shows none once there is nothing to say. `verifying`
  * cannot reach such a surface: the busy flag is one visit's.
  */
 export function installNeedsAttention(model: InstallModel): boolean {
-  return model.situation !== 'live' && model.situation !== 'live-unlisted'
+  return !HEALTHY.includes(model.situation)
 }
 
 /**

@@ -523,7 +523,7 @@ describe('SendDigests job', () => {
 
       const sent = emailsTo('websites@example.com')
       expect(sent).toHaveLength(1)
-      expect(String(sent[0]!.subject)).toBe('Your websites: 3 open items')
+      expect(String(sent[0]!.subject)).toBe('Your websites and apps: 3 open items')
       const html = String(sent[0]!.html)
       expect(html).toContain('Essonne Digest Site')
       expect(html).toContain('Search problem')
@@ -553,13 +553,22 @@ describe('SendDigests job', () => {
       expect(html).not.toContain('Uninstalled Digest Site')
     })
 
-    it('asks the managers of an app nobody opened for two months, as an app', async () => {
+    it('asks the managers of an app nobody opened for two months', async () => {
       const managerId = await createManager('apps@example.com', {
         open_items: { frequency: 'Weekly' },
       })
       const app = await testData.createClient(payload, managerId, {
         type: 'app',
-        appReport: { lastSeen: '2026-08-01T07:00:00.000Z' },
+        embedMetadata: {
+          [new URL('/', process.env.SAHAJATLAS_URL).href]: {
+            mode: 'inline',
+            topLevel: true,
+            urlWritable: true,
+            paramPersisted: true,
+            routing: 'path',
+            lastSeen: '2026-08-01T07:00:00.000Z',
+          },
+        },
         label: 'Quiet Digest App',
         roles: ['sahaj-atlas-client'],
       })
@@ -575,7 +584,7 @@ describe('SendDigests job', () => {
 
       const sent = emailsTo('apps@example.com')
       expect(sent).toHaveLength(1)
-      expect(String(sent[0]!.subject)).toBe('Your apps: 1 open item')
+      expect(String(sent[0]!.subject)).toBe('Your websites and apps: 1 open item')
       const html = String(sent[0]!.html)
       expect(html).toContain('Quiet Digest App')
       expect(html).toContain(`/admin/collections/clients/${app.id}/install`)

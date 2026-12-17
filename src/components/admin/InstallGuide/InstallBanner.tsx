@@ -3,8 +3,8 @@ import type { UIFieldServerComponent } from 'payload'
 import { formatAdminURL } from 'payload/shared'
 import React from 'react'
 
-import { InstallBanners } from './InstallBanners'
 import { loadInstallRecord } from './installRecord'
+import { InstallBanners } from './status/InstallBanners'
 
 /**
  * What the Install tab is saying, in the same words, at the top of a website's or app's edit form:

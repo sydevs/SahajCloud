@@ -7,7 +7,7 @@ import { ActionList, type EmailAction, EmailLayout, styles } from './EmailLayout
 
 /** Something the undelivered email named, which the reader can open. */
 export interface BouncedItem {
-  kind: 'app' | 'class' | 'page' | 'region' | 'website'
+  kind: 'class' | 'page' | 'region' | 'website or app'
   title: string
   url: string
 }

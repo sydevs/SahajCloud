@@ -2,11 +2,11 @@ import type { CollectionSlug, Field, Payload, PayloadRequest, Where } from 'payl
 
 import { flattenAllFields } from 'payload'
 
-import { buildInstallModel } from '@/components/admin/InstallGuide/installModel'
+import { buildInstallModel } from '@/components/admin/InstallGuide/model/installModel'
 import type { InstallIssue } from '@/emails/ResponsibilityEmail'
 import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
-import { type AppStatus, appStatus } from '@/lib/clients/appReport'
+import { mapSite } from '@/lib/clients/mapSite'
 import { primaryPageUrl } from '@/lib/clients/site'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
 import { computeCommunityVerdict } from '@/lib/eventVerification/communityFeedback'
@@ -109,15 +109,15 @@ export type ItemDetails =
       classCount: null | number
     }
   | {
-      kind: 'website'
-      /** The site's own host, or `null` before the Install tab has one. */
+      kind: 'client'
+      type: Client['type']
+      /** The site's own host, or `null` before the Install tab has one. An app has none. */
       domain: null | string
       /** What still stands between the site and a working map, in Install tab order; none once it works. */
       issues: InstallIssue[]
       /** The page the map is meant to be on, or `null` before the Install tab names one. */
       mapPage: null | string
     }
-  | { kind: 'app'; status: AppStatus }
   | {
       kind: 'page'
       /** The page's path on the site, or `null` while it is unpublished. */
@@ -580,21 +580,21 @@ async function countClasses(region: Region, req: PayloadRequest): Promise<number
 }
 
 /**
- * A website's host, its map page and what its install still needs, or whether an app's map has been
- * opened. Read as the Install tab's banners read it, so the email and the tab cannot disagree.
+ * A website's host, the page its map belongs on, and what its or an app's install still needs — read off
+ * the same model as the Install tab's banners, so the email and the tab cannot disagree.
  */
 function describeClient(client: Client): ItemDetails {
-  if (client.type === 'app') {
-    return { kind: 'app', status: appStatus(client.appReport, new Date()) }
-  }
   const domain = client.site?.domain?.trim() || null
   const { problems, situation } = buildInstallModel({
+    type: client.type,
     embedMetadata: client.embedMetadata,
-    site: client.site,
+    site: mapSite(client),
     pages: client.canonical?.pages,
     track: null,
   })
   const issues: InstallIssue[] =
-    situation === 'waiting' || situation === 'failed' ? [situation] : problems
-  return { kind: 'website', domain, issues, mapPage: primaryPageUrl(client.site) }
+    situation === 'waiting' || situation === 'failed' || situation === 'quiet'
+      ? [situation]
+      : problems
+  return { kind: 'client', type: client.type, domain, issues, mapPage: primaryPageUrl(client.site) }
 }

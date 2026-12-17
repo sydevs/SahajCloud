@@ -6,20 +6,24 @@ import { describe, expect, it } from 'vitest'
 
 import {
   alreadyVerified,
-  buildInstallModel,
-  buildMilestones,
+  buildInstallModel as buildModel,
+  buildMilestones as buildRows,
   checkOutcome,
   INSTALL_CONCERNS,
   INSTALL_PROBLEMS,
   installBanners,
-  installForRecord,
+  installForRecord as readRecord,
   installNeedsAttention,
   installProgress,
   installSettled,
   MILESTONE_STATUS,
   sectionConfirmed,
-} from '../../src/components/admin/InstallGuide/installModel'
-import { SIZING_HELP, TRACK_META, tracksFor } from '../../src/components/admin/InstallGuide/steps'
+} from '../../src/components/admin/InstallGuide/model/installModel'
+import {
+  SIZING_HELP,
+  TRACK_META,
+  tracksFor,
+} from '../../src/components/admin/InstallGuide/steps/steps'
 import { reportedMountsFor } from '../../src/lib/clients/site'
 import { CANONICAL_FAILURE_LIMIT, EMPTY_PAGE_RECORD } from '../../src/lib/clients/verification'
 
@@ -38,6 +42,15 @@ import { CANONICAL_FAILURE_LIMIT, EMPTY_PAGE_RECORD } from '../../src/lib/client
  * is the generated type, so its `seo.results` rows are the real
  * `{ route, check, status, detail? }`.
  */
+
+/** A website, where a test names no type: all but the app's own block below. */
+type Untyped<T extends { type: unknown }> = Omit<T, 'type'> & Partial<Pick<T, 'type'>>
+const buildInstallModel = (args: Untyped<Parameters<typeof buildModel>[0]>) =>
+  buildModel({ type: 'website', ...args })
+const buildMilestones = (args: Untyped<Parameters<typeof buildRows>[0]>) =>
+  buildRows({ type: 'website', ...args })
+const installForRecord = (args: Untyped<Parameters<typeof readRecord>[0]>) =>
+  readRecord({ type: 'website', ...args })
 
 const TRACK = tracksFor({
   apiKey: 'k',
@@ -439,7 +452,9 @@ describe('buildMilestones', () => {
   })
 
   it('lists the rows in the one concern order both the table and the banners read', () => {
-    expect(milestones({}).map((m) => m.id)).toEqual([...INSTALL_CONCERNS])
+    const rows = milestones({}).map((m) => m.id)
+    // Only an app has the channel row.
+    expect(rows).toEqual(INSTALL_CONCERNS.filter((id) => id !== 'channel'))
   })
 
   it('names where the atlas was found', () => {
@@ -811,7 +826,7 @@ describe('a track with no search listings', () => {
     expect(rest).toEqual([])
     expect(banner).toMatchObject({
       type: 'success',
-      text: 'Visitors can find classes on your site.',
+      text: 'People can use it to find classes.',
     })
   })
 

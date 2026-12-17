@@ -250,7 +250,7 @@ async function main() {
         name: 'SahajCloud support',
         project: 'sahaj-atlas' as const,
         bounced: { ...bounced, url: server },
-        items: [{ kind: 'website' as const, title: 'Sahaja Yoga Lyon', url: server }],
+        items: [{ kind: 'website or app' as const, title: 'Sahaja Yoga Lyon', url: server }],
         region: null,
         supportEmail: 'contact@sydevelopers.com',
       },

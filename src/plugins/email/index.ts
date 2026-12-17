@@ -8,8 +8,8 @@
  *   audience. Server-only.
  * - `renderEmail` — render a React Email template to inline HTML and its plain-text part.
  * - `getEmailBrand` — resolve per-project branding (`EmailBrand`) for a template.
- * - `getClientEmailBrand` — resolve per-client-service branding for registrant
- *   mail, falling back field-by-field to the `sahaj-atlas` project brand.
+ * - `getSeekerEmailBrand` — resolve the branding of mail to the public: the
+ *   website's or app's own, else We Meditate's.
  *
  * Templates live in `src/emails/`; all email glue lives here in the plugin.
  *
@@ -35,8 +35,8 @@ export type { EmailIcon } from './icons'
 export {
   CARD_BACKGROUND,
   DEFAULT_EMAIL_PROJECT,
-  getClientEmailBrand,
   getEmailBrand,
+  getSeekerEmailBrand,
   PROJECT_PURPOSE,
 } from './brand'
 export type { EmailBrand } from './brand'

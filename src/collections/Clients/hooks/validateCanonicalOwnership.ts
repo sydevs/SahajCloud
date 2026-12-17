@@ -3,10 +3,10 @@ import type { CollectionBeforeChangeHook } from 'payload'
 import { ValidationError } from 'payload'
 
 import { getCanonicalFallbackClientId } from '@/lib/atlas/regionOwners'
+import { canHoldRegion, regionHolder } from '@/lib/clients/regionClaim'
+import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
-
-import { regionHolder } from '../regionClaim'
 
 /**
  * Enforce the rule that makes "who owns this region's atlas links?" answerable
@@ -16,8 +16,9 @@ import { regionHolder } from '../regionClaim'
  * country. Ownership is therefore a flag (`canonical.owned`), set by the Install
  * tab's claim, plus a uniqueness rule:
  *
- * - at most one owning service per region, rejected with the incumbent's name
- *   so whoever hit the error knows who to talk to;
+ * - at most one owning service per region. A claim by a confirmed website takes the region from
+ *   the one holding it, in the same transaction, so its links are never homeless between the two.
+ *   An unconfirmed one is refused, so visitors never land on a page without a map;
  * - a Worldwide service (no region) owns nothing, except the one
  *   `sy-atlas-config` names as the fallback, which owns every region no other
  *   service does;
@@ -29,8 +30,6 @@ import { regionHolder } from '../regionClaim'
  * `owned: true` arrives with every write of an owner. Only a claim — a new
  * owner, or the flag turning on — runs the incumbent query; every other write,
  * the Install tab's saves and the report endpoint's included, skips it.
- *
- * An app owns nothing whatever is written: its `region` only says where the map opens.
  */
 export const validateCanonicalOwnership: CollectionBeforeChangeHook = async ({
   data,
@@ -38,10 +37,6 @@ export const validateCanonicalOwnership: CollectionBeforeChangeHook = async ({
   req,
 }) => {
   if (!data) return data
-  if (data.type === 'app') {
-    if (data.canonical?.owned) data.canonical = { ...data.canonical, owned: false }
-    return data
-  }
   const before = originalDoc as Partial<Client> | undefined
   const region = relationId(data.region)
   const wasOwned = Boolean(before?.canonical?.owned)
@@ -81,15 +76,27 @@ export const validateCanonicalOwnership: CollectionBeforeChangeHook = async ({
     return data
   }
 
-  throw new ValidationError({
+  if (!canHoldRegion(data as Client)) {
+    throw new ValidationError({
+      collection: 'clients',
+      errors: [
+        {
+          path: 'canonical.owned',
+          message:
+            `"${incumbent.label}" is already the home for this region’s atlas links. ` +
+            'They can move here once this website’s map is confirmed on its Install tab.',
+        },
+      ],
+    })
+  }
+
+  await req.payload.update({
     collection: 'clients',
-    errors: [
-      {
-        path: 'canonical.owned',
-        message:
-          `"${incumbent.label}" is already the home for this region’s atlas links. ` +
-          'An admin can move them here on the Config tab.',
-      },
-    ],
+    id: incumbent.id,
+    data: { canonical: { owned: false } },
+    depth: 0,
+    overrideAccess: true,
+    req: localeIsolatedReq(req),
   })
+  return data
 }

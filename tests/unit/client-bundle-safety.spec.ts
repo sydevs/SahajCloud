@@ -85,7 +85,7 @@ describe('admin client components stay out of the server bundle', () => {
     expect(entries.length).toBeGreaterThan(50)
     expect(entries).toEqual(
       expect.arrayContaining([
-        'components/admin/InstallGuide/InstallGuide.tsx',
+        'components/admin/InstallGuide/guide/InstallGuide.tsx',
         'components/admin/ColorField/ColorField.tsx',
         'components/admin/SubmissionReview/SubmissionStatus.tsx',
       ]),

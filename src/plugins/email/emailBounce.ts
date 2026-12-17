@@ -111,7 +111,6 @@ type HeldCollection = 'clients' | 'events' | 'pages' | 'regions'
 interface HeldDocument {
   collection: HeldCollection
   id: number
-  kind: BouncedItem['kind']
   title: string
   /** Where its nearest region manager is found; a page has none, and goes to support. */
   region: null | number
@@ -124,18 +123,12 @@ interface HeldDocument {
  */
 const HELD: Record<
   HeldCollection,
-  {
-    kind: (doc: Record<string, unknown>) => BouncedItem['kind']
-    region: (doc: Record<string, unknown>) => null | number
-  }
+  { kind: BouncedItem['kind']; region: (doc: Record<string, unknown>) => null | number }
 > = {
-  clients: {
-    kind: (doc) => (doc.type === 'app' ? 'app' : 'website'),
-    region: (doc) => relationId(doc.region),
-  },
-  events: { kind: () => 'class', region: (doc) => relationId(doc.region) },
-  pages: { kind: () => 'page', region: () => null },
-  regions: { kind: () => 'region', region: (doc) => (typeof doc.id === 'number' ? doc.id : null) },
+  clients: { kind: 'website or app', region: (doc) => relationId(doc.region) },
+  events: { kind: 'class', region: (doc) => relationId(doc.region) },
+  pages: { kind: 'page', region: () => null },
+  regions: { kind: 'region', region: (doc) => (typeof doc.id === 'number' ? doc.id : null) },
 }
 
 async function sendBounceNotices({ manager, payload }: { manager: Recipient; payload: Payload }) {
@@ -186,8 +179,8 @@ async function sendBounceNotices({ manager, payload }: { manager: Recipient; pay
         url: recipient ? null : adminDocUrl('managers', manager.id),
       },
       items: await Promise.all(
-        items.map(async ({ collection, id, kind, title }) => ({
-          kind,
+        items.map(async ({ collection, id, title }) => ({
+          kind: HELD[collection].kind,
           title,
           url: recipient
             ? await pageLinkUrl(
@@ -246,7 +239,6 @@ async function readHeld(payload: Payload, managerId: number): Promise<HeldDocume
         return {
           collection,
           id: doc.id as number,
-          kind: HELD[collection].kind(doc),
           title: typeof title === 'string' && title ? title : `#${doc.id}`,
           region: HELD[collection].region(doc),
         }

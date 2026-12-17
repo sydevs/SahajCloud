@@ -37,16 +37,13 @@ import {
 import { USER_EMAIL_FROM } from '@/plugins/email/senders'
 import { abuseScoreSchema, calculateAbuseScore } from '@/plugins/usage'
 
-import { atlasWrites, isAppClient, isAtlasClient } from './access'
+import { atlasWrites, isAtlasClient } from './access'
 import { atlasPreviewTarget } from './atlasPreviewTarget'
-import { clientAppReport } from './endpoints/appReport'
 import { clientEmailPreview } from './endpoints/emailPreview'
 import { forgetMapPage } from './endpoints/forgetPage'
-import { moveLinks } from './endpoints/moveLinks'
 import { clientEmbedReport } from './endpoints/report'
 import { verifyEmbedOnDemand } from './endpoints/verifyEmbed'
 import { ensureClientId } from './hooks/ensureClientId'
-import { refuseTypeChange } from './hooks/refuseTypeChange'
 import { validateCanonicalOwnership } from './hooks/validateCanonicalOwnership'
 import {
   CREDENTIAL_KEYS,
@@ -231,33 +228,9 @@ const siteDomainValidate = (value: string | null | undefined) =>
  * seed, an endpoint writing with `overrideAccess`) must pass, or every JSON
  * Schema and `required` check behind it stops running for it. A non-admin
  * manager does skip them, which is safe only because every field behind it
- * is admin-write-locked (`lockTabs`, `lockFields`) or virtual: nothing a manager sends there can land.
+ * is admin-write-locked (`lockTabs`, `adminWrites`) or virtual: nothing a manager sends there can land.
  */
 const adminsOnly: Condition = (_data, _siblingData, { user }) => !user || isAdminManager(user)
-
-/** Every data field in `fields`, however deep, write-locked by `rule` on top of its own lock. */
-function lockFields(fields: Field[], rule: FieldAccess): Field[] {
-  const and = (own: FieldAccess | undefined): FieldAccess =>
-    own ? async (args) => (await own(args)) && (await rule(args)) : rule
-  return fields.map((field) => {
-    if (field.type === 'ui') return field
-    const locked = (
-      'name' in field
-        ? {
-            ...field,
-            access: {
-              ...field.access,
-              create: and(field.access?.create),
-              update: and(field.access?.update),
-            },
-          }
-        : field
-    ) as Field
-    return 'fields' in locked
-      ? ({ ...locked, fields: lockFields(locked.fields, rule) } as Field)
-      : locked
-  })
-}
 
 /**
  * Every data field of a conditional tab, write-locked to whoever the tab is
@@ -276,6 +249,28 @@ function lockFields(fields: Field[], rule: FieldAccess): Field[] {
  * unlocked: there is no other signal, and the tab looks correct either way.
  */
 function lockTabs(tabs: Tab[]): Tab[] {
+  const and = (own: FieldAccess | undefined, rule: FieldAccess): FieldAccess =>
+    own ? async (args) => (await own(args)) && (await rule(args)) : rule
+  const lock =
+    (rule: FieldAccess) =>
+    (field: Field): Field => {
+      if (field.type === 'ui') return field
+      const locked = (
+        'name' in field
+          ? {
+              ...field,
+              access: {
+                ...field.access,
+                create: and(field.access?.create, rule),
+                update: and(field.access?.update, rule),
+              },
+            }
+          : field
+      ) as Field
+      return 'fields' in locked
+        ? ({ ...locked, fields: locked.fields.map(lock(rule)) } as Field)
+        : locked
+    }
   return tabs.map((tab) => {
     if (!tab.admin?.condition) return tab
     const rule = TAB_WRITE_RULES.get(tab.admin.condition)
@@ -286,7 +281,7 @@ function lockTabs(tabs: Tab[]): Tab[] {
           'Register the condition with the write rule it implies, or move the condition to a named one.',
       )
     }
-    return { ...tab, fields: lockFields(tab.fields, rule) }
+    return { ...tab, fields: tab.fields.map(lock(rule)) }
   })
 }
 
@@ -295,6 +290,9 @@ const usageCounter = (name: string, type: 'number' | 'date', description: string
   type === 'number'
     ? { name, type, defaultValue: 0, admin: { readOnly: true, description } }
     : { name, type, admin: { readOnly: true, description } }
+
+/** The System section's write rule: an admin's, as the condition hiding it says (`adminsOnly`). */
+const adminWrites = { create: adminOnlyFieldAccess, update: adminOnlyFieldAccess }
 
 /** Each conditional tab's write rule, keyed on the condition that hides it (`lockTabs`). */
 const TAB_WRITE_RULES = new Map<Condition, FieldAccess>([
@@ -383,7 +381,7 @@ const mailingListGroup: Field = {
   },
   admin: {
     // A list is reached through the region its website claims, and an app claims none.
-    condition: (data) => !isAppClient(data),
+    condition: (data) => data?.type !== 'app',
     description: 'Add people who sign up for news on this site to your own mailing list.',
   },
   fields: [
@@ -592,9 +590,7 @@ export const Clients: CollectionConfig = {
                 { label: 'Mobile App', value: 'app' },
               ],
               enumName: 'enum_clients_type',
-              // What shows it read-only once saved; the hook refuses the write itself.
               access: { update: () => false },
-              hooks: { beforeValidate: [refuseTypeChange] },
               admin: {
                 components: { Field: '@/components/admin/ToggleGroupField' },
                 // Unset until the admin picks: a first choice they did not make would be
@@ -717,9 +713,6 @@ export const Clients: CollectionConfig = {
               // the title, logo and colours stay top-level columns.
               type: 'group',
               label: 'Branding',
-              admin: {
-                components: { Label: '@/components/admin/AtlasPreview/BrandingLabel' },
-              },
               fields: [
                 {
                   // Optional: `clientPublicTitle` falls back to `site.domain` at read
@@ -932,113 +925,92 @@ export const Clients: CollectionConfig = {
       type: 'collapsible',
       label: 'System',
       admin: { initCollapsed: true, condition: adminsOnly },
-      fields: lockFields(
-        [
-          {
-            name: 'canonical',
-            type: 'group',
-            label: false,
-            admin: { hideGutter: true },
-            fields: [
-              {
-                // The home for its region's atlas links, never a switch (`docs/rules/clients.md`).
-                // `admin.disabled` keeps it out of form state, so saving a form opened
-                // before a claim cannot write the older answer back.
-                name: 'owned',
-                type: 'checkbox',
-                defaultValue: false,
-                index: true,
-                access: { create: () => false, update: () => false },
-                admin: { disabled: true },
-              },
-              {
-                type: 'collapsible',
-                label: 'Pages checked by us',
-                admin: { initCollapsed: true, condition: (data) => !isAppClient(data) },
-                fields: [
-                  jsonField({
-                    // Written only by the VerifyEmbeds job and verify-on-demand, from what
-                    // the CMS saw on each page itself — never by a client report, so a
-                    // forged report can nominate a page but never reshape a public URL
-                    // (sydevs/SahajAtlasWeb#667).
-                    name: 'pages',
-                    label: false,
-                    schemaTitle: 'ClientMapPages',
-                    schema: { type: 'object', additionalProperties: mapPageRecordSchema },
-                    admin: {
-                      readOnly: true,
-                      description:
-                        'Every map page the CMS loaded itself, the Atlas address included. A page counts for its language once verified. Its “routingProbe” verdict is whether the site was seen to serve addresses below the page, and it shapes public links: none yet means “query”.',
-                    },
-                  }),
-                ],
-              },
-              {
-                name: 'nextVerifyAt',
-                type: 'date',
-                // A real indexed column, not part of the JSON above: it is the
-                // VerifyEmbeds job's only query predicate, so it has to stay cheap
-                // (the role `events.nextCheckAt` plays for ExpireEvents).
-                index: true,
-                admin: { hidden: true },
-              },
-              {
-                // Compatibility for the widget, which still selects the
-                // primary page as `canonical.embed` (its `routing=path`
-                // prefix). Computed, never stored; removed with the
-                // SahajAtlasWeb change that reads `site` instead.
-                name: 'embed',
-                type: 'text',
-                virtual: true,
-                admin: { hidden: true },
-                hooks: { afterRead: [({ data, req }) => siteOf(req, data).then(primaryPageUrl)] },
-              },
-            ],
-          },
-          {
-            type: 'collapsible',
-            label: 'Pages reported by the widget',
-            admin: { initCollapsed: true, condition: (data) => !isAppClient(data) },
-            fields: [
-              jsonField({
-                // Observed data, not configuration — written only by
-                // `POST /api/clients/report`, hence read-only here. One record per
-                // mount, keyed by origin + pathname; see ./embedMetadata.ts.
-                name: 'embedMetadata',
-                label: false,
-                schemaTitle: 'ClientEmbedMetadata',
-                schema: embedMetadataJsonSchema,
-                admin: {
-                  readOnly: true,
-                  description:
-                    'What the widget said about each page it loaded on, in a visitor’s browser. Its “routing” is what the embed was asked to do, so it can differ from what our own check found.',
-                },
-              }),
-            ],
-          },
-          jsonField({
-            // Written only by `POST /api/clients/app-report`.
-            name: 'appReport',
-            label: 'Reported by the app',
-            schemaTitle: 'ClientAppReport',
-            schema: z
-              .strictObject({
-                lastSeen: z.string().describe('When the map was last opened with this key.'),
-                channelSeen: z
-                  .string()
-                  .optional()
-                  .describe('When it was last opened with the `SahajAtlasHost` channel present.'),
-              })
-              .nullable(),
-            admin: {
-              readOnly: true,
-              condition: isAppClient,
-              description: 'What the map said the last time someone opened it inside the app.',
+      fields: [
+        {
+          name: 'canonical',
+          type: 'group',
+          label: false,
+          admin: { hideGutter: true },
+          access: adminWrites,
+          fields: [
+            {
+              // The home for its region's atlas links, never a switch (`docs/rules/clients.md`).
+              // `admin.disabled` keeps it out of form state, so saving a form opened
+              // before a claim cannot write the older answer back. An admin sends it alone,
+              // from Move links here.
+              name: 'owned',
+              type: 'checkbox',
+              defaultValue: false,
+              index: true,
+              admin: { disabled: true },
             },
-          }),
-        ],
-        adminOnlyFieldAccess,
-      ),
+            {
+              type: 'collapsible',
+              label: 'Pages checked by us',
+              admin: { initCollapsed: true },
+              fields: [
+                jsonField({
+                  // Written only by the VerifyEmbeds job and verify-on-demand, from what
+                  // the CMS saw on each page itself — never by a client report, so a
+                  // forged report can nominate a page but never reshape a public URL
+                  // (sydevs/SahajAtlasWeb#667).
+                  name: 'pages',
+                  label: false,
+                  schemaTitle: 'ClientMapPages',
+                  schema: { type: 'object', additionalProperties: mapPageRecordSchema },
+                  admin: {
+                    readOnly: true,
+                    description:
+                      'Every map page the CMS loaded itself, the Atlas address included. A page counts for its language once verified. Its “routingProbe” verdict is whether the site was seen to serve addresses below the page, and it shapes public links: none yet means “query”.',
+                  },
+                }),
+              ],
+            },
+            {
+              name: 'nextVerifyAt',
+              type: 'date',
+              // A real indexed column, not part of the JSON above: it is the
+              // VerifyEmbeds job's only query predicate, so it has to stay cheap
+              // (the role `events.nextCheckAt` plays for ExpireEvents).
+              index: true,
+              admin: { hidden: true },
+            },
+            {
+              // Compatibility for the widget, which still selects the
+              // primary page as `canonical.embed` (its `routing=path`
+              // prefix). Computed, never stored; removed with the
+              // SahajAtlasWeb change that reads `site` instead.
+              name: 'embed',
+              type: 'text',
+              virtual: true,
+              admin: { hidden: true },
+              hooks: { afterRead: [({ data, req }) => siteOf(req, data).then(primaryPageUrl)] },
+            },
+          ],
+        },
+        {
+          type: 'collapsible',
+          label: 'Pages reported by the widget',
+          admin: { initCollapsed: true },
+          fields: [
+            jsonField({
+              // Observed data, not configuration — written only by
+              // `POST /api/clients/report`, hence read-only here. One record per
+              // mount, keyed by origin + pathname; see ./embedMetadata.ts.
+              name: 'embedMetadata',
+              label: false,
+              access: adminWrites,
+              schemaTitle: 'ClientEmbedMetadata',
+              schema: embedMetadataJsonSchema,
+              admin: {
+                readOnly: true,
+                description:
+                  'What the widget said about each page it loaded on, in a visitor’s browser. Its “routing” is what the embed was asked to do, so it can differ from what our own check found.',
+              },
+            }),
+          ],
+        },
+      ],
     },
     ...legacyMigrationFields([
       {
@@ -1055,9 +1027,7 @@ export const Clients: CollectionConfig = {
   endpoints: [
     clientEmailPreview,
     clientEmbedReport,
-    clientAppReport,
     verifyEmbedOnDemand,
-    moveLinks,
     forgetMapPage,
     ...secretFieldEndpoints('clients'),
   ],

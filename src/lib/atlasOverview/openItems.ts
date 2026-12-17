@@ -8,7 +8,8 @@ import { labelForPath } from '@/collections/UserSubmissions/lifecycle/proposedCh
 import { OPEN_REVIEW_STATUSES, VERDICT_LABELS } from '@/collections/UserSubmissions/statuses'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import { getRegionManagers, getRegionTree, type RegionTree } from '@/lib/atlas/regionTree'
-import { appQuietSince } from '@/lib/clients/appReport'
+import { mapSite } from '@/lib/clients/mapSite'
+import { isQuiet } from '@/lib/clients/quietApp'
 import {
   hasSearchListings,
   ownedHost,
@@ -346,7 +347,6 @@ async function readServiceRows(
       createdAt: true,
       updatedAt: true,
       enabled: true,
-      appReport: true,
       site: { domain: true, page: true, track: true },
       canonical: { owned: true, pages: true },
       embedMetadata: true,
@@ -357,16 +357,12 @@ async function readServiceRows(
       kind: 'service',
       id: doc.id,
       title: doc.label?.trim() || 'Untitled website or app',
-      app: doc.type === 'app',
     } as const
-    if (head.app) {
-      if (!doc.appReport) {
-        return scope.role === 'admin'
-          ? [{ ...head, notInstalled: 'not-detected', addedAt: doc.createdAt }]
-          : []
-      }
-      const quietSince = appQuietSince(doc.appReport, now)
-      return quietSince ? [{ ...head, notInstalled: null, quietSince }] : []
+    const [opened] = reportedMountsFor(doc.embedMetadata, mapSite(doc))
+    // Opening it is all there is to an app: no check can load a map that only runs inside one.
+    if (doc.type === 'app' && opened) {
+      const { lastSeen } = opened.record
+      return isQuiet(lastSeen, now) ? [{ ...head, notInstalled: null, quietSince: lastSeen }] : []
     }
     const verification = setupPageRecord(doc)
     // Only a website with a page is checked, so only one can have missed.
@@ -374,11 +370,10 @@ async function readServiceRows(
     // ⚠ A page never confirmed but already missed by a check stays "Map not
     // found" (`!missingOn`): that install started, and the miss says why.
     if (scope.role === 'admin' && !missingOn && !verification?.verified) {
-      const reported = reportedMountsFor(doc.embedMetadata, doc.site).length > 0
       return [
         {
           ...head,
-          notInstalled: reported ? 'unconfirmed' : 'not-detected',
+          notInstalled: opened ? 'unconfirmed' : 'not-detected',
           addedAt: doc.createdAt,
         },
       ]

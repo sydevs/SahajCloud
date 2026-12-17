@@ -1,7 +1,7 @@
 'use client'
 
 import { CodeEditor, CopyToClipboard } from '@payloadcms/ui'
-import React, { useState } from 'react'
+import React from 'react'
 
 import styles from './CopyBlock.module.css'
 
@@ -29,21 +29,8 @@ const FILE_MAX_HEIGHT = 384
  * button; code goes in Payload's `CodeEditor` with `readOnly`, for its
  * highlighting. `CopyToClipboard` is Payload's own, so it behaves like the
  * Reveal button beside an API key rather than like a second idiom.
- *
- * ⚠ **Sized from the editor's own content height.** `CodeEditor` sizes itself
- * by counting lines at 18px, but it also wraps them, so a two-line snippet with
- * a long `<script>` tag wraps to four and scrolls inside a two-line box. Its
- * `minHeight` and `recalculatedHeightAt` props are the seam for a height it
- * cannot count: Monaco reports the wrapped height, and every change of it — a
- * narrower window re-wraps — is fed back. Only a whole file is capped.
- *
- * ⚠ **That height reaches only CodeEditor's outer wrapper.** Payload's
- * `.code-editor` container inside it keeps its content height, and Monaco lays
- * out against the container, so the stylesheet makes it fill the wrapper —
- * without that rule the box grows and the editor in it does not.
  */
 export function CopyBlock({ snippet }: { snippet: Snippet }): React.ReactElement {
-  const [fit, setFit] = useState<{ height: number; at: number } | null>(null)
   if (snippet.kind === 'text') {
     return (
       // Named on the group: a `<code>` element's role takes no accessible name.
@@ -62,17 +49,9 @@ export function CopyBlock({ snippet }: { snippet: Snippet }): React.ReactElement
       <CodeEditor
         language={snippet.kind}
         maxHeight={FILE_KINDS.includes(snippet.kind) ? FILE_MAX_HEIGHT : undefined}
-        minHeight={fit?.height}
-        onMount={(editor) => {
-          // +2 for the container's border, as CodeEditor's own line count adds.
-          const measure = () => setFit({ height: editor.getContentHeight() + 2, at: Date.now() })
-          editor.onDidContentSizeChange(measure)
-          measure()
-        }}
+        // `CodeEditor` sizes itself by counting lines, so a wrapped one would be cut off.
+        options={{ wordWrap: 'off' }}
         readOnly
-        // Starts at 0, not undefined: the editor applies a new height only
-        // when this grows past the value it mounted with.
-        recalculatedHeightAt={fit?.at ?? 0}
         value={snippet.value}
       />
     </div>

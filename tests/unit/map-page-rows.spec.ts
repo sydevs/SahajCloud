@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { mapPageRows, mapPagesVerdict } from '@/components/admin/InstallGuide/mapPageRows'
+import { mapPageRows, mapPagesVerdict } from '@/components/admin/InstallGuide/model/mapPageRows'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { CANONICAL_FAILURE_LIMIT } from '@/lib/clients/verification'
 import type { ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'

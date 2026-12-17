@@ -105,45 +105,45 @@ const EMAIL_LOGO_VARIANT = 'format=png,width=192'
  * populated (read at `depth: 0`, so only the id is present), or when
  * Cloudflare Images isn't configured — every case falls back to the project icon.
  */
-function resolveClientLogoUrl(logo: Client['logo']): string | null {
+function resolveClientLogoUrl(logo: Client['logo'] | undefined): string | null {
   if (!logo || typeof logo !== 'object' || !logo.filename) return null
   return getCloudflareImagesUrl(logo.filename, EMAIL_LOGO_VARIANT) ?? null
 }
 
+/** The name seekers know. Not a project's label, which managers read ("WeMeditate Web"). */
+const SEEKER_PRODUCT_NAME = 'We Meditate'
+
 /**
- * Resolve the branding for an email sent on behalf of a **website or app**.
+ * Resolve the branding for an email to a **seeker**, the public: the website or app the mail is
+ * sent for, and We Meditate where it has nothing of its own. Managers read a project's name
+ * instead ({@link getEmailBrand}), so which function a sender calls is who it writes to.
  *
- * Registrant-facing mail is branded with the one the registration came through,
- * not with Sahaj Atlas itself. Each field falls back independently: the colours
- * to the `sahaj-atlas` project brand, the name and logo to We Meditate's — a
- * seeker knows that name, and the Install tab previews that logo
- * (`DEFAULT_SERVICE_LOGO`) — so a client that has configured only a colour
- * still gets a sensible product name and icon.
+ * Each field falls back by itself, so a client that has configured only a colour still gets a
+ * name and a logo. The colours fall back to the `sahaj-atlas` project's, as the map's own do.
  *
- * Only the client-scoped path is new — `getEmailBrand` and every manager/auth
- * template that calls it are untouched.
- *
- * @param client - The client service, with `logo` populated (`depth >= 1`).
+ * @param client - The website or app, with `logo` populated (`depth >= 1`), or `null` for none.
  */
-export function getClientEmailBrand(
-  client: Pick<Client, 'color1' | 'color2' | 'logo' | 'title'> & { site?: SiteFields | null },
+export function getSeekerEmailBrand(
+  client:
+    | (Pick<Client, 'color1' | 'color2' | 'logo' | 'title'> & { site?: SiteFields | null })
+    | null
+    | undefined,
 ): EmailBrand {
-  const fallback = getEmailBrand('sahaj-atlas')
+  const fallback = getBrandColors('sahaj-atlas')
   const colors: BrandColors = {
-    primary: client.color1 || fallback.colors.primary,
-    light: client.color2 || fallback.colors.light,
+    primary: client?.color1 || fallback.primary,
+    light: client?.color2 || fallback.light,
     // `Clients` has no dark variant, and `dark` is what links are drawn from,
-    // so a service's links take its own colour rather than the Atlas blue.
-    dark: client.color1 || fallback.colors.dark,
+    // so a client's links take its own colour rather than the Atlas blue.
+    dark: client?.color1 || fallback.dark,
   }
 
   return {
-    // The name seekers know. Not a project's label, which managers read ("WeMeditate Web").
-    productName: clientPublicTitle(client) ?? 'We Meditate',
+    productName: (client && clientPublicTitle(client)) ?? SEEKER_PRODUCT_NAME,
     colors,
     linkColor: brandLinkColor(colors),
-    // A service has no icons of its own, so an action icon stays the Atlas one.
+    // A client has no icons of its own, so an action icon stays the Atlas one.
     iconColour: 'sahaj-atlas',
-    iconUrl: resolveClientLogoUrl(client.logo) ?? getEmailBrand('wemeditate-web').iconUrl,
+    iconUrl: resolveClientLogoUrl(client?.logo) ?? getEmailBrand('wemeditate-web').iconUrl,
   }
 }

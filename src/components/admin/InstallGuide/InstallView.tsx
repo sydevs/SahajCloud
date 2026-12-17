@@ -8,7 +8,7 @@ import React from 'react'
 
 import type { Appearance } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import { ownedHost } from '@/lib/clients/site'
+import { mapSite } from '@/lib/clients/mapSite'
 import { serverEnv } from '@/lib/env/server'
 import { getLanguageOptions } from '@/lib/locales'
 import { MAILING_LIST_PROVIDER_LABELS } from '@/lib/mailingList/types'
@@ -17,8 +17,7 @@ import type { Client } from '@/payload-types'
 import { USER_EMAIL_FROM } from '@/plugins/email'
 
 import { CenteredNotice } from '../CenteredNotice'
-import { AppGuide } from './AppGuide'
-import { InstallGuide } from './InstallGuide'
+import { InstallGuide } from './guide/InstallGuide'
 import styles from './InstallGuide.module.css'
 import { loadInstallRecord } from './installRecord'
 
@@ -125,23 +124,6 @@ export default async function InstallView(
     path: `/collections/clients/${clientId}`,
   })
 
-  if (client.type === 'app') {
-    return (
-      <>
-        {stepNav}
-        <AppGuide
-          apiKey={apiKey}
-          appearance={appearance}
-          banners={record.banners}
-          editUrl={editUrl}
-          milestones={record.milestones}
-          regionName={record.region.name}
-          widgetUrl={serverEnv.SAHAJATLAS_URL}
-        />
-      </>
-    )
-  }
-
   return (
     <>
       {stepNav}
@@ -153,11 +135,12 @@ export default async function InstallView(
         initialEmbedMetadata={(client.embedMetadata ?? null) as EmbedMetadata | null}
         initialLanguage={client.language ?? null}
         initialPages={client.canonical?.pages ?? null}
-        initialOwned={ownedHost(client) !== null}
-        initialSite={client.site ?? null}
+        initialOwned={record.owned}
+        initialSite={mapSite(client)}
         languageOptions={getLanguageOptions()}
         appearance={appearance}
         region={record.region}
+        type={client.type}
         widgetUrl={serverEnv.SAHAJATLAS_URL}
       />
     </>

@@ -1,6 +1,6 @@
 import type { FieldPaths, PayloadRequest, ServerComponentProps } from 'payload'
 
-import { canHoldRegion } from '@/collections/Clients/regionClaim'
+import { canHoldRegion } from '@/lib/clients/regionClaim'
 import { relationId } from '@/lib/utilities/relationId'
 import { isAdminManager } from '@/plugins/access'
 

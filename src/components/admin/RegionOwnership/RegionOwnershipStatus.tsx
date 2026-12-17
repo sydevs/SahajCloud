@@ -87,7 +87,10 @@ function LinksBanner({ links }: { links: RegionLinks }) {
     case 'held': {
       const { clientId, holder, movable, regionName } = links
       const move = async () => {
-        const { body, ok } = await sendJson(`/api/clients/${clientId}/move-links`)
+        const { body, ok } = await sendJson(`/api/clients/${clientId}?depth=0&select[id]=true`, {
+          method: 'PATCH',
+          body: { canonical: { owned: true } },
+        })
         if (!ok) {
           toast.error(refusalMessage(body) ?? 'The links could not be moved.')
           return

@@ -31,9 +31,3 @@
 .header :global(.field-label) {
   margin: 0;
 }
-
-/* Monaco lays out against this container, which otherwise keeps its content height. */
-.block :global(.code-editor) {
-  height: 100%;
-  margin-bottom: calc(var(--base) * 0.5);
-}

@@ -4,6 +4,7 @@ import { APIError } from 'payload'
 
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { languagePageCandidates } from '@/lib/clients/mapPages'
+import { regionHolder } from '@/lib/clients/regionClaim'
 import { primaryPageUrl } from '@/lib/clients/site'
 import type {
   MapPageRecord,
@@ -14,6 +15,7 @@ import type { RenderDeps } from '@/lib/embedVerification/browserRendering'
 import { persistMapPage, pruneMapPages } from '@/lib/embedVerification/persistMapPage'
 import { verifyMount } from '@/lib/embedVerification/seoCheckRun'
 import { probeRouting, verifyEmbed } from '@/lib/embedVerification/verifyEmbed'
+import { relationId } from '@/lib/utilities/relationId'
 import type { Client, TaskVerifyEmbeds } from '@/payload-types'
 import { getPgPool } from '@/plugins/usage'
 
@@ -53,7 +55,7 @@ import { getPgPool } from '@/plugins/usage'
  * Not `Client` — a selected read returns only what it asked for, and typing it as the full document
  * would let a later edit reach for a field this query never fetched.
  */
-type DueClient = Pick<Client, 'id' | 'canonical' | 'site' | 'language' | 'embedMetadata'>
+type DueClient = Pick<Client, 'id' | 'canonical' | 'site' | 'language' | 'embedMetadata' | 'region'>
 
 /** The task's output, off its `outputSchema` below. */
 type VerifyResult = TaskVerifyEmbeds['output']
@@ -72,7 +74,6 @@ async function dueClients(payload: Payload, req: PayloadRequest, now: Date): Pro
     where: {
       and: [
         { enabled: { equals: true } },
-        { type: { not_equals: 'app' } },
         { 'site.domain': { exists: true } },
         { 'site.page': { exists: true } },
         {
@@ -87,6 +88,7 @@ async function dueClients(payload: Payload, req: PayloadRequest, now: Date): Pro
     select: {
       canonical: true,
       site: true,
+      region: true,
       // The SEO checks resolve expectations in it.
       language: true,
       // The pages in other languages are found among the reports.
@@ -102,20 +104,33 @@ async function dueClients(payload: Payload, req: PayloadRequest, now: Date): Pro
 /**
  * Give a recovered site back the region its misses released. Once the page is
  * found again its open item is gone, so nothing would prompt anyone to do this.
- * The ownership hook refuses if another site has taken the region meanwhile,
- * and that is an answer: the region stays with it.
+ *
+ * ⚠ Looks before it writes: a claim by a confirmed site takes the region, and a
+ * nightly run must leave it with whoever took it meanwhile.
  */
-async function reclaimRegion(payload: Payload, id: number): Promise<void> {
+async function reclaimRegion(req: PayloadRequest, client: DueClient): Promise<void> {
+  const { payload } = req
+  const region = relationId(client.region)
+  if (region != null && (await regionHolder(req, region, client.id))) {
+    payload.logger.info({
+      msg: 'VerifyEmbeds: another site holds the recovered service’s region',
+      clientId: client.id,
+    })
+    return
+  }
   try {
     await payload.update({
       collection: 'clients',
-      id,
+      id: client.id,
       data: { canonical: { owned: true } },
       overrideAccess: true,
     })
   } catch (error) {
     if (!(error instanceof APIError)) throw error
-    payload.logger.info({ msg: 'VerifyEmbeds: recovered service did not reclaim', clientId: id })
+    payload.logger.info({
+      msg: 'VerifyEmbeds: recovered service did not reclaim',
+      clientId: client.id,
+    })
   }
 }
 
@@ -203,7 +218,7 @@ export async function runVerifyEmbeds(args: {
 
     // The map is back: the region returns to it, as a press of Check would do.
     if (outcome.status === 'verified' && current?.releasedAt) {
-      await reclaimRegion(payload, client.id)
+      await reclaimRegion(req, client)
     }
 
     // No mail: the open-items digest reads the snapshot just written.

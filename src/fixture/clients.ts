@@ -1,8 +1,23 @@
+import { serverEnv } from '@/lib/env/server'
+
 import { at } from './at'
 import { ID } from './ids'
 import { MANAGER_IDS } from './managers'
 import { REGION_IDS } from './regions'
 import { fixture } from './types'
+
+/** What an app's map reports: the atlas's own page, opened in a WebView. */
+const appOpened = (lastSeen: string, { channel = false } = {}) => ({
+  [new URL('/', serverEnv.SAHAJATLAS_URL).href]: {
+    mode: 'inline' as const,
+    topLevel: true,
+    urlWritable: true,
+    paramPersisted: true,
+    routing: 'path' as const,
+    channel,
+    lastSeen,
+  },
+})
 
 export const CLIENT_IDS = {
   appOnly: 1_022_004,
@@ -14,6 +29,8 @@ export const CLIENT_IDS = {
   movedSite: 1_022_010,
   atlasApp: 1_022_011,
   quietApp: 1_022_012,
+  unconnectedApp: 1_022_013,
+  unopenedApp: 1_022_014,
 } as const
 
 export default fixture('clients', [
@@ -643,10 +660,8 @@ export default fixture('clients', [
       title: 'Stillwater',
       supportEmail: 'hello@fixture-stillwater.invalid',
       color1: '#3B6B4F',
-      appReport: {
-        lastSeen: at({ days: -1, hour: 18 }),
-        channelSeen: at({ days: -1, hour: 18 }),
-      },
+      site: { track: 'react-native' },
+      embedMetadata: appOpened(at({ days: -1, hour: 18 }), { channel: true }),
       usage: {
         dailyRequests: 310,
         totalRequests: 42000,
@@ -665,7 +680,37 @@ export default fixture('clients', [
       apiKey: 'fixture-client-key-1022012',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager],
-      appReport: { lastSeen: at({ days: -75, hour: 12 }) },
+      site: { track: 'kotlin' },
+      embedMetadata: appOpened(at({ days: -75, hour: 12 })),
+    },
+  },
+  // Its map opens, but Share and downloads are not connected.
+  {
+    id: CLIENT_IDS.unconnectedApp,
+    data: {
+      label: 'Fixture Quiet Harbour App',
+      type: 'app',
+      enabled: true,
+      enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022013',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+      site: { track: 'swift' },
+      embedMetadata: appOpened(at({ days: -2, hour: 10 })),
+    },
+  },
+  // Its framework is chosen and nobody has opened the map yet.
+  {
+    id: CLIENT_IDS.unopenedApp,
+    data: {
+      label: 'Fixture First Light App',
+      type: 'app',
+      enabled: true,
+      enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022014',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+      site: { track: 'other-app' },
     },
   },
 ])

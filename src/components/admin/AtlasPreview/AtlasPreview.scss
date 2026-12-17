@@ -12,6 +12,11 @@
     margin-top: calc(var(--base) / 4);
   }
 
+  &__reset {
+    margin-top: calc(var(--base) / 2);
+    text-decoration: underline;
+  }
+
   // Chromeless: each colour's light and dark swatch beside its line, and nothing else.
   &__table {
     border-collapse: collapse;

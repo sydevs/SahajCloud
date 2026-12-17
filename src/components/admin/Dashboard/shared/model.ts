@@ -10,8 +10,7 @@ import { firstParam, pageParam } from '../../helpers/searchParams'
 export interface OpenItemsRow {
   /** Unique across the row kinds a list mixes, which share an id space. */
   id: string
-  /** `app` is the one kind split here: a website and an app share every status's handling. */
-  kind: OpenItemRow['kind'] | 'app'
+  kind: OpenItemRow['kind']
   title: string
   /** When an event meets; empty for a submission. */
   subtitle: string

@@ -129,8 +129,6 @@ export type OpenItemRow =
       kind: 'service'
       id: number
       title: string
-      /** An app rather than a website: it has no page a check could load. */
-      app: boolean
     } & (
       | {
           notInstalled: null
@@ -442,11 +440,7 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
     return [
       status('not-installed', {
         lines: [
-          detected
-            ? 'Atlas detected, not yet confirmed'
-            : row.app
-              ? 'Atlas not opened yet'
-              : 'Atlas not detected yet',
+          detected ? 'Atlas detected, not yet confirmed' : 'Atlas not detected yet',
           `Added ${shortDate(row.addedAt)}`,
         ],
         action,

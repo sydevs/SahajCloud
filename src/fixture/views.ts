@@ -222,10 +222,6 @@ export const VIEWS: ViewRegistry = {
     doc('clients', CLIENT_MOVED_SITE),
     doc('clients', CLIENT_APP),
   ),
-  '@/components/admin/AtlasPreview/BrandingLabel#default': links(
-    doc('clients', CLIENT_FIRST),
-    doc('clients', CLIENT_SECOND),
-  ),
   '@/components/admin/AtlasPreview/AdjustedColors#default': links(
     doc('clients', CLIENT_FIRST),
     doc('clients', CLIENT_SECOND),

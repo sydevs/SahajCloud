@@ -28,7 +28,7 @@ import { ResponsibilityEmail } from '@/emails/ResponsibilityEmail'
 import { SignInLinkEmail } from '@/emails/SignInLinkEmail'
 import { contrastRatio } from '@/lib/branding/themeColors'
 import type { ProjectSlug } from '@/payload-types'
-import { getClientEmailBrand, getEmailBrand, renderEmail } from '@/plugins/email'
+import { getSeekerEmailBrand, getEmailBrand, renderEmail } from '@/plugins/email'
 import { brandLinkColor, CARD_BACKGROUND } from '@/plugins/email/brand'
 
 /** A rendered email as a browser window would hold it. */
@@ -88,6 +88,7 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
         regions: [{ title: 'Lyon', classCount: 3, site: 'lyon.test', openUrl: URL, viewUrl: URL }],
         websites: [
           {
+            type: 'website',
             title: 'Lyon',
             domain: 'lyon.test',
             issues: ['waiting'],
@@ -96,6 +97,7 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
             viewUrl: URL,
           },
           {
+            type: 'website',
             title: 'Paris',
             domain: 'paris.test',
             issues: [],
@@ -103,10 +105,6 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
             mapPage: null,
             viewUrl: URL,
           },
-        ],
-        apps: [
-          { title: 'Lyon app', status: 'waiting', guideUrl: URL },
-          { title: 'Paris app', status: 'working', guideUrl: URL },
         ],
         pages: [{ title: 'Home', editUrl: URL, viewUrl: URL }],
         roles: ['translate the website', 'edit meditations'],
@@ -297,7 +295,7 @@ describe('brandLinkColor', () => {
   })
 
   it('draws a service’s links in its own colour, not the Atlas fallback', () => {
-    const brand = getClientEmailBrand({
+    const brand = getSeekerEmailBrand({
       color1: '#7a1fa2',
       color2: null,
       logo: null,

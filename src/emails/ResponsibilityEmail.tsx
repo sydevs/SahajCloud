@@ -3,10 +3,9 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Fragment } from 'react'
 import { Link, Text } from 'react-email'
 
-import type { InstallProblem } from '@/components/admin/InstallGuide/installModel'
-import type { AppStatus } from '@/lib/clients/appReport'
+import type { InstallProblem } from '@/components/admin/InstallGuide/model/installModel'
 import { mailtoHref } from '@/lib/utilities/mailto'
-import type { ProjectSlug } from '@/payload-types'
+import type { Client, ProjectSlug } from '@/payload-types'
 import type { EmailBrand } from '@/plugins/email'
 import { EMAIL_ICON_TONES, getEmailBrand, PROJECT_PURPOSE } from '@/plugins/email'
 
@@ -54,20 +53,27 @@ interface RegionEntry {
 }
 
 /**
- * What a website's map still needs, in the Install tab's own vocabulary:
+ * What a website's or app's map still needs, in the Install tab's own vocabulary:
  * `waiting` before the widget has reported it, `failed` when we could not open
- * the page it reported from, then that tab's standing problems.
+ * the page it reported from, `quiet` once nobody has opened an app's map for a
+ * while, then that tab's standing problems.
  */
-export type InstallIssue = 'waiting' | 'failed' | InstallProblem
+export type InstallIssue = 'waiting' | 'failed' | 'quiet' | InstallProblem
 
-const INSTALL_ISSUE_TEXT: Record<InstallIssue, string> = {
-  waiting: 'We can’t find the map on your site yet. The install guide shows how to add it.',
+const WAITING_TEXT: Record<Client['type'], string> = {
+  website: 'We can’t find the map on your site yet. The install guide shows how to add it.',
+  app: 'No one has opened the map in the app yet. The install guide shows how to add it.',
+}
+
+const INSTALL_ISSUE_TEXT: Record<Exclude<InstallIssue, 'waiting'>, string> = {
+  quiet: 'No one has opened the map in the app for a long while.',
   failed: 'Your site reported the map, but we couldn’t open the page to confirm it.',
   room: 'The map is too small for visitors to browse.',
   search: 'Search engines can’t read part of it.',
 }
 
 export interface WebsiteEntry {
+  type: Client['type']
   title: string
   domain: null | string
   /** None once the map works there. */
@@ -77,17 +83,6 @@ export interface WebsiteEntry {
   mapPage: null | string
   /** The pass-through to that page — or, with no page chosen, to the site itself. */
   viewUrl: null | string
-}
-
-const APP_STATUS_TEXT: Record<Exclude<AppStatus, 'working'>, string> = {
-  waiting: 'No one has opened the map in the app yet. The install guide shows how to add it.',
-  quiet: 'No one has opened the map in the app for a long while.',
-}
-
-interface AppEntry {
-  title: string
-  status: AppStatus
-  guideUrl: string
 }
 
 interface PageEntry {
@@ -116,7 +111,6 @@ export interface ResponsibilityEmailProps {
   }
   regions: RegionEntry[]
   websites: WebsiteEntry[]
-  apps: AppEntry[]
   pages: PageEntry[]
   /** One plain sentence per role, e.g. "translate the We Meditate website into French". */
   roles: string[]
@@ -199,7 +193,6 @@ function buildSections(props: ResponsibilityEmailProps, brand: EmailBrand): Sect
   return [
     regionSection(props, brand),
     websiteSection(props, brand),
-    appSection(props, brand),
     classSection(props, brand),
     pageSection(props, brand),
     accessSection(props, brand),
@@ -281,52 +274,27 @@ function regionDetails(region: RegionEntry): CardDetail[] {
   ]
 }
 
-/**
- * The envelope a website's and an app's section share: both say the reader looks after the class
- * map, differing only in the word for the thing and the preposition that reads right with it.
- */
-function mapSection(
-  {
-    assigner,
-    noun,
-    place,
-    titles,
-  }: {
-    assigner: string | undefined
-    noun: 'apps' | 'websites'
-    /** "on" a website, "in" an app. */
-    place: 'in' | 'on'
-    titles: string[]
-  },
-  body: (opening: string) => ReactNode,
-): Section {
-  const names = joinList(titles)
-  const short = subjectNames(titles, noun)
-  const opening = assigner
-    ? `${assigner} has listed you as the person who looks after the Sahaja Yoga class map ${place} ${names}.`
-    : `You're now the person who looks after the Sahaja Yoga class map ${place} ${names}.`
-
-  return {
-    key: noun,
-    heading: titles.length === 1 ? `Your class map ${place} ${names}` : `Your ${noun}`,
-    preview: opening,
-    subject: assigner
-      ? `${assigner} asked you to look after the class map ${place} ${short}`
-      : `You now look after the class map ${place} ${short}`,
-    body: body(opening),
-  }
-}
-
 function websiteSection(
   { assigner, websites }: ResponsibilityEmailProps,
   brand: EmailBrand,
 ): null | Section {
   if (websites.length === 0) return null
   const named = (site: WebsiteEntry) => site.domain ?? site.title
+  const siteNames = websites.map(named)
+  const names = joinList(siteNames)
+  const short = subjectNames(siteNames, 'websites and apps')
+  const opening = assigner
+    ? `${assigner} has listed you as the person who looks after the Sahaja Yoga class map on ${names}.`
+    : `You're now the person who looks after the Sahaja Yoga class map on ${names}.`
 
-  return mapSection(
-    { assigner, noun: 'websites', place: 'on', titles: websites.map(named) },
-    (opening) => (
+  return {
+    key: 'websites',
+    heading: websites.length === 1 ? `Your class map on ${names}` : 'Your websites and apps',
+    preview: opening,
+    subject: assigner
+      ? `${assigner} asked you to look after the class map on ${short}`
+      : `You now look after the class map on ${short}`,
+    body: (
       <>
         <Text style={styles.paragraph}>{opening}</Text>
         {websites.map((site) => (
@@ -335,15 +303,23 @@ function websiteSection(
             brand={brand}
             title={named(site)}
             details={[
-              { label: 'Map page', value: site.mapPage ?? 'Not chosen yet' },
+              ...(site.type === 'website'
+                ? [{ label: 'Map page', value: site.mapPage ?? 'Not chosen yet' }]
+                : []),
               {
                 label: 'Status',
                 value:
                   site.issues.length === 0 ? (
-                    <span style={found}>✓ Found on your site</span>
+                    <span style={found}>
+                      {site.type === 'app' ? '✓ Opened in your app' : '✓ Found on your site'}
+                    </span>
                   ) : (
                     <span style={notFound}>
-                      {lines(site.issues.map((issue) => INSTALL_ISSUE_TEXT[issue]))}
+                      {lines(
+                        site.issues.map((issue) =>
+                          issue === 'waiting' ? WAITING_TEXT[site.type] : INSTALL_ISSUE_TEXT[issue],
+                        ),
+                      )}
                     </span>
                   ),
               },
@@ -364,52 +340,12 @@ function websiteSection(
         ))}
         <NextSteps
           steps={[
-            'If the map stops loading, we’ll say so in a short summary email, about once a month.',
+            'If the map stops working, we’ll say so in a short summary email, about once a month.',
           ]}
         />
       </>
     ),
-  )
-}
-
-function appSection(
-  { apps, assigner }: ResponsibilityEmailProps,
-  brand: EmailBrand,
-): null | Section {
-  if (apps.length === 0) return null
-
-  return mapSection(
-    { assigner, noun: 'apps', place: 'in', titles: apps.map((app) => app.title) },
-    (opening) => (
-      <>
-        <Text style={styles.paragraph}>{opening}</Text>
-        {apps.map((app) => (
-          <DetailCard
-            key={app.guideUrl}
-            brand={brand}
-            title={app.title}
-            details={[
-              {
-                label: 'Status',
-                value:
-                  app.status === 'working' ? (
-                    <span style={found}>✓ Opened in your app</span>
-                  ) : (
-                    <span style={notFound}>{APP_STATUS_TEXT[app.status]}</span>
-                  ),
-              },
-            ]}
-            actions={[{ href: app.guideUrl, icon: 'wrench', label: 'Open the install guide' }]}
-          />
-        ))}
-        <NextSteps
-          steps={[
-            'If no one opens the map in the app for two months, we’ll ask you whether it still works.',
-          ]}
-        />
-      </>
-    ),
-  )
+  }
 }
 
 function classSection(

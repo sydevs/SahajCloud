@@ -8,8 +8,8 @@ import type { PayloadRequest } from 'payload'
 
 import { APIError } from 'payload'
 
+import { mapSite } from '@/lib/clients/mapSite'
 import { hasSiteDomain, siteHosts } from '@/lib/clients/site'
-import { serverEnv } from '@/lib/env'
 import { isLivePreviewRequest } from '@/lib/utilities/previewSecret'
 import type { Client } from '@/payload-types'
 
@@ -415,7 +415,7 @@ export function assertClientOriginAllowed(req: PayloadRequest): void {
   }
 
   const client = req.user as Client
-  const domain = client.type === 'app' ? serverEnv.SAHAJATLAS_URL : client.site?.domain
+  const domain = mapSite(client).domain
   const patterns = siteHosts(domain)
 
   const refuse = (host: string | null, msg: string): never => {

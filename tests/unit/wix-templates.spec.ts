@@ -8,7 +8,7 @@ import {
   wixCustomElementSettings,
   wixPageCodeTemplate,
   wixRoutersTemplate,
-} from '../../src/components/admin/InstallGuide/templates'
+} from '../../src/components/admin/InstallGuide/steps/templates'
 import { isValidWixPrefix } from '../../src/lib/atlas/wixPrefix'
 
 /**

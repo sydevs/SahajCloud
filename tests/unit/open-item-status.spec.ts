@@ -325,7 +325,6 @@ describe('openItem', () => {
     const service = (
       overrides: Partial<Extract<OpenItemRow, { kind: 'service'; notInstalled: null }>> = {},
     ): OpenItemRow => ({
-      app: false,
       checkedAt: '2026-11-04T07:00:00.000Z',
       id: 43,
       kind: 'service',
@@ -456,7 +455,6 @@ describe('openItem', () => {
     it('asks whether an app nobody opened for a long while still works', () => {
       const item = openItem(
         {
-          app: true,
           id: 47,
           kind: 'service',
           notInstalled: null,
@@ -472,7 +470,6 @@ describe('openItem', () => {
 
     const notInstalled = (state: 'not-detected' | 'unconfirmed'): OpenItemRow => ({
       addedAt: '2026-11-04T07:00:00.000Z',
-      app: false,
       id: 43,
       kind: 'service',
       notInstalled: state,

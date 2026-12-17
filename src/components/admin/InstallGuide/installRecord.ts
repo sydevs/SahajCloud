@@ -2,15 +2,15 @@ import type { PayloadRequest } from 'payload'
 
 import { cache } from 'react'
 
-import { regionHolder } from '@/collections/Clients/regionClaim'
 import { getCanonicalFallbackClientId } from '@/lib/atlas/regionOwners'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
+import { mapSite } from '@/lib/clients/mapSite'
+import { regionHolder } from '@/lib/clients/regionClaim'
 import { ownedHost } from '@/lib/clients/site'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
 
-import { appInstall } from './appModel'
 import {
   type BannerContent,
   installBanners,
@@ -18,25 +18,17 @@ import {
   installNeedsAttention,
   type Milestone,
   type RegionStanding,
-} from './installModel'
+} from './model/installModel'
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
 
 interface InstallRecord {
   client: Pick<
     Client,
-    | 'type'
-    | 'roles'
-    | 'enabled'
-    | 'site'
-    | 'region'
-    | 'canonical'
-    | 'embedMetadata'
-    | 'language'
-    | 'appReport'
+    'type' | 'roles' | 'enabled' | 'site' | 'region' | 'canonical' | 'embedMetadata' | 'language'
   >
   /** Whether the website or app has the atlas role, and so an install at all. */
   atlas: boolean
-  /** Whether it is the home for its region's links right now (`ownedHost`). Never, for an app. */
+  /** Whether it is the home for its region's links right now (`ownedHost`). */
   owned: boolean
   region: RegionStanding
   /**
@@ -56,7 +48,7 @@ interface InstallRecord {
 
 /**
  * An install, off its stored row, for the server components that show it: the
- * edit form's banners, the Atlas tab's summary, and an app's whole Install tab.
+ * edit form's banners, the Atlas tab's summary, and the region the Install tab names.
  *
  * ⚠ **`readAsRequestUser` has to come first.** A `form-state` request names its
  * own `id` past nothing but `canAccessAdmin`, so without a read under the
@@ -89,7 +81,6 @@ export const loadInstallRecord = cache(
         canonical: true,
         embedMetadata: true,
         language: true,
-        appReport: true,
       },
       populate: { regions: { name: true } },
       overrideAccess: true,
@@ -99,15 +90,11 @@ export const loadInstallRecord = cache(
     if (!client) return null
 
     const atlas = Boolean(client.roles?.includes('sahaj-atlas-client'))
-    if (client.type === 'app') {
-      const region = { name: regionNameOf(client.region), fallback: false, heldBy: null }
-      return { client, atlas, owned: false, region, holder: null, ...appInstall(client.appReport) }
-    }
-
     const owned = ownedHost(client) !== null
     const { holder, region } = await regionStanding(req, { id, region: client.region, owned })
     const { model, milestones } = installForRecord({
-      site: client.site,
+      type: client.type,
+      site: mapSite(client),
       language: client.language,
       pages: client.canonical?.pages,
       embedMetadata: (client.embedMetadata ?? null) as EmbedMetadata | null,

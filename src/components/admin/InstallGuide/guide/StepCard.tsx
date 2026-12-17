@@ -1,7 +1,7 @@
 'use client'
 
-import type { StepStatus } from './installModel'
-import type { Action, Notice, ReferenceTable, Step, TrackId } from './steps'
+import type { StepStatus } from '../model/installModel'
+import type { Action, Notice, ReferenceTable, Step, TrackId } from '../steps/steps'
 
 import { Button, Collapsible, FieldDescription } from '@payloadcms/ui'
 import React, { useState } from 'react'
@@ -13,7 +13,7 @@ import { StatusIcon } from '@/components/admin/ReadinessField/StatusIcon'
 import { ToggleGroup } from '@/components/admin/ToggleGroupField/ToggleGroup'
 import type { EmbedHeight } from '@/lib/clients/site'
 
-import styles from './InstallGuide.module.css'
+import styles from '../InstallGuide.module.css'
 
 /** What each map height does, in the volunteer's terms. */
 const EMBED_HEIGHT_LABELS: Record<EmbedHeight, { label: string; description: string }> = {

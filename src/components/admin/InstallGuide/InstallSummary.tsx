@@ -6,8 +6,8 @@ import React from 'react'
 import { SummaryCard } from '@/components/admin/SummaryCard'
 import { primaryPageUrl } from '@/lib/clients/site'
 
-import { InstallProgressBar } from './InstallProgress'
 import { loadInstallRecord } from './installRecord'
+import { InstallProgressBar } from './status/InstallProgress'
 
 /**
  * Where this website's or app's atlas lives, read-only: the Install tab owns all of it, so this
@@ -21,7 +21,6 @@ const InstallSummary: UIFieldServerComponent = async ({ data, payload, req }) =>
   const record = await loadInstallRecord(req, id)
   if (!record) return null
   const { client, owned, region, milestones } = record
-  const app = client.type === 'app'
   const installUrl = formatAdminURL({
     adminRoute: payload.config.routes.admin,
     path: `/collections/clients/${id}/install`,
@@ -30,9 +29,9 @@ const InstallSummary: UIFieldServerComponent = async ({ data, payload, req }) =>
   return (
     <SummaryCard
       items={[
-        ...(app
-          ? []
-          : [{ label: 'Embed location', value: primaryPageUrl(client.site) ?? 'Not set yet' }]),
+        ...(client.type === 'website'
+          ? [{ label: 'Embed location', value: primaryPageUrl(client.site) ?? 'Not set yet' }]
+          : []),
         {
           label: 'Region',
           value: `${region.name ?? 'Worldwide'}${
@@ -44,10 +43,7 @@ const InstallSummary: UIFieldServerComponent = async ({ data, payload, req }) =>
           }`,
         },
       ]}
-      link={{
-        href: installUrl,
-        label: app ? 'Open the Install tab' : 'Change these on the Install tab',
-      }}
+      link={{ href: installUrl, label: 'Open the Install tab' }}
     >
       <InstallProgressBar milestones={milestones} />
     </SummaryCard>

@@ -21,7 +21,12 @@ import { splitMountKey } from '@/lib/clients/verification'
 import type { ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
-/** The kinds of site the Install tab has a track for, as `site.track` stores them. */
+/** What a mobile app can be written in, as the Install tab offers it. */
+export const APP_TRACK_IDS = ['react-native', 'swift', 'kotlin', 'other-app'] as const
+
+export type AppTrackId = (typeof APP_TRACK_IDS)[number]
+
+/** Everything the Install tab has a track for, as `site.track` stores it. */
 export const SITE_TRACKS = [
   'custom',
   'wp-selfhosted',
@@ -29,18 +34,21 @@ export const SITE_TRACKS = [
   'wix',
   'squarespace',
   'iframe',
+  ...APP_TRACK_IDS,
 ] as const
 
 export type SiteTrack = (typeof SITE_TRACKS)[number]
 
+const UNLISTED_TRACKS: SiteTrack[] = ['squarespace', 'iframe', ...APP_TRACK_IDS]
+
 /**
- * Whether a track can give a class a search listing of its own: not an iframe,
+ * Whether a track can give a class a search listing of its own: not an app, not an iframe,
  * and not Squarespace, whose own canonical tag sends every class address back
  * to the page. The search checks run only where it can, since elsewhere they
  * could only fail. The Install tab's `TrackMeta.searchListings` agrees.
  */
 export function hasSearchListings(track: SiteTrack | null | undefined): boolean {
-  return track !== 'squarespace' && track !== 'iframe'
+  return !track || !UNLISTED_TRACKS.includes(track)
 }
 
 /**

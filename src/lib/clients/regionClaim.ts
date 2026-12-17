@@ -1,7 +1,7 @@
 import type { PayloadRequest } from 'payload'
 
 import { CANONICAL_ELIGIBLE } from '@/lib/atlas/regionOwners'
-import type { EmbedMetadata, EmbedMountObservation } from '@/lib/clients/embedMetadata'
+import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import {
   reportedMountsFor,
   setupPageRecord,
@@ -43,26 +43,18 @@ export async function regionHolder(
   return docs[0] ?? null
 }
 
-/** Whether this page can give each class its own address. A page in a frame cannot. */
-export const givesClassAddresses = (
-  client: Pick<Client, 'site'>,
-  record: EmbedMountObservation,
-): boolean => client.site?.track !== 'iframe' && supportsClassAddresses(record)
-
 /**
  * Whether a website can hold its region's links on its own page: one per region, confirmed by a
  * check that still counts, and able to give each class its own address.
  */
 export function canHoldRegion(
-  client: Pick<Client, 'type' | 'enabled' | 'region' | 'site' | 'canonical' | 'embedMetadata'>,
+  client: Pick<Client, 'enabled' | 'region' | 'site' | 'canonical' | 'embedMetadata'>,
 ): boolean {
-  if (client.type === 'app' || client.enabled !== true || relationId(client.region) == null) {
-    return false
-  }
+  if (client.enabled !== true || relationId(client.region) == null) return false
   const [report] = reportedMountsFor(client.embedMetadata as EmbedMetadata | null, client.site)
   return (
     report !== undefined &&
-    givesClassAddresses(client, report.record) &&
+    supportsClassAddresses(report.record) &&
     verifiedHomeHost(client) !== null &&
     !isAtFailureLimit(setupPageRecord(client)?.failureCount)
   )

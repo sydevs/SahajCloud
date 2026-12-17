@@ -671,7 +671,7 @@ describe('Clients access', () => {
       )
     })
 
-    it('leaves an admin writing every one of those fields but the claim', async () => {
+    it('leaves an admin writing every one of those fields', async () => {
       // The counterpart that keeps the refusals honest: the same claim, on an
       // equally unclaimed region, lands and resolves an owner. Without it every
       // `toBeUndefined` above would pass against a claim path that never worked.
@@ -693,15 +693,8 @@ describe('Clients access', () => {
       expect(updated.roles).toEqual(['sahaj-atlas-client', 'wemeditate-web-client'])
       expect(updated.site?.domain).toBe('atlas-self-update.example')
       expect(updated.usage?.highUsageDays).toBe(0)
-      // The claim and Move links here write this one, and no form does, an admin's included.
-      expect(updated.canonical?.owned).toBe(false)
+      expect(updated.canonical?.owned).toBe(true)
 
-      await payload.update({
-        collection: 'clients',
-        id: managedClient.id,
-        data: { canonical: { owned: true } },
-        overrideAccess: true,
-      })
       const owners = await getRegionOwners(bareReq())
       expect(owners.get(managedRegion)?.clientId).toBe(managedClient.id)
     })

@@ -7934,12 +7934,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "app_report": {
-          "name": "app_report",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "client_id": {
           "name": "client_id",
           "type": "varchar",
@@ -26301,7 +26295,11 @@
         "wp-com",
         "wix",
         "squarespace",
-        "iframe"
+        "iframe",
+        "react-native",
+        "swift",
+        "kotlin",
+        "other-app"
       ]
     },
     "public.enum_clients_site_embed_height": {
@@ -31212,6 +31210,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "077d310e-89c4-48c9-ab81-e4d5c77f99b8",
+  "id": "a6b9826f-fdc7-426b-9d31-c6db11452e6f",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

@@ -1,29 +1,57 @@
 import { describe, expect, it } from 'vitest'
 
-import { appInstall } from '@/components/admin/InstallGuide/appModel'
-import { APP_TRACKS, appSteps, type AppTrack } from '@/components/admin/InstallGuide/appSteps'
-import { APP_QUIET_DAYS, appQuietSince } from '@/lib/clients/appReport'
+import {
+  buildInstallModel,
+  buildMilestones,
+  installBanners,
+  installNeedsAttention,
+} from '@/components/admin/InstallGuide/model/installModel'
+import { appSteps } from '@/components/admin/InstallGuide/steps/appSteps'
+import { mapSite } from '@/lib/clients/mapSite'
+import { APP_QUIET_DAYS, isQuiet } from '@/lib/clients/quietApp'
+import { APP_TRACK_IDS, type AppTrackId } from '@/lib/clients/site'
 
-const NOW = new Date('2026-12-16T00:00:00.000Z')
+const NOW = new Date()
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString()
 
-const read = (report: Parameters<typeof appInstall>[0]) => {
-  const { attention, banners, milestones } = appInstall(report, NOW)
+/** An app's install, from what its map last reported about the atlas's own page. */
+const read = (report: null | { channel?: boolean; lastSeen: string }) => {
+  const model = buildInstallModel({
+    type: 'app',
+    site: mapSite({ type: 'app', site: { track: 'swift' } }),
+    embedMetadata: report && {
+      [new URL('/', process.env.SAHAJATLAS_URL).href]: {
+        mode: 'inline',
+        topLevel: true,
+        urlWritable: true,
+        paramPersisted: true,
+        routing: 'path',
+        ...report,
+      },
+    },
+    track: null,
+  })
+  const milestones = buildMilestones({
+    type: 'app',
+    model,
+    owned: false,
+    track: null,
+    region: { name: null, fallback: false, heldBy: null },
+  })
   return {
-    attention,
-    banner: banners[0]?.type,
+    attention: installNeedsAttention(model),
+    banner: installBanners(model)[0]?.type,
     states: milestones.map((milestone) => milestone.state),
   }
 }
 
-describe('appInstall', () => {
+describe('an app’s install', () => {
   it('waits for the first time the map is opened', () => {
     expect(read(null)).toEqual({ attention: true, banner: 'default', states: ['todo', 'todo'] })
   })
 
   it('is live once opened with the channel connected', () => {
-    const seen = daysAgo(1)
-    expect(read({ lastSeen: seen, channelSeen: seen })).toEqual({
+    expect(read({ lastSeen: daysAgo(1), channel: true })).toEqual({
       attention: false,
       banner: 'success',
       states: ['done', 'done'],
@@ -39,30 +67,22 @@ describe('appInstall', () => {
   })
 
   it('asks about an app nobody opened for longer than the quiet period', () => {
-    const seen = daysAgo(APP_QUIET_DAYS + 1)
-    expect(read({ lastSeen: seen, channelSeen: seen })).toEqual({
+    expect(read({ lastSeen: daysAgo(APP_QUIET_DAYS + 1), channel: true })).toEqual({
       attention: true,
       banner: 'warning',
       states: ['quiet', 'done'],
     })
   })
-})
 
-describe('appQuietSince', () => {
-  it('starts after the quiet period, never on its last day', () => {
-    expect(appQuietSince({ lastSeen: daysAgo(APP_QUIET_DAYS) }, NOW)).toBeNull()
-    const quiet = daysAgo(APP_QUIET_DAYS + 1)
-    expect(appQuietSince({ lastSeen: quiet }, NOW)).toBe(quiet)
-  })
-
-  it('says nothing about an app never opened, which is an install still to do', () => {
-    expect(appQuietSince(null, NOW)).toBeNull()
+  it('turns quiet after the period, never on its last day', () => {
+    expect(isQuiet(daysAgo(APP_QUIET_DAYS), NOW)).toBe(false)
+    expect(isQuiet(daysAgo(APP_QUIET_DAYS + 1), NOW)).toBe(true)
   })
 })
 
 describe('appSteps', () => {
-  const tracks = Object.keys(APP_TRACKS) as AppTrack[]
-  const text = (track: AppTrack) =>
+  const tracks = [...APP_TRACK_IDS]
+  const text = (track: AppTrackId) =>
     JSON.stringify(appSteps(track, { apiKey: 'key-1', widgetUrl: 'https://atlas.test/' }))
 
   it.each(tracks)('opens the map with no place in its address, on %s', (track) => {

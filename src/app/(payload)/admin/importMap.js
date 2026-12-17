@@ -56,7 +56,6 @@ import { default as default_15a790addfeffe484dd465108998359a } from '@/component
 import { default as default_fe6b8e8df9811fdf0af5e78483956a33 } from '@/components/admin/AtlasPreview/AdjustedColors'
 import { default as default_ba43c0b4ef44620ea1a4f498747959e8 } from '@/components/admin/AtlasPreview/MapPreviewField'
 import { default as default_bfddde23a5acec01e52744b5de11ce22 } from '@/components/admin/AtlasPreview/EmailPreviewField'
-import { default as default_61fff3f61510769391a1dd674aadb4a9 } from '@/components/admin/AtlasPreview/BrandingLabel'
 import { default as default_acdce971efa051c30eee554c2f9f8336 } from '@/components/admin/AbuseScore/AbuseScoreCell'
 import { default as default_d600b4f81bb40d92e487891c4971de20 } from '@/components/admin/AbuseScore/AbuseScoreField'
 import { default as default_a86ea17da05fe19d05690105977131bd } from '@/components/admin/InstallGuide/InstallView'
@@ -182,7 +181,6 @@ export const importMap = {
   "@/components/admin/AtlasPreview/AdjustedColors#default": default_fe6b8e8df9811fdf0af5e78483956a33,
   "@/components/admin/AtlasPreview/MapPreviewField#default": default_ba43c0b4ef44620ea1a4f498747959e8,
   "@/components/admin/AtlasPreview/EmailPreviewField#default": default_bfddde23a5acec01e52744b5de11ce22,
-  "@/components/admin/AtlasPreview/BrandingLabel#default": default_61fff3f61510769391a1dd674aadb4a9,
   "@/components/admin/AbuseScore/AbuseScoreCell#default": default_acdce971efa051c30eee554c2f9f8336,
   "@/components/admin/AbuseScore/AbuseScoreField#default": default_d600b4f81bb40d92e487891c4971de20,
   "@/components/admin/InstallGuide/InstallView#default": default_a86ea17da05fe19d05690105977131bd,

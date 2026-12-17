@@ -10,6 +10,7 @@ import {
   mergeEmbedReport,
   parseMountKey,
 } from '@/lib/clients/embedMetadata'
+import { mapSite } from '@/lib/clients/mapSite'
 import { siteHosts } from '@/lib/clients/site'
 import { errorResponse, parseBody, requireClientAccess } from '@/lib/endpoints'
 import { LOCALE_CODES } from '@/lib/locales'
@@ -122,6 +123,13 @@ export const embedReportBody = z.object({
     .optional()
     .catch(undefined)
     .describe("The embed's home view as its script names it; `null` when it names none."),
+  channel: z
+    .boolean()
+    .optional()
+    .catch(undefined)
+    .describe(
+      'Whether the app around the map answers the `SahajAtlasHost` channel. Sent only by a map an app opened.',
+    ),
 })
 
 /** Human-readable refusal per {@link parseMountKey} rejection reason. */
@@ -142,7 +150,7 @@ const openapi = {
   description:
     'Used by the Sahaj Atlas widget to tell the CMS which page it is embedded on, one ' +
     "record per `origin` and `pathname`. The page and the request's origin must both be " +
-    "on the client's domain.",
+    "on the client's domain, which for an app is the atlas's own.",
   operationId: 'clientEmbedReport',
   requestBody: {
     required: true,
@@ -221,10 +229,10 @@ export const clientEmbedReport: Endpoint = {
     }
 
     // `req.user` is the full client doc — the API-key strategy loads it, which
-    // is why origin enforcement reads `site.domain` off it too. Reading
+    // is why origin enforcement reads the map's address off it too. Reading
     // `embedMetadata` from there keeps the no-op path free of any query.
     const client = req.user as Client
-    const hosts = siteHosts(client.site?.domain)
+    const hosts = siteHosts(mapSite(client).domain)
     if (!isHostAllowed(mount.host, hosts)) {
       req.payload.logger.warn({
         msg: 'clientEmbedReport: reported mount host is not the service’s domain',

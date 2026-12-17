@@ -10,7 +10,7 @@ import type { LocaleCode } from '@/lib/locales'
 import { buildRegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import { resolveEmailStrings } from '@/lib/translations/emailStrings'
 import type { Image } from '@/payload-types'
-import { getClientEmailBrand, renderEmail } from '@/plugins/email'
+import { getSeekerEmailBrand, renderEmail } from '@/plugins/email'
 
 const bodySchema = z.object({
   color1: z.string().nullish(),
@@ -38,7 +38,7 @@ export const clientEmailPreview: Endpoint = {
     const parsed = await parseBody(req, bodySchema)
     if (!parsed.ok) return parsed.response
 
-    const brand = getClientEmailBrand({
+    const brand = getSeekerEmailBrand({
       color1: parsed.data.color1 ?? null,
       color2: parsed.data.color2 ?? null,
       logo: await loadLogo(req, parsed.data.logo),

@@ -5,7 +5,13 @@ import { APIError } from 'payload'
 import { getCanonicalFallbackClientId } from '@/lib/atlas/regionOwners'
 import type { RoutingMode } from '@/lib/clients/canonical'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import { primaryPageUrl, reportedMountsFor, setupPageRecord } from '@/lib/clients/site'
+import { regionHolder } from '@/lib/clients/regionClaim'
+import {
+  primaryPageUrl,
+  reportedMountsFor,
+  setupPageRecord,
+  supportsClassAddresses,
+} from '@/lib/clients/site'
 import type { SeoCheckResult } from '@/lib/clients/verification'
 import { persistMapPage } from '@/lib/embedVerification/persistMapPage'
 import { verifyMount } from '@/lib/embedVerification/seoCheckRun'
@@ -13,8 +19,6 @@ import { probeRouting, verifyEmbed } from '@/lib/embedVerification/verifyEmbed'
 import { errorResponse, requireManagedClient } from '@/lib/endpoints'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
-
-import { givesClassAddresses } from '../regionClaim'
 
 /** Whether this check made the service's site the home for its region's links, and why not. */
 export interface ClaimResult {
@@ -93,8 +97,7 @@ export const verifyEmbedOnDemand: Endpoint = {
     const client = found.client
     const clientId = client.id
 
-    // An app's record may still name a site from before it was one, and has no page to load.
-    const mount = client.type === 'app' ? null : primaryPageUrl(client.site)
+    const mount = primaryPageUrl(client.site)
     if (!mount) {
       return errorResponse('There is no atlas address to check yet.', 400)
     }
@@ -192,7 +195,7 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
     }
   }
 
-  if (!givesClassAddresses(client, report.record)) {
+  if (!supportsClassAddresses(report.record)) {
     return {
       status: 'no-class-addresses',
       message:
@@ -200,14 +203,20 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
     }
   }
 
-  if (
-    relationId(client.region) == null &&
-    (await getCanonicalFallbackClientId(req)) !== client.id
-  ) {
+  const region = relationId(client.region)
+  if (region == null && (await getCanonicalFallbackClientId(req)) !== client.id) {
     return {
       status: 'worldwide',
       message:
         'Your map shows the whole world, so your site is not the home for any one region’s links.',
+    }
+  }
+
+  if (region != null && (await regionHolder(req, region, client.id))) {
+    return {
+      status: 'taken',
+      message:
+        'Another website already has this region’s atlas links, so nothing was changed. Ask an admin if that’s wrong.',
     }
   }
 
@@ -221,24 +230,9 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
     })
   } catch (error) {
     if (!(error instanceof APIError)) throw error
-    // The hook's own sentence names the incumbent; `message` is only Payload's
-    // generic "field is invalid" summary.
-    const errors = (
-      error.data as { errors?: Array<{ message?: string; path?: string }> } | undefined
-    )?.errors
-    const said = errors?.[0]?.message ?? error.message
-    // Only the ownership rule means someone else holds it: a row failing another
-    // validator would otherwise send a volunteer to chase a conflict that is not there.
-    if (!errors?.some((entry) => entry.path === 'canonical.owned')) {
-      return {
-        status: 'not-claimed',
-        message: `We could not save that, so nothing was changed. Ask an admin to take a look. (${said})`,
-      }
-    }
     return {
-      status: 'taken',
-      message:
-        'Another website already has this region’s atlas links, so nothing was changed. Ask an admin if that’s wrong.',
+      status: 'not-claimed',
+      message: `We could not save that, so nothing was changed. Ask an admin to take a look. (${error.message})`,
     }
   }
 

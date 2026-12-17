@@ -184,9 +184,6 @@ async function emailProps({
     summary.responsibilities.find((entry) => entry.collection === collection)?.items ?? []
   const events = of('events')
   const roles = roleSentences(summary.grants)
-  const isApp = (item: ResponsibilityItem) => item.details?.kind === 'app'
-  const apps = of('clients').filter(isApp)
-  const websites = of('clients').filter((item) => !isApp(item))
 
   return {
     name,
@@ -203,9 +200,10 @@ async function emailProps({
       })),
     ),
     websites: await Promise.all(
-      websites.map(async (item) => {
-        const site = detail(item, 'website')
+      of('clients').map(async (item) => {
+        const site = detail(item, 'client')
         return {
+          type: site?.type ?? 'website',
           title: item.title,
           domain: site?.domain ?? null,
           issues: site?.issues ?? ['waiting'],
@@ -216,13 +214,6 @@ async function emailProps({
           ),
         }
       }),
-    ),
-    apps: await Promise.all(
-      apps.map(async (item) => ({
-        title: item.title,
-        status: detail(item, 'app')?.status ?? 'waiting',
-        guideUrl: await links.page(item.title, adminDocPath('clients', item.id, 'install')),
-      })),
     ),
     pages: await Promise.all(
       of('pages').map(async (item) => ({

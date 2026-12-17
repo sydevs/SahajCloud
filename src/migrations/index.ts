@@ -70,7 +70,7 @@ import * as migration_20261214_232114_tz_value_order from './20261214_232114_tz_
 import * as migration_20261214_232452_merge_map_page_storage from './20261214_232452_merge_map_page_storage';
 import * as migration_20261216_011909_merge_snapshot_heal from './20261216_011909_merge_snapshot_heal';
 import * as migration_20261216_223138_merge_snapshot_heal from './20261216_223138_merge_snapshot_heal';
-import * as migration_20261216_233903_clients_websites_apps from './20261216_233903_clients_websites_apps';
+import * as migration_20261217_180150_clients_websites_apps from './20261217_180150_clients_websites_apps';
 
 export const migrations = [
   {
@@ -434,8 +434,8 @@ export const migrations = [
     name: '20261216_223138_merge_snapshot_heal',
   },
   {
-    up: migration_20261216_233903_clients_websites_apps.up,
-    down: migration_20261216_233903_clients_websites_apps.down,
-    name: '20261216_233903_clients_websites_apps'
+    up: migration_20261217_180150_clients_websites_apps.up,
+    down: migration_20261217_180150_clients_websites_apps.down,
+    name: '20261217_180150_clients_websites_apps'
   },
 ];
