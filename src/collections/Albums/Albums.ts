@@ -22,10 +22,6 @@ export const Albums: CollectionConfig = {
     beforeDelete: [deleteChildren({ collection: 'songs', field: 'album' })],
   },
   fields: [
-    // `artwork_id` stays nullable in the DB despite `required: true`: migration
-    // 20260413_171042 keeps it so because D1 cannot recreate `albums` while
-    // `songs.album_id` is NOT NULL with `ON DELETE SET NULL`. Never ship a NOT NULL
-    // ALTER for it without making `songs.album_id` nullable first.
     mediaField({ name: 'artwork', label: 'Album Artwork', required: true }),
     {
       name: 'title',
