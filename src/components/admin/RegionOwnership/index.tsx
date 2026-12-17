@@ -1,19 +1,20 @@
 import type { FieldPaths, PayloadRequest, ServerComponentProps } from 'payload'
 
-import { canHoldRegion, regionHolder } from '@/collections/Clients/regionClaim'
-import { ownedHost } from '@/lib/clients/site'
-import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
+import { canHoldRegion } from '@/collections/Clients/regionClaim'
 import { relationId } from '@/lib/utilities/relationId'
 import { isAdminManager } from '@/plugins/access'
 
 import { type RegionLinks, RegionOwnershipStatus } from './RegionOwnershipStatus'
+import { loadInstallRecord } from '../InstallGuide/installRecord'
 
 /**
  * Who holds the atlas links of the saved region, or `null` where there is nothing to say: an app,
  * a new record, or a website with a worldwide map.
  *
  * ⚠ For admins alone, as the Config tab is: it names another website by its internal name. Read
- * from the stored row by id, never from the form's `data` (`docs/rules/admin-ui.md`).
+ * from the stored row by id, never from the form's `data` (`docs/rules/admin-ui.md`) — which is
+ * what `loadInstallRecord` does, under its own access gate and one React `cache` with the edit
+ * form's banners, so the two render on one `clients` read and one holder query.
  */
 async function loadRegionLinks(
   req: PayloadRequest,
@@ -22,28 +23,11 @@ async function loadRegionLinks(
   const id = Number(docID)
   if (docID == null || !Number.isInteger(id) || !isAdminManager(req.user)) return null
 
-  // Server components render concurrently, so each read takes its own `req`.
-  const client = await req.payload.findByID({
-    collection: 'clients',
-    id,
-    depth: 1,
-    select: {
-      type: true,
-      enabled: true,
-      region: true,
-      site: true,
-      canonical: true,
-      embedMetadata: true,
-    },
-    populate: { regions: { name: true } },
-    overrideAccess: true,
-    disableErrors: true,
-    req: localeIsolatedReq(req),
-  })
-  if (!client || client.type === 'app') return null
+  const record = await loadInstallRecord(req, id)
+  if (!record || record.client.type === 'app') return null
+  const { client, holder, owned } = record
 
   const region = relationId(client.region)
-  const owned = ownedHost(client) !== null
   if (region === null) {
     return owned ? { region, regionName: null, state: 'owned' } : null
   }
@@ -52,13 +36,12 @@ async function loadRegionLinks(
     (typeof client.region === 'object' ? client.region?.name : null) ?? 'this region'
   if (owned) return { region, regionName, state: 'owned' }
 
-  const holder = await regionHolder(localeIsolatedReq(req), region, client.id)
   if (holder) {
     return {
       region,
       regionName,
       state: 'held',
-      clientId: client.id,
+      clientId: id,
       holder: holder.label,
       movable: canHoldRegion(client),
     }

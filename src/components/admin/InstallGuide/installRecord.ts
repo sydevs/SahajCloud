@@ -39,6 +39,14 @@ interface InstallRecord {
   /** Whether it is the home for its region's links right now (`ownedHost`). Never, for an app. */
   owned: boolean
   region: RegionStanding
+  /**
+   * The website holding this region's links, for a surface that may name it internally.
+   *
+   * ⚠ Admins only, and never folded into `region`: `InstallView` hands that object to a client
+   * component, so a listed manager's browser would receive the internal name an admin gave the
+   * other website. `region.heldBy` is the public name every reader may see.
+   */
+  holder: Pick<Client, 'id' | 'label' | 'site' | 'title'> | null
   /** What the Install tab says about the install, for the surfaces outside it. */
   banners: BannerContent[]
   /** Whether those banners are worth showing where nobody came to look. */
@@ -93,11 +101,11 @@ export const loadInstallRecord = cache(
     const atlas = Boolean(client.roles?.includes('sahaj-atlas-client'))
     if (client.type === 'app') {
       const region = { name: regionNameOf(client.region), fallback: false, heldBy: null }
-      return { client, atlas, owned: false, region, ...appInstall(client.appReport) }
+      return { client, atlas, owned: false, region, holder: null, ...appInstall(client.appReport) }
     }
 
     const owned = ownedHost(client) !== null
-    const region = await regionStanding(req, { id, region: client.region, owned })
+    const { holder, region } = await regionStanding(req, { id, region: client.region, owned })
     const { model, milestones } = installForRecord({
       site: client.site,
       language: client.language,
@@ -111,6 +119,7 @@ export const loadInstallRecord = cache(
       atlas,
       owned,
       region,
+      holder,
       banners: installBanners(model),
       attention: installNeedsAttention(model),
       milestones,
@@ -125,24 +134,28 @@ function regionNameOf(region: Client['region']): string | null {
 }
 
 /**
- * Who holds the region's atlas links, named for a manager of *this* website: by the other one's
- * public address, never by the internal name an admin gave it.
+ * Who holds the region's atlas links, with the holder's own row beside the standing: `heldBy` is
+ * named for a manager of *this* website, by the other one's public address, never by the internal
+ * name an admin gave it.
  */
 async function regionStanding(
   req: PayloadRequest,
   client: { id: number; region: Client['region']; owned: boolean },
-): Promise<RegionStanding> {
+): Promise<{ holder: InstallRecord['holder']; region: RegionStanding }> {
   const name = regionNameOf(client.region)
   const regionId = relationId(client.region)
   if (regionId === null) {
     const fallbackId = await getCanonicalFallbackClientId(localeIsolatedReq(req))
-    return { name, fallback: fallbackId === client.id, heldBy: null }
+    return { holder: null, region: { name, fallback: fallbackId === client.id, heldBy: null } }
   }
-  if (client.owned) return { name, fallback: false, heldBy: null }
+  if (client.owned) return { holder: null, region: { name, fallback: false, heldBy: null } }
   const holder = await regionHolder(localeIsolatedReq(req), regionId, client.id)
   return {
-    name,
-    fallback: false,
-    heldBy: holder ? (holder.site?.domain ?? holder.title ?? 'another website') : null,
+    holder,
+    region: {
+      name,
+      fallback: false,
+      heldBy: holder ? (holder.site?.domain ?? holder.title ?? 'another website') : null,
+    },
   }
 }
