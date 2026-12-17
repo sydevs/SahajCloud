@@ -360,17 +360,6 @@ type NominatedPages = NonNullable<ClientNominatedPages>
  */
 export const MAX_NOMINATED_PAGES = 20
 
-/**
- * The column as an object, or an empty one. **No per-record narrowing, unlike
- * {@link sanitizeEmbedMetadata}**, which answers rows written before its schema shipped: this
- * column ships with its schema and the report endpoint builds every record in it. The shape is
- * still checked, because a non-object would reach {@link evictOldest}'s comparator.
- */
-function storedNominations(stored: unknown): NominatedPages {
-  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return {}
-  return stored as NominatedPages
-}
-
 interface MergeNominationsResult {
   pages: NominatedPages
   /**
@@ -399,7 +388,12 @@ export function mergeNominations(args: {
   at: string
 }): MergeNominationsResult {
   const { stored, entries, at } = args
-  const current = storedNominations(stored)
+  // Narrowed, never sanitized per record: a non-object would reach `evictOldest`'s
+  // comparator.
+  const current =
+    typeof stored === 'object' && stored !== null && !Array.isArray(stored)
+      ? (stored as NominatedPages)
+      : {}
 
   const stale = entries.filter((entry) => {
     const existing = current[entry.key]
