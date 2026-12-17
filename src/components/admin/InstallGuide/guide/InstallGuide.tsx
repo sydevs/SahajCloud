@@ -26,9 +26,8 @@ interface InstallGuideProps extends InstallProps {
 /**
  * The Install tab: how one volunteer gets the atlas onto their own site, or a developer into their
  * app (#1055). **There is no Verify step, on purpose**: a report from the chosen page confirms the
- * embed, claims a free region and runs the SEO checks, because a button to remember is a button
- * somebody does not press. **Each section waits for the one before it**: step 4 builds on a
- * confirmed map, and renames step 3's page on Wix.
+ * embed and claims a free region, because a button to remember is a button somebody does not press.
+ * **Each section waits for the one before it**, as step 4 builds on a confirmed map.
  */
 
 export function InstallGuide(props: InstallGuideProps): React.ReactElement {
