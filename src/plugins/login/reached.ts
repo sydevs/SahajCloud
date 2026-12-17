@@ -19,21 +19,13 @@ export function hasAcceptedFlag(payload: Payload, slug: string): boolean {
 
 /**
  * Record that an emailed link reached its reader: the address is confirmed
- * (`_verified`). **Any click on any link counts** — a follow link to the map,
- * a page link opened on the sign-in page, an expired one (owner decision,
- * 2026-12-04). Nobody is asked to confirm their address any more.
+ * (`_verified`). **Any click on any link counts** — a follow link to the map, a page
+ * link opened on the sign-in page, an expired one (owner decision, 2026-12-04).
  *
- * ⚠ **It runs on a `GET`, so a mail scanner fetching every link confirms the
- * address too.** Accepted: the flag says only that the address takes mail, and
- * a scanner inside the recipient's own mailbox proves that much. It grants
- * nothing — a session still needs the sign-in page's `POST` — and it is the
- * one write any `GET` here makes. `lastLoginAt` is what says a person used
- * SahajCloud, and only `createSession` stamps that.
- *
- * ⚠ `payload.db.updateOne`, not `update`: bookkeeping must not run the
- * account's hooks, or re-validate a stored row a newer validator refuses.
- * Skipped when already set or refused by `isEligible`, so a click usually
- * costs no write.
+ * ⚠ **It runs on a `GET`, so a mail scanner fetching every link confirms the address
+ * too.** Accepted: the flag says only that the address takes mail. It grants nothing —
+ * a session still needs the sign-in page's `POST`. `lastLoginAt` is what says a person
+ * used SahajCloud, and only `createSession` stamps that.
  */
 export async function recordReached({
   account,
@@ -47,6 +39,8 @@ export async function recordReached({
 }): Promise<void> {
   if (!hasAcceptedFlag(payload, config.slug) || account._verified === true) return
   if (config.isEligible && !config.isEligible(account)) return
+  // ⚠ `payload.db.updateOne`, not `update`: bookkeeping must not run the account's
+  // hooks, or re-validate a stored row a newer validator refuses.
   await payload.db.updateOne({
     collection: config.slug,
     id: account.id,

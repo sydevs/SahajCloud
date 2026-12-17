@@ -6,18 +6,16 @@ import { loadManagerContacts } from './data'
 import { LiveManagerContacts } from './LiveManagerContacts'
 
 /**
- * The `Description` of `Regions.managers` and `Events.manager`: the field's own
- * description, then the contacts table for the callers `loadManagerContacts`
- * admits (#908). It reads the saved row; `LiveManagerContacts` marks the
- * picker's unsaved changes on it.
+ * The `Description` of `Regions.managers` and `Events.manager`: the field's own description, then
+ * the contacts table for the callers `loadManagerContacts` admits (#908). It reads the saved row;
+ * `LiveManagerContacts` marks the picker's unsaved changes on it.
  *
  * ⚠ The `Description` slot, not `afterInput`, because the table goes under the
  * description, and `Relationship/Input` renders `afterInput` above it.
  *
  * ⚠ Both fields also declare an empty `afterInput`, or Payload renders a
  * `Description` once and keeps it through a save (`renderField`'s
- * `hasBeforeOrAfterInput`). The cost: these reads run on every form-state
- * request.
+ * `hasBeforeOrAfterInput`). The cost: these reads run on every form-state request.
  */
 export default async function ManagerContacts({
   collectionSlug,

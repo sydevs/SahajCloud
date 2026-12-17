@@ -11,40 +11,17 @@ import { buildProposedChanges } from '../lifecycle/proposedChanges'
 import { submissionLocale } from '../submissionData'
 
 /**
- * The two read-only projections a reviewer works from:
- *
- * - **`previewEvent`** — the event as this submission would leave it. Payload's
- *   live preview posts form state into the Atlas widget's iframe, so this field
- *   *is* the transport; the widget never reads the submission itself (it can't —
- *   the collection is restricted to create-only for API clients).
- * - **`proposedChanges`** — the same merge, diffed against the target, so the
- *   reviewer sees what would actually change rather than a wall of values.
- *
- * Both are virtual: they project `proposed` over a target event that can change
- * underneath the submission, so a stored copy would go stale the moment a
- * manager edited that event.
- *
- * Both skip list reads — 25 rows would mean 25 event lookups for values no list
- * column renders (the `findMany` guard, as in `computeEventQualityReport`).
- *
- * ⚠ **Both also guard on `type`.** One table holds four intakes, and a
- * registration names an event too — so without it, every single-document read
- * of a contact, subscribe or registration row pays an `events` findByID plus a
- * diff over the whole Events `flattenedFields` against an empty proposal.
- * `admin.condition` hides the fields; it does not stop the hooks.
+ * ⚠ **Both hooks below guard on `type`.** One table holds four intakes, and a
+ * registration names an event too, so without it every single-document read of a
+ * contact, subscribe or registration row pays an `events` findByID plus a diff
+ * over the whole Events `flattenedFields`. `admin.condition` hides fields, not hooks.
  */
 
 /**
- * Load the proposal's target event at most once per request. Both hooks below
- * need it, and Payload runs them separately; without this the same row is
- * fetched twice on every read of a submission.
- *
- * Deliberately does **not** forward the caller's `req`. These hooks run during
- * the `afterRead` of a create, so the caller's request is mid-transaction —
- * joining it for a read-only projection aborted the write outright (the
- * submission came back with an id and no row behind it). The projection only
- * needs the event's committed state, so its own connection is the correct one.
- * `req` is still the memo key: one load per request either way.
+ * Load the proposal's target event once per request; both hooks below need it.
+ * Never forwards the caller's `req`: these hooks run in the `afterRead` of a
+ * create, and joining that open transaction for a read-only projection aborted
+ * the write outright, leaving an id with no row behind it. `req` keys the memo.
  */
 function loadTargetEvent(
   req: PayloadRequest,
@@ -76,12 +53,9 @@ function loadTargetEvent(
 }
 
 /**
- * The assigned manager, at most once per request.
- *
- * `data.manager` is still a bare id inside a field `afterRead` — relationship
- * population happens elsewhere in the read — and a diff line reading
- * `Manager: 496` names nobody. Same no-`req` rule as the target event above:
- * a read-only projection uses its own connection.
+ * The assigned manager, at most once per request. `data.manager` is still a bare
+ * id inside a field `afterRead`, and a diff line reading `Manager: 496` names
+ * nobody. Same no-`req` rule as the target event above.
  */
 function loadManager(req: PayloadRequest, managerId: number): Promise<unknown> {
   return memoizeOnRequest(req, `submissionManager:${managerId}`, async () =>
@@ -109,12 +83,10 @@ async function resolveManager(req: PayloadRequest, value: unknown): Promise<unkn
 }
 
 /**
- * The merged event's photographs, at most once per request.
- *
- * Resolved after the merge rather than by raising `loadTargetEvent`'s depth:
- * that load is shared with `computeProposedChanges`, where a populated
- * relationship renders by name instead of by row id and would change the
- * reviewer's diff. Same no-`req` rule as the two loads above.
+ * The merged event's photographs, at most once per request. Resolved after the
+ * merge rather than by raising `loadTargetEvent`'s depth: that load is shared
+ * with `computeProposedChanges`, where a populated relationship would render by
+ * name and change the reviewer's diff. Same no-`req` rule as the loads above.
  */
 function loadImages(req: PayloadRequest, imageIds: number[]): Promise<EventImage[]> {
   return memoizeOnRequest(req, `submissionImages:${imageIds.join(',')}`, () =>
@@ -123,17 +95,15 @@ function loadImages(req: PayloadRequest, imageIds: number[]): Promise<EventImage
 }
 
 /**
- * `previewEvent` — the merged event, for the live-preview iframe.
+ * `previewEvent` — the merged event, for the live-preview iframe. Live preview
+ * posts form state into the widget's iframe, so this field *is* the transport;
+ * the widget cannot read the collection back, being create-only for API clients.
+ * It may rely on:
  *
- * What the widget may rely on, given it can never read the collection back:
- *
- * - **`images`** — image documents carrying `url` and `alt`, in the event's
- *   order, and only on an **update** proposal. `images` is privileged, so a
- *   new-event proposal has none to show. An id whose row has gone drops out,
- *   because the widget parses per entry and one bare number would cost it the
- *   whole array.
+ * - **`images`** — image documents with `url` and `alt`, in the event's order,
+ *   and only on an **update** proposal, `images` being privileged. A missing row
+ *   drops out: the widget parses per entry, and a bare id would cost it the array.
  * - **`region`** — on a new-event proposal, the id Accept will write.
- * - **everything else** — as `mergeProposal` leaves it.
  */
 export const computePreviewEvent: FieldHook = async ({ data, findMany, req }) => {
   if (findMany) return null
@@ -160,7 +130,16 @@ export const computePreviewEvent: FieldHook = async ({ data, findMany, req }) =>
   return imageIds.length === 0 ? merged : { ...merged, images: await loadImages(req, imageIds) }
 }
 
-/** `proposedChanges` — the field-by-field diff the reviewer reads. */
+/**
+ * `proposedChanges` — the field-by-field diff the reviewer reads, so a merge
+ * shows as what would change rather than as a wall of values.
+ *
+ * Virtual, like `previewEvent`: both project `proposed` over a target event a
+ * manager can edit underneath the submission, so a stored copy would go stale.
+ * Both answer null on a list read too — 25 rows would mean 25 event lookups for
+ * values no list column renders (the `findMany` guard, as in
+ * `computeEventQualityReport`).
+ */
 export const computeProposedChanges: FieldHook = async ({ data, findMany, req }) => {
   if (findMany) return null
   if (data?.type !== 'proposal') return null
@@ -177,10 +156,8 @@ export const computeProposedChanges: FieldHook = async ({ data, findMany, req })
   const before = (target ?? mergeProposal({ proposed: null })) as Record<string, unknown>
   // The manager rides on the submission, not the patch, so assigning one shows
   // up here as what it is: the event gains a manager and is created verified.
-  // Resolved to the manager's own document, so the line reads as a name
-  // rather than `Manager: 496`.
   // Virtual, so it refreshes on read rather than as the reviewer picks — the
-  // same trade every field on this page makes (see `docs/rules/admin-config.md`).
+  // same trade every field on this page makes (`docs/rules/admin-config.md`).
   const after = mergeProposal({
     proposed,
     target,

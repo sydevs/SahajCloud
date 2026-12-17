@@ -23,18 +23,9 @@ import { resetUsageTask } from './tasks'
 
 /**
  * The three gates, in the order they must run: origin enforcement first, so a
- * disallowed origin is rejected before query-shape validation or any
- * accounting; usage tracking last, so it counts exactly once per top-level
- * read, skipping internal relationship-population sub-reads.
- *
- * Declared once and applied to collections and globals alike (#710) — two
- * copies of this list would let the two surfaces drift apart in order, which
- * is a security difference, not a stylistic one.
- *
- * `ClientReadGate` is the shared argument shape both of payload's hook
- * signatures satisfy, so this array registers on either surface with no cast.
- * The global surface wraps each gate in `onlyOnCallerAuthority`, the one
- * exemption a global needs — see `hooks.ts`.
+ * disallowed origin is refused before any accounting; usage tracking last, so it
+ * counts once per top-level read. Declared once for collections and globals
+ * alike (#710) — two copies could drift in order, a security difference.
  */
 const BEFORE_OPERATION_HOOKS: ClientReadGate[] = [
   validateClientOriginHook,
@@ -78,13 +69,10 @@ export function usagePlugin(
           ...collection.hooks,
           beforeOperation: [
             ...(collection.hooks?.beforeOperation || []),
-            // ⚠ **Registered first, and riding on this plugin's `enabled`
-            // flag** — `!isE2ETest` in `payload.config.ts`. `E2E_TEST=true`
-            // would unregister the resolver, every verdict would read false,
-            // and live preview would silently serve published content. Nothing
-            // sets that variable today, so this is a latent coupling rather
-            // than a defect; if E2E ever does, the resolver needs its own
-            // registration rather than a home inside a metering plugin.
+            // ⚠ **Registered first, and riding on this plugin's `enabled` flag**
+            // (`!isE2ETest` in `payload.config.ts`): `E2E_TEST=true` would
+            // unregister the resolver, and live preview would silently serve
+            // published content. Nothing sets it; if E2E does, register it alone.
             resolveLivePreviewHook,
             ...BEFORE_OPERATION_HOOKS,
           ],
@@ -92,11 +80,10 @@ export function usagePlugin(
       }
     }),
 
-    // Globals get the same three gates (#710). Before this, `GET
-    // /api/globals/<slug>` was unmetered and outside origin enforcement —
-    // and every atlas widget boot and WeMeditateWeb request reads one.
-    // `exclusions` names collections only, and no global is a Payload system
-    // collection, so every global is wrapped.
+    // Globals get the same three gates (#710): `GET /api/globals/<slug>` was
+    // unmetered and outside origin enforcement, and every atlas widget boot and
+    // WeMeditateWeb request reads one. `exclusions` names collections only, and
+    // no global is a Payload system collection, so every global is wrapped.
     globals: config.globals?.map((global) => ({
       ...global,
       hooks: {
@@ -105,9 +92,8 @@ export function usagePlugin(
           ...(global.hooks?.beforeOperation || []),
           // ⚠ Deliberately NOT wrapped in `onlyOnCallerAuthority`, unlike the
           // gates. That wrapper skips a global read made on internal authority,
-          // which is right for metering and origin checks and wrong here: this
-          // resolves a fact about the request, and an unresolved verdict reads
-          // as "no preview".
+          // right for metering and origin checks and wrong here: this resolves a
+          // fact about the request, and an unresolved verdict reads as "no preview".
           resolveLivePreviewHook,
           ...BEFORE_OPERATION_HOOKS.map(onlyOnCallerAuthority),
         ],

@@ -8,11 +8,10 @@ import { signToken, verifyToken, type SignedTokenResult } from '@/lib/utilities/
  * the normal `user-submissions` update path, so the gate + sync hooks apply.
  */
 
-// ⚠ **The kind is versioned because the claim changed shape.** It used to
-// carry a `registrations` row id; it now carries a `user-submissions` one, and
-// the same integer addresses an unrelated row in the new table. `verifyFeedbackToken`
-// casts without checking the claim, so a rename alone would send `undefined`
-// to `findByID` rather than refusing. A new kind refuses at the signature.
+// ⚠ **The kind is versioned because the claim changed shape.** An old token carries a
+// `registrations` row id, where the same integer addresses an unrelated `user-submissions`
+// row. `verifyFeedbackToken` casts without checking the claim, so only a new kind refuses
+// at the signature; a rename alone would send `undefined` to `findByID`.
 const FEEDBACK_TOKEN_KIND = 'submission-feedback'
 
 /** 30 days — a follow-up may sit unread; the vote gate re-checks the event anyway. */

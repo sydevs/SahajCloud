@@ -13,19 +13,18 @@ import { virtualFieldInputs } from '@/plugins/virtualFields'
  * gate of its own.
  *
  * ⚠ **A read gate cannot withhold a column from a `where`.** Only an empty
- * column keeps a withheld number out of one. The clear reads the resolved box,
- * never a change to it: a row written with the box already off never
- * transitions.
- *
- * The declaration keeps the read gate honest: `select: { contactPhone: true }`,
- * what the widget sends, strips `allowContact` (#1084).
+ * column keeps a withheld number out of one.
  */
 export function withheldUnlessAllowed() {
   const withhold: FieldHook = ({ siblingData, value }) => (siblingData?.allowContact ? value : null)
-  // An omitted box has been filled from the stored row by `beforeChange`.
+  // The clear reads the resolved box, never a change to it: a row written with the
+  // box already off never transitions. An omitted box has been filled from the
+  // stored row by `beforeChange`.
   const clear: FieldHook = ({ siblingData }) => (siblingData?.allowContact ? undefined : null)
 
   return {
+    // The declaration keeps the read gate honest: `select: { contactPhone: true }`,
+    // what the widget sends, strips `allowContact` (#1084).
     custom: virtualFieldInputs('allowContact'),
     hooks: { afterRead: [withhold], beforeChange: [clear] },
   }

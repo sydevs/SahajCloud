@@ -44,17 +44,10 @@ interface ReminderResult {
 }
 
 /**
- * Real occurrence starts (ISO) inside the window.
- *
- * Uses the same `buildRRuleTemporal` source as the ICS attachment, so recurrence
- * is never re-derived and the schedule's `exclusions` are applied automatically.
- * Recurring rules are bounded with `between`; a one-off (which has no
- * `recurrenceType`) uses `all()` — calling `all()` on an unbounded recurring
- * rule would never terminate, which is exactly why the branch keys on it.
- *
- * `between` is inclusive at both ends, so the bounds are re-applied by
- * `withinReminderWindow` — the same expression the registration query runs in
- * SQL (`reminderWindow.ts`).
+ * Real occurrence starts (ISO) inside the window. `buildRRuleTemporal` is the ICS
+ * attachment's own source, so `exclusions` apply for free; `all()` on an unbounded
+ * recurring rule never terminates, so only a one-off takes it. `between` is inclusive,
+ * so `withinReminderWindow` re-applies the bounds, as `reminderWindow.ts` does in SQL.
  */
 function upcomingOccurrences(schedule: Event['schedule'], window: ReminderWindow): string[] {
   const rule = buildRRuleTemporal((schedule ?? {}) as Partial<EventSchedule>)
@@ -258,20 +251,12 @@ async function remindForEvent(args: {
 /**
  * Session reminders — sent ~24h before each session a registrant is attending.
  *
- * CADENCE: hourly (`0 * * * *`), riding the existing hourly `nightly` autoRun.
- * Each run reminds for any un-reminded occurrence whose start falls in the next
- * 24h. Because runs are hourly, a reminder fires at the first hour boundary at
- * or after `occurrence − 24h`, so the notice always lands between 23h and 24h
- * before the session — a worst-case deviation from "exactly 24h before" of under
- * one hour. A missed run (server down) is caught by the next one as long as the
- * occurrence hasn't started; occurrences already past are never reminded.
+ * Hourly on `nightly`: each run reminds for any un-reminded occurrence starting in
+ * the next 24h, so a notice always lands between 23h and 24h before the session, and
+ * a missed run is caught by the next one while the occurrence is still ahead.
  *
- * Exactly-once: a per-registration `activityLog` ledger keyed on occurrence
- * start, persisted immediately after each send. A task retry or an overlapping
- * run re-sends nothing, and exclusive concurrency keeps a single run at a time.
- *
- * Skips unsubscribed registrations (`remindersUnsubscribedAt` set), and
- * unpublished/trashed or non-registration events (filtered out of the sweep).
+ * Exactly-once comes from a per-registration `activityLog` ledger keyed on occurrence
+ * start, written straight after each send, so a retry re-sends nothing.
  *
  * Manual trigger: `pnpm payload jobs:run --queue nightly`
  */

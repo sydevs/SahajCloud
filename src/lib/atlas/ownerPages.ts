@@ -78,17 +78,15 @@ export function requestedLocale(req: PayloadRequest): string | undefined {
 
 /**
  * The address a reader opens `webPath` at — a region's or an event's — under the owner of
- * `regionId`, on its page in `locale` (its setup page when `locale` is omitted, which is what
- * `webUrl` answers a read naming no locale, and what the manager emails always get), else We
- * Meditate's page in it. `null` when the owner's record cannot make a valid URL.
+ * `regionId`, on its page in `locale` (its setup page where `locale` is omitted, which is what
+ * `webUrl` answers a locale-less read and what the manager emails always get), else We
+ * Meditate's page in it. `null` where the owner's record cannot make a valid URL.
  *
- * ⚠ **Not always the page's `<link rel="canonical">`.** It keeps the reader's language even where
- * that language is not listed for search, whose canonical is another ({@link localizedUrlsFor}).
+ * ⚠ **Not always the page's `<link rel="canonical">`.** It keeps the reader's language even
+ * where that language is not listed for search ({@link localizedUrlsFor}).
  *
- * **The #652 fallback client is the owner here**, not beside one, so it takes the same host
- * check a subtree owner does. Resolving per region, rather than reusing the terminal document's
- * owner, is the point: ownership is per-subtree, so `/gb` and `/gb/greater-london` legitimately
- * live on different domains. Both lookups are per-request memoized maps.
+ * **The #652 fallback client is the owner here**, taking the same host check a subtree owner does.
+ * Ownership is per-subtree — `/gb` and `/gb/greater-london` may differ — so this resolves per region.
  */
 export async function getCanonicalUrl(
   req: PayloadRequest,

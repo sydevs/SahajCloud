@@ -15,17 +15,15 @@ export type CheckResult = {
 }
 
 /**
- * One row inside a `documents` group: a per-document set of checks.
- * The `label` is the document instance title (e.g. a lesson title); the
- * `id` is the document's primary key, or a sentinel string wherever no
- * document backs the row — an empty slot, or one naming a document that no
- * longer resolves — whatever the group's size.
+ * One row inside a `documents` group: a per-document set of checks. The `label` is
+ * the document instance title; the `id` is the document's primary key, or a sentinel
+ * string wherever no document backs the row — an empty slot, or one naming a document
+ * that no longer resolves.
  *
- * A check and a label want opposite locale policies, and a section owes
- * both: a check described "for this locale" must refuse the locale
- * fallback or it passes on another language's value, while a `label` is
- * only there to name the row, so it keeps the fallback rather than
- * leaving an operator a row they cannot identify (#982).
+ * A check and a label want opposite locale policies, and a section owes both: a check
+ * described "for this locale" must refuse the locale fallback or it passes on another
+ * language's value, while a `label` keeps the fallback rather than leaving an operator
+ * a row they cannot identify (#982).
  */
 export type DocumentReport = {
   id: number | string
@@ -42,16 +40,14 @@ export type GroupCounter = { current: number; total: number }
 
 /**
  * A group of checks of a single shape. Either:
- * - `documents`: a per-document list, each with its own checks; passes
- *   when every contained document passes every contained check.
+ * - `documents`: a per-document list, each with its own checks; passes when every
+ *   contained document passes every contained check.
  * - `aggregate`: a single threshold check (`actual >= threshold`).
- * - `errored`: the group's `evaluate` threw at runtime. Surfaced as a
- *   failing placeholder so one broken group doesn't sink the whole
- *   section read; the widget can render the `error` string.
+ * - `errored`: the group's `evaluate` threw, surfaced as a failing placeholder so one
+ *   broken group does not sink the whole section read.
  *
- * `optional: true` flags post-launch / nice-to-have groups — they are
- * excluded from the section's required `summary` and counted separately
- * in `optionalSummary`.
+ * `optional: true` flags a nice-to-have group: out of the section's required
+ * `summary`, counted in `optionalSummary` instead.
  */
 export type ReadinessGroup =
   | {
@@ -96,11 +92,10 @@ export type RowDisplay = 'all' | 'summarize-excess' | 'collapse-passing'
 type GroupRowKind = 'item' | 'missing' | 'summary'
 
 /**
- * Link destination intent for a row — resolved to an admin URL by the view
- * layer (which holds the collection/global slugs + locale):
- * - `document`: the individual document editor.
- * - `list`: the collection list (a create destination); falls back to global.
- * - `global`: the backing global; falls back to the collection list.
+ * Link destination intent for a row — the view layer resolves it to an admin URL,
+ * holding the collection/global slugs and the locale. `document` opens the document
+ * editor, `list` the collection list as a create destination, `global` the backing
+ * global; `list` and `global` fall back to each other.
  */
 type GroupRowLinkTarget = 'document' | 'list' | 'global'
 

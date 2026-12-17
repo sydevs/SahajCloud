@@ -3,18 +3,16 @@ import type { Field } from 'payload'
 import { adminOnlyCondition, adminOnlyFieldAccess } from '@/plugins/access/adminOnly'
 
 /**
- * Migration-only fields shared by the five collections carrying imported Atlas
- * rows (Clients, Events, Managers, Regions, Users), dropped once the import is
- * verified. `legacyId` is indexed for relationship rewiring.
+ * Migration-only fields shared by the five collections carrying imported Atlas rows
+ * (Clients, Events, Managers, Regions, Users), dropped once the import is verified.
+ * `legacyId` is indexed for relationship rewiring.
  *
  * ⚠ `legacyId` has a reader outside this repo: the Atlas widget resolves a link to the retired
  * `<syatlas-map>` atlas by it (sydevs/SahajAtlasWeb#707), so dropping the field ends those links.
  *
- * Fresh objects on each call, or Payload's field sanitizer would mutate one
- * config shared across collections.
- *
- * `ownFields` joins the section, first, for a collection with an identifier of its
- * own to show there.
+ * Fresh objects on each call, or Payload's field sanitizer would mutate one config shared
+ * across collections. `ownFields` joins the section first, for a collection with an
+ * identifier of its own to show there.
  */
 export function legacyMigrationFields(ownFields: Field[] = []): Field[] {
   return [

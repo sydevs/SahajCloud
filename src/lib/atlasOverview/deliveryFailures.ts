@@ -7,17 +7,10 @@ import type { UserSubmission } from '@/payload-types'
 import { listPath } from './listPath'
 
 /**
- * The intakes a Sahaj Atlas service sends, besides a registration.
- *
- * A registration is always the Atlas's — no other surface creates one — but a
- * contact message or a mailing-list sign-up can come from either product, and
- * these rows reach an Atlas admin's list. We Meditate's own failures wait for
- * their own home (#1119).
- *
- * ⚠ **Not `FORM_BACKED_TYPES`, which today holds the same pair.** That one
- * answers "must carry a `form`"; this one answers "a service sends it". They
- * part the day an intake carries a form and nothing to deliver, or the other
- * way round.
+ * The intakes a Sahaj Atlas service sends besides a registration, which only the Atlas ever
+ * creates; We Meditate's own failures wait for their own home (#1119). ⚠ **Not
+ * `FORM_BACKED_TYPES`, today the same pair:** that one answers "must carry a `form`", this
+ * one "a service sends it", and they part when an intake carries a form with nothing to send.
  */
 const SHARED_INTAKES: UserSubmission['type'][] = ['contact', 'subscribe']
 

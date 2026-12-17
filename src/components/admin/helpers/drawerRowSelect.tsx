@@ -9,32 +9,24 @@ type DrawerRowSelectArgs = Partial<
 >
 
 /**
- * The click a custom `Cell` owes a list drawer.
- *
- * Payload wires a drawer's select handler into `propsToPass.onClick` inside
- * `RenderDefaultCell`, which a custom `Cell` replaces, and hands that cell an
- * `onClick` key it never fills — so the cell has to read the drawer itself
- * (#942, #944). `link` stands for "this is the linked column", as it is
- * `isLinkedColumn` everywhere `admin.formatDocURL` is unset.
- *
- * The two seams that look like they would spare a cell this both end inside
- * the component it replaced: `useCellProps()` answers `null`, because
- * `CellPropsContext` is provided only in `RenderDefaultCell`, and
- * `LinkedCellOverride` is settable only from `RelationshipTable`.
- *
- * This convention is a workaround for a Payload defect that is unreported
- * upstream, so it has no end date yet. #964 holds that report.
- *
- * Returns `undefined` when the cell should render whatever it renders outside
- * a drawer.
+ * The click a custom `Cell` owes a list drawer. Payload wires the drawer's select
+ * handler into `propsToPass.onClick` inside `RenderDefaultCell`, which a custom
+ * `Cell` replaces, and hands that cell an `onClick` key it never fills (#942, #944).
+ * The defect is unreported upstream, so nothing retires this yet — #964 is the report.
  */
 function useDrawerRowSelect({
   collectionSlug,
   link,
   rowData,
 }: DrawerRowSelectArgs): (() => void) | undefined {
+  // The two seams that look like they would spare a cell this both end inside the
+  // component it replaced: `useCellProps()` answers `null` because
+  // `CellPropsContext` is provided only in `RenderDefaultCell`, and
+  // `LinkedCellOverride` is settable only from `RelationshipTable`.
   const { drawerSlug, onSelect } = useListDrawerContext()
 
+  // `link` stands for "this is the linked column", as it is `isLinkedColumn`
+  // everywhere `admin.formatDocURL` is unset.
   if (link && drawerSlug && rowData && typeof onSelect === 'function') {
     return () => {
       onSelect({
@@ -49,13 +41,10 @@ function useDrawerRowSelect({
 }
 
 /**
- * Not `@payloadcms/ui`'s `Button`, which wraps its children in two spans —
- * breaking a cell's own layout — and whose `.btn` rule sets
- * `pointer-events: none` on every descendant.
- *
- * Inheriting the text properties is what keeps a selectable cell looking like
- * the cell it replaces: `renderCell` populates `className` for Payload's own
- * default cell only, so nothing else restores them here.
+ * Not `@payloadcms/ui`'s `Button`: it wraps children in two spans, breaking a cell's
+ * own layout, and its `.btn` rule sets `pointer-events: none` on every descendant.
+ * Inheriting the text properties keeps a selectable cell looking like its
+ * neighbours — `renderCell` fills `className` for Payload's own default cell only.
  */
 const CELL_BUTTON_STYLE: React.CSSProperties = {
   background: 'none',

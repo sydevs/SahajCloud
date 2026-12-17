@@ -16,70 +16,28 @@ export interface CascadeRule {
 /**
  * The hook, carrying the rules it was built with.
  *
- * ⚠ **Read by `CleanupOrphanedMedia`, which must not mistake a child for a
- * user.** A cascade child's pointer at its parent is deleted *with* the
- * parent, so it can never be the reason the parent is still in use — but the
- * orphan sweep discovers references by walking every collection's fields, and
- * `transcripts.source` reads exactly like a reference to the `files` row it
- * depends on. Without this, one cue row made a recording immortal: no lesson
- * referenced it in any locale, and the nightly sweep still counted it in use
- * (#1016). The rules are published here rather than restated there, so a new
- * cascade cannot arm the same leak silently.
+ * ⚠ **Read by `CleanupOrphanedMedia`, which must not mistake a child for a user.** A
+ * cascade child's pointer at its parent is deleted *with* the parent, so it can never be the
+ * reason the parent is still in use — but the orphan sweep discovers references by walking
+ * every collection's fields, and `transcripts.source` reads exactly like a reference to the
+ * `files` row it depends on. Without this, one cue row made a recording immortal (#1016).
+ * The rules are published here rather than restated there, so a new cascade cannot arm the
+ * same leak silently.
  */
 export type CascadeHook = CollectionBeforeDeleteHook & {
   cascadeRules: readonly CascadeRule[]
 }
 
 /**
- * Returns a `beforeDelete` hook that deletes all child rows whose `field`
- * references the parent being deleted. Meant for composition relationships
- * ("child has no meaning without parent"), not shared-resource references.
+ * A `beforeDelete` hook that deletes every child row whose `field` references the parent
+ * being deleted. For composition relationships ("child has no meaning without parent"), not
+ * shared-resource references. A **self-referential** rule (`regions.parent`) recurses through
+ * each child's own delete, so a tree goes leaves first.
  *
- * ## Why this exists
- *
- * PayloadCMS generates relationship FKs with `ON DELETE SET NULL`. That's
- * fine for optional references, but fatal for children whose pointer at the
- * parent is `required: true`: deleting the parent leaves child rows in a
- * broken state (`parent_id = NULL` + required-field violation) that can't be
- * loaded or saved through the admin UI. There's no config-level cascade on
- * relationship fields — see payloadcms/payload#11177 and PR #1209. This
- * helper runs before the DB-level FK so children are gone before the parent
- * row is physically removed.
- *
- * A **polymorphic** child field is the same job needing a different `where`,
- * and the hook reads that off the child's own schema — see `polymorphicField`.
- *
- * A **self-referential** rule (`regions.parent`) recurses: each child's own
- * delete runs this hook in turn, so a tree goes leaves first.
- *
- * ⚠ **A child it cannot delete fails the parent's delete.** A bulk delete
- * reports such a row in `errors` rather than throwing, so unchecked the parent
- * went regardless and left exactly the orphan this exists to prevent. For a
- * single-document delete the throw rolls the children back with it. A bulk
- * delete of several parents still commits the rest, along with any children a
- * refused parent had already lost: Payload offers no per-row savepoint.
- *
- * ## Trash-enabled collections
- *
- * On trash-enabled collections, `payload.delete()` still physically removes
- * the row (and fires `beforeDelete`) — soft-delete is a separate code path
- * implemented as `payload.update({ data: { deletedAt } })`. So this helper
- * runs whenever a parent is actually deleted, whether or not it was trashed
- * first. We pass `trash: true` on the child delete so already-trashed
- * children are also physically removed — otherwise the parent's own physical
- * delete would trip on stale FK references.
- *
- * ## Example
- *
- * ```typescript
- * export const Albums: CollectionConfig = {
- *   hooks: {
- *     beforeDelete: [
- *       deleteChildren({ collection: 'songs', field: 'album' }),
- *     ],
- *   },
- * }
- * ```
+ * PayloadCMS generates relationship FKs with `ON DELETE SET NULL`, which is fatal for a child
+ * whose pointer at the parent is `required: true`: the parent's delete leaves rows the admin
+ * can neither load nor save. Relationship fields take no config-level cascade
+ * (payloadcms/payload#11177, PR #1209), so this runs before the DB-level FK.
  */
 export function deleteChildren(...rules: CascadeRule[]): CascadeHook {
   const cascade: CollectionBeforeDeleteHook = async ({ collection, id, req }) => {
@@ -96,9 +54,16 @@ export function deleteChildren(...rules: CascadeRule[]): CascadeHook {
         // also skip the children's virtual fields, but its type is per
         // collection and this helper is generic.
         depth: 0,
+        // An already-trashed child is still a physical row, and the parent's own physical
+        // delete would trip on its FK. (`payload.delete()` always removes the row and fires
+        // `beforeDelete`; soft delete is an `update` writing `deletedAt`.)
         trash: true,
         req,
       })
+      // ⚠ **A child it cannot delete fails the parent's delete.** A bulk delete reports such
+      // a row in `errors` rather than throwing, so unchecked the parent went regardless and
+      // left exactly the orphan this exists to prevent. A single delete rolls its children
+      // back; a bulk delete of several parents commits the rest — there is no per-row savepoint.
       if (errors.length) {
         throw new APIError(
           `${collection.slug} #${id} was not deleted: its ${rule.collection} could not be. ${errors.map((error) => error.message).join('; ')}`,
@@ -114,21 +79,15 @@ export function deleteChildren(...rules: CascadeRule[]): CascadeHook {
 }
 
 /**
- * Whether the child's referencing field is polymorphic, read off the child's
- * own config.
- *
- * ⚠ **Derived, never declared.** The object form needs the parent's slug, and
- * that is the collection this hook is registered on — so a rule free to state
- * it is free to state the wrong one, which compiles, deletes nothing, and
- * leaves the parent's delete to fail on the foreign key. The repo answers every
- * other "what shape is this column" question the same way
- * (`isLocaleScopedCollection`, `getDocManagerFields`).
- *
- * `flattenedFields`, because sanitization splices a row, a collapsible or an
- * unnamed group straight into the top level. A dotted `field` reaches no
- * top-level entry, so it keeps the single-target form.
+ * Whether the child's referencing field is polymorphic, read off the child's own config.
+ * ⚠ **Derived, never declared:** the object form needs the parent's slug, which is the
+ * collection this hook is registered on, so a rule free to state it is free to state the
+ * wrong one — which compiles, deletes nothing, and fails the parent's delete on the FK.
  */
 function polymorphicField(req: PayloadRequest, rule: CascadeRule): boolean {
+  // `flattenedFields`, because sanitization splices a row, a collapsible or an unnamed group
+  // straight into the top level. A dotted `field` reaches no top-level entry, so it keeps the
+  // single-target form.
   const field = req.payload.collections?.[rule.collection]?.config?.flattenedFields?.find(
     (candidate) => 'name' in candidate && candidate.name === rule.field,
   )

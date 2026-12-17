@@ -86,10 +86,9 @@ export async function dropEnglishKey(
  * source is swept afterwards, and a key left in a version row returns on the
  * next save.
  *
- * ⚠ `jsonb_typeof` is what keeps a non-object column out of either side: `||`
- * on a scalar builds an array, which would void the whole group.
- * `src/globals/AGENTS.md` carries why the shorter `? key` does not stand in
- * for it.
+ * ⚠ `jsonb_typeof` keeps a non-object column out of either side: `||` on a scalar
+ * builds an array, which would void the whole group. `src/globals/AGENTS.md` says why
+ * the shorter `? key` does not stand in for it.
  */
 export async function moveKey(
   db: Executor,

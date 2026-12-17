@@ -7,19 +7,16 @@ import type { NirmalaVidyaVideoData } from '@/lib/lectures/nirmalaVidyaApi'
 import { extractVimeoId, fetchNirmalaVidyaVideo } from '@/lib/lectures/nirmalaVidyaApi'
 
 /**
- * beforeChange hook — create-only, runs only for `type === 'full'`. Fetches
- * the NV API once and packs the response into a single `metadata` JSON field.
- * The editor-visible `title` is auto-filled for the current request locale if
- * the editor didn't supply one; other locales fall back to it via Payload's
- * locale-fallback mechanism.
+ * Fetches the NV API once and packs the response into the `metadata` JSON field.
+ * An editor who supplies no `title` gets one auto-filled for the request locale;
+ * other locales fall back to it through Payload's locale fallback.
  *
- * Also enforces uniqueness of `nirmalVidyaVimeoUrl` across full lectures —
- * clips have their URL nulled by `resolveClipParent` before this hook runs,
- * so they don't collide.
+ * Also enforces uniqueness of `nirmalVidyaVimeoUrl` across full lectures. A clip
+ * has its URL nulled by `resolveClipParent` before this hook runs, so clips never
+ * collide.
  *
- * No thumbnail auto-upload — the editor `thumbnail` field is an optional
- * override now; the /api/lectures/for-audience endpoint falls back to
- * `metadata.thumbnailUrl`.
+ * No thumbnail is uploaded: `thumbnail` is an optional override, and
+ * `/api/lectures/for-audience` falls back to `metadata.thumbnailUrl`.
  */
 export const populateFromNirmalaVidya: CollectionBeforeChangeHook = async ({
   data,

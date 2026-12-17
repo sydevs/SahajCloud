@@ -14,16 +14,13 @@ import type { EventQualityReport } from '@/payload-types'
 /**
  * `afterRead` for the virtual `qualityReport` field.
  *
- * The report costs one extra read, and exactly one consumer wants it: the admin
- * edit view. So it is skipped for the two read shapes that would pay that cost
- * by the hundred and never look at the result:
+ * The report costs one extra read, and only the admin edit view wants it, so it is
+ * skipped for the two read shapes that would pay by the hundred and never look:
  *
- * - **list reads** (`findMany`) — 25 rows would mean 25 extra queries to render
- *   a list that shows the stored `qualityOpenCount` instead;
- * - **system writes** (`req.context.skipVerifyHook`) — the marker the Atlas
- *   importer and the ExpireEvents job already set on their own writes. Payload
- *   runs `afterRead` on the document an `update` returns, so a 500-event import
- *   would otherwise pay a query per event for a report nothing reads.
+ * - **list reads** (`findMany`) — 25 rows would mean 25 extra queries for a list that
+ *   shows the stored `qualityOpenCount` instead;
+ * - **system writes** (`req.context.skipVerifyHook`) — Payload runs `afterRead` on the
+ *   document an `update` returns, so a 500-event import would pay a query per event.
  */
 export const computeEventQualityReport: FieldHook = async ({ data, req, findMany }) => {
   if (findMany || req.context?.skipVerifyHook) return null

@@ -4,15 +4,11 @@
  *
  * Shared because the status → message mapping is not a per-provider decision: a
  * 401 is a refused credential and a 404 a missing resource, whoever answered.
- * What differs stays in the adapter — the URL, the auth header, and whatever
- * must be checked before a request can be formed at all.
+ * The URL, the auth header and any pre-request check stay in the adapter.
  *
- * `messages` is the two sentences only the caller can write, each defaulting to
- * the single-key provider's. `missing`, because only the caller knows which
- * resource the URL named. `refused`, because a 401 does not always accuse the
- * API key: CleverReach's token has already proved it, so that sentence would
- * send the operator back to a field that is correct. An override either way,
- * so neither case hand-rolls a second status ladder beside this one.
+ * `messages` overrides the two sentences only the caller can write: `missing`,
+ * because only it knows which resource the URL named, and `refused`, because a
+ * 401 need not accuse the API key — CleverReach's token has already proved it.
  */
 export async function probeCredentials(
   url: string,

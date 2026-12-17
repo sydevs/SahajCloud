@@ -27,15 +27,9 @@ const watchable = (url: LivePreviewURLType): boolean =>
 /**
  * Says why a live-preview panel is blank, in place of the blank rectangle.
  *
- * A frame that never completes Payload's handshake is a frame nobody can see
- * into: an ad blocker or privacy extension, a network block, or the consumer
- * site being down. The panel is pointed at the explanation page instead — the
- * same place every other refusal lands. `previewNoticePlugin` mounts it on
- * every entity declaring `admin.livePreview`.
- *
- * Showing the notice costs the live page until the document is reloaded, which
- * is what {@link PREVIEW_SILENCE_MS} is sized against: navigating the frame away
- * ends any chance of a late handshake.
+ * A frame that never completes Payload's handshake — an ad blocker, a network block, a consumer
+ * site that is down — is one nobody can see into, so the panel is pointed at the explanation page
+ * instead. That costs the live page until a reload: {@link PREVIEW_SILENCE_MS} is sized for it.
  */
 function LivePreviewNotice() {
   const { appIsReady, iframeRef, isLivePreviewing, previewWindowType, setAppIsReady, setURL, url } =
@@ -44,17 +38,10 @@ function LivePreviewNotice() {
   const clearedFor = useRef(url)
 
   /**
-   * ⚠ **Payload clears `appIsReady` for an address it was asked to show, not
-   * for one the server resolved.** The context's `setURL` clears it
-   * (`@payloadcms/ui/dist/providers/LivePreview/index.js:91-103`), but the URL
-   * a save re-resolves reaches the provider through the raw state setter beside
-   * it (`:107-111`), so a frame that spoke once would vouch for every later
-   * address.
-   *
-   * Clearing it here rather than patching the provider keeps the change to the
-   * one reader that needs it. Payload's own reader, which posts form state,
-   * then posts into a frame mid-reload — which is upstream's behaviour today,
-   * with or without this.
+   * ⚠ **Payload clears `appIsReady` for an address it was asked to show, not one the server
+   * resolved.** `setURL` clears it (`@payloadcms/ui/dist/providers/LivePreview/index.js:91-103`),
+   * but a save's re-resolved URL arrives through the raw state setter beside it (`:107-111`), so
+   * a frame that spoke once would vouch for every later address.
    */
   useEffect(() => {
     if (clearedFor.current === url) return

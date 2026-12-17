@@ -9,25 +9,17 @@ import { wixBodyHtml } from './wixBody'
 import { parseAtlasRoute } from '../seo/atlasRoute'
 
 /**
- * The answers a Wix Velo router hands to `ok()` / `redirect()` / `notFound()`
- * and `*_SiteMap` (#1055).
- *
- * **A serializer, never a second resolver.** Every fact is read off the
- * document `resolveAtlasSeo` built, so the Wix page's `<title>`, canonical and
- * body are the ones WordPress and WeMeditateWeb get. A host that resolves
- * routes itself ends up with a `<head>` describing a different document than
- * its body (#645, #650).
- *
- * **Why Wix needs its own shape.** Each difference would break a current reader
- * if `/api/atlas/seo` changed to match:
- *
- * - `jsonLd` is a pre-escaped **string** there, because the WordPress plugin
- *   echoes it raw into a `<script>`. Wix serializes `structuredData` itself, so
- *   it needs objects, and handing it a string would publish a quoted blob.
- * - No HTML crosses `/api/atlas/seo`. Wix's only body sink is
- *   `$w('#…').html`, so the markup has to be built here.
- * - `description` and `robots` must be `metaTags` rows. Wix's renderer reads no
- *   top-level `description` or `noIndex`, so the other shape publishes neither.
+ * The answers a Wix Velo router hands to `ok()` / `redirect()` / `notFound()` and
+ * `*_SiteMap` (#1055). **A serializer, never a second resolver**: every fact is read
+ * off the document `resolveAtlasSeo` built, so no host ends up with a `<head>`
+ * describing a different document than its body (#645, #650).
+ */
+
+/**
+ * **Why Wix needs its own shape**, each difference one that would break a reader of
+ * `/api/atlas/seo` if it changed to match: `structuredData` must be objects, because Wix
+ * serializes it itself; the markup is built here, as `$w('#…').html` is its only body
+ * sink; `description` and `robots` must be `metaTags` rows, its renderer reading neither.
  */
 
 type WixHead = AtlasWixRouteResponse['head']
@@ -73,12 +65,11 @@ export function isProbePath(path: string): boolean {
  * - **`view`** — the same document through one of the widget's own view
  *   segments (`/gb/london/calendar`, a bare `/search`). The widget writes these
  *   links itself, so it renders and publishes the canonical instead.
- * - **`moved`** — a legacy prefix (`/events/1204`), stale ancestry, a
- *   re-slugged country (#556), or the same slug in another Unicode spelling
- *   (#1274). No canonical claims any of them, so a `301`.
+ * - **`moved`** — a legacy prefix (`/events/1204`), stale ancestry, a re-slugged
+ *   country (#556), or the same slug in another Unicode spelling (#1274). No canonical
+ *   claims any of them, so a `301`.
  *
- * Compared on the **non-view segments**, which are what `parseAtlasRoute` keys
- * a document on.
+ * Compared on the **non-view segments**, which `parseAtlasRoute` keys a document on.
  */
 export type RouteRelation = 'exact' | 'view' | 'moved'
 

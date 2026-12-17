@@ -36,17 +36,15 @@ export function keysForPage(
 /**
  * POST /api/clients/:id/forget-page
  *
- * Drop a map page the volunteer took off their site, from the Install tab's "Your map pages":
- * what the nightly check stored for it and what the widget reported from it. A page the map
- * loads on again reports itself again, so nothing is lost but a stale row.
+ * Drop a map page the volunteer took off their site (Install tab, "Your map pages"): the
+ * check's record and the widget's report. One the map loads on again reports itself again.
  *
- * Manager-only, gated like `verify-embed`, through `requireManagedClient`: the row's own access
- * decides — on `clients` the document-manager path grants read and update together.
+ * Manager-only, gated like `verify-embed` through `requireManagedClient`: on `clients` the
+ * document-manager path grants read and update together.
  *
  * ⚠ **Raw SQL, because both columns are the system’s** (`persistMapPage`, the report
- * endpoint): they sit on the admin-locked Diagnostics tab, so no PATCH a manager sends reaches
- * them. `jsonb - text[]` deletes keys only, so a report or a nightly write landing meanwhile keeps
- * every other page.
+ * endpoint): they sit on the admin-locked Diagnostics tab, so no manager's PATCH reaches
+ * them. `jsonb - text[]` deletes keys only, so a write landing meanwhile keeps the rest.
  */
 export const forgetMapPage: Endpoint = {
   path: '/:id/forget-page',

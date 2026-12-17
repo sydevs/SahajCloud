@@ -32,9 +32,8 @@ export type SignInOutcome =
 /**
  * ⚠ **The one answer a submitted address gets.** It must not vary with whether
  * a manager holds it, whether that manager is active, or whether one was sent a
- * link seconds ago — any of those would be an account-enumeration oracle on a
- * page anyone can open. The request endpoint holds the same discipline, and
- * `issueMagicLink` is the shared body that keeps both honest.
+ * link seconds ago — any of those is an account-enumeration oracle on a page
+ * anyone can open. `issueMagicLink` is the body the request endpoint shares.
  */
 const SENT: SignInOutcome = {
   tone: 'success',
@@ -67,11 +66,8 @@ const RENEWED: SignInOutcome = {
 /**
  * Both paths swallow a failed send, for the reason the request endpoint does:
  * only a real address gets as far as a send, so a surfaced transport failure
- * would report that the address is real.
- *
- * Nothing downstream can report it either. The answer above is uniform by
- * design, and no acting manager exists here — the page is open to anyone,
- * which is the point (#1039).
+ * would report that the address is real. Nothing downstream can report it
+ * either — the page is open to anyone, so no acting manager exists (#1039).
  */
 function swallowFailure(payload: Payload, error: unknown, what: string): void {
   payload.logger.error({
@@ -127,18 +123,15 @@ export async function requestSignInLinkAction(
   }
 
   // A Railway preview signs any manager in rather than mailing a link, which is
-  // the whole of how anyone gets into a preview since #840 — see
-  // `previewAutoSignIn`. Nowhere else can reach this: the option is off in
-  // production, in CI and in local dev. The preview's own page shows the picker
-  // instead of this form (`SignInAsForm`), which must not land in the panel by
-  // the soft navigation `redirect` makes.
-  //
-  // ⚠ Outside the `try` on purpose: Next signals a navigation by throwing, and
-  // a `catch` around `redirect` would swallow it — leaving the caller on this
-  // page, signed in, reading "check your email".
+  // how anyone gets into a preview since #840 (`previewAutoSignIn`). The option
+  // is off in production, in CI and in local dev, and a preview's own page shows
+  // the picker instead of this form (`SignInAsForm`).
   if (signedIn) {
     const { name, options, value } = sessionCookieParts(payload, config.slug, signedIn.token)
     ;(await cookies()).set(name, value, options)
+    // ⚠ Outside the `try` on purpose: Next signals a navigation by throwing,
+    // and a `catch` around it would swallow it, leaving the caller on this page
+    // signed in and reading "check your email".
     redirect(returnPath(payload, parsed.data.redirect) ?? payload.config.routes.admin)
   }
 

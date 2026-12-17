@@ -64,14 +64,13 @@ export function stampOccurrences(detected: TableOfContentsHeadings): TableOfCont
  * Which detected headings a stored list stands for, as positions in `detected`.
  *
  * Each entry claims an unclaimed heading of its own slug, by the first
- * preference below that finds one. The occurrence is exact, and no other
- * heading moving disturbs it. The two fallbacks place an entry stored before
- * the key existed, and one whose own occurrence has since been deleted.
+ * preference below that finds one. An exact occurrence survives any other
+ * heading moving. The two fallbacks place an entry stored before the key
+ * existed, and one whose own occurrence has since been deleted.
  *
  * shortcut: a heading inserted above two that slugify alike shifts their
- * occurrences, so the ticks move with them until the next save. Upgrade when an
- * editor reports it — a stable id per heading node is the real answer, and only
- * Lexical can mint one.
+ * occurrences, so the ticks move until the next save. Upgrade when an editor
+ * reports it — only Lexical can mint the stable node id that answers it.
  */
 export function resolveStored(
   detected: TableOfContentsHeadings,

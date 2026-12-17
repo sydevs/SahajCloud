@@ -14,25 +14,17 @@ import styles from './PageAvailability.module.css'
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
 
 /**
- * Where this page is available — one row per service, colour-coded, as one
- * condensed table of service and status. Each service's configuration decides
- * it, by naming the page or by a tag it lists (`src/lib/pageServices`), so
- * there is nothing to set here.
+ * Where this page is available, one row per service. Each service's configuration decides it, by
+ * naming the page or by a tag it lists (`src/lib/pageServices`), so there is nothing to set here.
  *
  * ⚠ **`readAsRequestUser` is the read gate** (#1126): a field component renders
  * on any `form-state` request, and that request names its own row.
- *
- * It reads the **published** row, not the draft the editor is typing into,
- * because that is the one a service serves.
- *
- * ⚠ **`FieldLabel` is passed no `path`**, so it renders a `<span>` rather than a
- * label resolving to a control this read-only panel does not have
- * (`docs/rules/admin-ui.md`).
  */
 const PageAvailability: UIFieldServerComponent = async ({ field, id, path, req }) => {
   const pageId = typeof id === 'string' ? Number(id) : id
   if (pageId == null || Number.isNaN(pageId)) return null
 
+  // The published row, not the draft the editor is typing into: that is the one a service serves.
   const page = await readAsRequestUser(req, 'pages', pageId, {
     _status: true,
     tags: true,
@@ -51,6 +43,8 @@ const PageAvailability: UIFieldServerComponent = async ({ field, id, path, req }
 
   const rows = pageAvailability(isPublished(page._status, req.locale), placements, page.webUrl)
 
+  // ⚠ **`FieldLabel` is passed no `path`**, so it renders a `<span>` rather than a label
+  // resolving to a control this read-only panel does not have (`docs/rules/admin-ui.md`).
   return (
     <div className="field-type" style={mergeFieldStyles(field.admin)}>
       <FieldLabel label={field.label} />

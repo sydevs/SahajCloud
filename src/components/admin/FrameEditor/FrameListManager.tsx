@@ -113,15 +113,9 @@ const FrameItem: React.FC<FrameItemProps> = ({
 // --- FrameListManager Component ---
 
 /**
- * FrameListManager - Custom field component for managing meditation frames
- *
- * Features:
- * - Auto-opens live preview panel for playback sync
- * - Displays frames with thumbnails, categories, and editable timestamps
- * - Highlights current frame based on live preview playback time
- * - MM:SS timestamp format for editing
- * - Remove button with confirmation
- * - Auto-sorts frames by timestamp after changes
+ * A meditation's frames: thumbnails, categories and MM:SS timestamps, editable
+ * and re-sorted after each change, with the frame at the live preview's current
+ * playback time highlighted. Opens the preview panel itself, for that sync.
  */
 const FrameListManager: JSONFieldClientComponent = ({ field, readOnly }) => {
   const { name, admin: { description } = {} } = field

@@ -46,14 +46,13 @@ export interface FeedbackOutcome extends VerifyOutcome {
 /**
  * Server Action backing the feedback page's Confirmed / Denied buttons.
  * Re-validates the token (never trust the client) and writes the vote through
- * the normal `user-submissions` update path, so the eventFeedback gate (event still
- * published + unverified) and the community-feedback sync hook both apply.
+ * the normal `user-submissions` update path, so the eventFeedback gate (event
+ * still published + unverified) and the community-feedback sync hook both apply.
  *
  * **The mutation lives only here, behind a POST.** Opening the emailed link
- * never votes on its own — mail scanners and link prefetchers issue GETs, and
- * a vote nobody cast is worse than a vote nobody casts: the community verdict
- * is the whole point. The page auto-submits the emailed choice with JS so a
- * real reader still only clicks once (see `FeedbackForm`).
+ * never votes: mail scanners and prefetchers issue GETs, and a vote nobody cast
+ * corrupts the community verdict. `FeedbackForm` auto-submits the emailed choice
+ * so a real reader still clicks once.
  */
 export async function submitFeedbackAction(
   _prev: FeedbackOutcome | null,

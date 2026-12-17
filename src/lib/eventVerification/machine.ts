@@ -9,16 +9,11 @@ import {
 } from './stages'
 
 /**
- * Every writer that may move an event's verification stage.
+ * Every writer that may move an event's verification stage. A stage change naming
+ * none of these is refused, a manager's own `PATCH` included.
  *
- * A stage change naming none of these is refused — including a manager's own
- * `PATCH`. `verificationStage` is `admin.readOnly`, which is the admin UI
- * alone, so before the guard any manager holding `events: update` could set it
- * to any value and nothing applied what it implied.
- *
- * `import` mirrors an external system of record — the legacy Atlas's own rows,
- * or a volunteer's bulk upload: it may land a row on any stage, because the
- * file decides. `proposal` only ever creates one: an accepted submission.
+ * `import` mirrors an external system of record — the legacy Atlas's own rows, or a
+ * volunteer's bulk upload — so the file decides, and it may open a row on any stage.
  */
 const EVENT_ACTORS = [
   'adoption',
@@ -63,12 +58,10 @@ export const EVENT_MACHINE = defineStateMachine<VerificationStage, EventActor>({
   name: 'verification stage',
   field: 'verificationStage',
   states: VERIFICATION_STAGES,
-  // ⚠ **Every one of them, and no `person`.** `verificationStage` is
-  // `admin.readOnly`, which is the admin UI alone, so before the guard any
-  // manager holding `events: update` could `PATCH` it to any value with nothing
-  // applying what the stage implies. Every legitimate change is derived by a
-  // hook or made by an operation, and each of those names itself — a manager's
-  // own save names nobody, and is refused.
+  // ⚠ **Every one of them, and no `person`.** `verificationStage` is `admin.readOnly`,
+  // the admin UI alone, so without this list any manager holding `events: update` could
+  // `PATCH` it to any value and nothing would apply what the stage implies. Every
+  // legitimate change is derived by a hook or made by an operation, which names itself.
   declarable: EVENT_ACTORS,
   // A class goes on the map verified: the admin's own create form, and an
   // accepted proposal that named a manager, both land here.

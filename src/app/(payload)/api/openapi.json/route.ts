@@ -1,18 +1,15 @@
 /**
  * OpenAPI Specification Endpoint
  *
- * Generates and filters the OpenAPI spec for client documentation, adding
- * `x-internal: true` markers to operations that should be hidden from the
- * Scalar documentation UI.
+ * Generates and filters the spec for client documentation, marking operations
+ * `x-internal: true` to hide them from the Scalar UI.
  *
- * Supports project-based filtering via ?project= query parameter:
- * - No project: Shows all collections accessible by any client role
- * - ?project=wemeditate-web: Shows only We Meditate Web collections
- * - ?project=wemeditate-app: Shows only We Meditate App collections
- * - ?project=sahaj-atlas: Shows only Sahaj Atlas collections
+ * `?project=` narrows it to one project's collections (wemeditate-web,
+ * wemeditate-app, sahaj-atlas); without it, every collection any client role can
+ * reach is shown.
  *
- * Response caching is handled at the Cloudflare edge (Cache Rules + the
- * Cache-Control header); there is no in-app cache.
+ * Response caching is the Cloudflare edge's (Cache Rules + the Cache-Control
+ * header); there is no in-app cache.
  */
 
 import { NextRequest, NextResponse } from 'next/server'

@@ -31,11 +31,10 @@ const querySchema = z.object({
 })
 
 /**
- * `GET /api/globals/<slug>/translation-reference?locale=…` — the copy a
- * translator works beside, for every key: the English a reader sees, and what a
- * reader of the locale gets with nothing saved. The machine files never reach
- * the browser except through this. A richText key's English arrives canonical,
- * the shape the row shows and a mark hashes.
+ * `GET /api/globals/<slug>/translation-reference?locale=…` — the copy a translator works beside,
+ * for every key: the English a reader sees, and what a reader of the locale gets with nothing
+ * saved. The machine files never reach the browser except through this. A richText key's English
+ * arrives canonical, the shape the row shows and a mark hashes.
  */
 const translationReferenceEndpoint: Endpoint = {
   path: '/translation-reference',

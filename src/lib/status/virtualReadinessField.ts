@@ -26,16 +26,10 @@ const documentReportSchema = z.strictObject({
 })
 
 /**
- * The JSON-Schema twin of `ReadinessReport` in `./types`.
- *
- * `ReadinessGroup` is a union discriminated by `type`, so the groups are
- * written as `oneOf` — that keeps the discriminator in the generated type,
- * where a single object with optional keys would lose it.
- *
- * Closed throughout because the field's own `afterRead` hook is the only
- * writer and the column is virtual — nothing stores it, so no row exists
- * under an earlier shape. `readiness-field.spec.ts` pins the two definitions
- * to each other.
+ * The JSON-Schema twin of `ReadinessReport` in `./types`, pinned to it by
+ * `readiness-field.spec.ts`. Groups are `oneOf` so the `type` discriminator
+ * survives into the generated type. Closed throughout: the column is virtual
+ * and its `afterRead` the only writer, so no row exists under an older shape.
  */
 const readinessReportZodSchema = z.strictObject({
   groups: z.array(
@@ -107,21 +101,8 @@ export const READINESS_FIELD_COMPONENT_PATH = '@/components/admin/ReadinessField
 
 /**
  * Build a per-section virtual JSON field that computes a `ReadinessReport`
- * via `afterRead` on every read.
- *
- * The factory hides the recurring plumbing:
- * - returns `null` when `req.locale === 'all'` so the field never
- *   triggers a per-locale fan-out within a single read (callers iterate
- *   locales explicitly);
- * - extracts the per-project config from the `data` arg (the global's
- *   own document) instead of issuing a recursive `findGlobal`, which
- *   would re-enter this hook chain;
- * - delegates the real work to the supplied `compute` function;
- * - registers the `ReadinessField` admin component and attaches the
- *   section's display metadata via `admin.custom`.
- *
- * Generic on `TConfig` — each project's status global defines its own
- * config shape and `extractConfig` extractor.
+ * via `afterRead` on every read. Generic on `TConfig`: each project's status
+ * global brings its own config shape and `extractConfig` extractor.
  */
 export function virtualReadinessField<TConfig>(
   name: string,
@@ -155,7 +136,11 @@ export function virtualReadinessField<TConfig>(
       afterRead: [
         async ({ data, req }) => {
           const locale = req.locale
+          // `all` would fan the compute out per locale inside one read; callers
+          // iterate locales themselves.
           if (!locale || locale === 'all') return null
+          // The global's own document, never a recursive `findGlobal` — that
+          // would re-enter this hook chain.
           const config = extractConfig(data)
           return compute(req.payload, locale, config, req)
         },

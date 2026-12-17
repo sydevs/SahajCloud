@@ -25,29 +25,14 @@ const BLOCKED_NOTE =
 
 /**
  * POST /api/users/:id/block — block or unblock a Registrant, from the button on
- * their record or on any submission they sent.
+ * their record or on any submission they sent. Auth is deliberately NOT
+ * `requireActiveClient`: gated on `users: update`, which no role grants, so only
+ * the admin bypass passes — and absent from the OpenAPI spec for that reason.
  *
- * Auth: intentionally NOT `requireActiveClient` — the admin panel is the only
- * caller, and no client role names `users`. Gated on `users: update`, which no
- * role grants, so only the admin bypass passes; and absent from the OpenAPI spec
- * for the same reason `users` is (in no project).
- *
- * **Block** stamps `blockedAt`/`blockedReason` and refuses, as spam, every
- * submission of theirs still `pending` — the one it was pressed on among them,
- * when that row is still awaiting a decision. Accepted history is left alone:
- * it was delivered already, and a registration is an attendance record, and
- * `spam` would drop it out of fullness and reminders. Screening reads the block
- * for everything after.
- *
- * **Unblock** clears `blockedAt` only. The reason stays as history until the
- * next block writes its own, and no refused row comes back — a proposal is
- * reopened by its own Reopen button.
- *
- * ⚠ **The writes run on a request with no user, and name `block`.** The
- * status machine refuses a manager marking a contact message spam through the
- * form; this endpoint is the decision, already gated, so it writes as the
- * system writer it is — the way screening and delivery reach `spam` — and
- * sharing one transaction keeps the block and its refusals together.
+ * **Block** stamps `blockedAt`/`blockedReason` and refuses every still-`pending`
+ * submission as spam; accepted history is left alone, and screening reads the
+ * block for everything after. **Unblock** clears `blockedAt` only, keeps the
+ * reason as history, and brings no refused row back.
  */
 export const blockUser: Endpoint = {
   path: '/:id/block',
@@ -71,6 +56,10 @@ export const blockUser: Endpoint = {
     const actor = req.user && 'email' in req.user ? String(req.user.email) : 'an admin'
     const now = new Date().toISOString()
 
+    // ⚠ **The writes run on a request with no user, and name `block`.** The
+    // status machine refuses a manager marking a contact message spam through
+    // the form; this endpoint is the already-gated decision, so it writes as the
+    // system writer it is, and one transaction holds the block with its refusals.
     const systemReq = await createLocalReq({}, req.payload)
     const owned = await initTransaction(systemReq)
 
@@ -121,14 +110,10 @@ export const blockUser: Endpoint = {
 }
 
 /**
- * Mark as spam every `pending` submission this sender has. Returns how many
- * moved.
- *
  * ⚠ **The status is the whole selection — the row the button sat on gets no
- * exemption from it.** Refusing that row at any status moved an `accepted`
- * registration to `spam`, which `INACTIVE_STATUSES` drops out of fullness and
- * reminders (`lib/registrations/active.ts`), against the modal's promise that
- * delivered history is left alone.
+ * exemption.** Refusing it at any status moved an `accepted` registration to
+ * `spam`, which `INACTIVE_STATUSES` drops out of fullness and reminders
+ * (`lib/registrations/active.ts`), against the promise to leave history alone.
  */
 async function refuseOpenSubmissions(args: {
   req: PayloadRequest

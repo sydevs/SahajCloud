@@ -94,32 +94,11 @@ function pascalCase(...segments: (string | undefined)[]): string {
 }
 
 /**
- * The JSON Schema for one leaf group's strings blob. It buys a **named
- * interface** per group in `payload-types.ts`, and Ajv enforcing the shape on
- * write.
+ * The JSON Schema for one leaf group's strings blob. It buys a **named interface** per group
+ * in `payload-types.ts`, and Ajv enforcing the shape on write.
  *
- * Four rules hold it together:
- *
- * - **Every property is optional.** Payload validates a stored column on every
- *   save of its document, including a save that never touched translations, so
- *   a `required` key would strand every locale not yet translated.
- * - **`maxLength` appears only for a `strict` key**, or an advisory limit would
- *   block the save on keys already over it.
- * - **Only standard JSON Schema keywords may appear.** Payload runs Ajv 8 in
- *   strict mode, where an unknown keyword throws at validate time rather than
- *   at boot — so `plural`, `screenshot` and `strict` must never leak in.
- *   A plural key contributes its expanded CLDR family instead of itself.
- * - **`default` stays out too, though it is a standard keyword.** Under
- *   `useDefaults` Ajv writes a declared default into the data it validates, so
- *   emitting it would store copy nobody typed. Readers take it from code.
- * - ⚠ **The shape stays open, whatever the group declares.** A site owns the
- *   keys it reads, so its sync commit can retire one while every locale still
- *   holds it — and a closed shape makes Payload refuse *every* later save of
- *   the global, against a tab nobody opened, the save that would remove the key
- *   included. The stored copy is not ours to validate against somebody else's
- *   declaration. The named interface and the per-key types survive; only the
- *   refusal goes, and with it the sweep that existed to avoid it
- *   (`src/globals/AGENTS.md`).
+ * No property is `required`: Payload validates a stored column on every save of its document,
+ * so one would strand every locale not yet translated.
  */
 function stringsSchema({
   fieldName,
@@ -137,13 +116,19 @@ function stringsSchema({
   const properties: Record<string, { type: 'string'; description?: string; maxLength?: number }> =
     {}
   for (const [key, prop] of stringProps) {
+    // Only standard JSON Schema keywords: Payload runs Ajv 8 in strict mode, where an unknown
+    // keyword throws at validate time rather than at boot, so `plural`, `screenshot` and
+    // `strict` must never leak in. `default` is standard but stays out too — under
+    // `useDefaults` Ajv writes it into the data it validates, storing copy nobody typed.
     const property = {
       type: 'string' as const,
       ...(prop.description ? { description: prop.description } : {}),
+      // Only for a `strict` key: an advisory limit would block the save on keys already over it.
       ...(prop.strict === true && typeof prop.maxLength === 'number'
         ? { maxLength: prop.maxLength }
         : {}),
     }
+    // A plural key contributes its expanded CLDR family instead of itself.
     for (const storageKey of prop.plural === true ? pluralStorageKeys(key) : [key]) {
       properties[storageKey] = property
     }
@@ -155,6 +140,10 @@ function stringsSchema({
     schemaTitle,
     schema: {
       type: 'object',
+      // ⚠ **The shape stays open, whatever the group declares.** A site owns the keys it
+      // reads, so its sync commit can retire one while every locale still holds it — and a
+      // closed shape would make Payload refuse every later save of the global, the save that
+      // removes the key included (`src/globals/AGENTS.md`).
       additionalProperties: true,
       properties,
     },
@@ -162,20 +151,8 @@ function stringsSchema({
 }
 
 /**
- * One localized JSON field per leaf group, holding that group's string keys as
- * flat `{ key: value }` pairs. RichText keys become sibling richText fields at
- * the same level instead.
- *
- * **The `validate` here COMPOSES Payload's built-in one — it must never
- * replace it.** Supplying a validate replaces the built-in `json` validator,
- * which is the one bound to `jsonSchema`, so a hand-rolled rule would switch
- * the whole schema off with nothing to show for it.
- *
- * One rule it does not reach: the built-in short-circuits on an "empty" value,
- * and `[]` counts as empty (`payload/dist/fields/validations.js`), so an array
- * would land in a column whose generated type is an object. Hence the array
- * check ahead of the delegation. See `src/collections/AGENTS.md`, "A JSON
- * column declares its shape".
+ * One localized JSON field per leaf group, holding that group's string keys as flat
+ * `{ key: value }` pairs. RichText keys become sibling richText fields at the same level.
  */
 function createStringsJsonField(
   fieldName: string,
@@ -212,7 +189,14 @@ function createStringsJsonField(
         parentGroup,
       },
     },
+    // Composes Payload's built-in validator, and must never replace it: supplying a
+    // `validate` replaces the built-in `json` one, the only thing bound to `jsonSchema`, so a
+    // hand-rolled rule would switch the whole schema off with nothing to show for it
+    // (`src/collections/AGENTS.md`).
     validate: (value, args) => {
+      // The one rule the built-in does not reach: it short-circuits on an "empty" value, and
+      // `[]` counts as empty (`payload/dist/fields/validations.js`), so an array would land in
+      // a column whose generated type is an object.
       if (Array.isArray(value)) return 'Value must be a JSON object'
       return validateJson(value, args)
     },
@@ -264,14 +248,10 @@ function createLeafFields(
   if (hasStringKeys) {
     fields.push(createStringsJsonField(leafSlug, group, globalSlug, parentGroup))
   }
-  // Postgres truncates identifiers to 63 bytes. Each richText key becomes its
-  // own column named `<parentGroup>_<leafSlug>_<key>`, and the drafts/versions
-  // table prefixes every column with `version_` (8 chars). So keep the base
-  // column name (`<parentGroup>_<leafSlug>_<key>`) ≤ 55 chars — otherwise the
-  // version-table column overflows 63, Postgres silently truncates it, and dev
-  // `push:true` then emits an impossible self-colliding `RENAME COLUMN` on
-  // boot. String keys are exempt (packed into one JSON blob, no per-key column).
-  // Shorten an over-long group/key slug rather than relying on truncation.
+  // Each richText key becomes a column named `<parentGroup>_<leafSlug>_<key>`, which the
+  // versions table prefixes with `version_`, so keep that base name ≤ 55 of Postgres's 63
+  // bytes — past it the version column truncates silently and dev `push:true` emits an
+  // impossible self-colliding `RENAME COLUMN` on boot. String keys share one JSON blob.
   for (const [key, prop] of richTextEntries) {
     const path = leafPath(parentGroup ?? null, leafSlug, key)
     fields.push(createRichTextField(`${leafSlug}_${key}`, key, path, prop, globalSlug))

@@ -33,14 +33,10 @@ const toNumber = (value: unknown): number | undefined => {
 }
 
 /**
- * Coerce `limit` / `page`. Unlike {@link toNumber}, a value that is **present**
- * but uncoercible is forwarded as it arrived instead of dropped, so the client
- * gate refuses it 400 exactly as it does on `GET /api/events` (#889). Dropping
- * it answered 200 at payload's default of 10, and this handler's whole contract
- * is that the gate runs here as it does there. The cast is what carries it:
- * the gate reads these as `unknown`, `payload.find` types them as numbers. Only
- * a published client reaches this handler, so the gate always runs and no raw
- * value can reach the driver.
+ * Coerce `limit` / `page`. Unlike {@link toNumber}, a value that is **present** but
+ * uncoercible is forwarded as it arrived rather than dropped, so the client gate refuses
+ * it 400 as on `GET /api/events` (#889); dropping it answered 200 at payload's default of
+ * 10. The cast is safe because only a published client reaches this handler.
  */
 const toBoundedNumber = (value: unknown): number | undefined => {
   const parsed = toNumber(value)
@@ -108,51 +104,12 @@ const openapi = {
 /**
  * GET /api/events/geojson
  *
- * A thin GeoJSON wrapper over a standard published-events read. It forwards the
- * caller's `where` / `select` / `populate` / `depth` / `sort` / pagination (and
- * `locale`, which rides along on `req`) straight into `payload.find('events')`
- * and returns a `FeatureCollection`. The client `req` is passed through
- * *unwrapped* (no `asTrustedReq`), so the usage plugin's
- * `validateClientQueryParamsHook` runs exactly as it does for `GET /api/events`:
- * `select` is required (400 if missing) and `populate` is required when effective
- * `depth > 1`. `overrideAccess: false` applies the published-only +
- * project-visibility filter, and usage tracking fires identically.
- *
- * **Finished events are always excluded.** `notFinishedWhere(now)` is ANDed onto
- * the caller's `where` on every request: an event is finished once
- * `schedule.lastDate` (end of its final occurrence's *local* day) is behind us,
- * so an event running today stays in the feed until midnight in its own
- * timezone. `inactive` events are dormant by design and never count as finished,
- * and a NULL `lastDate` (an open-ended recurrence, or a row predating the
- * backfill) stays visible.
- *
- * That clause and the two beside it — published, and placed in a region — are
- * `drawnOnMapWhere` (`@/lib/events/mapVisibility`), which the Clients preview
- * panel reads to decide whether a region has anything to draw.
- *
- * There is deliberately **no opt-out** here: because the filter is part of the
- * read rather than a post-read drop, `totalDocs` and pagination reflect the
- * filtered set — and a caller's own `where` cannot bring finished events back
- * into the map feed. A client that wants past events should query
- * `GET /api/events` with an explicit `where` on `schedule.lastDate`, which
- * *does* opt out (see the excludeFinishedEvents hook).
- *
- * Finished events stay **published**, so `GET /api/events/{id}` still resolves
- * one with a non-null `webPath` / `webUrl` — old Atlas links keep working, they
- * just stop appearing on the map (#603).
- *
- * **Drafts and region-less events are always excluded** too, the same way and
- * for every caller, a live-preview request included.
- *
- * Each feature's `geometry` is a Point at `[address.longitude, address.latitude]`;
- * callers that want geometry must `select` those fields (e.g.
- * `select[address][longitude]=true&select[address][latitude]=true`). Events
- * without coordinates (online events, or coords not selected) get
- * `geometry: null` and are still returned. `properties` is the
- * selected/populated event document verbatim — AtlasReact maps the internal
- * field names client-side. Selecting `webPath` / `webUrl` (the canonical Atlas
- * path/URL) additionally pulls in `region` / `_status`, which those computed
- * fields derive from and declare (`@/plugins/virtualFields`).
+ * A thin GeoJSON wrapper over a standard published-events read. The client `req` is
+ * forwarded *unwrapped* (no `asTrustedReq`), so `validateClientQueryParamsHook` runs
+ * exactly as it does for `GET /api/events` — `select` required, `populate` required at
+ * effective `depth > 1` — and usage tracking fires identically. Drafts, region-less and
+ * finished events are excluded for every caller, a live-preview request included; a
+ * finished event stays published, so `GET /api/events/{id}` still resolves it (#603).
  *
  * Response: `EventFeatureCollection` (see ./responseTypes).
  */
@@ -169,6 +126,10 @@ export const eventsGeoJson: Endpoint = {
     try {
       const { docs, ...page } = await req.payload.find({
         collection: 'events',
+        // `drawnOnMapWhere` (`@/lib/events/mapVisibility`) ANDs published, placed in a
+        // region and not finished onto the caller's `where`; the Clients preview panel
+        // reads the same clause. An event is finished once `schedule.lastDate`, the end of
+        // its final occurrence's *local* day, passes; `inactive` and a NULL one never do.
         where: andWhere(query.where as Where | undefined, drawnOnMapWhere(new Date())),
         select: query.select as SelectType | undefined,
         populate: query.populate as PopulateType | undefined,
@@ -177,10 +138,18 @@ export const eventsGeoJson: Endpoint = {
         page: toBoundedNumber(query.page),
         sort: query.sort as Sort | undefined,
         pagination: toBoolean(query.pagination),
+        // Published-only and project visibility. Finished events have no opt-out here:
+        // the clause is part of the read, so `totalDocs` and pagination match the rows
+        // returned. `GET /api/events` with an explicit `where` on `schedule.lastDate` is
+        // the opt-out (`excludeFinishedEvents`).
         overrideAccess: false,
         req,
       })
 
+      // `geometry` is a Point at `[address.longitude, address.latitude]`, so a caller
+      // wanting geometry must `select` both; without them (an online class, or simply
+      // unselected) it is null and the feature is still returned. `properties` is the
+      // selected document verbatim — AtlasReact maps the internal field names client-side.
       const features: EventFeature[] = docs.map((doc) => ({
         type: 'Feature',
         id: doc.id,
@@ -195,14 +164,10 @@ export const eventsGeoJson: Endpoint = {
         },
       )
     } catch (error) {
-      // This handler forwards the client's `where` verbatim, and `eventType` is a
-      // Postgres enum column the OpenAPI docs invite callers to filter on — so
-      // `where[eventType][equals]=bogus` raises SQLSTATE 22P02 here. Payload's root
-      // `afterError` hook (`@/plugins/databaseErrors`) fires from `routeError`, which a
-      // handler that catches its own errors never reaches, so the mapping is asked for
-      // directly. (sydevs/SahajCloud#670)
-      // ⚠ Asked before the APIError arm below, which answers every other 4xx:
-      // a cast failure is no `APIError`, so neither arm can take the other's.
+      // `where[eventType][equals]=bogus` raises SQLSTATE 22P02 on a forwarded `where`, and
+      // the root `afterError` mapping (`@/plugins/databaseErrors`) fires from `routeError`,
+      // which a handler catching its own errors never reaches (sydevs/SahajCloud#670).
+      // ⚠ Asked before the APIError arm below: a cast failure is no `APIError`.
       const mapped = mapPostgresCastError(error)
       if (mapped) {
         req.payload.logger.warn({

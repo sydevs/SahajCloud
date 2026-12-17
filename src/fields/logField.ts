@@ -5,29 +5,11 @@ import { z } from 'zod'
 import { jsonField } from './jsonField'
 
 /**
- * An **activity log**: what happened to a document and when, in a table a
- * manager can read. Emails sent about it, but also anything else worth a
- * record — a registration created, a listing verified, a booking cancelled.
+ * An **activity log**: what happened to a document and when, in a table a manager can read.
  *
- * **One row per entry**, not one JSON array per document. An append is then an
- * `INSERT` with bound parameters, which is what `@/lib/atomicWrites/appendLogEntry`
- * writes — a `jsonb` column could be merged only as escaped SQL text, because
- * the connection an append must run on takes no parameters (#1116 review).
- *
- * **Columns are declared here**, on the field, and travel to the renderer in
- * `admin.custom`. Declared rather than derived from whatever the entries happen
- * to carry, so the order and the headings hold even while a column is absent
- * from every entry so far. Omitting `columns` falls back to deriving them,
- * which keeps a new consumer zero-config.
- *
- * Display is **opt-in, inside `cells`**, and everything else on the entry is
- * machine data. That default is the important one: entries are read back as
- * data — `hasReminderForStage` decides whether to send by reading an entry's
- * stage and recipient — and a verification entry carries ten such fields.
- *
- * **A log is a record, not a query filter.** A job that needs to *find*
- * documents still wants a real dated column beside the log —
- * `followUpSentAt` stays exactly for that.
+ * **One row per entry**, not one JSON array per document, so an append is an `INSERT` with
+ * bound parameters (`@/lib/atomicWrites/appendLogEntry`). The connection it must run on takes
+ * no parameters, so a `jsonb` column could be merged only as escaped SQL text (#1116 review).
  */
 
 /** Entries beyond this are dropped, oldest first, on append. */
@@ -169,7 +151,12 @@ export interface LogFieldOptions {
   admin?: Omit<NonNullable<ArrayField['admin']>, 'components' | 'description' | 'readOnly'>
 }
 
-/** Never writable through the API: the writers are jobs and hooks passing `overrideAccess`. */
+/**
+ * Never writable through the API: the writers are jobs and hooks passing `overrideAccess`.
+ *
+ * **A log is a record, not a query filter.** A job that needs to *find* documents still wants
+ * a real dated column beside the log — `followUpSentAt` stays exactly for that.
+ */
 export function logField({
   name = 'activityLog',
   label = 'Activity Log',
@@ -184,18 +171,15 @@ export function logField({
     name,
     label,
     type: 'array',
-    // ⚠ `admin.readOnly` hides this in the admin UI only. The API needs a
-    // real lock: `user-submissions` accepts public creates, so a client
-    // could post a forged history the admin table renders as fact.
-    //
-    // ⚠ Clients, not everyone. The verify action writes the log at
-    // `overrideAccess: false` (`Events/lifecycle/verify.ts`), so denying
-    // every caller would drop the record of who verified the listing.
-    // `read` is locked for a second reason: reminder entries hold manager
-    // PII, which restricting `managers` cannot reach inside the row
-    // (#821). A denylist, not `managersOnlyFieldAccess`, so all three keys
-    // admit the same callers — equivalent, not wider.
+    // ⚠ `admin.readOnly` hides this in the admin UI only; the API needs a real lock, because
+    // `user-submissions` accepts public creates and a client could post a forged history the
+    // admin table renders as fact. A denylist, not `managersOnlyFieldAccess`, so all three
+    // keys admit the same callers — equivalent, not wider.
     access: {
+      // ⚠ Clients, not everyone: the verify action writes the log at `overrideAccess: false`
+      // (`Events/lifecycle/verify.ts`), so denying every caller would drop the record of who
+      // verified the listing. `read` is locked for a second reason — reminder entries hold
+      // manager PII, which restricting `managers` cannot reach inside the row (#821).
       read: read ?? notClient,
       create: notClient,
       update: notClient,
@@ -212,11 +196,10 @@ export function logField({
 }
 
 /**
- * ⚠ **Every column optional.** Payload validates a row on every save of the
- * document, including one that never touches the log, so a `required` column
- * makes a row written under an earlier shape permanently unsaveable.
- * {@link asLog} drops a row it cannot read, which is where the shape is
- * actually enforced.
+ * ⚠ **Every column optional.** Payload validates a row on every save of the document,
+ * including one that never touches the log, so a `required` column makes a row written
+ * under an earlier shape permanently unsaveable. {@link asLog} drops a row it cannot read,
+ * which is where the shape is enforced.
  */
 function entryFields(): Field[] {
   return [
@@ -226,8 +209,10 @@ function entryFields(): Field[] {
     jsonField({
       name: 'cells',
       schemaTitle: 'ActivityLogCells',
-      // Open on the keys, described on the value: a column a writer invents
-      // needs no schema change, and every value is still a `LogCell`.
+      // Open on the keys, described on the value: a column a writer invents needs no schema
+      // change, and every value is still a `LogCell`. Display is opt-in, inside `cells` —
+      // everything else on an entry is machine data, read back by code such as
+      // `hasReminderForStage`.
       schema: z.record(z.string(), logCellSchema).nullable(),
     }),
     jsonField({

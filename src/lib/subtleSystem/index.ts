@@ -1,15 +1,13 @@
 /**
  * The closed set of 12 subtle-system nodes (chakras + nadis).
  *
- * Shared across owners — the `subtle-system-nodes` collection (the `slug`
- * select options), the Meditations `fallbackTitle` hook, and the admin
- * `FrameEditor` components — so it lives in `src/lib/` per project-structure
- * rule 4 rather than in any one collection's folder. Keeping it here (instead of
- * the collection file) also means the client-side FrameEditor can import it
- * without dragging server-only collection/editor code into the browser bundle.
+ * In `src/lib/` because three owners read it — the `subtle-system-nodes` collection's `slug`
+ * options, the Meditations `fallbackTitle` hook, and the admin `FrameEditor` — and because
+ * `FrameEditor` is client-side: importing it from the collection file would drag server-only
+ * collection and editor code into the browser bundle.
  *
- * The migration that creates `subtle_system_nodes` seeds exactly these slugs;
- * adding/removing entries requires both a code change and a new migration.
+ * The migration creating `subtle_system_nodes` seeds exactly these slugs, so adding or
+ * removing one needs a new migration as well as a code change.
  */
 export const SUBTLE_SYSTEM_NODE_OPTIONS = [
   { label: 'Mooladhara', value: 'mooladhara' },

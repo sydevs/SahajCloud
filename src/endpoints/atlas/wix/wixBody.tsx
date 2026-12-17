@@ -2,26 +2,17 @@ import type { AtlasSeoEventContent, AtlasSeoRegionContent } from '../../response
 import type { AtlasSeoDocument } from '../seo/seoDocument'
 import type { ReactNode } from 'react'
 
+// ⚠ `.edge`, never the `react-dom/server` barrel, which Turbopack refuses anywhere in an
+// app graph, and this module is in `payload.config.ts`'s.
+// `tests/unit/server-render-import.spec.ts` holds the graph.
 import { renderToStaticMarkup } from 'react-dom/server.edge'
 
 /**
  * The crawlable body, as HTML, for a Wix page's `$w('#…').html` sink.
  *
- * ⚠ **This is the one place in the atlas SEO surface where we emit markup.**
- *
- * ⚠ **So React renders it, rather than a string template and an escaper.**
- * Every value is CMS text reaching somebody else's document, and
- * `renderToStaticMarkup` escapes every text node and attribute by construction
- * — the escaping `SahajAtlasWordpress/includes/seo.php` does has no call to
- * forget here. {@link safeUrl} is what React does **not** do.
- *
- * ⚠ **`.edge`, never the `react-dom/server` barrel**, which Turbopack refuses
- * anywhere in an app graph, and this module is in `payload.config.ts`'s.
- * `tests/unit/server-render-import.spec.ts` holds the graph.
- *
- * The structure mirrors `sahaj_atlas_seo_children` in the WordPress plugin, so
- * the two hosts show a crawler the same page — `tests/unit/wix-route-body.spec.ts`
- * pins the element order against that file.
+ * ⚠ **The one atlas SEO surface that emits markup, so React renders it**: CMS text lands
+ * in somebody else's document, and `renderToStaticMarkup` escapes every node and attribute
+ * by construction — no call to forget, as there is in `SahajAtlasWordpress/includes/seo.php`.
  */
 
 /**
@@ -102,6 +93,11 @@ function RegionBody({ content }: { content: AtlasSeoRegionContent }): ReactNode 
   )
 }
 
+/**
+ * ⚠ The structure mirrors `sahaj_atlas_seo_children` in the WordPress plugin, so the two
+ * hosts show a crawler the same page — `tests/unit/wix-route-body.spec.ts` pins the
+ * element order against that file.
+ */
 export function wixBodyHtml(seo: AtlasSeoDocument): string {
   return renderToStaticMarkup(
     seo.type === 'root' ? (

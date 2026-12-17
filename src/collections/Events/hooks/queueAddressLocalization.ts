@@ -6,19 +6,13 @@ import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Event } from '@/payload-types'
 
 /**
- * afterChange: queue `localizeEventAddress` when a published offline class's
- * address needs naming in every locale — it was first published, or its place,
- * its typed street or town, or its languages changed.
+ * afterChange: queue `localizeEventAddress` when a published offline class's address
+ * needs naming in every locale — it was first published, or its place, its typed street
+ * or town, or its languages changed.
  *
- * Read from `data` over `previousDoc`, never from `doc`: `doc` is the response,
- * narrowed by whatever `select` the caller sent (#1093), and `data` holds only
- * what this write sent, with the stored row standing in for the rest.
- *
- * ⚠ **A street or town typed over a Mapbox answer is copied everywhere.** The
- * save wrote it into one locale, and a manager who corrects an address means it
- * for every reader. The admin picker searches in the editing locale's language
- * (`AddressSearchField`), so an untouched answer reads back unchanged and
- * counts as no edit.
+ * Read from `data` over `previousDoc`, never from `doc`: `doc` is the response, narrowed
+ * by whatever `select` the caller sent (#1093), while `data` holds what this write sent
+ * and the stored row stands in for the rest.
  */
 export const queueAddressLocalization: CollectionAfterChangeHook<Event> = async ({
   data,
@@ -38,6 +32,10 @@ export const queueAddressLocalization: CollectionAfterChangeHook<Event> = async 
   if (!after.mapboxId) return doc
 
   const placeChanged = after.mapboxId !== before?.mapboxId
+  // ⚠ **A street or town typed over a Mapbox answer is copied everywhere.** The save
+  // wrote it into one locale, and a manager who corrects an address means it for every
+  // reader. The admin picker searches in the editing locale's language
+  // (`AddressSearchField`), so an untouched answer reads back unchanged and is no edit.
   const typedOver =
     !placeChanged && (after.street !== before?.street || after.city !== before?.city)
   const languagesChanged = !!data.languages && asKey(data.languages) !== asKey(previous?.languages)

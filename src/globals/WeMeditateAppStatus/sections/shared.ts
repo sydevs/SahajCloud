@@ -8,22 +8,15 @@ import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 // --- Locale scoping. Every read here copies the request it was handed; `runSection` copies nothing. ---
 
 /**
- * A copy for a read that names a different locale or fallback than the read
- * beside it — `prepare` runs several concurrently, and `createLocalReq`
- * assigns both onto whatever request it is handed (#982). An omitted
- * `fallbackLocale` is not the safe choice: Payload sanitises `undefined` back
- * to the locale's own fallback, undoing a `fallbackLocale: false` next to it.
+ * A copy for a read naming a different locale or fallback than the read beside it:
+ * `prepare` runs several concurrently, and `createLocalReq` assigns both onto whatever
+ * request it is handed (#982). Omitting `fallbackLocale` is no safer — Payload sanitises
+ * `undefined` back to the locale's own fallback, undoing a `fallbackLocale: false` beside it.
  *
- * ⚠ **Deliberately NOT trusted, though these reads are unpaginated.** A client
- * holds implicit read on this global (`wm-app-status` is in the
- * `wemeditate-app` project), and a selected readiness field fans its `afterRead`
- * out into *collection* reads on a copy of the caller's `req`, which get the
- * usage gates raw — so an API client's read of a readiness field is refused
- * from in here (#889). That is intended: this is an operator report over cookie
- * auth, and five of the six sections were already refused because their reads
- * pass no `select`. Wrapping these in `asTrustedReq` would relax that gate too
- * and open all six. `tests/int/globals-client-reads.int.spec.ts` pins the
- * refusal. A manager read is untouched — the gates return on a non-client.
+ * ⚠ **Deliberately NOT trusted, though these reads are unpaginated.** An API client's read
+ * of a readiness field is refused from in here (#889): its `afterRead` fans out into
+ * collection reads that get the usage gates raw. Intended, for an operator report over cookie
+ * auth; `asTrustedReq` would open all six. `tests/int/globals-client-reads.int.spec.ts` pins it.
  */
 export function isolatedReq(req?: PayloadRequest): PayloadRequest | undefined {
   return req ? localeIsolatedReq(req) : undefined
@@ -141,7 +134,7 @@ export function getWmAppConfig(
   return req ? memoizeOnRequest(req, `wmAppConfig:${locale}:${depth}`, load) : load()
 }
 
-// --- Lecture subtitle resolution — used by Section 3's lesson-referenced-subtitles. ---
+// --- Lecture subtitle resolution, read by the lectures section's `subtitles-available`. ---
 
 export function lectureHasSubtitlesForLocale(
   lecture: Record<string, unknown>,
@@ -171,7 +164,7 @@ export function lectureHasSubtitlesForLocale(
   return subs.some((s) => isRecord(s) && s.languageCode === locale && typeof s.url === 'string')
 }
 
-// --- App-card per-document checks (Section 7) — shared between launch-critical and other-cards groups since both apply the same four checks. ---
+// --- App-card per-document checks — the launch-critical and other-cards groups apply the same four. ---
 
 export function appCardChecks(card: Record<string, unknown>): CheckResult[] {
   const defaultView = isRecord(card.default) ? (card.default as Record<string, unknown>) : null

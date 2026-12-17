@@ -3,50 +3,36 @@ import type { Transcript } from '@/payload-types'
 /**
  * The transcript's two time bounds, and the phase they decide.
  *
- * Deliberately apart from `./schema`, which builds zod schemas at module
- * scope. The Transcript tab is a `'use client'` component and reads all of
- * this, so reaching it through that module would ship zod to the browser to
- * describe a shape only the server validates — the same reason
- * `lib/meditations/framesBeyondDuration.ts` sits apart from `frames.ts`, and
- * `lib/env/logLevels.ts` outside its barrel. One module rather than three:
- * the two bounds are coupled to each other and the phase is derived from one
- * of them, so a reader who has either has to have both.
+ * Apart from `./schema`, which builds zod at module scope: the Transcript tab is `'use client'`
+ * and reads all of this, so going through that module would ship zod to the browser for a
+ * server-only shape — as `lib/meditations/framesBeyondDuration.ts` and `lib/env/logLevels.ts` do.
  */
 
 /**
  * How long a processing transcript may stand before it counts as stalled.
  *
- * Far past any healthy run — it exists for a run lost to a restart, which
- * leaves the row `processing` with nothing left to finish it. The collection
- * passes it to `jobStage.staleAfterMs`, and the Transcript tab measures
- * `updatedAt` against it, so the row's Edit view and the tab go stale
- * together.
+ * Far past any healthy run — it exists for a run lost to a restart, which leaves the row
+ * `processing` with nothing to finish it. The collection passes it to `jobStage.staleAfterMs`
+ * and the Transcript tab measures `updatedAt` against it, so both go stale together.
  *
- * ⚠ **It is measured from the request, not from the pick-up.** The row's
- * `updatedAt` is stamped when a recording is asked for, and the run can start
- * a whole `transcription` tick later — that queue's cron is the safety net for
- * a lost kick, so its interval is the worst-case lateness — and then spend
- * Lemonfox's 5-minute request timeout. Below that sum a run the safety net
- * picked up reads `stalled` while it is working, and the retry the tab then
- * offers deletes the row under it. `job-schedules.spec.ts` derives the sum
- * from the cron and the timeout themselves.
+ * ⚠ **It is measured from the request, not from the pick-up.** `updatedAt` is stamped when a
+ * recording is asked for; the `transcription` cron that catches a lost kick can pick it up a tick
+ * later, and the run then spends Lemonfox's 5-minute timeout. Below that sum a working run reads
+ * `stalled` and the tab's retry deletes the row under it — `job-schedules.spec.ts` derives it.
  */
 export const TRANSCRIPTION_STALL_MS = 30 * 60 * 1000
 
 /**
- * How long after a transcript was asked for another request for the same
- * meditation is refused.
+ * How long after a transcript was asked for another request for the same meditation is refused.
  *
- * Eligibility bounds nothing on its own: a vendor error that returns in two
- * seconds leaves the row `failed` and the control live again, so one meditation
- * could pay for a run as fast as an editor can click (#984). The existing row's
- * `createdAt` is the instant of the last request and no later write moves it, so
- * this needs no column and no migration.
+ * Eligibility bounds nothing on its own: a vendor error that returns in two seconds leaves the
+ * row `failed` and the control live again, so one meditation could pay for a run as fast as an
+ * editor can click (#984). `createdAt` already holds the last request, so this needs no column.
  *
- * ⚠ **It must stay at or under `TRANSCRIPTION_STALL_MS`.** A `stalled` row is by
- * definition that old, so a longer cooldown would make the one phase nothing
- * else can clear permanently unretryable, behind a control that always refuses.
- * `tests/unit/transcript-throttle.spec.ts` holds that bound.
+ * ⚠ **It must stay at or under `TRANSCRIPTION_STALL_MS`.** A `stalled` row is by definition that
+ * old, so a longer cooldown would leave the one phase nothing else can clear permanently
+ * unretryable, behind a control that always refuses — `tests/unit/transcript-throttle.spec.ts`
+ * holds that bound.
  */
 export const RETRANSCRIBE_COOLDOWN_MS = 10 * 60 * 1000
 
@@ -59,11 +45,10 @@ export const RETRANSCRIBE_COOLDOWN_MS = 10 * 60 * 1000
 export type TranscriptPhase = 'none' | 'pending' | 'stalled' | 'failed' | 'completed'
 
 /**
- * How far a meditation's transcript has got: which notice the Transcript tab
- * shows, and which answer `POST /api/meditations/:id/transcribe` gives. No row
- * means never transcribed: a replaced recording takes its row with it and a
- * fresh one is queued at once, so there is no out-of-date transcript to keep on
- * screen.
+ * How far a meditation's transcript has got: which notice the Transcript tab shows, and which
+ * answer `POST /api/meditations/:id/transcribe` gives. No row means never transcribed — a
+ * replaced recording takes its row with it and a fresh one is queued at once, so no out-of-date
+ * transcript stays on screen.
  *
  * An unparseable `updatedAt` keeps the wait, as it does in `jobStage`.
  *

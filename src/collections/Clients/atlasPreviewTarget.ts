@@ -40,27 +40,23 @@ export async function atlasPreviewTarget(opts: {
 /**
  * Whether the region a service's map opens on holds a class the map will draw.
  *
- * ⚠ **The feed's own predicate, never a copy of it.** A clause here that the
- * map does not apply tells a manager their region is empty beside a map with a
- * pin on it. A class attaches to a city **or** to a venue beneath it, so the
- * whole subtree counts, and Worldwide asks the same question with no region
- * clause at all.
- *
- * `overrideAccess: true` because the question is what a visitor sees, not what
- * the manager looking at this tab may read. `limit: 1` with `pagination: false`
- * is an existence test: Payload runs no `COUNT(DISTINCT id)` there, so Postgres
- * stops at the first matching row rather than aggregating a whole country — and
- * this resolves on every render and every save of the document, panel open or
- * not, since `livePreview.url` cannot see whether anyone is looking.
+ * ⚠ **The feed's own predicate, never a copy of it.** A clause here the map does
+ * not apply tells a manager their region is empty beside a map with a pin on it.
  */
 async function hasVisibleClasses(regionId: null | number, req: PayloadRequest): Promise<boolean> {
   let subtree: undefined | Where
 
+  // A class attaches to a city **or** to a venue beneath it, so the whole subtree
+  // counts, and Worldwide asks the same question with no region clause at all.
   if (regionId !== null) {
     const { chainById } = await getRegionTree(req)
     subtree = { region: { in: descendantRegionIds(chainById, regionId) } }
   }
 
+  // `overrideAccess: true`: the question is what a visitor sees, not what the manager
+  // looking at this tab may read. `limit: 1` with `pagination: false` is an existence
+  // test — no `COUNT(DISTINCT id)`, so Postgres stops at the first matching row rather
+  // than aggregating a country, and this resolves on every render and save of the row.
   const { docs } = await req.payload.find({
     collection: 'events',
     depth: 0,

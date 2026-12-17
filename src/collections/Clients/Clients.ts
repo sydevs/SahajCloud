@@ -65,20 +65,15 @@ const domainSchema: JSONSchema4 = {
 
 /**
  * What the checks store about **one** map page, the service's atlas address
- * included (sydevs/SahajAtlasWeb#667). Payload generates
- * `ClientMapPageRecord` from this **and** compiles it to a validator that runs
- * on write; the aliases in `@/lib/clients/verification` derive from the
- * generated type, so this shape is their single source (#671).
- *
- * **Raw JSON Schema rather than Zod**, because the shape is assembled as data:
- * three properties are `enum`s spliced from that module's exported const
- * arrays. Round-tripping those through Zod only to convert them back buys
- * nothing.
- *
- * ⚠ **`title` is what names the generated interface**, since this schema sits
- * under `additionalProperties` rather than at a field of its own.
+ * included (sydevs/SahajAtlasWeb#667). `ClientMapPageRecord` generates from this and
+ * Payload compiles it to a write validator, and the aliases in
+ * `@/lib/clients/verification` derive from that type, so this shape is their one source (#671).
  */
 const mapPageRecordSchema: JSONSchema4 = {
+  // Raw JSON Schema, not Zod: the shape is assembled as data, three of its properties
+  // `enum`s spliced from that module's exported const arrays.
+  // ⚠ **`title` is what names the generated interface**, since this schema sits under
+  // `additionalProperties` rather than at a field of its own.
   title: 'ClientMapPageRecord',
   type: 'object',
   additionalProperties: false,
@@ -97,9 +92,7 @@ const mapPageRecordSchema: JSONSchema4 = {
         at: { type: 'string' },
         // The element's box while the widget reported it too small to browse in
         // (#1264). Written only then, so its presence is the verdict. Optional
-        // for the reason `routingProbe` below is: this object is closed and
-        // validated on every save, so a required key here would strand every
-        // row verified before it.
+        // for the reason `routingProbe` below is.
         tooSmall: {
           type: 'object',
           additionalProperties: false,
@@ -132,15 +125,11 @@ const mapPageRecordSchema: JSONSchema4 = {
         failedAttempts: { type: 'number', minimum: 0 },
       },
     },
-    // Optional, and outside `required` above, for the same reason
-    // `routingProbe` is: this object is closed and validated on every save of
-    // the document, so a required key here would strand every row written
-    // before #1055. Its inner shape is closed, since `nextSeoCheckState` is
-    // its only writer.
+    // Optional for the reason `routingProbe` is, and closed inside, since
+    // `nextSeoCheckState` is its only writer (#1055).
     //
-    // ⚠ The post-install SEO checks are a **warning channel**: a failure here
-    // means the embed is present and publishing with one `<head>` field wrong,
-    // never that it is gone. Nothing in this block reaches `failureCount`.
+    // ⚠ The post-install SEO checks are a **warning channel**: a wrong `<head>`
+    // field on a present, publishing embed. Nothing here reaches `failureCount`.
     seo: {
       type: 'object',
       additionalProperties: false,
@@ -186,13 +175,10 @@ const mapPageRecordSchema: JSONSchema4 = {
 }
 
 /**
- * A row's `site` group, for the two compatibility fields and the `domain` column
- * below: from the read itself when its `select` carried it, else one memoized
- * read by id — the widget selects `allowedDomains` and `canonical`, never
- * `site`.
- *
- * Read without `req`: an afterRead also runs on a write's response, and a nested
- * read joining that transaction can roll the write back (`src/collections/AGENTS.md`).
+ * A row's `site` group: from the read itself when its `select` carried it, else one
+ * memoized read by id — the widget selects `allowedDomains` and `canonical`, never
+ * `site`. Read without `req`: an afterRead also runs on a write's response, and a
+ * nested read joining that transaction rolls the write back (`src/collections/AGENTS.md`).
  */
 async function siteOf(req: PayloadRequest, data: unknown): Promise<SiteFields | null> {
   const row = data as { id?: unknown; site?: SiteFields | null } | null | undefined
@@ -224,30 +210,17 @@ const siteDomainValidate = (value: string | null | undefined) =>
 /**
  * Shows the Config, Usage and Diagnostics tabs to admins alone.
  *
- * ⚠ **A false condition also skips server-side validation** — Payload runs no
- * `required` and no `validate` behind it — so a write with no user (a job, a
- * seed, an endpoint writing with `overrideAccess`) must pass, or every JSON
- * Schema and `required` check in these tabs stops running for it. A non-admin
- * manager does skip them, which is safe only because every field in these tabs
- * is admin-write-locked (`lockTabs`) or virtual: nothing a manager sends there can land.
+ * ⚠ **A false condition also skips server-side validation**, so a write with no
+ * user (a job, a seed, an `overrideAccess` endpoint) must pass, or no `required` and
+ * no JSON Schema check in these tabs runs for it. `lockTabs` makes a manager's skip safe.
  */
 const adminTabs: Condition = (_data, _siblingData, { user }) => !user || isAdminManager(user)
 
 /**
- * Every data field of a conditional tab, write-locked to whoever the tab is
- * shown to: an admin for the `adminTabs` ones, an admin or a service with the
- * atlas role for the Atlas tab.
- *
- * ⚠ **The lock is what makes the condition's skipped validation safe** — a
- * false condition runs no `required` and no `validate` — so it is stamped here
- * rather than written per field, and a field added to such a tab later cannot
- * ship writable, unvalidated, by a listed manager. It ANDs with a field's own
- * write rule.
- *
- * ⚠ **A rule is matched by the condition's own function reference, so a tab
- * whose condition is written inline matches nothing.** That is why an
- * unmatched conditional tab throws at config build rather than shipping
- * unlocked: there is no other signal, and the tab looks correct either way.
+ * Every data field of a conditional tab, write-locked to whoever the tab is shown
+ * to. ⚠ **The lock is what makes the condition's skipped validation safe** — a
+ * false condition runs no `required` and no `validate` — so a field added to such
+ * a tab later cannot ship writable and unvalidated. It ANDs with its own write rule.
  */
 function lockTabs(tabs: Tab[]): Tab[] {
   const and = (own: FieldAccess | undefined, rule: FieldAccess): FieldAccess =>
@@ -275,6 +248,9 @@ function lockTabs(tabs: Tab[]): Tab[] {
   return tabs.map((tab) => {
     if (!tab.admin?.condition) return tab
     const rule = TAB_WRITE_RULES.get(tab.admin.condition)
+    // ⚠ A rule is matched by the condition's own function reference, so a tab whose
+    // condition is written inline matches nothing. Throwing at config build is the only
+    // signal there is: the tab looks correct either way, and would ship unlocked.
     if (!rule) {
       const name = 'name' in tab ? tab.name : JSON.stringify(tab.label)
       throw new Error(
@@ -303,14 +279,10 @@ const hasMailingList = (data: { mailingList?: { provider?: string | null } | nul
   Boolean(data?.mailingList?.provider)
 
 /**
- * Which of the provider-specific fields each provider shows.
- *
- * A record rather than a provider comparison inside each `admin.condition`,
- * because `Condition`'s `data` is untyped: a mistyped provider literal compiles,
- * reads false, and hides the field — and with it Payload's `required`, which is
- * gated on the same condition — so the row saves with no credential at all.
- * Keyed on the derived union, so a fifth provider does not compile until it
- * answers for each field.
+ * A record rather than a provider comparison inside each `admin.condition`: with
+ * `Condition`'s `data` untyped, a mistyped provider literal compiles, reads false, and
+ * hides the field — and with it the `required` gated on the same condition — so the
+ * row saves with no credential. Keyed on the union, so a fifth provider must answer.
  */
 const PROVIDER_FIELDS: Record<
   MailingListProvider,
@@ -332,13 +304,10 @@ const providerShows = (
 }
 
 /**
- * How to set each provider up, under the provider select (`SelectDescription`):
- * where its List ID and key live, and what it does about confirmation emails.
- *
+ * How to set each provider up, under the provider select (`SelectDescription`).
  * **Only Mailchimp and CleverReach have a per-call opt-in lever**
- * (`PROVIDER_FIELDS`), so only those two get the confirmation checkbox. For the
- * other two this text is what stands in its place — a checkbox the CMS cannot
- * honour would be a promise it breaks.
+ * (`PROVIDER_FIELDS`), so only those two get the confirmation checkbox; for the other
+ * two this text stands in its place, a checkbox the CMS cannot honour being a lie.
  */
 const PROVIDER_SETUP: Record<MailingListProvider, string> = {
   mailchimp:
@@ -352,26 +321,19 @@ const PROVIDER_SETUP: Record<MailingListProvider, string> = {
 }
 
 /**
- * Where a client's mailing-list provider is configured. Choosing a provider is
- * what turns the list on.
- *
- * **Shown on the Atlas tab, so only to a service with the atlas role.** Delivery
- * reads a stored list whatever the roles, so a service without the role keeps
- * one it already has; it simply cannot be edited here.
- *
- * ⚠ **Every field carries `managersOnlyFieldAccess`, and that is the security
- * boundary rather than a nicety.** Self-access lets a published key read its own
- * row whole over `GET /api/clients/me`, which project membership never
- * reaches — without the lock a service would read back its own provider secret.
- * `admin.condition` covers only the UI.
- *
- * `required` plus a false `admin.condition` is the whole "required once a
- * provider is chosen" rule: Payload skips `required` while the condition is false.
+ * Where a client's mailing-list provider is configured. Choosing a provider is what
+ * turns the list on. **Shown on the Atlas tab, so only to a service with the atlas
+ * role** — delivery reads a stored list whatever the roles, so a service without the
+ * role keeps one it already has and simply cannot edit it here.
  */
 const mailingListGroup: Field = {
   name: 'mailingList',
   type: 'group',
   label: 'Mailing List',
+  // ⚠ **The security boundary, not a nicety.** Self-access lets a published key read
+  // its own row whole over `GET /api/clients/me`, which project membership never
+  // reaches, so without this lock a service would read back its own provider secret.
+  // `admin.condition` covers only the UI.
   access: {
     read: managersOnlyFieldAccess,
     create: managersOnlyFieldAccess,
@@ -380,6 +342,8 @@ const mailingListGroup: Field = {
   admin: {
     description: 'Add people who sign up for news on this site to your own mailing list.',
   },
+  // `required` plus a false `admin.condition` is the whole "required once a provider
+  // is chosen" rule: Payload skips `required` while the condition is false.
   fields: [
     {
       type: 'row',
@@ -476,21 +440,17 @@ export const Clients: CollectionConfig = {
     useAsTitle: 'label',
     defaultColumns: ['label', 'domain', 'enabled'],
     /**
-     * The service's own atlas, so a manager sees their colours and logo on the
-     * real map while they choose them (#1110).
-     *
-     * ⚠ **Through `livePreviewUrl`, never a bare URL** — a falsy one persists
-     * "closed" as that editor's preference for the whole collection
-     * (`src/lib/livePreview/unavailable.ts`).
-     *
-     * ⚠ **A region change re-resolves this and reloads the panel.** Accepted:
-     * only an admin sets `region`, and only on the Config tab.
-     *
-     * `atlasPreviewTarget` decides between the map and an explanation, and
-     * costs a `regions` read plus one `events` count on each resolution.
+     * The service's own atlas, so a manager sees their colours and logo on the real
+     * map while they choose them (#1110). ⚠ **A region change re-resolves this and
+     * reloads the panel.** Accepted: only an admin sets `region`, and only on the
+     * Config tab.
      */
     livePreview: {
       breakpoints: [{ label: 'Mobile', name: 'mobile', width: 390, height: 844 }],
+      // ⚠ Through `livePreviewUrl`, never a bare URL — a falsy one persists "closed"
+      // as that editor's preference for the whole collection
+      // (`src/lib/livePreview/unavailable.ts`). `atlasPreviewTarget` decides between the
+      // map and an explanation, at a `regions` read plus one `events` count each time.
       url: async ({ data, locale, req }) =>
         livePreviewUrl({
           base: serverEnv.SAHAJATLAS_URL,
@@ -502,22 +462,17 @@ export const Clients: CollectionConfig = {
       views: {
         edit: {
           /**
-           * The Install tab: how one non-technical volunteer gets the atlas onto
-           * their own site, with this service's key and address filled in (#1055).
-           *
-           * ⚠ **A document view, not a root one**, which is what makes its access
-           * gate the row's own. Payload only routes here with read access to the
-           * document, and for `clients` that comes from the document-manager path
-           * — so a manager of another service never reaches it, and
-           * `requireAdminAccess` (which guards *root* views declaring a `path`)
-           * is not the gate here. `InstallView` re-reads the row with
-           * `overrideAccess: false` anyway, because it reveals the API key.
-           *
-           * Every service shows the tab; one without the atlas role has nothing
-           * to install, and `InstallView` says so there.
+           * The Install tab: how one non-technical volunteer gets the atlas onto their
+           * own site, with this service's key and address filled in (#1055). Every
+           * service shows the tab; one without the atlas role has nothing to install,
+           * and `InstallView` says so there.
            */
           install: {
             Component: '@/components/admin/InstallGuide/InstallView',
+            // ⚠ A document view, not a root one, so its gate is the row's own read
+            // access — the document-manager path, for `clients`. `requireAdminAccess`,
+            // which guards *root* views declaring a `path`, is not the gate here.
+            // `InstallView` re-reads at `overrideAccess: false`, since it reveals the key.
             path: '/install',
             tab: {
               label: 'Install',
@@ -530,11 +485,10 @@ export const Clients: CollectionConfig = {
       },
     },
   },
-  // No drafts: one row per service. `enabled` is the switch a key works by
-  // (`bypassPermissions`, `requireActiveClient`), so nothing about a service
-  // waits on a publish, and nothing reverts what the usage plugin and the embed
-  // report write straight to the row — a draft collection rebuilds every save
-  // from its latest version row, which neither of those writes reaches.
+  // No drafts: one row per service, and `enabled` is the switch a key works by
+  // (`bypassPermissions`, `requireActiveClient`). A draft collection rebuilds every
+  // save from its latest version row, which would revert what the usage plugin and
+  // the embed report write straight to the row.
   fields: [
     {
       // While the atlas install is unfinished, a banner pointing at the Install tab.
@@ -546,15 +500,12 @@ export const Clients: CollectionConfig = {
       // ⚠ Top level, beside `tabs`, never inside it — `mergeBaseFields` matches
       // the auth base field by name only at the level it is handed, so a nested
       // copy sanitizes to two `apiKey` fields (#822, docs/rules/access.md).
-      //
-      // `create` and `update` are unreachable today — no client role names
-      // `clients` and #827 withdrew client self-update, so nothing untrusted
-      // gets as far as field access. Kept deliberately: this is the one field
-      // whose value an attacker would choose rather than read, and the grant
-      // above it has already been widened once. Manager regeneration is
-      // unaffected — the lock passes any `managers` caller.
       name: 'apiKey',
       type: 'text',
+      // `create` and `update` are unreachable today — no client role names `clients`
+      // and #827 withdrew client self-update. Kept deliberately: this is the one field
+      // whose value an attacker would choose rather than read, and the grant above it
+      // has been widened once already. The lock passes any `managers` caller.
       access: {
         read: managersOnlyFieldAccess,
         create: managersOnlyFieldAccess,
@@ -946,11 +897,10 @@ export const Clients: CollectionConfig = {
       ],
     },
     {
-      // Not `locale`: this is the service's own preferred language, not a
-      // localization locale, and the old name read as one — `clients` is not a
-      // localized collection (#980). Set from the Install tab. It is a language (`pt`) where a
-      // page's marker names a locale (`pt-BR`), so the two compare only through
-      // `localeForLanguage`, which also reads unset as English.
+      // Not `locale`: the service's own preferred language, not a localization locale,
+      // and `clients` is not a localized collection (#980). Set from the Install tab.
+      // It is a language (`pt`) where a page's marker names a locale (`pt-BR`), so the
+      // two compare only through `localeForLanguage`, which reads unset as English.
       name: 'language',
       type: 'select',
       options: getLanguageOptions(),

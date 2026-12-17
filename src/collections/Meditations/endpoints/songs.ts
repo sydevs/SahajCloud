@@ -75,19 +75,12 @@ const openapi = {
 /**
  * GET /api/meditations/:id/songs
  *
- * Returns the songs offered as background music for a meditation: every `song`
- * tagged with the meditation's single `songTag` that is flagged
- * `includeForMeditations`, in randomized order, capped at an internal limit of
- * 100. Each result is trimmed to `{ id, title, url, tags }` (tags as song-tag
- * IDs), honouring Payload's `select` query param within that allowlist.
+ * The songs offered as background music: every `song` carrying the meditation's
+ * `songTag` and flagged `includeForMeditations`, shuffled and capped at 100.
+ * `select` is honoured within a `{ id, title, url, tags }` allowlist.
  *
- * Mirrors the sibling `/related-lectures` endpoint in auth (active-client only),
- * trusted-req forwarding, and response conventions. The data join (meditation →
- * songTag → songs) and shuffle live server-side so the mobile client gets the
+ * The join and the shuffle are server-side so the mobile client gets the
  * pre-shuffled candidate set in one round-trip without over-fetching.
- *
- * Responds with the full Payload paginated envelope (`docs` + pagination
- * metadata), matching the built-in REST list shape.
  */
 export const meditationSongs: Endpoint = {
   path: '/:id/songs',

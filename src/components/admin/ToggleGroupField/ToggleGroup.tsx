@@ -39,46 +39,9 @@ export type ToggleGroupProps = (SingleSelectProps | MultiSelectProps) & {
 }
 
 /**
- * Toggle Button Group Component
- *
- * A pure UI component with two visually distinct modes:
- * - Single-select: connected segmented control (iOS-style) — buttons joined in a row
- * - Multi-select: separated pill-shaped buttons with gaps — each button looks independent
- *
- * Features:
- * - Single-select mode (default): radio behavior, connected buttons, one selected at a time
- * - Multi-select mode (`hasMany: true`): checkbox behavior, separated pill buttons, toggle on/off
- * - Keyboard navigation (arrow keys)
- * - Read-only support
- * - Accessible with ARIA labels and roles
- * - Responsive styling using PayloadCMS theme variables
- *
- * This is a controlled component - parent must manage value state.
- *
- * @example Single-select
- * ```tsx
- * <ToggleGroup
- *   value={selectedValue}
- *   onChange={setSelectedValue}
- *   options={[
- *     { label: 'Draft', value: 'draft' },
- *     { label: 'Published', value: 'published' },
- *   ]}
- * />
- * ```
- *
- * @example Multi-select
- * ```tsx
- * <ToggleGroup
- *   hasMany
- *   value={selectedValues}
- *   onChange={setSelectedValues}
- *   options={[
- *     { label: 'Morning', value: 'morning' },
- *     { label: 'Evening', value: 'evening' },
- *   ]}
- * />
- * ```
+ * Two visually distinct modes: single-select draws one connected segmented
+ * control, and `hasMany` draws separated pills that toggle independently.
+ * Arrow keys move between the choices. Controlled — the parent owns the value.
  */
 /** The gap between separated pills, and between a group and its clear button. */
 const GAP = 'calc(var(--base) * 0.3)'

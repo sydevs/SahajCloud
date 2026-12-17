@@ -12,11 +12,9 @@ interface CountryRegionEntry {
 }
 
 /**
- * Imported from `country-region-data`'s bundled JSON (a plain array of
- * `{ countryName, countryShortCode, regions: [{ name, shortCode }] }`). The
- * JSON entry point is used — rather than the package's JS builds — because its
- * ESM/CJS/UMD default-export shapes differ across loaders (Payload CLI, Vitest,
- * the admin bundler); a JSON import resolves uniformly everywhere.
+ * The JSON entry point of `country-region-data`, not its JS builds: their ESM/CJS/UMD
+ * default-export shapes differ across loaders (Payload CLI, Vitest, the admin bundler),
+ * while a JSON import resolves uniformly everywhere.
  */
 const countries = countryRegionData as CountryRegionEntry[]
 

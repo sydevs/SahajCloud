@@ -31,13 +31,10 @@ type Notice = {
 }
 
 /**
- * The four phases with nothing to read, as one table of notices. Declared
- * rather than branched so the four cannot drift into three kinds of thing.
+ * The four phases with nothing to read, as one table, so they cannot drift apart.
  *
- * ⚠ **Which of them offer a retry is not a column here.**
- * `transcriptPhaseIsRetryable` answers that, and the endpoint refuses from the
- * same function — a column would be a second copy of the rule, free to
- * disagree with no test failing.
+ * ⚠ **Which of them offer a retry is not a column here.** `transcriptPhaseIsRetryable`
+ * answers that, and the endpoint refuses from that same function.
  */
 const NOTICES: Record<Exclude<TranscriptPhase, 'completed'>, Notice> = {
   failed: { title: 'Transcription failed', type: 'error' },

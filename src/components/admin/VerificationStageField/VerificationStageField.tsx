@@ -26,11 +26,9 @@ function stepClassName(step: TrackerStep): string {
 }
 
 /**
- * Read-only visualization of `verificationStage`: a vertical tracker of the
- * journey the event is on — Unverified → Denied → Verified for a pre-adoption
- * listing, Verified → Reminders → Expired once a manager owns it — with a
- * one-line caption per step, the relevant date, and the current step
- * highlighted. See `./timeline` for the journeys and their copy.
+ * Read-only visualization of `verificationStage`: a vertical tracker of the journey
+ * the event is on, with a one-line caption per step, the relevant date and the
+ * current step highlighted. `./timeline` holds the journeys and their copy.
  */
 const VerificationStageField: FieldClientComponent = ({ field }) => {
   const { label } = field as SelectFieldClient

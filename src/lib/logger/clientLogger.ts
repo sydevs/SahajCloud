@@ -1,18 +1,8 @@
 /**
  * Minimal client-side logging utility
  *
- * For use in React client components that don't have access to Payload's logger.
- * Controlled by NEXT_PUBLIC_LOG_LEVEL environment variable.
- *
- * Note: For server-side code, use `payload.logger` instead.
- *
- * @example
- * ```tsx
- * 'use client'
- * import { clientLogger } from '@/lib/logger/clientLogger'
- *
- * clientLogger.error('Upload failed', error, { component: 'FileUploader' })
- * ```
+ * For React client components, which cannot reach Payload's logger. Level comes
+ * from NEXT_PUBLIC_LOG_LEVEL. Server-side code uses `payload.logger` instead.
  */
 // ⚠ `@sentry/nextjs`, never `@sentry/react` — see `src/components/ErrorBoundary.tsx`.
 import * as Sentry from '@sentry/nextjs'

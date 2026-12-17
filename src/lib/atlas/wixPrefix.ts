@@ -1,18 +1,14 @@
 /**
  * What a Wix router prefix may be — one rule, read by three places.
  *
- * ⚠ **The tab's whole value is telling a volunteer the answer before they
- * publish, so "accepted by the tab, refused by the endpoint" must be
- * unreachable.** It was reachable while the pattern was declared three times:
- * in the Install tab's templates, in the `GET /api/atlas/wix/sitemap` query
- * schema, and again as a string in the OpenAPI document, each asserting in prose
- * that the others applied "the identical rule".
+ * ⚠ **The tab's whole value is telling a volunteer the answer before they publish, so
+ * "accepted by the tab, refused by the endpoint" must be unreachable.** It was reachable
+ * while the pattern was declared three times: the Install tab's templates, the
+ * `GET /api/atlas/wix/sitemap` query schema, and a string in the OpenAPI document.
  *
- * Lives here, in `src/lib/atlas/` beside `canonicalUrl.ts`, because its
- * consumers span an endpoint, an admin component and its OpenAPI operation — and
- * because it has to stay importable from a `'use client'` module. **It imports
- * nothing**, deliberately, so it pulls nothing into the admin bundle
- * (`tests/unit/client-bundle-safety.spec.ts`, #633).
+ * It lives here because its consumers span an endpoint, an admin component and its OpenAPI
+ * operation, and must stay importable from a `'use client'` module. **It imports nothing**,
+ * so it pulls nothing into the admin bundle (`tests/unit/client-bundle-safety.spec.ts`, #633).
  */
 
 /**

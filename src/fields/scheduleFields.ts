@@ -421,9 +421,8 @@ function buildExclusionsField({ hasExclusions }: SubFieldConfig): Field[] {
  * The end of the final occurrence (local end-of-day as a UTC instant), or `null`
  * for an open-ended recurrence.
  *
- * A real column rather than a virtual field precisely so "has this schedule run
- * out?" can appear in a `where` (see `@/lib/schedule/scheduleStatus`). Indexed:
- * the public event feeds filter on it on every read.
+ * A real column, not a virtual field, so "has this schedule run out?" can appear in a `where`
+ * (`@/lib/schedule/scheduleStatus`). Indexed: the public event feeds filter on it every read.
  */
 function buildLastDateField(): Field {
   return {

@@ -2,14 +2,13 @@
  * Which services a page belongs to — the website, the app, or both — read from
  * each service's own configuration global, never from the page itself.
  *
- * A page belongs to a service when that service's configuration names it in
- * any page field (the home page, a menu list, an app slot), or when the page
- * carries one of the tags that configuration lists under "Page tags". There is
- * no second publish control: an editor places a page by listing or tagging it.
+ * A page belongs to a service when that service's configuration names it in any page
+ * field (the home page, a menu list, an app slot), or when the page carries one of the
+ * tags that configuration lists under "Page tags". There is no second publish control.
  *
- * The page fields are read off the global's built config rather than listed
- * here, so a page field added to either configuration places its pages with no
- * change in this file. `docs/rules/access.md` carries the rule.
+ * The page fields come off the global's built config rather than a list here, so a page
+ * field added to either configuration places its pages with no change here
+ * (`docs/rules/access.md`).
  */
 import type { FlattenedField, GlobalSlug, PayloadRequest } from 'payload'
 
@@ -41,17 +40,15 @@ export interface ServicePages {
 }
 
 /**
- * The pages one service places, derived at most once per request: a page's read
- * clause asks, and so does the sidebar table beside it
- * (`memoizeOnRequest` says why the promise is what is kept).
+ * The pages one service places, derived at most once per request: a page's read clause
+ * asks, and so does the sidebar table beside it (`memoizeOnRequest` says why the promise
+ * is what is kept).
  *
- * ⚠ **`req` keys the memo and is not forwarded.** A page's afterRead hooks also
- * run on a write's response while its transaction is open, and a nested read
- * that joins it takes the write down with it if it fails
- * (`src/collections/AGENTS.md`). The configuration is committed state, so its
- * own connection is the right one. The read runs on our authority, so no client
- * `select` gate or usage meter applies, and no access check can ask for this
- * same promise.
+ * ⚠ **`req` keys the memo and is not forwarded.** A page's afterRead hooks also run on a
+ * write's response while its transaction is open, and a nested read that joins it takes
+ * the write down with it if it fails (`src/collections/AGENTS.md`). The configuration is
+ * committed state, so its own connection is the right one. The read runs on our own
+ * authority, so no client `select` gate, usage meter or access check joins it.
  */
 export function loadServicePages(req: PayloadRequest, service: PageService): Promise<ServicePages> {
   const slug = PAGE_SERVICE_GLOBALS[service]

@@ -13,18 +13,14 @@ type BeforeSchedule = NonNullable<
 /**
  * Queue the sweep even while a lost run of it still sits `processing`.
  *
- * `defaultBeforeSchedule` counts such a row as active and refuses, and this
- * sweep is the only thing that ever settles one — so the schedule would never
- * be consulted again, with no error and no job row to show for it. Past
- * {@link STALE_JOB_MS} a `processing` row is no longer evidence of a live run,
- * so it stops blocking here. The run this lets through is what cancels it: a
- * window says which rows are lost, and a write is what recovers one.
- *
- * ⚠ **Delegate first, and only narrow the refusal.** The count below mirrors
- * `defaultBeforeSchedule`'s own, minus the rows past the window, so that
- * function stays the authority on every other reason not to queue.
+ * `defaultBeforeSchedule` counts such a row as active and refuses, and this sweep is the only
+ * thing that ever settles one — so the schedule would never be consulted again, with no error
+ * and no job row to show for it. Past {@link STALE_JOB_MS} it is no longer evidence of a run.
  */
 const scheduleUnlessRunning: BeforeSchedule = async (args) => {
+  // ⚠ **Delegate first, and only narrow the refusal.** The count below mirrors
+  // `defaultBeforeSchedule`'s own, minus the rows past the window, so that function stays the
+  // authority on every other reason not to queue.
   const scheduled = await args.defaultBeforeSchedule(args)
   if (scheduled.shouldSchedule) return scheduled
 

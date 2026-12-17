@@ -27,18 +27,15 @@ export const DEACTIVATED_MESSAGE =
 /**
  * POST /api/managers/invite-by-email
  *
- * The manager pickers' "Invite" option: finds the account an email belongs
- * to, or opens one once the caller supplies a name, and hands back its id.
- * Assigning it is the form's Save, under the field locks (`docs/rules/access.md`).
+ * The pickers' "Invite": finds the account an email belongs to, or opens one once
+ * the caller names them. Assigning it is the form's Save (`docs/rules/access.md`).
  *
  * Auth: intentionally NOT `requireActiveClient`. An admin-panel manager is the
  * only caller, and `managers` sits in no project, so it has no OpenAPI entry.
  *
  * ⚠ **Its answer tells the caller whether the address already has an account**,
- * and that an existing one was deactivated (owner decision, 2026-12-02). The
- * account's other fields stay behind #908's locks: an existing account's id and
- * `name` are all that come back, and the picker shows that name on its chip
- * as soon as the id lands in the field.
+ * and that an existing one was deactivated (owner decision, 2026-12-02). Only the
+ * id and `name` come back; #908's locks hold every other field.
  */
 export const inviteByEmail: Endpoint = {
   path: '/invite-by-email',

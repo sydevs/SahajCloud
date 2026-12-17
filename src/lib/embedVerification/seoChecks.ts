@@ -18,20 +18,10 @@ import { attribute, elements, firstAttribute, tags } from './htmlRead'
 import { decodeEntities } from './readinessMarker'
 
 /**
- * Whether a verified embed is actually publishing the metadata we gave it
- * (#1055): what a **crawler** sees — raw HTML, no JavaScript — carries the
- * `<title>`, canonical, JSON-LD and crawlable body the SEO endpoint answered.
- * `verifyEmbed` asks the opposite question, and a page can pass one and fail
- * the other; this failure looks perfect to the volunteer and is unindexable.
- *
- * **Plain HTTP, deliberately.** A headless render shows the page *after* the
- * widget replaced its children, the state no crawler is in.
- *
- * ⚠ **Every result is a warning, never a failure.** Nothing here reaches
- * `failureCount`; `nextSeoCheckState` says why.
- *
- * ⚠ **The resolvers are injected rather than imported**, which is also what
- * lets `tests/unit/seo-checks.spec.ts` drive every check with no database.
+ * Whether a verified embed publishes the metadata we gave it (#1055): what a **crawler** sees, raw
+ * HTTP and no JavaScript — a headless render shows the page after the widget replaced its children.
+ * A page can pass `verifyEmbed` and fail here, looking perfect while unindexable. ⚠ **Every result
+ * is a warning, never a failure**; the resolvers are injected (`tests/unit/seo-checks.spec.ts`).
  */
 
 const FETCH_TIMEOUT_MS = 8000
@@ -61,12 +51,11 @@ export interface FetchedPage {
 
 interface FetchPageOptions {
   /**
-   * The site's hosts — its domain and www twin (`siteHosts`). A redirect that
-   * leaves them is refused rather than followed.
+   * The site's hosts — its domain and www twin (`siteHosts`). A redirect that leaves them is
+   * refused rather than followed.
    *
-   * ⚠ **Judged before each hop, never on the answer.** A followed redirect has
-   * already issued the request — a `Sitemap:` line that 302s to an internal
-   * address is the hole {@link onHost} closes, one hop further out.
+   * ⚠ **Judged before each hop, never on the answer.** A followed redirect has already issued the
+   * request — a `Sitemap:` line that 302s to an internal address is the hole {@link onHost} closes.
    */
   hosts: readonly string[]
   /** The pass's shared deadline ({@link SEO_PASS_DEADLINE_MS}). */
@@ -225,17 +214,15 @@ function parseJson(text: string): unknown {
 }
 
 /**
- * The locale a host page asked the CMS for, so it is compared with what it was
- * served rather than with `Clients.language`, which can disagree with it. A
- * host that asks in the setting itself is not read here (`asksInSiteLanguage`).
+ * The locale a host page asked the CMS for, so it is compared with what it was served rather than
+ * with `Clients.language`, which can disagree with it. A host that asks in the setting itself is
+ * not read here (`asksInSiteLanguage`).
  *
- * ⚠ **The loader's `locale=` first, then `<html lang>`, then `siteLanguage`.**
- * The WordPress plugin writes the loader's from the value its SEO head is
- * fetched in, because a theme may hard-code `<html lang>`
- * (sydevs/SahajAtlasWordpress `includes/embed.php`). It retries a refused tag
- * as its bare language and then with none, so that tag resolves its way:
- * `pt-PT` was served English, not `pt-BR`. A page with no loader locale — a
- * custom site — resolves the way the Wix route resolves its language.
+ * ⚠ **The loader's `locale=` first, then `<html lang>`, then `siteLanguage`.** The WordPress
+ * plugin writes the loader's from the value its SEO head is fetched in, because a theme may
+ * hard-code `<html lang>` (sydevs/SahajAtlasWordpress `includes/embed.php`). It retries a refused
+ * tag as its bare language and then with none, so that tag resolves its way: `pt-PT` was served
+ * English, not `pt-BR`. With no loader locale, it resolves as the Wix route resolves its language.
  */
 export function pageLocale(html: string, siteLanguage?: string | null): LocaleCode {
   const asked = loaderLocale(html)
@@ -477,16 +464,10 @@ export async function siteListsUrl(args: {
 }
 
 /**
- * `raw` as an absolute https URL on one of `hosts`, or `null`.
- *
- * ⚠ **Half the SSRF bound, and the reason it is a bound rather than a filter.**
- * The `Sitemap:` lines and `<loc>` children are URLs a third party chose, and
- * unrestricted they make this a reachability oracle for the Railway network:
- * the stored verdict differs between "a document answered" and
- * "nothing did". A sitemap on another domain is deliberately not followed.
- *
- * ⚠ **The other half is {@link FetchPageOptions.hosts}**, which applies this
- * to every redirect hop.
+ * ⚠ **Half the SSRF bound, and a bound rather than a filter:** the `Sitemap:` lines and `<loc>`
+ * children are URLs a third party chose, and unrestricted they make this a reachability oracle for
+ * the Railway network — the verdict differs between "a document answered" and "nothing did".
+ * ⚠ **The other half, {@link FetchPageOptions.hosts}**, applies it to every redirect hop.
  */
 function onHost(raw: string, hosts: readonly string[]): string | null {
   const url = URL.parse(raw)
@@ -648,11 +629,10 @@ async function checkPage(
     return every(() => skip(fetched.detail ?? `The page answered ${fetched.status}.`))
   }
 
-  // ⚠ **A page the CMS describes as another site's is not this install's to
-  // publish.** A service that owns no region gets the atlas surface's canonical
-  // on its root, and a host declines an answer like that by design (WordPress
-  // keeps its own head). So is the first Check of a new install, whose `verified`
-  // is not written yet. Comparing would report a correct install as broken.
+  // ⚠ **A page the CMS describes as another site's is not this install's to publish.** A service
+  // that owns no region gets the atlas surface's canonical on its root, and a host declines an
+  // answer like that by design (WordPress keeps its own head). So is the first Check of a new
+  // install, whose `verified` is not written yet — comparing would report a correct install broken.
   const canonicalHost = seo.canonical ? URL.parse(seo.canonical)?.hostname : null
   if (canonicalHost && !siteHosts(URL.parse(page.url)?.hostname).includes(canonicalHost)) {
     return every(() => skip('This site is not the home for its region’s links yet.'))

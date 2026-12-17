@@ -23,8 +23,7 @@ type PermissionGate = {
  * `holdsCollectionPermission` (`@/plugins/access`) owns it — a manager's roles
  * are per locale, so a request naming none resolves to the **default** locale
  * and silently 403s anyone whose roles live only elsewhere (#701, #665,
- * `docs/rules/access.md`). A hand-rolled admin `fetch` must therefore send
- * `?locale=`. All this adds is the 403 envelope.
+ * `docs/rules/access.md`). A hand-rolled admin `fetch` must therefore send `?locale=`.
  */
 export function requireCollectionPermission({
   req,

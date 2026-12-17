@@ -11,22 +11,17 @@ import {
 import type { Transcript } from '@/payload-types'
 
 /**
- * Which notice the tab shows, and the one re-render that lets `stalled` reach
- * the screen.
+ * Which notice the tab shows, and the one re-render that lets `stalled` reach the screen.
  *
- * ⚠ **A poll is not a render.** SWR compares what it fetched and renders
- * nothing when it matches, and a run nothing will finish answers the same row
- * every time — the one case the stall notice exists for. The playhead is no
- * help either: it ticks on a preview message, and nothing is playing while a
- * transcription is in flight. So the bound passes unobserved without this
- * timer, and the in-progress notice and its poll both stay up for good.
+ * ⚠ **A poll is not a render.** SWR renders nothing when a fetch matches what it
+ * holds, and a run nothing will finish answers the same row every time — the one
+ * case the stall notice exists for. The playhead cannot stand in: nothing plays
+ * while a transcription is in flight. So without this timer the bound passes
+ * unobserved, and the in-progress notice and its poll both stay up for good.
  *
- * The derivation and its timer are one hook because neither is any use alone,
- * and a caller holding the phase without the timer is exactly that defect.
+ * They are one hook: a caller holding the phase without the timer is that defect.
  *
- * Only a wait has a bound ahead of it. Every other phase is final until the
- * row changes, which SWR renders on its own, and an unparseable or
- * already-passed `updatedAt` reads as the phase it already is.
+ * Only a wait has a bound ahead of it; every other phase is final until the row changes.
  */
 export function useTranscriptPhase(row: Transcript | undefined): TranscriptPhase {
   const [, recheck] = useState(0)

@@ -7,14 +7,6 @@
  * `rows` field, which the job reads and then clears. No storage adapter holds
  * the file (`disableLocalStorage`, and none in `storagePlugin`), so the contact
  * details in it exist nowhere but the import's own rows and results.
- *
- * ⚠ **Access is explicit here, not a role grant.** The access plugin spreads a
- * collection's own `access` over its generated one, and a role-wide `read`
- * would show every volunteer every other region's contact details. A manager
- * reads and deletes the imports whose target lies in the region subtree they
- * may write classes in — the same subtree the picker offers. `update` is closed
- * to everyone: nothing on an import is edited after the save, and the job
- * writes with `overrideAccess`.
  */
 
 import type { Access, CollectionConfig, Field, Where } from 'payload'
@@ -264,6 +256,10 @@ const SIDEBAR_FIELDS: Field[] = [
 export const importCollection: CollectionConfig = {
   slug: 'imports',
   labels: { singular: 'Event Import', plural: 'Event Imports' },
+  // ⚠ **Access is explicit here, not a role grant.** The access plugin spreads a
+  // collection's own `access` over its generated one, and a role-wide `read` would show
+  // every volunteer every other region's contact details. `update` is closed to everyone:
+  // nothing is edited after the save, and the job writes with `overrideAccess`.
   access: {
     create: classCreators,
     read: inEditableRegion,

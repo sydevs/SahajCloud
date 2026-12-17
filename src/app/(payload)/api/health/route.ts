@@ -10,10 +10,9 @@ import {
 /**
  * Where the preview fixture's load stands (`src/fixture/AGENTS.md`).
  *
- * Payload boots on first use, and the load starts from its `onInit`, so a
- * health check finding no load yet boots Payload itself — this route is what
- * Railway and CI poll after every deploy. Production never imports the config
- * here.
+ * The load starts from Payload's `onInit`, so a health check finding no load yet
+ * boots Payload itself — this route is what Railway and CI poll after every
+ * deploy. Production never imports the config here.
  */
 async function fixtureHealth(): Promise<FixtureStatus> {
   if (!fixtureEnabled()) return 'off'
@@ -41,15 +40,10 @@ export async function GET() {
       // today, so this is a consistency fix, not a behaviour one.
       environment: deploymentEnvironment(),
       version: servingVersion() || 'unknown',
-      // ⚠ **The only field that says WHICH commit is serving.** `version` is
-      // identical on every commit, so CI could confirm a preview was up and
-      // never that it had caught up with the push — it then filled and tested
-      // the deploy before. Railway injects this; `unknown` means it stopped,
-      // and `scripts/get-railway-preview-url.ts` fails rather than testing an
-      // unknown build. ⚠ **Keep it unconditional.** An absent key is a signal
-      // in its own right: discovery reads it as a build older than this field
-      // and tells the reader to merge the base (#1124), so omitting it on any
-      // path would send them there for nothing.
+      // ⚠ **The only field naming WHICH commit is serving**: `version` is identical
+      // on every commit. Railway injects it, and `scripts/get-railway-preview-url.ts`
+      // fails on `unknown` rather than test the wrong build. ⚠ **Keep it
+      // unconditional** — an absent key tells discovery to merge the base (#1124).
       commit: servingCommitSha() || 'unknown',
       // CI waits for `loaded` on the head commit, and fails on `failed`.
       fixture,

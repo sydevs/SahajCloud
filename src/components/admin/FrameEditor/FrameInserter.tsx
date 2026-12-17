@@ -73,15 +73,9 @@ const FrameCard: React.FC<FrameCardProps> = ({
 // --- FrameInserter Component ---
 
 /**
- * FrameInserter - UI component for browsing and inserting frames into meditations
- *
- * Features:
- * - 3-column grid of available frames
- * - Category filtering with Pills (click to toggle)
- * - Gender-based filtering from narrator
- * - Insert frame at current playback time
- * - First-frame rule: insert at 0s if no frames exist
- * - Replace behavior: replaces existing frame at same timestamp
+ * Browse the frames available for a meditation's narrator and insert one at the
+ * current playback time — at 0s while the meditation has none, and replacing any
+ * frame already at that timestamp.
  */
 const FrameInserter: UIFieldClientComponent = ({ readOnly }) => {
   // Access sibling fields

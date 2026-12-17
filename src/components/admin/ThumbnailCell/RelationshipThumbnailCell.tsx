@@ -39,13 +39,11 @@ function useRelationshipDoc(
 }
 
 /**
- * Thumbnail cell for upload relationship fields (e.g., photo -> images).
- * cellData is just the related document ID; the related image's
- * url/mimeType/filename are resolved via the batched loader (one request per
- * list page instead of one per row).
+ * Thumbnail cell for an upload relationship field, such as photo -> images. The
+ * batched loader resolves the related image, one request per list page.
  *
- * Opens the related document in a drawer overlay when clicked — unless it is a
- * list drawer's linked column, where `BaseThumbnailCell` selects the row instead.
+ * A click opens the related document in a drawer overlay — unless it is a list
+ * drawer's linked column, where `BaseThumbnailCell` selects the row instead.
  */
 const RelationshipThumbnailCell: React.FC<DefaultCellComponentProps> = ({
   cellData,

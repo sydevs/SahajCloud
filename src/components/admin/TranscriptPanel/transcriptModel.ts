@@ -22,20 +22,16 @@ export type TranscriptParagraph = {
 }
 
 /**
- * The collection query the panel reads, or `null` without a recording id or a
- * locale.
+ * The collection query the panel reads, or `null` with no recording id or locale.
  *
- * A file's row brings the file's `spokenLanguage` with it (`spokenLanguageOf`),
- * so the language a run detects reaches the screen on the poll that brings its
- * cues. Nothing else of the recording is populated: a meditation's is its whole
- * document.
+ * A file's row brings its `spokenLanguage` (`spokenLanguageOf`), so a detected
+ * language reaches the screen on the poll that brings the cues. Nothing else of
+ * the recording is populated: a meditation's is its whole document.
  *
- * A manager's roles are per locale, so the request must name the active admin
- * locale — one naming none resolves to the default locale and 403s a manager
- * whose roles live only elsewhere (#701). `useLocale()`'s context default is
- * `{}`, so `code` can be undefined at runtime, and `?locale=undefined` is
- * rewritten to the default locale, reproducing that bug invisibly. So this
- * refuses to build a URL instead, and the caller reports it.
+ * A manager's roles are per locale, so a request naming none resolves to the
+ * default locale and 403s a manager whose roles live only elsewhere (#701).
+ * `useLocale()` can answer `undefined`, which `?locale=undefined` resolves the
+ * same way — so with no locale this builds no URL and the caller reports it.
  */
 export const transcriptUrl = (
   recordingId: number | string | undefined,
@@ -104,14 +100,12 @@ export const transcribeUrl = (
  * `documentLocale`, to a manager editing in `requestLocale`.
  *
  * The endpoint refuses a non-admin manager outside the meditation's own
- * language (`src/plugins/access/localeScopedWrites.ts`, #980), so the control
- * is not offered there either: a button that can only answer 403 is what the
- * access layer avoided for Save. Mirrored here rather than imported, because
- * the module owning that refusal pulls `payload` in with it and this one is
- * read by a `'use client'` component.
+ * language (`src/plugins/access/localeScopedWrites.ts`, #980), so a button that
+ * could only answer 403 is not offered. Mirrored rather than imported: that
+ * module pulls `payload` in, and a `'use client'` component reads this one.
  *
- * Admins are unaffected, as the admin bypass is, and an unread language offers
- * the button — the endpoint is what refuses, never this.
+ * Admins are unaffected, and an unread language offers the button — the
+ * endpoint is what refuses, never this.
  */
 export const mayTranscribeLocale = (
   user: { collection?: string; type?: string } | null | undefined,

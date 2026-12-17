@@ -22,19 +22,15 @@ import { SUBMISSION_MACHINE } from './machine'
 import { STATUS_LABELS } from './statuses'
 
 /**
- * What a submission *is*. Every access rule, policy branch and retention window
- * keys on this.
+ * What a submission *is*. Every access rule, policy branch and retention window keys on this.
  *
- * `contact` and `subscribe` come from an authored `forms` document.
- * `registration` and `proposal` name an `event` instead — nobody authors a form
- * for them.
+ * `contact` and `subscribe` come from an authored `forms` document. `registration` and
+ * `proposal` name an `event` instead — nobody authors a form for them.
  *
- * The list is the runtime value `typeField` builds its select from, so the
- * column is generated *from* it. Read the union back off
- * `UserSubmission['type']` at a call site, never restated
- * (`src/types/AGENTS.md`): an option added here without a `TYPE_LABELS` or
- * `TYPE_SUBMISSION_KEYS` entry is then a compile error rather than an
- * `undefined` at runtime.
+ * The list is the runtime value `typeField` builds its select from, so the column is
+ * generated *from* it. Read the union back off `UserSubmission['type']` at a call site,
+ * never restated (`src/types/AGENTS.md`): an option added here with no `TYPE_LABELS` or
+ * `TYPE_SUBMISSION_KEYS` entry is then a compile error rather than an `undefined`.
  */
 export const SUBMISSION_TYPES = ['contact', 'subscribe', 'registration', 'proposal'] as const
 
@@ -50,12 +46,10 @@ export const TYPE_LABELS: Record<UserSubmission['type'], string> = {
 }
 
 /**
- * System/workflow fields must never be set by the submitting client. The
- * built-in create endpoint would otherwise let a forged body skip screening
- * (`status: 'accepted'`), attribute a submission to another service (`client`),
- * or mint an identifier of its choosing (`uuid`). Admins don't hand-edit them
- * either, so both grants are simply closed for client writes — the same guard,
- * and the same reasoning, as the three collections this replaces.
+ * System/workflow fields must never be set by the submitting client: the built-in create
+ * endpoint would otherwise let a forged body skip screening (`status: 'accepted'`),
+ * attribute a submission to another service (`client`), or mint an identifier of its
+ * choosing (`uuid`). Admins do not hand-edit them either, so both grants are closed.
  */
 const systemFieldAccess: { create: FieldAccess; update: FieldAccess } = {
   create: ({ req }) => req.user?.collection !== 'clients',
@@ -63,25 +57,15 @@ const systemFieldAccess: { create: FieldAccess; update: FieldAccess } = {
 }
 
 /**
- * ⚠ **A virtual review projection must also be unreadable by a client.**
- *
- * Payload runs a field `afterRead` hook on the response of a **create**, with
- * no `findMany` argument — so the `if (findMany) return null` guard inside both
- * projections does not fire there, and `admin.hidden` is not `hidden`, so
- * nothing strips the value either. `loadTargetEvent` reads the named event with
- * `overrideAccess: true, draft: true, trash: true`, and `mergeProposal` returns
- * the whole document.
- *
- * Without this, a published client key could POST a `proposal` naming any event
- * id and read that event straight back out of the 201 body — past the
- * published-only access filter, which applies on `read` alone, past the trash
- * filter, past project visibility, and past the client `select` requirement.
- * `eventField` has no `filterOptions`, and Payload's relationship validator
- * checks the id's *shape* only, so any integer is accepted.
- *
- * `read` is denied rather than the hooks being gated on the type, because the
- * hooks run for all four intakes and one rule closes every one of them.
+ * ⚠ **A virtual review projection must also be unreadable by a client.** A field
+ * `afterRead` runs on the response of a **create**, with no `findMany` argument, so the
+ * projections' own guard never fires and `admin.hidden` strips nothing: a client key could
+ * POST a `proposal` naming any event id and read that event back out of the 201 body.
  */
+// That read is past the published-only access filter, which applies on `read` alone, past
+// the trash filter, project visibility and the client `select` requirement — `eventField` has
+// no `filterOptions`, and Payload's relationship validator checks the id's shape alone. `read`
+// is denied rather than the hooks gated on type: the hooks run for all four intakes.
 const reviewProjectionAccess: { read: FieldAccess } = {
   read: ({ req }) => req.user?.collection !== 'clients',
 }
@@ -103,18 +87,14 @@ const submissionSummaryField: Field = {
 }
 
 /**
- * The `user-submissions` field list, as `formSubmissionOverrides.fields` hands
- * it to us.
+ * The `user-submissions` field list, as `formSubmissionOverrides.fields` hands it to us.
  *
  * The plugin contributes two fields and we keep both: `submissionData` (the
- * `[{ field, value }]` pairs) and `form`. Everything else here is a real
- * column, and the split is the whole design — **`submissionData` is
- * client-writable as one blob**, so field-level access cannot protect anything
- * inside it, and Payload cannot pair `field`/`value` conditions on one array
- * element. Nothing queryable, unique, relational or system-gated may live
- * there. What is left for it is the flat free-form remainder, bounded by the
- * schema its form and type compose (`submissionData.ts`) rather than by a
- * `jsonSchema`, which an array field cannot carry.
+ * `[{ field, value }]` pairs) and `form`. Everything else is a real column, and the split
+ * is the whole design — **`submissionData` is client-writable as one blob**, so field-level
+ * access cannot protect anything inside it, and Payload cannot pair `field`/`value`
+ * conditions on one array element. Nothing queryable, unique, relational or system-gated
+ * may live there; what is left is bounded by `submissionData.ts` instead.
  */
 export function userSubmissionFields({ defaultFields }: { defaultFields: Field[] }): Field[] {
   const plugin = defaultFields.map(perTypeForm).map(readOnlySubmissionData)
@@ -159,28 +139,19 @@ const typeField: Field = {
   index: true,
   options: SUBMISSION_TYPES.map((value) => ({ label: TYPE_LABELS[value], value })),
   enumName: 'enum_user_submissions_type',
-  // Settable on create — it is how a caller chooses the intake — and immutable
-  // after. `admin.readOnly` is the admin UI only, and every access rule and
-  // retention window keys on this column: `managerSubmissionScope` narrows a
-  // manager's reads by it, and a manager holds `update`. A system writer
-  // needing to change it passes `overrideAccess`.
+  // Settable on create — it is how a caller chooses the intake — and immutable after.
+  // `admin.readOnly` is the admin UI only, and a manager holds `update`, so the column
+  // `managerSubmissionScope` narrows their own reads by would otherwise be theirs to change.
+  // A system writer needing to change it passes `overrideAccess`.
   access: { update: () => false },
   admin: { readOnly: true },
 }
 
 /**
- * The admin title, composed on create by `prepareUserSubmission`.
- *
- * The column itself is never written by a client — `systemFieldAccess` denies
- * it — so a submitter cannot name their own row outright.
- *
- * ⚠ **It is composed from submitter text all the same.** A contact subject is
- * the form's title joined with the sender's own `subject` pair
- * (`composeSubject`, `hooks/prepareUserSubmission.ts`), so unreviewed text does
- * reach an admin's list view. That is bounded rather than trusted: the pair is
- * URL-scanned by `submissionDataSchema`, capped by the `submissionData` bound, and
- * the column truncates to 300. Treat the value as untrusted when you render it
- * anywhere new.
+ * ⚠ **The admin title is composed from submitter text.** A contact subject joins the form's
+ * title with the sender's own `subject` pair (`composeSubject`,
+ * `hooks/prepareUserSubmission.ts`), so unreviewed text reaches an admin's list view. It is
+ * bounded rather than trusted — URL-scanned, capped, truncated to 300 — never safe as markup.
  */
 const subjectField: Field = {
   name: 'subject',
@@ -191,15 +162,10 @@ const subjectField: Field = {
 }
 
 /**
- * When a submission must name a form: the two form-backed types, minus the one
- * exemption.
- *
- * A subscribe row spawned by a registration opt-in has no form of its own —
- * nobody authored one, and the target list resolves from the event's region at
- * delivery time. It carries the registration's `event` instead, which is
- * both the exemption's condition and the link back to the row that created it
- * (`hooks/spawnSubscribeFromRegistration.ts`). A contact submission never
- * qualifies: it has nowhere to go without a form's `recipient`.
+ * When a submission must name a form: the two form-backed types, minus the one exemption.
+ * A subscribe row spawned by a registration opt-in has none — its target list resolves from
+ * the event's region at delivery, and it carries the registration's `event` instead
+ * (`hooks/spawnSubscribeFromRegistration.ts`). Contact never qualifies: no form, nowhere to go.
  */
 function needsForm(data?: { event?: unknown; type?: unknown }): boolean {
   const type = data?.type
@@ -209,55 +175,27 @@ function needsForm(data?: { event?: unknown; type?: unknown }): boolean {
 }
 
 /**
- * Turn the plugin's unconditionally-required `form` relationship into a
- * per-type one.
- *
- * **The requirement is `required` plus `admin.condition`, not a hand-written
- * branch.** Both halves hold on the API path, which is the only path that
- * matters here — this collection exists for public intake, and nothing arrives
- * through the admin form:
- *
- * - `admin.condition` is evaluated **server-side**, not only in the browser:
- *   `payload/dist/fields/hooks/beforeChange/promise.js` computes
- *   `passesCondition` and then `skipValidationFromHere = skipValidation ||
- *   !passesCondition`. So a false condition skips `required` for a REST or
- *   Local API write exactly as it hides the field in the admin. The sibling it
- *   reads is already settled: field `beforeValidate` back-fills an omitted
- *   `type` from the stored row (or from `defaultValue` on create) before this
- *   runs, so a partial update is judged on the type the row actually has.
- * - A `required` field **carrying a condition is not made `NOT NULL`**
- *   (`@payloadcms/drizzle/dist/schema/traverseFields.js`: `if (!disableNotNull
- *   && field.required && !field.admin?.condition)`). The column stays nullable
- *   for the two types that never have a form, so this needs no migration —
- *   which is what makes `required` usable here at all.
- *
- * What a condition cannot express is the **prohibition**: a false condition
- * skips validation rather than refusing a value, so a registration POSTing a
- * `form` would simply store it. That half lives on `eventField`, whose own
- * condition is true for exactly the types it applies to.
- *
- * Two validators are **composed with, not replaced** — supplying a validator
- * replaces whatever was there (`src/collections/AGENTS.md`). Payload's own
- * relationship validation is what reads `required`, and the plugin's is a
- * `findByID` proving the form exists; dropping either would let a submission
- * skip the requirement, or name a form id that never existed.
- *
- * ⚠ **The plugin's `findByID` passes no `select`**, and for an API client that
- * read trips the select-required client gate (`src/plugins/usage/hooks.ts`).
- * The plugin catches the 400 and reports the form missing, so every atlas issue
- * report was refused as `System > Form` invalid. `asTrustedReq` is this repo's
- * opt-out for an internal read forwarding the caller's `req`; origin
- * enforcement still applies to it.
+ * Turn the plugin's unconditionally-required `form` relationship into a per-type one, with
+ * `required` plus `admin.condition` rather than a hand-written branch. Only the API path
+ * matters: this collection exists for public intake, and nothing arrives through the admin
+ * form.
  */
 function perTypeForm(field: Field): Field {
   if (!('name' in field) || field.name !== 'form' || field.type !== 'relationship') return field
 
+  // Both validators are composed with, never replaced — supplying one replaces whatever was
+  // there (`src/collections/AGENTS.md`). Payload's own relationship validation is what reads
+  // `required`, and the plugin's is a `findByID` proving the form exists.
   const formExists = field.validate as Validate | undefined
 
   const validate: RelationshipFieldSingleValidation = async (value, options) => {
     const shape = await relationshipValidation(value, options)
     if (shape !== true) return shape
 
+    // ⚠ **The plugin's `findByID` passes no `select`**, which for an API client trips the
+    // select-required client gate (`src/plugins/usage/hooks.ts`). The plugin catches that 400
+    // and reports the form missing, so every atlas issue report was refused as `System > Form`
+    // invalid. `asTrustedReq` is the opt-out for an internal read forwarding the caller's `req`.
     return formExists ? formExists(value, { ...options, req: asTrustedReq(options.req) }) : true
   }
 
@@ -266,6 +204,10 @@ function perTypeForm(field: Field): Field {
   // written. The cast picks the single form, which is what this field is.
   return {
     ...field,
+    // A `required` field carrying a condition is not made `NOT NULL`
+    // (`@payloadcms/drizzle/dist/schema/traverseFields.js`), so the column stays nullable for
+    // the two types that never have a form and this needs no migration. What `required`
+    // cannot state is the prohibition, which `eventField` asserts instead.
     required: true,
     index: true,
     validate,
@@ -273,6 +215,10 @@ function perTypeForm(field: Field): Field {
     access: { ...field.access, update: () => false },
     admin: {
       ...field.admin,
+      // Evaluated server-side, not only in the browser:
+      // `payload/dist/fields/hooks/beforeChange/promise.js` sets `skipValidationFromHere =
+      // skipValidation || !passesCondition`, so a false condition skips `required` on a REST or
+      // Local write too. `type` is back-filled by then, so a partial update is judged on the row.
       condition: (data) => needsForm(data),
       readOnly: true,
     },
@@ -280,15 +226,10 @@ function perTypeForm(field: Field): Field {
 }
 
 /**
- * The person, upserted from the posted `senderEmail` for **every** type. Grants
- * nothing — it is what makes a sender's history one history across all four
- * intakes, what `Users.submissions` joins on, and the only stored record of
- * who sent the row.
- *
- * ⚠ **A Registrant with submissions cannot be deleted** (`Users`
- * `refuseDeletingSender`): the column is `ON DELETE SET NULL`, and with no
- * address stored here a deleted user would turn their history anonymous and
- * leave a pending registration with no one to remind.
+ * The person, upserted from the posted `senderEmail` for **every** type. It grants nothing;
+ * it is what makes a sender's history one history across all four intakes, and the only
+ * stored record of who sent the row. ⚠ **A Registrant with submissions cannot be deleted**
+ * (`refuseDeletingSender`): the column is `ON DELETE SET NULL`, so one would anonymise it.
  */
 const userField: Field = {
   name: 'user',
@@ -301,20 +242,15 @@ const userField: Field = {
 }
 
 /**
- * The sender's address: an **input** on create and the user's email on read,
- * never a column of its own.
- *
- * Both frontends post it, and the write guard names it in a refusal, so the
- * create contract keeps it. `prepareUserSubmission` turns it into `user`, and
- * `virtual: 'user.email'` reads it back from there — at any depth, in a
- * `select` or a `where`, so the jobs reading it needed no change.
- *
- * ⚠ **It resolves under the reader's access.** A client cannot read `users`,
- * so on a client's create the value is absent from the response *and from
- * every `afterChange` hook's `doc`*. A hook that needs the address reads the
- * user itself (`spawnSubscribeFromRegistration`). No manager role reads
- * `users` either (#1068), so only an admin's read carries it.
+ * The sender's address: an **input** on create and the user's email on read, never a column
+ * of its own. Both frontends post it, so the create contract keeps it;
+ * `prepareUserSubmission` turns it into `user`, and `virtual: 'user.email'` reads it back
+ * from there — at any depth, in a `select` or a `where`.
  */
+// ⚠ **It resolves under the reader's access.** A client cannot read `users`, so on a
+// client's create the value is absent from the response *and from every `afterChange` hook's
+// `doc`* — a hook needing the address reads the user itself. No manager role reads `users`
+// either (#1068), so only an admin's read carries it.
 const senderEmailField: Field = {
   name: 'senderEmail',
   type: 'email',
@@ -327,14 +263,10 @@ const senderEmailField: Field = {
 }
 
 /**
- * The plugin's `[{ field, value }]` answers, frozen once received.
- *
- * Read-only at the API as well as in the form: nothing re-validates the blob
- * after create (`prepareUserSubmission` is create-only), so an editable copy was
- * an unbounded, unchecked write. A system writer passes `overrideAccess`.
- *
- * The answers render here as a table, labelled from the form's own fields; the
- * client-context keys render separately, under System (`submissionContextField`).
+ * The plugin's `[{ field, value }]` answers, frozen once received. Read-only at the API as
+ * well as in the form: nothing re-validates the blob after create, so an editable copy is an
+ * unbounded, unchecked write. A system writer passes `overrideAccess`. The client-context
+ * keys render separately, under System (`submissionContextField`).
  */
 function readOnlySubmissionData(field: Field): Field {
   if (!('name' in field) || field.name !== 'submissionData') return field
@@ -385,13 +317,10 @@ const statusField: Field = stateMachineField(SUBMISSION_MACHINE, {
 })
 
 /**
- * Whether a row has an event to show: always for a registration or a proposal
- * (a new-event proposal shows it empty until accepted), and for a subscribe row
- * only when a registration opt-in spawned it.
- *
- * ⚠ **This is also when `eventPlacement` runs**, because a false condition skips
- * validation. Narrowing `subscribe` to rows that carry an event skips it only
- * where the value is empty, which the validator passes anyway.
+ * Whether a row has an event to show: always for a registration or a proposal, and for a
+ * subscribe row only when a registration opt-in spawned it. ⚠ **This is also when
+ * `eventPlacement` runs**, because a false condition skips validation — narrowing `subscribe`
+ * skips it only where the value is empty, which the validator passes anyway.
  */
 function showsEvent(data?: { event?: unknown; type?: unknown }): boolean {
   if (data?.type === 'registration' || data?.type === 'proposal') return true
@@ -399,23 +328,10 @@ function showsEvent(data?: { event?: unknown; type?: unknown }): boolean {
 }
 
 /**
- * The other half of the form/event split — and the half no condition can carry.
- *
- * `needsForm` states when a form is **needed**, and `required` enforces it. It
- * cannot state when one is **forbidden**: a false `admin.condition` skips
- * validation rather than refusing a value, so a registration POSTing a `form`
- * to the REST API would store it unchallenged. An API client is not the admin
- * form, and this collection only ever meets API clients.
- *
- * So the prohibition is asserted here, on the field whose own condition is true
- * for exactly the types it covers — everything but `contact`, which is the one
- * type that may never name an event. `subscribe` reaches this and is let
- * through: it may carry a form, an event, or (for a spawned row) an event
- * alone.
- *
- * Payload's own relationship validation is composed rather than replaced, so
- * the id-shape check that answers a malformed `event` with a 400 survives
- * (`src/collections/AGENTS.md`).
+ * The other half of the form/event split — the half no condition can carry: a false
+ * `admin.condition` skips validation rather than refusing a value, so a registration POSTing
+ * a `form` would be stored unchallenged. Payload's own relationship validation is composed
+ * rather than replaced, so a malformed `event` still answers 400 (`src/collections/AGENTS.md`).
  */
 const eventPlacement: RelationshipFieldSingleValidation = async (value, options) => {
   const shape = await relationshipValidation(value, options)
@@ -432,24 +348,10 @@ const eventPlacement: RelationshipFieldSingleValidation = async (value, options)
 }
 
 /**
- * The event a registration attends, or a proposal targets.
- *
- * **Nullable even for those two, and deliberately not `required`**: a proposal
- * for a brand-new event has no target yet, which is the whole point of the
- * type, and a registration may be recorded before its occurrence is resolved.
- * `required` here — under any condition — would refuse both.
- *
- * Indexed because fullness counts, the reminder sweep and the feedback roll-up
- * all query it.
- *
- * A **subscribe** row carries one too when a registration opt-in spawned it —
- * that is what links the consent record back to the registration it came from,
- * and what exempts it from needing a form of its own (`needsForm`).
- *
- * ⚠ **The condition is `showsEvent`, and never `… && !data?.form`.** Adding a
- * form clause would switch `eventPlacement` off for precisely the rows it
- * judges — one naming both a form and an event — and a skipped validator
- * refuses nothing.
+ * The event a registration attends, or a proposal targets. **Nullable for those two as well,
+ * and deliberately not `required`**: a proposal for a brand-new event has no target yet,
+ * which is the whole point of the type, and a registration may be recorded before its
+ * occurrence is resolved. Indexed because three queries select on it.
  */
 const eventField: Field = {
   name: 'event',
@@ -460,6 +362,9 @@ const eventField: Field = {
   // Set at create, or by an accept (`applyReview`, with `overrideAccess`).
   access: { update: () => false },
   admin: {
+    // ⚠ **The condition is `showsEvent`, and never `… && !data?.form`.** A form clause would
+    // switch `eventPlacement` off for precisely the rows it judges — one naming both a form
+    // and an event — and a skipped validator refuses nothing.
     condition: showsEvent,
     readOnly: true,
     description:
@@ -488,13 +393,10 @@ const startingAtField: Field = {
 }
 
 /**
- * When the registrant turned off reminders for this registration: the
- * reminder sweep's filter, written by the unsubscribe token flow.
- *
- * Hidden, like `followUpSentAt` and for the same reason — a reader learns of it
- * from the activity log entry the same write records, and the column exists
- * only because nothing can `where` on a JSON log cheaply. Named generically so
- * a subscribe-type unsubscribe can reuse it.
+ * When the registrant turned off reminders: the reminder sweep's filter, written by the
+ * unsubscribe token flow. Hidden, like `followUpSentAt` — a reader learns of it from the
+ * activity log entry the same write records, and the column exists only because nothing can
+ * `where` on a JSON log cheaply. Named generically so a subscribe unsubscribe can reuse it.
  */
 const unsubscribedAtField: Field = {
   name: 'unsubscribedAt',
@@ -505,12 +407,10 @@ const unsubscribedAtField: Field = {
 }
 
 /**
- * The registrant's confirm/deny verdict on an unverified event.
- *
- * System-gated: its only writer is the CMS-hosted `/registrations/feedback`
- * page, which records a vote on an explicit button press behind a signed token.
- * No API client may write it — a mutating GET link would be auto-followed by
- * email security scanners, which is why the page exists at all.
+ * The registrant's confirm/deny verdict on an unverified event. System-gated: its only
+ * writer is the CMS-hosted `/registrations/feedback` page, which records a vote on an
+ * explicit button press behind a signed token. A mutating GET link would be auto-followed by
+ * email security scanners, which is why that page exists at all.
  */
 const eventFeedbackField: Field = {
   name: 'eventFeedback',
@@ -531,42 +431,18 @@ const eventFeedbackField: Field = {
 }
 
 /**
- * The `proposed` column: a nested Events field patch, exactly as submitted.
- *
- * **Deliberately open**, and that is the interesting decision. Every other JSON
- * column here closes its shape, because a single internal writer owns it. This
- * one is written by the public, and the keys it may carry are *derived from the
- * live Events config* — `proposableEventFields` walks `flattenedFields` and
- * refuses anything privileged or system-written. Enumerating those keys here
- * would give the rule two definitions, and the copy in this file would go stale
- * the first time somebody added a field to Events.
- *
- * So the schema carries what a schema can carry — it is an object, not an array
- * or a scalar, and it is bounded — and the key gate stays in `validateProposal`.
- * That split is forced as well as chosen: supplying a custom `validate`
- * **replaces** the built-in validator that runs the schema
- * (`src/collections/AGENTS.md`), so the two cannot both live on the field. A
- * `beforeValidate` hook composes with the schema instead of displacing it.
- *
- * Declaring it still buys the half a hook cannot: `generate:types` reads the
- * schema, so consumers get an object type rather than
- * `{ [k: string]: unknown } | unknown[] | string | number | boolean | null`,
- * and a caller posting `"proposed": "hello"` is refused at the collection
- * rather than three files away.
- *
- * It also cannot be a `submissionData` pair: it is a nested structure (an
- * address group, a schedule), and flattening it into a textarea would lose the
- * validation, the diff UI, and every typed read.
+ * The `proposed` column: a nested Events field patch (an address group, a schedule), which
+ * is why it is a column and not a `submissionData` pair. **Deliberately open**: the keys it
+ * may carry are derived from the live Events config (`proposableEventFields`), and a copy of
+ * that list here would go stale. The key gate stays in `validateProposal`, a hook.
  */
 const proposedField: Field = jsonField({
   name: 'proposed',
   schemaTitle: 'SubmissionProposal',
-  // `z.looseObject`, not a value schema: a proposal nests (an address group, a
-  // schedule), so no single value type describes it. It emits
-  // `additionalProperties: {}` — the same `[k: string]: unknown` a consumer
-  // must narrow anyway. `.meta` carries the bound Zod has no method for: a real
-  // proposal touches a handful of Events fields, and nothing legitimate
-  // approaches 60.
+  // A custom `validate` would **replace** the built-in validator that runs this schema
+  // (`src/collections/AGENTS.md`), so the key gate is a hook instead. `z.looseObject` emits
+  // `additionalProperties: {}`: no single value type describes a nested patch. `.meta` carries
+  // a bound Zod has no method for — nothing legitimate approaches 60.
   schema: z.looseObject({}).meta({ maxProperties: 60 }),
   admin: {
     condition: (data) => data?.type === 'proposal',
@@ -617,18 +493,10 @@ const previewEventField: Field = {
 const proposalPreviewTarget = previewTargetField({ autoOpen: true }, 'proposal__preview_target')
 
 /**
- * Opens the Live Preview panel on arrival, for the one intake whose preview
- * renders something.
- *
- * `admin.openByDefault` is the option that would say this, and it is a value
- * rather than a function — collection-wide, so it would greet a contact,
- * subscribe or registration row with the `not-reviewable` page. A field carries
- * `admin.condition`, and a false one returns before Payload attaches the custom
- * component to form state (`fieldSchemasToFormState/addFieldStatePromise.js`),
- * so `PreviewTarget` never mounts for the other three.
- *
- * `type` is immutable after create, so this is settled per document rather than
- * something the panel flips under an editor.
+ * Opens the Live Preview panel on arrival, for the one intake whose preview renders
+ * something. `admin.openByDefault` is a value, not a function, so it is collection-wide and
+ * would greet a contact row with the `not-reviewable` page; a false `admin.condition` returns
+ * before the component reaches form state (`fieldSchemasToFormState/addFieldStatePromise.js`).
  */
 const proposalPreviewTargetField: Field = {
   ...proposalPreviewTarget,
@@ -641,12 +509,9 @@ const proposalPreviewTargetField: Field = {
 const closedPreviewTarget = previewTargetField({ autoClose: true }, 'other__preview_target')
 
 /**
- * The inverse, for the other three intakes: closes the panel on arrival. Their
- * preview has nothing to show — `livePreview.url` sends them to the
- * explanation page — and Payload keeps one open/closed preference for the
- * whole collection, so a panel a reviewer left open on a proposal would
- * otherwise greet the next contact message.
- *
+ * The inverse, for the other three intakes: closes the panel on arrival. Their preview has
+ * nothing to show, and Payload keeps one open/closed preference for the whole collection, so
+ * a panel a reviewer left open on a proposal would otherwise greet the next contact message.
  * Not mounted before `type` is known (the create form), where neither applies.
  */
 const closedPreviewTargetField: Field = {
@@ -658,12 +523,10 @@ const closedPreviewTargetField: Field = {
 }
 
 /**
- * Optional adoption, in the same act as accepting: a created event with a
- * manager is verified on the spot (see `newEventDefaults`), and without one it
- * goes on the map marked unverified until somebody takes it on.
- *
- * New events only — an update proposal's target already has whatever manager it
- * has, and reassigning it is the Event's own business.
+ * Optional adoption, in the same act as accepting: a created event with a manager is
+ * verified on the spot (`newEventDefaults`), and without one it goes on the map unverified.
+ * New events only — an update proposal's target already has whatever manager it has, and
+ * reassigning it is the Event's own business.
  */
 const managerField: Field = {
   name: 'manager',
@@ -678,13 +541,10 @@ const managerField: Field = {
 }
 
 /**
- * Intake resolves it from `location` (`resolveProposalRegion`), but it can come
- * back empty (an address in a city the atlas does not have), and Accept refuses
- * a new-event proposal without one — so the fix has to be reachable here.
- *
- * No `filterOptions`, deliberately: Payload validates it on save with a find
- * that forwards the caller's `req`, and a client `req` trips the
- * select-required client-query gate — every public create would 400.
+ * Intake resolves it from `location` (`resolveProposalRegion`), but it can come back empty
+ * and Accept refuses a new-event proposal without one — so the fix has to be reachable here.
+ * No `filterOptions`, deliberately: Payload validates one with a find forwarding the caller's
+ * `req`, and a client `req` trips the select-required gate, so every public create would 400.
  */
 const regionField: Field = {
   name: 'region',
@@ -701,15 +561,13 @@ const regionField: Field = {
 /**
  * Why a submission was refused, or `ok`. One reason — the first check that hit.
  *
- * The union of what the two screening jobs recorded separately, minus the
- * per-collection wording: the copy that made them un-shareable lived in the
- * notes, and the notes are composed by the job, which knows the domain.
+ * The wording stays out of it: the notes are composed by the job, which knows the domain.
  *
- * A runtime list as well as the schema's enum, because the verdict is read back
- * out of a JSON column — a value outside this list means the column holds
- * something this code did not write. Read the **type** off
- * `SubmissionScreeningResult['verdict']` in `@/payload-types`, which this list
- * generates; there is no alias to import (`src/types/AGENTS.md`).
+ * A runtime list as well as the schema's enum, because the verdict is read back out of a
+ * JSON column — a value outside this list means the column holds something this code did
+ * not write. Read the **type** off `SubmissionScreeningResult['verdict']` in
+ * `@/payload-types`, which this list generates; there is no alias to import
+ * (`src/types/AGENTS.md`).
  */
 export const SUBMISSION_VERDICTS = [
   'ok',
@@ -723,23 +581,17 @@ export const SUBMISSION_VERDICTS = [
 ] as const
 
 /**
- * **Which** check refused this row, and what to tell a manager about it.
- * Written by the (Phase 2) screening job alone.
- *
- * ⚠ **Whether the machine refused it is `status: 'spam'`, not this column.**
- * That is what abuse counting selects — an indexed column a query can reach,
- * where a JSON path is not a cheap predicate. This column is the reason
- * alongside it, for the reader and for triage.
- *
- * Closed (`z.strictObject`) because only that job writes here — an unknown key
- * is a bug in the job, never an older server meeting a newer client — and
- * `verdict`/`screenedAt` are required for the same reason: nothing has been
- * written under an earlier shape, because the column is new.
+ * **Which** check refused this row, and what to tell a manager about it. Written by the
+ * screening job alone. ⚠ **Whether the machine refused it is `status: 'spam'`, not this
+ * column.** That is what abuse counting selects — an indexed column a query can reach, where
+ * a JSON path is not a cheap predicate. This column is the reason alongside it.
  */
 const screeningResultField: Field = jsonField({
   name: 'screeningResult',
   label: 'Screening',
   schemaTitle: 'SubmissionScreeningResult',
+  // Closed (`z.strictObject`) because only the screening job writes here, and `verdict` /
+  // `screenedAt` are required for the same reason: no row was written under an earlier shape.
   // `.describe()`, not a `//` comment: it becomes JSDoc on the generated type.
   schema: z.strictObject({
     verdict: z
@@ -827,21 +679,17 @@ const systemGroup = (form: Field | undefined): Field => ({
     },
     submissionContextField,
     {
-      // The layers above where the visitor placed a new event (#1021): what the
-      // Events address group cannot carry. The address's own id already rides
-      // in `proposed.address.mapboxId`; an online class, which has no address,
-      // names its city here as `placeId`. Ids, not names: an id only ever
-      // matches a region that already exists, so a forged value can misroute a
-      // submission but never name a region id or carry text a reviewer reads.
-      //
-      // ⚠ **The client owes a permanent Geocoding v6 lookup for these.** They
-      // are stored here, and Mapbox's terms allow storing a geocode only when
-      // it was asked for as permanent — the same rule `src/lib/mapbox/geocoder.ts`
-      // keeps for the ids this repo resolves itself (#893). v6 also holds no
-      // POI layer, so a venue matches on the id of its address.
+      // The layers above where the visitor placed a new event (#1021): what the Events address
+      // group cannot carry. The address's own id rides in `proposed.address.mapboxId`; an
+      // online class names its city here as `placeId`. Ids, not names — a forged value can
+      // misroute a submission, but never carry text a reviewer reads.
       ...jsonField({
         name: 'location',
         schemaTitle: 'SubmissionLocation',
+        // ⚠ **The client owes a permanent Geocoding v6 lookup for these.** They are stored
+        // here, and Mapbox's terms allow storing a geocode only when it was asked for as
+        // permanent — the rule `src/lib/mapbox/geocoder.ts` keeps for the ids this repo
+        // resolves itself (#893). v6 holds no POI layer, so a venue matches its address's id.
         schema: z.strictObject({
           placeId: MAPBOX_FEATURE_ID.optional().describe(
             'The `place` layer — the city. An online class’s city goes here.',
@@ -859,27 +707,18 @@ const systemGroup = (form: Field | undefined): Field => ({
     proposedField,
     {
       /**
-       * Who reviews this proposal: the deepest region intake matched, at
-       * whatever level — a venue, a city, or the state or country above a city
-       * the atlas does not hold yet.
-       *
-       * ⚠ **A real indexed column, because the access layer queries it.**
-       * `managerSubmissionScope` narrows a region manager's read to their owned
-       * subtree, and asking that of a JSON column meant three
-       * `jsonb_path_exists` predicates per owned region id — `createJSONQuery`
-       * inlines one OR'd sibling per value, so a country manager owning ~1,000
-       * regions sent ~3,000 unindexable predicates and the read degraded to a
-       * seq scan of `user_submissions` (#1068). This is one `IN`.
-       *
-       * ⚠ **Not the region an accepted event is created in.** That one must be
-       * a city or venue and is the reviewer's to correct, so it stays `region`;
-       * this is where to look for the reviewer, and the two disagree exactly
-       * when the atlas has no city for the address. `submissionRoutingRegionId`
-       * is the one reader that orders them.
+       * Who reviews this proposal: the deepest region intake matched — a venue, a city, or the
+       * state or country above a city the atlas does not hold yet. ⚠ **Not the region an
+       * accepted event is created in** (`region`), which must be a city or venue and is the
+       * reviewer's to correct; `submissionRoutingRegionId` is the one reader that orders them.
        */
       name: 'routingRegion',
       type: 'relationship',
       relationTo: 'regions',
+      // ⚠ **A real indexed column, because the access layer queries it.**
+      // `managerSubmissionScope` narrows a region manager's read to their owned subtree, and
+      // `createJSONQuery` inlines one OR'd sibling per value — a country manager owning ~1,000
+      // regions sent ~3,000 unindexable predicates and the read became a seq scan (#1068).
       index: true,
       access: systemFieldAccess,
       admin: {

@@ -7,21 +7,18 @@ import { z } from 'zod'
 import { subtitleCue } from '@/lib/utilities/subtitles'
 
 /**
- * The subtitle cue shape, closed: times are milliseconds from the start of the
- * recording. One shape, so a player reading a transcript and a player reading
- * subtitles read the same cue (#957).
- *
- * Closed where `subtitles` is open: only this app's own transcription writes
- * here, so no stored row can be stranded by refusing an unknown key — and
- * refusing one is what keeps word timings out, which were 85% of the bytes
- * with no consumer.
- *
- * One shape is not one length: the library's transcripts imported before #1016
- * hold Lemonfox's longer phrases rather than cues, and nothing re-cuts them,
- * so not every stored segment is bounded by `SUBTITLE_CUE_MAX_CHARS`.
+ * The subtitle cue shape, closed: times are milliseconds from the start of the recording, so a
+ * player reading a transcript and one reading subtitles read the same cue (#957). Closed where
+ * `subtitles` is open because only this app's own transcription writes here, and refusing an
+ * unknown key is what keeps word timings out — 85% of the bytes, with no consumer.
  */
 const transcriptSegmentSchema = z.strictObject(subtitleCue)
 
+/**
+ * One shape is not one length: the library's transcripts imported before #1016 hold Lemonfox's
+ * longer phrases rather than cues, and nothing re-cuts them, so not every stored segment is
+ * bounded by `SUBTITLE_CUE_MAX_CHARS`.
+ */
 export const transcriptSegmentsSchema = z.array(transcriptSegmentSchema)
 
 export type TranscriptSegment = z.infer<typeof transcriptSegmentSchema>

@@ -24,17 +24,11 @@ export const SahajAtlasConfig: GlobalConfig = {
       label: 'Canonical Fallback Client',
       type: 'relationship',
       relationTo: 'clients',
-      // An **override**, never a replacement (#652). A region with no owning
-      // ancestor falls back to the We Meditate surface, which is asserted by
-      // `WEMEDITATE_WEB_URL` + `WEMEDITATE_ATLAS_BASE_PATH` and is therefore the
-      // one canonical target nobody verifies. Naming a client here puts it
-      // through the same pipeline as every other owner — the URL comes from
-      // the atlas address's record in `canonical.pages`, job-written from what
-      // it observed on the live page — and, because ownership then covers
-      // the whole tree, gives those regions a sitemap to appear in.
+      // An **override**, never a replacement (#652). A region with no owning ancestor falls back
+      // to the `WEMEDITATE_WEB_URL` surface, the one canonical target nobody verifies. Naming a
+      // client here takes its URL from `canonical.pages`, as every owner does, and adds a sitemap.
       //
-      // Unset, or naming a client that cannot publish a canonical, leaves the
-      // env-var fallback exactly as it was.
+      // Unset, or a client that cannot publish a canonical, leaves the env-var fallback alone.
       admin: {
         description:
           'The client that owns every atlas page no other client claims — normally We Meditate. ' +

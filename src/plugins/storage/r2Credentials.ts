@@ -3,16 +3,10 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
 /**
- * R2's S3-compatible API, addressed from a Cloudflare API token.
- *
- * R2's `Object Read & Write` permission is honoured **only** by the
- * S3-compatible API, which signs with AWS SigV4 — the Cloudflare REST API
- * rejects object-scoped tokens outright (`10002 Unauthorized`, or `10000
- * Authentication error` when the token is bucket-scoped). So an S3 client is
- * the only way in, and it needs an access-key pair rather than a bearer token.
- *
- * Cloudflare's documented bridge is to derive that pair from the token itself:
- * https://developers.cloudflare.com/r2/api/tokens/
+ * R2's S3-compatible API, addressed from a Cloudflare API token: R2's `Object
+ * Read & Write` permission is honoured **only** by the S3 API, which signs with
+ * AWS SigV4, while the REST API rejects an object-scoped token (`10002
+ * Unauthorized`). Hence https://developers.cloudflare.com/r2/api/tokens/
  */
 
 /** Jurisdictions a bucket can be bound to, each reachable at its own host. */
@@ -62,17 +56,13 @@ export type CloudflareGet = (path: string) => Promise<unknown>
 /**
  * The **Access Key ID** for an API token: the token's own id.
  *
- * Only the token's value is in the environment, so the id has to be looked up —
- * and *which* endpoint answers depends on how the token was created. Cloudflare
- * issues two kinds, and each is verifiable under one scope only:
- *
- * - **account-owned** (what it recommends for services, since they outlive any
- *   one person) → `/accounts/<id>/tokens/verify`
- * - **user-owned** → `/user/tokens/verify`
- *
- * The value alone doesn't say which it is, and asking the wrong one answers
- * `Invalid API Token` — indistinguishable from a genuinely bad token. So try
- * both before concluding anything.
+ * Only the token's value is in the environment, so the id has to be looked up,
+ * and which endpoint answers depends on how the token was created. Cloudflare
+ * issues account-owned tokens (its recommendation for a service, since they
+ * outlive any one person), verifiable at `/accounts/<id>/tokens/verify`, and
+ * user-owned ones, at `/user/tokens/verify`. The value does not say which, and
+ * asking the wrong one answers `Invalid API Token`, indistinguishable from a
+ * genuinely bad token — so try both before concluding anything.
  */
 export async function r2AccessKeyId(accountId: string, cfGet: CloudflareGet): Promise<string> {
   const scopes = [`/accounts/${accountId}/tokens/verify`, '/user/tokens/verify']

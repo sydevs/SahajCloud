@@ -1,17 +1,15 @@
 /**
  * Client Read Parameters Documentation for OpenAPI
  *
- * Defines reusable parameter definitions for `select`, `populate`, `depth`,
- * `limit`, and `page` — query params that API clients pass on every read.
+ * Reusable definitions for `select`, `populate`, `depth`, `limit` and `page` — the
+ * query params API clients pass on every read.
  *
- * `payload-oapi` documents neither `select` nor `populate` on generated CRUD
- * endpoints, and `depth` / `limit` / `page` / `locale` as bare types, so
- * `injectClientReadParameters()` in `specFilter.ts` walks the spec and adds
- * `$ref`s to these definitions on every collection GET operation.
+ * `payload-oapi` documents neither `select` nor `populate` on generated CRUD endpoints,
+ * and `depth` / `limit` / `page` / `locale` only as bare types, so
+ * `injectClientReadParameters()` in `specFilter.ts` adds `$ref`s to these on every GET.
  *
- * The descriptions emphasize PayloadCMS's bracket-notation requirement —
- * comma-separated strings get rejected by `validateClientQueryParamsHook` with
- * a 400. See `docs/rules/api-clients.md` for the format contract.
+ * The descriptions emphasize bracket notation: a comma-separated string is rejected by
+ * `validateClientQueryParamsHook` with a 400 (`docs/rules/api-clients.md`).
  */
 
 import { LOCALE_CODES } from '@/lib/locales'
@@ -116,11 +114,9 @@ export const pageParameter = {
 } satisfies Parameter
 
 /**
- * `locale` parameter. `all` is the one value worth documenting beyond the
- * locale codes: it returns every locale as a `{ locale: value }` map instead of
- * resolving one, with no English fallback. On `pages` and `app-cards` that
- * includes `_status`, which is how a consumer asks which languages a document
- * is published in (#718).
+ * `locale` parameter. `all` returns every locale as a `{ locale: value }` map instead
+ * of resolving one, with no English fallback. On `pages` and `app-cards` that includes
+ * `_status`, which is how a consumer asks which languages a document is published (#718).
  */
 const localeParameter = {
   ...PARAMETER_BASE,

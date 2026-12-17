@@ -3,41 +3,25 @@ import { decodeJwt } from 'jose'
 import { signToken, verifyToken, type SignedTokenResult } from '@/lib/utilities/signedToken'
 
 /**
- * The link types a manager can be sent, as signed tokens.
- *
- * The crypto lives in `@/lib/utilities/signedToken` (a `jose` JWT); this module
- * is the kinds, their TTLs, and the claim shapes.
- *
- * ⚠ **The kinds are separate audiences, and that separation is the security
- * property.** `verifyToken` checks the audience natively, before any claim is
- * read, so a 30-day page link cannot be replayed as a sign-in and a follow
- * link cannot sign anyone in at all. None may collide with
- * `submission-feedback` or `submission-unsubscribe`, or the link types stop
- * being distinguishable — `tests/unit/login-token.spec.ts` pins the whole set.
- *
- * ⚠ **These tokens are signed with `payload.secret`, the same key that signs
- * Payload's own session JWTs**, and `JWTAuthentication` pins neither an
- * algorithm nor an audience — it accepts any HS256 token under that secret.
- * A link token is refused as a session cookie only because it names the
- * subject `userId` rather than `id`, and carries no `sid` for the session
- * check `managers` inherits. Both are accidents of Payload's verifier, not
- * guarantees this module makes, so neither claim may be renamed to `id` and
- * no `sid` may be added here. `manager-magic-link.int.spec.ts` asserts the
- * refusal rather than trusting it.
+ * The link types a manager can be sent, as signed tokens: the kinds, their TTLs and the
+ * claim shapes. The crypto is `@/lib/utilities/signedToken` (a `jose` JWT).
  */
 
+/**
+ * ⚠ **The kinds are separate audiences, and that is the security property.**
+ * `verifyToken` checks the audience before any claim is read, so a page link cannot be
+ * replayed as a sign-in and a follow link signs nobody in. None may collide with
+ * `submission-feedback` or `submission-unsubscribe` (`tests/unit/login-token.spec.ts`).
+ */
 /** An emailed sign-in link. Short-lived: the holder asked for it seconds ago. */
 const SIGNIN_TOKEN_KIND = 'manager-signin'
 
 /**
- * The retired invitation link. Nothing mints one; an invitation now carries
- * page links like every other email. It is still read, as a page link to the
- * dashboard, so an invitation already in an inbox keeps working until it
- * expires.
+ * The retired invitation link. Nothing mints one; it is still read as a page link to the
+ * dashboard, so an invitation already in an inbox keeps working until it expires.
  *
- * shortcut: read-only for invitations mailed before the responsibility-email
- * rewrite; delete the kind, its reader and `INVITE_TOKEN_TTL_MS` once 7 days
- * have passed since that deploy.
+ * shortcut: read-only for invitations mailed before the responsibility-email rewrite;
+ * delete the kind, its reader and `INVITE_TOKEN_TTL_MS` 7 days after that deploy.
  */
 const INVITE_TOKEN_KIND = 'manager-invite'
 
@@ -67,18 +51,24 @@ export const INVITE_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
  */
 export const LINK_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
+/**
+ * ⚠ **Signed with `payload.secret`, which also signs Payload's session JWTs**, and
+ * `JWTAuthentication` pins neither algorithm nor audience: it takes any HS256 token under
+ * that secret. These claims are refused as a session only by accident of that verifier, so
+ * add no `sid` here. `manager-magic-link.int.spec.ts` asserts the refusal.
+ */
 interface LoginTokenClaims {
   /** The auth collection `userId` addresses. */
   collection: string
   /**
    * `magicLinkIssuedAt` as **epoch milliseconds**.
    *
-   * ⚠ Numeric on purpose. Payload stores dates as `timestamp(3) with time
-   * zone`, which holds exactly the millisecond `Date.now()` produces, so the
-   * consume route can compare two numbers. Carrying an ISO rendering instead
-   * would make single-use turn on string formatting.
+   * ⚠ Numeric on purpose: Payload's `timestamp(3) with time zone` holds exactly the
+   * millisecond `Date.now()` produces, so the consume route compares two numbers rather
+   * than two string renderings of a date.
    */
   issuedAt: number
+  /** ⚠ `userId`, never `id` — the subject name is half of why a link token is no session. */
   userId: number | string
   /**
    * The admin page a sign-in link returns its holder to — the page that sent

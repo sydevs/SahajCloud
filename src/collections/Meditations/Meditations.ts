@@ -35,13 +35,10 @@ import { fallbackTitleAfterRead } from './hooks/fallbackTitle'
 import { filterMeditationsByLocale } from './hooks/filterMeditationsByLocale'
 
 /**
- * What `virtualJoinField`'s hook returns: the user-choices rows pointing at
- * this meditation, reduced to what `TagAssignmentField` renders.
- *
- * Closed because the hook below is the only writer and the column is virtual —
- * nothing stores it, so no row exists under an earlier shape. The four call
- * sites share one `$id`, so Payload emits `TagAssignments`, `TagAssignments1`,
- * … — one interface per usage, same shape.
+ * What `virtualJoinField`'s hook returns, reduced to what `TagAssignmentField`
+ * renders. Closed because that hook is the only writer and the column is
+ * virtual, so no row exists under an earlier shape. The four call sites share
+ * one `$id`, so Payload emits `TagAssignments`, `TagAssignments1`, … per usage.
  */
 const tagAssignmentsSchema = z.array(
   z.strictObject({
@@ -54,19 +51,10 @@ const tagAssignmentsSchema = z.array(
 )
 
 /**
- * Factory for afterRead hooks that find UserChoices referencing this meditation
- * for a specific timing field. Returns an array of { id, title } objects.
- *
- * @deprecated Workaround for a PayloadCMS bug — replace with native join fields
- * when fixed. See https://github.com/sydevs/SahajCloud/issues/249
- *
- * PayloadCMS's `docWithFilenameExists` calls `db.findOne()` without passing
- * `locale`, which breaks join subqueries that target localized relationships
- * on upload collections. This factory emulates join fields using virtual JSON
- * fields with afterRead hooks.
- *
- * Each call maps 1:1 to this native join field config:
- *   { type: 'join', collection: 'user-choices', on: '<onField>' }
+ * @deprecated Workaround for PayloadCMS's `docWithFilenameExists`, which calls
+ * `db.findOne()` with no `locale`, breaking a join subquery onto a localized
+ * relationship on an upload collection. Replace each call with
+ * `{ type: 'join', collection: 'user-choices', on: '<onField>' }` once fixed (#249).
  */
 const virtualJoinField = ({ name, on }: { name: string; on: string }): JSONField =>
   jsonField({
@@ -165,13 +153,10 @@ export const Meditations: CollectionConfig = {
     // derives minutes from `duration` — still computes under the list select.
     defaultColumns: ['label', 'thumbnail', '_status', 'type', 'durationMinutes', 'duration'],
     livePreview: {
-      // `/meditations/:id/embed` is a real, public, chrome-less route — the
-      // same one the site's own embed button links to. The retired
-      // `/preview/embed` was a second renderer kept approximately equal to it.
-      //
-      // ⚠ Reads the `locale` argument, not `data.locale`. This was the only
-      // site in the repo reading the field, and the two disagree whenever the
-      // panel is opened in a locale other than the document's own.
+      // `/meditations/:id/embed` is a real, public, chrome-less route — the same
+      // one the site's own embed button links to.
+      // ⚠ Reads the `locale` argument, not `data.locale`: the two disagree
+      // whenever the panel is opened in a locale other than the document's own.
       url: ({ data, locale }) =>
         livePreviewUrl({
           base: weMeditatePreviewUrl(),
@@ -193,9 +178,8 @@ export const Meditations: CollectionConfig = {
       edit: {
         // Creating a meditation is the first step of a longer job — audio, then
         // frames — so the create screen offers only "Next step" and no Publish.
-        // Both declarations are data read by one shared component
-        // (`WorkflowButtons`), which is why neither names a stage beyond the
-        // create: every other stage falls through to Payload's own button.
+        // Both declarations are data for one shared component, so neither names
+        // a stage beyond the create: the rest fall through to Payload's button.
         PublishButton: {
           path: WORKFLOW_BUTTONS,
           clientProps: {
@@ -315,10 +299,9 @@ export const Meditations: CollectionConfig = {
               },
             },
             jsonField({
-              // Cached `{ slug → on-screen seconds }` map for the meditation's
-              // frames. Drives the topical-overlap ranking in
-              // `/api/meditations/:id/related-lectures`. Written by the
-              // `cacheMeditationNodeWeights` beforeChange hook on Meditations,
+              // Cached `{ slug → on-screen seconds }` map over the frames, which
+              // ranks topical overlap in `/api/meditations/:id/related-lectures`.
+              // Written by the `cacheMeditationNodeWeights` beforeChange hook,
               // and cascaded from Frames via `cascadeFrameNodeChange`.
               name: 'subtleSystemNodeWeights',
               schemaTitle: 'MeditationNodeWeights',
@@ -350,18 +333,13 @@ export const Meditations: CollectionConfig = {
               },
             },
             {
-              // Native, not a `virtualJoinField`: #249's workaround exists for a
-              // join onto a *localized* relationship, and `transcripts` localizes
-              // nothing. Payload correlates the polymorphic `source` per target
-              // itself, and the rels table's unique index per target is what
-              // keeps this to at most one row.
-              //
-              // Whoever may read the recording reads its transcript here, through
-              // the two projects both collections sit in (`config/projects.ts`).
-              // There is no second permission to hold, and no endpoint standing
-              // in for one.
+              // Native, not a `virtualJoinField`: #249's workaround is for a join
+              // onto a *localized* relationship, and `transcripts` localizes nothing.
+              // The rels table's unique index per target keeps this to one row.
               name: 'transcript',
               type: 'join',
+              // Both collections sit in the same projects (`config/projects.ts`), so
+              // whoever reads the recording reads its transcript — no second permission.
               collection: 'transcripts',
               on: 'source',
               defaultLimit: 1,
@@ -411,11 +389,10 @@ export const Meditations: CollectionConfig = {
             },
             mediaField({
               name: 'thumbnail',
-              // Required from the second save on: a false condition makes
-              // Payload skip `required`, so the create screen's first save is
-              // the audio upload alone. The tab's condition is repeated here
-              // because `fieldIsRequired` reads only the field's own, and a row
-              // that can hold `null` must generate a type that says so (#1329).
+              // Required from the second save on: a false condition makes Payload
+              // skip `required`, so the first save is the audio upload alone. The
+              // tab's condition is repeated because `fieldIsRequired` reads only
+              // the field's own, and a nullable row needs a nullable type (#1329).
               required: true,
               tagName: 'meditation',
               admin: { condition: hideUntilCreated },
@@ -513,10 +490,9 @@ export const Meditations: CollectionConfig = {
                           Field: '@/components/admin/FrameEditor/FrameListManager',
                         },
                       },
-                      // Supplying `validate` REPLACES the built-in one, which is
-                      // what runs `jsonSchema` above — so compose it rather
-                      // than shadow it. "At least one frame" is a rule the
-                      // schema cannot state: it holds only on update, and it
+                      // Supplying `validate` REPLACES the built-in one, which runs
+                      // `jsonSchema` above — so compose it. "At least one frame" is
+                      // a rule no schema can state: it holds only on update, and it
                       // counts the frames that survive normalization.
                       validate: ((value, options) => {
                         const shape = jsonFieldValidation(value, options)
@@ -567,12 +543,11 @@ export const Meditations: CollectionConfig = {
                                 // See #534 Sentry analysis (frames select/count pairs).
                                 pagination: false,
                                 // A JSON field takes no `select` or `depth` from the caller,
-                                // so this read alone bounds what every keyframe carries. At
-                                // the default depth each chakra frame brought its node's whole
-                                // `page`. ⚠ Not `depth: 0`: the installed mobile app and the
-                                // FrameEditor read `subtleSystemNode.slug` off a populated
-                                // object, and a bare id would leave them no slug.
+                                // so this read alone bounds a keyframe — at the default depth
+                                // each chakra frame brought its node's whole `page`.
                                 depth: 1,
+                                // ⚠ Not `depth: 0`: the app and the FrameEditor read
+                                // `subtleSystemNode.slug` off a populated object.
                                 populate: { 'subtle-system-nodes': { slug: true } },
                               })
 

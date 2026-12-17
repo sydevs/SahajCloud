@@ -5,28 +5,10 @@ import { CloudflareEnvelopeSchema } from '@/plugins/storage/cloudflareSchemas'
 import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
 
 /**
- * Cloudflare edge-cache purge: the best-effort write-path purge, and the weekly
- * check that a purge would still be accepted.
- *
- * The write-path purge never throws: a failed purge must not fail the content
- * write that triggered it (the edge TTL is the backstop invalidation). The
- * check throws, because it exists to be reported.
- *
- * ⚠ **A write queues a tag, and the queue is the only way in.** One purge
- * carries every tag dirtied inside {@link COALESCE_WINDOW_MS}, so a burst
- * cannot spend the rate limit a row at a time (#1394). A caller that exits
- * rather than serving has to {@link flushCachePurges} first.
- *
- * ⚠ **Production only, by environment name.** PR previews fork production's
- * variables, so they carry the same key and zone, but the zone's cache is
- * production's: a preview edit must not purge it.
- *
- * See `DEPLOYMENT.md` § Edge Cache for the token scope and what an unset zone
- * costs.
- *
- * See `cachePlugin`'s write hooks (`index.ts`) for the callers and `./policy`
- * (`CACHEABLE_SLUGS`, `CACHEABLE_GLOBALS`) for the `Cache-Tag`s these
- * correspond to.
+ * Cloudflare edge-cache purge: the best-effort write-path purge, and the weekly check that
+ * a purge would still be accepted. `cachePlugin`'s write hooks (`index.ts`) are the
+ * callers, `./policy` (`CACHEABLE_SLUGS`, `CACHEABLE_GLOBALS`) holds the `Cache-Tag`s, and
+ * `DEPLOYMENT.md` holds the token scope and what an unset zone costs.
  */
 
 const CF_API_BASE = 'https://api.cloudflare.com/client/v4'
@@ -68,6 +50,11 @@ type PurgeTarget =
   | { kind: 'unset'; missing: string[] }
   | { kind: 'ready'; zoneId: string; token: string }
 
+/**
+ * ⚠ **Production only, by environment name.** PR previews fork production's variables, so
+ * they carry the same key and zone — but the zone's cache is production's, and a preview
+ * edit must not purge it.
+ */
 function purgeTarget(): PurgeTarget {
   if (!isProductionDeployment()) return { kind: 'off' }
   const zoneId = serverEnv.CLOUDFLARE_ZONE_ID
@@ -96,12 +83,10 @@ class PurgeRefused extends Error {
 }
 
 /**
- * Sends the purge and reads its one answer: `null` when Cloudflare accepted it,
- * else why it did not.
+ * Sends the purge and reads its one answer: `null` when Cloudflare accepted it, else why not.
  *
- * ⚠ **Cloudflare answers some refusals `200` with `success: false`**, so a
- * status test alone accepts them silently. Reading the answer here is what
- * gives both callers that rule.
+ * ⚠ **Cloudflare answers some refusals `200` with `success: false`**, so a status test
+ * alone accepts them silently. Reading the answer here is what gives both callers that rule.
  */
 async function postPurge(
   fetchFn: typeof fetch,
@@ -134,9 +119,14 @@ let draining: Promise<void> | null = null
 /**
  * Marks `tags` dirty, to be purged with everything else dirtied around them.
  *
- * Returns at once, and never rejects: the write that queued the purge must not
- * fail with it. A tag queued while the previous window's request is in flight
- * opens a fresh window rather than joining the batch already sent.
+ * Returns at once, and never rejects: a failed purge must not fail the content write that
+ * queued it — the edge TTL is the backstop invalidation. A tag queued while the previous
+ * window's request is in flight opens a fresh window rather than joining the batch sent.
+ *
+ * ⚠ **A write queues a tag, and the queue is the only way in.** One purge carries every
+ * tag dirtied inside {@link COALESCE_WINDOW_MS}, so a burst cannot spend the rate limit a
+ * row at a time (#1394). A caller that exits rather than serving has to
+ * {@link flushCachePurges} first.
  */
 export function queueCachePurge(tags: string[], deps: PurgeDeps = {}): void {
   const target = purgeTarget()
