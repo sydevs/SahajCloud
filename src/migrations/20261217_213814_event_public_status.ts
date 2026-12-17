@@ -7,7 +7,7 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
  *   A newest version that is a draft over a public class reads 'public', because the admin's
  *   lists read that version while visitors still see the live row.
  * - the saved columns and sort of a region's Events tab are dropped, so each manager gets the new
- *   defaults: a saved layout outranks them and would hide the column.
+ *   defaults: a saved layout outranks them and would hide the column. `down` cannot bring them back.
  */
 
 export async function up({ db }: MigrateUpArgs): Promise<void> {

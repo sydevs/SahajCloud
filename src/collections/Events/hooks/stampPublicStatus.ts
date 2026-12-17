@@ -11,6 +11,8 @@ const DRAFT_SAVE = 'eventDraftSave'
  * ⚠ Only the operation's `draft` argument tells "Save Draft", which leaves the live class up,
  * from "Unpublish", which takes it down: a `beforeChange` hook sees `_status: 'draft'` for both.
  */
+// shortcut: one slot per request, so an events write nested between this operation's hooks would
+// overwrite it. None is; key the slot by document if one ever is.
 export const noteDraftSave: CollectionBeforeOperationHook = ({ args, operation, req }) => {
   if (operation === 'create' || operation === 'update' || operation === 'restoreVersion') {
     req.context[DRAFT_SAVE] = 'draft' in args && args.draft ? operation : undefined
@@ -34,6 +36,7 @@ export const stampPublicStatus: CollectionBeforeChangeHook = ({ data, originalDo
     draftSave === 'restoreVersion' || (!!draftSave && merged._status !== 'published')
   if (!staysDraft) return { ...data, publicStatus: publicStatusOf(merged) }
 
+  // A stage that takes the class down (denied, expired) outranks the stamp.
   const publicStatus = publicStatusOf({ ...merged, _status: 'draft' })
   const stillPublic = publicStatus === 'draft' && originalDoc?.publicStatus === 'public'
   return { ...data, publicStatus: stillPublic ? 'public' : publicStatus }
