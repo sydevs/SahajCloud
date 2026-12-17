@@ -39,7 +39,7 @@ export const fillRegionPoint: CollectionBeforeChangeHook<Region> = async ({
     }
   }
 
-  // Anything the gate below lets through is a write that needs no point, and costs no request.
+  // Anything the gate below returns on is a write that needs no point, and costs no request.
   const idChanged = data.mapboxId !== undefined && data.mapboxId !== originalDoc?.mapboxId
   const levelChanged = data.level !== undefined && data.level !== originalDoc?.level
   const missing = own('latitude') == null || own('longitude') == null

@@ -16,7 +16,7 @@ import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
  * ⚠ **Deliberately NOT trusted, though these reads are unpaginated.** An API client's read
  * of a readiness field is refused from in here (#889): its `afterRead` fans out into
  * collection reads that get the usage gates raw. Intended, for an operator report over cookie
- * auth; `asTrustedReq` would open all six. `tests/int/globals-client-reads.int.spec.ts` pins it.
+ * auth; `asTrustedReq` would open every section. `tests/int/globals-client-reads.int.spec.ts` pins it.
  */
 export function isolatedReq(req?: PayloadRequest): PayloadRequest | undefined {
   return req ? localeIsolatedReq(req) : undefined

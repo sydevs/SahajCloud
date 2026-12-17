@@ -33,8 +33,8 @@ import {
 import { createTestEnvironment, idOnlySelect } from '../utils/testHelpers'
 
 /**
- * Region fixture data — every field optional at every depth, each one passed
- * checked against the real collection. A `Record<string, unknown>` is how
+ * Region fixture data — every field optional at every depth, and each one passed
+ * is checked against the real collection. A `Record<string, unknown>` is how
  * `level: 'center'` survived the rename to `venue` and surfaced only at CI
  * runtime; `pnpm typecheck:tests` now fails on a stale enum in seconds (#606).
  */

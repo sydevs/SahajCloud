@@ -222,7 +222,7 @@ export const responsibilityLabel = (responsibility: Responsibility): string =>
  * part of that listed there.
  *
  * ⚠ **One summary per project, because one invitation per project.** A brand and a
- * heading can speak for one product, so an Atlas event and a We Meditate page assigned
+ * heading can speak for only one product, so an Atlas event and a We Meditate page assigned
  * together are two emails. A role goes with its own project; a document with its
  * collection's, or where that is several (pages) with one the account holds a role in.
  * An account with nothing to name gets one empty summary.

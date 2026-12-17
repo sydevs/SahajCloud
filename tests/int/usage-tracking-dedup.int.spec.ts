@@ -6,8 +6,8 @@
  *
  * ⚠ **A route counting 0 is as wrong as one counting 5**, so every case asserts a number.
  * A custom endpoint runs none of its collection's `beforeOperation` hooks, so a fix that
- * only stopped counting forwarded reads left seven routes counting nothing (#891) — hence
- * every route named, the two absent ones being write paths (`docs/rules/api-clients.md`).
+ * only stopped counting forwarded reads left seven routes counting nothing (#891) — hence every
+ * route named. The two absent are absent for opposite reasons: `clients` is excluded from the plugin outright, the registration POST is a write path (`docs/rules/api-clients.md`).
  */
 
 import type { Endpoint, Payload, PayloadRequest } from 'payload'

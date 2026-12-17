@@ -4,8 +4,8 @@ import type { Transcript } from '@/payload-types'
  * The transcript's two time bounds, and the phase they decide.
  *
  * Apart from `./schema`, which builds zod at module scope: the Transcript tab is `'use client'`
- * and reads all of this, so going through that module would ship zod to the browser for a
- * server-only shape — as `lib/meditations/framesBeyondDuration.ts` and `lib/env/logLevels.ts` do.
+ * and reads all of this, so that module would ship zod to the browser for a server-only shape.
+ * `lib/meditations/framesBeyondDuration.ts` and `lib/env/logLevels.ts` sit apart for the same reason.
  */
 
 /**

@@ -140,9 +140,9 @@ const typeField: Field = {
   options: SUBMISSION_TYPES.map((value) => ({ label: TYPE_LABELS[value], value })),
   enumName: 'enum_user_submissions_type',
   // Settable on create — it is how a caller chooses the intake — and immutable after.
-  // `admin.readOnly` is the admin UI only, and a manager holds `update`, so the column
-  // `managerSubmissionScope` narrows their own reads by would otherwise be theirs to change.
-  // A system writer needing to change it passes `overrideAccess`.
+  // `admin.readOnly` is the admin UI only, and a manager holds `update`. Every access rule
+  // and retention window keys on this column: `managerSubmissionScope` narrows a manager's
+  // reads by it. A system writer needing to change it passes `overrideAccess`.
   access: { update: () => false },
   admin: { readOnly: true },
 }

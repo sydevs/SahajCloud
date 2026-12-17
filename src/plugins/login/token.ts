@@ -1,18 +1,17 @@
-import { decodeJwt } from 'jose'
-
-import { signToken, verifyToken, type SignedTokenResult } from '@/lib/utilities/signedToken'
-
 /**
  * The link types a manager can be sent, as signed tokens: the kinds, their TTLs and the
  * claim shapes. The crypto is `@/lib/utilities/signedToken` (a `jose` JWT).
- */
-
-/**
+ *
  * ⚠ **The kinds are separate audiences, and that is the security property.**
  * `verifyToken` checks the audience before any claim is read, so a page link cannot be
  * replayed as a sign-in and a follow link signs nobody in. None may collide with
  * `submission-feedback` or `submission-unsubscribe` (`tests/unit/login-token.spec.ts`).
  */
+
+import { decodeJwt } from 'jose'
+
+import { signToken, verifyToken, type SignedTokenResult } from '@/lib/utilities/signedToken'
+
 /** An emailed sign-in link. Short-lived: the holder asked for it seconds ago. */
 const SIGNIN_TOKEN_KIND = 'manager-signin'
 

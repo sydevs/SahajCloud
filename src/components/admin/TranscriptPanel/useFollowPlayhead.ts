@@ -18,7 +18,7 @@ const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home
  * phrase takes Space to play from, so it would stand following down on each press.
  *
  * `enabled` is false with nothing to follow — the hook runs above the component's
- * early returns, so it would otherwise listen on `window` for every one.
+ * early returns, so a meditation with no transcript would otherwise listen on `window`.
  */
 export function useFollowPlayhead(
   container: RefObject<HTMLElement | null>,

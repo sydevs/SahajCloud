@@ -116,7 +116,7 @@ export const pageParameter = {
 /**
  * `locale` parameter. `all` returns every locale as a `{ locale: value }` map instead
  * of resolving one, with no English fallback. On `pages` and `app-cards` that includes
- * `_status`, which is how a consumer asks which languages a document is published (#718).
+ * `_status`, which is how a consumer asks which languages a document is published in (#718).
  */
 const localeParameter = {
   ...PARAMETER_BASE,

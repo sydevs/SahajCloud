@@ -3,7 +3,7 @@
  * mints (#839).
  *
  * `summarizeGrants` and `composeResponsibilityEmails` are both reachable without a
- * Payload bootstrap, so the AUDIENCE of the token in each email is asserted on the
+ * Payload bootstrap. The AUDIENCE of the token in each email is asserted on the
  * wire rather than through the template.
  *
  * ⚠ The fake `payload` below emulates `createLocalReq`'s one load-bearing

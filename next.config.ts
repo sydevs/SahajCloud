@@ -31,10 +31,10 @@ const nextConfig: NextConfig = {
   // one, and both flags below fail open — an unset cap truncates at 10 MB, an
   // unset Turbopack flag restores the corrupt store.
   experimental: {
-    // ⚠ Keep STRICTLY above `upload.requestSizeLimit` in `src/payload.config.ts`, and
-    // no higher: `src/middleware.ts` buffers every body to this cap, pre-auth and twice
-    // over, so Payload reads a truncated upload and 500s mid-form (#938). At an equal
-    // limit its 413 is unreachable (#938, #939; tests/unit/next-config-body-limit.spec.ts).
+    // ⚠ Keep STRICTLY above `upload.requestSizeLimit` in `src/payload.config.ts`.
+    // `src/middleware.ts` buffers every body to this cap (#938), so at an equal limit it truncates
+    // first, Payload's 413 is unreachable and the upload 500s mid-form (#938, #939;
+    // tests/unit/next-config-body-limit.spec.ts). Keep the headroom small: pre-auth memory, twice.
     proxyClientMaxBodySize: 53477376, // 51MB, in bytes — upload.requestSizeLimit + 1MB
     // Railpack restores `.next/cache`, so a store corrupted there panics
     // every later build. Dev's store is elsewhere. #932

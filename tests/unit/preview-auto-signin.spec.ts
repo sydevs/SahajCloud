@@ -1,6 +1,6 @@
 /**
- * Who signs in without mail, and who gets passwords taken away (#840), with what the option does
- * once set in `tests/int/preview-auto-signin.int.spec.ts`. `disableLocalStrategy` closes
+ * Who signs in without mail, and who gets passwords taken away (#840). What the option does
+ * once set is `tests/int/preview-auto-signin.int.spec.ts`. `disableLocalStrategy` closes
  * `POST /api/managers/login`, whose only non-human caller was the smoke lane; `issueMagicLink`
  * mints a session for **any** manager instead, so neither CI nor the loop needs a credential.
  *

@@ -3,10 +3,10 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
 /**
- * R2's S3-compatible API, addressed from a Cloudflare API token: R2's `Object
- * Read & Write` permission is honoured **only** by the S3 API, which signs with
- * AWS SigV4, while the REST API rejects an object-scoped token (`10002
- * Unauthorized`). Hence https://developers.cloudflare.com/r2/api/tokens/
+ * R2's S3-compatible API, addressed from a Cloudflare API token: its `Object Read &
+ * Write` permission is honoured **only** by the S3 API, which signs with AWS SigV4, and
+ * the REST API rejects an object-scoped token (`10002 Unauthorized`). So the access-key
+ * pair is derived from the token itself: https://developers.cloudflare.com/r2/api/tokens/
  */
 
 /** Jurisdictions a bucket can be bound to, each reachable at its own host. */

@@ -19,10 +19,10 @@ import { readLinkToken } from '@/plugins/login'
 import type { EventSchedule } from '@/types/schedule'
 
 /**
- * Re-publishing (`_status: 'published'`) is deliberately not part of this patch:
- * the save hook merges the patch into whatever the manager is saving, so forcing
- * publish would override a chosen "Save Draft" and fail validation on an
- * incomplete draft. The explicit verify endpoints re-publish on top of it.
+ * Re-publishing (`_status: 'published'`) is deliberately not part of
+ * `computeVerifyFields`' patch: the save hook merges it into whatever the manager is
+ * saving, so forcing publish would override a chosen "Save Draft" and fail validation
+ * on an incomplete draft. The explicit verify endpoints re-publish on top of it.
  */
 
 /**

@@ -84,7 +84,7 @@ export const PURGE_WINDOWS: PurgeWindow[] = [
     // ⚠ The one window that names no type, and the only one that may. A
     // registration is an attendance record and a subscribe row a consent record,
     // kept for ever — but a `spam` one of either is neither, because nobody came and
-    // nobody subscribed. `confirmed_spam` is an admin agreeing, so the same clock.
+    // nobody subscribed. `confirmed_spam` is an admin agreeing, so it ages out on the same clock.
     where: (cutoff) => ({
       status: { in: ['spam', 'confirmed_spam'] },
       createdAt: { less_than: cutoff },

@@ -36,7 +36,7 @@ export function useRetryTranscript({
    * ⚠ The **stored** filename, never the staged one: `<Upload>` writes only the
    * `file` path, so neither staging nor removing a file moves this until the save
    * — the safe order, since the endpoint reads the stored document. With none, no
-   * phase offers the action, as the endpoint refuses it in none.
+   * phase offers the action, as the endpoint refuses it in every phase.
    */
   filename: string | null | undefined
   /** The recording's own language: a meditation's `locale`. A file has none. */

@@ -5,10 +5,10 @@ import { reportRejectedCredential } from '@/plugins/sentry/credentialRejection'
 import { errorResponse } from './errorResponse'
 
 /**
- * Active-client auth guard shared by the public client endpoints. Returns a
- * `403` {@link Response} when the request is **not** authenticated as an active
- * `clients` user, or `null` when it is allowed through. `Clients.enabled` is part
- * of that gate, so an inactive service's key is denied:
+ * Active-client auth guard shared by the public client endpoints. Returns a `403`
+ * {@link Response} when the request is **not** authenticated as an active `clients` user, or
+ * `null` when it is allowed through — `Clients.enabled` is part of that gate, so an inactive
+ * service's key is denied. Handlers short-circuit on a non-null return:
  *
  * ```typescript
  * const denied = requireActiveClient(req)

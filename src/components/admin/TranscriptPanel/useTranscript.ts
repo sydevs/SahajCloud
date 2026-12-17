@@ -22,8 +22,8 @@ const rowOf = (list: TranscriptList | undefined): Transcript | undefined => list
  * Poll while a transcription is pending; `useTranscriptPhase`'s timer is what ends a stalled one.
  *
  * ⚠ **Declared once, at module scope.** SWR lists `refreshInterval` among its
- * polling effect's dependencies, and the playhead re-renders several times a second,
- * so an inline arrow would re-arm the timer from zero and never poll at all.
+ * polling effect's dependencies, and the playhead re-renders several times a second, so
+ * an inline arrow would re-arm the timer from zero on every one of those renders.
  */
 const pollInterval = (latest?: TranscriptList): number =>
   transcriptPhase(rowOf(latest)) === 'pending' ? POLL_INTERVAL_MS : 0
