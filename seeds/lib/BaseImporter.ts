@@ -273,9 +273,8 @@ export abstract class BaseImporter<TOptions extends BaseImportOptions = BaseImpo
   // --- PRELOAD METHODS (for skip/update mode optimization) ---
 
   /**
-   * Bulk fetch a collection for skip/update decisions. See the Preload
-   * pattern in seeds/lib/AGENTS.md for the full rationale, including
-   * why this includes soft-deleted docs and when the locale is required.
+   * Bulk fetch a collection for skip/update decisions. The Preload pattern in
+   * seeds/lib/AGENTS.md says why this includes soft-deleted docs and when the locale is required.
    *
    * @param collection - Collection to preload
    * @param naturalKeyField - Field to use as cache key, for example 'slug' or 'filename'
@@ -292,11 +291,10 @@ export abstract class BaseImporter<TOptions extends BaseImportOptions = BaseImpo
     locale?: TypedLocale | 'all',
   ): Promise<PreloadCache> {
     if (this.preloadCache.has(collection)) {
-      // One cache per collection, so the first locale wins. Asking again under
-      // a different one would read the first answer and look like a locale miss.
-      // Compared as resolved: omitting the argument and naming the default
-      // locale read the same rows, so a mixed pair of call sites is not a
-      // conflict while one states what the other inherits.
+      // One cache per collection, so the first locale wins: asking again under a different one
+      // reads the first answer and looks like a locale miss. Compared as resolved, since omitting
+      // the argument and naming the default locale read the same rows — a mixed pair of call
+      // sites is no conflict while one states what the other inherits.
       const held = this.preloadLocales.get(collection)
       if (held !== (locale ?? DEFAULT_LOCALE)) {
         this.addWarning(
@@ -491,18 +489,14 @@ export abstract class BaseImporter<TOptions extends BaseImportOptions = BaseImpo
   /**
    * Assert what this run can check about itself, whatever the target holds.
    *
-   * Count verification asks the database for a floor, which a script whose
-   * floor varies by environment cannot state. An invariant over the run's own
-   * totals can still hold everywhere — for a data-file-driven script,
-   * `created + updated + skipped + warnings === entries in the data file`,
-   * which a truncated upload breaks. Default: nothing to check.
-   *
-   * `run()` calls this once the import has finished, so an override may reason
-   * about the complete data file. It is skipped for a paginated batch, which
-   * holds only part of one, and for a dry run, which wrote nothing — both then
-   * report a pass, which `getRunVerification` hands to the caller.
+   * A count floor varies by environment, while an invariant over the run's own totals can hold
+   * everywhere — `created + updated + skipped + warnings === entries in the data file` for a
+   * data-file-driven script, which a truncated upload breaks. Default: nothing to check.
    */
   protected async verifyRun(): Promise<RunVerification> {
+    // `run()` calls this once the import has finished, so an override may reason about the whole
+    // data file. A paginated batch holds part of one and a dry run wrote nothing: both pass, and
+    // `getRunVerification` hands that to the caller.
     return { failures: [] }
   }
 

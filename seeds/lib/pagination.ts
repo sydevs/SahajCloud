@@ -30,11 +30,10 @@ export interface CollectionMetadata {
   /** Whether this collection involves file uploads (reduces batch size) */
   hasFileUploads?: boolean
   /**
-   * The collection this step's rows land in, where it has one. `slug` is the
-   * step's own name and need not be a collection: a step that uploads into a
-   * collection another script also writes can claim no floor of its own, and
-   * `payload.count` throws on a slug that is not one. Every step declares one
-   * today. The type is what keeps a mistyped slug from reaching a count.
+   * The collection this step's rows land in, where it has one. `slug` is the step's own name and
+   * need not be a collection: a step uploading into a collection another script also writes claims
+   * no floor of its own, and `payload.count` throws on a slug that is not one. Every step declares
+   * one today, and the type is what keeps a mistyped slug from reaching a count.
    */
   collection?: CollectionSlug
   /**

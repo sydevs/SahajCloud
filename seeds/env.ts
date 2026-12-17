@@ -14,10 +14,9 @@ loadEnvFiles()
 /**
  * Make a var optional *and* tolerate an empty value.
  *
- * A bare `.optional()` only accepts `undefined`, so `FOO=` in a .env file (an
- * empty string) still fails the inner rules. Deliberately blanking a credential
- * you do not need — as local dev does, where auto-login means `pnpm seed` needs
- * none — should read as "unset", not as a validation error.
+ * `.optional()` accepts only `undefined`, so `FOO=` still fails the inner rules. Blanking a
+ * credential you do not need — as local dev does, where auto-login means `pnpm seed` needs none
+ * — must read as "unset", not as a validation error.
  */
 function emptyAsUndefined<T extends z.ZodTypeAny>(schema: T) {
   return z.preprocess((value) => (value === '' ? undefined : value), schema.optional())
@@ -28,22 +27,18 @@ const SeedEnvSchema = z.object({
   /**
    * A manager's session token, for a seed run against a REMOTE target.
    *
-   * ⚠ **There is no password to send instead** (#840). `POST /api/managers/login`
-   * answers 403 everywhere, so a remote run carries a token its operator already
-   * holds — the `payload-token` of their own admin session, which
-   * `scripts/redeem-signin-link.ts --seed` sets for one run from a sign-in link.
-   * Local runs need none: auto-login covers them.
+   * ⚠ **There is no password to send instead** (#840): `POST /api/managers/login` answers 403
+   * everywhere. Send the `payload-token` of an operator's own admin session, which
+   * `scripts/redeem-signin-link.ts --seed` sets. Local runs need none — auto-login covers them.
    */
   ADMIN_TOKEN: emptyAsUndefined(z.string().min(1)),
 
   /**
    * The Cloudflare Access service token that reaches a gated preview.
    *
-   * A preview of this repo answers only at `pr-<n>.cloud-preview.sydevelopers.com`,
-   * behind Access, so a run targeting one attaches these to every request or
-   * every one is answered with a login page instead. Both or neither: a blank
-   * client id reads to Access as a failed service-token attempt and is logged as
-   * one.
+   * A preview answers only at `pr-<n>.cloud-preview.sydevelopers.com`, behind Access, so a run
+   * targeting one attaches these to every request or gets a login page back instead. Both or
+   * neither: a blank client id reads to Access as a failed service-token attempt, and is logged.
    */
   CF_ACCESS_CLIENT_ID: emptyAsUndefined(z.string().min(1)),
   CF_ACCESS_CLIENT_SECRET: emptyAsUndefined(z.string().min(1)),

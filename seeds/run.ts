@@ -3,32 +3,13 @@
 /**
  * Unified Seed Script Runner
  *
- * A CLI that triggers seed scripts via the API endpoint with SSE progress streaming.
- * Can be used to seed both local development and production environments.
+ * `pnpm seed <script...> [options]`, against a local or a remote target, streaming SSE progress
+ * from the API endpoint. The constants below are the usage; `seeds/env.ts` is the environment.
  *
- * Usage:
- *   pnpm seed <script...> [options]
- *
- * Scripts:
- *   file-transcripts  - Transcribe every audio and video file that has no transcript
- *
- * Options:
- *   --dry-run      Validate data without writing to database
- *   --clear-cache  Clear download cache before import
- *
- * Environment Variables:
- *   SAHAJCLOUD_URL  - Target URL (default: http://localhost:PORT)
- *   ADMIN_TOKEN     - A manager session token, for a remote target (not needed locally)
- *   PORT            - Local dev server port (default: 3000)
- *
- * Local dev enables Payload's `admin.autoLogin`, so no credentials are
- * needed against a local server. They are only required for a remote target.
- *
- * Examples:
  *   pnpm seed file-transcripts --dry-run    # Count what a run would queue
- *
- *   # Against production
  *   SAHAJCLOUD_URL=https://cloud.sydevelopers.com pnpm seed file-transcripts
+ *
+ * Local dev enables Payload's `admin.autoLogin`, so only a remote target needs a credential.
  */
 
 import type { ScriptName, VerificationResult } from './lib/expectedCounts'
@@ -65,10 +46,9 @@ async function loadInlineData(scriptName: ScriptName): Promise<Record<string, st
 /**
  * The Cloudflare Access service-token headers, when this run holds one.
  *
- * Access sits in front of every preview address, so a run targeting one carries
- * these on every request — including the auto-login probe, which would otherwise
- * read a login page rather than the target. Both or neither: Access logs a blank
- * client id as a failed service-token attempt.
+ * Access sits in front of every preview address, so a run targeting one carries these on every
+ * request — the auto-login probe included, which would otherwise read a login page. Both or
+ * neither: Access logs a blank client id as a failed service-token attempt.
  */
 function accessHeaders(): Record<string, string> {
   return accessTokenHeaders(seedEnv.CF_ACCESS_CLIENT_ID, seedEnv.CF_ACCESS_CLIENT_SECRET)
@@ -80,6 +60,9 @@ function accessHeaders(): Record<string, string> {
  * `Authorization` header for Payload's tokenless path to kick in.
  */
 function authHeaders(token: string | null): Record<string, string> {
+  // ⚠ Send the token as a header, never as a cookie, though `ADMIN_TOKEN` is copied out of one:
+  // Payload's CSRF protection ignores cookie-based JWTs unless the request `Origin` matches the
+  // configured `csrf` allowlist, and a server-to-server fetch sends no `Origin`.
   return { ...accessHeaders(), ...(token ? { Authorization: `JWT ${token}` } : {}) }
 }
 
@@ -150,17 +133,14 @@ function printScripts(): void {
 /**
  * Does the target authenticate requests that carry no token at all?
  *
- * Local dev sets `admin.autoLogin` (see `src/payload.config.ts`), and Payload
- * applies that in its **JWT strategy**, not just the admin UI: a request with no
- * token is authenticated as the configured admin. `/api/managers/me` reports it
- * directly — a user for auto-login, `{ user: null }` otherwise.
- *
- * We probe the capability instead of matching on `localhost` because that's what
- * actually decides the outcome: production (and E2E) disable auto-login, so they
- * fall through to the credential path on their own, and a dev server on some
- * other host/port still gets the no-credentials treatment.
+ * Probe the capability rather than match on `localhost`: the capability is what decides. Production
+ * and E2E disable auto-login and fall through to the credential path on their own, and a dev server
+ * on another host or port still gets the no-credentials treatment.
  */
 async function hasAutoLogin(baseUrl: string): Promise<boolean> {
+  // `admin.autoLogin` in `src/payload.config.ts` applies inside Payload's **JWT strategy**, not
+  // just the admin UI: a tokenless request is authenticated as the configured admin, and
+  // `/api/managers/me` reports it — a user for auto-login, `{ user: null }` otherwise.
   const probe = async (headers?: Record<string, string>): Promise<boolean> => {
     const response = await fetch(`${baseUrl}/api/managers/me`, {
       cache: 'no-store',
@@ -174,11 +154,9 @@ async function hasAutoLogin(baseUrl: string): Promise<boolean> {
   try {
     if (!(await probe())) return false
 
-    // A truthy `user` on its own is not proof: an edge cache in front of a remote
-    // target can replay a *previously authenticated* response to our tokenless
-    // request, which would look identical. `DisableAutologin` is the tell — a
-    // live Payload always answers it with `{ user: null }`, so a user here means
-    // we are reading a cached body, not talking to an auto-login server.
+    // A truthy `user` alone is not proof: an edge cache in front of a remote target can replay a
+    // *previously authenticated* response to our tokenless request. `DisableAutologin` is the tell
+    // — a live Payload always answers it `{ user: null }`, so a user here is a cached body.
     return !(await probe({ DisableAutologin: 'true' }))
   } catch {
     // Unreachable target — let the real seed request report the failure.
@@ -199,16 +177,9 @@ const excerpt = (body: string): string => {
 /**
  * Ask a gated preview to sign the provisioned admin in, and return the session.
  *
- * ⚠ **This works on a preview and nowhere else**, which is the point:
- * `previewAutoSignIn` is on only where Railway names a non-production
- * environment, and on production the same call answers `{ ok: true }` with no
- * token, because any difference would be an account-enumeration oracle on an
- * anonymous endpoint. So a target that hands a token back has already decided
- * this run may have one — and the credential that got the request past Access is
- * the service token above, never an address.
- *
- * `/api/seed/<script>` admits only an admin manager, which is why this asks for
- * the provisioned admin rather than any of the fixture's managers.
+ * ⚠ **This works on a preview and nowhere else**, by design: `previewAutoSignIn` is on only
+ * outside production, and production answers the same anonymous call `{ ok: true }` with no token
+ * — any difference would be an account-enumeration oracle. A token back means the target allows it.
  */
 async function previewSignIn(baseUrl: string): Promise<{ detail?: string; token?: string }> {
   const route = `${baseUrl}/api/managers/request-magic-link`
@@ -217,6 +188,7 @@ async function previewSignIn(baseUrl: string): Promise<{ detail?: string; token?
     response = await fetch(route, {
       method: 'POST',
       headers: { ...accessHeaders(), 'Content-Type': 'application/json' },
+      // `/api/seed/<script>` admits only an admin manager, not the fixture's managers.
       body: JSON.stringify({ email: PREVIEW_ADMIN_ADDRESS }),
     })
   } catch (error) {
@@ -242,19 +214,11 @@ async function previewSignIn(baseUrl: string): Promise<{ detail?: string; token?
 }
 
 /**
- * Return the session token for the `Authorization` header, or `null` when the
- * target auto-logs-in and no credentials are needed.
+ * Return the session token for the `Authorization` header, or `null` when the target auto-logs-in.
  *
- * ⚠ **The token is sent as a header, never forwarded as a cookie**, even though
- * `ADMIN_TOKEN` is copied out of one. Payload's CSRF protection ignores
- * cookie-based JWTs unless the request `Origin` matches the configured `csrf`
- * allowlist — which a server-to-server fetch cannot satisfy, since it sends no
- * `Origin`. `Authorization: JWT <token>` is not subject to CSRF, so it is the
- * correct mechanism here. Do not switch this to cookie forwarding.
- *
- * There is nothing to authenticate *against* any more: managers hold no
- * password and `POST /api/managers/login` answers 403 everywhere (#840), so the
- * operator supplies a token from a session they already hold.
+ * Nothing exists to authenticate *against* any more: managers hold no password and
+ * `POST /api/managers/login` answers 403 everywhere (#840), so the operator supplies a token from
+ * a session they already hold.
  */
 async function authenticate(baseUrl: string): Promise<string | null> {
   if (await hasAutoLogin(baseUrl)) {
@@ -519,13 +483,10 @@ function delay(ms: number): Promise<void> {
 const SEND_ATTEMPTS = 4
 
 /**
- * Send a seed request again when it never got a response. `fetch` rejects only
- * before the response headers arrive, which here means while the body was still
- * uploading — the server logs the same request as `aborted` and runs nothing.
- * Every batch re-uploads the whole data set (Atlas: ~3.7 MB, ~300 times), and a
- * long import to production drops one now and then; without a retry the
- * 2026-11 re-sync died 13 batches into `users`, twice. A failure after the
- * response starts is never retried: the server may still be running that batch.
+ * Send a seed request again when it never got a response. `fetch` rejects only before the response
+ * headers arrive, so the body was still uploading and the server ran nothing. Every batch
+ * re-uploads the whole data set (~3.7 MB, ~300 times), and the 2026-11 production re-sync died 13
+ * batches into `users`, twice. Never retried after the response starts: that batch may be running.
  */
 async function sendSeedRequest(url: string, init: RequestInit): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
