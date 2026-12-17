@@ -281,27 +281,52 @@ function regionDetails(region: RegionEntry): CardDetail[] {
   ]
 }
 
+/**
+ * The envelope a website's and an app's section share: both say the reader looks after the class
+ * map, differing only in the word for the thing and the preposition that reads right with it.
+ */
+function mapSection(
+  {
+    assigner,
+    noun,
+    place,
+    titles,
+  }: {
+    assigner: string | undefined
+    noun: 'apps' | 'websites'
+    /** "on" a website, "in" an app. */
+    place: 'in' | 'on'
+    titles: string[]
+  },
+  body: (opening: string) => ReactNode,
+): Section {
+  const names = joinList(titles)
+  const short = subjectNames(titles, noun)
+  const opening = assigner
+    ? `${assigner} has listed you as the person who looks after the Sahaja Yoga class map ${place} ${names}.`
+    : `You're now the person who looks after the Sahaja Yoga class map ${place} ${names}.`
+
+  return {
+    key: noun,
+    heading: titles.length === 1 ? `Your class map ${place} ${names}` : `Your ${noun}`,
+    preview: opening,
+    subject: assigner
+      ? `${assigner} asked you to look after the class map ${place} ${short}`
+      : `You now look after the class map ${place} ${short}`,
+    body: body(opening),
+  }
+}
+
 function websiteSection(
   { assigner, websites }: ResponsibilityEmailProps,
   brand: EmailBrand,
 ): null | Section {
   if (websites.length === 0) return null
   const named = (site: WebsiteEntry) => site.domain ?? site.title
-  const siteNames = websites.map(named)
-  const names = joinList(siteNames)
-  const short = subjectNames(siteNames, 'websites')
-  const opening = assigner
-    ? `${assigner} has listed you as the person who looks after the Sahaja Yoga class map on ${names}.`
-    : `You're now the person who looks after the Sahaja Yoga class map on ${names}.`
 
-  return {
-    key: 'websites',
-    heading: websites.length === 1 ? `Your class map on ${names}` : 'Your websites',
-    preview: opening,
-    subject: assigner
-      ? `${assigner} asked you to look after the class map on ${short}`
-      : `You now look after the class map on ${short}`,
-    body: (
+  return mapSection(
+    { assigner, noun: 'websites', place: 'on', titles: websites.map(named) },
+    (opening) => (
       <>
         <Text style={styles.paragraph}>{opening}</Text>
         {websites.map((site) => (
@@ -344,7 +369,7 @@ function websiteSection(
         />
       </>
     ),
-  }
+  )
 }
 
 function appSection(
@@ -352,21 +377,10 @@ function appSection(
   brand: EmailBrand,
 ): null | Section {
   if (apps.length === 0) return null
-  const titles = apps.map((app) => app.title)
-  const names = joinList(titles)
-  const short = subjectNames(titles, 'apps')
-  const opening = assigner
-    ? `${assigner} has listed you as the person who looks after the Sahaja Yoga class map in ${names}.`
-    : `You're now the person who looks after the Sahaja Yoga class map in ${names}.`
 
-  return {
-    key: 'apps',
-    heading: apps.length === 1 ? `Your class map in ${names}` : 'Your apps',
-    preview: opening,
-    subject: assigner
-      ? `${assigner} asked you to look after the class map in ${short}`
-      : `You now look after the class map in ${short}`,
-    body: (
+  return mapSection(
+    { assigner, noun: 'apps', place: 'in', titles: apps.map((app) => app.title) },
+    (opening) => (
       <>
         <Text style={styles.paragraph}>{opening}</Text>
         {apps.map((app) => (
@@ -395,7 +409,7 @@ function appSection(
         />
       </>
     ),
-  }
+  )
 }
 
 function classSection(
