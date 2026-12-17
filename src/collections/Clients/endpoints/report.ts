@@ -76,17 +76,6 @@ interface ClientEmbedReportResponse {
 }
 
 /**
- * Most pages one report may name as translations of itself — the wire bound, published as the
- * request schema's own `maxItems`, so a longer list is refused there rather than truncated here.
- * The widget mirrors it.
- *
- * **The storage cap is the same number, deliberately.** A report allowed to name more pages than
- * the column holds would evict its own earlier names on every write, so this is that constant
- * rather than a second one to keep level with it.
- */
-export const MAX_REPORT_ALTERNATES = MAX_NOMINATED_PAGES
-
-/**
  * The request body, and the `ClientEmbedReportRequest` component
  * (`@/plugins/openapi/endpointSchemas`) published from it, so the documented shape cannot drift
  * from the accepted one.
@@ -168,7 +157,7 @@ export const embedReportBody = z.object({
         .nullable()
         .catch(null),
     )
-    .max(MAX_REPORT_ALTERNATES)
+    .max(MAX_NOMINATED_PAGES)
     .optional()
     .catch(undefined)
     .describe(

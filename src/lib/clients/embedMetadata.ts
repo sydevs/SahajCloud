@@ -355,8 +355,8 @@ type NominatedPages = NonNullable<ClientNominatedPages>
  * pages are nameable: at the cap a fresh nomination still lands, evicting the
  * least recently named, exactly as {@link MAX_EMBED_MOUNTS} does for a mount.
  *
- * `MAX_REPORT_ALTERNATES` — how many one report may name — is this constant, so a single report
- * can never evict names it is not itself replacing.
+ * `POST /api/clients/report` bounds one report's `alternates` by this same constant, so a single
+ * report can never evict names it is not itself replacing.
  */
 export const MAX_NOMINATED_PAGES = 20
 

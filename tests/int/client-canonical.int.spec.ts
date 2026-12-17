@@ -4,10 +4,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { Clients } from '@/collections/Clients/Clients'
 import { forgetMapPage } from '@/collections/Clients/endpoints/forgetPage'
-import { clientEmbedReport, MAX_REPORT_ALTERNATES } from '@/collections/Clients/endpoints/report'
+import { clientEmbedReport } from '@/collections/Clients/endpoints/report'
 import { verifyEmbedOnDemand } from '@/collections/Clients/endpoints/verifyEmbed'
 import { runVerifyEmbeds } from '@/jobs/VerifyEmbeds/VerifyEmbeds'
-import { MAX_EMBED_MOUNTS } from '@/lib/clients/embedMetadata'
+import { MAX_EMBED_MOUNTS, MAX_NOMINATED_PAGES } from '@/lib/clients/embedMetadata'
 import { setupPageRecord } from '@/lib/clients/site'
 import type { RoutingProbeResult, VerificationResult } from '@/lib/clients/verification'
 import { persistMapPage } from '@/lib/embedVerification/persistMapPage'
@@ -756,7 +756,7 @@ describe('client canonical ownership + embed metadata', () => {
       })
 
       it.each([
-        ['longer than the cap', Array.from({ length: MAX_REPORT_ALTERNATES + 1 }, (_, i) => i)],
+        ['longer than the cap', Array.from({ length: MAX_NOMINATED_PAGES + 1 }, (_, i) => i)],
         ['not a list at all', 'nl'],
       ])('stores no nomination for a list %s, and stores the mount anyway', async (label, raw) => {
         const client = await createClient(`Alternate Cap ${label}`)
