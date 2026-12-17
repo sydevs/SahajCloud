@@ -14,12 +14,19 @@ export function pillCell<Value extends string>(pills: Record<Value, PillStyle>) 
 
 /**
  * The `_status` Payload generates for a drafts collection, with `admin` laid over it. Payload
- * merges a declared field into its own, so the options, label and localization stay Payload's.
+ * merges a declared field into its own, so the options and localization stay Payload's. The label
+ * is restated: Payload labels a field that declares none after its name before it merges.
  *
  * ⚠ Declare it last: a plugin that reads `fields[0]` for the tabs (`seoPlugin`) must still find them.
  */
 export function publishStatusField(admin: SelectField['admin']): Field {
-  return { name: '_status', type: 'select', options: [], admin }
+  return {
+    name: '_status',
+    type: 'select',
+    label: ({ t }) => t('version:status'),
+    options: [],
+    admin,
+  }
 }
 
 /** `_status` as a pill. `changed` is the list view's own: a published row with a newer draft. */
