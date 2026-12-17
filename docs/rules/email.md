@@ -95,9 +95,8 @@ not their contents but the decisions they encode:
   envelope replies to the registrant so the mail client's own Reply reaches whoever the Reply
   button does (#1193).
 - **`UserMessageEmail`** (#632) is caller-agnostic: the named form's own answers (#832) plus a
-  context block, each row omitted when its value is absent. Its sender row is headed "Website" or
-  "App", by the client's type. There is no `Message` section — every
-  answer is a sibling row, whatever the field was named.
+  context block, each row omitted when its value is absent. There is no
+  `Message` section — every answer is a sibling row, whatever the field was named.
 - **`DigestEmail`** (#1070) is one manager's digest for one role, each section present only when
   its own pace is due. Admin-facing and English only.
 - The registrant templates — **`RegistrationConfirmationEmail`**, **`SessionReminderEmail`** (#589)
@@ -155,7 +154,7 @@ Email glue lives in the plugin (`@/plugins/email`). Only JSX templates live in `
 
 - **Branding is per-project** by default, through `getEmailBrand(project)`. A template takes branding as a prop, never a hardcoded color: the project slug when the template is its only consumer, or a resolved `EmailBrand` when the sender needs it too — e.g. for the `From` name — so header and body can't resolve to different brands.
 - **Registrant mail is branded per client service**, through `getClientEmailBrand(client)`, which falls back field by field to the `sahaj-atlas` project brand — bar the name and the logo, which fall back to We Meditate's. ⚠ Read the client at `depth >= 1` and take the logo's explicit `format=png` variant: the default `auto` negotiates WebP/AVIF from headers an email client never sends, and Outlook renders neither.
-- **Sending as a client service is not possible.** Resend verifies senders per domain, so `From` stays a sender constant (above) with the client's public name as display name — `clientPublicTitle` (`src/lib/clients/site.ts`), or "We Meditate" for one with neither a title nor a domain, never its `label`, which is the internal name manager-facing mail uses. The client's `supportEmail` rides on `Reply-To`.
+- **Sending as a client service is not possible.** Resend verifies senders per domain, so `From` stays a sender constant (above) with the client's public name as display name — `clientPublicTitle` (`src/lib/clients/site.ts`), never its `label`, which is the internal name manager-facing mail uses. The client's `supportEmail` rides on `Reply-To`.
 - **Preview**: render a template in a unit test (`tests/unit/email-templates.spec.ts`), or run `pnpm exec email dev` for the `react-email` CLI's local preview. To see a real message in a real client, use the Mailpit preview scripts, which drive the real send path so they can't drift from production:
 
   ```bash

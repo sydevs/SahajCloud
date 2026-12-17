@@ -16,18 +16,13 @@ What a `clients` document holds beyond its key: where its atlas lives (`site`), 
 
 ## A website or an app — `type`
 
-A record is one website or one app, chosen at creation and **fixed for everyone, admins included**: `refuseTypeChange` is a `beforeValidate` hook because `access.update: () => false` is skipped under `overrideAccess` and otherwise drops the value in silence. In the admin and in emails it is a "website", an "app", or a "website / app" where either is meant; the slug, the API and the code keep `clients`, and the docs' word "service" covers both.
+A record is one website or one app, chosen at creation and **fixed for everyone, admins included** (`refuseTypeChange`). In the admin and in emails it is a "website", an "app", or a "website / app" where either is meant; the slug, the API and the code keep `clients`, and the docs' word "service" covers both.
 
-|                                       | Website                                          | App                                                                        |
-| ------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------- |
-| Where its key works                   | `site.domain` and its www twin                   | The map's own page (`SAHAJATLAS_URL`), and requests with no browser origin |
-| `region`                              | Where the map opens, and whose links it may hold | Where the map opens when the app sends no place                            |
-| Region links, mailing list, map pages | Yes                                              | Never                                                                      |
-| Status                                | `canonical.pages`, `embedMetadata`               | `appReport`                                                                |
+An app holds no region links, mailing list or map pages, its `region` only says where the map opens, and its key works from the map's own page alone. Each rule lives where it is enforced; `client-origin-enforcement.int.spec.ts` and `client-canonical.int.spec.ts` hold the two that matter most.
 
 ⚠ **`managers` has a `type` too.** Both reach `req.user`, so read `collection` before `type`.
 
-**An app reports through `POST /api/clients/app-report`**, with whether the app answers the widget's `SahajAtlasHost` channel. `lastSeen` follows the newest report; `channelSeen` stays once seen, since installed versions overlap for months. Never opened is the admin's "Not installed" item. Opened once and then quiet for `APP_QUIET_DAYS` is a "Still working?" item for admins and the app's managers — a question, because an unpopular app and a broken one look alike — and the next report clears it.
+**An app reports through `POST /api/clients/app-report`**, with whether the app answers the widget's `SahajAtlasHost` channel. Never opened is the admin's "Not installed" item. Opened once and then quiet for `APP_QUIET_DAYS` is a "Still working?" item for admins and the app's managers — a question, because an unpopular app and a broken one look alike — and the next report clears it.
 
 ## The Atlas tab previews the service's own atlas (#1110)
 
@@ -87,7 +82,7 @@ A service's own **look** is `src/lib/clients/appearance.ts`, not `site.ts` — t
 
 `client.region` alone can't identify an owner — several services can map to one country. Ownership is a flag the server writes: a Check claims it when the region is unowned and the page has reported that it can give classes their own links, and the VerifyEmbeds job clears it after three failures. It is never a switch: the next Check claims a free region again, so a release by hand undid itself. `RegionOwnership`, the Description of `region`, shows who holds the links.
 
-**An admin moves a region between websites with Move links here**, on the new website's Config tab: `POST /api/clients/:id/move-links` releases the holder and claims for this one in a single transaction. `canHoldRegion` (`src/collections/Clients/regionClaim.ts`) asks first that this website's map is confirmed and can give classes their own links, so visitors never land on a page without a map. The old website's managers get no email (owner decision, 2026-12-16): their Install tab's "Region claimed" row names where the links lead now.
+**An admin moves a region between websites with Move links here**, on the new website's Config tab (`endpoints/moveLinks.ts`), once that website's map is confirmed. The old website's managers get no email (owner decision, 2026-12-16): their Install tab's "Region claimed" row names where the links lead now.
 
 **One definition of ownership, read everywhere.** `CANONICAL_ELIGIBLE` plus `canonicalOwnerFrom` in `src/lib/atlas/regionOwners.ts`, with `ownedHost(row)` (`src/lib/clients/site.ts`) as the in-memory twin for a row already in hand. Canonical URLs, the sitemap, the SEO root, the fallback client, the registrant emails' site link and the Install tab all go through them — the emails link to the verified host only while the service owns its region.
 
@@ -191,8 +186,8 @@ The pure fold is `nextSeoCheckState` (`src/lib/clients/verification.ts`), the ob
 
 A custom document view on `clients`, written for the one non-technical volunteer who manages each of 13 national organisations' sites. Every value is prefilled, with a Copy button on each.
 
-- **An app gets a guide of its own** (`AppGuide.tsx`, `appSteps.ts`, `appTemplates.ts`, `appModel.ts`), in the frame both guides share (`InstallLayout.tsx`). It is for a developer who already has an app: set up, paste one screen, try it. The pasted screen does what a WebView leaves to the app, and reads the key from a build setting, `SAHAJ_ATLAS_KEY`. There is no Flutter track: We Meditate's own app is the only known one (owner decision, 2026-12-16). Its contract is "In a mobile app" in SahajAtlasWeb's `docs/embedding.md`. ⚠ **Nothing here compiles `appTemplates.ts`**, so build a changed file in a real project first.
-- **A progress row the site can never finish is left out**, never shown as unavailable (owner decision, 2026-12-16): no region row on a worldwide map, no class addresses or search listings on an iframe, no search listings on Squarespace. What a track gives up is its `caveat`, shown where the track is chosen.
+- **An app gets a guide of its own** (`AppGuide.tsx`), for a developer who already has an app: set up, paste one screen, try it. The pasted screen does what a WebView leaves to the app, and reads the key from a build setting, `SAHAJ_ATLAS_KEY`. There is no Flutter track: We Meditate's own app is the only known one (owner decision, 2026-12-16). Its contract is "In a mobile app" in SahajAtlasWeb's `docs/embedding.md`. ⚠ **Nothing here compiles `appTemplates.ts`**, so build a changed file in a real project first.
+- **A progress row the site can never finish is left out**, never shown as unavailable (owner decision, 2026-12-16): `buildMilestones` decides which. What a track gives up is its `caveat`, shown where the track is chosen.
 - **There is no Verify step.** The address is validated as it is typed, and the moment the widget reports itself from the chosen page the tab confirms the embed, claims the region's canonical URLs if nobody holds them, and runs the SEO checks. A button to remember is a button somebody does not press.
 - **Every step has an id**, so a failing check names the step to redo rather than saying something is wrong somewhere. A step nothing can observe says so instead of showing a permanent grey light, and `tests/unit/install-steps.spec.ts` fails a track that routes a check to such a step.
 - **The site's language is asked for on two tracks alone**, where nothing else can tell (`TrackMeta.languageHelp`): Wix, whose router answers before the page renders, and Iframe only, because a frame cannot read the page's `<html lang>`.
