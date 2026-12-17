@@ -89,7 +89,10 @@ export interface OpenItemEvent {
   verificationStage: VerificationStage
   /** The latest version is a draft. */
   draft: boolean
-  /** When edits were saved and not published over a class that is still public. Like `recommendations`, the reader's own classes only. */
+  /**
+   * When edits were saved and not published over a class that is still public. Like
+   * `recommendations`, the reader's own classes only.
+   */
   unpublishedEditsAt?: null | string
   createdAt: string
   updatedAt: string

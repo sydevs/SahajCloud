@@ -75,14 +75,11 @@ import { noteDraftSave, stampPublicStatus } from './hooks/stampPublicStatus'
 import { syncEventFullness } from './hooks/syncFullness'
 import { syncVerificationOnSave } from './hooks/syncVerificationOnSave'
 import { refuseContactWithoutBox, withheldUnlessAllowed } from './hooks/withholdContact'
-import { PUBLIC_STATUSES } from './lifecycle/publicStatus'
+import { PUBLIC_STATUSES, publicStatusOf } from './lifecycle/publicStatus'
 import { buildEventWebPath } from './webPath'
 
 const TOGGLE_GROUP_FIELD = '@/components/admin/ToggleGroupField'
-const VERIFICATION_STAGE_CELL = pillCell(VERIFICATION_STAGE_PILLS)
 const MANAGER_CONTACTS = '@/components/admin/ManagerContacts'
-
-const PUBLIC_STATUS_CELL = pillCell(PUBLIC_STATUS_PILLS)
 
 /** Bound for the free-text contact fields. Matches the address fields' limit. */
 const CONTACT_TEXT_MAX = 100
@@ -653,13 +650,9 @@ export const Events: CollectionConfig = {
               // Pinned so it never collides with the drafts `_status` enum
               // (`enum_events_status`).
               enumName: 'enum_events_verification_stage',
-              admin: {
-                components: {
-                  ...VERIFICATION_STAGE_CELL.components,
-                  Field: '@/components/admin/VerificationStageField',
-                },
-                custom: VERIFICATION_STAGE_CELL.custom,
-              },
+              admin: pillCell(VERIFICATION_STAGE_PILLS, {
+                components: { Field: '@/components/admin/VerificationStageField' },
+              }),
             }),
             logField({
               // Resets on every verification, which is why it is its own field rather
@@ -738,9 +731,7 @@ export const Events: CollectionConfig = {
       admin: { initCollapsed: true },
       fields: [
         {
-          // Whether people can see the class and, where they cannot, why not: one column to
-          // read, sort and filter by in every table of classes. `stampPublicStatus` writes it on
-          // every save, so a value sent here is overwritten.
+          // `stampPublicStatus` writes it on every save, so a value sent here is overwritten.
           name: 'publicStatus',
           label: 'Status',
           type: 'select',
@@ -748,12 +739,12 @@ export const Events: CollectionConfig = {
           defaultValue: 'draft',
           index: true,
           options: PUBLIC_STATUSES.map((value) => ({ label: PUBLIC_STATUS_LABELS[value], value })),
-          admin: {
-            ...PUBLIC_STATUS_CELL,
+          custom: { derive: publicStatusOf },
+          admin: pillCell(PUBLIC_STATUS_PILLS, {
             disableBulkEdit: true,
             readOnly: true,
             description: 'Whether people can see this class, and if not, why.',
-          },
+          }),
         },
         {
           // Who sent this listing in: the registrant record that the public

@@ -45,18 +45,12 @@ an offered language missing a title or description that another has (`translatio
 
 ## `publicStatus` says whether a class is public, and why not
 
-The admin's "Status" column is one stored value, derived from `_status`, `verificationStage` and
-`deletedAt` by `publicStatusOf` (`lifecycle/publicStatus.ts`) and written on every save by
-`stampPublicStatus`, which runs last. It replaces `_status` in every table of classes; the
-verification stage keeps a column of its own. It is for people reading the admin: nothing gates on
-it.
+The admin's "Status" column replaces `_status` in every table of classes, and is for people reading
+the admin: nothing gates on it. `stampPublicStatus` derives it on every save.
 
-⚠ **An admin list shows the newest version, not the live row**, so a draft saved over a public class
-stays `public` there: visitors still see the class. Payload gives a hook the same `_status: 'draft'`
-for that save and for Unpublish, so `noteDraftSave` notes the operation's `draft` argument first.
-
-⚠ **A write beneath the hooks (`payload.db`, SQL) that moves any of the three inputs must write
-`publicStatus` too**, on the row and on its latest version.
+⚠ **A write beneath the hooks (`payload.db`, SQL) that moves `_status`, `verificationStage` or
+`deletedAt` must write `publicStatus` too**, on the row and on its latest version: the next draft
+save reads the latest version's stamp to keep a public class public.
 
 ## One control, two stored facts
 

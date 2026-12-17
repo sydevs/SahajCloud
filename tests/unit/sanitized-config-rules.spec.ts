@@ -1,5 +1,12 @@
 import type { JSONSchema4 } from 'json-schema'
-import type { AdminViewConfig, Block, Field, Payload, SanitizedCollectionConfig } from 'payload'
+import type {
+  AdminViewConfig,
+  Block,
+  Field,
+  Payload,
+  SanitizedCollectionConfig,
+  SelectField,
+} from 'payload'
 
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -184,6 +191,39 @@ const registersJobStageView = (collection: SanitizedCollectionConfig): boolean =
   const component = collection.admin?.components?.views?.edit?.default?.Component
   return component !== undefined && parsePayloadComponent(component).path === JOB_STAGE_VIEW
 }
+
+/**
+ * `publishStatusField` declares `_status` to colour it, and leans on Payload merging the
+ * declaration into the field it generates. A Payload that stopped merging, or labelled the
+ * declaration first, would leave a second or a bare `_status`.
+ */
+describe('a declared `_status` merges into the generated one', { timeout: TIMEOUT }, () => {
+  it('keeps one, with its options, label and pill', async () => {
+    const sanitized = await config
+    const shapes = ['pages', 'meditations', 'app-cards', 'events'].map((slug) => {
+      const fields = sanitized.collections.find((c) => c.slug === slug)!.fields
+      const statuses = fields.filter((f) => 'name' in f && f.name === '_status') as SelectField[]
+      const [field] = statuses
+      return {
+        slug,
+        count: statuses.length,
+        options: field?.options.map((o) => (typeof o === 'string' ? o : o.value)),
+        labelled: typeof field?.label === 'function',
+        cell: field?.admin?.components?.Cell,
+      }
+    })
+    expect(shapes).toEqual(
+      ['pages', 'meditations', 'app-cards', 'events'].map((slug) => ({
+        slug,
+        count: 1,
+        options: ['draft', 'published'],
+        labelled: true,
+        // Events lists `publicStatus` in its place.
+        cell: slug === 'events' ? undefined : '@/components/admin/PillCell',
+      })),
+    )
+  })
+})
 
 describe('a declared job stage is a readable one', { timeout: TIMEOUT }, () => {
   /**

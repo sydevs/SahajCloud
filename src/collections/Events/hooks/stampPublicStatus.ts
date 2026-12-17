@@ -1,6 +1,6 @@
 import type { CollectionBeforeChangeHook, CollectionBeforeOperationHook } from 'payload'
 
-import { publicStatusOf, type PublicStatusInput } from '../lifecycle/publicStatus'
+import { publicStatusOf } from '../lifecycle/publicStatus'
 
 /** The operation, when it was asked to save a draft. Set by every write to an event. */
 const DRAFT_SAVE = 'eventDraftSave'
@@ -23,36 +23,18 @@ export const noteDraftSave: CollectionBeforeOperationHook = ({ args, operation, 
  * `syncVerificationOnSave`, which settles the stage and may publish.
  *
  * A draft saved over a public class stays `public`: the admin's lists read the newest version,
- * and visitors still see the live row.
+ * and visitors still see the live row. `originalDoc` is that newest version, so its stamp says
+ * whether the class was public.
  */
-export const stampPublicStatus: CollectionBeforeChangeHook = async ({
-  data,
-  originalDoc,
-  context,
-  req,
-}) => {
-  const merged: PublicStatusInput = { ...originalDoc, ...data }
-  const publicStatus = publicStatusOf(merged)
-
+export const stampPublicStatus: CollectionBeforeChangeHook = ({ data, originalDoc, context }) => {
+  const merged = { ...originalDoc, ...data }
   const draftSave = context[DRAFT_SAVE]
   // Payload publishes a draft save that names `published`, except when restoring a version.
   const staysDraft =
     draftSave === 'restoreVersion' || (!!draftSave && merged._status !== 'published')
-  if (!staysDraft || publicStatus === 'trashed' || originalDoc?.id == null) {
-    return { ...data, publicStatus }
-  }
+  if (!staysDraft) return { ...data, publicStatus: publicStatusOf(merged) }
 
-  const live = await req.payload.db.findOne<PublicStatusInput & { id: number }>({
-    collection: 'events',
-    where: { id: { equals: originalDoc.id } },
-    select: { _status: true, deletedAt: true, verificationStage: true },
-    req,
-  })
-  return {
-    ...data,
-    publicStatus:
-      live && publicStatusOf(live) === 'public'
-        ? 'public'
-        : publicStatusOf({ ...merged, _status: 'draft' }),
-  }
+  const publicStatus = publicStatusOf({ ...merged, _status: 'draft' })
+  const stillPublic = publicStatus === 'draft' && originalDoc?.publicStatus === 'public'
+  return { ...data, publicStatus: stillPublic ? 'public' : publicStatus }
 }

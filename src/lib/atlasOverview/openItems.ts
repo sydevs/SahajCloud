@@ -399,8 +399,9 @@ const loadAdminServiceRows = (args: OverviewArgs & { scope: { role: 'admin' } })
     readServiceRows(args),
   )
 
-/** A region scope's own events — inside `?region=` when it names one. */
+/** A scope's own events: every one a program manages, a region's inside `?region=` when it names one. */
 function ownEventsWhere(scope: OverviewScope, regionIds: null | Set<number>): Where[] {
+  if (scope.role === 'program') return [{ manager: { equals: scope.managerId } }]
   if (scope.role !== 'region' || scope.managerId === null) return []
   const own: Where = { manager: { equals: scope.managerId } }
   if (scope.regionId === undefined) return [own]
@@ -413,7 +414,6 @@ function scopedEventsWhere(
   regionIds: null | Set<number>,
   unmanaged: Set<number>,
 ): null | Where {
-  if (scope.role === 'program') return { manager: { equals: scope.managerId } }
   const listedIn = (ids: number[]): Where[] =>
     ids.length
       ? [{ and: [{ region: { in: ids } }, { verificationStage: { in: [...LISTED_STAGES] } }] }]
@@ -461,12 +461,7 @@ async function unpublishedEdits(
   regionIds: null | Set<number>,
 ): Promise<Map<number, string>> {
   const { req, scope } = args
-  const own: Where[] =
-    scope.role === 'program'
-      ? [{ manager: { equals: scope.managerId } }]
-      : scope.role === 'region'
-        ? ownEventsWhere(scope, regionIds)
-        : []
+  const own = ownEventsWhere(scope, regionIds)
   if (!own.length) return new Map()
   const { docs } = await req.payload.find({
     collection: 'events',

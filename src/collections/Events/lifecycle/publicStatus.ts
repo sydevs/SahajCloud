@@ -1,4 +1,4 @@
-import type { VerificationStage } from '@/lib/eventVerification/stages'
+import type { Event } from '@/payload-types'
 
 /**
  * Whether people can see a class and, where they cannot, why not.
@@ -16,11 +16,7 @@ export const PUBLIC_STATUSES = [
 
 export type PublicStatus = (typeof PUBLIC_STATUSES)[number]
 
-export interface PublicStatusInput {
-  _status?: string | null
-  deletedAt?: string | null
-  verificationStage?: VerificationStage | null
-}
+export type PublicStatusInput = Partial<Pick<Event, '_status' | 'deletedAt' | 'verificationStage'>>
 
 /**
  * ⚠ A finished class is not `public` although its page still opens from an old link (#603):

@@ -4,12 +4,20 @@ import type { Field, SelectField } from 'payload'
 export type PillStyle = NonNullable<PillProps['pillStyle']>
 
 /**
- * A select field's `admin`, drawn in lists as one coloured pill per value.
+ * A select field's `admin`, drawn in lists as one coloured pill per value: `admin` with the cell
+ * and its colours merged in.
  *
  * Name the field's value union, so a value added later without a colour fails to compile.
  */
-export function pillCell<Value extends string>(pills: Record<Value, PillStyle>) {
-  return { components: { Cell: '@/components/admin/PillCell' }, custom: { pills } }
+export function pillCell<Value extends string>(
+  pills: Record<Value, PillStyle>,
+  admin: NonNullable<SelectField['admin']> = {},
+) {
+  return {
+    ...admin,
+    components: { ...admin.components, Cell: '@/components/admin/PillCell' },
+    custom: { ...admin.custom, pills },
+  }
 }
 
 /**
@@ -17,7 +25,7 @@ export function pillCell<Value extends string>(pills: Record<Value, PillStyle>) 
  * merges a declared field into its own, so the options and localization stay Payload's. The label
  * is restated: Payload labels a field that declares none after its name before it merges.
  *
- * ⚠ Declare it last: a plugin that reads `fields[0]` for the tabs (`seoPlugin`) must still find them.
+ * ⚠ Never first: `seoPlugin` looks for the tabs at `fields[0]`.
  */
 export function publishStatusField(admin: SelectField['admin']): Field {
   return {

@@ -40,7 +40,6 @@ export const VERIFICATION_STAGE_PILLS: Record<VerificationStage, PillStyle> = {
   finished: 'light-gray',
 }
 
-/** Whether people can see a class, and where they cannot, why not. */
 export const PUBLIC_STATUS_LABELS: Record<PublicStatus, string> = {
   public: 'Public',
   draft: 'Draft',
