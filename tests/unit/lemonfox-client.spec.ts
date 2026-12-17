@@ -1,17 +1,14 @@
 /**
- * The Lemonfox connection: the request it builds, how it reports a refusal,
- * the locale mapping, and when it considers itself unavailable.
+ * The Lemonfox connection: the request it builds, how it reports a refusal, the locale mapping,
+ * and when it considers itself unavailable.
  *
- * Fixture pre-mortem: the error bodies below claim Lemonfox answers an
- * OpenAI-shaped `{ error: { message } }`. That claim is only read back by
- * `readErrorMessage` in `src/jobs/TranscribeRecording/lemonfoxClient.ts`, which this spec and
- * that module are the two halves of, so nothing here depends on repo config.
- * The key cases do: `LEMONFOX_API_KEY: ''` in `vitest.config.mts` is what makes
- * the unset case the lane's default, and it is checked there.
+ * Fixture pre-mortem: the error bodies below claim Lemonfox answers an OpenAI-shaped
+ * `{ error: { message } }`, read back only by `readErrorMessage` in
+ * `src/jobs/TranscribeRecording/lemonfoxClient.ts`. The key cases do depend on repo config:
+ * `LEMONFOX_API_KEY: ''` in `vitest.config.mts` makes the unset case the lane's default.
  *
- * Nothing here re-tests the response readers — `lemonfox-response.spec.ts`
- * owns them. The prompt cases assert the client sends what `glossaryPrompt`
- * builds, never what is in it: `glossary.spec.ts` owns the list.
+ * Nothing here re-tests the response readers (`lemonfox-response.spec.ts`). The prompt cases
+ * assert the client sends what `glossaryPrompt` builds, never what is in it (`glossary.spec.ts`).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -207,12 +204,10 @@ describe('lemonfoxLanguage', () => {
   })
 
   /**
-   * ⚠ The property worth pinning, and the only one that catches a real change:
-   * a locale the vendor does not name would send no `language`, which silently
-   * costs accuracy on every transcript in it. This fails the day a twentieth
-   * locale is added that Lemonfox has no name for — which is also why the
-   * accepted-name list stays the vendor's rather than being derived from
-   * `LOCALES`.
+   * ⚠ The property worth pinning: a locale the vendor does not name sends no `language`, silently
+   * costing accuracy on every transcript in it. This fails the day a locale Lemonfox has no name
+   * for is added — which is also why the accepted-name list stays the vendor's rather than being
+   * derived from `LOCALES`.
    */
   it('names a language the vendor accepts for every locale this app offers', () => {
     const unnamed = LOCALES.map((locale) => locale.code).filter(

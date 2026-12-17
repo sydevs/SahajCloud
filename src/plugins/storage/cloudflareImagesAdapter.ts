@@ -48,19 +48,11 @@ export interface CloudflareImagesConfig {
 /**
  * Create Cloudflare Images storage adapter
  *
- * Uploads images to Cloudflare Images API with automatic optimization (WebP, AVIF).
- * Images are identified by Cloudflare-generated IDs stored as filenames.
- *
- * @param config - Cloudflare Images configuration
- * @returns PayloadCMS storage adapter
+ * Uploads to the Cloudflare Images API, which optimizes to WebP and AVIF.
  *
  * @example
  * ```ts
- * const adapter = cloudflareImagesAdapter({
- *   accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
- *   apiKey: process.env.CLOUDFLARE_API_KEY,
- *   deliveryUrl: process.env.CLOUDFLARE_IMAGES_DELIVERY_URL,
- * })
+ * cloudflareImagesAdapter({ accountId, apiKey, deliveryUrl })
  * ```
  */
 export const cloudflareImagesAdapter = (config: CloudflareImagesConfig): Adapter => {
@@ -72,12 +64,10 @@ export const cloudflareImagesAdapter = (config: CloudflareImagesConfig): Adapter
         // Validate file before upload
         validateFileUpload(file, { category: 'image' })
 
-        // Use a human-readable slug as the Cloudflare Image ID so the delivery
-        // URL (.../<id>/public) is debuggable. CF rejects duplicate IDs; the
-        // random suffix baked into the slug makes collisions negligible.
-        // In non-prod, prefix the ID so the asset is namespaced to this
-        // deployment and the delete guard / cleanup can recognize it as
-        // preview-owned (see previewIsolation). No-op in production.
+        // A human-readable slug as the Cloudflare Image ID keeps the delivery URL
+        // (.../<id>/public) debuggable; CF rejects duplicate IDs, and the slug's
+        // random suffix makes a collision negligible. The non-prod prefix is what
+        // the delete guard and the cleanup job recognize as preview-owned.
         const customId = applyPreviewPrefix(generateCloudflareImageId(file.filename))
         const originalFilename = file.filename
 

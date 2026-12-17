@@ -115,13 +115,10 @@ export interface LoadReport {
 type AnyEntry = FixtureEntry<FixtureSlug>
 
 /**
- * ⚠ Collections whose rich text holds blocks with relationship fields, written
- * as the fixture's admin. Lexical gives every such field a `filterOptions`
- * that refuses a collection whose `admin.hidden` hides it from `req.user`
- * (`applyBaseFilterToFields`), and validates it with no `overrideAccess` — so
- * with no user every block relationship is refused as an invalid selection.
- * The admin is read in All Content (`currentProject: null`), where nothing is
- * hidden.
+ * ⚠ Collections whose rich text holds blocks with relationship fields, written as the
+ * fixture's admin. Lexical gives every such field a `filterOptions` refusing a collection
+ * `admin.hidden` hides from `req.user` (`applyBaseFilterToFields`), and validates it with no
+ * `overrideAccess` — so with no user every block relationship reads as an invalid selection.
  */
 const WRITTEN_AS_ADMIN: ReadonlySet<FixtureSlug> = new Set(['pages'])
 
@@ -133,6 +130,7 @@ const fixtureAdmin = async (payload: Payload) => ({
     overrideAccess: true,
   })),
   collection: 'managers' as const,
+  // All Content, where nothing is `admin.hidden`.
   currentProject: null,
 })
 
@@ -201,26 +199,11 @@ async function existingIds(payload: Payload, slug: FixtureSlug): Promise<Set<num
 }
 
 /**
- * Read one row: whether it is there at all, and whether it still holds the two
- * columns a writer other than this loader shares — the state of the lifecycle
- * the collection mounts, and its trash flag.
+ * Read one row: whether it is there at all, and whether it still holds the two columns a
+ * writer other than this loader shares — the lifecycle state, and the trash flag.
  *
- * That pair is deliberately short. Everything else a row carries is what the
- * hash skip exists to protect, so a reviewer's edit to a fixture row still
- * survives a boot that changes nothing — and the state column is not theirs to
- * keep, because `fixture-coverage.spec.ts` promises an entry at every state of
- * both machines.
- *
- * ⚠ **Per entry, because `existingIds` goes stale.** That snapshot answers
- * what was there when the load began, and a load is tens of seconds of writes
- * — so a row deleted in that window reads as present, is skipped as unchanged,
- * and then fails every relationship naming it, with nothing in the report
- * naming the row that went missing (#1370).
- *
- * shortcut: a draft entry is checked for presence only, since `payload.update`
- * under `draft: true` writes a version row and leaves the main row's columns
- * as they were — so comparing them would rewrite the row on every boot and
- * heal nothing. Upgrade when a drafted fixture row's state is seen to drift.
+ * ⚠ **Per entry, because `existingIds` goes stale**: a row deleted during a load reads as
+ * present, is skipped as unchanged, then fails every relationship naming it (#1370).
  */
 async function rowStanding(
   payload: Payload,
@@ -230,7 +213,15 @@ async function rowStanding(
   const config = payload.collections[slug as CollectionSlug]?.config
   const declared = entry.data as Record<string, unknown>
   const lifecycle = config && mountedLifecycle(config)
+  // Deliberately two columns. Everything else is what the hash skip protects, so a reviewer's
+  // edit to a fixture row survives a boot that changes nothing — but the state column is not
+  // theirs to keep, because `fixture-coverage.spec.ts` promises an entry at every state of both
+  // machines.
   const columns =
+    // shortcut: a draft entry is checked for presence only — `payload.update` under
+    // `draft: true` writes a version row and leaves the main row's columns as they were, so
+    // comparing them would rewrite the row every boot and heal nothing. Upgrade when a drafted
+    // fixture row's state is seen to drift.
     declared._status === 'draft'
       ? []
       : [
@@ -257,24 +248,15 @@ async function rowStanding(
 }
 
 /**
- * Whether this entry names a row that was missing when the load began, at any
- * depth of its data or its locale patches.
+ * Whether this entry names a row that was missing when the load began, at any depth. An id
+ * says which collection it is in (`./AGENTS.md`), so one set serves every collection.
  *
- * ⚠ **A relationship column is `ON DELETE SET NULL`** (`@/lib/cascadeDeletion`
- * says why there is no config-level cascade), so a row deleted since the last
- * boot leaves every row that named it holding null — and those rows are
- * unchanged as far as their own hashes go, so re-creating the target alone
- * restores nothing (#1370). An id says which collection it is in
- * (`./AGENTS.md`), so one set serves every collection.
- *
- * ⚠ **A value walk, not `walkFields`.** A relationship inside rich text or a
- * block is no column, so the schema walk `./order.ts` holds cannot see one.
- *
- * shortcut: any number at or above the floor reads as an id, so a declared
- * byte count or tally that large costs one needless rewrite of its own entry.
- * Upgrade if a fixture entry ever needs such a value.
+ * shortcut: any number at or above the floor reads as an id, so a declared byte count or tally
+ * that large costs one needless rewrite. Upgrade if a fixture entry ever needs such a value.
  */
 function namesMissingRow(value: unknown, missing: Set<number>): boolean {
+  // ⚠ **A value walk, not `walkFields`.** A relationship inside rich text or a block is no
+  // column, so the schema walk `./order.ts` holds cannot see one.
   if (typeof value === 'number') return missing.has(value)
   if (Array.isArray(value)) return value.some((item) => namesMissingRow(item, missing))
   if (value && typeof value === 'object') {
@@ -286,22 +268,14 @@ function namesMissingRow(value: unknown, missing: Set<number>): boolean {
 /**
  * Bring the database's fixture rows level with `src/fixture/`.
  *
- * Each global's fixture is written after every collection, since a
- * configuration names pages, and is counted as `updated` or `unchanged` — a
- * global always exists and is never pruned.
+ * A row whose hash matches, and which still stands where its entry puts it, is left alone, so a
+ * boot with nothing changed writes nothing. A missing row is created at its pinned id, a changed
+ * one updated, one the fixture no longer names deleted — all only at or above the floor.
  *
- * A row whose stored hash matches, and which still stands where its entry puts
- * it, is left alone — so a boot with nothing changed writes nothing, and a
- * reviewer's edit to a fixture row survives the next deploy. A missing row is
- * created at its pinned id, a changed one is updated, and a row at or above
- * the floor that the fixture no longer names is deleted. A row below the floor
- * is never read or written.
- *
- * What the hash cannot see is what a writer other than this loader did: see
- * {@link rowStanding} and {@link namesMissingRow} (#1370).
- *
- * One Postgres advisory lock serialises loads, so two boots — a dev reload, two
- * replicas — never write at once; the second finds nothing to do.
+ * What the hash cannot see is what another writer did: {@link rowStanding} and
+ * {@link namesMissingRow} (#1370). Each global is written after every collection, since a
+ * configuration names pages, and counts as `updated` or `unchanged`. One Postgres advisory lock
+ * serialises loads, so two boots — a dev reload, two replicas — never write at once.
  */
 export async function loadFixture(
   payload: Payload,
@@ -323,16 +297,17 @@ export async function loadFixture(
     const present = new Map<FixtureSlug, Set<number>>()
     for (const slug of order) present.set(slug, await existingIds(payload, slug))
 
-    // ⚠ A relationship inside rich text or a block is no column, so the order
-    // above cannot see it, and such references can run both ways (a page
-    // listing meditations, a node pointing at its page). A row refused for
-    // naming one not written yet is retried once the rest are in, until a pass
-    // writes nothing more; what is still refused then is a real error.
+    // ⚠ A relationship inside rich text or a block is no column, so the order above cannot
+    // see it, and such references run both ways (a page listing meditations, a node pointing at
+    // its page). A row refused for naming one not written yet is retried once the rest are in,
+    // until a pass writes nothing more; what is still refused then is a real error.
     let pending = order.flatMap((slug) =>
       (bySlug.get(slug)?.entries ?? []).map((entry) => ({ slug, entry: entry as AnyEntry })),
     )
-    // Built before the write pass, so an entry judged unchanged early cannot
-    // miss a target re-created later in the order.
+    // ⚠ **A relationship column is `ON DELETE SET NULL`** (`@/lib/cascadeDeletion` says why
+    // there is no config-level cascade), so a row deleted since the last boot leaves its namers
+    // holding null, unchanged as far as their own hashes go (#1370). Built before the write
+    // pass, so an entry judged unchanged early cannot miss a target re-created later.
     const missing = new Set<number>(
       pending.filter(({ slug, entry }) => !present.get(slug)!.has(entry.id)).map((p) => p.entry.id),
     )

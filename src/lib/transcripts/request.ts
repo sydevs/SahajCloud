@@ -26,39 +26,30 @@ export const transcriptRefusal = (
 ): Response => Response.json({ errors: [{ message }] }, { headers, status })
 
 /**
- * Whether this is the `unique` index on `source` refusing a second row — two
- * requests racing, where the loser's insert lands after the winner's.
+ * Whether the `unique` index on `source` is refusing a second row — two requests raced.
  *
- * ⚠ **The driver's SQLSTATE never reaches here.** `handleUpsertError` in
- * `@payloadcms/drizzle` converts a `23505` into this `ValidationError` and does
- * not keep the Postgres error as `cause`, so `@/lib/databaseErrors` cannot see
- * it and the path is what is left.
- *
- * ⚠ **And that path is a Postgres `detail` string, not a field name.** `source`
- * is polymorphic, so its unique index lives on `transcripts_rels` as
- * `UNIQUE(<target>_id, path)` — and `adapter.fieldConstraints`, the map that
- * turns a constraint name into a field path, is filled only for column-backed
- * relationships. With no entry to match, `handleUpsertError` falls back to the
- * `Key (…)` list in Postgres's own `detail`. `transcripts` carries no unique
- * column of its own, and the caller supplies the id itself, so a validation
- * error naming that pair can only be the duplicate.
+ * ⚠ **The driver's SQLSTATE never reaches here.** `handleUpsertError` in `@payloadcms/drizzle`
+ * turns a `23505` into this `ValidationError` without keeping the Postgres error as `cause`, so
+ * `@/lib/databaseErrors` cannot see it and the path is all that is left.
  */
 const isDuplicateTranscript = (error: ValidationError, source: TranscriptSource): boolean =>
+  // ⚠ **That path is a Postgres `detail` string, not a field name.** `source` is polymorphic,
+  // so its unique index lives on `transcripts_rels` as `UNIQUE(<target>_id, path)`, and
+  // `adapter.fieldConstraints` is filled only for column-backed relationships — with no entry to
+  // match, `handleUpsertError` falls back to the `Key (…)` list in Postgres's own `detail`.
   error.data.errors.some(({ path }) => path === `${source.relationTo}_id, path`)
 
 /**
- * Ask for a recording to be transcribed again: the replacement
- * `syncTranscriptOnSave` makes for a changed recording, behind the bounds a
- * paid run needs. The new row's own `afterChange` queues the run.
+ * Ask for a recording to be transcribed again: the replacement `syncTranscriptOnSave` makes for
+ * a changed recording, behind the bounds a paid run needs. The new row's `afterChange` queues it.
  *
- * The caller owns the gate and the reads that prove the recording exists — this
- * owns everything after, so a meditation and a file are refused the same way.
+ * The caller owns the gate and the reads that prove the recording exists — this owns everything
+ * after, so a meditation and a file are refused the same way.
  *
- * ⚠ **A run costs money, so the server decides whether to pay for one**
- * (sydevs/SahajCloud#984, Decision 2). Three bounds, in order: no run may be in
- * flight, the phase must be retryable, and the existing row must be older than
- * the cooldown. All are read from the functions the Transcript panel offers the
- * button from, so the control cannot promise what this refuses.
+ * ⚠ **A run costs money, so the server decides whether to pay for one** (sydevs/SahajCloud#984,
+ * Decision 2). Three bounds, in order: no run may be in flight, the phase must be retryable, and
+ * the existing row must be older than the cooldown. All are read from the functions the
+ * Transcript panel offers the button from, so the control cannot promise what this refuses.
  */
 export async function requestTranscript(
   req: PayloadRequest,

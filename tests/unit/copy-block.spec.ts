@@ -4,16 +4,13 @@
  * Every prefilled value on the Install tab has a Copy button that copies it
  * **exactly** (#1055).
  *
- * What needs a DOM is only this: that the rendered value and the copied value
- * are the same string. Both halves can drift apart silently — markup that
- * trimmed its own whitespace, or a Copy button handed a label instead of a
- * value — and either leaves a volunteer pasting something that looks right. A
- * generated `routers.js` is 70 lines of code whose first wrong character is a
- * syntax error on somebody else's site.
+ * What needs a DOM is that the rendered value and the copied value are one string.
+ * Either half can drift silently — markup that trimmed its own whitespace, a Copy
+ * button handed a label — and a volunteer pastes something that looks right. A
+ * generated `routers.js` is 70 lines whose first wrong character breaks a site.
  *
- * The stand-in for `CopyToClipboard` records the `value` prop, which is the one
- * behaviour the component relies on: Payload's own copies that prop verbatim
- * (`@payloadcms/ui/dist/elements/CopyToClipboard`).
+ * The stand-in records `CopyToClipboard`'s `value` prop, which Payload's own
+ * copies verbatim (`@payloadcms/ui/dist/elements/CopyToClipboard`).
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

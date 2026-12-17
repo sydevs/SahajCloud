@@ -25,27 +25,10 @@ interface InstallGuideProps extends InstallProps {
 
 /**
  * The Install tab: how one volunteer gets the atlas onto their own site, or a developer into their
- * app (#1055).
- *
- * **There is no Verify step, on purpose.** Every check this tab can run, it runs
- * by itself: the address is validated as it is typed, and the moment the widget
- * reports itself from the chosen page the tab confirms the embed, claims the
- * region's canonical URLs if nobody else holds them, and runs the SEO checks.
- * A button to remember is a button somebody does not press, and the failure that
- * follows — a site that looks installed and is unindexable — is invisible to the
- * person who caused it. The Check buttons only bring that forward.
- *
- * **Each section waits for the one before it.** Nothing is chosen for the
- * volunteer, so the steps never show for a platform they did not pick, and
- * step 4 waits until the atlas is detected and confirmed: it builds on a working
- * map, and on Wix it starts by renaming the page step 3 made.
- *
- * **Everything it knows comes off the client's own record**, re-read on a
- * timer, and every choice made here is saved back to it as it is made
- * (`useInstall`): the kind of site, the address, the map's height and the
- * site's language. Reopening the tab picks up where it was left. The edit form
- * never carries those fields (`admin.disabled` on `Clients.site`), so saving
- * the form cannot write back an older copy.
+ * app (#1055). **There is no Verify step, on purpose**: a report from the chosen page confirms the
+ * embed, claims a free region and runs the SEO checks, because a button to remember is a button
+ * somebody does not press. **Each section waits for the one before it**: step 4 builds on a
+ * confirmed map, and renames step 3's page on Wix.
  */
 
 export function InstallGuide(props: InstallGuideProps): React.ReactElement {

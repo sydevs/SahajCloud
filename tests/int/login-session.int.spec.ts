@@ -60,11 +60,10 @@ describe('createSession', () => {
 
     expect((await authAs(token)).user?.id).toBe(manager.id)
     expect(session).toBeDefined()
-    // `managers_sessions.expires_at` is NOT NULL, and a row outliving its token
-    // (or the reverse) would leave the strategy and the JWT disagreeing about
-    // when the session ended. The two are computed moments apart and `exp` is
-    // truncated to whole seconds, so they agree to within a second, never
-    // exactly — a tolerance under 1s is a coin flip on the millisecond clock.
+    // A row outliving its token, or the reverse, leaves the strategy and the JWT
+    // disagreeing about when the session ended. The two are computed moments
+    // apart and `exp` is truncated to whole seconds, so a tolerance under 1s is
+    // a coin flip on the millisecond clock.
     expect(Math.abs(Date.parse(session!.expiresAt) / 1000 - exp)).toBeLessThan(2)
   })
 

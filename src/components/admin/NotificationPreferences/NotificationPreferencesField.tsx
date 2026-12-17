@@ -27,25 +27,11 @@ import {
 import type { NotificationPreferences } from '@/payload-types'
 
 /**
- * NotificationPreferences Field
+ * The table for the Managers `notificationPreferences` field, one row per notification type.
  *
- * Config-driven table for the Managers `notificationPreferences` json field.
- * Renders one row per `NOTIFICATION_TYPES` entry the manager's roles reach; per
- * row the manager picks a delivery Method (single-select: `email` + the
- * platforms from their `contactDetails`, read reactively from form state) and
- * a Frequency (the type's options). Selecting "Never" hides Method and
- * disables the row. Stored as `{ [key]: { frequency, method } }`.
- *
- * ⚠ **Rows are filtered by the roles the SAVED document derives**, read the
- * same way `RolesField` reads them: `virtualRoles` resolves both Atlas roles
- * from the page/region/event joins, which only a saved row carries. So a
- * manager assigned their first region sees the region rows after that save, not
- * while making it.
- *
- * ⚠ **A row the manager never saved shows its own default, not blank.** The
- * column's DEFAULT reaches new rows only, so every manager predating a row has
- * no value for it — and a blank select beside a job that sends daily is how
- * someone concludes the digest is off.
+ * ⚠ **Rows are filtered by the roles the SAVED document derives**, as `RolesField` reads them:
+ * `virtualRoles` resolves the Atlas roles from joins only a saved row carries, so a manager
+ * assigned their first region sees the region rows after that save, not while making it.
  */
 
 /**
@@ -95,6 +81,9 @@ const NotificationPreferencesField: FieldClientComponent = ({ field, readOnly })
     [savedDocumentData],
   )
 
+  // ⚠ **A row the manager never saved shows its own default, not blank.** The column's DEFAULT
+  // reaches new rows only, so every manager predating a row has no value for it — and a blank
+  // select beside a job that sends daily is how someone concludes the digest is off.
   const prefs = useMemo(() => value ?? {}, [value])
 
   // The resolved pace, not the stored one: a row showing its default must save

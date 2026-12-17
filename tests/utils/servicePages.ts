@@ -8,15 +8,13 @@ import { testData } from './testData'
 const placeholders = new WeakMap<Payload, Promise<number>>()
 
 /**
- * Place pages in a service the way its configuration would: by naming them in
- * one of its page fields, or by listing tags. Replaces what the service placed
- * before.
+ * Place pages in a service the way its configuration would: by naming them in one
+ * of its page fields, or by listing tags. Replaces what the service placed before.
  *
- * Written beneath validation, because both configurations demand fields that
- * are beside the point of every caller. Their required page columns are still
- * `NOT NULL`, so each holds one placeholder page per suite — a page this places
- * too, which no caller asks about. The named pages go in the configuration's
- * first list of pages, so the app, which has none, takes tags only.
+ * Written beneath validation: both configurations demand fields beside the point
+ * of every caller, and their page columns are `NOT NULL`, so each holds one
+ * placeholder page per suite that no caller asks about. Named pages go in the
+ * configuration's first list of pages, so the app, which has none, takes tags only.
  *
  * Setup only: it proves what placement derives, never the configuration's own
  * validation or the cache purge on its save.

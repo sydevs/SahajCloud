@@ -10,24 +10,15 @@ type RestrictUploadToAdminOptions = {
 }
 
 /**
- * Factory for a `beforeChange` hook that locks down an upload collection's file
- * binary on existing documents. The file payload isn't a field — a replacement
- * arrives via `req.file` and a removal as `data.filename === null` — so neither
- * can be guarded by per-field `access.update`; we enforce them here instead.
+ * Factory for a `beforeChange` hook that locks an upload collection's file binary on
+ * existing documents. The file is not a field — a replacement arrives as `req.file`
+ * and a removal as a strict `data.filename === null`, distinct from a partial update
+ * that merely omits it — so per-field `access.update` guards neither. Replacing is
+ * admins only; a system or seed call (`req.user == null`) and an API client pass
+ * through, driving no upload UI and holding no write here. A removal is refused.
  *
- * - **Replacing** the file is restricted to admin managers. Trusted system/seed
- *   calls (`req.user == null`) and API clients pass through — they don't drive
- *   the admin upload UI, and clients lack write access on these collections.
- * - **Removing** the file without replacing it (clearing it to leave a fileless
- *   upload document) is never allowed, for any user — delete the whole document
- *   instead. A removal serializes as a strict `data.filename === null` with no
- *   `req.file` (the admin form uses `nullsAsUndefineds: false`), distinct from a
- *   partial update that merely omits `filename`.
- *
- * Applied to every upload collection. Do **not** set `hideRemoveFile` on these
- * collections: PayloadCMS's native Upload only lets you replace a file by first
- * removing it, so hiding the remove button would block replacement entirely.
- * The remove button stays visible; this hook is what enforces the policy.
+ * Do **not** set `hideRemoveFile`: Payload's Upload only replaces a file by first
+ * removing it, so hiding the button would block replacement entirely.
  */
 export const restrictUploadToAdmin =
   ({ label }: RestrictUploadToAdminOptions): CollectionBeforeChangeHook =>

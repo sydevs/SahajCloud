@@ -19,22 +19,9 @@ import {
 /**
  * What a volunteer is asked to do, per platform, as data (#1055).
  *
- * **Written for one non-technical volunteer per site, across 13 national
- * organisations.** That is not a tone note, it is the whole shape: one action
- * per line, the exact menu name, every value prefilled beside the line that
- * uses it, and a step the volunteer can be *told to redo* when a check fails. A
- * step with no id nothing can point at is a step a failing check cannot name.
- *
- * **A working map first, search listings second.** Step 3 of the tab ends with
- * the atlas live on the site; step 4 is what comes after (`Track.more`). A
- * volunteer who stops halfway has a working page, not a half-built router.
- *
- * **No step asks the volunteer to check anything by hand.** The CMS checks, and
- * step 3 ends with the button that asks it to.
- *
- * Kept out of the component so it is readable as a list and
- * `tests/unit/install-steps.spec.ts` can check the couplings — a track whose
- * check routing names a step it does not have is a red light with nowhere to go.
+ * One non-technical volunteer per site, so: one action per line, the exact menu name, every
+ * value prefilled, an id a failing check can name, and no step asking for a check by hand. A
+ * working map first, listings second (`Track.more`); `tests/unit/install-steps.spec.ts` pins that.
  */
 
 /**
@@ -139,8 +126,7 @@ export interface Step {
    *
    * ⚠ **Marked rather than hidden.** Renaming a page or moving the map are real
    * steps; they just cannot carry a check, and a step showing a permanent grey
-   * light reads as broken. Saying so is what lets the tab show every other
-   * step's result honestly.
+   * light reads as broken.
    */
   unobservable?: boolean
   /** A notice at the top of the step, for a site the step cannot work on. */
@@ -240,9 +226,8 @@ export interface Track extends TrackMeta {
    * What the volunteer should know before choosing this track, shown as a warning.
    *
    * ⚠ **Shown, not hidden in a comment.** The Studio menu names come from Wix's
-   * own documentation and nobody has walked them. A volunteer who hits a menu
-   * that is not there needs to know that was expected rather than assume they
-   * broke it.
+   * own documentation and nobody has walked them — a volunteer who hits a missing
+   * menu needs to know that was expected.
    */
   caveat?: Notice
 }
@@ -342,24 +327,19 @@ export const TRACKS_BY_PLATFORM = Object.fromEntries(
 const SEO_TITLE = 'Let search engines list your classes'
 
 /**
- * The router and the map on it, from the start, in the Wix Editor and Wix Studio
- * alike.
+ * The router and the map on it, from the start, in the Wix Editor and Wix Studio alike.
  *
- * ⚠ **The router comes first because a page cannot become one.** Wix gives a
- * router a page of its own, so a map first placed on an ordinary page has to be
- * carried across before any class has an address. Coding and routers are free on
- * every Wix plan; the Custom Element is what needs Premium.
- *
- * ⚠ **One track for both editors, walked on a real account (2026-11-05).** Once
- * coding is on they share every panel this install touches — Page Code → Main
- * Pages → + → Add router, the routers.js tab, `<prefix>-page`, Choose Source with
- * Server URL preselected, the ID box — and differ in three places, each said in
- * the one line it applies to: turning coding on, the Custom Element's menu, and
- * how an element is stretched.
+ * ⚠ **The router comes first because a page cannot become one.** Wix gives a router a page of
+ * its own, so a map first placed on an ordinary page has to be carried across before any class
+ * has an address. Coding and routers are free on every Wix plan; the Custom Element needs Premium.
  */
 function wixSteps(values: InstallValues): Step[] {
   const element = wixCustomElementSettings(values)
   const page = wixRouterPageName(values.prefix)
+  // ⚠ **One track for both editors, walked on a real account (2026-11-05).** Once coding is on
+  // they share every panel this install touches, and differ in three places — turning coding on,
+  // the Custom Element's menu, and how an element is stretched — each said in the one line it
+  // applies to.
   return [
     {
       id: 'add-router',
@@ -463,13 +443,9 @@ function wixMore(values: InstallValues): FollowOn {
 /**
  * Shown in the Wix step that asks for Dev Mode, where a site without it finds out.
  *
- * ⚠ **Wix's two newest editors cannot run this install, and new Wix sites
- * start in one of them.** Harmony has no custom code at all and Studio Two has
- * neither routers nor custom elements (dev.wix.com, "Compare Studio Two";
- * support.wix.com, "About Wix Harmony") — and Wix's own Create New Site flow
- * makes a Harmony site, which cannot be moved to another editor. Both are told
- * apart by what is missing: neither has Dev Mode in the top bar or `{ }` in the
- * left bar. Checked on a real account, 2026-11-05.
+ * ⚠ **Wix's two newest editors cannot run this install, and new Wix sites start in one.**
+ * Harmony has no custom code and Studio Two has neither routers nor custom elements; a Harmony
+ * site cannot be moved out. Told apart by what is missing: no Dev Mode, no `{ }` (2026-11-05).
  */
 const WIX_NO_CODING: Notice = {
   title: 'No Dev Mode or { } in your editor?',
@@ -494,12 +470,11 @@ const WIX_CHECKS: CheckRouting = {
 const WORDPRESS_CHECKS = allAt('set-up')
 
 /**
- * The WordPress steps, which differ between the two tracks by one menu path —
- * so they share a helper.
+ * The WordPress steps. The two tracks differ by one menu path, so they share a helper.
  *
- * The page the plugin creates is always at {@link WORDPRESS_DEFAULT_PATH}, so a
- * site that wants the atlas anywhere else is told how to move it there — where
- * the address is, not before, because the page does not exist until this step.
+ * The page the plugin creates is always at {@link WORDPRESS_DEFAULT_PATH}, so a site wanting the
+ * atlas elsewhere is told how to move it — at the step that shows the address, since the page
+ * does not exist until then.
  */
 function wordpressSteps(values: InstallValues, options: { dotCom: boolean }): Step[] {
   const uploadPath = options.dotCom
@@ -601,21 +576,16 @@ const WORDPRESS_MORE: FollowOn = {
 /**
  * The atlas on one Squarespace page, in a Code Block.
  *
- * ⚠ **Class addresses, as `?atlas=` links, and no search listings.** The widget
- * runs in the page itself, so each class has an address of its own in query
- * form. But Squarespace serves no page for an address it has no page for, so
- * there is no `/classes/ca/ontario` and the snippet carries no `routing=path`;
- * and its own canonical tag drops the query string, so search engines see every
- * class address as the one page. From Squarespace's help pages, 2026-11-05;
- * untested on a real site.
- *
- * ⚠ **Logged in, Squarespace shows no map.** It swaps every script in a Code
- * Block for a "disabled while you're logged in" notice, and its "Preview in safe
- * mode" renders the code in a sandboxed frame the widget may not run in — so the
- * step sends the volunteer to a private window instead.
+ * ⚠ **Class addresses, as `?atlas=` links, and no search listings.** Squarespace serves no page
+ * for an address it has none for, so the snippet carries no `routing=path`, and its canonical tag
+ * folds every class address into the one page. Help pages, 2026-11-05; untested on a real site.
  */
 function squarespaceSteps(values: InstallValues, snippet: string): Step[] {
   const slug = values.prefix
+  // ⚠ **Logged in, Squarespace shows no map.** It swaps every script in a Code Block for a
+  // "disabled while you're logged in" notice, and its "Preview in safe mode" renders the code in
+  // a sandboxed frame the widget may not run in — so the step sends the volunteer to a private
+  // window.
   return [
     {
       id: 'add-page',

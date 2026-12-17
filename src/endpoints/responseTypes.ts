@@ -1,14 +1,12 @@
 /**
  * Response shapes for the root-level (non-collection) public endpoints —
- * `GET /api/atlas/seo` and `GET /api/atlas/sitemap`. `POST /api/contact-admin`
- * was a third until it became the `user-messages` collection and its built-in
- * create endpoint (#632).
+ * `GET /api/atlas/seo` and `GET /api/atlas/sitemap`. `POST /api/contact-admin` was a
+ * third until it became the `user-messages` collection (#632).
  *
- * Exported and committed so client repos (SahajAtlasWeb, WeMeditateWeb, the
- * WordPress plugin) can sync them by raw GitHub URL, and kept in step with the
- * OpenAPI schemas in
- * `src/plugins/openapi/endpointSchemas.ts`. Deliberately self-contained — no
- * `@/` imports — so a cross-repo fetch of this single file resolves cleanly.
+ * Exported and committed so client repos (SahajAtlasWeb, WeMeditateWeb, the WordPress
+ * plugin) can sync them by raw GitHub URL, and kept in step with the OpenAPI schemas in
+ * `src/plugins/openapi/endpointSchemas.ts`. Deliberately self-contained — no `@/`
+ * imports — so a cross-repo fetch of this single file resolves cleanly.
  */
 
 /**

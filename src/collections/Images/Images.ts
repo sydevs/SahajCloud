@@ -66,8 +66,6 @@ export const Images: CollectionConfig = {
     virtualUrlField({ collection: 'images', adapter: 'cloudflare-images' }),
   ],
   hooks: {
-    // Removed: sanitizeFilename (not needed - Cloudflare provides unique IDs)
-    // Removed: processFile and convertFile (Sharp processing no longer needed)
     beforeChange: [restrictUploadToAdmin({ label: 'image' }), detectOrientationHook],
   },
 }

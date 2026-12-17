@@ -1029,12 +1029,10 @@ describe('lecturesForAudience endpoint', () => {
   })
 
   describe('bounded-select skips the clips join (#541)', () => {
-    // for-audience (and related-lectures) fetch the candidate pool at depth 2
-    // with LECTURE_FEED_SELECT. The lectures `clips` field is a native join — a
-    // per-row subquery. The bounded select omits it on the top-level rows, and
+    // The lectures `clips` join is a per-row subquery, and the pool is read at
+    // depth 2. `LECTURE_FEED_SELECT` omits it on the top-level rows;
     // `Lectures.defaultPopulate: { clips: false }` omits it on a clip's nested
-    // `fullLecture` parent. Together they keep the pool read flat rather than an
-    // N+1 that grows with the number of (clip) candidates.
+    // `fullLecture`. Together they keep the pool read flat instead of an N+1.
     it('omits the clips join on candidate lectures and their nested parents', async () => {
       const parent = await testData.createLecture(payload)
       const clip = await testData.createLectureExcerpt(payload, { fullLecture: parent.id })

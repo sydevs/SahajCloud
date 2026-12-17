@@ -28,11 +28,10 @@ import {
 type IconNode = [tag: string, attributes: Record<string, string>][]
 
 /**
- * An icon's shapes, read from the data its `lucide-react` module exports
- * beside the component. ⚠ The components are client components, which a route
- * handler cannot render, so the SVG is written from this data instead.
- * `__iconData` is untyped, so a lucide release that drops it fails here, on
- * load, rather than drawing blank icons.
+ * An icon's shapes, read from the data its `lucide-react` module exports beside the
+ * component. ⚠ The components are client components, which a route handler cannot render,
+ * so the SVG is written from this data instead. `__iconData` is untyped, so a lucide
+ * release that drops it fails here, on load, rather than drawing blank icons.
  */
 function shapes(icon: object): IconNode {
   const node = (icon as { __iconData?: { node?: IconNode } }).__iconData?.node

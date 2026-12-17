@@ -29,13 +29,8 @@ import {
  * Geocoding v6, which every lookup in this file runs against.
  *
  * ⚠ **Not Search Box, because Search Box is a type-ahead.** Handed one line —
- * `Hansaring 22, Köln, NRW, 50670` — it put Köln in Kiel, Hannover in Berne and
- * Offenbach in Bad Vilbel: the right street name in the wrong town. v6 takes the
- * street, postcode, town and state as separate fields. ⚠ **It grades an
- * `address` answer only** (`matchCode`), so whether any coarser answer is the
- * row's own place is the caller's question (`eventImport/locate.ts`).
- * `AddressSearchField` reads the same id-space, so an id this import stores is
- * one the admin picker can land on too.
+ * `Hansaring 22, Köln, NRW, 50670` — it put Köln in Kiel: the right street in the
+ * wrong town. v6 takes the street, postcode, town and state as separate fields.
  */
 const GEOCODE_URL = 'https://api.mapbox.com/search/geocode/v6/forward'
 
@@ -49,24 +44,23 @@ const ATTEMPT_TIMEOUT_MS = 8_000
 const BASE_BACKOFF_MS = 500
 
 /**
- * Every way a lookup here comes back with no place, shared by each outcome
- * type below so they cannot drift apart.
+ * Every way a lookup here comes back with no place, shared by the types below.
  *
- * ⚠ **Only `missed` and `refused` are about the query, and the caller must not
- * collapse the rest into them.** A miss is a fact about the query — it names a
- * place, or an id, Mapbox does not answer with — and a refusal is Mapbox
- * rejecting the query itself (`httpStatus` says how), which asking again cannot
- * change; both are final. `unavailable` is a fact about us — the retries ran
- * out — and `unconfigured` about this deployment: no token (`httpStatus` null),
- * or one Mapbox rejects (401/403). A caller that writes a row error on either
- * turns a few minutes of trouble, or one missing variable, into rows a
+ * ⚠ **A caller must not collapse `unavailable` or `unconfigured` into a row
+ * error**: that turns minutes of trouble, or one missing variable, into rows a
  * volunteer can only fix by re-uploading the file.
  */
 type LookupFailure =
+  /** A fact about the query: it names a place, or an id, Mapbox has none for. Final. */
   | { status: 'missed' }
-  /** `message` is Mapbox's own reason, e.g. `Query too long - 21/20 tokens`. */
+  /**
+   * Mapbox rejected the query itself (`httpStatus` says how), which asking again
+   * cannot change. `message` is its own reason, e.g. `Query too long - 21/20 tokens`.
+   */
   | { status: 'refused'; httpStatus: number; message: null | string }
+  /** A fact about us, not the query: the retries ran out. */
   | { status: 'unavailable' }
+  /** This deployment: no token (`httpStatus` null), or one Mapbox rejects (401/403). */
   | { status: 'unconfigured'; httpStatus: number | null }
 
 /**
@@ -173,6 +167,8 @@ export interface GeocodedLocation {
   /**
    * The matched feature's own id, for a later `retrieve` or an address's `mapboxId` —
    * or a `manual-` id for a point the caller supplied rather than Mapbox matched.
+   * `AddressSearchField` reads the same id-space, so an id stored here is one the
+   * admin picker can land on too.
    */
   mapboxId: string | null
   /** Mapbox's `feature_type`: `address`, `street`, `postcode`, `place`, `locality`… */
@@ -189,7 +185,11 @@ export interface GeocodedLocation {
   stateId: string | null
   /** The `country` layer's id, which a country region's `mapboxId` holds. */
   countryId: string | null
-  /** v6's grade of an `address` answer, field by field. Null for every coarser feature. */
+  /**
+   * v6's grade of an `address` answer, field by field. Null for every coarser
+   * feature, so whether a coarser answer is the row's own place is the caller's
+   * question (`eventImport/locate.ts`).
+   */
   matchCode: MapboxMatchCode | null
   /** What Mapbox matched, in one line — shown to a volunteer whose row it is refused for. */
   fullAddress: string | null
@@ -350,11 +350,10 @@ export type PointOutcome =
  *
  * ⚠ **`/forward` with the id as `q` returns that feature, but nothing promises
  * it.** A free-text search over a string that is no known id answers with
- * whatever it resembles, and a point stored from that is a plausible wrong
- * place. So an answer counts only when its first feature's `mapbox_id` is the
- * id asked for, which `fetchNamedFeature` is the one home for; any other is a
- * `missed`. No `types` or `country` narrows the lookup: either could exclude
- * the id's own feature.
+ * whatever it resembles, so a point stored from that is a plausible wrong place.
+ * An answer counts only when its first feature's `mapbox_id` is the id asked for,
+ * which `fetchNamedFeature` is the one home for; any other is a `missed`. No
+ * `types` or `country` narrows the lookup: either could exclude the id's feature.
  */
 export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome> {
   const token = accessToken()
@@ -401,17 +400,13 @@ const MAX_LANGUAGES = 20
  * The street and town of the address a stored Geocoding v6 `mapbox_id` names, in
  * each of `languages` (ISO 639-1, English first).
  *
- * ⚠ **Mapbox translates a street only in the first language of a request.** A
- * list asks for the first language's answer plus `translations` of the town,
- * state and country, so one request names the town in every language and the
- * street in English alone. Every other street language costs a request of its
- * own, which is why `streetLanguages` is separate: a caller asks only for the
- * languages it will show a street in.
+ * ⚠ **Mapbox translates a street only in the first language of a request.** A list
+ * asks for the first language's answer plus `translations` of the town, state and
+ * country, so one request names the town in every language and the street in
+ * English alone. `streetLanguages` is separate because each costs its own request.
  *
  * An answer counts only when its feature is the id asked for, as in
- * `lookupMapboxPoint`. A language Mapbox refuses in a single request is left
- * out rather than failing the rest, so the caller falls back for that language
- * alone.
+ * `lookupMapboxPoint`. A refused language is left out rather than failing the rest.
  */
 export async function lookupAddressNames(args: {
   mapboxId: string

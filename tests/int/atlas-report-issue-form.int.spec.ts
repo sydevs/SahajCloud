@@ -1,19 +1,13 @@
 /**
- * The atlas's report-issue form: named on `sy-atlas-config`, read by the widget,
- * delivered to a manager the widget must never see (#813).
+ * The atlas's report-issue form: named on `sy-atlas-config`, read by the widget, delivered to a
+ * manager the widget must never see (#813). The `recipient` lock and the delivery cases are one
+ * rule: with only the lock, every report could go to `CONTACT_EMAIL` and still pass, since
+ * `recipientFor` reads with `overrideAccess: true` so the lock does not reach it.
  *
- * The `recipient` lock and the delivery cases are two halves of one rule, and a
- * spec carrying only the first would pass while every report silently went to
- * `CONTACT_EMAIL` instead of the named manager — `recipientFor` reads with
- * `overrideAccess: true` precisely so the lock does not reach it.
- *
- * Two fixture facts the spec body does not show: an API client read must send
- * `select` (`src/plugins/usage/hooks.ts`), and every partial write to
- * `sy-atlas-config` must carry `availableLocales`
- * (`src/fields/availableLocalesField.ts`).
- *
- * The permission matrix itself lives in `role-based-access.int.spec.ts`, which
- * pins the `forms` grant for all three client roles.
+ * Two fixture facts the spec body does not show: an API client read must send `select`
+ * (`src/plugins/usage/hooks.ts`), and a partial write to `sy-atlas-config` must carry
+ * `availableLocales` (`src/fields/availableLocalesField.ts`). The permission matrix lives in
+ * `role-based-access.int.spec.ts`.
  */
 import type { Payload, PayloadRequest } from 'payload'
 

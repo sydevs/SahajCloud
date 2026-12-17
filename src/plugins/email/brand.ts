@@ -91,10 +91,9 @@ export function brandLinkColor(colors: BrandColors): string {
 /**
  * Cloudflare Images variant for a client logo in an email.
  *
- * `format=png` is deliberate: Cloudflare's default `auto` negotiates WebP/AVIF
- * from the request headers, but an email client fetching the image sends no
- * usable `Accept`, and Outlook can't render either format. A fixed-width raster
- * also stops a large upload from blowing out the header on mobile.
+ * `format=png` is deliberate: Cloudflare's default `auto` negotiates WebP/AVIF from the
+ * request headers, an email client fetching the image sends no usable `Accept`, and Outlook
+ * renders neither. The fixed width also stops a large upload blowing out the header.
  */
 const EMAIL_LOGO_VARIANT = 'format=png,width=192'
 

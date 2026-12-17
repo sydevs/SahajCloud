@@ -231,13 +231,9 @@ export function useInstall(props: InstallGuideProps) {
   }
 
   /**
-   * Re-read the record. The one thing that makes this tab live.
-   *
-   * Two bounds, both because this runs every {@link POLL_MS} for as long as the
-   * tab is open — and the tab is the one page a volunteer is told to leave open
-   * while they work: it asks for the four fields the tab reads rather than the
-   * whole document, and it leaves state untouched when the answer is byte-for-byte
-   * the previous one, so an unchanged poll costs no re-render.
+   * Re-read the record — the one thing that makes this tab live. A volunteer is told to leave it
+   * open, so it asks for the four fields the tab reads, and leaves state untouched when the answer
+   * is byte-for-byte the previous one.
    */
   const reread = useCallback(async (): Promise<PolledClient | null> => {
     try {
@@ -282,12 +278,9 @@ export function useInstall(props: InstallGuideProps) {
     }
   }, [clientId, reread, save, saveAddress])
 
-  // The poll. Re-reading the record is what turns a report arriving on the
-  // volunteer's own site into a confirmed install with nothing clicked.
-  //
-  // ⚠ **It stops once nothing it reads can change without a person** — see
-  // `installSettled`. A volunteer leaves this page open, so polling on would be
-  // 360 document reads an hour saying the same thing.
+  // The poll. Re-reading the record turns a report arriving on the volunteer's own
+  // site into a confirmed install with nothing clicked. ⚠ It stops once nothing it reads can
+  // change without a person (`installSettled`), or an open tab costs 360 reads an hour.
   const settled = installSettled(model)
   useEffect(() => {
     if (settled) return

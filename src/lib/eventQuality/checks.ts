@@ -31,15 +31,12 @@ export const MINIMUM_IMAGES = 3
  * Bumped whenever a check's definition changes in a way that makes a stored
  * `qualityOpenCount` incomparable with a freshly computed one.
  *
- * Stamped on every write, so it records which definition produced the count in
- * the row. Nothing re-stamps rows in bulk: every event reaches the database
- * through a write that runs `stampEventQuality` (the Atlas import included), so
- * a stale row can only exist if it hasn't been saved since the bump — and the
- * next save fixes it.
+ * Stamped on every write, so it records which definition produced the count in the row.
+ * Nothing re-stamps rows in bulk: every event reaches the database through a write that
+ * runs `stampEventQuality` (the Atlas import included), so a stale row can only exist if
+ * it hasn't been saved since the bump — and the next save fixes it.
  *
- * The bump to 6 is #961: three description checks changed verdict. The bump to
- * 7 added `translations.missing`, and judges the copy in the class's first
- * language.
+ * 6 is #961: three description checks changed verdict. 7 added `translations.missing`.
  */
 export const QUALITY_CHECK_VERSION = 7
 

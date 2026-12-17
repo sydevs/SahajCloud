@@ -11,13 +11,9 @@ import {
 import { subtitlesSchema, subtitlesZodSchema } from '@/lib/utilities/subtitles'
 
 /**
- * The Zod schema and the JSON Schema describe the same cues for two different
- * consumers: Zod parses a third-party payload from outside the CMS, the
- * JSON Schema is what Payload validates and types the column with.
- *
- * Nothing forces them to agree, so this pins them against one fixture set in
- * both directions. It replaces the `parseSubtitles` cases, which asserted the
- * Zod half twice — once directly, once as the field validator it no longer is.
+ * Zod parses a third-party payload from outside the CMS; the JSON Schema is what
+ * Payload validates and types the column with. Nothing forces the two to agree,
+ * so one fixture set pins them in both directions.
  * `tests/unit/json-field-schemas.spec.ts` covers the field side.
  */
 const req = { t: (key: string) => key } as never
@@ -90,10 +86,9 @@ describe('the subtitles schemas agree', () => {
 /**
  * The grouper (#1016), the only net-new logic in the subtitles path.
  *
- * Fixture pre-mortem: the words below claim nothing about repo config. The one
- * number that is a decision is the 30-character limit, and that is
- * `SUBTITLE_CUE_MAX_CHARS` itself, read here rather than retyped — so a change
- * to the house length moves these assertions with it instead of reddening them.
+ * The one number here that is a decision is the 30-character limit, read as
+ * `SUBTITLE_CUE_MAX_CHARS` rather than retyped, so a change to the house length
+ * moves these assertions with it instead of reddening them.
  */
 describe('groupWordsIntoCues', () => {
   const words = (...pairs: [string, number, number][]): TimedWord[] =>

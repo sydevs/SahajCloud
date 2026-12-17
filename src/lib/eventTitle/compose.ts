@@ -46,16 +46,15 @@ export function firstAddressSegment(street: unknown): string {
 
 /**
  * The place an auto-title names. The building's own name wins over its street —
- * "Evening Meditation at Broadstairs Friends Meeting House" tells a seeker far
- * more than "at 9 St Peter's Park Rd", and it's the name they'll see on the door.
+ * "at Broadstairs Friends Meeting House" tells a seeker more than "at 9 St Peter's Park Rd".
  *
  * Reads either shape an event's address arrives in: a hook sees the venue name
  * as its translation rows and the street as a `{ locale: street }` map until
  * Payload resolves them, so `locale` picks from both.
  *
  * `offered` is the document's languages, where the caller holds them: the venue
- * name then falls back as every other translatable field does. Without them the
- * pick is the first row with text.
+ * name then falls back as every other translatable field does, else to the first
+ * row with text.
  */
 export function addressPlaceName(
   address: unknown,

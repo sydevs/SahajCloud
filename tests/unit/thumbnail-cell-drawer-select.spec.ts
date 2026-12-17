@@ -3,19 +3,14 @@
  *
  * A thumbnail cell in a list drawer's linked column selects its row (#942).
  *
- * It needs a DOM because the defect is the wiring: Payload sets `onClick` to its
- * drawer's select handler only inside its own default cell
+ * It needs a DOM because the property is which hook feeds the click: Payload sets
+ * `onClick` to its drawer's select handler only inside its own default cell
  * (`node_modules/@payloadcms/ui/dist/providers/TableColumns/RenderDefaultCell/index.js`),
- * and passes a custom `Cell` the unset `baseCellClientProps.onClick` instead
- * (`.../buildColumnState/renderCell.js`). Which hook feeds the click is the whole
- * property, so an extracted predicate would leave it untested.
+ * and passes a custom `Cell` the unset one (`.../buildColumnState/renderCell.js`).
  *
- * The stand-in reproduces the two `@payloadcms/ui` behaviours the component
- * relies on, both read from `.../elements/ListDrawer/Provider.js` and
- * `.../elements/Link/index.js`: `ListDrawerContext` is created with `{}` as its
- * default, so outside a drawer the hook answers that and `DrawerContent` is the
- * one provider that sets `drawerSlug` and `onSelect`; and `Link` passes `href`
- * straight to `next/link`, which renders an anchor.
+ * The stand-in reproduces two `@payloadcms/ui` behaviours, read from `.../elements/ListDrawer/Provider.js`
+ * and `.../elements/Link/index.js`: `ListDrawerContext` defaults to `{}`, so only `DrawerContent`
+ * sets `drawerSlug` and `onSelect`; and `Link` passes `href` to `next/link`, which renders an anchor.
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

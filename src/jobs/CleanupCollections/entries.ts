@@ -33,18 +33,15 @@ export const retentionConfigOf = (collection: {
 /**
  * Every collection whose own config declares retention windows (#987).
  *
- * The sweep's list of collections is the config, read at run time, rather than
- * a registry naming them a second time: a collection's windows live beside the
- * fields they age, and `payload-jobs` reaches `custom` through
- * `jobs.jobsCollectionOverrides`.
+ * The list is the config at run time, not a second registry: windows live beside the fields
+ * they age, and `payload-jobs` reaches `custom` via `jobs.jobsCollectionOverrides`.
  *
- * ⚠ **`custom` is a server-only collection property**, which is what makes a
- * `where` closure and a hooks factory safe to put there — Payload strips it
- * before the config reaches the browser (`serverOnlyCollectionProperties` in
- * `payload/dist/collections/config/client.js`).
+ * ⚠ **`custom` is a server-only collection property**, which is what makes a `where` closure
+ * and a hooks factory safe to put there — Payload strips it before the config reaches the
+ * browser (`serverOnlyCollectionProperties` in `payload/dist/collections/config/client.js`).
  *
- * ⚠ **The order is the config's order**, so it is the order the task reports
- * in, and the order `tests/int/retention-jobs.int.spec.ts` reads back.
+ * ⚠ **The order is the config's order**, so it is the order the task reports in, and the
+ * order `tests/int/retention-jobs.int.spec.ts` reads back.
  */
 export const retentionEntries = (
   collections: readonly { custom?: Record<string, unknown>; slug: string }[],

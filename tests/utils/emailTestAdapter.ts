@@ -4,17 +4,10 @@ import type { Address } from 'nodemailer/lib/mailer'
 import nodemailer from 'nodemailer'
 
 /**
- * In-memory email adapter for integration tests.
- *
- * This used to provision a real Ethereal inbox in `init()` via
- * `nodemailer.createTestAccount()` — a live network call on every run of the two
- * specs that use it, which made an ethereal.email outage look like a test
- * failure in our own code. Nothing ever read the resulting inbox: assertions go
- * through `getCapturedEmails()`.
- *
- * It now uses nodemailer's `streamTransport`, which composes the message exactly
- * as a real transport would (so header/MIME bugs still surface) but writes it to
- * a buffer instead of a socket. Same capture API, no network, no credentials.
+ * In-memory email adapter for integration tests: nodemailer's `streamTransport`
+ * composes the message exactly as a real transport would, so header and MIME
+ * bugs still surface, then writes it to a buffer. Never provision a real inbox
+ * here, or an ethereal.email outage reads as a failure of our own code.
  */
 
 export interface CapturedEmail {

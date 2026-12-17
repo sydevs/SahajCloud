@@ -6,10 +6,9 @@
  * would only re-test React.
  *
  * What is actually under test is that the page did **not** re-implement the
- * request endpoint. The throttle it shares is the only in-app bound on
- * per-account link volume, so the assertions that matter here cross the two
- * callers: a link issued through the endpoint must throttle the action, and the
- * reverse.
+ * request endpoint. The throttle they share is the only in-app bound on
+ * per-account link volume, so the assertions that matter cross the two callers:
+ * a link issued through the endpoint must throttle the action, and the reverse.
  */
 import type { EmailTestAdapter } from '../utils/emailTestAdapter'
 import type { Payload } from 'payload'
@@ -427,10 +426,9 @@ describe('manager sign-in page', () => {
       const posted = await anon(`${REDEEM_PATH}?token=rubbish`, { method: 'POST' })
 
       // ⚠ The absence is the assertion. The emailed link addresses this page, so
-      // the redeem path answers one method — and a mail scanner's GET reaches no
-      // handler here to spend anything. 403 rather than 404 because Payload then
-      // tries the collection's `findByID` route with `redeem` as the
-      // id and refuses the anonymous read.
+      // the redeem path answers one method, and a mail scanner's GET reaches no
+      // handler to spend anything. 403 rather than 404 because Payload then tries
+      // the collection's `findByID` route with `redeem` as the id and refuses it.
       expect(visited.status).toBe(403)
 
       expect(posted.status).toBe(302)
@@ -460,12 +458,9 @@ describe('manager sign-in page', () => {
   describe('the admin login view', () => {
     it('is this page', () => {
       // Only that it is wired: the suite's config declares none of the other
-      // component slots, so "every existing entry survives" cannot be seen
-      // from here. `tests/unit/login-plugin.spec.ts` folds a config that has
-      // them and asserts the spread against its real defect.
-      // Every emailed link addresses `MANAGER_SIGNIN_PATH`, so it must be the
-      // route the view is served on — a config that moved either half would mail
-      // links to a page that ignores them.
+      // component slots, so "every existing entry survives" is unseeable here —
+      // `tests/unit/login-plugin.spec.ts` folds a config that has them. Every
+      // emailed link addresses `MANAGER_SIGNIN_PATH`, so the view must serve it.
       const { admin, routes } = payload.config
       expect(MANAGER_SIGNIN_PATH).toBe(`${routes.admin}${admin.routes.login}`)
       expect(payload.config.admin.components.views?.login).toEqual({

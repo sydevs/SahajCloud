@@ -1,14 +1,12 @@
 /**
- * `normalizeLemonfoxCues` — the body reduced to what a run stores: the word
- * timings, grouped into subtitle-length cues, seconds in and milliseconds out
- * (#1016). And `lemonfoxDetectedLanguage`, the language a run asked for none of
- * reports hearing.
+ * `normalizeLemonfoxCues` — the body reduced to what a run stores: the word timings, grouped into
+ * subtitle-length cues, seconds in and milliseconds out (#1016). And `lemonfoxDetectedLanguage`,
+ * the language a run asked for none of reports hearing.
  *
- * Fixture pre-mortem: these bodies claim to be what Lemonfox's
- * OpenAI-compatible `verbose_json` returns. Verified against the shape the
- * normaliser declares in `src/jobs/TranscribeRecording/normalize.ts` —
- * `segments[]` carrying `start`, with word timings arriving either on each
- * segment (WhisperX) or in one top-level list (OpenAI).
+ * Fixture pre-mortem: these bodies claim to be what Lemonfox's OpenAI-compatible `verbose_json`
+ * returns. Verified against the shape the normaliser declares in
+ * `src/jobs/TranscribeRecording/normalize.ts` — `segments[]` carrying `start`, with word timings
+ * arriving either on each segment (WhisperX) or in one top-level list (OpenAI).
  */
 import { describe, expect, it } from 'vitest'
 
@@ -111,9 +109,8 @@ describe('lemonfoxDetectedLanguage', () => {
  * `normalizeLemonfoxWords` — the two layouts read for their word timings, which
  * `normalizeLemonfoxCues` groups (#1016).
  *
- * The two fixtures carry **different** word lists on purpose — the WhisperX one
- * names every word, the OpenAI one only two — so neither expectation can be
- * satisfied by reading the wrong layout.
+ * The two fixtures carry **different** word lists on purpose — WhisperX names every word, OpenAI
+ * only two — so neither expectation can be satisfied by reading the wrong layout.
  */
 describe('normalizeLemonfoxWords', () => {
   it('reads the WhisperX layout, with words on each segment', () => {

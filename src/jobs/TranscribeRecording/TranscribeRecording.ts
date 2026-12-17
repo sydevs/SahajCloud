@@ -52,39 +52,24 @@ type Recording = {
 /**
  * Transcribe one recording — a meditation or a `files` row — into `transcripts`.
  *
- * Queued by the transcript row's own afterChange, which also starts the
- * `transcription` queue. That queue's autoRun only picks up a run the start
- * lost.
+ * Queued by the transcript row's own afterChange, which also starts the `transcription`
+ * queue; that queue's autoRun only picks up a run the start lost.
  *
- * ⚠ **The slug is still `transcribeMeditation`.** It is a Postgres enum value on
- * `payload_jobs`, and retained job rows carry it, so renaming it is an enum
- * rebuild (`src/migrations/AGENTS.md`) for a label. The task has served files
- * too since #1016.
- *
- * ⚠ **Every write checks the row is still this run's own.** The audio can be
- * replaced, its language changed, and the transcript asked for again, while
- * this run waits on Lemonfox. Each request gets a fresh row naming its own job,
- * so the row's `job` is what tells one request from the next — the filename
- * cannot, since a retry of the same recording carries the same one.
- *
- * ⚠ **A failure throws, and nothing catches it.** `retries: 0`, so the throw
- * ends the run and the retained job row carries the message — which is where
- * the transcript's `status` and `error` are read from. Catching one into a
- * column would be a second statement of the same failure.
- *
- * ⚠ **No `concurrency` key, on purpose.** Payload holds back every job whose key
- * matches a job still marked `processing`, and a run lost to a restart keeps
- * that flag forever — so a key would block a re-request after a stall, for
- * good. The row checks above stop duplicate writes.
- *
- * **A file's language is detected unless the file states one** (#1016). The run
- * asks in the recording's own language — a meditation's `locale`, a file's
- * `spokenLanguage` — and otherwise writes the language Lemonfox heard back to
- * the file, before the cues, because the glossary pass reads it from there.
+ * ⚠ **Every write checks the row is still this run's own.** The audio can be replaced,
+ * its language changed and the transcript asked for again while this run waits on
+ * Lemonfox. Each request gets a fresh row naming its own job, so the row's `job` tells
+ * one request from the next — the filename cannot, a retry carrying the same one.
  */
 export const TranscribeRecording: TaskConfig<'transcribeMeditation'> = {
+  // ⚠ **Still `transcribeMeditation`.** It is a Postgres enum value on `payload_jobs`,
+  // and retained job rows carry it, so renaming it is an enum rebuild
+  // (`src/migrations/AGENTS.md`) for a label. The task has served files too since #1016.
   slug: 'transcribeMeditation',
   label: 'Transcribe Recording',
+  // ⚠ **A failure throws and nothing catches it.** The retained job row carries the
+  // message, which is where the transcript's `status` and `error` are read from.
+  // ⚠ **And no `concurrency` key:** Payload holds back any job whose key matches one
+  // still marked `processing`, and a run lost to a restart keeps that flag for ever.
   retries: 0,
   inputSchema: [
     // Exactly one of the two. `meditationId` keeps its name so a run queued
@@ -146,9 +131,10 @@ export const TranscribeRecording: TaskConfig<'transcribeMeditation'> = {
       return { output: { status: 'superseded' } }
     }
 
-    // Only while the file still holds this recording and still states no
-    // language: one stated since is a person's, and wins. Flagged, so the
-    // file's save hook does not read it as a correction and pay again.
+    // A file's language is detected unless the file states one (#1016), and written
+    // only while the file still holds this recording: a language stated since is a
+    // person's, and wins. Flagged, so the file's save hook does not read it as a
+    // correction and pay again. Written before the cues, as the glossary pass reads it.
     if (source.relationTo === 'files' && detected) {
       await updateIfUnchanged({
         payload: req.payload,
@@ -207,12 +193,9 @@ async function waitForVideoDownload(url: string): Promise<void> {
 }
 
 /**
- * The recording's transcript row, while it is still the one this run was queued
- * for.
- *
- * The owner is a field comparison rather than a second query. A row naming
- * another job belongs to a later request: `POST :id/transcribe` deletes and
- * re-creates the row, so the id moves on even when the recording does not.
+ * The recording's transcript row, while it is still the one this run was queued for.
+ * A row naming another job belongs to a later request: `POST :id/transcribe` deletes
+ * and re-creates the row, so the id moves on even where the recording does not.
  */
 async function findCurrentRow(
   req: PayloadRequest,
@@ -224,12 +207,9 @@ async function findCurrentRow(
 }
 
 /**
- * The recording this run has to match, where to fetch it, and the language it
- * is in when the recording itself says so.
- *
- * A meditation is read as its latest **draft**: the editor hears and places
- * frames against the draft's audio, so that is the recording a transcript must
- * match. A file that states no language has it detected.
+ * The recording this run has to match, where to fetch it, and its language where the
+ * recording states one. A meditation is read as its latest **draft**: the editor hears
+ * and places frames against the draft's audio, so that is what a transcript must match.
  */
 async function findRecording(
   req: PayloadRequest,

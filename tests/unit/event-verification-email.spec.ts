@@ -34,11 +34,10 @@ const eventManager: EventManagerContact = {
 }
 
 /**
- * Fingerprints for the two listing states, asserted instead of their prose.
- * Copy here gets reworded often, and a reworded string silently turns every
- * "this did not render" assertion into a vacuous pass — twice already. These
- * key on structure the wording cannot drift away from: the open state's
- * generated caption, and the complete state's grey callout.
+ * Fingerprints for the two listing states, asserted instead of their prose. A reworded
+ * string silently turns every "this did not render" assertion into a vacuous pass — twice
+ * already. These key on structure instead: the open state's generated caption, and the
+ * complete state's grey callout.
  */
 const PROGRESS_CAPTION = /\d+ of \d+ complete/
 const COMPLETE_CALLOUT = /background-color:#ffffff;border-left:4px solid #9ca3af/
@@ -229,7 +228,7 @@ describe('EventVerificationEmail', () => {
       for (const item of completeProgress.done) {
         expect(html).toContain(item.label)
       }
-      // No open items, so no "here's what to do next" framing…
+      // No open items, so no "what to do next" framing…
       expect(html).not.toContain('(optional)')
       // …and no separator heading: the note's own line introduces the ticks.
       expect(html).not.toContain('Already done')

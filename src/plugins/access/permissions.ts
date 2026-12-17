@@ -29,18 +29,12 @@ import { rolesForAllLocales, roleScopeFromLocale } from './localizedRoles'
 /**
  * Check if a user has permission for an operation
  *
- * Flow:
- * 1. Null user → deny
- * 2. Bypass checks (if provided) → allow/deny/continue
- *    - Admin managers: allow
- *    - Inactive managers/clients: deny
- *    - Self-access: allow read of own document, and update for managers
- * 3. Extract roles (flat for clients, localized for managers, plus derived)
- * 4. Unified permission check (single loop per role):
- *    - Implicit read: collections the role's project names
- *    - Explicit permissions: role configuration
- *    - Translate: localized field updates only
- * 5. Default → deny
+ * Flow: a null user denies; the bypass answers allow/deny/continue (admin allow,
+ * inactive deny, self-access last); roles are extracted for the scope — flat for
+ * clients, per-locale for managers, plus the derived ones; then one loop per role
+ * asks implicit read (the collections its project names), the role's explicit
+ * grants, and `translate`, which reaches localized fields only. Anything else
+ * denies.
  *
  * @param args - Permission check arguments
  * @param bypassFn - Optional bypass function
@@ -106,30 +100,11 @@ export function hasPermission(
 }
 
 /**
- * Every role this user holds for the scope — the stored ones, plus the roles
- * their page, region and event listings derive (`virtualRoles`).
+ * Every role this user holds for the scope — the stored ones, plus the roles their
+ * page, region and event listings derive (`virtualRoles`).
  *
  * ⚠ `Clients.roles` is deliberately NOT localized, so a client's roles are a flat
- * array and `scope` never applies to them. Everything below concerns managers.
- *
- * The three scopes are distinct on purpose — see `RoleScope`. `undefined` denies
- * rather than falling back to a locale, because every accidental locale-less check
- * used to resolve to the DEFAULT locale's roles and grant them everywhere (#665).
- *
- * ⚠ **A derived role is held in every CONFIGURED locale, and in no other
- * scope.** The listing it comes from is not localized, so it is granted
- * whenever the scope resolves — but `?locale=all`, and any locale outside
- * `LOCALES`, still resolve nothing, which is what the `undefined` scope means
- * and what #665 left it meaning. Appending ahead of that test would answer a
- * request that names no evaluable locale. `'union'` does resolve, and must: it
- * is admin-UI nav visibility, which would otherwise be empty for a manager
- * whose only role is derived.
- *
- * ⚠ **And only for a `managers` caller**, spelled as an allowlist like the
- * self-access bypass. The joins are declared on `Managers` alone, so no client
- * document carries one — but `virtualRoles` reads a shape, not a collection,
- * and a manager role reached by a published API key is the one mistake here
- * that cannot be undone.
+ * array and `scope` never applies; everything here concerns managers.
  *
  * @param user - The authenticated user
  * @param scope - Which locale's roles to evaluate, or `'union'`, or nothing
@@ -137,7 +112,15 @@ export function hasPermission(
  */
 function extractRoles(user: TypedAuthUser, scope?: RoleScope): RoleSlug[] {
   const stored = storedRoles(user.roles, scope)
+  // ⚠ `undefined` denies rather than falling back to a locale: a locale-less check
+  // used to resolve the DEFAULT locale's roles and grant them everywhere (#665).
+  // ⚠ Derived roles reach a `managers` caller only, spelled as an allowlist —
+  // `virtualRoles` reads a shape, not a collection, and a published key must not.
   if (!scope || user.collection !== 'managers') return stored
+  // ⚠ A derived role is held in every CONFIGURED locale and in no other scope: the
+  // listing is not localized, so it is granted wherever the scope resolves, while
+  // `?locale=all` and any locale outside `LOCALES` resolve nothing — hence appended
+  // after that test (#665). `'union'` does resolve, being admin-UI nav visibility.
   return [...stored, ...virtualRoles(user)]
 }
 
@@ -171,24 +154,15 @@ export function hasAnyPermission(
 }
 
 /**
- * Whether this request's user holds one collection operation **by their
- * roles**, in the locale the request names.
+ * Whether this request's user holds one collection operation **by their roles**, in
+ * the locale the request names — the boolean behind `requireCollectionPermission`
+ * (`@/lib/endpoints`), for a caller with no 403 envelope. Both take the locale scope
+ * from one owner, `roleScopeFromLocale`, which also refuses `all` (#701, #665).
  *
- * The boolean behind `requireCollectionPermission` (`@/lib/endpoints`), for a
- * caller with no 403 envelope to return — a collection hook deciding whether a
- * write is one its author is authorised to make. Both read the locale scope
- * from here, so there is one owner of it (#701, #665): a request naming no
- * locale resolves to the **default** locale, and a manager whose roles live
- * only elsewhere is then denied. `roleScopeFromLocale` is also what refuses
- * `all` and stops a request naming `union`.
- *
- * ⚠ **Role grants only, and that is the point.** A collection's own `update`
- * is wider: when these grants deny, `createAccessConfig` falls back to
+ * ⚠ **Role grants only.** When they deny, `createAccessConfig` falls back to
  * document-level manager access, so a manager merely *named* on a row holds
- * `update` on it with no grant at all (`accessConfigs.ts`). That is right for
- * editing the row and wrong for a privileged decision taken through it — a
- * hook asking "may this user decide" must not read the collection's `update`,
- * or being assigned a row becomes authority over what accepting it writes.
+ * `update` with no grant at all (`accessConfigs.ts`) — right for editing that row,
+ * wrong for a privileged decision taken through it.
  */
 export function holdsCollectionPermission(args: {
   req: PayloadRequest

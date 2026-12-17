@@ -20,33 +20,10 @@ import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 import { getPgPool, isHostAllowed, quotedDbSchema } from '@/plugins/usage'
 
 /**
- * Merge one mount into `embed_metadata` as a single atomic statement.
- *
- * **Not `payload.update`.** The other party is another request, never this one — `clients` is
- * excluded from the usage plugin, so nothing meters this route. Every *metered* read under the same
- * client key increments `usage_daily_requests` on this very row in autocommit, from the same pool
- * Payload runs request transactions on (`getPgPool`), and a widget boot issues several on the same
- * page load as this report. `payload.update` would hold the row for the life of this request's
- * transaction, so each of those blocks on `Lock: transactionid` — the wait to look for in
- * `pg_stat_activity` — while holding a connection that transaction may itself need. A single
- * autocommit statement has no transaction to hold the row in.
- *
- * `||` also merges server-side, which closes the read-modify-write window: two mounts of one site
- * reporting at the same instant both land instead of one overwriting the other.
- *
- * **`- $2::text[]` is what makes the cap real.** `||` is a merge, so a key present in the column but
- * absent from the payload *survives* it — passing the post-eviction record alone would recompute and
- * re-drop the same mounts on every report while the column grew without bound. Naming the evicted
- * keys deletes them in the same statement, which keeps the concurrent-merge property that made `||`
- * the right operator: a whole-column overwrite would reintroduce the read-modify-write window on the
- * one path where the record is largest. An empty array is a no-op.
- *
- * `clients` keeps no versions, so the row is the whole record: a later save of the service builds
- * on it and keeps the merged value. (While it had drafts, every save rebuilt the row from its
- * latest version row and dropped a mount written here alone.)
- *
- * It skips the column's JSON Schema validator. Safe because the entry is built here from a
- * Zod-validated body; no caller-supplied shape reaches the column.
+ * Merge one mount into `embed_metadata` as one autocommit statement, never
+ * `payload.update`: holding the row for this request's transaction blocks the same page
+ * load's metered reads on `Lock: transactionid` (`docs/rules/clients.md`). `||` merges
+ * server-side, closing the read-modify-write window; `- $2::text[]` makes the cap real.
  */
 const embedMergeSql = (quotedSchema: string) => `
   UPDATE ${quotedSchema}.clients
@@ -175,38 +152,14 @@ const openapi = {
 /**
  * POST /api/clients/report
  *
- * The write path for `embedMetadata` (#633): the widget reports what it
- * observed about the page it is installed on, keyed by origin + pathname, and
- * the record accumulates one entry per mount.
+ * The write path for `embedMetadata` (#633; `docs/rules/clients.md`): the widget reports the
+ * page it runs on, one entry per origin + pathname. **Canonical viability is automatic;
+ * canonical *identity* is not** — a forged report asserts viability only for a chosen mount.
  *
- * **Canonical viability is automatic; canonical *identity* is not.** A human
- * designates which discovered mount is canonical (`canonical.*` on the client);
- * these reports only decide whether that mount currently qualifies, in both
- * directions. That is what stops a canonical flip-flopping between two embeds
- * on one site, and it bounds the tampering surface — a forged report can only
- * assert viability for a mount someone already chose.
- *
- * Two origin checks, both needed:
- *
- * - **The request's** `Origin`/`Referer` must be the service's domain. `clients`
- *   is excluded from the usage plugin (`usagePlugin.ts`), so *no*
- *   `beforeOperation` hook fires on this route — the assertion is called by hand,
- *   the way the root `atlasSeo` endpoint does it.
- * - **The reported mount's host** must be the service's domain too
- *   (`siteHosts`). A client can only ever describe pages on its own site,
- *   whether or not a browser sent an `Origin` header — and a service with no
- *   domain yet reports nothing, which is what keeps a key holder from filling
- *   an unconfigured service's reports with pages of their choosing.
- *
- * Rate limiting is Cloudflare's at the edge (500/min per client+IP), as for
- * every other client route — the app has no limiter of its own.
- * On top of that the handler is free when there is nothing new to say: a repeat
- * of a recent identical observation is answered `updated: false` without a read
- * or a write. That is the path most requests take — since
- * sydevs/SahajAtlasWeb#153 the widget reports on every page load rather than
- * only on a change, which is also why the mount cap evicts rather than refuses
- * (#639): ordinary traffic reaches it, so refusing growth would make the page an
- * operator wants to nominate unreportable and therefore unpickable.
+ * Two origin checks, both needed: the request's own, by hand since no `beforeOperation` hook
+ * fires here, and the reported mount's host (`siteHosts`). The widget reports on every page
+ * load (sydevs/SahajAtlasWeb#153), so a repeat answers `updated: false` with no read and no
+ * write, and the cap evicts rather than refuses (#639). Cloudflare allows 500/min per client+IP.
  */
 export const clientEmbedReport: Endpoint = {
   path: '/report',
@@ -272,8 +225,10 @@ export const clientEmbedReport: Endpoint = {
         return errorResponse('Could not record this report.', 500)
       }
 
-      // The merged record and the keys it dropped, as separate arguments: the
-      // record can only add or overwrite keys, so eviction has to be named.
+      // The merged record and the keys it dropped, as separate arguments: the record can
+      // only add or overwrite keys, so eviction has to be named. The statement skips the
+      // column's JSON Schema validator, which is safe because every entry is built here
+      // from a Zod-validated body.
       await pool.query(embedMergeSql(quotedDbSchema(req)), [
         JSON.stringify(metadata),
         evicted,

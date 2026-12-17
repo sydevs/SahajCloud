@@ -21,14 +21,10 @@ export const Lectures: CollectionConfig = {
     plural: 'Lectures',
   },
   endpoints: [lecturesForAudience, lectureRelatedMeditations],
-  // Skip the `clips` join when a lecture is hydrated through a relationship
-  // (depth ≥ 1) — e.g. a clip's `fullLecture` parent in the for-audience /
-  // related-lectures feeds. The join fires a per-row subquery, so populating it
-  // across a candidate pool is an N+1 no relationship consumer needs (the app
-  // never reads a nested lecture's `clips`). Mirrors
-  // `Meditations.defaultPopulate: { tagAssignments: false }`. Direct reads and
-  // the admin edit view (which loads a lecture head-on, not via a relationship)
-  // still get `clips`. See #541.
+  // The `clips` join fires a per-row subquery, so hydrating a lecture through a
+  // relationship across a candidate pool is an N+1 no consumer needs — the app never
+  // reads a nested lecture's `clips` (#541). Direct reads and the admin edit view,
+  // which load one head-on, still get them.
   defaultPopulate: {
     clips: false,
   },
@@ -36,13 +32,9 @@ export const Lectures: CollectionConfig = {
     group: 'Content',
     useAsTitle: 'title',
     defaultColumns: ['title', 'type', 'thumbnail'],
-    // Lectures had no preview at all, while WeMeditateWeb has carried a
-    // `LecturePreview` component the whole time — reachable by nothing, because
-    // no `livePreview.url` ever pointed at it.
-    //
-    // ⚠ Lectures declare no `versions.drafts`, so this shows the saved document
-    // plus whatever the editor is typing, streamed over postMessage. There is
-    // no draft to read. Regions work the same way.
+    // ⚠ Lectures declare no `versions.drafts`, so this shows the saved document plus
+    // whatever the editor is typing, streamed over postMessage. There is no draft to
+    // read. Regions work the same way.
     livePreview: {
       url: ({ data, locale }) =>
         livePreviewUrl({
@@ -53,15 +45,10 @@ export const Lectures: CollectionConfig = {
               : null,
         }),
     },
-    // ⚠ **The streaming above is aspirational.** WeMeditateWeb mounts
-    // `LivePreviewDocument` on `pages/[slug]` and `meditations/[id]/embed`
-    // only; `lectures/[id]/(full)` renders `LectureTemplate` bare, so the panel
-    // shows the saved lecture and answers no handshake. The notice must not
-    // call that blocked until the consumer subscribes.
-    //
-    // shortcut: unwatched while that is true; drop this line, and the
-    // `['lectures']` expectation in tests/unit/preview-notice-coverage.spec.ts,
-    // once sydevs/WeMeditateWeb#287 mounts the subscriber.
+    // ⚠ **The streaming above is aspirational.** WeMeditateWeb renders `lectures/[id]/(full)`
+    // bare, so the panel shows the saved lecture and answers no handshake.
+    // shortcut: unwatched, not blocked; drop this line and the `['lectures']` expectation
+    // in tests/unit/preview-notice-coverage.spec.ts once sydevs/WeMeditateWeb#287 subscribes.
     custom: { livePreviewSubscribes: false },
   },
   hooks: {

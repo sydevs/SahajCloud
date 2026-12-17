@@ -8,18 +8,15 @@ import { originOf } from '@/lib/utilities/url'
 import { getCachedPlaybackTime, subscribePlaybackTime } from './playbackTimeStore'
 
 /**
- * Hook to listen for playback time updates from the live preview iframe.
+ * The live-preview iframe's playback time.
  *
- * Backed by a module-level singleton ([playbackTimeStore]) so the cached
- * value survives component remounts — required because the Frames /
- * Add New tabs each render in their own subtree and unmount when
- * inactive. Without the singleton, switching tabs while audio was paused
- * would reset the playhead state to 0.
+ * Backed by the module-level store in `./playbackTimeStore`, so the cached value
+ * survives a remount: the Frames and Add New tabs each render in their own subtree
+ * and unmount when inactive, which would reset a paused playhead to 0.
  *
- * The subscription names the origin it will hear from — the live-preview
- * iframe's. `url` is a dependency because the iframe's `src` follows it, so
- * repointing the panel re-subscribes against the new origin. With no iframe
- * there is no subscription at all, which is the closed side of failing closed.
+ * The subscription names the origin it will hear from. `url` is a dependency
+ * because the iframe's `src` follows it, so repointing the panel re-subscribes
+ * against the new origin. With no iframe there is no subscription at all.
  */
 export const usePlaybackTime = (): number => {
   const [time, setTime] = useState<number>(getCachedPlaybackTime)

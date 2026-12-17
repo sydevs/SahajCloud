@@ -1,15 +1,14 @@
 /**
  * `loginPlugin`'s wiring (#837, #847).
  *
- * The property under test is **which collections the plugin touches, and what
- * it does to the ones it leaves alone**. Every failure here is silent at
- * runtime: a replaced `endpoints` array deletes the project switcher, a missed
- * collection produces a 404 nobody reads as a config bug, and a slug nobody
- * declared would take the whole config down at boot if it threw.
+ * The property under test is **which collections the plugin touches, and what it
+ * does to the ones it leaves alone**. Every failure here is silent at runtime: a
+ * replaced `endpoints` array deletes the project switcher, a missed collection
+ * produces a 404 nobody reads as a config bug, and a slug nobody declared would
+ * take the whole config down at boot.
  *
- * Folded by hand rather than by booting Payload — the plugin is a pure function
- * over a config, and it runs *before* `sanitizeConfig`, which is the state these
- * assertions have to reproduce (`endpoints` still `undefined`).
+ * Folded by hand, not booted: the plugin runs *before* `sanitizeConfig`, the
+ * state these assertions have to reproduce (`endpoints` still `undefined`).
  */
 import type { CollectionConfig, Config, Endpoint, Plugin } from 'payload'
 

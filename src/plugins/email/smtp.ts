@@ -1,17 +1,13 @@
 /**
  * SMTP transport for captured (non-delivered) mail.
  *
- * Local development and Railway PR previews both send through Mailpit rather
- * than a real provider. Mailpit keeps each message for 7 days and exposes a
- * stable `/view/<id>` link, which is what makes an email reviewable from a PR
- * description days after the run that produced it.
+ * Local development and Railway PR previews both send through Mailpit rather than a real
+ * provider. Mailpit keeps each message for 7 days and exposes a stable `/view/<id>` link,
+ * which is what makes an email reviewable from a PR description days after the run.
  *
- * This replaced Ethereal, which was never configured explicitly — it was what
- * `nodemailerAdapter` fell back to when given no `transportOptions`. Two
- * problems with that: Ethereal deletes messages after a few hours, so a link in
- * a PR was dead before anyone clicked it; and the fallback was invisible, so it
- * was easy to miss that Railway previews (which run with NODE_ENV=production)
- * skipped it entirely and sent real mail via Resend.
+ * Never leave `nodemailerAdapter` without `transportOptions`: it falls back to Ethereal
+ * invisibly, which deletes messages within hours — and a Railway preview runs with
+ * NODE_ENV=production, so it skipped the fallback and sent real mail through Resend.
  */
 
 /** Nodemailer SMTP transport options, parsed from a `smtp://user:pass@host:port` URL. */

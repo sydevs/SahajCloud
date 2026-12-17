@@ -122,9 +122,8 @@ export interface ResponsibilityEmailProps {
 }
 
 /**
- * What a manager was just given, in words for someone who may open the Atlas
- * once in years: who did it, what it is, what they can do now, and what we will
- * ask of them next.
+ * What a manager was just given, in words for someone who may open the Atlas once in
+ * years: who did it, what it is, what they can do now, and what we ask of them next.
  *
  * ⚠ **Plain words are the point** (owner decision, 2026-12-04). A class's
  * manager is its "contact person" here, never a "manager" or "event manager",

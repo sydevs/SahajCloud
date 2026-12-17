@@ -32,11 +32,10 @@ export const Managers: CollectionConfig = {
     // the session row and the cookie alike, and `createSession` reads it, so a
     // sign-in link's session lasts as long.
     tokenExpiration: 60 * 60 * 24 * 7,
-    // Configured for the `_verified` column, not for Payload's own verify mail:
-    // the JWT strategy yields no user while that column is false, so it is the
+    // Configured for the `_verified` column, not Payload's own verify mail: the
+    // JWT strategy yields no user while that column is false, so it is the
     // accepted/not-accepted flag the invitation flow turns on. `loginPlugin`
-    // stops the create from sending that mail — an account is invited when it
-    // is assigned something instead (#839).
+    // stops the create's mail — assigning something is the invitation (#839).
     verify: true,
     cookies: {
       // Live preview is authenticated via the x-sahajcloud-preview-secret header,
@@ -57,10 +56,9 @@ export const Managers: CollectionConfig = {
     // alone.
     enableListViewSelectAPI: true,
   },
-  // NOTE: `roles` below is `localized`, and this collection is an auth collection.
-  // accessPlugin detects that pair and attaches the auth strategy and the three
-  // auth-response hooks that keep a manager's roles resolved at every locale —
-  // see `src/plugins/access/localizedRolesAuth.ts` (#665). Nothing to wire here.
+  // `roles` is `localized` on an auth collection, and accessPlugin detects that
+  // pair: it attaches the auth strategy and the three auth-response hooks that
+  // resolve roles at every locale (`src/plugins/access/localizedRolesAuth.ts`, #665).
   // Every field but `name` is locked to the row's holder and to admins (#908).
   fields: lockManagerFieldReads([
     {
@@ -77,10 +75,9 @@ export const Managers: CollectionConfig = {
       required: true,
     },
     // Base auth fields, declared bare so the lock has something to merge onto.
-    // ⚠ At the TOP LEVEL only: `mergeBaseFields` matches by name at the level
-    // it is handed, so a copy in a tab appends a second field.
-    // ⚠ Each restates its label, or the merge keeps the one `sanitizeFields`
-    // derived from the name — a list column headed `_verified`.
+    // ⚠ TOP LEVEL only: `mergeBaseFields` matches by name at the level it is handed,
+    // so a copy in a tab appends a second field. ⚠ Each restates its label, or the
+    // merge keeps the name-derived one — a list column headed `_verified`.
     { name: 'email', type: 'email', label: ({ t }) => t('general:email') },
     { name: '_verified', type: 'checkbox', label: ({ t }) => t('authentication:verified') },
     {
@@ -254,13 +251,10 @@ export const Managers: CollectionConfig = {
             jsonField({
               name: 'notificationPreferences',
               defaultValue: buildDefaultNotificationPreferences(),
-              // Open keys, typed value. `NOTIFICATION_TYPES` stays the source
-              // of truth for which keys the admin renders, and the frequency is
-              // checked as a string rather than against `frequencyOptions`:
-              // retiring a type or an option must not strand the managers still
-              // on it. Why there are no per-key `properties`, and why the value
-              // is typed at all, are in `src/collections/AGENTS.md` under "A
-              // JSON column declares its shape".
+              // Open keys, typed value: `NOTIFICATION_TYPES` stays the source of
+              // truth for which keys the admin renders, and the frequency is
+              // checked as a string, so retiring a type or an option strands no
+              // manager still on it. Why: `src/collections/AGENTS.md`.
               schemaTitle: 'NotificationPreferences',
               schema: z.record(
                 z.string(),
@@ -287,8 +281,6 @@ export const Managers: CollectionConfig = {
             // The digest run's per-role, per-section watermarks (`SendDigests`).
             // Open at both levels for the reason `src/collections/AGENTS.md`
             // gives for a job-written JSON column.
-            // ⚠ **`access.update: () => false` makes it the job's alone**: a
-            // manager who could rewind a mark could have their email re-sent.
             jsonField({
               name: 'digestWatermarks',
               schemaTitle: 'DigestWatermarks',
@@ -301,6 +293,8 @@ export const Managers: CollectionConfig = {
                   ),
                 )
                 .nullable(),
+              // ⚠ The job's alone: a manager who could rewind a mark could have
+              // their email re-sent.
               access: { update: () => false },
               admin: { readOnly: true, hidden: true },
             }),
@@ -309,9 +303,8 @@ export const Managers: CollectionConfig = {
       ],
     },
     {
-      // Written by the Resend bounce webhook alone, when an email to this
-      // address came back undeliverable, and cleared by a change of address
-      // (`clearEmailBounce`). The contacts table shows it beside the address.
+      // Written by the Resend bounce webhook alone, and cleared by a change of
+      // address (`clearEmailBounce`). The contacts table shows it beside it.
       // ⚠ Declared after the tabs: Payload remembers the open tab by the tabs
       // field's position, so a field above it would forget every stored tab.
       name: 'emailBouncedAt',

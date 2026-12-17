@@ -7,33 +7,23 @@ import { describe, expect, it } from 'vitest'
 import { clientEntries, reachableFiles, SRC } from '../utils/importGraph'
 
 /**
- * Browser code may read `process.env` **only** as a literal `process.env.<KEY>`
- * member expression — the one form Next's DefinePlugin substitutes. Anything
- * that parses, destructures, or indexes it reads the empty stub from
- * `next/dist/compiled/process` and gets nothing, silently (#760).
- *
- * ⚠ **No runtime test can catch this.** The unit lane runs in node, where
- * `process.env` is the real object, so the defective code passes. Only the
- * shape of the source distinguishes them, which is why this spec reads the AST
- * — and why a regex will not do: the modules it guards discuss `process.env`
- * in prose, and a regex cannot tell a comment from code.
- *
- * It errs strict. `process.env['KEY']` is flagged although DefinePlugin does
- * substitute a string-literal computed member, and `process.env?.KEY` is not
- * flagged although it is not substituted. Neither shape appears in `src/`.
+ * Browser code may read `process.env` **only** as a literal `process.env.<KEY>` member expression
+ * — the one form Next's DefinePlugin substitutes. Anything that parses, destructures or indexes
+ * it reads the empty stub from `next/dist/compiled/process` and gets nothing, silently (#760).
  */
 
 /**
- * Files reached from client code that still hold a bare `process.env`, with the
- * ticket that will remove them. A backlog, not an approval — it should only
- * shrink, in the spirit of `KNOWN_SINGLE_CONSUMER` in `lib-boundary.spec.ts`.
- *
- * Exempting a *file* here does not hide a new offender: reaching server-only
- * code from a client entry is `client-bundle-safety.spec.ts`'s rule, and
- * `lib/env/server.ts` is on its list.
- *
- * Empty since #770 cut the `@/plugins/access` barrel out of client code. Its
- * one entry was `lib/env/server.ts`, which no browser entry reaches now.
+ * ⚠ **No runtime test can catch this.** The unit lane runs in node, where `process.env` is the
+ * real object, so the defective code passes. Only the source's shape tells them apart, and a regex
+ * cannot read it: the modules this guards discuss `process.env` in prose. It errs both ways —
+ * `process.env['KEY']` is flagged, `process.env?.KEY` is not — and neither appears in `src/`.
+ */
+
+/**
+ * Files reached from client code that still hold a bare `process.env`, with the ticket that will
+ * remove them — a backlog, not an approval, and it should only shrink. Exempting a *file* hides
+ * no new offender: `client-bundle-safety.spec.ts` owns server-only code reached from a client
+ * entry, and `lib/env/server.ts` is on its list. Empty since #770, when `lib/env/server.ts` left.
  */
 const KNOWN_OFFENDERS = new Map<string, string>()
 

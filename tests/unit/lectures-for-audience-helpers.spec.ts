@@ -7,28 +7,19 @@ import type { Lecture, UserChoice } from '@/payload-types'
 type SubtitleOverrides = NonNullable<Lecture['subtitles']>
 
 /**
- * A populated `userChoices` row, cast from the two fields the feed reads.
- *
- * Fixture assumption: `Lectures.userChoices` is a `hasMany` relationship to
- * `user-choices`, and that collection's `title` is localized — so a populated
- * row is a document carrying a single resolved `title` string, not a map.
- * Verified against `src/collections/Lectures/Lectures.ts` (the `userChoices`
- * field, `hasMany: true`, `relationTo: 'user-choices'`) and
- * `src/collections/UserChoices/UserChoices.ts` (`name: 'title'`,
- * `localized: true`).
+ * A populated `userChoices` row. Fixture assumption: `Lectures.userChoices` is a `hasMany`
+ * relationship to `user-choices` whose localized `title` resolves to one string, not a map.
+ * Verified against `src/collections/Lectures/Lectures.ts` (`hasMany: true`,
+ * `relationTo: 'user-choices'`) and `src/collections/UserChoices/UserChoices.ts` (`localized`).
  */
 const populatedChoice = (id: number, title: string | null): UserChoice =>
   ({ id, title }) as UserChoice
 
 /**
- * The smallest lecture `shapeLecture` will shape rather than drop: a full
- * lecture whose NV `metadata` carries an `hlsUrl`.
- *
- * Fixture assumption: a full lecture owns its own `metadata`, so no parent has
- * to be populated for it to shape, and its `type` is `'full'` — not `'clip'`,
- * the only value `shapeLecture` branches on. Verified against
- * `src/collections/Lectures/Lectures.ts` (the `type` field's options) and
- * `src/lib/lectures/lectureShape.ts` (`metadataSource`).
+ * The smallest lecture `shapeLecture` will shape rather than drop: a full lecture whose NV
+ * `metadata` carries an `hlsUrl`. It owns that `metadata`, so no parent has to be populated, and
+ * its `type` is `'full'` — not `'clip'`, the only value `shapeLecture` branches on. Verified
+ * against `src/collections/Lectures/Lectures.ts` and `src/lib/lectures/lectureShape.ts`.
  */
 const playableLecture = (overrides: Partial<Lecture> = {}): Lecture =>
   ({
@@ -157,10 +148,7 @@ describe('shapeLecture returns userChoices', () => {
   })
 })
 
-// The two read bounds — `LECTURE_FEED_SELECT.userChoices` and
-// `LECTURE_FEED_POPULATE` — are deliberately NOT asserted here. Restating a
-// constant's literal value only fails when someone edits the constant, and the
-// fix is then to edit the expectation. Both are covered by their effect
-// instead, in `tests/int/lectures-for-audience.int.spec.ts`: the `expectedKeys`
-// pin needs the select, and `strips everything but title from a populated user
-// choice` needs the populate.
+// The two read bounds — `LECTURE_FEED_SELECT.userChoices` and `LECTURE_FEED_POPULATE` — are
+// deliberately NOT asserted here: restating a constant's literal value fails only when someone
+// edits the constant, and the fix is then to edit the expectation. Both are covered by their
+// effect instead, in `tests/int/lectures-for-audience.int.spec.ts`.

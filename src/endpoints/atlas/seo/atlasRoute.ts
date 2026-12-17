@@ -1,13 +1,11 @@
 /**
- * Resolve an atlas route — the `?atlas=/gb/london` string a host page holds —
- * to the region or event it names.
+ * Resolve an atlas route — the `?atlas=/gb/london` string a host page holds — to the region or
+ * event it names.
  *
- * This is the **same rule the widget applies to the same string**
- * (`resolveStack` in sydevs/SahajAtlasWeb `src/lib/shape/path.ts`): a terminal
- * segment of all digits is an event id, anything else is a region slug, and the
- * widget's own view segments never name a region. Keeping the rule identical is
- * the point of serving this as data — a host that renders `?atlas=/507/register`
- * server-side and a widget that upgrades over it must agree on what that route
+ * This is the **same rule the widget applies to the same string** (`resolveStack` in
+ * sydevs/SahajAtlasWeb `src/lib/shape/path.ts`): a terminal segment of all digits is an event id,
+ * anything else is a region slug, and view segments never name a region. A host rendering
+ * `?atlas=/507/register` server-side and a widget upgrading over it must agree on what the route
  * is *of*, or the page's canonical describes a different document than its body.
  *
  * Pure and env-free: the endpoint does the reads, this decides what to read.
@@ -30,23 +28,16 @@ const MAX_ATLAS_ROUTE_SEGMENTS = 12
 const MAX_EVENT_ID = 2147483647
 
 /**
- * What a route names. A discriminated union rather than a struct with two
- * nullable keys, so the endpoint's read paths narrow exhaustively and a
- * region can never be handed an event's lookup.
+ * What a route names. A discriminated union rather than two nullable keys, so the endpoint's read
+ * paths narrow exhaustively and a region can never be handed an event's lookup.
  *
- * `root` is the atlas landing page — an empty route (`/`) or a bare view route
- * (`/search`, `/calendar`), which is a view *of* the root and so resolves to
- * the same document (#739). It carries no key because there is nothing to look
- * up: its copy is seeded, on `sy-atlas-translations`.
+ * `root` is the atlas landing page — `/`, or a bare view route (`/search`, `/calendar`), which is
+ * a view *of* the root (#739). It carries no key: its copy is seeded on `sy-atlas-translations`.
  *
- * **The region and event variants are keyed by the terminal segment alone**, which is the
- * widget's own rule (`resolvePath`): a region slug is globally unique, and an
- * event id needs no ancestry. Everything before the terminal segment is
- * *ancestry*, and ancestry is exactly the part of a URL that goes stale — a
- * region moved in the tree, or a country re-slugged to its ISO code (#556).
- * Ignoring it means an old inbound link still resolves, and the `route` and
- * `canonical` in the answer tell the host the URL it should redirect to.
- * Refusing it would 404 every link into a restructured subtree instead.
+ * **The region and event variants are keyed by the terminal segment alone**, the widget's own
+ * rule (`resolvePath`): a region slug is globally unique and an event id needs no ancestry. The
+ * ancestry before it is the part of a URL that goes stale — a region moved, a country re-slugged
+ * (#556) — so an old link still resolves, and the answer's `route` names where to redirect.
  */
 export type AtlasRouteTarget =
   | {
@@ -60,13 +51,9 @@ export type AtlasRouteTarget =
 /**
  * Decode one segment and compose it to NFC, tolerating a malformed `%` escape.
  *
- * A slug keeps its native letters, and `ä` has two spellings — one code point,
- * or `a` plus a combining mark — so a route and a slug can look identical and
- * compare unequal. Composing here, after the decode, is what makes the inbound
- * route comparable: a percent-encoded combining mark is ASCII until it is
- * decoded. `slugField` composes what it stores, so the lookup side needs
- * nothing. The widget and We Meditate compose too, and a parser that did not
- * would refuse an address those two resolve.
+ * `ä` has two spellings — one code point, or `a` plus a combining mark — so a route and a slug can
+ * compare unequal while looking identical, and a percent-encoded combining mark is ASCII until it
+ * is decoded. `slugField` composes what it stores, and the widget and We Meditate compose too.
  */
 function safeDecode(segment: string): string {
   let decoded: string
@@ -79,19 +66,16 @@ function safeDecode(segment: string): string {
 }
 
 /**
- * What a route names — a region, an event, or the atlas root — or `null` when
- * the string is not a route at all.
+ * What a route names — a region, an event, or the atlas root — or `null` when the string is not a
+ * route at all.
  *
- * **"Names nothing" and "is not a route" are different answers** (#739). A
- * route that reduces to no segments is the root: `/`, and every bare view route
- * (`/search`, `/calendar`, `/filters`, `/online`, `/share`), since a view of
- * the root is still the root. Those are the routes most hosts mount, so they
- * are the ones that most need metadata of their own.
+ * **"Names nothing" and "is not a route" are different answers** (#739). A route reducing to no
+ * segments is the root: `/`, and every bare view route (`/search`, `/calendar`, `/filters`,
+ * `/online`, `/share`), since a view of the root is still the root — the routes most hosts mount.
  *
- * `null` stays reserved for a string we refuse to read: over
- * {@link MAX_ATLAS_ROUTE_LENGTH}, carrying a query, fragment or whitespace, or
- * over the segment cap. Those remain a 404 — collapsing them into the root
- * would answer a malformed URL with a real page.
+ * `null` stays reserved for a string we refuse to read: over {@link MAX_ATLAS_ROUTE_LENGTH},
+ * carrying a query, fragment or whitespace, or over the segment cap. Collapsing those into the
+ * root would answer a malformed URL with a real page, so they stay a 404.
  */
 export function parseAtlasRoute(route: string): AtlasRouteTarget | null {
   if (typeof route !== 'string' || route.length > MAX_ATLAS_ROUTE_LENGTH) return null
@@ -121,10 +105,9 @@ export function parseAtlasRoute(route: string): AtlasRouteTarget | null {
     return id > 0 && id <= MAX_EVENT_ID ? { kind: 'event', id } : null
   }
 
-  // Region slugs are globally unique (`slugField` makes the column unique and
-  // indexed, and the Atlas importer disambiguates the handful of colliding
-  // names — Georgia the country vs. the US state). So the terminal segment is
-  // the whole key, and the segments before it are ancestry we deliberately
+  // Region slugs are globally unique (`slugField` makes the column unique and indexed, and the
+  // Atlas importer disambiguates colliding names — Georgia the country vs. the US state), so the
+  // terminal segment is the whole key and the segments before it are ancestry we deliberately
   // ignore. See {@link AtlasRouteTarget}.
   return { kind: 'region', slug: terminal }
 }

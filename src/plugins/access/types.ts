@@ -71,15 +71,9 @@ export type TypedAuthUser = TypedUser &
     /**
      * User's roles — a flat array for clients, a per-locale record for managers.
      *
-     * This member is the one that cannot be a `Pick`. `hydrateLocalizedRoles`
-     * produces the per-locale record during authentication, and no generated
-     * type can express it — the collection declares `roles` as `localized`, so
-     * Payload generates the single-locale array (#665). A manager read any
-     * other way carries that flat, default-locale array instead.
-     *
-     * The derived roles are in neither shape: nothing stores them, and
-     * `virtualRoles` resolves them from the joins {@link VirtualRoleUser}
-     * carries.
+     * The one member that cannot be a `Pick`: `roles` is `localized`, so Payload
+     * generates the single-locale array (#665) and no generated type expresses what
+     * `hydrateLocalizedRoles` produces. The derived roles are in neither shape.
      */
     roles?: RoleSlug[] | Record<LocaleCode, RoleSlug[]>
   }
@@ -89,19 +83,15 @@ export type TypedAuthUser = TypedUser &
 /**
  * Which of a manager's per-locale role sets a permission check evaluates.
  *
- * A manager's roles are localized, so "which locale" is part of the question and
- * every caller has to answer it. The three answers are deliberately distinct, and
- * `undefined` is one of them rather than a default:
+ * Roles are localized, so "which locale" is part of it — three distinct answers:
  *
  * - a `LocaleCode` — the roles assigned in that locale. The normal case.
- * - `'union'` — roles in ANY locale. For checks that genuinely have no locale to
- *   offer, which today is admin-UI nav visibility alone (`createHidden`).
- * - `undefined` — no locale is resolvable, so a manager gets nothing. Clients are
- *   unaffected; their roles are a flat array.
+ * - `'union'` — roles in ANY locale, for a check with no locale to offer, today
+ *   admin-UI nav visibility alone (`createHidden`).
+ * - `undefined` — nothing resolvable, so a manager gets nothing; a client's flat
+ *   roles are unaffected.
  *
- * Before #665 an absent locale silently resolved to the DEFAULT locale's roles,
- * which granted every manager's English roles in every locale. Making the
- * scope explicit is what stops that returning by accident.
+ * Before #665 an absent locale resolved to the DEFAULT locale's roles everywhere.
  */
 export type RoleScope = LocaleCode | 'union'
 

@@ -1,18 +1,12 @@
 /**
- * The city region an import creates for a town that has none under the target
- * yet, so a region's first upload need not wait on a volunteer creating each
- * town by hand.
+ * The city region an import creates for a town that has none under the target yet, so a
+ * region's first upload need not wait on a volunteer creating each town by hand.
  *
- * ⚠ **Created only where the target is known to contain the town.** The town's
- * own Mapbox state (under a region target) or country (under a country
- * target) must be the target's, read off the geocoded answer. Anything less
- * certain — a hand-entered target, an answer with no state, a legacy id that
- * does not compare — is skipped as before, with "create it first": a city
- * filed under the wrong state is worse than one the volunteer adds.
- *
- * ⚠ **Created as the uploader**, so the region subtree they may write decides,
- * as it does for the classes. The name is Mapbox's own, as the admin's location
- * picker fills it in, and the import page lists every region it created.
+ * ⚠ **Created only where the target is known to contain the town.** The town's own Mapbox
+ * state (under a region target) or country (under a country target) must be the target's,
+ * read off the geocoded answer. Anything less certain — a hand-entered target, an answer
+ * with no state, a legacy id that does not compare — is skipped with "create it first": a
+ * city filed under the wrong state is worse than one the volunteer adds.
  */
 
 import type { ImportRun, Skip } from './run'
@@ -68,6 +62,9 @@ export async function createCity(
     }
   }
   try {
+    // ⚠ **Created as the uploader**, so the region subtree they may write decides, as it
+    // does for the classes. The name is Mapbox's own, as the admin's location picker fills
+    // it in, and the import page lists every region it created.
     const region = await req.payload.create({
       collection: 'regions',
       data: {

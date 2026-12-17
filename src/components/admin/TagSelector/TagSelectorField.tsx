@@ -12,59 +12,10 @@ import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { TagSelector, type TagOption, type TagSelectorSize } from './TagSelector'
 
 /**
- * Tag Selector Field Component
- *
- * A PayloadCMS field component wrapper for TagSelector that provides:
- * - Field state management via useField hook
- * - Label rendering with FieldLabel
- * - Error display with FieldError
- * - Description display with FieldDescription
- * - Automatic tag fetching from Payload REST API with caching
- * - Proper field wrapper structure matching PayloadCMS relationship fields
- *
- * This component integrates the TagSelector UI component into PayloadCMS's
- * field system, following the exact markup structure as relationship fields.
- *
- * Features:
- * - Automatic tag loading from API based on relationTo collection
- * - Uses PayloadCMS usePayloadAPI hook with optimized field selection
- * - Loading and error states with user feedback
- * - Full integration with PayloadCMS validation and error handling
- * - Read-only mode support
- * - Accessible field structure (listbox/option pattern)
- * - CSS classes matching PayloadCMS field conventions
- *
- * Works with any tag collection that has `id`, `title`, and optionally `url` and `color` fields.
- *
- * @example Usage with user-choices
- * ```typescript
- * {
- *   name: 'tags',
- *   type: 'relationship',
- *   relationTo: 'user-choices',
- *   hasMany: true,
- *   admin: {
- *     components: {
- *       Field: '@/components/admin/TagSelector',
- *     },
- *   },
- * }
- * ```
- *
- * @example Usage with music-tags
- * ```typescript
- * {
- *   name: 'tags',
- *   type: 'relationship',
- *   relationTo: 'music-tags',
- *   hasMany: true,
- *   admin: {
- *     components: {
- *       Field: '@/components/admin/TagSelector',
- *     },
- *   },
- * }
- * ```
+ * `TagSelector` as a Payload relationship field, marked up as Payload's own
+ * relationship fields are. It serves any tag collection carrying `id` and
+ * `title`, with `url` and `color` optional, and fetches those four columns
+ * alone from the collection the field's `relationTo` names.
  */
 const TagSelectorField: FieldClientComponent = ({ field, readOnly }) => {
   // Extract field properties with nested destructuring for admin

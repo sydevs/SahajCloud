@@ -12,55 +12,17 @@ import { TURNSTILE_TOKEN_HEADER } from '@/lib/turnstile/header'
 import { DEFAULT_WRITE_GUARD_POLICIES } from './policies'
 
 /**
- * Write Guard Plugin
- *
- * Project-wide anti-spam enforcement for the public write surface: every
- * collection write **by an API client** runs the per-collection policy checks
- * (Turnstile header, URL-in-text scan, email format + disposable-domain list)
- * in a `beforeValidate` hook — before field validation, before any hook does
- * real work. Endpoints don't re-implement the guard; they inherit it from the
- * collection seam, the same way origin enforcement rides on the usage plugin.
- *
- * Who is guarded — exactly `req.user.collection === 'clients'`:
- *
- * - Managers/admins are trusted authors; their writes are never scanned.
- * - System writes (jobs, seeds, the accept op, test fixtures) run with no user
- *   or a manager `req` and pass untouched.
- * - An internal write that **forwards the client `req`** (`prepareUserSubmission`'s
- *   `users` upsert, on a `user-submissions` create) is deliberately guarded:
- *   that's the client's content, whatever code path carried it.
- *
- * Escape hatch: `req.context.skipWriteGuard` — for an internal write that
- * forwards a client `req` but writes system-authored data (e.g. a sync hook
- * updating a counter on another collection). Same pattern as `skipVerifyHook`.
- *
- * Failures throw `APIError(message, status, { code, field }, isPublic: true)`,
- * so the built-in REST endpoints and custom handlers alike surface the message
- * and machine code (`captcha_failed`, `urls_not_allowed`, `disposable_email`,
- * …). `field` names the input that tripped a per-field check, and is absent
- * from the captcha's verdict, which is about the request.
- *
- * ⚠ **`prepareUserSubmission` raises these same codes** for the pairs no path
- * here can scan selectively, and carries the same `field`. One endpoint, one
- * error shape — a client reading `errors[0].data` must not have to know which
- * of the two refused it.
- *
- * The guard also strips {@link CLIENT_UNWRITABLE_TIMESTAMPS}, which no policy
- * names: it is a fact about what a client may send, not about one collection.
+ * Anti-spam enforcement for the public write surface: a collection write **by an
+ * API client** runs its policy checks in `beforeValidate`, ahead of field
+ * validation and of any hook doing real work, so an endpoint inherits the guard
+ * from the collection seam the way origin enforcement rides on the usage plugin.
  */
 
 /**
- * Timestamps a client may not choose, dropped from every guarded write.
- *
- * A client-set `createdAt` hides the row from the 24h spam history and ages it
- * into retention early; `updatedAt` travels with it because a retention window
- * can sweep on either column (`PayloadJobs.ts`, `UserSubmissions`). Payload
- * writes both itself, so dropping them restores the real clock rather than
- * refusing the write — a caller echoing a row back is not an attack.
- *
- * Here rather than in a collection hook, because the next client-writable
- * collection would otherwise have to remember it: `policies.ts` already calls
- * itself the whole public write surface.
+ * Timestamps a client may not choose, dropped from every guarded write: a set
+ * `createdAt` hides the row from the 24h spam history and ages it into retention
+ * early, and `updatedAt` follows because a window may sweep either column. Payload
+ * writes both, so dropping beats refusing, and here no collection must remember.
  */
 const CLIENT_UNWRITABLE_TIMESTAMPS = ['createdAt', 'updatedAt'] as const
 
@@ -90,6 +52,12 @@ function stringLeaves(value: unknown, into: string[] = []): string[] {
   return into
 }
 
+/**
+ * ⚠ **`prepareUserSubmission` raises these same codes**, with the same `field`:
+ * a client reading `errors[0].data` must not have to know which of the two
+ * refused it. `field` names the input that tripped a per-field check, and is
+ * absent from the captcha's verdict, which judges the request itself.
+ */
 function throwFailure(failure: AntiSpamFailure): never {
   throw new APIError(
     failure.message,
@@ -101,14 +69,9 @@ function throwFailure(failure: AntiSpamFailure): never {
 
 /**
  * The string leaves of `derivedScan`'s column, classified against the target
- * collection's live config.
- *
- * ⚠ **Fails closed, both ways** (#948). This is the only create-time scan of
- * the column, so a verdict it could not reach must refuse: a target collection
- * with no config derives no exemptions and would scan nothing, and a patch that
- * tripped a bound was scanned only up to it. `validateProposal` may fail open on
- * the same missing config because Accept still gates the keys; a spam link has
- * no such backstop — screening bins the row instead of telling the sender.
+ * collection's live config. ⚠ **Fails closed, both ways** (#948): a verdict this
+ * scan could not reach refuses, whether no config was found or a bound cut the
+ * walk short, because it is the only create-time scan of the column.
  */
 function derivedLeaves(
   derived: NonNullable<WriteGuardOperationPolicy['derivedScan']>,
@@ -118,6 +81,10 @@ function derivedLeaves(
   const patch = valueAtPath(data, derived.path)
   if (patch == null) return { urlScan: {}, emails: {}, truncated: false }
 
+  // ⚠ No config derives no exemptions, so the scan would pass everything.
+  // `validateProposal` may fail open on the same gap because Accept still gates
+  // the keys; a spam link has no such backstop — screening bins the row instead
+  // of telling the sender.
   const fields = req.payload?.collections?.[derived.collection]?.config?.flattenedFields
   if (!fields?.length) {
     throwFailure({
@@ -193,7 +160,13 @@ export function writeGuardBeforeValidate(policy: WriteGuardPolicy): CollectionBe
     if (operation !== 'create' && operation !== 'update') return data
     const operationPolicy = policy[operation]
     if (!operationPolicy) return data
+    // An internal write that **forwards the client `req`** — `prepareUserSubmission`'s
+    // `users` upsert on a `user-submissions` create — is deliberately guarded: that is
+    // the client's content, whatever code path carried it.
     if (req.user?.collection !== 'clients') return data
+    // The hatch for an internal write that forwards a client `req` but writes
+    // system-authored data, such as a sync hook updating another collection's
+    // counter. Same pattern as `skipVerifyHook`.
     if (req.context?.skipWriteGuard) return data
 
     await runPolicy(operationPolicy, (data ?? {}) as Record<string, unknown>, req)

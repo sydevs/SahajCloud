@@ -23,24 +23,16 @@ import { managerJoins, MANAGERS_COLLECTION } from '@/plugins/login/grantSummary'
 import { renderEmail } from './render'
 
 /**
- * A permanent bounce from Resend: flag a manager's address, and tell someone
- * who can correct it. Whichever email bounced, the address is bad for
- * everything they look after, so that is what the notice names (owner
- * decision, 2026-12-07).
+ * A permanent bounce from Resend: flag a manager's address, and tell someone who can
+ * correct it. Whichever email bounced, the address is bad for everything they look after,
+ * so that is what the notice names (owner decision, 2026-12-07).
  *
- * Who is told follows who can act: Atlas work (classes, regions, websites, apps) goes
- * to the nearest region manager above it, and anything with nobody nearer —
- * We Meditate pages included — to support (owner decisions, 2026-12-04 and
- * 2026-12-07: no Resend tags, so no assigner to tell).
+ * Who is told follows who can act: Atlas work (classes, regions, websites, apps) goes to the
+ * nearest region manager above it, anything with nobody nearer — We Meditate pages included
+ * — to support (owner decisions, 2026-12-04 and 2026-12-07: no Resend tags, no assigner).
  *
- * ⚠ **Announced once per flagging, and Resend may deliver one bounce twice.** So
- * the flag is claimed by one conditional UPDATE on the stamp this run read, and
- * only the delivery whose write lands announces it. The claim is given back
- * only when no notice at all was sent, so Resend's retry of a partial failure
- * does not announce again to whoever the first attempt reached. Changing the
- * address clears the flag (`clearEmailBounce`), so a new address bouncing is
- * news — and so does a sign-in since the stamp, which `hasBouncedEmail` is the
- * one reading of.
+ * Changing the address clears the flag (`clearEmailBounce`), so a new address bouncing is
+ * news — and so does a sign-in since the stamp, which `hasBouncedEmail` is the one reading of.
  */
 export async function recordEmailBounce({
   bounce,
@@ -69,6 +61,10 @@ export async function recordEmailBounce({
     // own `created_at`, so carrying it already is proof it was announced.
     if (manager.emailBouncedAt === at) continue
 
+    // ⚠ **Announced once per flagging, and Resend may deliver one bounce twice.** One
+    // conditional UPDATE on the stamp this run read claims the flag, so only the delivery
+    // whose write lands announces it. The claim is given back only when no notice at all
+    // was sent, so a retry of a partial failure does not announce again to whoever it reached.
     const held = manager.emailBouncedAt ?? null
     const claimed = await payload.db.updateOne({
       collection: 'managers',

@@ -1,18 +1,14 @@
 /**
- * Slugify a value into a lowercased slug that keeps every letter as written,
- * in any script (`Universität Trier → "universität-trier"`, `София → "софия"`).
- * A URL built from one percent-encodes it (`publicUrlFields`).
+ * Slugify a value into a lowercased slug that keeps every letter as written, in any script
+ * (`Universität Trier → "universität-trier"`, `София → "софия"`). A URL built from one
+ * percent-encodes it (`publicUrlFields`). Input with no letter or digit returns `''`.
  *
- * The one slugifier in this repo: every {@link slugField}, and the
- * table-of-contents and layout-tab anchors. Upload filenames stay ASCII
- * (`src/plugins/storage/filenameUtils.ts`).
+ * The one slugifier in this repo: every {@link slugField}, and the table-of-contents and
+ * layout-tab anchors. Upload filenames stay ASCII (`src/plugins/storage/filenameUtils.ts`).
  *
  * ⚠ Cross-repo recipe: WeMeditateWeb (`lib/urls/slugify.ts`) and WeMeditateApp
- * (`technique_render_model.dart`) run the same steps, so an anchor or slug
- * derived on either side matches. Change all three together.
- *
- * Returns `''` for input with no letter or digit (callers that require a
- * non-empty slug fall back accordingly).
+ * (`technique_render_model.dart`) run the same steps, so an anchor or slug derived on either
+ * side matches. Change all three together.
  */
 export const slugify = (value: string | null | undefined): string =>
   String(value ?? '')

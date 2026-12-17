@@ -34,17 +34,10 @@ import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
 /**
- * Bounded select for the lecture candidate pool: the feed-shape fields
- * ({@link LECTURE_FEED_SELECT}) plus the one relationship this endpoint's
- * ranking loop reads and the feed shape does not — `subtleSystemNodes`, the
- * topical weight. An include-mode select keeps the lectures `clips` join
- * afterRead from firing across the whole candidate pool, so the read stays flat
- * instead of N+1 (#541).
- *
- * `userChoices` moved onto {@link LECTURE_FEED_SELECT} with #526, since the feed
- * shape returns it now. The ranking loop below still reads it from the same
- * documents — pair the read with {@link LECTURE_FEED_POPULATE}, which bounds a
- * populated row to `id` and `title`. The loop only compares `id`.
+ * Bounded select for the candidate pool: {@link LECTURE_FEED_SELECT} plus
+ * `subtleSystemNodes`, the weight the ranking loop reads. Include-mode keeps
+ * the `clips` join's afterRead off the whole pool, so the read stays flat (#541).
+ * `userChoices` rides the feed shape (#526); bound it with {@link LECTURE_FEED_POPULATE}.
  */
 const CANDIDATE_SELECT: LecturesSelect<true> = {
   ...LECTURE_FEED_SELECT,
@@ -118,56 +111,14 @@ const openapi = {
 /**
  * GET /api/meditations/:id/related-lectures
  *
- * Returns lectures contextually relevant to a specific meditation, ranked by
- * topical overlap between the meditation's on-screen subtle system nodes
- * (cached on `meditation.subtleSystemNodeWeights`) and each candidate
- * lecture's own `subtleSystemNodes`.
+ * Lectures ranked by topical overlap with the meditation's cached
+ * `subtleSystemNodeWeights`; a zero-weight lecture survives only on the
+ * `userChoice` tag (#343). An empty result falls back to the audience feed,
+ * relaxing the exclusions rather than leaving the player nothing. A cache miss
+ * recomputes ad hoc and persists nothing, keeping the GET side-effect-free.
  *
- * Audience eligibility is **not** evaluated here — clients are expected to
- * call `/api/audiences/for-user` once to resolve their eligible audience
- * IDs and pass the result back as the `audiences` query param. Splitting
- * the rule eval out keeps this endpoint cacheable behind Cloudflare's edge
- * (see #340).
- *
- * Query params:
- *   - `audiences` (required, comma-separated IDs) — resolved audience IDs
- *     from `/api/audiences/for-user`. Server dedupes + sorts so equivalent
- *     client requests share an edge-cache key.
- *   - `limit` (required, 1–100)
- *   - `userChoice` (optional int) — if set, expand candidates to lectures that
- *     either carry that userChoice tag OR have positive subtle-system-node
- *     overlap with the meditation. userChoice-tagged lectures are ranked first
- *     as a group (even if zero-weight), followed by the remaining positive-
- *     weight lectures.
- *   - `excludedLectureIds` (optional comma-separated ints) — lectures to
- *     exclude (typically already-watched).
- *
- * Pipeline:
- *   1. Look up the meditation (404 if not found).
- *   2. Read `subtleSystemNodeWeights` from the cache; fall through to an
- *      ad-hoc compute (no persistence — keeps the GET side-effect-free).
- *   3. Find candidate lectures. Without `userChoice`, filter to lectures
- *      whose `audiences` overlap the requested list. With `userChoice`, resolve
- *      positive-weight node slugs → IDs (one bounded query, max 12 rows) and
- *      apply an OR filter: audiences match AND (userChoices contains the ID OR
- *      subtleSystemNodes overlaps positive nodes). Falls back to userChoices-
- *      only when the meditation has no positive-weight nodes.
- *   4. Compute lecture weight = sum of `weights[node.slug]` over each
- *      populated `subtleSystemNodes` entry on the lecture. Drop zero-weight
- *      lectures unless they carry the userChoice tag (#343).
- *   5. Sort in two groups: userChoice-tagged lectures first (weight DESC,
- *      id ASC), then non-userChoice lectures (weight DESC, id ASC).
- *   6. Slice to `limit` and shape into `LecturePlayerData`.
- *   7. If that yields zero playable lectures, fall back to the generic audience
- *      feed (same selection as `/api/lectures/for-audience`). Exclusions still
- *      apply; if they would empty the fallback pool too, they are relaxed as a
- *      last resort so the player always has something to play.
- *
- * Response shape: `RelatedLecturesResponse` — `{ docs, source, relevanceCount }`.
- * `source` is `'relevance'` for the ranked result or `'audience-fallback'` for
- * the feed fallback; `relevanceCount` is the number of leading `docs` that are
- * genuine relevance matches (`docs.length` or `0`). The two extra fields are
- * additive — clients reading only `docs` are unaffected.
+ * Audience eligibility is NOT evaluated here: the client resolves it once at
+ * `/api/audiences/for-user`, which keeps this cacheable at the edge (#340).
  */
 export const meditationLectures: Endpoint = {
   path: '/:id/related-lectures',
@@ -310,11 +261,10 @@ export const meditationLectures: Endpoint = {
       )
     }
 
-    // No relevance matches → fall back to the generic audience feed (priority-
-    // pinned then shuffled, same selection as GET /api/lectures/for-audience).
-    // Exclusions still apply; if they would empty the fallback pool too, relax
-    // them as a last resort so the player always has something to play (this
-    // supersedes the earlier #349 redirect).
+    // No relevance matches → the generic audience feed, same selection as
+    // GET /api/lectures/for-audience. Exclusions still apply; if they would empty
+    // the fallback pool too, relax them so the player always has something to
+    // play. Supersedes the #349 redirect.
     const buildFeed = (pool: Lecture[]): LecturePlayerData[] =>
       selectAudienceFeed({
         lectures: pool,
@@ -325,11 +275,9 @@ export const meditationLectures: Endpoint = {
 
     const fetchAudiencePool = async (applyExclusions: boolean): Promise<Lecture[]> => {
       // Without `userChoice`, the relevance query above already fetched exactly
-      // the exclusion-applied audience pool (`lectureWhere` was `audiences ∩
-      // requested`, minus `excludedLectureIds`). Reuse it instead of issuing an
-      // identical second query — this is the common production path, where
-      // relevance is almost always empty. With `userChoice` the relevance query
-      // was broadened by the `.or` clause, so we must re-fetch the full pool.
+      // this pool, so reuse it instead of issuing an identical second query —
+      // the common production path, where relevance is almost always empty. With
+      // `userChoice` its `.or` clause broadened it, so the full pool is refetched.
       if (applyExclusions && typeof userChoice !== 'number') {
         return eligibleLectures
       }

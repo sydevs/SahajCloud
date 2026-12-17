@@ -21,18 +21,10 @@ const SKIP_VALIDATION = 'skipClientQueryValidation'
 const COUNT_CELL = 'usageCounted'
 
 /**
- * This request's one "already counted" cell, created on first ask.
- *
  * ⚠ **It is an object, and that is the whole mechanism.** {@link asTrustedReq}
  * spreads `req.context` into a **new** object, so a boolean written through one
- * copy is invisible to the next — which is why #559's `req.context` dedup flag
- * never worked, and why its commit message describes a mechanism that was not
- * in the tree. A nested object is copied by reference, so every copy mutates
- * one cell.
- *
- * It therefore has to be seeded on the request the copies are made **from**,
- * which is what `asTrustedReq` does before it spreads. Mutating `req.context`
- * for per-request state is what `memoizeOnRequest` does too (#891).
+ * copy is invisible to the next — #559's dedup flag never worked. A nested
+ * object is copied by reference, so it is seeded on the request spread from (#891).
  */
 function countCell(req: PayloadRequest): { counted: boolean } {
   const ctx = (req.context ?? {}) as Record<string, unknown>
@@ -61,16 +53,12 @@ export function asTrustedReq(req: PayloadRequest): PayloadRequest {
  * The same request, with **no user**: a system write, performed in the
  * caller's transaction, but not on the caller's authority.
  *
- * `overrideAccess: true` skips collection access, but it does not skip
- * `filterOptions`, which Payload validates against `req.user`. So a write
- * that an API client triggers, and that touches a field with an
- * owner-scoped filter (the events `region` picker), gets refused for a
- * caller who would never pass that filter — a 400 on an operation the
- * client was entitled to trigger, but not to perform itself. Stripping the
- * user is what says "this part is ours."
- *
- * `context`, `transactionID`, and `payload` still travel by reference, so
- * the transaction and any per-request memoization are unaffected.
+ * `overrideAccess: true` skips collection access but not `filterOptions`, which
+ * Payload validates against `req.user`. So an API client triggering a write that
+ * touches an owner-scoped filter (the events `region` picker) is refused 400 on
+ * an operation it was entitled to trigger but not to perform itself. Stripping
+ * the user says "this part is ours." `context`, `transactionID` and `payload`
+ * still travel by reference, so the transaction and its memoization are intact.
  */
 export function asSystemReq(req: PayloadRequest): PayloadRequest {
   return { ...req, user: null } as PayloadRequest
@@ -81,13 +69,11 @@ export function asSystemReq(req: PayloadRequest): PayloadRequest {
  * endpoint's own internal read, forwarding the client's `req`, rather than
  * serving the client's query directly.
  *
- * Honor this in hooks that shape the **client-facing** result of a read, for
- * example `excludeFinishedEvents`, which drops finished events from list
- * feeds. An endpoint doing its own lookup needs the true state, so it can
- * decide for itself — silently narrowing it turns a precise error into a
- * confusing one. Do **not** honor it in security gates. See
- * `validateClientOriginHook`, which deliberately stays enforced for
- * forwarded reads.
+ * Honor this in hooks that shape the **client-facing** result of a read, such as
+ * `excludeFinishedEvents`: an endpoint doing its own lookup needs the true state,
+ * and silently narrowing it turns a precise error into a confusing one. Never in
+ * a security gate — `validateClientOriginHook` stays enforced for a forwarded
+ * read.
  */
 export function isTrustedReq(req: PayloadRequest | undefined): boolean {
   return req?.context?.[SKIP_VALIDATION] === true
@@ -96,22 +82,10 @@ export function isTrustedReq(req: PayloadRequest | undefined): boolean {
 // --- The client-read gate shape ---
 
 /**
- * What a client-read gate actually reads out of a `beforeOperation` argument.
- *
- * Payload's collection and global hook signatures differ only in the config
- * they carry (`collection` vs `global`), which no gate in this file touches.
- * Naming the shared subset is what lets one gate body serve both surfaces
- * **without a cast**: every property here is present on both of payload's
- * argument types, so a `ClientReadGate` is directly assignable to
- * `CollectionBeforeOperationHook` and to `GlobalBeforeOperationHook`, and the
- * compiler checks that at each registration site in `usagePlugin`.
- *
- * One definition, two surfaces, on purpose: two copies would let origin
- * enforcement or the `select` gate drift between a collection read and a
- * global read, which is the divergence #710 exists to close.
- *
- * `args` is optional because payload's global signature declares it so. Read
- * it through {@link readOperationArgs}.
+ * The subset of payload's collection and global `beforeOperation` arguments the
+ * gates here read — every property present on both, so one gate body serves
+ * both surfaces **without a cast** and neither can drift from the other (#710).
+ * `args` is optional because payload's global signature declares it so.
  */
 interface ClientReadGateArgs {
   args?: unknown
@@ -150,21 +124,11 @@ function readOperationArgs(args: unknown): ReadOperationArgs {
  * one made on ours. Applied to the global surface (#710).
  *
  * A collection gate skips an internal read through the numeric `currentDepth`
- * payload attaches to relationship population. **A global read has no such
- * signal** — `findGlobal` never sets `currentDepth` — and this codebase makes
- * plenty of internal global reads that forward the caller's `req`: the
- * translations resolver re-reads its own global in English
- * (`src/lib/translations/read.ts`), and the atlas endpoints read
- * `sy-atlas-config` for locales and canonical ownership. Ungated, each would
- * be metered a second time, and the ones passing no `select` would be refused
- * 400 — silently breaking every client read of a translations global.
- *
- * `overrideAccess` separates the two exactly. Payload's REST handler for a
- * global never passes it, so a client's own read arrives `false`; the local API
- * defaults it to `true`, so every `payload.findGlobal()` in our server code
- * arrives `true`. It is unsettable over REST, which is what makes it sound for
- * the origin gate as well as the meter: an internal read runs on our authority,
- * inside a top-level request the gates already cleared.
+ * payload attaches to population; `findGlobal` sets none, and internal global
+ * reads forwarding the caller's `req` are common (`src/lib/translations/read.ts`,
+ * the atlas endpoints' `sy-atlas-config`). Ungated, each is metered twice, and
+ * one passing no `select` is refused 400. `overrideAccess` separates them: REST
+ * never passes it for a global and cannot set it, the local API defaults it true.
  */
 export function onlyOnCallerAuthority(gate: ClientReadGate): ClientReadGate {
   return (hookArgs) => {
@@ -176,39 +140,15 @@ export function onlyOnCallerAuthority(gate: ClientReadGate): ClientReadGate {
 // --- Query parameter validation hook ---
 
 /**
- * A beforeOperation hook that forces API clients to declare their data needs explicitly.
+ * Forces an API client to declare its data needs: `select` on every read,
+ * `populate` where the effective `depth > 1`, a bounded `limit` and `page`.
  *
- * - `select` is required on every client read, so a client cannot pull whole documents.
- * - `populate` is required when the effective `depth > 1`, so a client
- *   cannot auto-populate every relationship.
- * - `limit` and `page` are bounded, so neither reaches Postgres out of range.
- *
- * Validation is argument-based, not URL-based. Payload's REST handler
- * parses URL query params (for example `?select[title]=true`) into
- * `args.select` before the hook fires, and internal endpoints that forward
- * `req` to `payload.find(...)` with an explicit `select` also pass the
- * check. This applies only to API client reads. Managers and write
- * operations are untouched.
- *
- * Bracket notation (`?select[field]=true`) is required, because PayloadCMS
- * REST uses `qs-esm` to parse query strings into nested objects.
- * Comma-separated strings (`?select=field1,field2`) parse to a plain
- * string, and fail the `typeof === 'object'` check below. See
- * `docs/rules/api-clients.md` for the full format contract, and
- * `tests/int/client-query-validation.int.spec.ts` for REST-format coverage.
- *
- * On rejection, this logs the offending shape (type, keys, and a short
- * string preview) and the effective depth, at WARN level, so production
- * failures are debuggable from the application logs.
- *
- * Payload also performs internal Local API reads while it populates
- * selected relationship or upload fields. Those reads carry a numeric
- * `currentDepth`. They are implementation details of the already-validated
- * top-level request, and must not be rejected for lacking their own REST
- * `select` parameter.
- *
- * A verified live-preview read is also exempt: it renders the whole document,
- * so forcing it to enumerate `select` and `populate` breaks the admin panel.
+ * Validation is argument-based, so an internal endpoint forwarding `req` with an
+ * explicit `select` passes too. Bracket notation (`?select[field]=true`) is
+ * required because payload's REST parses query strings with `qs-esm`, and
+ * `?select=field1,field2` arrives as a plain string. `docs/rules/api-clients.md`
+ * owns the format contract, `tests/int/client-query-validation.int.spec.ts` the
+ * REST-format coverage.
  */
 export const validateClientQueryParamsHook: ClientReadGate = ({ args, operation, req }) => {
   if (operation !== 'read' || req.user?.collection !== 'clients') {
@@ -237,11 +177,14 @@ export const validateClientQueryParamsHook: ClientReadGate = ({ args, operation,
     return
   }
 
-  // The same trust signal that unlocks drafts in `createAccessConfig`.
+  // The same trust signal that unlocks drafts in `createAccessConfig`. A preview
+  // renders the whole document, so enumerating `select` would break the admin.
   if (isLivePreviewRequest(req)) {
     return
   }
 
+  // ⚠ Runs **after** the two bypasses above, unlike the bounds checks:
+  // `docs/rules/api-clients.md` owns that rule and why it differs.
   assertRequestIsBounded(findArgs, req)
 
   const hasSelect =
@@ -288,21 +231,9 @@ export const validateClientQueryParamsHook: ClientReadGate = ({ args, operation,
 
 /**
  * Refuse a `limit` or `page` that would reach Postgres out of range (#887).
- *
- * Bounding `limit` alone is not enough: `page` overflows through the
- * `(page - 1) * limit` offset on its own, and a negative one reaches the same
- * 500 as `OFFSET -20`. A negative `limit` is harmless — the adapter swallows
- * it — and is refused anyway rather than splitting the rule in two.
- *
- * `0` passes both bounds: payload's "no limit" sentinel on `limit`, and page 1
- * on `page` (`find.js`: `sanitizedPage = page || 1`).
- * {@link assertRequestIsBounded} refuses the sentinel instead.
- *
- * ⚠ **A present non-number is refused, not skipped.** `parseParams` coerces
- * these two only when payload's own `isNumber` passes, so `?limit=abc` and a
- * bare `?limit=` arrive as strings and reached the driver as a non-integer
- * `LIMIT` — the same 500 this function closes for a 20-digit number. Only an
- * **absent** value may pass (#889).
+ * `page` overflows through the `(page - 1) * limit` offset on its own, negative
+ * or not. `0` passes both bounds — payload's "no limit" sentinel, and page 1 —
+ * and {@link assertRequestIsBounded} refuses that sentinel instead.
  */
 function assertWithinBound(
   name: 'limit' | 'page',
@@ -310,6 +241,10 @@ function assertWithinBound(
   max: number,
   req: PayloadRequest,
 ): void {
+  // ⚠ **A present non-number is refused, not skipped.** `parseParams` coerces
+  // these two only when payload's own `isNumber` passes, so `?limit=abc` and a
+  // bare `?limit=` arrive as strings and reached the driver as a non-integer
+  // `LIMIT` — the same 500 a 20-digit number did (#889).
   if (value == null) return
   if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max) return
 
@@ -326,17 +261,10 @@ function assertWithinBound(
 }
 
 /**
- * Refuse a client read of the whole table (#889).
- *
- * Neither parameter answers it alone: `collections/operations/find.js` computes
- * `usePagination = pagination && limit !== 0`, then `limit ?? (usePagination ?
- * 10 : 0)`, and `@payloadcms/drizzle`'s `findMany` turns a `0` into `undefined`,
- * emitting no `LIMIT` clause at all. So exactly two shapes are unbounded:
- * `limit: 0`, and an absent `limit` with `pagination: false`. `pagination:
- * false` beside a non-zero limit only skips the `COUNT(*)`, so it stays allowed.
- *
- * ⚠ Runs **after** the two bypasses above, unlike {@link assertWithinBound}.
- * `docs/rules/api-clients.md` owns that rule and why it differs.
+ * Refuse a client read of the whole table (#889). `collections/operations/find.js`
+ * computes `usePagination = pagination && limit !== 0`, and `@payloadcms/drizzle`
+ * emits no `LIMIT` clause for a `0`, so exactly two shapes are unbounded:
+ * `limit: 0`, and an absent `limit` with `pagination: false`.
  */
 function assertRequestIsBounded(args: ReadOperationArgs, req: PayloadRequest): void {
   let spelling: 'limit=0' | 'pagination=false'
@@ -374,35 +302,16 @@ function describeStringPreview(value: unknown): string | null {
 // --- Origin / referer enforcement hook ---
 
 /**
- * Enforce a client's `Origin`/`Referer` allowlist. Throws `APIError(403)`
- * when the request host is not on it. This is the single source of the
- * rule. Both {@link validateClientOriginHook} (collection reads and
- * writes) and endpoints that touch no collection at all
- * (`GET /api/atlas/seo`) call it. Rules:
+ * Enforce a client's `Origin`/`Referer` allowlist, refusing a host not on it.
+ * The single source of that rule: both {@link validateClientOriginHook} and
+ * endpoints that touch no collection at all (`GET /api/atlas/seo`) call it. A
+ * website with no `site.domain` yet is allowed any origin, an app's key the map's
+ * own host alone ({@link mapSite}), and a domain naming no host is refused them all.
  *
- * - Non-client requests (managers, admin UI, server tasks): untouched.
- * - An app's key: only the map itself (`SAHAJATLAS_URL` or its www twin), which is
- *   the one page a WebView opens with it, so a website cannot run on it.
- * - No `site.domain` on a website: ALLOW any origin, until its address is chosen.
- * - A `site.domain`: the request `Origin` (or the `Referer` host) must be that
- *   host or its www twin (`siteHosts`), else 403.
- * - A `site.domain` naming no host — a wildcard, or anything raw SQL wrote past
- *   `siteDomainValidate`: 403, every origin. See `hasSiteDomain`.
- * - No `Origin` or `Referer` (server-to-server, cron): ALLOW. The API key
- *   is the gate.
- * - A valid live-preview secret: bypass. This is the same trust signal
- *   that unlocks drafts and skips the select/populate gate.
+ * There is deliberately no `asTrustedReq` bypass, unlike the query-shape gate:
+ * origin is a security gate, so a forwarded client read stays enforced.
  *
- * Unlike `asTrustedReq`'s `skipClientQueryValidation` flag, a query-shape
- * opt-out, there is deliberately no trusted-req bypass here. Origin is a
- * security gate, so a forwarded client read (for example register's events
- * lookup) stays enforced against the caller's real origin.
- *
- * On rejection, this logs `clientId`, origin, and referer at WARN, so
- * production denials are debuggable from the application logs.
- *
- * @throws {APIError} 403 when the caller is a client whose allowlist
- *   excludes the request host.
+ * @throws {APIError} 403 for a client whose allowlist excludes the request host.
  */
 export function assertClientOriginAllowed(req: PayloadRequest): void {
   if (req.user?.collection !== 'clients') {
@@ -455,18 +364,13 @@ export function assertClientOriginAllowed(req: PayloadRequest): void {
 }
 
 /**
- * A beforeOperation hook that enforces per-client `Origin`/`Referer` allow-listing.
- *
- * This runs for every API-client operation on a usage-wrapped collection,
- * the same seam as `validateClientQueryParamsHook`. So it covers standard
- * client reads, and the custom Atlas endpoints (geojson and register) whose
- * internal `payload.find` and `payload.create` calls forward the client
- * `req`. The rule itself lives in {@link assertClientOriginAllowed}. This
- * hook adds the one operation-shaped exemption:
- *
- * - Internal relationship-population reads (with a numeric `currentDepth`)
- *   are skipped. The already-validated top-level read carries the same
- *   origin, so re-evaluating would only double-log.
+ * Per-client `Origin`/`Referer` allow-listing on every API-client operation on a
+ * usage-wrapped collection, the same seam as `validateClientQueryParamsHook` —
+ * so it covers the Atlas endpoints (geojson, register) too, whose internal
+ * `payload.find` and `payload.create` forward the client `req`. The rule is
+ * {@link assertClientOriginAllowed}; the one exemption is this hook's, an
+ * internal population read (numeric `currentDepth`), whose already-validated
+ * top-level read carries the same origin.
  */
 export const validateClientOriginHook: ClientReadGate = ({ args, req }) => {
   if (typeof readOperationArgs(args).currentDepth === 'number') {
@@ -493,23 +397,14 @@ const usageIncrementSql = (quotedSchema: string) => `
 `
 
 /**
- * Count this request against the calling client, at most once, if the caller is
- * one. The counters are an abuse signal, not an invoice — nothing charges for a
- * client read, and `HIGH_USAGE_THRESHOLD` is what reads them.
- *
- * Idempotent per request, through {@link countCell} — the first read of a request
- * increments and every later read of the same request does not, however it
- * arrived. That is what makes an endpoint's own forwarded reads add nothing:
- * before #891 each one was counted separately, and
- * `/api/meditations/:id/related-lectures` cost 3 to 5 requests instead of 1.
- *
- * One atomic Postgres UPDATE, on the pool rather than inside the request
- * transaction, for race-free increments (#559). Fails open: a tracking outage
- * must never refuse a read.
- *
- * Call it directly only from a **root** endpoint, which runs no collection
- * `beforeOperation` hook of its own and may read no metered collection at all.
- * A collection endpoint needs nothing — its own reads count it, exactly once.
+ * Count this request against the calling client, at most once. The counters are
+ * an abuse signal, not an invoice — `HIGH_USAGE_THRESHOLD` is what reads them.
+ * Idempotent per request through {@link countCell}, which is what makes an
+ * endpoint's own forwarded reads add nothing: before #891 each was counted
+ * separately, and `/api/meditations/:id/related-lectures` cost 3 to 5 instead
+ * of 1. One atomic UPDATE on the pool, not inside the request transaction, for
+ * race-free increments (#559). Fails open: a tracking outage must never refuse a
+ * read. Call it directly only from a **root** endpoint, which runs no collection hook.
  */
 export async function countClientRead(req: PayloadRequest): Promise<void> {
   if (req.user?.collection !== 'clients' || !req.user?.id) {
@@ -543,22 +438,15 @@ export async function countClientRead(req: PayloadRequest): Promise<void> {
 }
 
 /**
- * A beforeOperation hook for usage tracking.
- *
- * This counts one request per client request, not one per document, one per
- * internal relationship-population read, or one per read an endpoint issues to
- * serve it. Two things get it there, and both are needed:
- *
- * - the numeric `currentDepth` Payload attaches while populating a selected
- *   relationship, skipped here so a depth-1 read is not N+1 UPDATEs (#559);
- * - {@link countClientRead}'s per-request cell, which covers a read an endpoint
- *   forwards on the caller's `req`. Payload attaches no signal to those, so
- *   before #891 each was counted as a separate request.
+ * One count per client request — not per document, per internal population read,
+ * or per read an endpoint issues to serve it. The numeric `currentDepth` Payload
+ * attaches while populating a relationship is skipped here, so a depth-1 read is
+ * not N+1 UPDATEs (#559); {@link countClientRead}'s per-request cell covers a read
+ * an endpoint forwards on the caller's `req`, counted separately before #891.
  *
  * ⚠ **The count lands inside the first read, after that read's own gates.** This
  * gate runs last in the chain (`usagePlugin.ts`), so an origin-denied or
- * malformed read costs no quota — which is why this is the seam rather than a
- * call at the top of each handler.
+ * malformed read costs no quota — the reason this is the seam, not each handler.
  */
 export const usageTrackingBeforeOperationHook: ClientReadGate = async ({
   args,

@@ -9,21 +9,9 @@ import { createTestEnvironment } from '../utils/testHelpers'
 /**
  * The live-preview URLs pointing at WeMeditate Web.
  *
- * ⚠ **These were entirely unpinned, and two defects lived in the gap.**
- * `atlas-collections` covers the two atlas collections and
- * `translations-globals` covers the two translations globals, so the repoint
- * looked well tested — while Pages, Meditations, Lectures and `wm-web-config`
- * had no assertion at all. What hid there:
- *
- * - Meditations and Lectures put the locale in a `?locale=` parameter.
- *   WeMeditateWeb derives its locale from the path and reads no such
- *   parameter, so a translator's panel silently rendered English. Meditations
- *   was a regression: its old URL had the locale in the path.
- * - `wm-web-config` sent no `scope`, so the consumer fell back to "the route's
- *   own primary document" and read drafts for the home *page* rather than the
- *   config global being edited.
- *
- * Neither is the kind of thing a reviewer spots by reading a URL template.
+ * ⚠ **These were entirely unpinned, and two defects lived in the gap.** The repoint
+ * looked well tested — `atlas-collections` and `translations-globals` covered four
+ * of them — while Pages, Meditations, Lectures and `wm-web-config` had nothing.
  */
 describe('WeMeditate Web live-preview URLs', () => {
   let payload: Payload
@@ -65,6 +53,10 @@ describe('WeMeditate Web live-preview URLs', () => {
 
   const base = () => new URL(weMeditatePreviewUrl())
 
+  // Meditations and Lectures put the locale in a `?locale=` parameter, which
+  // WeMeditateWeb never reads — it derives the locale from the path — so a
+  // translator's panel silently rendered English. Meditations was a regression: its
+  // old URL had the locale in the path.
   describe('the locale rides in the path, never a query parameter', () => {
     it.each([
       ['pages', { slug: 'about' }, '/cs/about'],
@@ -90,6 +82,8 @@ describe('WeMeditate Web live-preview URLs', () => {
     })
   })
 
+  // `wm-web-config` sent no `scope`, so the consumer fell back to "the route's own
+  // primary document" and read drafts for the home *page* rather than this global.
   describe('wm-web-config', () => {
     it('names its own scope, so the consumer unlocks the global and not the home page', async () => {
       expect(new URL(await globalUrl('wm-web-config')).searchParams.get('scope')).toBe(

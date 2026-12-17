@@ -7,14 +7,10 @@ import { loadInstallRecord } from './installRecord'
 import { InstallBanners } from './status/InstallBanners'
 
 /**
- * What the Install tab is saying, in the same words, at the top of a website's or app's edit form:
- * embedding the atlas is the one thing a volunteer has to get right, and the edit form is where
- * they spend their time (#1264).
- *
- * A `ui` field, so it shows on the edit view alone; on the create screen there is no row yet, and
- * nothing to install. It goes once the install is live with nothing standing, which is
- * the record's `attention` — so this banner and the tab's own cannot disagree about whether
- * anything is wrong.
+ * What the Install tab is saying, at the top of a website's or app's edit form — the same banners,
+ * in the same words, because embedding the atlas is the one thing a volunteer has to get right
+ * (#1264). It goes once the install is live with nothing standing: that is the record's
+ * `attention`, so this banner and the tab's own cannot disagree.
  */
 const InstallBanner: UIFieldServerComponent = async ({ data, payload, req }) => {
   const id = (data as { id?: unknown } | undefined)?.id

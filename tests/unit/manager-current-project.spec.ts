@@ -6,12 +6,10 @@ import { Managers } from '@/collections/Managers/Managers'
 import { getProjectSlugs } from '@/plugins/access'
 
 /**
- * Pins the removal of the `''` sentinel from `currentProject` — see #671 for
- * the option, the self-cancelling hook and the sidebar bug behind it.
- *
- * No fixture stands in for the config here. The spec reads the real
- * `src/collections/Managers/Managers.ts` export, so a re-added option or hook
- * fails it.
+ * Pins the removal of the `''` sentinel from `currentProject` — #671 holds the
+ * option, the self-cancelling hook and the sidebar bug behind it. No fixture stands
+ * in: the spec reads the real `src/collections/Managers/Managers.ts` export, so a
+ * re-added option or hook fails it.
  */
 
 const currentProject = Managers.fields.find(

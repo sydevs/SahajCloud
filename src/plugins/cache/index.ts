@@ -9,28 +9,16 @@ import { CACHEABLE_GLOBALS, CACHEABLE_SLUGS, GLOBAL_DEPENDENT_TAGS } from './pol
 import { queueCachePurge } from './purge'
 
 /**
- * `cachePlugin` — one cohesive edge-cache module for the public client-read
- * surface (#555). It owns three concerns:
+ * `cachePlugin` — one cohesive edge-cache module for the public client-read surface (#555).
  *
- * - **Policy** (`./policy`) — the single source of truth for which reads are
- *   cacheable, their per-collection TTLs, `Cache-Tag`s, and the shared header
- *   builder. Edge-safe (dependency-free).
- * - **Read-header application** across both surfaces, sharing that policy:
- *   - built-in REST reads (`GET /api/<collection>`) via the Next.js middleware
- *     (`./middleware`, wired through `src/middleware.ts`) — the generated
- *     `REST_GET` route stays thin;
- *   - the 9 custom endpoints via the in-handler `publicReadCacheHeaders`
- *     decorator (`./cacheHeaders`).
- * - **Purge-on-write** — the Payload plugin below (folded in from the former
- *   `cachePurge` plugin), best-effort Cloudflare purge for the collections and
- *   globals that back the cached reads. The Cloudflare edge is the only cache
- *   this app invalidates: one cache, one invalidation point. A write queues
- *   its tags rather than sending a request (`./purge`).
+ * `./policy` is the single source of truth for which reads are cacheable, their TTLs and
+ * their `Cache-Tag`s, and stays dependency-free so the edge can run it. Both read surfaces
+ * apply it: the middleware (`./middleware`, wired at `src/middleware.ts`) for built-in REST
+ * reads, `publicReadCacheHeaders` (`./cacheHeaders`) for the custom endpoints. A write
+ * queues its tags for `./purge` — the Cloudflare edge is the only cache this app invalidates.
  *
- * NB: response-header emission for built-in reads lives in Next.js middleware,
- * not in this Payload plugin — Payload plugins can't hook HTTP response headers
- * on the built-in REST routes. This function only attaches the write-time purge
- * hooks; the middleware is registered separately at `src/middleware.ts`.
+ * Payload plugins cannot hook response headers on the built-in REST routes, so this
+ * function attaches the purge hooks alone; `src/middleware.ts` is registered separately.
  */
 export function cachePlugin(config: Config): Config {
   return {

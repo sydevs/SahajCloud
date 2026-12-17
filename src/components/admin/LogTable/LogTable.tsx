@@ -14,38 +14,15 @@ import { formatDateTime, readerZone } from '@/lib/datetime'
 import { StackedTable } from '../helpers/stackedTable'
 import { useLogValue } from '../helpers/useLogValue'
 
+// The row cursor has to be a stylesheet rule: it belongs on a `<tr>` this component never renders.
 import './styles.css'
 
 /**
- * The renderer for every {@link logField} — what happened to this document,
- * when, and whatever else the entry chose to say.
+ * The renderer for every {@link logField}: what happened to this document, and when.
  *
- * **The columns are the field's**, declared by `logField` and delivered in
- * `admin.custom`. That is what lets one component serve a verification cycle
- * (Event / Who / Delivery) and a registrant's mail (Event / Sent to) without
- * either being flattened into the other's shape. With none declared it falls
- * back to the **union** of the entries' `cells` — the union rather than the
- * newest entry, because a log whose latest entry is a cancellation would
- * otherwise drop the recipient column and hide it for every email above.
- *
- * Only `cells` renders as columns. The rest of an entry is machine data a job
- * reads back (a reminder carries its stage, level, role and recipient id), and
- * rendering those turned the verification log into fourteen columns of raw enum
- * values. It isn't lost: **clicking a row** opens the whole entry as JSON in a
- * `Drawer`, which answers "why did that go there?" when no column says.
- *
- * Two earlier shapes are worth not repeating. A trailing ⋯ column sat at the
- * far right of the table's horizontal scroll area, so on a narrow window the
- * details were present and unreachable. A hover panel reached them at any
- * width, but opened and closed as the pointer crossed the table — motion
- * nobody asked for while reading. A click is deliberate, and Payload's own
- * `Drawer` handles the overlay, focus trap and dismissal.
- *
- * `Table` takes only `columns` and `data` — it exposes nothing per row, so the
- * click is **one delegated listener** on the wrapper, which resolves the row by
- * its position in `<tbody>` — no dependency on Payload's markup beyond the
- * table being a table. The cursor is the one thing that has to be a stylesheet
- * rule, since it belongs on a `<tr>` we don't render.
+ * Only `cells` renders as columns; the rest of an entry is machine data a job reads back, and
+ * rendering it turned the verification log into fourteen columns of raw enum values. Clicking a
+ * row opens the whole entry as JSON instead.
  */
 const LogTable: ArrayFieldClientComponent = ({ field, path }) => {
   const { name, label, admin } = field as ArrayFieldClient
@@ -55,9 +32,17 @@ const LogTable: ArrayFieldClientComponent = ({ field, path }) => {
   // that happened. The stored order stays chronological — that's the end the
   // cap trims from.
   const entries = [...asLog(value)].sort((a, b) => b.at.localeCompare(a.at))
+  // The columns are the field's, declared by `logField` in `admin.custom`, so one component
+  // serves a verification cycle and a registrant's mail without either being flattened into
+  // the other's shape. With none declared it falls back to the union of the entries' `cells`:
+  // a log whose newest entry is a cancellation would otherwise drop the recipient column.
   const declared = admin?.custom?.columns as LogColumn[] | undefined
   const columns = declared?.length ? declared : derivedColumns(entries)
 
+  // A click, not a hover panel or a trailing ⋯ column: the column sat at the far right of the
+  // table's horizontal scroll and went unreachable on a narrow window, and the panel opened and
+  // closed as the pointer crossed the table. Payload's own `Drawer` handles the overlay, focus
+  // trap and dismissal.
   const [selected, setSelected] = useState<number | null>(null)
   const drawerSlug = useDrawerSlug('log-entry')
   const { openModal } = useModal()
@@ -65,12 +50,9 @@ const LogTable: ArrayFieldClientComponent = ({ field, path }) => {
   /**
    * Resolve the clicked row and open its entry.
    *
-   * By position within `<tbody>`, which also excludes the header row. An
-   * earlier version read Payload's `data-id` attribute — correct today, but a
-   * silent no-op the day that attribute is renamed, since a click would simply
-   * find nothing. Row order is inherent to a table; the attribute is Payload's
-   * to change. The stacked phone layout is `display: block` and moves no
-   * element, so the same walk resolves a row there.
+   * By position within `<tbody>`, which also excludes the header row. Reading Payload's `data-id`
+   * instead is a silent no-op the day that attribute is renamed; row order is inherent to a table.
+   * The stacked phone layout moves no element, so the same walk resolves a row there.
    */
   const openRow = (target: EventTarget | null) => {
     const row = (target as HTMLElement | null)?.closest?.('tr')
@@ -126,13 +108,10 @@ const LogTable: ArrayFieldClientComponent = ({ field, path }) => {
               ]}
             />
             {/*
-              Mounted unconditionally, which is what makes it *slide*. The
-              Drawer seeds its own `animateIn` from `modalState[slug].isOpen`
-              at mount and only adds `drawer--is-open` in a layout effect — so
-              a Drawer mounted while already open has the class on its first
-              paint and appears in place, with no transition to play. Rendering
-              it always means it mounts closed and animates on open. It returns
-              null until then, so this costs nothing.
+              Mounted unconditionally, which is what makes it *slide*. The Drawer seeds
+              `animateIn` from `modalState[slug].isOpen` at mount and adds `drawer--is-open` in a
+              layout effect, so one mounted while already open has the class on its first paint
+              and no transition to play. It returns null until opened, so this costs nothing.
             */}
             <Drawer slug={drawerSlug} title="Activity entry">
               {selected === null ? null : (

@@ -1,19 +1,14 @@
 /**
- * Reporting a presented-and-rejected credential, from either denial path.
- *
- * Two things deny a request. Payload's root `afterError` hook sees everything
- * that **throws**. `requireActiveClient` denies by **returning** a 403, so that
- * hook never runs for it and fifteen custom endpoints — `/api/atlas/seo` and
- * `/api/atlas/sitemap` among them — reported nothing at all (#743).
- *
- * Both report the same facts, so the facts are built once, here. A second copy
- * of the tag names or the fingerprint shape would split one Sentry issue in two,
- * which is the failure #734 exists to undo.
+ * Reporting a presented-and-rejected credential, from either denial path:
+ * Payload's root `afterError` hook sees everything that **throws**, and
+ * `requireActiveClient` denies by **returning** a 403, which left fifteen
+ * custom endpoints reporting nothing (#743). Both build the same facts here,
+ * since a second tag set or fingerprint shape splits one issue in two (#734).
  *
  * ⚠ **Nothing here may emit the credential, or any substring of it.** The only
  * value derived from the key is `classifyAuthAttempt`'s truncated SHA-256.
  *
- * Why the signal exists and what it still cannot see: `src/plugins/sentry/AGENTS.md`.
+ * Why the signal exists and what it cannot see: `src/plugins/sentry/AGENTS.md`.
  */
 import type { PayloadRequest } from 'payload'
 
@@ -126,10 +121,8 @@ export const describeRejectedCredential = (
  * ⚠ **Never throws.** A telemetry failure must not turn a caller's 403 into a
  * 500, and this runs on the request's denial path rather than its error path.
  *
- * ⚠ **Not gated on `NEXT_PUBLIC_SENTRY_DSN`**, unlike `sentryPlugin`, which
- * returns the config untouched without one — `capture` owns that rule.
- * What is this function's own is the WARN line, which `describeRejectedCredential`
- * writes either way, so a local run sees the denial.
+ * ⚠ **Not gated on `NEXT_PUBLIC_SENTRY_DSN`**: `capture` owns that rule, and
+ * the WARN line `describeRejectedCredential` writes is what a local run sees.
  */
 export const reportRejectedCredential = (req: PayloadRequest): void => {
   // Inlined, not a parameter: the guard is the only caller and returns exactly

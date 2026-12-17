@@ -3,26 +3,14 @@
  *
  * Three layers, and none does another's job:
  *
- * - `clients` sits in no project, so implicit read never
- *   hands every published key every other service's document;
- * - `Clients.apiKey` carries `managersOnlyFieldAccess`. Payload 3.90+ strips a
- *   stored key from every read itself, so the lock now matters for its write
- *   half, and as the last gate on `POST /:id/api-key/reveal` — the one way left to
- *   read a key back;
- * - the self-access bypass grants a client `read` alone, so the same own-row
- *   answer that boots the widget no longer lets it rewrite its own operator
- *   configuration (#827).
+ * - `clients` sits in no project, so implicit read hands no service another's document;
+ * - `Clients.apiKey` carries `managersOnlyFieldAccess`; Payload 3.90+ strips a stored key
+ *   from every read, so the lock guards writes and `POST /:id/api-key/reveal`;
+ * - the self-access bypass grants `read` alone, so booting the widget cannot rewrite it (#827).
  *
- * ⚠ Every read case here goes through real access control, and the other
- * client's fixture **stores an actual key**. A probe against a client with no
- * `apiKey` set returns `null` for it either way, which reads exactly like a
- * protected field and passes with the hole wide open.
+ * ⚠ The other client's fixture stores a real key — a row with none returns `null` either way.
  *
- * ⚠ The write cases assert by **reading the row back** at `overrideAccess:
- * true`, never by the status. A refusal is a 403 when it is collection-level
- * and a silent strip out of a `200` when it is field-level, so only the row
- * says which happened — and a status assertion passed against the open hole
- * for as long as `apiKey` was the one locked field.
+ * ⚠ The write cases assert the row read back, not the status: a field-level refusal strips a 200.
  */
 import type { Payload, PayloadRequest } from 'payload'
 
@@ -301,12 +289,10 @@ describe('Clients access', () => {
     })
 
     it('hands back no key from POST /api/clients/refresh-token', async () => {
-      // ⚠ The second self-read, and the one field access alone does not cover.
-      // Payload's `refreshOperation` re-reads the document with `findByID` and
-      // no `overrideAccess: false`, so it defaults to true and every field lock
-      // is skipped — unlike `meOperation`, which passes the flag. The collection
-      // `afterRead` hook is what closes it. `disableLocalStrategy` does not:
-      // `refresh` is the one auth operation that does not refuse on that flag.
+      // ⚠ The second self-read, and the one field access alone does not cover. Payload's
+      // `refreshOperation` re-reads with `findByID` and no `overrideAccess: false`, so every
+      // field lock is skipped — unlike `meOperation`. The collection `afterRead` hook closes
+      // it; `disableLocalStrategy` does not, since `refresh` never refuses on that flag.
       const { status, body } = await rest('/api/clients/refresh-token', { method: 'POST' })
 
       expect(status).toBe(200)
@@ -335,11 +321,10 @@ describe('Clients access', () => {
     })
 
     it('refuses a client rewriting its own key', async () => {
-      // The property, not the layer: a browser-shipped key never pins the
-      // credential to a value the attacker chose. #822 held that with the field
-      // lock below, under a self-access grant #827 has since withdrawn — so the
-      // refusal is now collection-level and the lock is the layer beneath it.
-      // Either way the read-back is what says whether the write took.
+      // The property, not the layer: a browser-shipped key never pins the credential to a
+      // value the attacker chose. #822 held that with the field lock below, under a
+      // self-access grant #827 has since withdrawn, so the refusal is now collection-level.
+      // Either way the read-back says whether the write took.
       await rest(`/api/clients/${atlasClient.id}`, {
         method: 'PATCH',
         json: { apiKey: 'ATTACKER-CHOSEN-KEY' },
@@ -542,10 +527,9 @@ describe('Clients access', () => {
     /**
      * A PATCH the writer client signs with its own key, as the browser could.
      *
-     * Every case ignores the status and asserts the row instead. The first one
-     * pins the 403 once, to record that the refusal is the collection-level
-     * grant rather than five fields stripped out of a 200 — asserting it in
-     * every case would make a partial regression fail on the wrong line.
+     * Every case asserts the row, not the status; the first pins the 403 once, so a partial
+     * regression fails on its own line. The refusal is the collection-level grant, not five
+     * fields stripped out of a 200.
      */
     const patchSelf = (json: unknown) =>
       rest(`/api/clients/${writerClient.id}`, { method: 'PATCH', json, apiKey: WRITER_API_KEY })
@@ -716,15 +700,11 @@ describe('Clients access', () => {
   })
 
   /**
-   * The Install guide's two `ui` fields render on the document route **and** on
-   * every `form-state` request, which names its own `id` (#1126).
-   * `buildFormState` checks `canAccessAdmin` and no document access, so the
-   * loader's own gated read is the whole of what stands between one service's
-   * manager and another service's stored row.
+   * The Install guide's `ui` fields render on every `form-state` request, which names its own
+   * `id` (#1126); `buildFormState` checks only `canAccessAdmin`, so the loader's read is the gate.
    *
-   * ⚠ The fixture is an **atlas** service carrying a stored site, because both
-   * components return early for a service without one — a probe against a bare
-   * row would answer `null` with the hole wide open.
+   * ⚠ The fixture is an **atlas** service carrying a stored site: both components return early
+   * without one, so a bare row would answer `null` with the hole wide open.
    */
   describe('the Install guide loader', () => {
     let installClient: Client

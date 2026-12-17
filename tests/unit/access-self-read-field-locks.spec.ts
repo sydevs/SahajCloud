@@ -11,16 +11,11 @@ import { accessPlugin } from '@/plugins/access/accessPlugin'
 import { stripLockedFieldsOnSelfRead } from '@/plugins/access/stripLockedFieldsOnSelfRead'
 
 /**
- * `POST /api/clients/refresh-token` re-reads the row at `overrideAccess: true`,
- * so field access never runs and a browser-shipped key got its own plaintext
- * `apiKey` back (#822). The hole is Payload's auth operations, not `clients`,
- * so the guard is attached to every auth collection — these cases pin that it
- * denies exactly what the field locks deny, and that it is attached at all.
+ * `POST /api/clients/refresh-token` re-reads at `overrideAccess: true`, so field
+ * access never runs and a browser-shipped key got its own `apiKey` back (#822). The
+ * hole is Payload's auth operations, so the guard covers every auth collection.
  *
- * Every row here is the caller's OWN, because that is the only row the guard
- * acts on (#908): the operations it covers all re-read the authenticated
- * document, and acting on any other row stripped a field from an internal
- * `overrideAccess: true` read that had deliberately fetched it.
+ * Every row here is the caller's own — the only row the guard may act on (#908).
  */
 
 const managersOnly: FieldAccess = ({ req }) => req.user?.collection === 'managers'

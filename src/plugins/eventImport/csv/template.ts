@@ -2,9 +2,8 @@
  * The two CSVs this feature writes, both generated from `IMPORT_COLUMNS`: the
  * downloadable template, and an import's skipped rows to fix and upload again.
  *
- * Derived from `IMPORT_COLUMNS` so a renamed or added column cannot ship a
- * template the parser refuses — the whole reason the column spec is one
- * constant (`columns.ts`).
+ * Generated, so a renamed or added column cannot ship a template the parser
+ * refuses — the whole reason the column spec is one constant (`columns.ts`).
  *
  * ⚠ **What a volunteer downloads is `public/event-import-template.csv`**, a
  * checked-in copy the Import tab links; this function is what it must equal.

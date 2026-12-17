@@ -1,23 +1,14 @@
 /**
- * What `BaseImporter.preloadCollection` must see: soft-deleted documents, and
- * the locale it was asked for.
+ * What `BaseImporter.preloadCollection` must see: trashed documents, and the locale asked for.
  *
- * The preload cache answers "does this natural key already exist?" — and a trashed
- * doc still occupies its key. Payload appends a `deletedAt exists: false` filter to
- * every find unless `trash: true` is passed, so without it the cache misses a
- * trashed row. `upsert` then takes its `isPreloaded && !preloadedDoc` branch and
- * calls `payload.create` directly (there is no fallback find), producing a
- * duplicate on every re-seed while the trashed original lingers.
+ * The cache answers "does this natural key already exist?", and a trashed doc still occupies
+ * its key. Payload hides one from every find unless `trash: true` is passed, so `upsert` takes
+ * its `isPreloaded && !preloadedDoc` branch and every re-seed creates a duplicate. That bit
+ * Files/Images in production, where `CleanupOrphanedMedia` trashes orphans. `events` stands in
+ * here: trash-enabled, needs no upload fixture, same code path.
  *
- * This bit Files/Images in production: `CleanupOrphanedMedia` trashes orphans, so a
- * later storyblok/meditations seed re-uploaded them instead of finding the trashed
- * row. `events` is used here because it is trash-enabled and needs no upload
- * fixture — the `preloadCollection` code path is shared by every collection, so the
- * mechanism is identical.
- *
- * The locale half is `meditations`, the one collection here whose rows each
- * belong to a single locale. The mechanism, and what a wrong locale costs, are
- * in the Preload pattern in seeds/lib/AGENTS.md.
+ * The locale half is `meditations`, the one collection here whose rows each belong to a single
+ * locale. The Preload pattern in seeds/lib/AGENTS.md has the mechanism and what it costs.
  */
 import type { CollectionSlug, Payload, TypedLocale } from 'payload'
 
@@ -201,13 +192,10 @@ describe('BaseImporter.preloadCollection', () => {
     })
 
     /**
-     * `albums.title` and `songs.title` are localized, and `wemeditate` preloads
-     * both by `title`. Under `'all'` Payload returns a per-locale object there,
-     * which `String()` would collapse onto one `[object Object]` key — every
-     * row colliding, so every lookup but one misses and `upsert` creates a
-     * duplicate. Merging the locales instead would answer a `cs` existence
-     * question with an `en` row, which skips creating the `cs` one. Neither is
-     * an answer, so the preload refuses the key and says so.
+     * `albums.title` and `songs.title` are localized, and `wemeditate` preloads both by
+     * `title`. Under `'all'` Payload returns a per-locale object, which `String()` would
+     * collapse onto one `[object Object]` key; merging the locales instead would answer a
+     * `cs` existence question with an `en` row. Neither answers, so the preload refuses.
      */
     it("refuses a localized natural key under 'all'", async () => {
       // Through the fixture helper: `albums` also requires `artist` and an

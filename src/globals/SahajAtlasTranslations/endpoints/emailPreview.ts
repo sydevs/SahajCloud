@@ -48,11 +48,10 @@ export interface EmailPreviewResponse {
 /**
  * `POST /api/globals/sy-atlas-translations/email-preview`
  *
- * Every registrant email, rendered through the real templates from the words a
- * translator has typed but not saved. Each string carries its key's invisible mark
- * (`@/lib/livePreview/translationPreview`) so the preview can outline the one being
- * edited. An empty key shows what a reader of the locale would get without it —
- * its machine translation, then English — as the widget's own preview does.
+ * Every registrant email, rendered through the real templates from the words a translator has
+ * typed but not saved. Each string carries its key's invisible mark
+ * (`@/lib/livePreview/translationPreview`) so the preview can outline the one being edited. An
+ * empty key renders as a reader of the locale would see it — machine translation, then English.
  *
  * Admin-panel only, so it skips the API-client guard: {@link requireActiveManager}
  * admits `managers` alone, and the answer holds only the posted strings, the

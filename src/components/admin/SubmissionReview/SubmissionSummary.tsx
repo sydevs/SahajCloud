@@ -30,16 +30,10 @@ type Linked = keyof typeof TITLE_FIELDS
 
 /**
  * Who sent a submission, through what, and about what — `type`, `user`,
- * `client`, `form` and `event` as one read-only field, each document a link
- * opening it in a drawer.
+ * `client`, `form` and `event` as one read-only field, each document a link.
  *
- * Marked up as a Payload field — `field-type` and its `FieldLabel` — around a
- * condensed `StackedTable`, the same key/value shape as the submission data
- * beside it.
- *
- * **A server component**, so a title costs no client fetch. Each read runs
- * under the viewer's own access: a document they cannot read shows as plain
- * text, since its drawer would refuse them anyway.
+ * **A server component**: every read runs under the viewer's own access, so it
+ * needs no gate, and a document they cannot read shows as plain text.
  */
 const SubmissionSummary: FieldServerComponent<Field> = async ({ data, field, payload, req }) => {
   const type = data?.type as UserSubmission['type'] | undefined

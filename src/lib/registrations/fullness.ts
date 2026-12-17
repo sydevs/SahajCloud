@@ -51,16 +51,14 @@ export async function countActiveRegistrations(args: {
 }
 
 /**
- * Recompute an event's denormalized `registrationsFull` flag from a live
- * registration count and persist it — only when it actually flips. Called from
- * the `user-submissions` create/delete hooks so the flag the Atlas widget reads
- * stays O(1) on the feed (no per-event COUNT at read time).
+ * Recompute an event's denormalized `registrationsFull` flag from a live registration
+ * count and persist it — only when it flips. Called from the `user-submissions`
+ * create/delete hooks so the flag the Atlas widget reads stays O(1) on the feed, with no
+ * per-event COUNT at read time.
  *
- * The flag changes at most a couple of times over an event's life, so guarding
- * the write on a real change keeps version churn on the drafts-enabled Events
- * collection negligible. `skipVerifyHook` stops this system write from
- * re-opening the verification cycle (matching the ExpireEvents writes). A
- * missing event (e.g. one just deleted) is a no-op.
+ * Guarding the write on a real change keeps version churn on the drafts-enabled Events
+ * collection negligible. `skipVerifyHook` stops this system write from re-opening the
+ * verification cycle, as the ExpireEvents writes do. A missing event is a no-op.
  */
 export async function syncEventRegistrationsFull(args: {
   payload: Payload
@@ -68,11 +66,9 @@ export async function syncEventRegistrationsFull(args: {
   req?: PayloadRequest
 }): Promise<void> {
   const { payload, eventId } = args
-  // A registration arrives through the widget, so the caller's req carries a
-  // client user. Elevate it to a trusted req, or the client query gate rejects
-  // the event read below — a client find with no `select`. `overrideAccess`
-  // still covers permissions. The write no longer needs the elevation: skipping
-  // validation skips the `regions` filterOptions find it used to run.
+  // A registration arrives through the widget, so the caller's req carries a client user.
+  // Elevate it to a trusted req, or the client query gate rejects the event read below — a
+  // client find with no `select`. `overrideAccess` still covers permissions.
   const req = args.req ? asTrustedReq(args.req) : undefined
 
   // The event read and the registration count are independent (both keyed only

@@ -160,10 +160,9 @@ describe('payload-jobs retention', () => {
     })
 
     /**
-     * ⚠ The failure the sweep's own `beforeSchedule` exists for. The default
-     * one refuses to queue a scheduled task while one of its own rows is
-     * runnable or active, and this sweep is the only thing that ever settles
-     * such a row — so a run lost mid-sweep would hold its own schedule for
+     * ⚠ The failure the sweep's own `beforeSchedule` exists for: the default one refuses to queue
+     * a scheduled task while one of its own rows is runnable or active, and this sweep is the only
+     * thing that ever settles such a row — so a run lost mid-sweep would hold its schedule for
      * ever, with no error and no job row to show for it.
      */
     it('blocks its own schedule while running, and stops once past the window', async () => {

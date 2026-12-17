@@ -33,17 +33,15 @@ export async function countEventsByRegion(req: PayloadRequest): Promise<AtlasSna
 /**
  * Record today's event counts per region, so a tile can say what changed.
  *
- * CADENCE: daily at 06:00 UTC, riding the hourly `nightly` autoRun — an hour
- * ahead of `sendDigests`, so the statistics an email quotes are the ones the
- * home shows.
+ * CADENCE: daily at 06:00 UTC, riding the hourly `nightly` autoRun — an hour ahead of
+ * `sendDigests`, so the statistics an email quotes are the ones the home shows.
  *
- * ⚠ **One `payload.kv` key per UTC day, replaced rather than added to**, so a
- * retry after a crash cannot leave the day half counted. This is the whole
- * history: the stage is overwritten in place on the event, so a tile's "+12 in
- * 30 days" has no other source.
+ * ⚠ **One `payload.kv` key per UTC day, replaced rather than added to**, so a retry after
+ * a crash cannot leave the day half counted. This is the whole history: the stage is
+ * overwritten in place on the event, so a tile's "+12 in 30 days" has no other source.
  *
- * Also prunes days older than `SNAPSHOT_RETENTION_DAYS`. The keys sort as their
- * dates do, so the cutoff is a string comparison.
+ * Also prunes days older than `SNAPSHOT_RETENTION_DAYS`. The keys sort as their dates do, so
+ * the cutoff is a string comparison.
  */
 export const RecordAtlasSnapshot: TaskConfig<'recordAtlasSnapshot'> = {
   slug: 'recordAtlasSnapshot',

@@ -2,15 +2,14 @@
  * @vitest-environment jsdom
  *
  * `NeedHelpButton` — the header's support button, portalled beside the locale
- * select. A DOM is needed because the behaviour is what it does to a node it
- * does not own: it mounts into Payload's `.app-header`, publishes its width
- * there for `custom.scss`, and must take that width back on unmount, or the
- * locale select stays shifted on a header with no button.
+ * select. A DOM is needed because the behaviour is what it does to a node it does
+ * not own: it mounts into Payload's `.app-header`, publishes its width there for
+ * `custom.scss`, and must take that width back on unmount, or the locale select
+ * stays shifted on a header with no button.
  *
- * The stand-in for `@payloadcms/ui`'s `Button` reproduces only `onClick` on a
- * `<button>`, and `useModal` only `openModal`. `HelpModal` is stubbed out: its
- * send is `help-request.int.spec.ts`'s. jsdom has no layout and no
- * `ResizeObserver`, so `offsetWidth` and the observer are stubbed.
+ * The stand-ins reproduce only `onClick` on `@payloadcms/ui`'s `Button` and
+ * `openModal` on `useModal`; `HelpModal`'s send is `help-request.int.spec.ts`'s.
+ * jsdom has no layout, so `offsetWidth` and `ResizeObserver` are stubbed.
  */
 import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

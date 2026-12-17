@@ -85,24 +85,10 @@ export interface AtlasAddress {
 /**
  * Read the atlas address out of a whole URL, with or without its scheme.
  *
- * ⚠ **The domain is required.** A volunteer copies the address bar, so a whole
- * URL is what they have — and the host is what `hostHints` reads to warn about
- * an undeclared domain or a free Wix site before anything has reported. Reports
- * are matched on the path and that host (`reportedMountsFor`).
- *
- * ⚠ **The query survives only on the home page**, where it *is* the page: a
- * WordPress plain permalink is `/?p=42`. Anywhere else it is tracking noise
- * copied with the address.
- *
- * ⚠ **A Wix or Squarespace address is one lowercase segment** (`oneLevel`). A
- * Wix router prefix is exactly that, and a Squarespace URL slug takes no slash
- * and no capital, so any other address could never be the page the steps build.
- *
- * ⚠ **On Wix the router prefix *is* this path, and must stay the claimed
- * mount's.** The route endpoint decides whether a page is self-canonical by
- * comparing hosts, trusting that the router sits at the mount the client
- * designated — so the tab reopens on the saved address (`site`) rather than
- * an empty field.
+ * ⚠ **The domain is required**: it is what `hostHints` reads to warn about a free Wix site before
+ * anything has reported. ⚠ **On Wix the router prefix *is* this path, and must stay the claimed
+ * mount's** — the route endpoint trusts that the router sits at the mount the client designated —
+ * so the tab reopens on the saved address (`site`).
  */
 export function readAtlasAddress(
   input: string,
@@ -136,6 +122,9 @@ export function readAtlasAddress(
 
   const host = url.hostname
   const segments = url.pathname.split('/').filter(Boolean)
+  // ⚠ **The query survives only on the home page**, where it *is* the page: a
+  // WordPress plain permalink is `/?p=42`. Anywhere else it is tracking noise
+  // copied with the address.
   const query = segments.length === 0 && url.search.length > 1 ? url.search : ''
 
   if (segments.length === 0 && query === '') {
@@ -145,6 +134,9 @@ export function readAtlasAddress(
     )
   }
 
+  // ⚠ **A Wix or Squarespace address is one lowercase segment.** A Wix router
+  // prefix is exactly that, and a Squarespace URL slug takes no slash and no
+  // capital, so any other address could never be the page the steps build.
   const { oneLevel } = options
   if (oneLevel) {
     if (segments.length !== 1) {

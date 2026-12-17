@@ -79,13 +79,10 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     debug: !isProduction,
     // Use one logger implementation everywhere so local, CLI, and server behavior stay aligned.
     logger,
-    // Cap relationship-population depth globally. `defaultDepth` (Payload's own
-    // default is 2) applies when a request omits `depth`; `maxDepth` (default
-    // 10) is the hard ceiling that clamps any explicit `depth` a caller asks
-    // for — a guard against runaway edit-view / API over-fetching. The app's
-    // own queries never request beyond depth 2, so 3 leaves one level of
-    // client headroom. Documented to REST clients as the `depth` param's
-    // `maximum` in `@/lib/openapi/clientReadParametersDocs`. See issue #529.
+    // Cap relationship-population depth globally: `defaultDepth` when a request
+    // omits `depth`, `maxDepth` as the hard clamp on any explicit one, against
+    // runaway edit-view and API over-fetching (#529). The app never asks beyond
+    // depth 2. `@/lib/openapi/clientReadParametersDocs` publishes 3 to clients.
     defaultDepth: 2,
     maxDepth: 3,
     localization: {
@@ -95,37 +92,29 @@ const payloadConfig = (overrides?: Partial<Config>) => {
       filterAvailableLocales,
     },
     // Lets a global opt into per-locale publish status. The root flag changes
-    // nothing on its own: Payload forces `localizeStatus` off per entity unless
-    // this is set, and only a global that also sets
-    // `versions.drafts.localizeStatus` behaves differently
-    // (`dist/globals/config/sanitize.js`). Two do — the Sahaj Atlas and
-    // WeMeditate Web translations — so "published in French" becomes a fact
-    // `availableLocales` can gate on. It grants no access and hides no field.
+    // nothing alone: Payload forces `localizeStatus` off per entity unless this is
+    // set (`dist/globals/config/sanitize.js`), so only a global also setting
+    // `versions.drafts.localizeStatus` differs. It grants no access, hides no field.
     experimental: {
       localizeStatus: true,
     },
-    // CORS is intentionally open. Per-client origin enforcement is server-side:
-    // `validateClientOriginHook` (usagePlugin) checks each request's Origin/Referer
-    // against the client's `site.domain`, and the API key gates access. CORS
-    // preflight is anonymous — the browser omits Authorization, so the server
-    // cannot return a per-client allowlist at preflight time. `origins: '*'` lets
-    // embedded Atlas widgets' preflight succeed on any host page; Payload omits
-    // Access-Control-Allow-Credentials for `'*'`, so cookie-based admin sessions
-    // stay protected (the static `csrf` list below is unchanged). See #509.
-    // `headers` APPENDS to Payload's default allow-list (Authorization etc. stay).
-    // Both ride cross-origin requests from the Atlas widget, so each must clear
-    // preflight: the live-preview secret on draft reads (#575), and the Turnstile
-    // token on every registration and report. ⚠ A header missing here makes the
-    // browser drop the request unsent, so nothing reaches this server to log.
+    // CORS is open because preflight is anonymous — the browser omits
+    // Authorization — so no per-client allowlist can be returned then. Enforcement
+    // is server-side in `validateClientOriginHook`, and Payload omits
+    // Access-Control-Allow-Credentials for `'*'`, so admin sessions stay safe (#509).
+
+    // `headers` APPENDS to Payload's default allow-list. Both ride cross-origin
+    // requests from the Atlas widget and so must clear preflight: the live-preview
+    // secret on draft reads (#575), and the Turnstile token on registrations and
+    // reports. ⚠ A header missing here makes the browser drop the request unsent.
     cors: { origins: '*', headers: [PREVIEW_SECRET_HEADER, TURNSTILE_TOKEN_HEADER] },
     // The We Meditate entry is the live-preview origin, whose panel reads drafts with the
     // editor's cookie — not the public site, which sends none.
     csrf: [...ownOrigins(), weMeditatePreviewUrl(), serverEnv.SAHAJATLAS_URL],
-    // `routes.admin` stays unset, and so do `admin.routes.account` and
-    // `.reset`: the panel's hrefs and `isAdminPath` spell `/admin`, and two
-    // `adminUrl()` callers spell the other two (`invite.ts`, `Managers.ts`).
-    // Setting any of them fails
-    // `tests/int/admin-route-config.int.spec.ts` (#851).
+    // `routes.admin` stays unset, and so do `admin.routes.account` and `.reset`:
+    // the panel's hrefs and `isAdminPath` spell `/admin`, and two `adminUrl()`
+    // callers spell the other two (`invite.ts`, `Managers.ts`). Setting any of
+    // them fails `tests/int/admin-route-config.int.spec.ts` (#851).
     admin: {
       user: Managers.slug,
       // Widen the timezone picker (and every `timezone: true` companion's enum)
@@ -191,23 +180,15 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     },
     collections,
     globals,
-    // Root-level custom endpoints — for resources that belong to no collection.
-    // Everything else is colocated on its owning collection; see
-    // `docs/rules/endpoints.md`. The OpenAPI spec derives its root-path
-    // exemption from `rootEndpoints` (`rootEndpointPathsFrom`), so registering
-    // there is all it takes to keep `/api/docs` honest.
-    // ⚠ The copy is load-bearing. `sanitizeConfig` pushes Payload's own auth
-    // root endpoints onto this array in place, so passing `rootEndpoints`
-    // itself would grow the exported constant at boot — and that constant is
-    // the list this repo declares, to `openapi-endpoint-coverage.spec.ts` and
-    // to the exemption, which would then publish `/api/access` everywhere.
+    // For resources that belong to no collection; everything else is colocated
+    // (`docs/rules/endpoints.md`). ⚠ The copy is load-bearing: `sanitizeConfig`
+    // pushes Payload's own auth endpoints onto this array in place, growing the
+    // constant the OpenAPI exemption reads until it publishes `/api/access`.
     endpoints: [...rootEndpoints],
     editor: lexicalEditor(),
-    // GraphQL is disabled — this project exposes a REST-only API (see
-    // src/app/(payload)/api/[...slug]/route.ts for the REST handler).
-    // Disabling here keeps the GraphQL schema-building cost out of Payload's
-    // bootstrap and avoids bundling @payloadcms/graphql / graphql into the
-    // server bundle.
+    // GraphQL is disabled — this project exposes a REST-only API, handled by
+    // src/app/(payload)/api/[...slug]/route.ts. Disabling keeps the schema-build
+    // cost out of Payload's bootstrap and @payloadcms/graphql out of the bundle.
     graphQL: { disable: true },
     secret: serverEnv.PAYLOAD_SECRET,
     typescript: {
@@ -230,11 +211,10 @@ const payloadConfig = (overrides?: Partial<Config>) => {
       postgresAdapter({
         pool: {
           connectionString: serverEnv.DATABASE_URL,
-          // Cap the pool so bursts of parallel admin work (e.g. a bulk publish,
-          // whose per-doc queries the driver runs concurrently) can't exhaust the
-          // Railway Postgres connection limit. Size to that limit divided across
-          // running instances — see the pool-sizing notes in
-          // `docs/architecture.md`. Tune via DATABASE_POOL_MAX.
+          // Cap the pool so bursts of parallel admin work (a bulk publish runs its
+          // per-doc queries concurrently) can't exhaust the Railway Postgres
+          // connection limit. Size to that limit divided across running instances —
+          // the pool-sizing notes in `docs/architecture.md`. Tune DATABASE_POOL_MAX.
           max: serverEnv.DATABASE_POOL_MAX,
           idleTimeoutMillis: 30000,
           connectionTimeoutMillis: 10000,
@@ -255,14 +235,10 @@ const payloadConfig = (overrides?: Partial<Config>) => {
         prodMigrations: migrations,
       }),
     ),
-    // Reconcile the Railway preview's admin account, at a committed constant
-    // address, after the migrations above have run. A no-op everywhere else —
-    // see the gate's docblock in `@/plugins/previewAdmin` for why each of its
-    // two conditions is there, and why production is detected by Railway's
-    // environment name rather than NODE_ENV.
-    //
-    // Then start the preview fixture's load, unawaited: `/api/health` reports
-    // its progress, and CI waits for `loaded` (`src/fixture/AGENTS.md`).
+    // Reconcile the Railway preview's admin account at a committed constant
+    // address, after the migrations above — a no-op everywhere else, and its
+    // conditions carry their own why (`@/plugins/previewAdmin`). Then start the
+    // fixture load, unawaited: `/api/health` reports it (`src/fixture/AGENTS.md`).
     onInit: async (payload) => {
       await seedPreviewAdmin(payload)
       startFixtureLoad(payload)
@@ -280,23 +256,10 @@ const payloadConfig = (overrides?: Partial<Config>) => {
       // none, both in `./jobs/queues` — as is why a PR preview runs none.
       autoRun: jobAutoRun(),
     },
-    // Email configuration
-    // - Test/Import/E2E: disabled, to avoid model conflicts and external services.
-    // - Canonical production: Resend.
-    // - Anywhere else: SMTP to Mailpit when SMTP_URL is set; otherwise disabled.
-    //
-    // Production is detected with `isProductionDeployment()` (Railway's
-    // environment name), NOT `NODE_ENV`. This is the same distinction storage
-    // already makes, and for the same reason: **Railway PR previews also run
-    // NODE_ENV=production**, so a NODE_ENV check sent preview mail through
-    // Resend to real addresses. Previews inherit RESEND_API_KEY from production
-    // and are recreated per PR, so this has to hold in code — variable hygiene
-    // on individual preview environments would not survive the next PR.
-    //
-    // There is deliberately no silent fallback transport. Ethereal used to fill
-    // that role, but it deletes messages after a few hours, so a preview link in
-    // a PR was dead before review. Mail now goes to Resend (production only), to
-    // Mailpit (SMTP_URL set), or nowhere at all with a warning.
+    // Production is Railway's environment name, NOT `NODE_ENV`: **Railway PR
+    // previews also run NODE_ENV=production** and inherit RESEND_API_KEY, so a
+    // NODE_ENV check sent preview mail through Resend to real addresses. There is
+    // deliberately no fallback transport — Ethereal deleted mail before review.
     ...(isTestEnvironment || isSeedScript || isE2ETest
       ? {}
       : {
@@ -368,28 +331,20 @@ const payloadConfig = (overrides?: Partial<Config>) => {
       // Usage Plugin: Rate limiting and usage tracking (disabled in E2E tests)
       // Note: 'clients' is auto-excluded as a consumer collection; 'managers' excluded to skip admin users
       usagePlugin({ enabled: !isE2ETest, exclude: ['managers'] }),
-      // Write Guard: anti-spam checks (Turnstile header, URL scan, disposable
-      // email) on client-originated writes, per the policy map in
-      // src/plugins/writeGuard/policies.ts. It now covers the whole public
-      // write surface — the one root endpoint that used to call these helpers
-      // by hand became the `user-messages` collection (#632).
+      // Anti-spam checks (Turnstile header, URL scan, disposable email) on
+      // client-originated writes, per the policy map in
+      // src/plugins/writeGuard/policies.ts. It covers the whole public write
+      // surface: the last root endpoint became the `user-messages` collection (#632).
       writeGuardPlugin(),
-      // Nested docs: adds breadcrumbs + uses the region tree's `parent` field
-      // (Country → Region → Area → Center). Registered before accessPlugin so
-      // the latter sees the injected fields. `parentFieldSlug: 'parent'` tells
-      // the plugin Regions defines its own `parent` (in the Details tab, with
-      // a level-based filter) so it doesn't inject a duplicate into the sidebar.
-      // Config (including the `generateURL` that makes region paths queryable)
-      // lives in REGION_NESTED_DOCS_CONFIG, shared with the test harness — which
-      // builds its own config, so a plugin configured in only one of the two
-      // behaves differently under test than in production.
+      // Breadcrumbs over the region tree's own `parent` field (Country → Region →
+      // Area → Center). Before accessPlugin, so that sees the injected fields.
+      // REGION_NESTED_DOCS_CONFIG is shared with the test harness, which builds its
+      // own config — configure one side only and test and production diverge.
       nestedDocsPlugin(REGION_NESTED_DOCS_CONFIG),
-      // Edge cache (#555): the unified cachePlugin. This registration attaches
-      // the best-effort Cloudflare purge-on-write hooks for the collections that
-      // back cached reads (no-op off production, or unless CLOUDFLARE_ZONE_ID +
-      // CLOUDFLARE_API_KEY are set — safe to ship ahead of the Cache Rule).
-      // Read-header emission lives in `src/middleware.ts` (built-in REST
-      // reads) + the `publicReadCacheHeaders` decorator (custom endpoints).
+      // Edge cache (#555). This registration attaches the best-effort Cloudflare
+      // purge-on-write hooks for the collections behind cached reads — a no-op off
+      // production, or without CLOUDFLARE_ZONE_ID + CLOUDFLARE_API_KEY. Read headers
+      // come from `src/middleware.ts` and the `publicReadCacheHeaders` decorator.
       cachePlugin,
       // Put a computed field's stored inputs back into an include-mode
       // `select`, wherever a field declares them (#1084). Late in the list, so
@@ -400,17 +355,14 @@ const payloadConfig = (overrides?: Partial<Config>) => {
       // `admin.livePreview` (#1204). After `formsPlugin`, which declares
       // `user-submissions`' own preview, and before `accessPlugin`.
       previewNoticePlugin,
-      // Passwordless sign-in (#837): the magic-link field plus the request and
-      // consume endpoints, for every collection the option names. Before
-      // accessPlugin, which must stay last.
-      // Invitations queue on assignment — except under a seed script, whose bulk
-      // writes would otherwise leave production a queue to mail (see the option).
-      // `managersLoginHere` resolves the preview exchange (#840); the sign-in
-      // page's Server Action reads the same entry.
-      // It also wires support impersonation onto the same `managers` entry
+      // Passwordless sign-in (#837): the magic-link field, plus the request and
+      // consume endpoints for every collection the option names. `managersLoginHere`
+      // resolves the preview exchange (#840) and carries support impersonation
       // (`src/plugins/login/impersonation/AGENTS.md`).
       loginPlugin({
         collections: [managersLoginHere()],
+        // Off under a seed script, whose bulk writes would otherwise leave
+        // production a queue of invitations to mail.
         invitations: !isSeedScript,
       }),
       // Access Plugin: Unified RBAC and project visibility (must be LAST to process plugin-created collections)
@@ -420,11 +372,10 @@ const payloadConfig = (overrides?: Partial<Config>) => {
       }),
     ],
     upload: {
-      // Per-chunk stall watchdog (NOT total upload time). Payload's default is
-      // 60s, which large audio uploads on slow/unstable connections can exceed
-      // → unhandled "Upload timeout" rejection (SAHAJCLOUD-40). 5 min gives
-      // generous slack. The Railway/Cloudflare hops don't impose this; it's
-      // purely Payload's default. See plans/...luminous-dusk.md (Track A).
+      // Per-chunk stall watchdog, NOT total upload time. Payload's own 60s default
+      // is exceeded by a large audio upload on an unstable connection, rejecting
+      // unhandled as "Upload timeout" (SAHAJCLOUD-40); 5 min gives slack. Nothing
+      // in the Railway/Cloudflare hops imposes it. See plans/...luminous-dusk.md.
       uploadTimeout: 300000,
       // `tests/unit/next-config-body-limit.spec.ts` pins these against
       // `next.config.ts`'s cap and the per-category limits (#939).

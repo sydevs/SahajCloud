@@ -2,13 +2,11 @@
  * Select up to `limit` items from `items` using weighted random sampling
  * without replacement. Each item's probability is proportional to its weight.
  *
- * - Weights ≤ 0 are treated as 0 (the item will not be sampled as long as any
- *   positive-weight item remains).
- * - If every remaining item has weight 0, the sampler falls back to uniform
- *   random selection so it can still fill up to `limit`.
- * - When `limit >= items.length`, all items are returned (still in weighted
- *   order, which is useful when upstream wants deterministic-ish ordering
- *   for consistent UI rendering).
+ * - A weight ≤ 0 is never sampled while any positive-weight item remains.
+ * - With every remaining weight at 0, selection falls back to uniform, so the
+ *   sampler still fills up to `limit`.
+ * - `limit >= items.length` returns everything, still in weighted order, which
+ *   upstream uses for consistent UI rendering.
  */
 export function weightedSample<T>(
   items: readonly T[],

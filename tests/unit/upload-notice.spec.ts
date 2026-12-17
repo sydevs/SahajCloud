@@ -3,17 +3,14 @@
  *
  * `UploadNotice` — the feedback a multipart save gives nothing for (#888).
  *
- * It needs a DOM because the rule under test spans two provider values and the
- * point is that NEITHER alone is enough. Extracting the predicate would leave
- * the wiring — which hook feeds which half — untested, and the wiring is where
- * this ticket's sibling defects live.
+ * It needs a DOM because the rule spans two provider values and neither alone is
+ * enough. Extracting the predicate would leave the wiring — which hook feeds which
+ * half — untested, and that wiring is where this ticket's sibling defects live.
  *
- * The stand-in reproduces the two `@payloadcms/ui` behaviours the component
- * relies on, both read from
- * `node_modules/@payloadcms/ui/dist/forms/Form/index.js`: `useFormProcessing()`
- * is true from submit until the response settles (and is reset on every early
- * return), and the staged upload sits in form state at the `file` path as a
- * real `File`, written by `<Upload>`'s `useField({ path: 'file' })`.
+ * The stand-in reproduces two `@payloadcms/ui` behaviours, read from
+ * `node_modules/@payloadcms/ui/dist/forms/Form/index.js`: `useFormProcessing()` is true
+ * from submit until the response settles, reset on every early return; and `<Upload>`'s
+ * `useField({ path: 'file' })` puts the staged upload in form state as a real `File`.
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

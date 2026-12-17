@@ -3,16 +3,9 @@
  * creates it.
  *
  * ⚠ **Needed because the import creates drafts, and a draft save skips
- * validation** (`payload/dist/collections/operations/create.js`). Without this
- * a bad value surfaced only at the publish, long after the spreadsheet was put
- * away. Running the real pass means every Events rule — a `maxLength`, a URL
- * or email rule, a select's options, the inactive-contact rule — is enforced
- * here the day it lands, with Payload's own wording.
- *
- * ⚠ **`beforeChangeTraverseFields` is exported by `payload` but undocumented.**
- * `tests/int/event-imports.int.spec.ts` pins what this relies on: a refused
- * value comes back as a column-named reason. Field `beforeChange` hooks run as
- * part of the pass, on a copy, so nothing they write reaches the class.
+ * validation** (`payload/dist/collections/operations/create.js`). Without this a
+ * bad value surfaced only at the publish, long after the spreadsheet was put away.
+ * The real pass enforces every Events rule the day it lands, in Payload's wording.
  */
 
 import type { JsonObject, PayloadRequest, RequestContext, ValidationFieldError } from 'payload'
@@ -39,7 +32,14 @@ function columnOf(rawPath: string): string {
   return path
 }
 
-/** Why Payload would refuse this class, one sentence per field, or none. */
+/**
+ * Why Payload would refuse this class, one sentence per field, or none.
+ *
+ * ⚠ **`beforeChangeTraverseFields` is exported by `payload` but undocumented.**
+ * `tests/int/event-imports.int.spec.ts` pins what this relies on: a refused value
+ * comes back as a column-named reason. Field `beforeChange` hooks run as part of
+ * the pass, on a copy, so nothing they write reaches the class.
+ */
 export async function fieldErrors(
   req: PayloadRequest,
   data: JsonObject,

@@ -14,25 +14,10 @@ import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
 /**
- * Per-region canonical `webUrl` resolution (#634).
- *
- * `webUrl` used to be `SAHAJATLAS_URL + webPath` for every document — one
- * global base, pointing at a host that is `noindex` on three layers. It now
- * resolves to the client that owns the region (or the nearest owning ancestor),
- * falling back to the We Meditate surface.
- *
- * The tree, built once for the suite:
- *
- *   uk                 ← owned by clientUk    (query routing, mount `/classes/`)
- *   ├─ england
- *   │   ├─ greater-london  ← owned by clientLondon (path routing, mount `/map`)
- *   │   │   └─ camden          + one event
- *   │   └─ yorkshire           + one event      → inherits clientUk
- *   france             ← a *disabled* client points here
- *       └─ paris               + one event      → We Meditate fallback
- *
- * Two owners at different depths is the point: it proves nearest-ancestor
- * precedence rather than "some owner was found".
+ * Per-region canonical `webUrl` (#634): the client owning the region, else its nearest owning
+ * ancestor, else the We Meditate surface. Owners sit at two depths on purpose — `uk` (clientUk,
+ * query routing, mount `/classes/`) over `england` over `greater-london` (clientLondon, path
+ * routing, `/map`) — so the suite proves nearest-ancestor precedence, not "some owner was found".
  */
 describe('per-region canonical webUrl', () => {
   let payload: Payload
@@ -57,17 +42,10 @@ describe('per-region canonical webUrl', () => {
     testData.createRegionNode(payload, { prefix: 'mb', slug, level, parent })
 
   /**
-   * Seed a client that owns a region.
-   *
-   * The host and mount a canonical URL is built from live in
-   * the atlas address's own record in `canonical.pages` — job-written from what the CMS observed
-   * on the live page — not in the service's own `site`, which only says which
-   * page is meant. Both `canonical.owned` and a verified snapshot are needed for
-   * a client to actually own anything (#633's trust boundary, consumed by #634).
-   *
-   * **The routing shape comes from `routingProbe`, a sibling of `verified`** (#644)
-   * — so a `path` owner here is one the probe has promoted, which is the only
-   * way a client gets path-shaped canonical URLs.
+   * A canonical URL is built from the atlas address's own `canonical.pages` — job-written from
+   * what the CMS observed on the live page — not from the service's `site`, which only says
+   * which page is meant. Owning anything needs both `canonical.owned` and a verified snapshot
+   * (#633's trust boundary, used by #634); the shape is `routingProbe`, beside `verified` (#644).
    */
   const createOwner = async (args: {
     name: string
@@ -465,13 +443,10 @@ describe('per-region canonical webUrl', () => {
     })
 
     /**
-     * The map-page column is written by the VerifyEmbeds job with a raw
-     * `pool.query`, so Payload's JSON-schema validation of `domain` never runs
-     * on that write — and `splitMountKey` records `url.host`, which keeps a
-     * port that the origin check (port-stripped) would have let through.
-     *
-     * A canonical URL naming a port nobody chose is not one we publish. The
-     * region must fall through as though it had no owner.
+     * The map-page column is written by the VerifyEmbeds job with a raw `pool.query`, so
+     * Payload's JSON-schema validation of `domain` never runs on that write — and `splitMountKey`
+     * records `url.host`, which keeps a port the port-stripped origin check would have let
+     * through. A canonical URL naming a port nobody chose must fall through as though unowned.
      */
     it('refuses a verified host that is not a bare host, and falls through', async () => {
       const { docs } = await payload.find({
@@ -634,11 +609,10 @@ describe('per-region canonical webUrl', () => {
       expect(many.counts.regions).toBe(1)
       expect(many.counts.clients).toBe(1)
 
-      // …and every document actually resolved one. Counting queries alone would
-      // pass just as happily if the resolver returned null for all of them,
-      // which is the cheapest possible way to issue two queries.
-      // `select` is cast to `never` above (it names virtual fields), so the docs
-      // come back untyped — narrow to just what is asserted.
+      // …and every document actually resolved one. Counting queries alone would pass just as
+      // happily if the resolver returned null for all of them, which is the cheapest way to
+      // issue two queries. `select` is cast to `never` above (it names virtual fields), so the
+      // docs come back untyped.
       const resolved = many.result.docs as Array<{ webUrl?: string | null }>
       expect(resolved.length).toBeGreaterThan(1)
       for (const doc of resolved) {
@@ -668,17 +642,10 @@ describe('per-region canonical webUrl', () => {
     })
 
     /**
-     * The cost a canonical fallback client adds (#652), and where it lands.
-     *
-     * `sy-atlas-config` backs no other read on this path, so naming a fallback
-     * client genuinely adds queries where there were none: the global, then the
-     * row it names. Both are memoized on the request, so the guarantee is the
-     * same shape as the case above — a fixed number per **request**, never per
-     * document.
-     *
-     * Read against `paris`, the region nothing owns, because an owned region
-     * short-circuits before the question is asked — which is also why the two
-     * cases above still count one `clients` query rather than two.
+     * The cost a canonical fallback client adds (#652): `sy-atlas-config` backs no other read on
+     * this path, so naming one genuinely adds the global plus the row it names. Both are memoized
+     * on the request, so the guarantee keeps its shape: a fixed number per **request**, never
+     * per document. Read against `paris`, because an owned region short-circuits before the ask.
      */
     it('costs one more clients query per request with a fallback client, whatever N', async () => {
       // A fresh owner rather than one of the two above: the invalid-host case
@@ -742,12 +709,10 @@ describe('per-region canonical webUrl', () => {
         expect(resolved.length).toBeGreaterThan(1)
         for (const doc of resolved) expect(doc.webUrl).toContain(FALLBACK_DOMAIN)
 
-        // Precedence, asserted where it actually lives. `ownerPageTarget`
-        // takes one owner and knows nothing about rank. What makes an owned
-        // region immune to the fallback is that `ownerForRegion` returns
-        // before resolving one. So this reads an OWNED region with the fallback
-        // still configured and asserts both halves: the owner's host answers,
-        // and the fallback was never queried — `clients` stays at 1, not 2.
+        // Precedence lives in `ownerForRegion`, which returns before resolving a fallback;
+        // `ownerPageTarget` takes one owner and knows nothing about rank. So an OWNED region is
+        // read with the fallback still configured, and both halves are asserted: the owner's
+        // host answers, and the fallback was never queried — `clients` stays at 1, not 2.
         const owned = await countFinds(() =>
           payload.find({
             collection: 'regions',

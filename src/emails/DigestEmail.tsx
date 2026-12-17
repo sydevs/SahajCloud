@@ -179,11 +179,8 @@ function ItemTable({ accent, rows }: { accent: string; rows: ItemTableRow[] }) {
 }
 
 /**
- * One event's new registrants, each in a white card like a class's: name, a
- * reply link and the date they come on one line, then every answer indented
- * under a bar in the brand colour (owner decision, 2026-12-05). A rule above
- * every class but the first keeps one class's people from running into the
- * next's.
+ * One event's new registrants, in a white card like a class's (owner decision,
+ * 2026-12-05); the rule above every card but the first separates the classes.
  *
  * ⚠ The white is a table cell's background, which Outlook's Word engine draws;
  * it drops one on a `<div>`.
@@ -250,20 +247,16 @@ function RegistrationCards({
 }
 
 /**
- * One manager's digest for one role: what is open, how it is going, and who
- * signed up.
+ * One manager's digest for one role: what is open, how it is going, and who signed up.
  *
- * ⚠ **One email per role, and the role is the subject line.** A manager who
- * runs a class, looks after a region and administers the map does three
- * different jobs, and a single email mixing them would make every section
- * somebody else's problem. `ROLES` in `buildDigest` names the role; this
- * template takes the words rather than the role.
+ * ⚠ **One email per role, and the role is the subject line.** A manager who runs a class,
+ * looks after a region and administers the map does three different jobs, and one email
+ * mixing them makes every section somebody else's problem.
  *
- * ⚠ **It is email only, and English only.** Every string is an admin-facing
- * label, not visitor copy — `resolveEmailStrings` serves the registrant
- * templates (`docs/rules/email.md`). A section that failed to build is left
- * out, never rendered empty, which is what stops one broken query emptying the
- * email.
+ * ⚠ **It is email only, and English only.** Every string is an admin-facing label, not
+ * visitor copy — `resolveEmailStrings` serves the registrant templates
+ * (`docs/rules/email.md`). A section that failed to build is left out, never rendered
+ * empty, so one broken query cannot empty the email.
  */
 export function DigestEmail({
   closingNotes,

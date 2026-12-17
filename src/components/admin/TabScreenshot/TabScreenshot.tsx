@@ -6,12 +6,11 @@ import { Button } from '@payloadcms/ui'
 import React from 'react'
 
 /**
- * Renders an orientation aid above a translations tab — a link to the
- * Figma design or other reference URL for the screen being translated.
+ * An orientation aid above a translations tab: a link to the Figma design or
+ * other reference URL for the screen being translated. UI-only.
  *
- * Wired in by `buildTranslationTabs` whenever a leaf group declares a
- * `screenshot` in `translationsSchema.json`. UI-only — does not read or
- * write any field data.
+ * `buildTranslationTabs` wires it in wherever a leaf group declares a
+ * `screenshot` in `translationsSchema.json`.
  */
 const TabScreenshot: UIFieldClientComponent = ({ field }) => {
   const custom = field?.admin?.custom as { screenshot?: string; caption?: string } | undefined

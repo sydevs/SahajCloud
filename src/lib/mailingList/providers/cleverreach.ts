@@ -16,10 +16,8 @@ const CLEVERREACH_HOST = 'https://rest.cleverreach.com'
  * As much of CleverReach's receiver object as this adapter reads.
  *
  * Every flag is `unknown` because the same key arrives as a number, a numeric
- * string or a boolean depending on the endpoint, so each is read through
- * `flagged` rather than compared to a value. `active` is CleverReach's computed
- * answer and `activated` the timestamp an upsert writes; both are read because
- * which one a group-receiver read carries is the endpoint's choice, not ours.
+ * string or a boolean by endpoint, so each is read through `flagged`. `active`
+ * and `activated` are both read: which one arrives is the endpoint's choice.
  */
 type Receiver = {
   active?: unknown
@@ -31,16 +29,9 @@ type Receiver = {
 /**
  * Subscribe one address to a CleverReach group.
  *
- * The only adapter that needs **two** credentials: CleverReach issues a Bearer
- * token for a client id and secret, so `apiKey` holds the secret and
- * `clientId` the id of the OAuth app the operator created in their own
- * account. The token is minted per call on purpose — delivery volume is low,
- * and a module-level cache would not survive a Railway restart in any useful
- * way.
- *
- * Double opt-in is CleverReach's own: the receiver goes in inactive and the
- * confirmation mail is sent by a flow the operator names, which is why this
- * adapter can report `pending` where Brevo and Klaviyo cannot.
+ * The only adapter needing **two** credentials: CleverReach mints a Bearer token
+ * per call from the operator's own OAuth app, so `apiKey` holds that app's secret
+ * and `clientId` its id. A module-level cache would not survive a Railway restart.
  */
 async function subscribeCleverReach(args: SubscribeArgs): Promise<MailingListResult> {
   const { config, email, name, locale, source, userAgent, hostUrl, signal } = args
@@ -89,6 +80,9 @@ async function subscribeCleverReach(args: SubscribeArgs): Promise<MailingListRes
       return statusFailure(upsert.status, detail)
     }
 
+    // Double opt-in is CleverReach's own: the upsert left the receiver inactive
+    // and a flow the operator names sends the mail, which is why this adapter can
+    // report `pending` where Brevo and Klaviyo cannot.
     if (!doubleOptIn) return { ok: true, status: 'subscribed' }
 
     // CleverReach's own record of the opt-in. Both values are client-reported
@@ -158,9 +152,7 @@ async function existingReceiver(
   return null
 }
 
-/**
- * One Bearer-authenticated REST v3 call. A `body` makes it a POST.
- */
+/** One Bearer-authenticated REST v3 call. A `body` makes it a POST. */
 function authed(
   path: string,
   { token, signal, body }: { token: string; signal: AbortSignal; body?: unknown },
@@ -209,12 +201,9 @@ async function accessToken(
 /**
  * What a refused confirmation send leaves behind.
  *
- * ⚠ By this call the receiver is already on the group with `activated` at 0,
- * which reads the same whether the mail went out or not. So only a status that
- * says CleverReach did **not** process the call earns another attempt, and 429
- * is the one that says it: anything else, a 5xx included, is retried into a
- * second confirmation mail to the same person. Stopping costs one subscription,
- * which the visitor completes by submitting the form again.
+ * ⚠ The receiver is already on the group with `activated` at 0, which reads the
+ * same whether the mail went out or not. So only 429, CleverReach saying it did
+ * not process the call, earns a retry; a 5xx retried sends a second mail.
  */
 function sendFailure(status: number, message: string): MailingListFailure {
   const failure = statusFailure(status, message)
@@ -230,10 +219,8 @@ function refused(message: string): MailingListFailure {
  * The two credentials only this provider takes, trimmed, and which of them the
  * row is missing.
  *
- * Both entry points ask before their first call: neither question needs a
- * provider to answer it, and a flow id missing while the checkbox is ticked
- * would put the address in inactive and never ask it to confirm — a
- * subscription nothing can complete.
+ * Both entry points ask before their first call: a flow id missing while the
+ * checkbox is ticked leaves the address inactive and never asks it to confirm.
  */
 function credentials(config: MailingListConfig): {
   clientId: string
@@ -260,16 +247,11 @@ function flagged(value: unknown): boolean {
 }
 
 /**
- * Whether CleverReach is holding this receiver back: deactivated, or on the
- * account blocklist.
+ * Whether CleverReach is holding this receiver back: deactivated, or blocklisted.
  *
- * ⚠ `flagged`'s deliberate opposite, in one character. `NaN` is not `> 0` and
- * is `!== 0`, so a shape `Number` cannot read counts as set here and as unset
- * there. `deactivated` is a timestamp, and nothing proves CleverReach spells
- * one as a number on every endpoint — spelled as a date string it would read as
- * "never deactivated", and the upsert that carries `activated` would then
- * re-subscribe an opt-out. Refusing a live address costs one delivery. The
- * other direction costs a sender reputation.
+ * ⚠ `flagged`'s deliberate opposite, in one character: `NaN` is `!== 0` but not
+ * `> 0`, so a shape `Number` cannot read counts as set here. A `deactivated` date
+ * string read as "never deactivated" would let the upsert re-subscribe an opt-out.
  */
 function suppressed(value: unknown): boolean {
   if (value === undefined || value === null || value === false || value === '') return false

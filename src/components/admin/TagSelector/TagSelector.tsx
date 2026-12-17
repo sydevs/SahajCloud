@@ -57,41 +57,12 @@ export interface TagSelectorProps {
 }
 
 /**
- * Tag Selector Component
+ * Tags as icon buttons in a grid, one selectable at a time or many with
+ * `hasMany`. Controlled: the parent owns the value.
  *
- * A pure UI component that displays tags as icon buttons in a grid layout.
- * Works with any number of tag options, displays them as circular buttons.
- * Selected state is highlighted with tag's color (if available) or success color.
- *
- * Features:
- * - Visual icon-based tag selection
- * - Support for optional tag colors (uses success color if no color defined)
- * - Multi-select support via hasMany prop
- * - Keyboard navigation (Enter/Space to toggle)
- * - Responsive grid layout with flex-wrap
- *
- * Accessibility:
- * - Uses `role="listbox"` with `aria-multiselectable` for the container
- * - Uses `role="option"` with `aria-selected` for individual tags
- * - Supports `aria-readonly` when in read-only mode
- * - Full keyboard support for selection
- *
- * Selection states:
- * - Unselected: White/neutral background, original SVG colors
- * - Selected with color: Tag's color as background, white SVG (via CSS filter)
- * - Selected without color: Success color background, white SVG
- *
- * This is a controlled component - parent must manage value state.
- *
- * @example
- * ```tsx
- * <TagSelector
- *   value={selectedTagIds}
- *   onChange={setSelectedTagIds}
- *   options={tags}
- *   hasMany={true}
- * />
- * ```
+ * A selected tag takes its own colour as the background, falling back to the
+ * success colour, and its SVG is turned white by a CSS filter. The container is
+ * a `listbox` of `option`s, which is what a screen reader reads.
  */
 export const TagSelector: React.FC<TagSelectorProps> = ({
   value,
@@ -155,7 +126,6 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
         if (!canDeselect()) return
         onChange([])
       } else {
-        // Directly switch to new tag
         onChange([tagId])
       }
     }

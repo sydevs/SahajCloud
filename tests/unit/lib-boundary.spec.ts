@@ -4,40 +4,10 @@ import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * `src/lib/` is for code shared across owners. A module in there with exactly
- * **one** consumer is not shared — it is that consumer's private code sitting in
- * the commons, importable by anything, and read by anyone tracing the feature
- * as though it were general-purpose (`src/AGENTS.md`,
- * rule 4).
- *
- * The rule predates this test and had drifted anyway: five modules had a single
- * consumer each. It only holds if something checks, so this does.
- *
- * **Counting has three traps**, each of which produced a wrong answer while
- * this was being written:
- *
- * 1. **Barrel re-exports.** `recipients.ts` looked single-consumer by direct
- *    import and has three, two of them reaching it through
- *    `lib/notifications/index.ts`.
- * 2. **Sibling relative imports.** `browserRendering.ts` is imported by
- *    `./verifyEmbed` next door, which a `@/lib/...` search never sees.
- * 3. **`scripts/` and `seeds/`.** The email preview scripts import senders
- *    directly, and a seed importer is the second owner of several lib modules.
- *    Both trees were outside the graph until #681, which made `mapbox/geocoder`
- *    read as single-consumer the moment a `src/lib` re-export of its
- *    `RegionLevel` was removed.
- *
- * So consumers are counted over `src/`, `scripts/`, `seeds/` and the root config
- * in `ROOT_CONSUMERS`, in every import form. `tests/` is deliberately outside
- * the graph: nearly every lib module has a spec, so counting one would read as
- * "shared" for exactly the private helpers this catches.
- *
- * A module consumed **only from inside `src/lib`** is exempt: that is a shared
- * module decomposed into parts (a barrel and its members. An integration seam
- * kept separate so it unit-tests without booting its caller). The folder is the
- * unit there, and whether it is shared is answered by its entry point. What
- * this catches is the other shape — a lib module private to exactly one owner
- * *outside* lib.
+ * `src/lib/` is for code shared across owners. A module in there with exactly **one** consumer is
+ * not shared — it is that consumer's private code sitting in the commons, importable by anything
+ * and read as general-purpose by anyone tracing the feature (`src/AGENTS.md`, rule 4). The rule
+ * predates this check and had drifted: five modules had a single consumer each.
  */
 
 const ROOT = resolve(__dirname, '../..')
@@ -71,16 +41,10 @@ function libModules(): string[] {
 const ROOT_CONSUMERS = ['next.config.ts']
 
 /**
- * Every import in the tree, resolved, as `target module → files importing it`.
- *
- * Built in **one pass over the files**, not one pass per lib module. The first
- * version scanned every source for each of ~150 modules. It ran in 1.4s alone
- * and then timed out at 8s inside the parallel unit lane, which is the only
- * place it actually runs. Inverting it is ~50ms.
- *
- * Both import forms resolve to the same key — an absolute path without
- * extension — so `@/lib/notifications/recipients`, a barrel's `./recipients`
- * and a sibling's `./recipients` all land together.
+ * Every import in the tree, as `target module → files importing it`. One pass over the files, not
+ * one per lib module: per-module scanning ran 1.4s alone and timed out at 8s in the parallel unit
+ * lane. Both import forms resolve to one key, an absolute path without extension, so a sibling's
+ * `./recipients` and `lib/notifications/index.ts`'s re-export both count against `recipients.ts`.
  */
 function buildImportGraph(files: string[]): Map<string, Set<string>> {
   const graph = new Map<string, Set<string>>()
@@ -114,22 +78,10 @@ function consumersOf(specifier: string, graph: Map<string, Set<string>>): string
 }
 
 /**
- * Modules that already had one consumer when this check was introduced.
- *
- * A recorded baseline, not an approval: the rule is new to an existing tree, so
- * failing on everything at once would have meant either an unreviewable reshuffle
- * or no check at all. New violations fail. These are the backlog, and the list
- * should only ever shrink.
- *
- * Each is one of two shapes. Some are genuinely one owner's private helper and
- * should move (`utilities/weightedSample` belongs to the AppCards endpoint).
- * Others are the entry point of a cohesive lib folder whose *other* files have
- * different owners — `atlasSidebar/getAtlasSidebarData` reads what `cache.ts`
- * invalidates for jobs and Events hooks — and those should be justified here
- * rather than moved, since moving one file would split a working module.
- *
- * Adding an entry requires the second kind of reason. "Pre-existing" is not one
- * for anything written after this test.
+ * Modules that already had one consumer when this check was introduced: a baseline, not an
+ * approval, and a list that should only ever shrink. An entry is either one owner's private helper
+ * that should move (`utilities/weightedSample`), or the entry point of a cohesive folder whose
+ * other files have other owners, justified here, not moved. Only the second admits a new entry.
  */
 const KNOWN_SINGLE_CONSUMER = new Set<string>([
   '@/lib/atlasSidebar/getAtlasSidebarData',
@@ -155,6 +107,10 @@ const KNOWN_SINGLE_CONSUMER = new Set<string>([
 ])
 
 describe('src/lib holds shared code only', () => {
+  // `scripts/` and `seeds/` are in the graph because the email preview scripts import senders
+  // directly and a seed importer is the second owner of several lib modules; both were outside it
+  // until #681. `tests/` stays outside: nearly every lib module has a spec, so counting one would
+  // read as "shared" for exactly the private helpers this catches.
   const graph = buildImportGraph([
     ...['src', 'scripts', 'seeds'].flatMap((dir) => sourceFiles(join(ROOT, dir))),
     ...ROOT_CONSUMERS.map((file) => join(ROOT, file)),

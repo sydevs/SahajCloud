@@ -6,22 +6,18 @@ import { PREVIEW_SECRET_HEADER } from '@/lib/utilities/previewSecret'
 import { publicReadCacheHeaders } from '@/plugins/cache/cacheHeaders'
 
 /**
- * A request as a custom endpoint sees one. Only the headers matter here: the
- * decorator reads the live-preview header's PRESENCE rather than asking the
- * access layer whether it is valid.
- *
- * ⚠ **That asymmetry is the point, and it used to be a bug.** The validated
- * verdict is stamped on `req.context` by `resolveLivePreviewHook`. Every
- * endpoint that calls this reads through `asTrustedReq`, which clones the
- * context so its `SKIP_VALIDATION` flag cannot leak back — so the stamp lands
- * on the clone and the request handed here never carries it. Asking for
- * validity returned `false` for every preview read on those routes, and
- * stamped a draft-bearing response `public, s-maxage=…` with
- * `Vary: Authorization`, where it could be replayed to anyone sharing the key.
+ * A request as a custom endpoint sees one. Only the headers matter: the decorator
+ * reads the live-preview header's PRESENCE, never the access layer's verdict.
  */
 const reqWith = (headers: Record<string, string> = {}): PayloadRequest =>
   ({ headers: new Headers(headers) }) as unknown as PayloadRequest
 
+/**
+ * ⚠ **The presence check is the point, and asking for validity was the bug.**
+ * `asTrustedReq` clones `req.context`, so the validated verdict stamped there by
+ * `resolveLivePreviewHook` never reaches this request: validity read `false` for
+ * every preview, stamping drafts `public, s-maxage=…` for anyone sharing the key.
+ */
 describe('publicReadCacheHeaders', () => {
   it('returns private, no-store when the live-preview header is present', () => {
     expect(

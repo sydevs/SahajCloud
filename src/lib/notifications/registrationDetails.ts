@@ -107,14 +107,10 @@ function formatMinutesOfDay(minutes: number, locale?: LocaleCode | null): string
 /**
  * Start–end time span with the timezone, e.g. `7:00 PM – 8:30 PM GMT+1`.
  *
- * `endTime` is a same-day local wall-clock string, so it is formatted **as
- * written** rather than by reconstructing an instant. Deriving the end from a
- * real-time offset off the start is wrong across a DST transition: on the day
- * London leaves BST, a 01:00–03:00 event spans two wall-clock hours but three
- * real ones, and an offset-derived end renders as 2:00 AM.
+ * `endTime` is a same-day wall-clock string, formatted **as written**: deriving the
+ * end from a real-time offset renders a 01:00–03:00 event as 2:00 AM on the day BST ends.
  *
- * With no (or a malformed, or a non-increasing) end time, the span collapses to
- * the start alone.
+ * With no, malformed or non-increasing end time, the span collapses to the start.
  */
 function timeSpan(schedule: Schedule, locale?: LocaleCode | null): string {
   const timezone: string = schedule.firstDate_tz || 'UTC'

@@ -84,12 +84,10 @@ export function prepareUpload(filename: string, data: Buffer): PreparedUpload {
 }
 
 /**
- * Why the header cannot be used, or null.
- *
- * ⚠ **An unrecognised header is a refusal, not an ignored column.** A
- * misspelled `titel` would otherwise drop every title in the file silently.
- * A header starting with `#` is the one exception: the skipped-rows file's
- * `#error` column, which is meant to come back with the fixed rows.
+ * ⚠ **An unrecognised header is a refusal, not an ignored column**: a misspelled
+ * `titel` would otherwise drop every title in the file silently. The one exception
+ * is a header starting with `#` — the skipped-rows file's `#error`, which is meant
+ * to come back with the fixed rows.
  */
 function checkHeader(names: readonly string[]): string | null {
   const named = names.filter(Boolean)

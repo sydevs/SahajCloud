@@ -4,11 +4,8 @@
  *
  * **Generated, never hand-edited, and that is the point.** A router that calls
  * `/api/atlas/wix/*` has to agree with that endpoint about `status`, `redirect`,
- * `head` and `cacheSeconds`; the two live in this repo and change together. A
- * snippet in a wiki for a non-technical volunteer to adapt is the version that
- * silently stops agreeing — and the people installing this manage one site each,
- * across 13 national organisations, with no way to tell a stale snippet from a
- * current one.
+ * `head` and `cacheSeconds`; the two change together in this repo. A snippet in
+ * a wiki for a volunteer to adapt silently stops agreeing, and nobody can tell.
  *
  * Pure strings, no React, so the Install tab renders them and
  * `tests/unit/wix-templates.spec.ts` pins them against the endpoint's own shape.
@@ -32,9 +29,8 @@ export interface InstallValues {
    * The same address with its slash, as a volunteer reads it — `/free-classes`.
    *
    * Carried beside `prefix` rather than derived at each use: the generated code
-   * needs the bare segment and every instruction needs the address, and
-   * composing one from the other in nine places is nine chances to drop the
-   * slash in a sentence a volunteer then follows literally.
+   * needs the bare segment and every instruction needs the address, and doing it
+   * in nine places is nine chances to drop a slash a volunteer follows literally.
    */
   atlasUrl: string
   /** The page's whole address, as its server sends it in `page`. */
@@ -88,12 +84,9 @@ const js = (value: string): string => JSON.stringify(value)
  * `backend/routers.js` — the router and the sitemap, for one prefix.
  *
  * ⚠ **Every failure still renders the page.** A timeout, a 5xx or a network
- * error gives the root a generic head and a sub-route `robots: noindex`, and
- * neither ever becomes a Wix error page: the widget boots client-side and shows
- * the real atlas regardless, so a visitor must never see our outage. An
- * unindexed sub-route is the conservative half of that — publishing a page with
- * a generic title under a specific URL is what teaches a crawler the wrong
- * thing.
+ * error gives the root a generic head and a sub-route `robots: noindex`, never a
+ * Wix error page: the widget boots client-side and shows the real atlas anyway.
+ * A generic title under a specific URL is what teaches a crawler the wrong thing.
  *
  * ⚠ **`notFound()` is reserved for a real 404**, which only our answer can
  * establish. An endpoint we could not reach is not evidence that the page does

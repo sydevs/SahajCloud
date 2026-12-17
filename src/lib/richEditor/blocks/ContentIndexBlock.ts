@@ -18,12 +18,9 @@ type ParamsBuilder = (siblingData: Record<string, unknown>) => string | null
 /**
  * Where each content type's list lives, and how its filters reach the query.
  *
- * One mechanism, so an entry cannot half-declare two: every filtered type
- * names a `ParamsBuilder`, and `lectures` names none because
- * `/for-audience` evaluates audiences from runtime user context and ignores
- * `where`. A builder joins its own clauses, never the separator around them —
- * `computeApiEndpoint` owns that, which is what lets `lectures` come out as
- * `?limit=n` rather than `?&limit=n`.
+ * One mechanism, so an entry cannot half-declare two: every filtered type names
+ * a `ParamsBuilder`, and `lectures` names none because `/for-audience` evaluates
+ * audiences from runtime user context and ignores `where`.
  */
 const CONTENT_TYPE_CONFIG: Record<string, { basePath: string; params?: ParamsBuilder }> = {
   meditations: {
@@ -64,8 +61,7 @@ function inListParams(filterField: string, queryParam: string, extra?: string): 
  * `isParent` is excluded because a parent category names no meditation of its
  * own. `order` is not unique — three of production's featured moods share
  * `order: 1` — so `id` breaks ties; `id` not `title`, so the order matches in
- * every locale. Payload splits a comma-joined `sort` into keys (3.93,
- * `sanitizeSortParams`).
+ * every locale. Payload splits a comma-joined `sort` into keys (3.93, `sanitizeSortParams`).
  */
 function userChoiceParams(siblingData: Record<string, unknown>): string | null {
   const option = USER_CHOICE_FEATURED.find(({ value }) => value === siblingData.userChoiceFeatured)
@@ -81,6 +77,9 @@ function userChoiceParams(siblingData: Record<string, unknown>): string | null {
 /**
  * afterRead hook for the virtual `apiEndpoint` field.
  * Computes a ready-to-use API endpoint URL from the block's type, selected filters, and limit.
+ *
+ * A `ParamsBuilder` joins its own clauses and never the separator around them,
+ * which is what lets `lectures` come out as `?limit=n` rather than `?&limit=n`.
  */
 export const computeApiEndpoint: FieldHook = ({ siblingData }) => {
   const type = siblingData?.type as string | undefined

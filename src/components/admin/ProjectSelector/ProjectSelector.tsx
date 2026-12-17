@@ -66,8 +66,8 @@ const ProjectSelector = () => {
     return options
   }, [user])
 
-  // A non-admin with a single project has nothing to switch to — show the
-  // project's logo + name as a header instead of a "Current Project" selector.
+  // A non-admin with a single project has no second project to choose — show
+  // the project's logo + name as a header, not a "Current Project" selector.
   if (user?.type !== 'admin' && projectOptions.length <= 1) {
     return (
       <div style={containerStyle}>

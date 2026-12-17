@@ -28,16 +28,14 @@ export function getServerUrl(): string {
 }
 
 /**
- * The fixed `pr-<n>` address, on a Railway preview only.
- *
- * Read through `railwayEnvironmentName()`, the one module that knows Railway
- * sets two variables for this: no schema describes either, and reading only the
- * newer one answers `undefined` on an environment carrying only the legacy one.
- * The **name** decides, not `RAILWAY_PUBLIC_DOMAIN` — the same answer the gate
- * and the sign-in bypass read, so a deployment cannot compose links for an
- * address nothing serves it at.
+ * The fixed `pr-<n>` address, on a Railway preview only. The **name** decides,
+ * not `RAILWAY_PUBLIC_DOMAIN` — the same answer the gate and the sign-in bypass
+ * read, so a deployment cannot compose links for an address nothing serves it at.
  */
 function previewServerUrl(): string | undefined {
+  // `railwayEnvironmentName()` is the one reader of the two variables Railway
+  // sets for this: no schema describes either, and reading only the newer one
+  // answers `undefined` on an environment carrying only the legacy one.
   const pr = previewNumberFromEnvironmentName(railwayEnvironmentName())
   return pr ? previewOrigin(pr) : undefined
 }
@@ -46,14 +44,12 @@ function previewServerUrl(): string | undefined {
  * The origins a cookie-authenticated request may come from: this deployment's
  * own public URL, and the Railway domain it is actually served on.
  *
- * ⚠ **Both entries are load-bearing on a preview, and the first one is new.**
- * Through the Worker a reviewer's browser sends `Origin:` the fixed address, so
- * without it here Payload's `csrf` list did not hold the origin — the session
- * cookie was ignored, and each write (an upload, a save) answered 403 as an
- * anonymous caller while page loads, which send no `Origin`, kept working.
- * Fixing `getServerUrl()` alone reproduces that 403 from the other side, which
- * is why the two changed together. CI's own fill is unaffected either way: a
- * bearer request carries no cookie and no `Origin`.
+ * ⚠ **Both entries are load-bearing on a preview.** Through the Worker a
+ * reviewer's browser sends `Origin:` the fixed address, so without it here
+ * Payload's `csrf` list does not hold the origin — the session cookie is
+ * ignored, and each write (an upload, a save) answers 403 as an anonymous caller
+ * while page loads, which send no `Origin`, keep working. CI's own fill is
+ * unaffected: a bearer request carries no cookie and no `Origin`.
  */
 export function ownOrigins(): string[] {
   const domain = railwayPublicDomain()

@@ -1,27 +1,16 @@
+/**
+ * ⚠ **Keep this module free of heavy runtime imports.** The Install tab is a `'use client'`
+ * component and reaches {@link splitMountKey} here through `@/lib/clients/site`, so a top-level
+ * import lands in an admin browser chunk. That is why the `jsonSchema` call sits in `Clients.ts`:
+ * declaring it here would ship `zod` to the browser to describe a shape only the server validates.
+ */
 import type { ClientMapPageRecord } from '@/payload-types'
 
 /**
- * The `canonical.pages` contract — what the CMS itself has confirmed about one
- * map page, and the ladder that takes a repeatedly broken one out of service.
- *
- * Pure and side-effect free: {@link nextVerificationState} is the whole state
- * machine, and the column's JSON Schema — built from the const arrays below —
- * sits at its field in `Clients.ts`. Nothing here loads a page, reads a request,
- * or touches Payload, so the three-strikes rule, the `inconclusive` exemption
- * and the backoff are unit-testable on their own.
- *
- * ⚠ **Keep this module free of heavy runtime imports.** The Install tab is a
- * `'use client'` component and reaches {@link splitMountKey} here through
- * `@/lib/clients/site`, so a top-level import lands in an admin browser chunk. That is why the
- * `jsonSchema` call moved to `Clients.ts` — declaring it here would ship `zod`
- * to the browser to describe a shape only the server validates.
- *
- * **Why the server attests rather than the widget** (#633 follow-up): the report
- * endpoint is reachable by anyone holding a published key from an allowed
- * origin. If a public canonical URL were shaped by what a client *reported*, a
- * forged report could reshape it. So a report only ever nominates a candidate;
- * `verified` below — written solely by the verification job from what it
- * observed on the live page — is what a canonical URL may be built from.
+ * The `canonical.pages` contract — what the CMS itself has confirmed about one map page, and the
+ * ladder that takes a repeatedly broken one out of service. Pure and side-effect free:
+ * {@link nextVerificationState} is the whole state machine, so the three-strikes rule, the
+ * `inconclusive` exemption and the backoff are unit-testable on their own.
  */
 
 /** Definitive failures — the embed is genuinely not working. These count. */
@@ -45,21 +34,15 @@ export const VERIFICATION_INCONCLUSIVE_REASONS = [
 type VerificationInconclusiveReason = (typeof VERIFICATION_INCONCLUSIVE_REASONS)[number]
 
 /**
- * What each post-install SEO check looks at (#1055). Each is something a
- * volunteer can get wrong at a step the Install tab names, and nothing else — a
- * failure naming no step to redo is a red light with no action behind it.
+ * What each post-install SEO check looks at (#1055). Each names a step the Install tab shows a
+ * volunteer to redo — a failure naming none is a red light with no action behind it.
  *
- * - `title`, `canonical` — the rendered value is the endpoint's (the page
- *   itself, where it answered no canonical). Fails when the router is not
- *   calling us, or discards `head`.
- * - `json-ld` — a `ld+json` block carries the node the endpoint answered.
- * - `body` — the crawlable children are present.
- * - `sitemap` — a sitemap the site publishes lists the sampled page. Fails when
- *   the site was never republished after the router was added.
- * - `language` — the site's own pages are in the language the service's
- *   setting names, where the host asks the CMS in that setting
- *   (`asksInSiteLanguage`). The one check owned by a field, not a step: the
- *   Install tab marks it on the language picker.
+ * `title`, `canonical`: the rendered value is the endpoint's, or the page's own where it answered
+ * no canonical; fails where the router is not calling us, or discards `head`. `json-ld`: a
+ * `ld+json` block carries the node the endpoint answered. `body`: the crawlable children are
+ * present. `sitemap`: a published sitemap lists the sampled page, so it fails where the site was
+ * never republished. `language`: the site's own pages are in the service's language setting, where
+ * the host asks the CMS in it (`asksInSiteLanguage`) — marked on that picker, not on a step.
  */
 export const SEO_CHECK_IDS = [
   'title',
@@ -82,29 +65,27 @@ export type SeoCheckId = (typeof SEO_CHECK_IDS)[number]
 export const SEO_CHECK_STATUSES = ['pass', 'fail', 'skipped'] as const
 
 /**
- * One page's stored record, straight off the generated type — one shape and one
- * ladder for every page the map runs on, the service's atlas address included
- * (#1396).
+ * One page's stored record — one shape and one ladder for every page the map runs on, the service's
+ * atlas address included (#1396). The const arrays above are spliced into `mapPageRecordSchema` in
+ * `Clients.ts`, Payload generates `ClientMapPageRecord` from that schema's `title`, and these
+ * aliases derive from it, so the arrays are the single source and this file cannot drift from the
+ * column (#671). `verified` is null until the first success, the only thing a canonical URL may be
+ * built from; `failureCount` counts consecutive *definitive* failures, reset to 0 by any success.
  *
- * The chain is one-directional and worth stating, because it is easy to read the
- * wrong way round: the const arrays above are spliced into
- * `mapPageRecordSchema` in `Clients.ts`, Payload generates
- * `ClientMapPageRecord` from that schema's `title`, and these three aliases
- * derive from the generated type. So the arrays are the single source and this
- * file cannot drift from the column (#671).
- *
- * `verified` is null until the first success — the only thing a canonical URL
- * may be built from. `failureCount` is consecutive *definitive* failures, reset
- * to 0 by any success.
- *
- * ⚠ **`releasedAt` and `seo` only ever reach the atlas address's own record.**
- * Region ownership and the search checks are that page's alone
- * (`seoCheckRun.ts`), so both keys stay absent on every other page rather than
- * taking a shape of their own.
+ * ⚠ **`releasedAt` and `seo` reach only the atlas address's own record.** Region ownership and
+ * the search checks are that page's alone (`seoCheckRun.ts`), so both stay absent on every other.
  */
 export type MapPageRecord = ClientMapPageRecord
 
-/** What the verifier observed on the live page. Job-written, never typed by hand. */
+/**
+ * What the verifier observed on the live page. Job-written, never typed by hand.
+ *
+ * **Why the server attests rather than the widget** (#633 follow-up): the report endpoint is
+ * reachable by anyone holding a published key from an allowed origin, so a canonical URL shaped by
+ * what a client *reported* could be reshaped by a forged report. A report only ever nominates a
+ * candidate; this, written solely by the verification job from what it observed on the live page,
+ * is what a canonical URL may be built from.
+ */
 export type VerifiedEmbed = NonNullable<MapPageRecord['verified']>
 
 /** One check's outcome on one page, off the generated type like its siblings. */
@@ -181,25 +162,16 @@ export const EMPTY_PAGE_RECORD: MapPageRecord = {
 }
 
 /**
- * Fold one run's result into the stored state.
+ * Fold one run's result into the stored state: the whole ladder, in one pure function.
  *
- * The whole ladder in one pure function:
+ * **verified** snapshots and resets the counter. **failed** increments and reports `disable` on
+ * the {@link CANONICAL_FAILURE_LIMIT}th in a row, backing off geometrically so a site down for a
+ * week is not hit daily. **inconclusive** leaves counter and snapshot untouched. `verified` is
+ * never cleared on failure, so the admin panel says what is now broken rather than going blank.
  *
- * - **verified** — record the snapshot, reset the counter, look again tomorrow.
- * - **failed** — increment. On the {@link CANONICAL_FAILURE_LIMIT}th consecutive
- *   failure, report `disable`. Backs off geometrically so a site that is down
- *   for a week isn't hit daily on the way there.
- * - **inconclusive** — logged, but the counter and the last good snapshot are
- *   left exactly as they were; retry in an hour.
- *
- * ⚠ **A strike is the scheduled run's alone** (`countsStrikes`). A press of
- * Check is an observation: its failure is logged and retried like an
- * inconclusive one, so pressing on a broken page cannot run the budget down
- * and release ownership early. Its success still resets the counter.
- *
- * `verified` is deliberately **not** cleared on failure. It is the last thing we
- * actually confirmed, and keeping it lets the admin panel say what is now broken
- * rather than going blank at the moment that matters most.
+ * ⚠ **A strike is the scheduled run's alone** (`countsStrikes`). A press of Check is an
+ * observation, logged and retried like an inconclusive one, so pressing on a broken page cannot
+ * run the budget down and release ownership early. Its success still resets the counter.
  */
 export function nextVerificationState(args: {
   current: MapPageRecord | null | undefined
@@ -260,18 +232,15 @@ export function nextVerificationState(args: {
 }
 
 /**
- * Fold one probe's result into the stored state, and hand back the whole
- * verification so a caller persists one object.
+ * Fold one probe's result into the stored state, and hand back the whole verification so a caller
+ * persists one object.
  *
- * **Asymmetric on purpose, because the failures are asymmetric.** A wrong
- * `path` breaks every deep link and puts 404s in the sitemap. A wrong `query`
- * only produces uglier URLs that still work. So:
- *
- * - **positive** — promote at once, and reset the failed-attempt count.
- * - **negative** — count a failed attempt, and demote only on the
- *   {@link ROUTING_PROBE_FAILURE_LIMIT}th in a row. The count is capped there, so
- *   a host that has been gone for a month does not accumulate forever.
- * - **inconclusive** — change nothing at all, exactly as the mount ladder does.
+ * **Asymmetric on purpose, because the failures are asymmetric.** A wrong `path` breaks every deep
+ * link and puts 404s in the sitemap; a wrong `query` only produces uglier URLs that still work. So
+ * **positive** promotes at once and resets the failed-attempt count, **negative** counts a failed
+ * attempt and demotes only on the {@link ROUTING_PROBE_FAILURE_LIMIT}th in a row — capped there,
+ * so a host gone for a month does not accumulate forever — and **inconclusive** changes nothing at
+ * all, exactly as the mount ladder does.
  */
 export function nextRoutingProbeState(args: {
   current: MapPageRecord | null | undefined
@@ -338,33 +307,17 @@ export function nextSeoCheckState(args: {
 }
 
 /**
- * **How to read the routing verdict:** `record?.routingProbe?.verdict ??
- * 'query'`, at the call site. There is deliberately no accessor wrapping it.
- *
- * `path` only where the probe has seen the host serve our atlas under the
- * mount's own subtree; `query` otherwise, which is what nearly every client
- * publishes today and is a perfectly good canonical (see `canonicalUrl.ts`).
- *
- * **There is no second answer to disagree with it.** The readiness marker's
- * copy of the widget's own script parameter is not recorded on `verified`, so
- * the record carries the observation and nothing else. The widget's report is
- * still kept as a report, per mount, in `embedMetadata`. (#644)
- *
- * Each page's record carries its own verdict, so there is no service-wide one.
- *
- * Canonical URLs are built by `@/lib/atlas/canonicalUrl` — `buildCanonicalUrl`
- * over a `canonicalTargetForHost(verified, routing)` target, the routing
- * argument required so every caller names where its verdict came from (#644).
- *
- * There used to be a second builder here, and the two disagreed in a way that
- * mattered: this one emitted the Atlas path with its leading slash stripped and
- * the rest percent-encoded (`?atlas=events%2F12345`). The widget guards that
- * parameter with `safeLoaderPath`, which requires a leading `/` and rejects a
- * bare `relative/path` outright — so every query-routed URL of that shape was
- * refused and the widget silently fell back to the embed's default route.
- *
- * One builder, pinned to `atlas-url-contract.json`, is the fix. Nothing may
- * compose a canonical URL by hand.
+ * **How to read the routing verdict:** `record?.routingProbe?.verdict ?? 'query'`, at the call
+ * site, per page — no accessor wraps it, and there is no service-wide verdict. `path` only where
+ * the probe has seen the host serve our atlas under the mount's own subtree; `query` otherwise,
+ * what nearly every client publishes today and a perfectly good canonical (`canonicalUrl.ts`).
+ */
+
+/**
+ * **No second answer may disagree with that verdict** (#644): the readiness marker's copy of the
+ * widget's script parameter is never recorded on `verified`, and its report stays a report in
+ * `embedMetadata`. Only `@/lib/atlas/canonicalUrl` composes a canonical URL, against
+ * `atlas-url-contract.json`; a hand-composed one drops the slash `safeLoaderPath` needs (#644).
  */
 
 /**

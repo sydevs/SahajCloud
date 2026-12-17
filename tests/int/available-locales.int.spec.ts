@@ -18,11 +18,9 @@ import { createTestEnvironment } from '../utils/testHelpers'
 /**
  * The `availableLocales` message out of a refused write.
  *
- * A `ValidationError`'s own message only names the invalid fields ("The
- * following field is invalid: Available languages") — the sentence the operator
- * reads is per-field, under `data.errors`. Asserting the top-level message
- * would pass for every rejection reason alike, including the ones these cases
- * exist to tell apart.
+ * A `ValidationError`'s own message only names the invalid fields — the sentence the
+ * operator reads is per-field, under `data.errors`. Asserting the top-level message would
+ * pass for every rejection reason alike, including the ones these cases tell apart.
  */
 async function localesErrorOrNull(write: () => Promise<unknown>): Promise<string | null> {
   try {

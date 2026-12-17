@@ -6,13 +6,8 @@
  * ⚠ **Mapbox's first answer is not evidence of anything.** Asked for an Indian
  * address it holds no street for, v6 answered with a `street` of the same name
  * in another town — Bidar's class in Bengaluru, 550 km off — and grades only an
- * `address` answer, so nothing in the answer itself says so. Where the answer
- * cannot vouch for itself, the row's postcode stands in for the address,
- * pinned at its centre, and only if it lies in the row's town.
- *
- * ⚠ **Only a miss or a refusal is about the row.** The geocoder being down or
- * unconfigured throws, which fails the whole import with that sentence; a row
- * error there would send the volunteer fixing addresses that are fine.
+ * `address` answer. Where the answer cannot vouch for itself, the row's postcode
+ * stands in for the address, pinned at its centre, and only in the row's town.
  */
 
 import type { RawImportRow } from './csv/columns'
@@ -153,7 +148,13 @@ export function vouches(answer: GeocodedLocation, postcode: string | undefined):
   return bare(answer.postcode) === bare(postcode)
 }
 
-/** A lookup's outcome as the row reads it, throwing for the two that are not about the row. */
+/**
+ * A lookup's outcome as the row reads it.
+ *
+ * ⚠ **Only a miss or a refusal is about the row.** The geocoder being down or
+ * unconfigured throws, failing the whole import; a row error there would send
+ * the volunteer fixing addresses that are fine.
+ */
 function settle(
   outcome: GeocodeOutcome,
   missed = 'the address could not be found — check the address, city and country',

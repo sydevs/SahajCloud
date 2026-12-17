@@ -1,28 +1,15 @@
 #!/usr/bin/env node
 /**
- * Let a Railway PR preview sleep when idle: Serverless on its app and, once the
- * commit it runs retries while Postgres wakes, on its Postgres too, with
- * point-in-time recovery off. What changes, and in what order, is
- * `preview-sleep-plan.ts`.
+ * Let a Railway PR preview sleep when idle: Serverless on its app and, once its commit
+ * retries while Postgres wakes, on its Postgres too. `.github/workflows/preview-sleep.yml`
+ * runs it whenever CI finishes with a PR, and a second run changes nothing.
  *
- * Runs from `.github/workflows/preview-sleep.yml` each time CI finishes with a
- * PR, so a preview sleeps only after CI is done with it. Running it again
- * changes nothing.
- *
- * ⚠ **Previews need this because Railway gives them no override of their own.**
- * A PR environment copies production's settings once, when Railway creates it,
- * and production must never sleep. Config as Code's `environments.pr` block was
- * the way to say otherwise, and Railway stops reading it on 2026-12-01.
+ * ⚠ **Railway gives a preview no override of its own**: a PR environment copies production's
+ * settings at creation, and Config as Code's `environments.pr` is no longer read.
  *
  * Usage:
  *   pnpm tsx scripts/preview-sleep.ts --pr 1185            # dry run
  *   pnpm tsx scripts/preview-sleep.ts --all --apply        # or --force
- *
- * Needs the Railway CLI, signed in or given `RAILWAY_API_TOKEN` (a workspace
- * token: a project token reaches one environment, and every preview is its
- * own), and `gh`, signed in or given `GH_TOKEN`. That token needs
- * `contents: read` and `checks: read`; without the second, `ciRunning` throws
- * and nothing sleeps.
  */
 import { execFileSync } from 'node:child_process'
 
@@ -65,7 +52,11 @@ interface Ids {
 
 class RailwayError extends Error {}
 
-/** One Railway GraphQL call through the CLI, which carries whichever credential it holds. */
+/**
+ * One Railway GraphQL call through the CLI, which carries whichever credential it holds.
+ * `RAILWAY_API_TOKEN` has to be a workspace token: a project token reaches one
+ * environment, and every preview is its own.
+ */
 function railwayApi<T>(query: string, variables: Record<string, string> = {}): T {
   const args = ['api', query, '--compact']
   for (const [key, value] of Object.entries(variables)) args.push('--raw-var', `${key}=${value}`)
@@ -97,9 +88,9 @@ class GitHubError extends Error {
 }
 
 /**
- * One `gh api` read, projected through `jq`. ⚠ It throws on every refusal, 404
- * included, so a caller that needs one as a *value* catches `GitHubError` and
- * reads its `stderr` — as `runsWakeRetry` does.
+ * One `gh api` read, projected through `jq`, under `GH_TOKEN` with `contents: read`.
+ * ⚠ It throws on every refusal, 404 included, so a caller that needs one as a *value*
+ * catches `GitHubError` and reads its `stderr` — as `runsWakeRetry` does.
  */
 function ghApi(path: string, jq: string): string {
   try {
@@ -143,12 +134,10 @@ function loadIds(): Ids {
 }
 
 /**
- * The PR previews this may change.
- *
- * ⚠ **Every condition here keeps production out**, because a settings update
- * given an environment that is not a fork applies to every environment that is
- * not one — production included (`serviceInstanceUpdate`'s own description). A
- * PR environment is ephemeral and forked from production.
+ * The PR previews this may change. ⚠ **Every condition here keeps production out**: a
+ * settings update given an environment that is not a fork applies to every environment
+ * that is not one, production included (`serviceInstanceUpdate`'s own description). A PR
+ * environment is ephemeral and forked from production.
  */
 function previewEnvironments(ids: Ids): Map<string, Environment> {
   const previews = new Map<string, Environment>()
@@ -243,6 +232,7 @@ function wakeRetryGap(commit: string): string {
 /**
  * Whether CI's preview job is still running against `commit`. ⚠ It reads the
  * job by its check name, which sydevs/SahajCloud#903 already forbids renaming.
+ * The token needs `checks: read`, or this throws and nothing sleeps.
  */
 function ciRunning(commit: string): boolean {
   const out = ghApi(

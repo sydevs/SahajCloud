@@ -3,37 +3,23 @@ import type { UserSubmission } from '@/payload-types'
 /**
  * The status vocabulary, in a leaf module.
  *
- * Separate from `fields.ts` because the admin review components need it too,
- * and that file pulls in `zod`, `@/fields` and every review hook — importing it
- * from a `'use client'` component would ship all of that to the browser (the
- * hazard `src/AGENTS.md` states for barrels). This module's only import is a
- * type, which is erased.
+ * The admin review components need it, and `fields.ts` pulls in `zod`, `@/fields` and
+ * every review hook — importing it from a `'use client'` component would ship all of
+ * that to the browser (`src/AGENTS.md`, the barrel hazard). Only a type is imported here.
  */
 
 /**
- * One six-state vocabulary for every type, replacing three per-collection sets.
+ * One six-state vocabulary for every type.
  *
- * `pending` → nothing has decided yet. That covers both "screening is still
- * running" and "screening passed, a human has not looked" — the two are told
- * apart by whether `screeningResult` exists, not by a status of its own.
+ * `pending` covers both "screening is still running" and "screening passed, a human
+ * has not looked" — told apart by whether `screeningResult` exists.
  *
- * `accepted` / `rejected` are terminal **human** decisions. `rejected` is a
- * manager's decline and nothing else.
+ * ⚠ `spam` is the machine's refusal and `rejected` a manager's decline, kept apart so
+ * nothing re-derives who refused a row: abuse counting selects `spam`, and a decline is
+ * never a strike against the person who wrote in. `confirmed_spam` is an admin agreeing,
+ * and is a status rather than a flag because the open-items list selects `spam` alone.
  *
- * ⚠ `spam` is the machine's refusal, and it is a separate status precisely so
- * nothing has to re-derive who refused a row. Abuse counting selects it, and a
- * manager's decline is never a spam strike against the person who wrote in.
- * Which check refused stays in `screeningResult.verdict`, for the reader.
- *
- * `confirmed_spam` is an admin agreeing with the machine. It counts as a spam
- * strike for the same reason `spam` does, and it is a sixth status rather than
- * a flag because it is what takes a row off the admin's own open-items list:
- * that list selects `spam` alone, so confirming one — or releasing it back to
- * `pending` — is what settles it.
- *
- * `failed` is the retryable one, carried over from user-messages: the decision
- * went fine and the delivery did not. It is not terminal, and it is the state
- * nobody else would notice.
+ * `failed` means the decision went fine and the delivery did not, so it is not terminal.
  */
 export const SUBMISSION_STATUSES = [
   'pending',

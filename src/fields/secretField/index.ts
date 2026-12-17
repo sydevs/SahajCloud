@@ -14,24 +14,16 @@ export type { SecretFieldOptions, SecretVerifyArgs } from './types'
 export const changeFieldName = (name: string): string => `${name}Change`
 
 /**
- * A stored credential — write-only, out of form state, encrypted at rest — and
- * the admin control that sets it. Spread the result into `fields`: two fields,
- * the control first.
+ * A stored credential — write-only, out of form state, encrypted at rest — and the control
+ * that sets it. Spread it into `fields`, control first, and `secretFieldEndpoints(slug)` into
+ * `endpoints` by its deep path: `@/fields` reaches browser bundles, the routes server-only code.
  *
- * The control is a virtual `<name>Change` field, whose value is the only thing
- * the form ever holds: empty (keep), `remove`, or `stage:<token>` — a reference
- * to a value the set modal staged through `secretFieldEndpoints`. Save applies
- * it; nothing else does.
+ * The control is a virtual `<name>Change` field holding the form's only value: empty (keep),
+ * `remove`, or `stage:<token>`, a reference to a value the set modal staged. Save applies it.
  *
- * ⚠ **The control comes first, and that order is load-bearing.** Payload runs a
- * field's `beforeValidate` hooks, then its access check, in field order; the
- * control's own write lock must have removed a refused instruction before the
- * stored field's hook reads it. The stored field's lock then refuses the value
- * again, so neither alone is the whole guard.
- *
- * The collection must also spread `secretFieldEndpoints(slug)` into `endpoints`,
- * imported by its deep path: `@/fields` reaches browser bundles, and the routes
- * reach server-only code.
+ * ⚠ **The control comes first, and that order is load-bearing.** Payload runs a field's
+ * `beforeValidate` hooks, then its access check, in field order, so the control's lock must
+ * strip a refused instruction before the stored field's hook reads it.
  */
 export function secretField(options: SecretFieldOptions): Field[] {
   const { name, label = 'Secret', writeAccess, verify, dependsOn = [], admin } = options

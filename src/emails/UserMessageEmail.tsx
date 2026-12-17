@@ -60,11 +60,10 @@ export function buildUserMessageDetails(args: {
 
 interface UserMessageEmailProps {
   /**
-   * The sender's answers, in the order the form's author asked them — see
-   * `buildFormAnswers`. Every value is rendered pre-wrapped as an escaped
-   * child, never as an anchor: these are submitter-chosen strings, and four of
-   * the context keys beside them are exempt from the URL scan
-   * (`URL_EXEMPT_KEYS`).
+   * The sender's answers, in the order the form's author asked them
+   * (`buildFormAnswers`). Every value is an escaped child, never an anchor: these are
+   * submitter-chosen strings, and four of the context keys beside them are exempt from
+   * the URL scan (`URL_EXEMPT_KEYS`).
    */
   answers: UserMessageRow[]
   /** The sender's address, when they supplied one. Also the message's `Reply-To`. */
@@ -86,11 +85,10 @@ interface UserMessageEmailProps {
  * Admin-facing message sent on a viewer's behalf, delivered by
  * `DeliverSubmissions` once a contact submission passes screening (#632).
  *
- * Informational, not an alert — the same shape as `EventRegistrationEmail`: no
- * callout or deadline, a `DetailRow` fact table, and the shared `EmailLayout`
- * shell. Deliberately free of any per-caller framing (no "report an issue"
- * wording): the caller supplies its own `subject` and context, so WeMeditateWeb
- * can reuse the template unchanged.
+ * Informational, not an alert — the same shape as `EventRegistrationEmail`, and
+ * deliberately free of any per-caller framing (no "report an issue" wording):
+ * the caller supplies its own `subject` and context, so WeMeditateWeb can reuse
+ * the template unchanged.
  *
  * There is no CTA button — replying to the email *is* the action, and the
  * message's `Reply-To` is already the sender's address.
@@ -149,10 +147,9 @@ export function UserMessageEmail({
 /**
  * The inbox preview line: the longest answer, not the first.
  *
- * Position is the wrong question — a form's first block is usually its Email
- * field, so `answers[0]` made every preview the sender's own address, which is
- * already the `Reply-To` and already two lines into the body. Length is what
- * separates the prose a manager wants to see from a select or a checkbox.
+ * A form's first block is usually its Email field, so `answers[0]` made every preview
+ * the sender's own address — already the `Reply-To`. Length is what separates the prose
+ * a manager wants to see from a select or a checkbox.
  */
 function previewFrom(answers: UserMessageRow[]): string {
   const longest = answers.reduce<string>(

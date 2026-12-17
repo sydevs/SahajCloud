@@ -99,21 +99,16 @@ export async function readFinishedFileTranscripts(
 }
 
 /**
- * A file's transcript cues, or `null` while it has none — the subtitles every
- * use of the file shows (#1016).
+ * A file's transcript cues, or `null` while it has none — the subtitles every use shows (#1016).
  *
- * ⚠ **Batched, because its caller is a per-row read on a bulk operation.** The
- * field hook behind it cannot take Payload's `findMany` guard: a populated
- * upload is read by a `find` (`payload/dist/collections/dataloader.js`), which
- * is exactly the read the app's Path Step query needs. Without the batch, one
- * `files` page pays one `transcripts` query per audio or video row. Every call
- * landing in the same tick resolves from a single query, and a later one opens
- * the next batch.
+ * ⚠ **Batched, because its caller is a per-row read on a bulk operation.** The field hook
+ * behind it cannot take Payload's `findMany` guard: a populated upload is read by a `find`
+ * (`payload/dist/collections/dataloader.js`), the very read the app's Path Step query needs.
+ * Without the batch, one `files` page pays one `transcripts` query per audio or video row.
  *
- * Memoized per request and file on top of that, so a Path Step and its
- * populated intro file share one answer. Reads without `req`: both callers are
- * virtual fields, which project committed state and must not join the
- * transaction of a write they decorate (`src/collections/AGENTS.md`).
+ * Memoized per request and file too, so a Path Step and its populated intro file share one
+ * answer. Reads without `req`: both callers are virtual fields, which project committed state and
+ * must not join the transaction of a write they decorate (`src/collections/AGENTS.md`).
  */
 export function readFileSubtitles(req: PayloadRequest, fileId: number): Promise<Subtitles | null> {
   return memoizeOnRequest(req, `fileSubtitles:${fileId}`, async () => {

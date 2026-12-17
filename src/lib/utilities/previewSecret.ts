@@ -8,16 +8,7 @@
  * enforcement, and is never cached.
  *
  * ⚠ **The verdict is resolved once, ahead of the gates that read it.**
- * Verifying a signature is asynchronous and three of the four readers are
- * synchronous, so `resolveLivePreviewHook` runs first in the `beforeOperation`
- * chain and stamps `req.context`. Payload awaits every `beforeOperation` hook
- * before it resolves access (`collections/operations/find.js`,
- * `globals/operations/findOne.js`), so the stamp is always present in time.
- *
- * ⚠ **Unstamped means no preview, never "not yet checked".** A path that
- * reaches a reader without the resolver having run — an internal `payload.find`
- * with `overrideAccess: false`, say — gets published content. Failing closed is
- * the only safe default for a flag whose job is to unlock drafts.
+ * Verifying a signature is asynchronous and three of the four readers are not.
  */
 import type { PayloadRequest } from 'payload'
 
@@ -41,11 +32,14 @@ const LIVE_PREVIEW_VERDICT = '__livePreviewVerified'
 /**
  * Resolves the live-preview verdict for this request, once.
  *
+ * It runs first in the `beforeOperation` chain and stamps `req.context`, and
+ * Payload awaits every `beforeOperation` hook before it resolves access
+ * (`collections/operations/find.js`, `globals/operations/findOne.js`).
+ *
  * ⚠ **Deliberately not `async`.** It is registered on every metered collection
  * and global operation, and virtually none of them carry the header, so the
- * common path returns before allocating a promise, touching `req.context` or
- * importing a key. Leaving that path unstamped is safe for the same reason an
- * unrun resolver is: {@link isLivePreviewRequest} treats absent as false.
+ * common path returns before allocating a promise or importing a key. Leaving
+ * that path unstamped is safe: {@link isLivePreviewRequest} treats absent as false.
  */
 export function resolveLivePreviewHook({ req }: { req: PayloadRequest }): void | Promise<void> {
   const token = req.headers?.get?.(PREVIEW_SECRET_HEADER)
@@ -70,6 +64,11 @@ async function stampVerdict(context: Record<string, unknown>, token: string): Pr
  *
  * Synchronous by construction: it reads the verdict `resolveLivePreviewHook`
  * already stamped, and is the only reader of where that is kept.
+ *
+ * ⚠ **Unstamped means no preview, never "not yet checked".** A path reaching
+ * here without the resolver having run — an internal `payload.find` with
+ * `overrideAccess: false`, say — gets published content. Failing closed is the
+ * only safe default for a flag whose job is to unlock drafts.
  */
 export function isLivePreviewRequest(req: PayloadRequest): boolean {
   return (req.context as Record<string, unknown> | undefined)?.[LIVE_PREVIEW_VERDICT] === true

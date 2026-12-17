@@ -2,16 +2,13 @@
  * @vitest-environment jsdom
  *
  * The watcher that points a silent live-preview panel at the explanation page
- * (#1204), and the scope rule deciding which panels it watches at all.
+ * (#1204). Which panels it watches is the plugin's (`preview-notice-coverage`).
  *
- * Which panels are watched at all is the plugin's (`preview-notice-coverage`).
- *
- * The stand-in reproduces the three things the component reads off Payload's
- * live-preview provider: `appIsReady`, which the provider sets from the
- * consumer's `payload-live-preview` handshake; `setURL`, its middleware over
- * the panel address; and `setAppIsReady`, which both the provider and this
- * component clear when the address changes
- * (`@payloadcms/ui/dist/providers/LivePreview/index.js`).
+ * The stand-in reproduces what the component reads off Payload's live-preview
+ * provider: `appIsReady`, set from the consumer's `payload-live-preview`
+ * handshake; `setURL`, its middleware over the panel address; and
+ * `setAppIsReady`, which the provider and this component both clear when the
+ * address changes (`@payloadcms/ui/dist/providers/LivePreview/index.js`).
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

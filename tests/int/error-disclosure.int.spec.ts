@@ -11,53 +11,24 @@ import {
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
- * What a production error body discloses over REST — sydevs/SahajCloud#684.
- *
- * `debug: true` was unconditional in `payload.config.ts`, and Payload gates its
- * production redaction on exactly that flag: `isErrorPublic` returns true the
- * moment it is set, so `routeError` never swaps a non-public error's body for
- * `Something went wrong.` and additionally attaches `response.stack`. Production
- * therefore answered any unhandled error with its real message — for a database
- * error, drizzle's `Failed query: <full SQL>\nparams: <bound values>` — plus a
- * stack trace, to anyone who could reach the endpoint.
- *
- * **This suite pins production's behavior. `error-disclosure-debug.int.spec.ts`
- * pins development's.** They are two files rather than two `describe`s because
- * `getPayload` caches per config and a second `createTestEnvironment()` in one
- * file silently returns the FIRST instance — so a same-file pair would have
- * asserted one `debug` value twice while claiming to compare two. (Observed: the
- * second call fails creating its admin, `The following field is invalid: email`,
- * because it lands in the first suite's schema.)
- *
- * ⚠ **What this pair does NOT cover: the config line itself.** Both suites pass
- * their own `debug` to `createTestEnvironment`, so both stay green with
- * `payload.config.ts` reverted to `debug: true`. What they pin is the pipeline —
- * what each VALUE discloses, and that the plugin's 400 survives either — which is
- * the half that is upstream's behaviour rather than ours and can therefore change
- * under us. Asserting the flag here was tried and rejected: reading `debug` off
- * the app's real config means importing `@/payload.config`, which pulls in the
- * JSX email templates and dies under a production transform with `jsxDEV is not a
- * function` — a fragile guard around a constant.
- *
- * **`tests/e2e/error-disclosure.e2e.spec.ts` is what covers it**, by observing
- * the deployed value instead of importing it: the Railway PR preview runs
- * `NODE_ENV=production` against the real config, so a revert of that line turns
- * the smoke lane red. Keep the two in step — this suite owns the pipeline, that
- * one owns the setting.
- *
- * **Fixture assumption, stated before it was written:** the test config carries
- * `databaseErrorPlugin()` and takes `debug` from its caller, matching
- * `payload.config.ts`. Verified by adding both to `createBaseTestConfig` in
- * `tests/utils/testHelpers.ts` in this same commit — before it, the plugin was
- * absent from the test config entirely, so this suite would have been asserting
- * a pipeline the app does not run.
+ * What a production error body discloses over REST — sydevs/SahajCloud#684: `debug: true` made
+ * `isErrorPublic` true, so every unhandled error answered with its real message — drizzle's
+ * `Failed query: <full SQL>` and its bound params — plus a stack. This suite pins production's
+ * `debug`; `error-disclosure-debug.int.spec.ts` pins development's, in a file of its own.
  */
 describe('error disclosure over REST — debug OFF, as production now is', () => {
   let payload: Payload
   let request: RestClient
   let cleanup: () => Promise<void>
 
+  // ⚠ This pair pins the pipeline, never the config line: both suites pass their own `debug`, so
+  // both stay green with `payload.config.ts` reverted to `debug: true`. The deployed value is
+  // `tests/e2e/error-disclosure.e2e.spec.ts`'s, read off a preview running the real config.
   beforeAll(async () => {
+    // `createBaseTestConfig` (`tests/utils/testHelpers.ts`) carries `databaseErrorPlugin()` and
+    // takes `debug` from its caller, so this suite exercises the pipeline the app runs. Reading
+    // the real flag here instead needs `@/payload.config`, which pulls in the JSX email templates
+    // and dies under a production transform with `jsxDEV is not a function`.
     const testEnv = await createTestEnvironment({ debug: false })
     payload = testEnv.payload
     cleanup = testEnv.cleanup
@@ -92,11 +63,10 @@ describe('error disclosure over REST — debug OFF, as production now is', () =>
   })
 
   describe('a 22P02 keeps its 400 — the ordering in routeError is what makes that true', () => {
-    // #684's last acceptance criterion. `databaseErrorPlugin`'s `afterError`
-    // hook runs AFTER the redaction and replaces the body wholesale, so its 400
-    // survives `debug: false`. That ordering is upstream's and nothing of ours
-    // states it: a Payload release that moved root hooks above the swap would
-    // turn every cast failure into an opaque 500 with nothing going red.
+    // `databaseErrorPlugin`'s `afterError` hook runs AFTER the redaction and replaces the body
+    // wholesale, so its 400 survives `debug: false`. That ordering is upstream's: a Payload
+    // release moving root hooks above the swap would turn every cast failure into an opaque
+    // 500 with nothing going red. #684
     it('answers 400 with the Postgres message and the SQLSTATE', async () => {
       const { status, body } = await request(CAST_FAILURE_PATH)
 

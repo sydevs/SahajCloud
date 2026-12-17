@@ -47,12 +47,9 @@ describe('appCardsForAudience endpoint', () => {
   let nullRulesAudience: Audience
   let conditionAudience: Audience // condition-type, no constraints → always passes
 
-  // Audience-ID combinations representative of the previous rule scenarios:
-  // - allEligible:  resolved audiences for a "path-started" caller
-  //   (Open + PathStarted + NullRules — the union of every always-match
-  //   plus a positive pathProgress audience).
-  // - openOnly:     resolved audiences for a beginner who has not started
-  //   the path (Open + NullRules — PathStarted requires min:1).
+  // The audience-ID combinations the rule scenarios resolve to:
+  // - allEligible: Open + PathStarted + NullRules, for a caller who has started the path.
+  // - openOnly: Open + NullRules, for a beginner who has not (PathStarted requires min:1).
   let allEligible: string
   let openOnly: string
 
@@ -715,12 +712,10 @@ describe('appCardsForAudience endpoint', () => {
   })
 
   /**
-   * A meditation document is itself single-locale, so the French admin's
-   * picker lists only French meditations — which is what made one editor's
-   * save replace the English target for all 19 locales (#981).
-   *
-   * Functional, not config-level: Payload strips `localized` from a booted
-   * config, so reading the flag back would pass either way (`tests/AGENTS.md`).
+   * A meditation document is itself single-locale, so the French admin's picker lists only French
+   * meditations — which is what made one editor's save replace the English target for all 19
+   * locales (#981). Functional, not config-level: Payload strips `localized` from a booted config,
+   * so reading the flag back would pass either way (`tests/AGENTS.md`).
    */
   describe('per-language destination', () => {
     it('keeps a French edit from repointing the English card', async () => {

@@ -6,12 +6,9 @@ import { isPreviewEnvironmentName } from '@/lib/preview/proxy'
 /**
  * Queue names and the `autoRun` entries that drive them.
  *
- * ⚠ A task `schedule` only enqueues, and only while an `autoRun` cron for **its
- * own** queue ticks: Payload calls `handleSchedules({ queue })` from that cron
- * and nowhere else. So a queue named by a schedule with no `autoRun` entry is a
- * dead schedule. `monthly` was one for about ten months, and neither job on it
- * had ever run in any environment (#878). `tests/unit/job-schedules.spec.ts`
- * fails on the next one.
+ * ⚠ A schedule with no `autoRun` entry for **its own** queue is dead: Payload calls
+ * `handleSchedules({ queue })` from that cron and nowhere else. `monthly` was one for ten
+ * months (#878); `tests/unit/job-schedules.spec.ts` fails on the next.
  */
 
 type AutoRunEntry = Extract<NonNullable<JobsConfig['autoRun']>, unknown[]>[number]
@@ -19,15 +16,12 @@ type AutoRunEntry = Extract<NonNullable<JobsConfig['autoRun']>, unknown[]>[numbe
 /**
  * `jobs.autoRun` — one entry per queue that runs unattended.
  *
- * ⚠ A tick is both halves of the cycle: it enqueues a due schedule with
- * `waitUntil` at that schedule's next occurrence, then runs whatever is due. So
- * the tick interval, not the schedule, is the worst-case lateness — and a
- * schedule whose occurrences are a subset of this cron's is the one case with
- * none, because the tick that queues the row also runs it.
+ * ⚠ A tick enqueues a due schedule with `waitUntil` at its next occurrence, then runs
+ * whatever is due, so the tick interval is the worst-case lateness. A schedule whose
+ * occurrences are a subset of this cron's is the one case with none.
  *
- * ⚠ Stagger the minute. Every tick rewrites the whole `payload-jobs-stats`
- * global from the snapshot it read, so two queues ticking together lose one
- * queue's `lastScheduledRun` to the other's write.
+ * ⚠ Stagger the minute. Every tick rewrites the whole `payload-jobs-stats` global from
+ * the snapshot it read, so two queues ticking together lose one `lastScheduledRun`.
  *
  * `loginPlugin` appends the `invitations` entry, so this is not the whole set at
  * runtime (`src/plugins/login/invitations.ts`).
@@ -45,13 +39,10 @@ export const JOB_AUTO_RUN: AutoRunEntry[] = [
     queue: 'screening',
   },
   {
-    // `default` is where each class import's job is queued
-    // (`src/plugins/eventImport`). The import's create hook kicks the queue at
-    // once; this is the safety net
-    // for a kick lost to a restart, five minutes because a volunteer is waiting.
-    // Offset by one, the only five-minute phase free of all three neighbours:
-    // `invitations` holds every fifth minute from zero, `nightly` :00, and
-    // `monthly` :07.
+    // `default` carries each class import's job (`src/plugins/eventImport`); the create
+    // hook kicks the queue at once, so this is the safety net for a kick lost to a restart,
+    // at five minutes because a volunteer is waiting. Offset by one — the only five-minute
+    // phase clear of `invitations` (every fifth from zero), `nightly` :00 and `monthly` :07.
     cron: '1-59/5 * * * *',
     queue: 'default',
   },

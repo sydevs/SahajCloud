@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 const { execSync } = require('child_process')
 
-// Local e2e runs are the only place that needs the Playwright browser
-// download. Skip it in build and deploy environments. Railway sets its
-// RAILWAY_* variables during both build and deploy, so check for those
-// directly instead of relying on a generic CI flag. Other CI providers,
-// such as GitHub Actions, set the CI variable instead.
+// Local e2e runs are the only place that needs the Playwright browser download. Railway sets its
+// RAILWAY_* variables during both build and deploy, so check those directly rather than a generic
+// CI flag; other providers, GitHub Actions among them, set CI instead.
 const isRailway = !!(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_SERVICE_ID)
 const isCI =
   process.env.CI === 'true' ||

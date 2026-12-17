@@ -50,36 +50,14 @@ const openapi = {
 /**
  * GET /api/atlas/wix/route?path=/ca/ontario&lang=en
  *
- * One atlas route, shaped for a Wix Velo router (#1055): a serializer over the
- * resolution `GET /api/atlas/seo` answers from. Why it is a second shape, and
- * the `status`/`redirect` contract, are in `../shape.ts`.
+ * One atlas route, shaped for a Wix Velo router (#1055): a serializer over the resolution
+ * `GET /api/atlas/seo` answers from, with the `status`/`redirect` contract in `../shape.ts`.
+ * A client's own region is its mount page (#1384). A root endpoint, so `requireClientAccess`
+ * and `countClientRead` stand in for the usage plugin's gates (`docs/rules/endpoints.md`).
  *
- * Contract notes the generated `routers.js` depends on:
- *
- * - **`links` is empty when the page is its own canonical** — the exact route,
- *   canonicalised on this site's own hosts — and for the root of a site that
- *   does not own it. ⚠ That second case is the WordPress plugin's trap 15: the
- *   root is the one page that may not canonicalise to another domain. A view of
- *   the root on its own site links its canonical, as `/api/atlas/seo` does.
- * - **A client's own region is its mount page** (#1384): `/` answers it, and its
- *   own route is a `301` with `redirect: ''`, the prefix alone.
- * - ⚠ **Self-canonical assumes the router is installed at `site.page`**, since
- *   only the router knows the URL Wix serves and this compares hosts. The
- *   Install tab validates the prefix against that page; the two change together.
- * - **A language other than the site's own gets `noindex` on sub-routes.**
- *   The router answers one language's page, and its sitemap lists that one
- *   alone. The root is exempt: Wix Multilingual declares its languages.
- *   ⚠ The router sends no `lang` on the site's primary language, which is the
- *   service's own (`Clients.language`), not English.
- *
- * A root endpoint, like `/api/atlas/seo`, so `requireClientAccess` and
- * `countClientRead` stand in for the usage plugin's gates
- * (`docs/rules/endpoints.md`).
- *
- * ⚠ **It is metered like any other client read, and a server-rendered site
- * reads once per page view.** Only the router's `cache.ttl` bounds the volume;
- * a router published without its cache block crosses `HIGH_USAGE_THRESHOLD` on
- * ordinary traffic.
+ * ⚠ **Metered like any other client read, and a server-rendered site reads once per page
+ * view.** Only the router's `cache.ttl` bounds the volume; a router published without its
+ * cache block crosses `HIGH_USAGE_THRESHOLD` on ordinary traffic.
  */
 export const atlasWixRoute: Endpoint = {
   path: '/atlas/wix/route',
@@ -131,7 +109,9 @@ export const atlasWixRoute: Endpoint = {
       }
 
       // The service's own primary page, not the request: a Wix router calls us
-      // server-to-server and sends no `Origin` at all.
+      // server-to-server and sends no `Origin` at all. ⚠ So self-canonical assumes the
+      // router is installed at `site.page` — the Install tab validates the prefix against
+      // that page, and the two change together.
       const onOwnSite = siteHosts(client?.site?.domain).includes(
         URL.parse(seo.canonical ?? '')?.host ?? '',
       )
@@ -139,9 +119,15 @@ export const atlasWixRoute: Endpoint = {
       const body: AtlasWixRouteResponse = wixRouteAnswer({
         seo,
         relation,
-        // The root page is exempt even where it answers a region.
+        // A language other than the site's own gets `noindex` on sub-routes: the router
+        // answers one language's page. The root is exempt even where it answers a region,
+        // since Wix Multilingual declares its languages. ⚠ The router sends no `lang` on
+        // the site's primary language — the service's own (`Clients.language`), not English.
         noindex: probe || (offLanguage && target.kind !== 'root'),
-        // A `view` publishes the document's canonical, so it is never self-canonical.
+        // `links` is empty when the page is its own canonical — the exact route on this
+        // site's own hosts — and for the root of a site that does not own it. ⚠ That second
+        // case is the WordPress plugin's trap 15: the root is the one page that may not
+        // canonicalise to another domain. A `view` publishes the document's canonical.
         selfCanonical: onOwnSite ? relation === 'exact' : target.kind === 'root',
         toMount,
       })

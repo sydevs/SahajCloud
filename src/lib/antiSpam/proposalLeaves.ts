@@ -19,29 +19,13 @@ export interface ProposalLeaves {
 /**
  * Flatten a client-authored field patch into `{ 'address.street': 'see buy-now.example.com' }`
  * — the flat, dotted-path maps `checkNoUrls` and `checkEmailAllowed` take — classifying
- * each leaf by the column it sits in, read off `fields`. Both anti-spam layers
- * read this one derivation (#948, `src/AGENTS.md`).
+ * each leaf by the column it sits in. Both anti-spam layers read this one derivation
+ * (#948, `src/AGENTS.md`). `prefix` names the patch's own column, which this module cannot
+ * know, so a refusal names a path the sender posted.
  *
- * ⚠ **The flattening is what makes the scan reach a nested field at all.**
- * `checkNoUrls` tests `typeof value === 'string'` on the **top level** and looks
- * no further, so handing it the patch raw would wave through a link in
- * `address.street`. The dotted key also names the offending column in the
- * refusal a sender reads.
- *
- * ⚠ **Read the exemptions off the live config, never a list** (#920). `type:
- * 'email'` is Payload's own declaration, and `urlField` marks what it builds
- * `custom.holdsUrl` because a built URL column is indistinguishable from free
- * text. So a URL column added to the target collection is exempt the day it lands.
- *
- * ⚠ **`fields` descends with the data, and only a string leaf is ever exempt.**
- * Resolving a dotted path instead reaches a column the patch never nested under:
- * payload's `getFieldByPath` keeps the parent's field list past a segment that
- * holds no subfields, so `{ title: { website: … } }` resolved to the exempt
- * top-level `website`. Exempting a key rather than its string value hid every
- * leaf beneath it the same way. An unrecognised key descends into nothing.
- *
- * `prefix` names the patch's own column, so a refusal names a path the sender
- * posted. It is required because this module knows no column of its own.
+ * ⚠ **The flattening is what makes the scan reach a nested field at all.** `checkNoUrls`
+ * tests the **top level** only, so handing it the patch raw would wave through a link in
+ * `address.street`. The dotted key also names the offending column to the sender.
  */
 export function proposalLeaves(
   value: unknown,
@@ -89,6 +73,10 @@ function collect(
       const field = fields.find((candidate) => candidate.name === key)
       const path = prefix ? `${prefix}.${key}` : key
 
+      // ⚠ **Read the exemptions off the live config, never a list** (#920). `type: 'email'`
+      // is Payload's own declaration, and `urlField` marks what it builds `custom.holdsUrl`
+      // because a built URL column is indistinguishable from free text — so a URL column
+      // added to the target collection is exempt the day it lands.
       if (typeof item === 'string') {
         if (field?.type === 'email') {
           if (item.trim() !== '') place(into, 'emails', path, item)
@@ -97,6 +85,10 @@ function collect(
         if (field?.custom?.holdsUrl === true) continue
       }
 
+      // ⚠ **`fields` descends with the data, and only a string leaf is ever exempt.**
+      // Resolving a dotted path instead reaches a column the patch never nested under:
+      // payload's `getFieldByPath` keeps the parent's field list past a segment holding no
+      // subfields, so `{ title: { website: … } }` resolved to the exempt top-level `website`.
       const nested = field && 'flattenedFields' in field ? field.flattenedFields : []
       collect(item, nested, path, depth + 1, into)
     }
@@ -128,19 +120,15 @@ function count(leaves: ProposalLeaves): number {
 }
 
 /**
- * The patch is public input, so the walk is bounded both ways — otherwise a
- * deeply nested object is a stack overflow and a wide one an unbounded
- * allocation.
+ * The patch is public input, so the walk is bounded both ways: a deeply nested object is
+ * otherwise a stack overflow, and a wide one an unbounded allocation. `MAX_LEAVES` is
+ * exported so a spec sizes fixtures off the bound.
  *
- * ⚠ **Both bounds are sized for a Lexical tree, because tripping either is now
- * a refusal** — a bound a real proposal reaches refuses a real sender.
- * `description` nests `root → children → paragraph → children → text` before
- * any formatting, and a list or a quote adds two levels each. One formatted
- * paragraph banks about 11 string leaves, mostly Lexical's own `type`, `mode`
- * and `direction` keys: 200 refused a 20-paragraph description, 2000 clears
- * about 180.
- *
- * `MAX_LEAVES` is exported so a spec sizes fixtures off the bound.
+ * ⚠ **Both bounds are sized for a Lexical tree, because tripping either is a refusal**
+ * — a bound a real proposal reaches refuses a real sender. `description` nests
+ * `root → children → paragraph → children → text` before any formatting, and a list or a
+ * quote adds two levels each; one formatted paragraph banks about 11 string leaves, mostly
+ * Lexical's own keys. 200 refused a 20-paragraph description; 2000 clears about 180.
  */
 export const MAX_LEAVES = 2000
 const MAX_DEPTH = 20

@@ -223,20 +223,11 @@ export const responsibilityLabel = (responsibility: Responsibility): string =>
  * them — as one summary per project, in project order. Given `only`, just the
  * part of that listed there.
  *
- * ⚠ **One summary per project, because one invitation per project.** A brand,
- * an introduction and a heading can only speak for one product, so an Atlas
- * event and a We Meditate page assigned together are two emails. A role goes
- * with its own project. A document goes with its collection's project; a
- * collection in several (pages, in both We Meditate projects) goes with one the
- * account holds a role in, and otherwise the first. An account with nothing to
- * name gets one empty summary, for its current project if it is an admin.
- *
- * ⚠ **`req` is passed through `localeIsolatedReq`, and both halves matter.**
- * The roles read asks for `locale: 'all'`, and `createLocalReq` assigns
- * `req.locale` onto the object it is handed — so passing the caller's own
- * request would repoint the rest of their operation at `all` (#609). The copy also drops
- * `?locale=`, so these emails name each document's setup page rather than the caller's
- * language's (#1391).
+ * ⚠ **One summary per project, because one invitation per project.** A brand and a
+ * heading can speak for only one product, so an Atlas event and a We Meditate page assigned
+ * together are two emails. A role goes with its own project; a document with its
+ * collection's, or where that is several (pages) with one the account holds a role in.
+ * An account with nothing to name gets one empty summary.
  */
 export async function summarizeGrants({
   collection,
@@ -253,11 +244,9 @@ export async function summarizeGrants({
   /**
    * Also read what the email says about each document ({@link ItemDetails}).
    *
-   * ⚠ **Off by default, because the other caller renders none of it.** The
-   * preview sign-in picker summarises up to 25 accounts, one after another, to
-   * print a single line each — a region-manager walk per class and a class
-   * count per region there would be a page load's worth of work nothing
-   * displays.
+   * ⚠ **Off by default, because the other caller renders none of it.** The preview
+   * sign-in picker summarises up to 25 accounts to print one line each — a
+   * region-manager walk per class there would be a page load's work nothing displays.
    */
   describe?: boolean
   /** The account's own current project, which an admin's empty summary keeps. */
@@ -278,6 +267,10 @@ export async function summarizeGrants({
   // stranger's roles.
   if (collection !== MANAGERS_COLLECTION) return [{ ...empty[0]!, project: current }]
 
+  // ⚠ **Both halves of the isolated copy matter.** The roles read asks for
+  // `locale: 'all'`, and `createLocalReq` assigns `req.locale` onto the object it is
+  // handed, so the caller's own request would be repointed at `all` (#609). The copy
+  // also drops `?locale=`, so these emails name each document's setup page (#1391).
   const isolated = req ? localeIsolatedReq(req) : undefined
   const managed = await readManaged(payload, id, isolated, only, describe)
   // An admin holds every role, so none is worth naming — but the regions and
@@ -507,19 +500,8 @@ function itemDescriber({
 /**
  * What a contact person needs to know about a class they have just been given.
  *
- * ⚠ **The lines are composed here, not taken from `buildEventEmailDetails`.**
- * That builder's only query counts recent registrations, which this email does
- * not print.
- *
- * `seekers` reads the public contact, not `manager`: the two are separate
- * fields, and the email says what a seeker sees so a mismatch between them is
- * visible to the one person who would notice it.
- *
- * `flagged` reads the stored vote tally rather than the stage: by the time this
- * runs the adoption has already moved the class to `verified`, so `denied` is
- * no longer there to read, and the denials that put it there are. It re-runs
- * the verdict that unpublished it, because a bare denial count would tell a
- * manager a listing nobody ever took down was off the map.
+ * ⚠ **The lines are composed here, not taken from `buildEventEmailDetails`.** That
+ * builder's only query counts recent registrations, which this email does not print.
  */
 async function describeEvent(
   event: Event,
@@ -544,7 +526,13 @@ async function describeEvent(
     schedule: scheduleOneLine(event.schedule),
     online,
     location: online ? (event.onlineUrl ?? '') : addressOneLine(event.address ?? {}),
+    // The public contact, not `manager`: the two are separate fields, and the email says
+    // what a seeker sees, so a mismatch is visible to the one person who would notice it.
     seekers: seekerContactLines(event),
+    // The stored vote tally, not the stage: by the time this runs the adoption has moved
+    // the class to `verified`, so `denied` is no longer there to read and the denials that
+    // put it there are. Re-running the verdict keeps a bare denial count from telling a
+    // manager a listing nobody ever took down was off the map.
     flagged: computeCommunityVerdict({
       confirmations: event.systemMeta?.communityFeedback?.confirmations ?? 0,
       denials: event.systemMeta?.communityFeedback?.denials ?? 0,

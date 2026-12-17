@@ -5,11 +5,9 @@ import { sweepTargets } from '../../scripts/preview-domain-plan'
 /**
  * Which preview addresses the daily sweep deletes.
  *
- * ⚠ **The sweep is load-bearing, not hygiene.** A zone holds 100 Workers
- * Custom Domains, so a sweep that under-deletes eventually stops every new
- * preview getting an address. It is also irreversible in the other direction:
- * deleting an open PR's address takes a live preview down, and the Advanced
- * Certificate a recreate generates is not reclaimed. Both halves are asserted.
+ * ⚠ **The sweep is load-bearing, not hygiene.** A zone holds 100 Workers Custom Domains, so
+ * under-deleting eventually stops every new preview getting an address; deleting an open PR's
+ * address takes a live preview down, and a recreate's Advanced Certificate is not reclaimed.
  */
 const DAY_MS = 24 * 60 * 60_000
 const NOW = Date.parse('2026-11-05T12:00:00Z')

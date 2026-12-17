@@ -40,11 +40,10 @@ function dueWhere(now: Date): Where {
   const windowStart = new Date(now.getTime() - FOLLOW_UP_WINDOW_DAYS * 24 * 60 * 60 * 1000)
   return {
     and: [
-      // ⚠ **`activeRegistrationWhere` is load-bearing here, not an optimisation.**
-      // Nothing else in this `where` is a type filter: `startingAt` is
-      // registration-shaped by an admin `condition`, never by the column. Without
-      // it this sweep would find contact, subscribe and proposal rows carrying a
-      // past `startingAt` and mail their senders a feedback ask.
+      // ⚠ **`activeRegistrationWhere` is load-bearing here, not an optimisation.** Nothing
+      // else in this `where` is a type filter: `startingAt` is registration-shaped by an admin
+      // `condition`, never by the column. Without it this sweep would find contact, subscribe
+      // and proposal rows with a past `startingAt` and mail their senders a feedback ask.
       activeRegistrationWhere,
       { startingAt: { less_than: now.toISOString() } },
       { startingAt: { greater_than: windowStart.toISOString() } },
@@ -153,15 +152,13 @@ async function sendFollowUp(
 }
 
 /**
- * Post-event follow-up sweep: emails each registrant whose registered-for
- * occurrence has passed (within the 30-day window) exactly once — the
- * `followUpSentAt` stamp is the ledger, and this sweep writes it only after a
- * successful send so a failed transport retries next run. It is not the only
- * writer: the Atlas import stamps a registration whose session already started
- * (`importedFollowUpSentAt`), so a legacy class is never asked about.
- * Today's content is the confirm/deny
- * ask for unverified listings; the email's `sections` are the extension point
- * for future follow-ups (feedback forms, event promotion).
+ * Post-event follow-up sweep: emails each registrant whose registered-for occurrence has
+ * passed (within the 30-day window) exactly once — the `followUpSentAt` stamp is the ledger,
+ * and this sweep writes it only after a successful send, so a failed transport retries next
+ * run. It is not the only writer: the Atlas import stamps a registration whose session already
+ * started (`importedFollowUpSentAt`), so a legacy class is never asked about. Today's content
+ * is the confirm/deny ask for unverified listings; the email's `sections` are the extension
+ * point for future follow-ups.
  */
 export const SendPostEventFollowUps: TaskConfig<'sendPostEventFollowUps'> = {
   slug: 'sendPostEventFollowUps',

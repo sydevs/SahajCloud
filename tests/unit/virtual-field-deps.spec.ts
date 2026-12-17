@@ -2,17 +2,10 @@
  * `ensureVirtualFieldDeps` — the beforeOperation hook that puts a computed
  * field's stored inputs back into an include-mode `select`.
  *
- * Pure: it reads and rewrites the operation's own arguments, so no booted
- * collection is needed. Which fields declare what is
- * `virtual-field-declarations.spec.ts`; what each collection then answers is
- * pinned where its reads are — `tests/int/events.int.spec.ts` and
+ * Pure: it rewrites the operation's own arguments, so no booted collection is needed.
+ * Which fields declare what is `virtual-field-declarations.spec.ts`; what each collection
+ * answers is pinned where its reads are — `tests/int/events.int.spec.ts` and
  * `tests/int/meditation-transcripts.int.spec.ts`.
- *
- * Fixture pre-mortem: the cases assume Payload hands the hook
- * `{ operation, args }` with the caller's `select` on `args`, and maps
- * `find`/`findByID` onto the `find` and `read` operations. Verified against
- * `src/collections/Events/Events.ts`, which has depended on exactly that since
- * the hook's first version, and against `payload`'s `CollectionBeforeOperationHook`.
  */
 import type { CollectionBeforeOperationHook } from 'payload'
 
@@ -22,6 +15,11 @@ import { ensureVirtualFieldDeps } from '@/plugins/virtualFields/ensureVirtualFie
 
 const hook = ensureVirtualFieldDeps({ status: ['segmentCount', 'job'], error: ['job'] })
 
+/**
+ * Payload hands the hook `{ operation, args }` with the caller's `select` on `args`, and
+ * maps `find`/`findByID` onto the `find` and `read` operations — as
+ * `src/collections/Events/Events.ts` has depended on since the hook's first version.
+ */
 type Args = Parameters<CollectionBeforeOperationHook>[0]
 
 /**

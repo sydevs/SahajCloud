@@ -1,15 +1,12 @@
 /**
  * Review marks: which translations a person has checked, against which copy.
  *
- * A translations global keeps one hidden, localized `review` field holding a
- * mark per key — a fingerprint of the English and of the text a reviewer saw.
- * The state is derived, never stored: a key with no mark is still the
- * machine's; one whose English or text has moved since is due another look.
- * English is the source and carries no marks. A stale override still wins —
- * the mark only flags it.
+ * A translations global keeps one hidden, localized `review` field holding a mark per key — a
+ * fingerprint of the English and of the text a reviewer saw. The state is derived, never stored:
+ * no mark means still the machine's, and English or text that has moved since is due another
+ * look. English is the source and carries no marks; a stale override still wins, only flagged.
  *
- * Pure, and shared by the save hook and the admin, which must fingerprint the
- * same text the same way.
+ * Pure, and shared by the save hook and the admin, which must fingerprint text identically.
  */
 
 import {

@@ -10,23 +10,9 @@ import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { isBrandColor } from '@/lib/clients/appearance'
 
 /**
- * Color Field Component
- *
- * A simple color picker field using native HTML color input.
- * Integrates with PayloadCMS field system via useField hook.
- *
- * Usage in collection config:
- * ```typescript
- * {
- *   name: 'color',
- *   type: 'text',
- *   admin: {
- *     components: {
- *       Field: '@/components/admin/ColorField/ColorField',
- *     },
- *   },
- * }
- * ```
+ * A color picker on the native HTML color input, bound through `useField`.
+ * `admin.custom.colorFallback` gives it a default to show — displayed, with a
+ * "Default" note, whenever the stored value is not a brand colour of its own.
  */
 const ColorField: TextFieldClientComponent = ({ field, readOnly }) => {
   const { name, label, localized, required, admin: { description, className, custom } = {} } = field

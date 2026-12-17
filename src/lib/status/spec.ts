@@ -57,15 +57,10 @@ interface AggregateGroupSpec<TSectionCtx, TConfig> extends BaseGroupSpec {
   type: 'aggregate'
   threshold: number
   /**
-   * Controls how item rows are displayed when items exceed the threshold or
-   * most items pass.
-   *
-   * - `'all'` (default): show all rows.
-   * - `'summarize-excess'`: show failing rows + enough passing rows to fill
-   *   the threshold, then collapse remaining passing rows into one summary row.
-   * - `'collapse-passing'`: show only failing rows; collapse all passing rows
-   *   into a single summary row (ideal for large all-or-nothing checks like
-   *   translations where individual passing keys add no value).
+   * How item rows display when items exceed the threshold or most of them pass.
+   * `'all'` (default) shows every row; `'summarize-excess'` shows failing rows plus
+   * enough passing ones to fill the threshold and collapses the rest into one summary
+   * row; `'collapse-passing'` shows only failures, for large all-or-nothing checks.
    */
   rowDisplay?: 'all' | 'summarize-excess' | 'collapse-passing'
   evaluate: (
@@ -109,13 +104,6 @@ export interface SectionSpec<TConfig, TSectionCtx = void> {
 }
 
 /**
- * Top-level spec for a project's status global. The `slug`, `label`,
- * `adminGroup`, and `configTabFields` describe the Payload `GlobalConfig`
- * shell; `sections` are the seven virtual readiness fields; `collections`
- * carries section-level tutorial links that the generator script writes
- * into the JSON.
- */
-/**
  * Static "where does this group's documents live?" map.
  * `null` (or missing entry) marks the group as non-linkable in the widget —
  * rows render as plain text instead of deep-link anchors.
@@ -129,6 +117,11 @@ type GroupCollectionMap = Record<string, string | null>
  */
 type SectionConfigFallback = Record<string, { type: 'global'; slug: string }>
 
+/**
+ * Top-level spec for a project's status global: `slug`, `label`, `adminGroup` and
+ * `configTabFields` describe the Payload `GlobalConfig` shell, `sections` are the
+ * virtual readiness fields, and the three maps say where a row deep-links to.
+ */
 export interface StatusGlobalSpec<TConfig> {
   slug: string
   label: string

@@ -5,12 +5,9 @@ import { DEFAULT_WRITE_GUARD_POLICIES } from '@/plugins/writeGuard/policies'
 /**
  * The policy map IS the public write surface, and nothing pinned it until #629.
  *
- * That matters more than a normal config test, because the map fails *open* in
- * one specific direction: an absent knob means "do not run that check". So a
- * dropped `turnstile: true` does not break a build, fail a type-check or throw
- * at boot — it silently reopens a captcha-free public write path, and every
- * other test in the suite keeps passing. The integration lane catches it only
- * for paths that have a spec exercising a refusal.
+ * It fails *open*: an absent knob means "do not run that check", so a dropped
+ * `turnstile: true` reopens a captcha-free public write path with nothing failing — no
+ * build, no type-check, no other test. Only a spec exercising a refusal catches it.
  */
 describe('DEFAULT_WRITE_GUARD_POLICIES', () => {
   /**
@@ -34,15 +31,10 @@ describe('DEFAULT_WRITE_GUARD_POLICIES', () => {
   })
 
   it("leaves `submissionData` out of the unified intake's URL scan", () => {
-    // Deliberate, and the one thing here that reads like an omission. The
-    // captcha stops bulk automation; the URL scan is what stops a human
-    // spammer typing a link into a free-text answer, and neither replaces the
-    // other. But a scan of this column — by path or derived — flattens the
-    // whole `[{field, value}]` array, including the crash-report context
-    // (`error`, `hostUrl`) that is exempt on purpose, because a bug report
-    // names the page it happened on. `prepareUserSubmission` scans the pairs
-    // selectively instead, because it knows each pair's key. Scanning it here
-    // would refuse every issue report.
+    // Deliberate. A scan of this column — by path or derived — flattens the whole
+    // `[{field, value}]` array, including the crash-report context (`error`, `hostUrl`)
+    // that is exempt on purpose, so it would refuse every issue report.
+    // `prepareUserSubmission` scans the pairs selectively instead: it knows each key.
     const policy = DEFAULT_WRITE_GUARD_POLICIES['user-submissions']?.create
 
     expect(policy?.urlScanFields ?? []).not.toContain('submissionData')
@@ -50,11 +42,10 @@ describe('DEFAULT_WRITE_GUARD_POLICIES', () => {
   })
 
   /**
-   * ⚠ The rule this one exists for (#948). `proposed` named four `proposed.*`
-   * paths here while the screening job walked the whole column and derived the
-   * exemption from the Events config, so a proposable free-text Events column
-   * outside those four — `contactPhone` was one — was scanned by neither. A
-   * path list is what makes that possible, so the absence of one is the fix.
+   * ⚠ The rule this one exists for (#948). `proposed` named four `proposed.*` paths here
+   * while the screening job walked the whole column and derived the exemption from the
+   * Events config, so a proposable free-text Events column outside those four
+   * (`contactPhone`) was scanned by neither. A path list is what makes that possible.
    */
   it('derives the proposal scan from the Events config, naming no path', () => {
     const policy = DEFAULT_WRITE_GUARD_POLICIES['user-submissions']?.create

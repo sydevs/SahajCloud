@@ -3,58 +3,23 @@ import type { CollectionBeforeValidateHook, FlattenedField } from 'payload'
 import { APIError } from 'payload'
 
 /**
- * Gate the `proposed` patch at intake.
- *
- * `proposed` is applied verbatim to Events on Accept, so an ungated public POST
- * would be a write to Events with a manager's authority behind it. Two rules,
- * both derived from the live Events config rather than a restated allowlist:
- *
- * 1. **every key must be a real Events field** — a typo'd key would otherwise
- *    sit in the column looking meaningful and silently do nothing on Accept;
- * 2. **no key may be system-managed or privileged** — a submission that could
- *    set `verificationStage: 'verified'` or `manager` would let an anonymous
- *    visitor mint a verified, adopted listing.
- *
- * Rule 2 is mostly *derived*: a field Events marks `admin.readOnly` is
- * system-written by definition. `PRIVILEGED_FIELDS` covers the few that are
- * legitimately manager-editable but must never come from the public — they
- * can't be spotted from the field config alone.
- *
- * Deliberately structural only. Per-value validation (formats, required,
- * conditionals) is left to `payload.create/update` on Events at Accept, where
- * it runs with full sibling context and surfaces as a `ValidationError` to the
- * reviewing manager. Reproducing a partial copy of it here would reject
- * legitimate submissions that Events itself would accept — the exact
- * two-sources-of-truth problem this collection is being reshaped to remove.
+ * Gate the `proposed` patch at intake. `proposed` is applied verbatim to Events
+ * on Accept, so an ungated public POST would be a write to Events with a
+ * manager's authority behind it. Both rules below are derived from the live
+ * Events config rather than from a restated allowlist.
  */
 
 /**
- * Manager-editable on an Event, but never proposable by the public.
- *
- * These cannot be spotted from the field config — they carry no `readOnly`,
- * because a manager edits them freely. What they have in common is that they
- * decide something *about* an event rather than describing it, and a submitter
- * is only ever describing one.
- *
- * - **Ownership and lifecycle** — `manager`, `_status`, `id`, `deletedAt`, and
- *   the `createdAt` / `updatedAt` stamps, which would otherwise let a
- *   submitter forge a listing's history. `region` is a column on the
- *   submission itself (screening resolves it, the reviewer may correct it), so
- *   it is not part of the patch either.
- * - **The whole registration cluster.** Registration is the event's
- *   data-collection surface, and every field in it is a redirect waiting to
- *   happen: `registrationMode: 'external'` + `externalRegistrationUrl` sends
- *   every would-be registrant to a site of the submitter's choosing, and
- *   `registrationQuestions` decides what a registrant is asked for.
- * - **`images`** — an upload relationship to a shared collection, so a
- *   submitter could dress their listing in another event's photographs.
- *   Attachments are a separate ticket (#627); until then the answer is no.
- *
- * A new privileged Events field must be added here. `proposableEventFields` is
- * pinned by an integration test against the real config, so adding one to
- * Events fails that test until this decision is made explicitly.
+ * Manager-editable on an Event, but never proposable by the public. These carry
+ * no `readOnly`, because a manager edits them freely, so the field config cannot
+ * spot them: what they share is deciding something *about* an event rather than
+ * describing it, and a submitter is only ever describing one.
  */
 const PRIVILEGED_FIELDS = new Set([
+  // Ownership and lifecycle, which would otherwise let a submitter forge a
+  // listing's history. `region` is a column on the submission itself —
+  // screening resolves it, the reviewer may correct it — so it is not part of
+  // the patch either.
   'manager',
   'region',
   '_status',
@@ -62,14 +27,31 @@ const PRIVILEGED_FIELDS = new Set([
   'deletedAt',
   'createdAt',
   'updatedAt',
+  // Registration is the event's data-collection surface, and every field in it
+  // is a redirect waiting to happen: `registrationMode: 'external'` with
+  // `externalRegistrationUrl` sends every would-be registrant to a site of the
+  // submitter's choosing, and `registrationQuestions` decides what they are asked.
   'registrationMode',
   'externalRegistrationUrl',
   'registrationLimit',
   'registrationQuestions',
+  // An upload relationship to a shared collection, so a submitter could dress
+  // their listing in another event's photographs. Attachments are a separate
+  // ticket (#627); until then the answer is no.
   'images',
 ])
 
-/** Field names a submission may legitimately propose, from the Events config. */
+/**
+ * Field names a submission may legitimately propose, from the Events config.
+ *
+ * A key that is not one would sit in the column looking meaningful and silently
+ * do nothing on Accept. A system-managed or privileged one is worse: a
+ * submission setting `verificationStage: 'verified'` or `manager` would let an
+ * anonymous visitor mint a verified, adopted listing.
+ *
+ * An integration test pins this against the real config, so a new privileged
+ * Events field fails that test until it is named in `PRIVILEGED_FIELDS`.
+ */
 export function proposableEventFields(fields: FlattenedField[]): Set<string> {
   const names = new Set<string>()
   for (const field of fields) {
@@ -85,6 +67,12 @@ export function proposableEventFields(fields: FlattenedField[]): Set<string> {
   return names
 }
 
+/**
+ * Structural only. Per-value validation (formats, required, conditionals) is
+ * left to `payload.create/update` on Events at Accept, where it runs with full
+ * sibling context and surfaces as a `ValidationError` to the reviewing manager.
+ * A partial copy here would reject submissions Events itself would accept.
+ */
 export const validateProposal: CollectionBeforeValidateHook = ({ data, req }) => {
   const proposed = data?.proposed
   if (proposed == null) return data

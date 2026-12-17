@@ -34,16 +34,10 @@ function resolve(check: QualityCheck, ctx: CheckContext): QualityCheckResult {
 }
 
 /**
- * Prerequisites a dependent check has made redundant.
- *
- * A check declaring `dependsOn` only runs at all once its prerequisite passed,
- * so a dependent that *also* passed states the same fact more precisely —
- * "Has a good quality description" already says "Has a description". Reporting
- * both is one row of noise in the panel and one line of it in the email.
- *
- * Only ever names checks that passed, so dropping them cannot change
- * `openCount` — which is what keeps a stored `qualityOpenCount` comparable
- * across this change, with no `QUALITY_CHECK_VERSION` bump.
+ * Prerequisites a dependent check has made redundant. A dependent that passed states the
+ * prerequisite's fact more precisely, so reporting both is one noisy row in the panel and
+ * one line in the email. Only checks that passed are ever named, so dropping them cannot
+ * change `openCount` — a stored `qualityOpenCount` stays comparable with no version bump.
  */
 function impliedPrerequisites(results: QualityCheckResult[]): Set<string> {
   const passed = new Set(

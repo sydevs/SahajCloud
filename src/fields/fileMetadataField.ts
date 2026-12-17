@@ -5,17 +5,15 @@ import { z } from 'zod'
 import { jsonField } from './jsonField'
 
 /**
- * The sidebar `fileMetadata` column shared by the four upload collections
- * (Frames, Images, Songs, Videos). Written only by the storage adapters and the
- * seed importers — never by an editor, never by an API client.
+ * The sidebar `fileMetadata` column shared by the four upload collections (Frames,
+ * Images, Songs, Videos). Written only by the storage adapters and the seed importers —
+ * never by an editor, never by an API client.
  *
- * **The shape stays open on purpose.** Both Cloudflare adapters build it by
- * spreading whatever the row already held and adding `originalFilename`
- * (`cloudflareImagesAdapter.ts`, `cloudflareStreamAdapter.ts`), so a row
- * imported under an earlier shape keeps its extra keys. Payload validates on
- * every save, including one that never touched this column, so
- * `additionalProperties: false` would make such a row unsaveable rather than
- * catch a bug. Declaring that one key still buys the generated type.
+ * **The shape stays open on purpose.** Both Cloudflare adapters spread whatever the row
+ * already held (`cloudflareImagesAdapter.ts`, `cloudflareStreamAdapter.ts`), so a row
+ * imported under an earlier shape keeps its extra keys, and Payload validates on every
+ * save, even one that never touched this column — `additionalProperties: false` would make
+ * such a row unsaveable rather than catch a bug. The one declared key still buys the type.
  */
 export function fileMetadataField(options: { description?: string } = {}): JSONField {
   return jsonField({

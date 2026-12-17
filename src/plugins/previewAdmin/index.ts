@@ -7,16 +7,11 @@ import type { LoginCollectionConfig } from '@/plugins/login'
 import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
 
 /**
- * The Railway preview's own admin account, and the environments that sign a
- * manager in without a mail (#662, #840).
+ * The Railway preview's own admin account, and the environments that sign a manager in
+ * without a mail (#662, #840).
  *
- * ⚠ **The address is no longer a credential**, and that is the whole of what
- * changed: a preview is reachable only through Cloudflare Access and the
- * shared-secret gate (`src/middleware.ts`), so who may ask is settled before a
- * request arrives. It is a committed constant for that reason
- * (`PREVIEW_ADMIN_ADDRESS`, in `@/lib/preview/proxy` so the seed CLI can read
- * it too) — one spelling for the account the seeder provisions and the one CI's
- * fill signs in as, and nothing to set per environment.
+ * ⚠ **The address is not a credential**: Cloudflare Access and the shared-secret gate
+ * (`src/middleware.ts`) settle who may ask, so `PREVIEW_ADMIN_ADDRESS` is a committed constant.
  */
 
 /**
@@ -31,21 +26,16 @@ export type PreviewAdminGateInput = {
 }
 
 /**
- * Whether this environment signs its managers in directly.
+ * Two conditions, each excluding a place this must never happen:
  *
- * Two conditions, and each excludes a place it must never happen:
+ * - **On Railway at all.** `environmentName` is `undefined` for local dev, CI and the test
+ *   lanes, none of which sits behind Access — an open enumeration oracle there.
+ * - **Not production.** `isProductionDeployment()` reads Railway's environment name, never
+ *   `NODE_ENV`: a preview runs `NODE_ENV=production`, the trap that once sent preview mail
+ *   through Resend to real addresses.
  *
- * - **On Railway at all.** `environmentName` is `undefined` for local dev, CI
- *   and the test lanes, none of which is reachable only through Access — so
- *   there the sign-in surface would be an open account-enumeration oracle.
- * - **Not production.** Read from `isProductionDeployment()`, the Railway
- *   environment-name check the email adapter and the storage guard make.
- *   Deliberately NOT `NODE_ENV`: previews run `NODE_ENV=production`, the trap
- *   that once sent preview mail through Resend to real addresses.
- *
- * Fail-safe in the direction that matters: an unknown environment answers
- * `false`, so the failure mode is a preview nobody can sign in to — loud, and
- * caught by the smoke lane — never an oracle on the live site.
+ * An unknown environment answers `false`: a preview nobody can sign in to is loud and the
+ * smoke lane catches it, where an oracle on the live site would be silent.
  */
 export function managersSignInDirectly({
   environmentName,
@@ -91,8 +81,7 @@ export const managersLoginHere = (): LoginCollectionConfig => ({
  * the JWT strategy yields no user while that flag is false — the session the
  * sign-in page mints would authenticate nobody.
  *
- * Never throws. A preview that cannot seed its admin should still boot and serve;
- * the smoke lane's sign-in is what reports the problem.
+ * Never throws: a preview that cannot seed its admin still boots, and the smoke lane reports it.
  */
 export async function seedPreviewAdmin(payload: Payload): Promise<void> {
   if (!previewSignInHere()) return

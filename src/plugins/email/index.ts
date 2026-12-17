@@ -1,28 +1,8 @@
 /**
- * Email plugin
- *
- * - `resendAdapter` — Payload `email` adapter, production only.
- * - `buildSmtpTransportOptions` / `warnEmailDisabled` — the non-production paths:
- *   capture to Mailpit when `SMTP_URL` is set, otherwise disable email loudly.
- * - `USER_EMAIL_FROM` / `MANAGER_EMAIL_FROM` — the envelope `From` of each
- *   audience. Server-only.
- * - `renderEmail` — render a React Email template to inline HTML and its plain-text part.
- * - `getEmailBrand` — resolve per-project branding (`EmailBrand`) for a template.
- * - `getSeekerEmailBrand` — resolve the branding of mail to the public: the
- *   website's or app's own, else We Meditate's.
+ * Email plugin: the production adapter, the non-production transports, the envelope `From`
+ * addresses, the template renderer, and the branding of mail to managers and to the public.
  *
  * Templates live in `src/emails/`; all email glue lives here in the plugin.
- *
- * @example
- * ```typescript
- * import { getEmailBrand, renderEmail, resendAdapter } from '@/plugins/email'
- *
- * email: resendAdapter(),
- * await payload.sendEmail({
- *   to, from, subject,
- *   ...(await renderEmail(createElement(SignInLinkEmail, { name, signInUrl, validFor }))),
- * })
- * ```
  */
 
 export { resendAdapter } from './resendAdapter'

@@ -41,19 +41,10 @@ export const VERDICT_NOTES: Record<SubmissionVerdict, string | null> = {
 }
 
 /**
- * Whether a stored verdict is one this build wrote.
- *
- * ⚠ **The column's `jsonSchema` cannot answer this, and that is why the check
- * exists.** It compiles an Ajv validator that runs on **write**, and it
- * generates the type above — but nothing re-validates on **read**, so a value
- * that came back out of Postgres is `unknown` to Payload and to the compiler
- * alike. A row written before the column had its present shape, or by any path
- * that did not go through Payload, is exactly what this guards against.
- *
- * So the read side asserts in Zod, over `verdict` alone — the one key anything
- * reads back, and the one whose value decides whether the row counts as abuse.
- * The rest of the shape is the column's own schema's job; restating it here
- * would be a second definition of it, drifting the day the column changes.
+ * Whether a stored verdict is one this build wrote. ⚠ **The column's `jsonSchema`
+ * cannot answer that**: it validates on write only, so a row from before the column's
+ * present shape, or from a path that skipped Payload, reads back `unknown`. Zod asserts
+ * `verdict` alone — restating the rest would be a second definition, free to drift.
  */
 const screeningResultGuard = z.object({ verdict: z.enum(SUBMISSION_VERDICTS) })
 
@@ -64,19 +55,14 @@ export function isScreeningResult(value: unknown): value is SubmissionScreeningR
 /**
  * Whether this row is a spam strike against its sender.
  *
- * ⚠ **Spam statuses only, never `rejected`.** `rejected` is a manager's decline; counting it as abuse would make a
- * manager's judgement a spam strike against the person who wrote in, and enough
- * of those would refuse their next genuine submission. A row still `pending`
- * has not been screened, and is not a strike either.
+ * ⚠ **Spam statuses only, never `rejected`.** `rejected` is a manager's decline, and
+ * counting it would make that judgement a strike against the person who wrote in — enough
+ * of which refuse their next genuine submission. `pending` has not been screened either.
+ * `confirmed_spam` is an admin agreeing with the machine, so it counts as `spam` does;
+ * releasing the row back to `pending` is what withdraws the strike.
  *
- * `confirmed_spam` is an admin agreeing with the machine, so it counts for the
- * same reason `spam` does — withdrawing the strike is what releasing the row
- * back to `pending` is for.
- *
- * `status` is indexed, so unlike the verdict this is a predicate a query can
- * reach — which is why the `user-submissions` retention windows spell the same
- * statuses in SQL rather than importing this. The generated union is what keeps
- * the two honest.
+ * `status` is indexed, unlike the verdict, so the `user-submissions` retention windows spell
+ * these statuses in SQL rather than import this — the generated union keeps both honest.
  */
 export function isSpamStrike(submission: { status?: UserSubmission['status'] | null }): boolean {
   return isSpamStatus(submission.status)

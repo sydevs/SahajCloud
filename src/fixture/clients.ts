@@ -78,10 +78,9 @@ export default fixture('clients', [
         owned: true,
         nextVerifyAt: at({ days: 1, hour: 3 }),
         // Every page the nightly check loaded (sydevs/SahajAtlasWeb#667), one in each state
-        // "Your map pages" reports. English has a second page beside the atlas address and German
-        // two, so both offer a choice. French failed its last check but still counts, and is the
-        // SEO answer's `fr` alternate. German's first page is served by query routing only.
-        // Spanish failed three checks and counts no longer.
+        // "Your map pages" reports: English has a second page beside the atlas address, German
+        // two (its first query-routed), so both offer a choice; French failed its last check but
+        // counts, and is the SEO answer's `fr` alternate; Spanish failed three and counts no more.
         pages: {
           // The atlas address itself.
           'https://classes.fixture-vasanta.example.invalid/classes': {

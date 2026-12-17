@@ -1,3 +1,14 @@
+/**
+ * An endpoint evaluates a manager permission through `requireManagerPermission` or
+ * `requireCollectionPermission` (`@/lib/endpoints`), never `hasPermission` itself. The
+ * scope argument has to be `roleScopeFromLocale(req.locale)`, and a check written at the
+ * handler is free to omit it — which resolves the **default** locale and silently 403s
+ * every manager whose roles live elsewhere (#701, #665, `docs/rules/access.md`). Two
+ * endpoints hand-rolled the pair and had diverged on `bypassPermissions` by #969.
+ *
+ * ⚠ **A docblock does not hold this.** The guide loading in `src/collections/` taught
+ * the locale-less call by example for months, so prose had drifted.
+ */
 import { relative } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -5,25 +16,9 @@ import { describe, expect, it } from 'vitest'
 import { SRC, sourceFiles, sourceOf } from '../utils/importGraph'
 
 /**
- * An endpoint evaluates a manager permission through `requireManagerPermission`
- * or `requireCollectionPermission` (`@/lib/endpoints`), never by calling
- * `hasPermission` itself.
- *
- * The rule is not about tidiness. The scope argument has to be
- * `roleScopeFromLocale(req.locale)`, and a check written out at the handler is
- * free to omit it — which resolves the **default** locale and silently 403s
- * every manager whose roles live elsewhere (#701, #665,
- * `docs/rules/access.md`). Two endpoints hand-rolled the pair, and they had
- * already diverged on `bypassPermissions` by the time #969 collapsed them.
- *
- * ⚠ **A docblock does not hold this.** The nested guide that loads in
- * `src/collections/` taught the locale-less call by example for months, so
- * prose was the enforcement and prose had drifted. This is what checks.
- *
- * Scoped to the two endpoint trees on purpose. `src/plugins/access/` owns the
- * function, and the admin UI's visibility helpers are a different question
- * answered by a different argument (`'union'`, with no request to take a locale
- * from).
+ * Scoped to the two endpoint trees on purpose. `src/plugins/access/` owns the function,
+ * and the admin UI's visibility helpers are a different question answered by a different
+ * argument (`'union'`, with no request to take a locale from).
  */
 const GATED_TREES = ['collections', 'endpoints']
 
@@ -41,12 +36,10 @@ describe('an endpoint reaches a permission check through the shared gate', () =>
     expect(offenders).toEqual([])
   })
 
-  // Without this the case above passes by scanning nothing, which is how a
-  // renamed tree would read as compliance. Named files rather than a count, and
-  // one per tree, so neither half of `GATED_TREES` can go unreached quietly.
-  // `byNarrator` is the only gated collection endpoint left: #909 deleted the
-  // submission review endpoint, whose own `requireManagerPermission` call was
-  // the other anchor here.
+  // Without this the case above passes by scanning nothing, which is how a renamed tree
+  // would read as compliance. Named files rather than a count, and one per tree, so
+  // neither half of `GATED_TREES` can go unreached quietly. `byNarrator` is the only
+  // gated collection endpoint left — #909 deleted the other anchor's endpoint.
   it('scans the trees the rule is about', () => {
     const scanned = GATED_TREES.flatMap((tree) =>
       sourceFiles(`${SRC}/${tree}`).map((file) => relative(SRC, file)),

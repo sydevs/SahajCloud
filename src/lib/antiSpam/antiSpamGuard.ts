@@ -6,23 +6,10 @@ import { z } from 'zod'
 import { verifyTurnstileToken } from '@/lib/turnstile/verifyTurnstile'
 
 /**
- * Shared anti-spam checks for the public write surface.
- *
- * Pure result-object helpers, deliberately transport-agnostic. The write-guard
- * plugin (`@/plugins/writeGuard`) maps a failure to a thrown Payload error on
- * a collection write, and the screening jobs read the same verdicts to classify
- * an already-accepted document. Keeping them as values rather than responses is
- * what lets one definition serve a request gate and a background job.
- *
- * There used to be a third consumer — the `contactAdmin` root endpoint mapped
- * failures to `Response`s via an `antiSpamErrorResponse` helper. That endpoint
- * became the `user-messages` collection (#632), so the whole public write
- * surface now goes through the plugin and the helper went with it.
- *
- * Kept synchronous-cheap: Turnstile is one bounded HTTPS call (fail-closed,
- * see `@/lib/turnstile`), the email checks are an in-memory list, and the URL
- * scan is a regex. The slow/deep checks (MX lookups) belong to the async
- * screening job, not here.
+ * Shared anti-spam checks for the public write surface, as values rather than responses:
+ * the write-guard plugin (`@/plugins/writeGuard`) throws a Payload error on a collection
+ * write, and the screening jobs read the same verdicts over an already-accepted document
+ * (#632). Everything here is cheap; an MX lookup belongs to the async screening job.
  */
 
 /** Machine-readable failure codes, shared with the client apps' error copy. */
@@ -63,11 +50,10 @@ export async function verifyTurnstileOrFail(
   req: PayloadRequest,
   token: string | null | undefined,
 ): Promise<AntiSpamResult> {
-  // Cloudflare sets CF-Connecting-IP at the edge; it's absent for a direct
-  // origin hit, which siteverify tolerates (remoteip is optional). A client that
-  // proxies the create is that edge's caller, so it names the visitor in
-  // `x-client-ip`, read only from a `clients` caller. Any key holder can set it,
-  // the published Atlas key included, so it is a scoring hint, not a binding (#808).
+  // `cf-connecting-ip` is absent on a direct origin hit, which siteverify tolerates
+  // (`remoteip` is optional). A client proxying the create is that edge's caller, so it
+  // names the visitor in `x-client-ip`, read only from a `clients` caller. Any key holder
+  // can set that, the published Atlas key included, so it is a hint, not a binding (#808).
   const forwardedIp = req.user?.collection === 'clients' ? req.headers?.get?.('x-client-ip') : null
   const remoteIp = forwardedIp || req.headers?.get?.('cf-connecting-ip')
   const verification = await verifyTurnstileToken(token ?? '', remoteIp)
@@ -137,20 +123,10 @@ export function checkEmailAllowed(
 }
 
 /**
- * What counts as "a URL" in free text: an explicit protocol, a `www.` host, or
- * a bare domain on one of the TLDs spam overwhelmingly uses. Deliberately NOT
- * a full bare-domain matcher — `7pm.Meet` and `e.g.` must not trip it; a spam
- * link on an exotic TLD still needs `http://` or `www.` to be clickable
- * anywhere, so the conservative pattern loses little.
- *
- * The bare-domain arm matches the whole dotted run from a position no `@` or
- * domain character precedes, or it reads an address's domain half as a link —
- * `visitor@gmail.com` (#921). A variable-length lookbehind over that run is
- * the same rule and re-runs at every scan position: ~250x on attacker-sized
- * input. The loosening is real — `ab@c.d.spam.com` now passes.
- *
- * `\.*` is load-bearing: `.` is itself in the boundary class, so without it a
- * run behind a dot has no legal start and `join us at .cheap.shop` passes.
+ * What counts as "a URL" in free text — not a bare-domain matcher, so `e.g.` cannot trip it.
+ * The arm that does consume a whole dotted run is what keeps `visitor@gmail.com` from reading
+ * as a link (#921); a lookbehind is exact but ~250x slower, so `ab@c.d.spam.com` passes. `\.*`
+ * is load-bearing: `.` is in the boundary class, so a run behind a dot has no other start.
  */
 const URL_PATTERN =
   /https?:\/\/|www\.[a-z0-9-]|(?<![@a-z0-9.-])\.*[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|info|biz|xyz|site|online|top|club|shop|link|click)\b/i

@@ -9,27 +9,13 @@ import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
 
 /**
- * Enforce the rule that makes "who owns this region's atlas links?" answerable
- * at all (#633).
+ * Enforce the rule that makes "who owns this region's atlas links?" answerable at all (#633).
  *
- * `client.region` alone cannot identify an owner — several clients map to one
- * country. Ownership is therefore a flag (`canonical.owned`), set by the Install
- * tab's claim, plus a uniqueness rule:
- *
- * - at most one owning service per region. A claim by a confirmed website takes the region from
- *   the one holding it, in the same transaction, so its links are never homeless between the two.
- *   An unconfirmed one is refused, so visitors never land on a page without a map;
- * - a Worldwide service (no region) owns nothing, except the one
- *   `sy-atlas-config` names as the fallback, which owns every region no other
- *   service does;
- * - **ownership does not follow a region change.** An admin moving a service to
- *   another region clears the flag, and the next check claims the new region if
- *   it is free — the old region's links must not silently move with it.
- *
- * `data` is the whole merged document here, not the caller's patch, so
- * `owned: true` arrives with every write of an owner. Only a claim — a new
- * owner, or the flag turning on — runs the incumbent query; every other write,
- * the Install tab's saves and the report endpoint's included, skips it.
+ * `client.region` alone cannot identify an owner — several clients map to one country — so
+ * ownership is a flag (`canonical.owned`) with one owner per region. A claim by a confirmed
+ * website takes the region from its holder in the same transaction, and an unconfirmed one is
+ * refused. A worldwide client owns nothing, except the fallback `sy-atlas-config` names.
+ * `data` is the merged document, not the patch, so only a claim runs the incumbent query.
  */
 export const validateCanonicalOwnership: CollectionBeforeChangeHook = async ({
   data,
@@ -41,7 +27,8 @@ export const validateCanonicalOwnership: CollectionBeforeChangeHook = async ({
   const region = relationId(data.region)
   const wasOwned = Boolean(before?.canonical?.owned)
 
-  // A move always releases; re-claiming the new region is the next Check's job.
+  // A move always releases: the old region's links must not silently follow the service.
+  // Re-claiming the new region is the next Check's job.
   if (before && wasOwned && region !== relationId(before.region)) {
     data.canonical = { ...data.canonical, owned: false }
     return data

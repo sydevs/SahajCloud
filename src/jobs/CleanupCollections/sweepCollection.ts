@@ -40,13 +40,11 @@ export const dueWindows = (windows: readonly PurgeWindow[], now: Date): DueWindo
   }))
 
 /**
- * Delete everything one collection's retention windows select, and report how
- * many rows went.
+ * Delete everything one collection's retention windows select, and report how many rows went.
  *
- * The engine behind every collection's `custom.retention`: what they share is
- * the cutoff, the dry-run branch, and a delete whose partial failure is
- * reported rather than returned as a short count. What differs is the
- * declaration, which is a `custom` key rather than a task (#987).
+ * The engine behind every collection's `custom.retention`: what they share is the cutoff, the
+ * dry-run branch, and a delete whose partial failure is reported rather than returned as a
+ * short count. What differs is the declaration, a `custom` key rather than a task (#987).
  *
  * ⚠ **`beforeDelete` runs while the rows are still there.** A promise that
  * extends past the row itself — a contact message's retention is about the

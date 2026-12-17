@@ -10,21 +10,14 @@ import type { PayloadJob } from '@/payload-types'
 /**
  * How far a transcript has got, read off the run that produces it.
  *
- * The row carries no status column: `deleteJobOnComplete` is off, so the job
- * row outlives its run and is the one record of what happened. A second column
- * tracking the same thing could disagree with it, and did — a run lost to a
- * restart left `processing` behind with nothing to clear it.
+ * The row carries no status column: `deleteJobOnComplete` is off, so the job row outlives its
+ * run and is the one record of what happened. A second column could disagree with it, and did
+ * — a run lost to a restart left `processing` behind with nothing to clear it. `completed`
+ * is decided by the cues instead, since a job may finish having written nothing.
  *
- * `completed` is decided by the cues, not by the job: a job may finish having
- * written nothing (its recording was replaced mid-flight), and cues are what a
- * reader came for.
- *
- * It reads the **stored count** rather than the cues themselves, so a reader
- * selecting `status` is not served the whole `segments` column to answer one
- * question (`hooks/stampSegmentCount.ts`). A count predating that column is
- * null, which reads as "no cues" — the backfill in
- * `20261107_*_transcript_segment_count` is what keeps that from mislabelling a
- * finished transcript.
+ * It reads the **stored count**, not the cues, so selecting `status` does not serve the whole
+ * `segments` column (`hooks/stampSegmentCount.ts`). A count predating that column is null and
+ * reads as "no cues", which the `20261107_*_transcript_segment_count` backfill repairs.
  */
 export function deriveTranscriptStatus(
   segmentCount: unknown,

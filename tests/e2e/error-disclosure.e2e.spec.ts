@@ -3,24 +3,10 @@ import { expect, test } from '@playwright/test'
 import { authHeaders, ensureAdmin } from './_helpers/preview'
 
 /**
- * What the DEPLOYED config discloses — sydevs/SahajCloud#684.
- *
- * **This is the only gate that goes red if `payload.config.ts` is reverted to
- * `debug: true`.** The integration pair (`tests/int/error-disclosure*.int.spec.ts`)
- * pins the *pipeline* — what each value of the flag discloses, and that
- * `databaseErrorPlugin`'s 400 survives either — but both suites pass their own
- * `debug` to `createTestEnvironment`, so neither can observe the app's own
- * setting. This lane can: the Railway PR preview runs `NODE_ENV=production`
- * against the real `payload.config.ts`, so these two requests read the shipped
- * value rather than a fixture's copy of it.
- *
- * ⚠ **These two are the only smoke specs that may skip at all.** They skip when
- * there is no `PREVIEW_URL`, and `failOnSkipReporter` fails the run for any skip
- * once there is one, because the local fallback (`http://localhost:3000`) is
- * a development server where `debug` is on *by design* — a redaction assertion
- * there would be correct and inapplicable at the same time. On the preview both
- * cases are unconditional: a skip would make the check vacuous, which is the one
- * failure mode this file exists to remove.
+ * What the DEPLOYED config discloses — sydevs/SahajCloud#684. **The only gate that goes
+ * red if `payload.config.ts` is reverted to `debug: true`:** the integration pair
+ * (`tests/int/error-disclosure*.int.spec.ts`) passes its own `debug` to
+ * `createTestEnvironment`, so only this lane reads the shipped value.
  */
 
 /**
@@ -38,6 +24,12 @@ const FIVE_HUNDRED_PATH = '/api/meditations?limit=99999999999999999999'
  */
 const CAST_FAILURE_PATH = '/api/meditations?where[type][equals]=path'
 
+/**
+ * ⚠ These two are the only smoke specs that may skip at all: with no `PREVIEW_URL` the
+ * fallback is a development server, where `debug` is on by design. Once there is one,
+ * `failOnSkipReporter` fails the run for any skip, and both cases here are unconditional —
+ * a vacuous check is the one failure mode this file exists to remove.
+ */
 const NO_PREVIEW =
   'no PREVIEW_URL — the localhost fallback is a development server, where `debug` is on by design'
 

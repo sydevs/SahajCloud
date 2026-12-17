@@ -1,8 +1,7 @@
 /**
  * Operator script: send every manager email the login plugin composes — the
  * responsibility email in each shape, the sign-in link, and the bounce notice —
- * to a Mailpit capture inbox, for visual review. Prints a direct preview link
- * per scenario.
+ * to a Mailpit capture inbox, and print a direct preview link per scenario.
  *
  * Usage:
  *   DATABASE_URL=<a database holding the preview fixture> \
@@ -10,18 +9,6 @@
  *
  * Any local dev database holds the fixture (`src/fixture`, loaded at boot), as
  * does a Railway PR preview's.
- *
- * ⚠ **It drives the real composition against the fixture, inside one
- * transaction it rolls back.** A responsibility email reads a lot — the
- * nearest region manager, a region's class count, the site a class is on,
- * whether a website shows the map — and a stub answering all of it drifted the
- * day it was written. So each scenario creates its reader, names them on
- * fixture rows, and calls `composeResponsibilityEmails` as the queue does;
- * nothing it writes survives the run. It refuses a database without the
- * fixture, so it cannot be pointed at production by mistake.
- *
- * The bounce notice renders its template directly: `recordEmailBounce` reads
- * outside any transaction, so it could not see a reader this script made.
  */
 
 import type { Payload, PayloadRequest } from 'payload'
@@ -169,6 +156,10 @@ async function main() {
       to: 'Maria Rossi <maria.rossi@example.org>',
     })
 
+  // ⚠ **The real composition runs against the fixture, inside one transaction this
+  // rolls back.** A responsibility email reads a lot — the nearest region manager, a
+  // region's class count, the site a class is on, whether a website shows the map —
+  // and a stub answering all of it drifted the day it was written.
   const req = await createLocalReq({}, payload)
   await initTransaction(req)
   try {
@@ -218,6 +209,8 @@ async function main() {
 
   const server = process.env.SAHAJCLOUD_URL ?? 'http://localhost:3000'
   const bounced = { email: 'maria.rosi@exmaple.org', name: 'Maria Rossi' }
+  // The bounce notice renders its template directly: `recordEmailBounce` reads outside
+  // any transaction, so it could not see a reader this script made.
   const bounceNotices = [
     {
       label: 'bounce · to the region manager',

@@ -45,16 +45,10 @@ import type {
 type ManagerRole = NonNullable<Manager['roles']>[number]
 
 /**
- * Overrides for `dummyUser` — a hand-built mock auth user, not a real document.
- *
- * `roles` is declared apart from the generated doc types because manager roles
- * are **localized**: at runtime they arrive as a per-locale record, which is the
- * shape `filterAvailableLocales` reads, while Payload generates the field as a
- * flat array. Intersecting `{ roles?: … }` onto the doc type would not override
- * that array, it would intersect with it — so `roles` is `Omit`ted from the doc
- * fields first. Locale keys are optional: a manager only has entries for locales
- * they hold a role in, and both readers already treat an absent key as "no roles"
- * (`extractRoles` does `roles[locale] || []`).
+ * Overrides for `dummyUser`, a hand-built mock auth user, not a real document.
+ * Manager roles are **localized**: at runtime they arrive as a per-locale record
+ * (an absent key is no roles), while Payload generates a flat array, and an
+ * intersection would add to that array rather than replace it — hence the `Omit`.
  */
 type DummyUserOverrides = Partial<Omit<Manager, 'roles'> | Omit<Client, 'roles'>> & {
   roles?: RoleSlug[] | Partial<Record<LocaleCode, RoleSlug[]>>
@@ -63,24 +57,14 @@ type DummyUserOverrides = Partial<Omit<Manager, 'roles'> | Omit<Client, 'roles'>
 /**
  * Fixture overrides: every field optional, at every depth.
  *
- * `Partial<Doc>` only relaxes the *top* level, so the moment a test passed a
- * group or an array row it owed that subtree's required keys in full —
- * `default: { title, image }` on an app card was rejected for omitting
- * `aspectRatio`/`textColor`/`alignment`, which the collection fills from
- * `defaultValue` anyway. That's ~40 of #606 Phase 2's errors, and demanding
- * them is simply wrong for a fixture.
+ * `Partial<Doc>` relaxes only the *top* level, so a group or an array row owed
+ * that subtree's required keys in full, including the ones the collection fills
+ * from `defaultValue` anyway (~40 of #606 Phase 2's errors).
  *
- * What still errors is the part worth keeping: an unknown property, or a real
- * property at the wrong type, at any depth. Unions distribute, so a
- * relationship (`number | Image | null`) keeps accepting a bare id.
- *
- * No special case for `Date`: Payload generates every date field as an ISO
- * `string`, so one cannot reach the object branch here.
- *
- * Exported because specs build their own inline fixture helpers around
- * `payload.create` — those want the same "loose but checked" contract rather
- * than the `Record<string, unknown>` they used to reach for, which checks
- * nothing (see #606: that's how `level: 'center'` outlived the rename).
+ * An unknown property, or a real one at the wrong type, still errors at any depth
+ * — that is the point (#606: it is how `level: 'center'` outlived the rename).
+ * Unions distribute, so a relationship keeps accepting a bare id; no date reaches
+ * the object branch, since Payload generates every date field as an ISO `string`.
  */
 export type FixtureOverrides<T> = T extends (infer U)[]
   ? FixtureOverrides<U>[]
@@ -93,20 +77,12 @@ export type FixtureOverrides<T> = T extends (infer U)[]
  * `payload.create` wants.
  *
  * Payload derives that `data` type from the generated *output* doc, so fields it
- * fills in itself are still demanded on input (`slug`, `userChoices.type`, …), and
- * the overrides these factories spread in re-widen required keys to
- * `T | undefined`. Hence the partial: Payload supplies the rest, and its own
- * validation — which the int lane exercises — enforces what's truly required.
+ * fills itself are still demanded on input (`slug`, `userChoices.type`, …), and an
+ * omitted one pushes the call onto the draft-create overload — the baffling
+ * "Property 'draft' is missing". Hence the partial; Payload validates the rest.
  *
- * What `tsc` still catches is the point: every field a test *does* pass must be a
- * real field of that collection, with a valid type. That's the #606 rot — a stale
- * enum literal like `level: 'center'` now fails here, not 7 minutes into CI.
- *
- * Exported for the same reason as `FixtureOverrides`: specs with their own
- * inline `payload.create` helpers need this seam too. Without it TS cannot match
- * the non-draft `create` overload (the data type is derived from the *output*
- * doc, so an omitted `slug` pushes it onto the draft one) and reports the
- * baffling "Property 'draft' is missing".
+ * Every field a test does pass must still be a real field at a valid type: a stale
+ * enum literal like `level: 'center'` fails here, not 7 minutes into CI (#606).
  */
 export function createData<TSlug extends CollectionSlug>(
   data: FixtureOverrides<RequiredDataFromCollectionSlug<TSlug>>,
@@ -136,13 +112,10 @@ export const IMAGE_MIMETYPES: Record<string, string> = {
 }
 
 /**
- * Names a fixture upload so nothing else in the run can want that name.
- * Payload rewrites a requested name to the first free `-N` suffix, and it
- * reads the upload directory to find one — a directory every suite shares,
- * whatever Postgres schema it owns. A per-process counter does not survive
- * that rewrite: two concurrent uploads read the directory before either
- * writes, land on the same free suffix, and the loser trips the unique index
- * on `filename`. A name nothing else can request is never rewritten.
+ * Names a fixture upload so nothing else in the run can want that name. Payload
+ * rewrites a requested name to the first free `-N` suffix, read from an upload
+ * directory every suite shares — so a per-process counter cannot help: two
+ * concurrent uploads pick the same suffix, and the loser trips `filename`'s index.
  */
 function uniqueUploadName(sampleFile: string): string {
   const extension = path.extname(sampleFile)
@@ -572,16 +545,10 @@ export const testData = {
   },
 
   /**
-   * Create a meditation with direct audio upload.
-   *
-   * `as` runs the create through access control instead of over it, for a spec
-   * asserting who may create one. The audio upload wiring — a raw `Buffer`, the
-   * browser's own mimetype spelling — lives here and nowhere else, so a spec
-   * that needs a user passes one rather than rebuilding it.
-   *
-   * ⚠ `as.locale` is the REQUEST locale, which this collection keeps separate
-   * from the document's own `locale` field: a spec about who may write which
-   * language needs them to differ, and `overrides.locale` sets both.
+   * Create a meditation with direct audio upload. `as` runs the create through
+   * access control instead of over it. ⚠ `as.locale` is the REQUEST locale, kept
+   * separate from the document's own `locale` field — a spec about who may write
+   * which language needs them to differ, and `overrides.locale` sets both.
    */
   async createMeditation(
     payload: Payload,
@@ -757,22 +724,9 @@ export const testData = {
   },
 
   /**
-   * Create a manager with default roles
-   * @param payload - Payload instance
-   * @param overrides - Optional field overrides
-   * @example
-   * // Create admin manager
-   * await createManager(payload, { type: 'admin' })
-   * // Create regular manager
-   * await createManager(payload, { type: 'manager' })
-   * // Create inactive manager
-   * await createManager(payload, { type: 'inactive' })
-   * // Create translator manager with array (stored against English)
-   * await createManager(payload, { roles: ['translator'] })
-   * // Create translator manager with roles in several locales — each is written
-   * await createManager(payload, { roles: { en: ['translator'], cs: ['translator'] } })
-   * // Roles in a non-English locale ONLY — the manager in #665's report
-   * await createManager(payload, { roles: { fr: ['web-translator'] } })
+   * Create a manager with default roles. `roles` takes a flat array, stored against
+   * English, or a per-locale record, each locale written in turn —
+   * `{ fr: ['web-translator'] }` is the non-English-only manager in #665's report.
    */
   async createManager(
     payload: Payload,
@@ -784,9 +738,8 @@ export const testData = {
 
     // Roles are LOCALIZED, so a per-locale object has to be written one locale at
     // a time — a single create only ever stores the locale it was created at.
-    // Writing just `roles.en` (which this helper used to do) makes the manager in
-    // #665's bug report — roles in a non-English locale only — unconstructible,
-    // so the suite could not reach the defect it was meant to cover.
+    // Writing only `roles.en` makes the manager in #665's bug report, roles in a
+    // non-English locale only, unconstructible, so no suite can reach that defect.
     const { roles, ...fields } = overrides
     const rolesByLocale: Partial<Record<LocaleCode, ManagerRole[]>> = Array.isArray(roles)
       ? { en: roles }
@@ -915,12 +868,10 @@ export const testData = {
   },
 
   /**
-   * Create a lesson with panels.
-   *
-   * `meditation` accepts either a bare id (shorthand for a meditation link) or
-   * an explicit polymorphic `{ relationTo, value }` wrapper — pass
-   * `{ relationTo: 'videos', value: id }` to link a video instead. Both are
-   * normalized to the polymorphic shape the field now stores.
+   * Create a lesson with panels. `meditation` accepts a bare id (shorthand for a
+   * meditation link) or an explicit `{ relationTo, value }` wrapper — pass
+   * `{ relationTo: 'videos', value: id }` to link a video instead. Both normalize
+   * to the polymorphic shape the field stores.
    */
   async createLesson(
     payload: Payload,
@@ -989,15 +940,10 @@ export const testData = {
   },
 
   /**
-   * Create a lecture (bypasses the populateFromNirmalaVidya hook by providing all
-   * fields directly). The `nirmalVidyaVimeoUrl` is required on the collection,
-   * so it is always included — but in test environments the API client is mocked
-   * via vi.mock('@/lib/lectures/nirmalaVidyaApi') in lectures.int.spec.ts.
-   *
-   * For tests in other spec files that call this factory without a mock, the hook
-   * will still try to call `fetchNirmalaVidyaVideo`. Those tests should add
-   * vi.mock('@/lib/lectures/nirmalaVidyaApi', ...) at the top of the file to prevent
-   * real network calls.
+   * Create a lecture, with every field the `populateFromNirmalaVidya` hook would
+   * fill. The hook still runs, so a spec calling this stubs the API client with
+   * vi.mock('@/lib/lectures/nirmalaVidyaApi', ...) at the top of the file — without
+   * it, `fetchNirmalaVidyaVideo` reaches the real service over the network.
    */
   async createLecture(
     payload: Payload,
@@ -1023,15 +969,10 @@ export const testData = {
   },
 
   /**
-   * Create a clip Lecture (`type: 'clip'`) referencing a parent full lecture
-   * via `fullLecture`, plus playback bounds.
-   *
-   * Pass `deps.fullLecture` to reuse an existing parent. If omitted, a new
-   * parent is created via `createLecture` — requires the Nirmala Vidya API
-   * mock (`vi.mock('@/lib/lectures/nirmalaVidyaApi', ...)`) to be in place.
-   *
-   * The clip's own `nirmalVidyaVimeoUrl` is intentionally not set: clips
-   * source NV metadata from their parent (#338).
+   * Create a clip Lecture (`type: 'clip'`) referencing a parent full lecture via
+   * `fullLecture`, plus playback bounds. `deps.fullLecture` reuses an existing
+   * parent; otherwise `createLecture` makes one, which needs that helper's NV mock.
+   * The clip sets no `nirmalVidyaVimeoUrl`: clips source it from the parent (#338).
    */
   async createLectureExcerpt(
     payload: Payload,
@@ -1062,18 +1003,10 @@ export const testData = {
   },
 
   /**
-   * Re-read a manager as an authenticated request carries them.
-   *
-   * ⚠ **A `createManager` result is not an authenticated user.** It is the
-   * create response, so its `managedPages`, `managedRegions` and `managedEvents` joins are
-   * empty — a region or event listed afterwards is invisible to it, and the
-   * Atlas roles those joins derive would silently not apply. Payload's JWT
-   * strategy loads the user with `findByID` and no `joins: false`
-   * (`payload/dist/auth/strategies/jwt.js`), which resolves both, so a spec
-   * deciding access for a listed manager has to re-read them this way.
-   *
-   * `roles` stays the flat default-locale array, as in every hand-built
-   * fixture here — the per-locale record is `hydrateLocalizedRoles`' job.
+   * Re-read a manager as an authenticated request carries them. ⚠ A `createManager`
+   * result is not one: its `managedPages`, `managedRegions` and `managedEvents` joins
+   * are empty, so a region or event listed afterwards is invisible and the Atlas
+   * roles those joins derive do not apply (`payload/dist/auth/strategies/jwt.js`).
    */
   async authUser(payload: Payload, manager: { id: number | string }) {
     const doc = await payload.findByID({
@@ -1082,26 +1015,14 @@ export const testData = {
       depth: 0,
       overrideAccess: true,
     })
+    // `roles` stays the flat default-locale array, as in every hand-built fixture
+    // here — the per-locale record is `hydrateLocalizedRoles`' job.
     return { ...doc, collection: 'managers' as const }
   },
 
   /**
-   * Create a dummy user for testing access control
-   * @param collection - Collection type ('managers' or 'clients')
-   * @param overrides - Optional field overrides
-   * @example
-   * // Create dummy admin manager
-   * dummyUser('managers', { type: 'admin' })
-   * // Create dummy manager
-   * dummyUser('managers', { type: 'manager' })
-   * // Create dummy inactive manager
-   * dummyUser('managers', { type: 'inactive' })
-   * // Create dummy translator with permissions
-   * dummyUser('managers', {
-   *   type: 'manager',
-   *   roles: { en: ['web-translator'] },
-   *   permissions: { pages: ['read', 'translate'], projects: ['wemeditate-web'] }
-   * })
+   * A mock auth user for access-control tests, never a document. `roles` takes the
+   * per-locale record a manager carries at runtime.
    */
   dummyUser(collection: 'managers' | 'clients', overrides: DummyUserOverrides = {}) {
     // Handle roles field based on collection type
@@ -1139,17 +1060,10 @@ export const testData = {
   },
 
   /**
-   * Create a region (city-level) for testing
-   * Regions require name, level, and mapboxId (unique)
-   * For manual locations, also provide latitude, longitude, and radius
-   *
-   * Every level but `country` needs a parent (`requireParent`), and the parent
-   * must be a level `ALLOWED_PARENT_LEVELS` allows, so the ancestors a level
-   * needs are created for it — owned by nobody — whenever the caller names no
-   * `parent` key at all. A spec that cares what sits above the row passes its
-   * own; one that does not gets a chain up to a country instead of a refusal.
-   * ⚠ Naming `parent: null` is an answer, not a gap, and is passed through to
-   * be refused — a spec asking for a parentless region wants the refusal.
+   * Create a region (city-level). Every level but `country` needs a parent
+   * (`requireParent`) at a level `ALLOWED_PARENT_LEVELS` allows, so a caller naming
+   * no `parent` key at all gets a chain up to a country instead of a refusal.
+   * ⚠ `parent: null` is an answer, not a gap: it is passed through to be refused.
    */
   async createRegion(payload: Payload, overrides: FixtureOverrides<Region> = {}): Promise<Region> {
     const uniqueId = Math.random().toString(36).substring(7)
@@ -1179,13 +1093,10 @@ export const testData = {
   },
 
   /**
-   * Create one node of a region tree, for suites that build an explicit
-   * hierarchy — canonical URLs, the breadcrumb backfill, the blank-slug cascade.
-   *
-   * Distinct from {@link createRegion}, which makes a single throwaway city with
-   * a random id: here the slug, level and ancestry *are* the fixture. `prefix`
-   * keeps `mapboxId` unique per suite (it is a unique index), so two suites can
-   * each build a `london` in the same database.
+   * Create one node of a region tree, for suites that build an explicit hierarchy
+   * — canonical URLs, the breadcrumb backfill, the blank-slug cascade. Unlike
+   * {@link createRegion}, the slug, level and ancestry *are* the fixture. `prefix`
+   * keeps `mapboxId` unique (a unique index), so two suites can each build a `london`.
    */
   async createRegionNode(
     payload: Payload,

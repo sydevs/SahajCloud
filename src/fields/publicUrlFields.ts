@@ -46,25 +46,21 @@ export interface PublicUrlFieldsOptions {
    */
   exposeWhen?: (ctx: PublicUrlFieldContext) => boolean | Promise<boolean>
   /**
-   * Gate every field on `_status === 'published'`. Default `true`. Set `false`
-   * for a collection with no drafts (Regions), where an absent `_status` would
-   * otherwise read as "not published" and null every field.
+   * Gate every field on `_status === 'published'`. Default `true`. Set `false` for a
+   * collection with no drafts (Regions), where an absent `_status` would null every field.
    *
-   * Explicit rather than guessed: a field hook cannot tell "no `_status`
-   * column" from "`_status` deselected".
+   * Explicit rather than guessed: a field hook cannot tell "no `_status` column" from
+   * "`_status` deselected".
    */
   requirePublished?: boolean
   /** Label for the collapsible the fields are grouped into. Default `Public Links`. */
   label?: string
   /**
-   * The stored fields `buildPath`, a resolver `web`/`app` and `exposeWhen`
-   * read, so `virtualFieldsPlugin` keeps all three fields resolvable under an
-   * include-mode `select`. `_status` is added whenever `requirePublished` is
-   * on.
+   * The stored fields `buildPath`, a resolver and `exposeWhen` read, so
+   * `virtualFieldsPlugin` keeps all three fields resolvable under an include-mode `select`.
    *
-   * Required rather than optional: a collection that declares nothing reads
-   * `null` for every published document under a `select`, with nothing saying
-   * so — which is #1084. Pass `[]` for a path built from `id` alone.
+   * Required rather than optional: declaring nothing reads `null` for every published
+   * document under a `select`, with nothing saying so (#1084). `[]` for a path from `id`.
    */
   inputs: readonly string[]
 }
@@ -127,11 +123,10 @@ function computeHook(
 }
 
 /**
- * ⚠ **Private, and must stay private.** `@/plugins/storage/urlFields` already
- * exports a `virtualUrlField`, with an object argument, used by the four upload
- * collections — exporting this one would put two different functions behind one
- * name. A collection needing a computed text field outside this factory's three
- * declares its own, with `virtualFieldInputs` (`Pages.path`).
+ * ⚠ **Private, and must stay private.** `@/plugins/storage/urlFields` already exports a
+ * `virtualUrlField` taking an object, so exporting this one would put two different
+ * functions behind one name. A collection wanting a computed text field outside this
+ * factory's three declares its own, with `virtualFieldInputs` (`Pages.path`).
  */
 function virtualUrlField(name: string, hook: FieldHook, inputs: readonly string[]): TextField {
   return {
@@ -145,12 +140,9 @@ function virtualUrlField(name: string, hook: FieldHook, inputs: readonly string[
 }
 
 /**
- * `webPath` (the raw path), `webUrl` and `appUrl`, all from one `buildPath` and
- * all published-gated.
+ * `webPath` (the raw path), `webUrl` and `appUrl`, from one `buildPath`, all published-gated.
  *
- * Wrapped in a **collapsed collapsible**, because these are derived values an
- * editor only occasionally copies. A collapsible carries no `name`, so the
- * fields stay top-level in the data and in `select`.
+ * Wrapped in a collapsed collapsible, which carries no `name`, so the fields stay top-level.
  *
  * @example
  * publicUrlFields({

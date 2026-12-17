@@ -17,13 +17,11 @@ import { TableOfContentsBlock } from '@/lib/richEditor/blocks/TableOfContentsBlo
 import type { ClientAbuseScore, ReadinessReport } from '@/payload-types'
 
 /**
- * #659: every JSON column that can state its shape now declares a `jsonSchema`,
- * so Payload both generates its type and refuses a write it does not describe.
+ * #659: every JSON column that can state its shape declares a `jsonSchema`, so Payload generates
+ * its type and refuses a write it does not describe.
  *
- * These cases run against the **real collection configs**, not a copy of the
- * schemas. A schema that is correct but never wired onto its field would
- * validate perfectly here and do nothing in production — which is the failure
- * this file exists to catch.
+ * These cases run against the **real collection configs**, not a copy of the schemas: a schema
+ * correct but never wired onto its field validates perfectly here and does nothing in production.
  */
 
 /** Walk the containers Payload nests fields in, and return the named field. */
@@ -169,11 +167,10 @@ describe('Managers.notificationPreferences', () => {
   const field = jsonField(Managers.fields, 'notificationPreferences')
 
   it('composes the built-in validator rather than replacing it', () => {
-    // The regression this guards: supplying `validate` takes over from the
-    // built-in one, so a schema beside a custom validator silently does
-    // nothing. Both halves must reject.
-    // `method: 5` passes the cross-key rule (the frequency is "Never", so no
-    // method is required) and fails the schema. Only the composition rejects it.
+    // The regression this guards: supplying `validate` takes over from the built-in one, so a
+    // schema beside a custom validator silently does nothing. Both halves must reject. `method: 5`
+    // passes the cross-key rule — the frequency is "Never", so no method is required — and fails
+    // the schema, so only the composition rejects it.
     expect(
       runFieldValidate(field, { event_registration: { frequency: 'Never', method: 5 } }),
     ).not.toBe(true)
@@ -214,12 +211,10 @@ describe('Meditations', () => {
   })
 
   it('composes the built-in validator on frames rather than replacing it', () => {
-    // One good entry and one with no timestamp. The custom rule alone passes
-    // this (normalization drops the second and still counts one frame), so only
-    // the schema half rejects it — which is what makes this case fail when the
-    // composition is dropped. On a real save the field's `beforeChange` hook
-    // normalizes first, so the schema types the stored value rather than gating
-    // it; the composition is still the rule, not an optimisation.
+    // One good entry and one with no timestamp: the custom rule alone passes it, since
+    // normalization drops the second and still counts one frame, so only the schema half rejects
+    // it. On a real save the field's `beforeChange` hook normalizes first, so the schema types the
+    // stored value rather than gating it; the composition is still the rule, not an optimisation.
     expect(
       runFieldValidate(frames, [{ id: 1, timestamp: 0 }, { id: 2 }], { operation: 'update' }),
     ).not.toBe(true)
@@ -246,15 +241,10 @@ describe('Meditations', () => {
 })
 
 /**
- * The six virtual JSON columns. Nothing stores these — an `afterRead` hook is
- * each one's only writer — so the schema buys the generated type rather than a
- * write gate, and can be closed without stranding a row written under an
- * earlier shape.
- *
- * Each case asserts the schema is wired onto the **real** field and that it
- * accepts what its hook returns while refusing a drifted shape. A schema that
- * stopped matching its hook's output would still pass a test written against a
- * copy of the schema, which is why these read the configs.
+ * The six virtual JSON columns. An `afterRead` hook is each one's only writer, so the schema buys
+ * the generated type rather than a write gate, and can be closed without stranding a row written
+ * under an earlier shape. A schema drifting from its hook's output still passes against a copy of
+ * itself, so each case reads the real field.
  */
 describe('virtual columns', () => {
   it('types AppCards.viewSchedule as the hook returns it', () => {

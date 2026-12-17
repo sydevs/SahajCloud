@@ -3,20 +3,14 @@ import type { CollectionSlug, Payload, Where } from 'payload'
 /**
  * Make an admin form open on one tab the next time its owner opens it.
  *
- * Payload has no URL for a tab. It remembers the last one each user opened,
- * per document, as a preference: key `collection-<slug>-<id>`, value
- * `{ fields: { '_index-<n>': { tabIndex } } }`, where `n` is the tabs field's
- * position among the collection's top-level fields. Writing that preference
- * before the redirect is what lets a link land on a tab.
+ * Payload has no URL for a tab. It remembers the last one each user opened, per
+ * document, as a preference: key `collection-<slug>-<id>`, value
+ * `{ fields: { '_index-<n>': { tabIndex } } }`, where `n` is the tabs field's position
+ * among the collection's top-level fields.
  *
- * ⚠ **Payload's own storage shape, not an API.** Read off the admin on
- * Payload 3.86 (clicking a tab writes exactly this), and pinned by
- * `manager-invite.int.spec.ts`, which follows the link and reads the row back.
- * If a Payload upgrade changes it, that spec fails rather than the link quietly
- * landing on the first tab.
- *
- * Returns without writing when the collection has no such tab — the landing
- * still works, on the default tab.
+ * ⚠ **Payload's own storage shape, not an API.** Read off the admin on Payload 3.86 and
+ * pinned by `manager-invite.int.spec.ts`, which follows the link and reads the row back,
+ * so a Payload upgrade fails that spec rather than the link quietly landing on tab one.
  */
 export async function seedTabPreference({
   collection,

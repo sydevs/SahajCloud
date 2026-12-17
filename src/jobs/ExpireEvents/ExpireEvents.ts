@@ -85,18 +85,11 @@ interface ExpireResult {
 }
 
 /**
- * Mark a due event `finished` (terminal, no email). Atlas's `should_finish?` —
- * its schedule ran out and it isn't inactive.
+ * Mark a due event `finished`: terminal, no email, its schedule run out (`should_finish?`).
  *
- * Deliberately leaves `_status` alone (#603): a finished event stays
- * **published** so its Atlas page keeps resolving for a late seeker following an
- * old link (and `webPath` / `webUrl` are publish-gated, so unpublishing is
- * exactly what would break those links). It drops out of the public *feeds*
- * instead, via `notFinishedWhere`. Only the unverified ladder unpublishes.
- *
- * The watermark moves to the retention deadline rather than null: `finished` is
- * a dwell state, not the end of the line — the event is trashed once its
- * retention window elapses (see the `finished` entry in `STAGES`).
+ * Leaves `_status` alone (#603) — it stays **published** so an old link keeps resolving, and
+ * `webPath`/`webUrl` are publish-gated, so unpublishing is what would break one.
+ * `notFinishedWhere` drops it from the public feeds instead.
  */
 async function finishEvent(payload: Payload, req: PayloadRequest, event: Event): Promise<void> {
   await transition({
@@ -108,6 +101,8 @@ async function finishEvent(payload: Payload, req: PayloadRequest, event: Event):
     to: 'finished',
     by: 'job:expireEvents',
     data: {
+      // The watermark moves to the retention deadline, not null: `finished` is a dwell state,
+      // and the event is trashed once that window elapses (the `finished` entry in `STAGES`).
       nextCheckAt: resolveNextCheckAt({
         stage: 'finished',
         schedule: event.schedule,
@@ -140,14 +135,11 @@ async function trashEvent(
 }
 
 /**
- * Process one due event: the finished-check first, then the action the stage
- * machine assigns to its stage.
+ * Process one due event: the finished-check first, then the stage machine's action.
  *
- * For a reminder stage, sends only to recipients not already logged for that
- * stage this cycle, persisting each successful send immediately (so a crash
- * resumes without duplicating), and advances the stage only once every
- * recipient is logged. A partial fan-out leaves the stage + (past)
- * `nextCheckAt` untouched so the next run retries the missing recipients.
+ * A reminder stage sends only to recipients not already logged this cycle and persists each
+ * send at once, so a crash resumes without duplicating. A partial fan-out leaves the stage
+ * and its past `nextCheckAt` untouched, so the next run retries the missing recipients.
  */
 async function processEvent(args: {
   payload: Payload
@@ -159,11 +151,10 @@ async function processEvent(args: {
   const { payload, req, event, now, result } = args
   const stage = event.verificationStage
 
-  // Finished-check first — it supersedes every other action. Finishing is a
-  // transition *into* `finished`, so it can't apply to an event already there —
-  // and mustn't: such an event is due precisely because its retention window
-  // elapsed, so re-finishing it would push that window out another 6 months,
-  // every night, and it would never be trashed at all.
+  // Finished-check first — it supersedes every other action. Finishing is a transition
+  // *into* `finished`, so it cannot apply to an event already there, and must not: such an
+  // event is due because its retention window elapsed, and re-finishing it would push that
+  // window out another 6 months every night, so it would never be trashed at all.
   if (stage !== 'finished' && shouldFinish(event, now)) {
     await finishEvent(payload, req, event)
     result.finished++
@@ -172,13 +163,11 @@ async function processEvent(args: {
 
   const action = stageAction(stage)
 
-  // A class its manager has hidden is nobody's to chase (#1120 decision 3). The
-  // watermark rule already leaves such a row out of the due query from its next
-  // save on; this answers the rows written before that rule existed, by writing
-  // the watermark the rule now gives them.
+  // A class its manager has hidden is nobody's to chase (#1120 decision 3). The watermark
+  // rule leaves such a row out of the due query from its next save on; this writes that same
+  // watermark onto the rows written before the rule existed.
   //
-  // shortcut: a backfill in the run rather than a migration, because the rows
-  // clear themselves one run each; delete it once no row predates #1121.
+  // shortcut: a backfill in the run, not a migration — delete it once no row predates #1121.
   if (remindersSilenced({ stage, status: event._status })) {
     await updateBookkeeping({
       payload,
@@ -238,12 +227,10 @@ async function processEvent(args: {
   // Key event facts for the summary table — same for every recipient.
   const details = await buildEventEmailDetails({ payload, event, req })
 
-  // How complete the listing is (#611), computed fresh from the event we
-  // already loaded rather than read off the stored `qualityOpenCount` — a count
-  // can neither name what to fix nor say what's already done. Also same for
-  // every recipient, so it's built once here rather than per send; the reminder
-  // ladder itself is untouched, so adding this can't perturb the per-stage
-  // dedup below. `null` when the listing wasn't checked at all.
+  // How complete the listing is (#611), computed fresh from the event already loaded rather
+  // than read off the stored `qualityOpenCount`: a count can neither name what to fix nor say
+  // what is already done. The same for every recipient, so built once rather than per send.
+  // `null` when the listing wasn't checked at all.
   const listingProgress = (await buildEventListingProgress({ event, req, now })) ?? undefined
 
   // The cycle's entries as this run knows them: what was stored when it
@@ -251,14 +238,9 @@ async function processEvent(args: {
   // and is never written back — the column is appended to, not replaced.
   const known = asNotificationLog(event.activityLog)
 
-  // Shared across recipients: the absolute date this event is (or was)
-  // unpublished — every reminder shows the same date; how long it's gone
-  // unverified (for the expired notice); and the event manager's contacts,
-  // included in region-manager emails so they can follow up.
-  //
-  // The watermark is the next stage's own deadline capped by the schedule's
-  // end, so an event that runs out mid-cycle is finished the day after its
-  // last occurrence rather than waiting for the next reminder.
+  // The watermark is the next stage's own deadline capped by the schedule's end, so an event
+  // that runs out mid-cycle is finished the day after its last occurrence rather than waiting
+  // for the next reminder.
   const nextCheckAtIso = resolveNextCheckAt({
     stage: action.nextStage,
     stageDeadline: addDays(now, action.offsetDays),
@@ -266,6 +248,8 @@ async function processEvent(args: {
     inactive: event.inactive,
     status: unpublishes ? 'draft' : event._status,
   })
+  // Shared across recipients, so built once: every reminder shows the same absolute date, and
+  // region-manager emails carry the event manager's contacts so they can follow up.
   const deadline = formatLongDate(unpublishDate(stage, now).toISOString())
   const verifiedAt = known.find((entry) => entry.kind === 'verification')?.at
   const sinceLastVerified = verifiedAt ? humanDurationSince(verifiedAt, now) : 'some time'
@@ -335,17 +319,10 @@ async function processEvent(args: {
     result.remindersSent++
   }
 
-  // Advance only once every recipient is logged; otherwise leave the stage +
-  // past nextCheckAt so the next run retries the un-logged recipients. This is
-  // deliberately block-until-delivered: a stage that can't reach a recipient
-  // won't age the event further. Managers are an auth collection (email always
-  // present), so the only non-delivery is a transient transport outage, which
-  // self-heals on the next daily run rather than silently skipping a reminder.
-  //
-  // ⚠ **Only while the event is still on the stage this run read.** A manager
-  // verifying during the fan-out moves it to `verified` with a watermark of
-  // their own, and writing this stage over that reverts the verification — on
-  // the `urgent` step, by unpublishing a listing somebody has just vouched for.
+  // Advance only once every recipient is logged; otherwise leave the stage and its past
+  // `nextCheckAt` so the next run retries the un-logged ones. A stage that cannot reach a
+  // recipient must not age the event: managers are an auth collection, so the only
+  // non-delivery is a transport outage, which self-heals on the next daily run.
   if (allDelivered) {
     const advanced = await transition({
       payload,
@@ -359,6 +336,10 @@ async function processEvent(args: {
         nextCheckAt: nextCheckAtIso,
         ...(unpublishes ? { _status: 'draft' } : {}),
       },
+      // ⚠ **Only while the event is still on the stage this run read.** A manager verifying
+      // during the fan-out moves it to `verified` with a watermark of their own, and writing
+      // this stage over that reverts the verification — on the `urgent` step, by unpublishing
+      // a listing somebody has just vouched for.
       expect: { nextCheckAt: { equals: event.nextCheckAt } },
       write: bookkeepingWrite(payload, req, event.id),
     })
@@ -369,14 +350,9 @@ async function processEvent(args: {
 /**
  * Every event whose watermark has come due, with that watermark, in one query.
  *
- * Read-only and taken up front, because processing mutates the very column
- * being filtered on — a live paginated walk would shift rows between pages.
- * `pagination: false` is safe precisely because of the watermark: only rows
- * with something to do sit in the past, so this result set is bounded by the
- * day's work rather than by the size of the table.
- *
- * `nextCheckAt` rides along because the per-event `catch` reports it, and the
- * event itself may be exactly what failed to load.
+ * Read-only and taken up front, because processing mutates the very column being filtered on:
+ * a live paginated walk would shift rows between pages. `pagination: false` is safe because of
+ * the watermark — only rows with work to do sit in the past, so the day's work bounds it.
  */
 async function dueEvents(
   payload: Payload,
@@ -387,6 +363,8 @@ async function dueEvents(
     collection: 'events',
     where: { nextCheckAt: { less_than_equal: now.toISOString() } },
     depth: 0,
+    // `nextCheckAt` rides along because the per-event `catch` reports it, and the event
+    // itself may be exactly what failed to load.
     select: { nextCheckAt: true },
     pagination: false,
     overrideAccess: true,
@@ -398,30 +376,15 @@ async function dueEvents(
 }
 
 /**
- * Daily verification sweep. Every lifecycle transition an event can make is
- * driven by one query — `nextCheckAt <= now` — and decided by the stage machine
- * (`@/lib/eventVerification/stages`): ages a managed event one step along
- * `verified → reminded → escalated → urgent → expired` (then trashes it), marks
- * any event `finished` when its schedule has run out, and trashes a finished
- * event once its retention window elapses. Single-threaded on the `nightly`
- * queue so the read-advance is race-free.
+ * Daily verification sweep: one query, `nextCheckAt <= now`, and the stage machine
+ * (`@/lib/eventVerification/stages`) ages an event along
+ * `verified → reminded → escalated → urgent → expired`, marks one `finished` when its schedule
+ * runs out, and trashes it after retention. Single-threaded on `nightly`, so it cannot race.
  *
- * **Why one query.** `nextCheckAt` is a watermark: every event that isn't
- * actionable is future-dated or null, so the index range in the past holds only
- * work that is genuinely due, however large the table grows. Expressing a
- * transition any other way — e.g. sweeping `schedule.lastDate < now` for
- * run-out pre-adoption events — means scanning every event that ever ended, on
- * every run, forever. `resolveNextCheckAt` is where each stage's watermark is
- * defined, and it is the reason the pre-adoption stages need no sweep of their
- * own.
- *
- * Only the **unverified** ladder unpublishes. Finishing leaves the event
- * published and simply drops it from the public feeds (#603), so this sweep no
- * longer decides whether a finished event is publicly visible — it only records
- * the stage. The feeds filter on `schedule.lastDate` on every read, which is why
- * they don't lag behind this job the way the stage does.
- *
- * Manual trigger: `pnpm payload jobs:run --queue nightly`
+ * **Why one query.** `nextCheckAt` is a watermark: anything not actionable is future-dated or
+ * null, so only work genuinely due sits in the past of that index — sweeping
+ * `schedule.lastDate < now` would rescan every event that ever ended, nightly. Finishing leaves
+ * the event published (#603); the feeds filter `schedule.lastDate` on read, so never lag.
  */
 export const ExpireEvents: TaskConfig<'expireEvents'> = {
   slug: 'expireEvents',
@@ -473,12 +436,10 @@ export const ExpireEvents: TaskConfig<'expireEvents'> = {
           collection: 'events',
           id,
           depth: 1,
-          // Exclude-mode select (any `false` switches the whole select to
-          // exclude — `getSelectMode`), so every other field still loads. The
-          // virtual `qualityReport` is the one field this job never reads, and
-          // an unselected field returns before its `afterRead` runs
-          // (`stripUnselectedFields`), so the report isn't built here at all.
-          // It's built once, explicitly, by `buildEventListingProgress` below.
+          // Exclude-mode select (any `false` switches the whole select to exclude —
+          // `getSelectMode`), so every other field still loads. The virtual `qualityReport` is
+          // the one field this job never reads, and an unselected field returns before its
+          // `afterRead` runs (`stripUnselectedFields`), so `buildEventListingProgress` builds it.
           select: { qualityReport: false },
           overrideAccess: true,
           req,

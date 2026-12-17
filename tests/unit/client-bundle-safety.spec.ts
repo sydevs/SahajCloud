@@ -8,34 +8,17 @@ import { clientEntries, findInImportGraph, sourceFiles, sourceOf, SRC } from '..
 
 /**
  * Nothing an admin **client** component imports may reach server-only code.
- *
- * This is not a style preference — it is a build failure that CI cannot see.
- * GitHub Actions does not build this app (Railway does), so a client component
- * that pulls in `pg` compiles, type-checks, passes every test, and then fails
- * the deploy with `Module not found: Cannot resolve 'dns'`. That happened: the
- * canonical picker imported `@/lib/clients/canonical`, which imported the
- * `@/plugins/usage` barrel, which re-exports the pg-pool seam.
- *
- * Walking the real import graph keeps the guard honest — asserting on a list of
- * "forbidden files" would go stale the moment someone adds a module. The walk
- * itself lives in `tests/utils/importGraph.ts`, shared with
- * `public-env-substitution.spec.ts`.
+ * GitHub Actions never builds this app — Railway does — so a client component
+ * that pulls in `pg` compiles, type-checks, passes every test, then fails the
+ * deploy with `Cannot resolve 'dns'`. The walk is `tests/utils/importGraph.ts`.
  */
 
 /**
  * Modules a browser entry may not reach, as src-relative **files**.
  *
- * Files, not import specifiers: the edge into `lib/env/server.ts` is
- * `@/lib/env`'s own `./server`, which no caller writes and no list can
- * enumerate. The chain in the failure message still reports specifiers, which
- * is what a reader needs to find the import to cut. Story in `src/AGENTS.md`.
- *
- * Two kinds of row. Most drag a Node-only dependency in with them. The access
- * barrel and the machine registry are here for their weight instead. The
- * barrel is the rule `src/AGENTS.md` states, and without its own row it is
- * caught only while it happens to reach `lib/env/server.ts` — cut that one edge
- * and the browser still downloads `accessPlugin`, `fieldAccess`,
- * `accessConfigs` and `permissions`.
+ * Files, not specifiers: the edge into `lib/env/server.ts` is `@/lib/env`'s own
+ * `./server`, which no caller writes and no list can enumerate. The failure
+ * message still reports specifiers, which is what a reader needs (`src/AGENTS.md`).
  */
 const SERVER_ONLY = new Map(
   [
@@ -43,6 +26,10 @@ const SERVER_ONLY = new Map(
     ['plugins/usage/db.ts', 'imports pg directly'],
     ['lib/env/server.ts', 'validates and holds server secrets'],
     ['lib/embedVerification/browserRendering.ts', 'holds Cloudflare credentials'],
+    // Here for its weight, not a Node-only dependency — the rule `src/AGENTS.md`
+    // states. Without this row it is caught only while it happens to reach
+    // `lib/env/server.ts`; cut that edge and the browser still downloads
+    // `accessPlugin`, `fieldAccess`, `accessConfigs` and `permissions`.
     [
       'plugins/access/index.ts',
       'the access barrel — client code imports ./config, ./adminOnly or ./types',
@@ -76,11 +63,9 @@ describe('admin client components stay out of the server bundle', () => {
   })
 
   // Without this, an entry set that silently came back empty passes every case
-  // above by having no cases at all. It also pins the swap itself: the
-  // `'use client'` files this spec used to list by hand are still entries — the
-  // third is the status cell, which moved with the review surface (#796). The
-  // canonical embed picker that used to sit here is gone; the Install tab and
-  // the colour field are the `clients` edit view's browser entries now.
+  // above by having no cases at all. The three names pinned below are the
+  // `clients` edit view's own browser entries, the status cell among them since
+  // the review surface moved (#796).
   it('derives entries that cover the ones it used to list', () => {
     expect(entries.length).toBeGreaterThan(50)
     expect(entries).toEqual(
@@ -92,12 +77,10 @@ describe('admin client components stay out of the server bundle', () => {
     )
   })
 
-  // The entry set comes from a hand-rolled scan for a leading `'use client'`,
-  // and a directive shape that scan misreads does not merely weaken one guard:
-  // the file leaves the entry set, so this spec and
-  // `public-env-substitution.spec.ts` both go quiet about it. No count can see
-  // one file leave, so TypeScript's own parser is the oracle — it reports the
-  // directive prologue whatever comments precede it.
+  // A directive shape the hand-rolled `'use client'` scan misreads drops the file
+  // from the entry set, so this spec and `public-env-substitution.spec.ts` both go
+  // quiet about it, and no count can see one file leave. TypeScript's own parser is
+  // the oracle: it reports the directive prologue whatever comments precede it.
   it('misses no file TypeScript reads as a client entry', () => {
     const declared = sourceFiles()
       .map((file) => ({ file, source: sourceOf(file) }))

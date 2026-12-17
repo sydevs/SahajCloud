@@ -14,45 +14,9 @@ import { ToggleGroup, type ToggleGroupOption } from './ToggleGroup'
 import styles from './ToggleGroup.module.css'
 
 /**
- * Toggle Group Field Component
- *
- * A PayloadCMS field component wrapper for ToggleGroup that provides:
- * - Field state management via useField hook
- * - Label rendering with FieldLabel
- * - Error display with FieldError
- * - Description display with SelectDescription (supports dynamic descriptions via admin.custom.descriptions)
- * - Automatic value initialization for single-select (uses defaultValue or first option), unless
- *   `admin.custom.startEmpty` leaves the choice to the reader
- * - Multi-select support via `hasMany` field property
- * - Proper field wrapper structure matching PayloadCMS SelectInput
- *
- * Features:
- * - Single-select mode (default): auto-initializes value, radio behavior
- * - Multi-select mode (`hasMany: true`): no auto-init (empty array is valid), toggle behavior
- * - Full integration with PayloadCMS validation and error handling
- * - Read-only mode support
- * - Accessible field structure with proper labels and descriptions
- * - CSS classes matching PayloadCMS field conventions
- *
- * Usage in collection config:
- * ```typescript
- * // Single-select
- * {
- *   name: 'status',
- *   type: 'select',
- *   options: [{ label: 'Draft', value: 'draft' }, { label: 'Published', value: 'published' }],
- *   admin: { components: { Field: '@/components/admin/ToggleGroupField' } },
- * }
- *
- * // Multi-select
- * {
- *   name: 'timings',
- *   type: 'select',
- *   hasMany: true,
- *   options: [{ label: 'Morning', value: 'morning' }, { label: 'Evening', value: 'evening' }],
- *   admin: { components: { Field: '@/components/admin/ToggleGroupField' } },
- * }
- * ```
+ * `ToggleGroup` as a Payload `select` field, marked up as `SelectInput` is. Single-select starts
+ * on `defaultValue` or the first option, unless `admin.custom.startEmpty` leaves the choice to the
+ * reader; `hasMany` starts empty. `admin.custom.descriptions` reaches `SelectDescription`.
  */
 const ToggleGroupField: FieldClientComponent = ({ field, readOnly }) => {
   const selectField = field as SelectFieldClient

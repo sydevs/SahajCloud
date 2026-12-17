@@ -24,9 +24,8 @@ export interface StateMachineFieldOptions<State extends string> extends Pick<
  * The column a {@link StateMachine} governs, carrying the guard that refuses
  * every move the table does not hold.
  *
- * One declaration per lifecycle, so the options, the generated union in
- * `payload-types.ts` and the guard cannot name different sets — and a column
- * mounted without its guard cannot exist.
+ * One declaration per lifecycle, so the options, the generated union in `payload-types.ts`
+ * and the guard cannot name different sets, and a column without its guard cannot exist.
  *
  * ⚠ **`admin.readOnly` is the admin UI alone.** A field access rule admitting
  * managers admits every manager's `PATCH`; the guard is what holds the column.
@@ -55,25 +54,16 @@ export function stateMachineField<State extends string, Actor extends string, Do
 }
 
 /**
- * The machine a collection mounts, or null — read off the field this factory
- * built, never from a list beside the caller.
+ * The machine a collection mounts, or null — read off the field this factory built, never
+ * from a list beside the caller.
  *
- * ⚠ **Derived, never declared**, as `cascadeChildPairs` is
- * (`@/lib/cascadeDeletion`). A caller free to name the column is free to name
- * one the collection does not mount: `imports` and `clients` both carry a
- * `status` of their own, which no machine governs, so matching on the name
- * alone answers for them too. Matching on the mount cannot.
+ * ⚠ **Derived, never declared**, as `cascadeChildPairs` is (`@/lib/cascadeDeletion`). A caller
+ * free to name the column could name one the collection does not mount: `imports` and `clients`
+ * both carry a `status` no machine governs, so matching on the name alone answers for them too.
+ * It returns the table itself, and reads the top level after flattening, where both mounts sit.
  *
- * The table itself, not the two or three fields a caller wants: the fixture
- * loader reads `field` and `opensAt`, its coverage guard `states` and `name`,
- * and a published copy would be free to disagree with the machine.
- *
- * Reads the top level after flattening, which is where both mounts sit. A
- * machine mounted inside a named group or tab would read as none.
- *
- * ⚠ **A caller built before the config is.** `FIXTURE_CONTEXT`
- * (`@/fixture/load`) names both machines itself because it is a module
- * constant, so there is no config for it to ask.
+ * ⚠ **A caller built before the config is.** `FIXTURE_CONTEXT` (`@/fixture/load`) names both
+ * machines itself because it is a module constant, so there is no config for it to ask.
  */
 export function mountedLifecycle(
   config: SanitizedCollectionConfig,

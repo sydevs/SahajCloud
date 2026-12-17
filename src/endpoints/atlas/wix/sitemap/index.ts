@@ -45,17 +45,14 @@ const openapi = {
 /**
  * GET /api/atlas/wix/sitemap?prefix=free-classes
  *
- * Every atlas page this client owns, as Velo `*_SiteMap` entries (#1055) — the
- * resolution `GET /api/atlas/sitemap` answers from, so a Wix sitemap and its
- * pages' canonicals cannot name different URLs.
+ * Every atlas page this client owns, as Velo `*_SiteMap` entries (#1055) — the resolution
+ * `GET /api/atlas/sitemap` answers from, so a Wix sitemap and its pages' canonicals cannot
+ * name different URLs. A root endpoint, so the gates are called by hand (`docs/rules/endpoints.md`).
  *
- * - **An array, not an envelope**, returned verbatim by the generated function.
- *   No `generated` timestamp: Wix caches whole responses, and it is the one
- *   field that moves between two identical answers.
- * - A client with no `site.domain` has no host, and gets `[]` — an answer, not
- *   an error.
- *
- * A root endpoint, so the gates are called by hand (`docs/rules/endpoints.md`).
+ * - **An array, not an envelope**, returned verbatim by the generated function. No
+ *   `generated` timestamp: Wix caches whole responses, and it is the one field that would
+ *   move between two identical answers.
+ * - A client with no `site.domain` has no host, and gets `[]` — an answer, not an error.
  */
 export const atlasWixSitemap: Endpoint = {
   path: '/atlas/wix/sitemap',
