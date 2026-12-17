@@ -18,7 +18,7 @@ What a `clients` document holds beyond its key: where its atlas lives (`site`), 
 
 A record is one website or one app, chosen at creation and **fixed for everyone, admins included** (`refuseTypeChange`). In the admin and in emails it is a "website", an "app", or a "website / app" where either is meant; the slug, the API and the code keep `clients`, and the docs' word "service" covers both.
 
-An app holds no region links, mailing list or map pages, its `region` only says where the map opens, and its key works from the map's own page alone. Each rule lives where it is enforced; `client-origin-enforcement.int.spec.ts` and `client-canonical.int.spec.ts` hold the two that matter most.
+An app holds no region links, mailing list or map pages, its `region` only says where the map opens, and its key is allowed the map's own host — `SAHAJATLAS_URL` and its www-or-bare twin — and no other browser origin. Each rule lives where it is enforced; `client-origin-enforcement.int.spec.ts` and `client-canonical.int.spec.ts` hold the two that matter most.
 
 ⚠ **`managers` has a `type` too.** Both reach `req.user`, so read `collection` before `type`.
 
@@ -66,7 +66,7 @@ saved.
 
 A service is **one site**: `site.domain` (a bare host) plus `site.page` (the primary page's path), with `site.track` and `site.embedHeight` remembering the Install tab's choices. All four are the Install tab's, and `admin.disabled` keeps them out of the edit form's state, so saving the form can never write an older copy back. `src/lib/clients/site.ts` is the vocabulary every reader shares:
 
-- **`siteHosts(domain)`** is the whole origin allowlist: the domain and its www or bare twin. No wildcards, no second domain — a second site needs a service and key of its own. A website with no domain yet has no browser origin to enforce; an app's key never reads this. ⚠ An empty list is **not** the same as no domain: **`hasSiteDomain(domain)`** answers that, and a domain naming no host is refused every origin rather than allowed any (`docs/rules/api-clients.md`).
+- **`siteHosts(domain)`** is the whole origin allowlist: the domain and its www or bare twin. No wildcards, no second domain — a second site needs a service and key of its own. A website with no domain yet has no browser origin to enforce; an app's key reads `SAHAJATLAS_URL` through the same function, never `site.domain`. ⚠ An empty list is **not** the same as no domain: **`hasSiteDomain(domain)`** answers that, and a domain naming no host is refused every origin rather than allowed any (`docs/rules/api-clients.md`).
 - **`primaryPageUrl(site)`** is the one page that is verified, probed, routed from and, for an owner, published on. Any other page on the same domain is a secondary embed automatically: it reports, it shows on the Install tab as evidence, it owns nothing.
 - **`supportsClassAddresses`** reads from the newest report whether the page can give a class its own link. That observation, not the chosen track, decides whether a site may own its region.
 
