@@ -1,6 +1,6 @@
 import type { FieldAccess, Payload, PayloadRequest } from 'payload'
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { Clients } from '@/collections/Clients/Clients'
 import { forgetMapPage } from '@/collections/Clients/endpoints/forgetPage'
@@ -756,25 +756,40 @@ describe('client canonical ownership + embed metadata', () => {
       })
 
       it.each([
-        ['longer than the cap', Array.from({ length: MAX_NOMINATED_PAGES + 1 }, (_, i) => i)],
-        ['not a list at all', 'nl'],
-      ])('stores no nomination for a list %s, and stores the mount anyway', async (label, raw) => {
+        [
+          'longer than the cap',
+          Array.from({ length: MAX_NOMINATED_PAGES + 1 }, (_, i) => i),
+          MAX_NOMINATED_PAGES + 1,
+        ],
+        ['not a list at all', 'nl', 1],
+      ])('stores no nomination for a list %s, and says so once', async (label, raw, refused) => {
         const client = await createClient(`Alternate Cap ${label}`)
         const alternates = Array.isArray(raw)
           ? raw.map((i) => ({ ...ALTERNATE, pathname: `/nl/p${i}` }))
           : raw
-        const res = await clientEmbedReport.handler(
-          reportReq({
-            clientId: client.id,
-            body: {
-              origin: 'https://sahajayoga.nl',
-              pathname: '/x',
-              ...OBSERVATION,
-              alternates,
-            },
-          }),
-        )
-        expect(res.status).toBe(200)
+        // The schema recovers from a refused list by erasing it to `undefined`, so
+        // the count comes off the body. Without that the warn reports 0 refused and
+        // never fires, and a widget capping elsewhere disables nominations unseen.
+        const warn = vi.spyOn(payload.logger, 'warn').mockImplementation(() => payload.logger)
+        try {
+          const res = await clientEmbedReport.handler(
+            reportReq({
+              clientId: client.id,
+              body: {
+                origin: 'https://sahajayoga.nl',
+                pathname: '/x',
+                ...OBSERVATION,
+                alternates,
+              },
+            }),
+          )
+          expect(res.status).toBe(200)
+          expect(warn).toHaveBeenCalledWith(
+            expect.objectContaining({ refusedNominations: refused }),
+          )
+        } finally {
+          warn.mockRestore()
+        }
         expect(Object.keys((await storedMetadata(client.id)) ?? {})).toEqual([
           'https://sahajayoga.nl/x',
         ])

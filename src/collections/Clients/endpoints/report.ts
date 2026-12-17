@@ -168,6 +168,21 @@ export const embedReportBody = z.object({
     ),
 })
 
+/**
+ * How many pages one report named that nothing stored.
+ *
+ * The per-entry refusals are the difference the handler's own pass left. A list
+ * {@link embedReportBody} refused **whole** — past the cap, or not a list at all —
+ * is counted from the body instead, because `.catch(undefined)` on the field erases
+ * it into "named nothing": a widget capping at a different number than ours would
+ * otherwise disable nominations with nothing logged anywhere.
+ */
+function countRefusedNominations(sent: unknown, accepted: unknown[] | undefined, kept: number) {
+  if (accepted !== undefined) return accepted.length - kept
+  if (sent === undefined || sent === null) return 0
+  return Array.isArray(sent) ? sent.length : 1
+}
+
 /** Human-readable refusal per {@link parseMountKey} rejection reason. */
 const MOUNT_KEY_MESSAGES = {
   invalid_url: '`origin` + `pathname` must form an absolute URL.',
@@ -302,7 +317,11 @@ export const clientEmbedReport: Endpoint = {
         ? [{ key: page.key, locale: entry.locale }]
         : []
     })
-    const refused = (alternates?.length ?? 0) - named.length
+    const refused = countRefusedNominations(
+      (parsed.raw as { alternates?: unknown } | null)?.alternates,
+      alternates,
+      named.length,
+    )
 
     const nominations = mergeNominations({ stored: client.nominatedPages, entries: named, at })
 
@@ -320,7 +339,8 @@ export const clientEmbedReport: Endpoint = {
           // 20 are held follows what is live rather than what arrived first.
           evictedMounts: evicted.length,
           evictedNominations: nominations.evicted.length,
-          // Named pages off the domain, unaddressable, or in no SahajCloud locale.
+          // Named pages off the domain, unaddressable, in no SahajCloud locale —
+          // or a whole list this report sent and the schema refused.
           refusedNominations: refused,
         })
       }
