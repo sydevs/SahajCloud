@@ -192,6 +192,22 @@ label.field-label {
   border-radius: 0;
 }
 
+/* A join table often sits in the half pane beside a live preview. Payload's
+   150px floor per column and one-line headings pushed four columns past it,
+   so a column takes what its content needs, and its sort arrows go under its
+   name where they do not fit beside it. */
+.table--appearance-condensed {
+  th,
+  td {
+    min-width: 0;
+  }
+
+  .sort-column {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+}
+
 /* Ruled rows in a bordered frame, in place of Payload's zebra stripes. The
    condensed appearance (relationship and join tables) keeps its own grid. */
 .table:not(.table--appearance-condensed) {
