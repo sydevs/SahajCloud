@@ -44,7 +44,7 @@ Admin panel: `http://localhost:{PORT}/admin/login`, once the dev server runs.
 
 ## Essential Commands
 
-The `workflow` plugin's `lib/dev-server.sh start` gives each worktree its own server, port and database, and the `workflow` skills use it to show you a change. By hand, `pnpm dev` takes port 3000. Override with `PORT=4000`. `SAHAJCLOUD_URL` derives from `PORT`.
+The `/workflow:start-*` and `/workflow:continue-pr` commands below give each worktree its own server, port and database, and show you a change running there. By hand, `pnpm dev` takes port 3000. Override with `PORT=4000`. `SAHAJCLOUD_URL` derives from `PORT`.
 
 - `pnpm test:unit` — the unit lane, no Payload bootstrap. About 78 s for the whole lane, so name one spec while editing (`tests/PERF.md`).
 - `pnpm format:check` — Prettier. `pnpm lint` checks no formatting, so the lean gate and CI run both.
