@@ -14,7 +14,6 @@
 import type { Payload, PayloadRequest } from 'payload'
 import { createElement } from 'react'
 
-import { CLIENT_IDS } from '@/fixture/clients'
 import { PAGE } from '@/fixture/content-ids'
 import { EVENT_IDS } from '@/fixture/events'
 import { ID } from '@/fixture/ids'
@@ -27,6 +26,9 @@ import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
 loadEnvFiles()
+
+// Imported once the env is loaded: this file reads `SAHAJATLAS_URL` as it loads.
+const { CLIENT_IDS } = await import('@/fixture/clients')
 
 /** Who assigns everything below. */
 const ASSIGNER = { id: ID.managers.admin, name: 'Anna Schmidt', email: 'anna.schmidt@example.org' }
