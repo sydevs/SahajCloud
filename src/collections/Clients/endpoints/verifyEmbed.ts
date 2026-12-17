@@ -14,7 +14,6 @@ import { errorResponse, requireManagedClient } from '@/lib/endpoints'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
 
-import { isAppClient } from '../access'
 import { givesClassAddresses } from '../regionClaim'
 
 /** Whether this check made the service's site the home for its region's links, and why not. */
@@ -95,7 +94,7 @@ export const verifyEmbedOnDemand: Endpoint = {
     const clientId = client.id
 
     // An app's record may still name a site from before it was one, and has no page to load.
-    const mount = isAppClient(client) ? null : primaryPageUrl(client.site)
+    const mount = client.type === 'app' ? null : primaryPageUrl(client.site)
     if (!mount) {
       return errorResponse('There is no atlas address to check yet.', 400)
     }

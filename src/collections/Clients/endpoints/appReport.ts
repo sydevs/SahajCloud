@@ -10,8 +10,6 @@ import type { Client, ClientAppReport } from '@/payload-types'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 import { getPgPool, quotedDbSchema } from '@/plugins/usage'
 
-import { isAppClient } from '../access'
-
 /** The request body, and the `ClientAppReportRequest` component published from it. */
 export const appReportBody = z.object({
   channel: z
@@ -67,7 +65,7 @@ export const clientAppReport: Endpoint = {
     if (denied) return denied
 
     const client = req.user as Client
-    if (!isAppClient(client)) {
+    if (client.type !== 'app') {
       return errorResponse('This key belongs to a website, not to an app.', 403)
     }
 

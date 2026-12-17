@@ -12,8 +12,6 @@ import { isAtFailureLimit } from '@/lib/clients/verification'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
 
-import { isAppClient } from './access'
-
 /**
  * The active website other than `exceptId` that holds a region's atlas links, or `null` while
  * nobody else does.
@@ -58,7 +56,7 @@ export const givesClassAddresses = (
 export function canHoldRegion(
   client: Pick<Client, 'type' | 'enabled' | 'region' | 'site' | 'canonical' | 'embedMetadata'>,
 ): boolean {
-  if (isAppClient(client) || client.enabled !== true || relationId(client.region) == null) {
+  if (client.type === 'app' || client.enabled !== true || relationId(client.region) == null) {
     return false
   }
   const [report] = reportedMountsFor(client.embedMetadata as EmbedMetadata | null, client.site)
