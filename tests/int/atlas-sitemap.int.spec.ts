@@ -12,9 +12,9 @@ import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
  * `GET /api/atlas/sitemap` (#650) — the half that needs a database: resolving
- * ownership to a set of regions, reading each document's own canonical rather
- * than composing one, and proving that canonical is the *same string*
- * `GET /api/atlas/seo` answers with. The pure ownership/shaping rules are in
+ * ownership to a set of regions, listing each place in the languages its classes
+ * are offered in, and proving every `loc` is the *same string*
+ * `GET /api/atlas/seo` answers with in that row's locale. The pure ownership/shaping rules are in
  * `tests/unit/atlas-sitemap.spec.ts`.
  *
  * The tree, built once for the suite:
@@ -32,7 +32,7 @@ import { createTestEnvironment } from '../utils/testHelpers'
  * applies in this direction too — a country-level client must not publish a city
  * another client owns. `france` proves an unowned subtree belongs to nobody's
  * sitemap rather than defaulting into the caller's. `groningen` pins the
- * decision to publish an empty region rather than filter it. And the two clients
+ * decision to leave an empty place out. And the two clients
  * route differently (`path` vs `query`), so the byte-identity assertion covers
  * both URL shapes rather than the one the builder happens to be simplest at.
  */
@@ -77,26 +77,34 @@ describe('atlasSitemap endpoint', () => {
   const region: Record<string, number> = {}
   const event: Record<string, number> = {}
 
-  const mockReq = (user: TestUser, query: Record<string, unknown> = {}) =>
+  /**
+   * `locale` is spelled as `createPayloadRequest` leaves a `?locale=`: verbatim on
+   * `searchParams`, resolved on `req.locale`. That derivation is pinned through the
+   * REST pipeline in `region-canonical-url.int.spec.ts`.
+   */
+  const mockReq = (user: TestUser, query: Record<string, unknown> = {}, locale?: string) =>
     ({
       payload,
-      query,
+      query: locale === undefined ? query : { ...query, locale },
       headers: new Headers(),
       routeParams: {},
       context: {},
       user,
+      ...(locale === undefined ? {} : { searchParams: new URLSearchParams({ locale }), locale }),
     }) as unknown as PayloadRequest
 
   async function callSitemap(
     user: TestUser,
     query: Record<string, unknown> = {},
+    locale?: string,
   ): Promise<{ status: number; headers: Headers; body: SitemapBody }> {
-    const response = (await atlasSitemap.handler(mockReq(user, query))) as Response
+    const response = (await atlasSitemap.handler(mockReq(user, query, locale))) as Response
     return { status: response.status, headers: response.headers, body: await response.json() }
   }
 
-  async function callSeo(route: string, user: TestUser): Promise<SeoBody> {
-    const response = (await atlasSeo.handler(mockReq(user, { route }))) as Response
+  async function callSeo(route: string, user: TestUser, locale?: string): Promise<SeoBody> {
+    const query = { route, ...(locale && { locale }) }
+    const response = (await atlasSeo.handler(mockReq(user, query))) as Response
     return response.json() as Promise<SeoBody>
   }
 
@@ -167,24 +175,7 @@ describe('atlasSitemap endpoint', () => {
       site: { domain: args.domain, page: args.mount },
       canonical: {
         owned: true,
-        pages: {
-          [`https://${args.domain}${args.mount}`]: {
-            verified: {
-              domain: args.domain,
-              mount: args.mount,
-              widgetVersion: 2,
-              at: '2026-08-18T00:00:00.000Z',
-            },
-            failureCount: 0,
-            attempts: [],
-            // The shape is the derived verdict (#644).
-            routingProbe: {
-              at: '2026-08-18T00:00:00.000Z',
-              verdict: args.routing,
-              failedAttempts: 0,
-            },
-          },
-        },
+        pages: { [`https://${args.domain}${args.mount}`]: testData.mapPageRecord(args) },
       },
       enabled: true,
     } as never)
@@ -231,7 +222,7 @@ describe('atlasSitemap endpoint', () => {
       parent: region.netherlands,
     })
     // Owned, and empty — no class at it or beneath it, ever. Deliberately
-    // published anyway. See the case that pins it.
+    // left out. See the case that pins it.
     region.groningen = await createRegion({
       name: 'Groningen',
       slug: 'groningen',
@@ -319,26 +310,15 @@ describe('atlasSitemap endpoint', () => {
         `/netherlands/amsterdam/${event.city}`,
         '/netherlands/amsterdam/community-hall',
         `/netherlands/amsterdam/community-hall/${event.venue}`,
-        '/netherlands/groningen',
       ])
     })
 
-    // A deliberate decision, not an oversight, and pinned so it stays one.
-    //
-    // A region with no classes anywhere beneath it is still published. Regions
-    // are curated by hand rather than generated from a geography feed, so an
-    // empty one is a place we expect classes in shortly — not filler. That is
-    // what separates this from the thin-content/doorway pattern Google
-    // penalises, where the pages are mass-generated and stay empty.
-    //
-    // Excluding them would also make a region flicker in and out of the sitemap
-    // as its last class expires and a new one is added, which tells a crawler
-    // less than a stable URL with an honest `lastmod`.
-    it('publishes an owned region with no classes anywhere beneath it', async () => {
-      const routes = await routesFor(nlClient)
-      expect(routes).toContain('/netherlands/groningen')
-      // …and nothing beneath it, because there is nothing beneath it.
-      expect(routes.filter((route) => route.startsWith('/netherlands/groningen/'))).toEqual([])
+    // Owner decision (#1417): such a page is a name and an empty list. It still opens, and is
+    // listed from its first class.
+    it('leaves out a place with no class beneath it, though its page still resolves', async () => {
+      expect(await routesFor(nlClient)).not.toContain('/netherlands/groningen')
+      const seo = await callSeo('/netherlands/groningen', nlClient)
+      expect(seo.canonical).toBe(`https://${NL_DOMAIN}${NL_MOUNT}/netherlands/groningen`)
     })
 
     // The rule that makes this endpoint safe to hand to a country-level client:
@@ -428,7 +408,7 @@ describe('atlasSitemap endpoint', () => {
    * The claim the ticket exists for. A sitemap is the one artefact whose whole
    * job is to publish URLs a crawler will fetch, so a `loc` that disagrees with
    * the page's own `<link rel="canonical">` is a 404 submitted to Google on
-   * purpose. Both endpoints must be reading one value, not composing two.
+   * purpose. Both endpoints must run one resolver, not compose two URLs.
    */
   describe('agreement with GET /api/atlas/seo', () => {
     it.each([
@@ -502,14 +482,10 @@ describe('atlasSitemap endpoint', () => {
    * pre-#652 world and this block is the only one that changes it. `france` and
    * `lyon` stay unclaimed throughout, which is what makes them the complement.
    *
-   * **Fixture assumption, checked before writing it:** a fallback client is an
-   * ordinary canonical owner — published, `canonical.enabled`, a region, and a
-   * job-written `verified` on the atlas address's record — so it is built with the same
-   * `createOwner` helper every other owner here uses. Verified against
-   * `src/jobs/VerifyEmbeds/VerifyEmbeds.ts:78` (`dueClients` selects only
-   * `canonical.enabled === true`, so no other shape ever gets `verified`
-   * written) and `src/collections/Clients/hooks/validateCanonicalOwnership.ts:60`
-   * (an enabled client must name a region).
+   * A fallback client is an ordinary canonical owner, so it is built with the same
+   * `createOwner` helper every other owner here uses. It is the one service that may
+   * own with no region (`validateCanonicalOwnership`), which is We Meditate's own
+   * shape and has a case of its own below.
    */
   describe('canonical fallback client', () => {
     const WM_DOMAIN = 'wemeditate.com'
@@ -530,6 +506,13 @@ describe('atlasSitemap endpoint', () => {
       // A root of its own, so the client declares a subtree like any other owner
       // *and* covers the remainder — the two halves the answer is a union of.
       region.belgium = await createRegion({ name: 'Belgium', slug: 'belgium', level: 'country' })
+      region.ghent = await createRegion({
+        name: 'Ghent',
+        slug: 'ghent',
+        level: 'city',
+        parent: region.belgium,
+      })
+      await createEvent({ title: 'Ghent Meditation', region: region.ghent })
       fallbackClient = await createOwner({
         name: 'We Meditate',
         regionId: region.belgium,
@@ -569,15 +552,14 @@ describe('atlasSitemap endpoint', () => {
         `/netherlands/amsterdam/${event.city}`,
         '/netherlands/amsterdam/community-hall',
         `/netherlands/amsterdam/community-hall/${event.venue}`,
-        '/netherlands/groningen',
       ])
       expect(await routesFor(unownedClient)).toEqual([])
     })
 
     // The second half of what the field buys: an unclaimed region's canonical
     // stops being asserted from env vars and becomes the host the verification
-    // job observed — and `/seo` and the sitemap move together, because both read
-    // the document's own `webUrl`.
+    // job observed — and `/seo` and the sitemap move together, because both run
+    // `listedPagesFor`.
     it('builds the unclaimed routes on the fallback client’s verified host', async () => {
       const { body } = await callSitemap(fallbackClient)
       expect(body.urls.length).toBeGreaterThan(0)
@@ -591,6 +573,160 @@ describe('atlasSitemap endpoint', () => {
         const seo = await callSeo(url.route, fallbackClient)
         expect(seo.canonical, `canonical for ${url.route}`).toBe(url.loc)
       }
+    })
+
+    /** One row per language, and which site lists it (#1417). */
+    describe('languages', () => {
+      const NL_PAGE = '/nl/lessen'
+      let dutch: string
+
+      const setLocales = (locales: string[]) =>
+        payload.updateGlobal({
+          slug: 'sy-atlas-config',
+          data: { availableLocales: locales } as never,
+          overrideAccess: true,
+        })
+      /** The NL service's checked pages: its main one, and any `others` beside it. */
+      const setNlPages = (...others: Array<{ mount: string; locale: string }>) =>
+        payload.update({
+          collection: 'clients',
+          id: Number(nlClient!.id),
+          data: {
+            canonical: {
+              pages: Object.fromEntries(
+                [{ mount: NL_MOUNT }, ...others].map((page) => [
+                  `https://${NL_DOMAIN}${page.mount}`,
+                  testData.mapPageRecord({ domain: NL_DOMAIN, routing: 'path', ...page }),
+                ]),
+              ),
+            },
+          } as never,
+          overrideAccess: true,
+        })
+      const localesAt = async (user: TestUser, route: string) =>
+        (await callSitemap(user)).body.urls
+          .filter((url) => url.route === route)
+          .map(({ locale }) => locale)
+
+      beforeAll(async () => {
+        await setLocales(['en', 'de', 'fr', 'nl'])
+        // The NL service's main page is in English, and it publishes Dutch on a second one.
+        await setNlPages({ mount: NL_PAGE, locale: 'nl' })
+        const id = await createEvent({
+          title: 'Dutch Meditation',
+          region: region.hall,
+          languages: ['nl', 'de'],
+        })
+        dutch = `/netherlands/amsterdam/community-hall/${id}`
+        event.dutch = id
+      })
+
+      afterAll(async () => {
+        await payload.delete({ collection: 'events', id: event.dutch, overrideAccess: true })
+        await setNlPages()
+        await setLocales(['en'])
+      })
+
+      it('lists a class on its owner’s main page and in each language it is offered in', async () => {
+        expect(await localesAt(nlClient, dutch)).toEqual(['en', 'nl'])
+        // The owner has no German page, so We Meditate's is the canonical one, and its to list.
+        expect(await localesAt(fallbackClient, dutch)).toEqual(['de'])
+      })
+
+      it('lists a place in the languages of every class beneath it', async () => {
+        expect(await localesAt(nlClient, '/netherlands/amsterdam')).toEqual(['en', 'nl'])
+        expect(await localesAt(fallbackClient, '/netherlands/amsterdam')).toEqual(['de'])
+        expect(await localesAt(fallbackClient, '/france/lyon')).toEqual(['en'])
+      })
+
+      it('lists a new language from the save that opens a class in it, and drops it after the last', async () => {
+        const lyon = async () => {
+          const { alternates } = await callSeo('/france/lyon', fallbackClient)
+          return [
+            await localesAt(fallbackClient, '/france/lyon'),
+            alternates.map(({ hreflang }) => hreflang).filter((lang) => lang !== 'x-default'),
+          ]
+        }
+        expect(await lyon()).toEqual([['en'], ['en']])
+        const id = await createEvent({ region: region.lyon, languages: ['fr'] })
+        try {
+          expect(await lyon()).toEqual([
+            ['en', 'fr'],
+            ['en', 'fr'],
+          ])
+        } finally {
+          await payload.delete({ collection: 'events', id, overrideAccess: true })
+        }
+        expect(await lyon()).toEqual([['en'], ['en']])
+      })
+
+      it('lists the world list in every enabled locale, on the fallback client alone', async () => {
+        expect(await localesAt(fallbackClient, '/world')).toEqual(['de', 'en', 'fr', 'nl'])
+        expect(await localesAt(nlClient, '/world')).toEqual([])
+      })
+
+      // We Meditate's own shape: worldwide, so its bare page is the world list.
+      it('lists the world list at the bare page of a fallback client with no region', async () => {
+        const save = (data: Record<string, unknown>) =>
+          payload.update({
+            collection: 'clients',
+            id: Number(fallbackClient!.id),
+            data: data as never,
+            overrideAccess: true,
+          })
+        // Moving a service releases its ownership, so claiming it back is a second save.
+        const moveTo = async (regionId: number | null) => {
+          await save({ region: regionId })
+          await save({ canonical: { owned: true } })
+        }
+        const english = async (query: Record<string, unknown> = {}) =>
+          new Map(
+            (await callSitemap(fallbackClient, query)).body.urls
+              .filter(({ locale }) => locale === 'en')
+              .map(({ route, loc }) => [route, loc]),
+          )
+        const mount = `https://${WM_DOMAIN}${WM_MOUNT}`
+
+        await moveTo(null)
+        try {
+          expect(await localesAt(fallbackClient, '/')).toEqual(['de', 'en', 'fr', 'nl'])
+          const bare = await english()
+          expect(bare.get('/')).toBe(mount)
+          expect(bare.get('/belgium')).toBe(`${mount}/belgium`)
+
+          const homed = await english({ home: '/france' })
+          expect(homed.get('/france')).toBe(mount)
+          expect(homed.get('/world')).toBe(`${mount}/world`)
+          expect(homed.has('/')).toBe(false)
+        } finally {
+          await moveTo(region.belgium)
+        }
+      })
+
+      it('gives every row the canonical /seo answers in its locale, and lists no URL twice', async () => {
+        const rows = []
+        for (const user of [nlClient, utrechtClient, fallbackClient]) {
+          const { body } = await callSitemap(user)
+          expect(body.urls.length).toBeGreaterThan(0)
+          for (const url of body.urls) {
+            const seo = await callSeo(url.route, user, url.locale)
+            expect(seo.canonical, `${url.route} in ${url.locale}`).toBe(url.loc)
+            expect(seo.alternates).toContainEqual({ hreflang: url.locale, href: url.loc })
+          }
+          rows.push(...body.urls)
+        }
+        expect(new Set(rows.map(({ loc }) => loc)).size).toBe(rows.length)
+      })
+
+      it('canonicalises an unlisted language to English where offered, else the first offered', async () => {
+        const english = await callSeo(`/netherlands/amsterdam/${event.city}`, nlClient, 'fr')
+        expect(english.canonical).toBe(
+          `https://${NL_DOMAIN}${NL_MOUNT}/netherlands/amsterdam/${event.city}`,
+        )
+        // Offered in Dutch and German, and German is first in the operator's order.
+        const german = await callSeo(dutch, nlClient, 'fr')
+        expect(german.canonical).toContain('/de/')
+      })
     })
 
     /**
@@ -652,6 +788,40 @@ describe('atlasSitemap endpoint', () => {
       } finally {
         await setFallback(Number(fallbackClient!.id))
       }
+    })
+  })
+
+  describe('a locale it is sent', () => {
+    /**
+     * The answer already holds a row per language, so the one the caller asks in moves
+     * nothing (#1391). `generated` is a timestamp, so the comparison is of `urls`, which is
+     * the whole of the rest of the body.
+     */
+    it('publishes the same URLs with and without one', async () => {
+      const plain = await callSitemap(nlClient)
+      const french = await callSitemap(nlClient, {}, 'fr')
+      expect(french.status).toBe(200)
+      expect(french.body.urls).toEqual(plain.body.urls)
+    })
+
+    it('while that same request does move a document’s own webUrl', async () => {
+      // Without this the case above would pass on a request that named nothing.
+      // The NL client publishes no French page, so a French read of one of its
+      // own regions resolves to We Meditate's instead.
+      const { docs } = await payload.find({
+        collection: 'regions',
+        where: { id: { equals: region.amsterdam } },
+        depth: 0,
+        select: { webPath: true, webUrl: true },
+        overrideAccess: true,
+        req: mockReq(nlClient, {}, 'fr'),
+      })
+      const amsterdam = docs[0] as { webPath?: string | null; webUrl?: string | null }
+      const published = (await callSitemap(nlClient)).body.urls.find(
+        (url) => url.route === amsterdam.webPath,
+      )
+      expect(published?.loc).toBeTruthy()
+      expect(amsterdam.webUrl).not.toBe(published?.loc)
     })
   })
 

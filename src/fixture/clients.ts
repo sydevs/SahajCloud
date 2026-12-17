@@ -62,7 +62,7 @@ export default fixture('clients', [
         // SEO answer's `fr` alternate. German's first page is served by query routing only.
         // Spanish failed three checks and counts no longer.
         pages: {
-          // The atlas address itself: `Clients.language` is the language it serves.
+          // The atlas address itself.
           'https://classes.fixture-vasanta.example.invalid/classes': {
             verified: {
               domain: 'classes.fixture-vasanta.example.invalid',

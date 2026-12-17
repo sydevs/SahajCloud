@@ -2,6 +2,8 @@
 
 import { useAuth, useDocumentInfo, useFormFields } from '@payloadcms/ui'
 
+import { adminCreatePath } from '@/lib/utilities/adminCreatePath'
+
 /**
  * Where "Import classes" points for the region on screen, or `null` where it is
  * not offered: an unsaved region nothing can target, a venue with no cities to
@@ -17,5 +19,5 @@ export const useImportClassesTarget = (): string | null => {
 
   if (!id || level === 'venue' || !permissions?.collections?.imports?.create) return null
 
-  return `/admin/collections/imports/create?targetRegion=${id}`
+  return adminCreatePath('imports', { targetRegion: id })
 }

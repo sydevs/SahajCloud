@@ -144,10 +144,10 @@ export const VIEWS: ViewRegistry = {
     doc('regions', REGION_COUNTRY),
     doc('regions', REGION_CITY),
   ),
-  '@/components/admin/AddChildRegionButton#default': links(
+  '@/components/admin/NewChildDocumentButton#default': links(doc('regions', REGION_CITY)),
+  '@/components/admin/RegionAreas#default': links(
     doc('regions', REGION_COUNTRY),
     doc('regions', REGION_REGION),
-    doc('regions', REGION_CITY),
   ),
   '@/components/admin/LockedSlugField#default': links(
     doc('regions', REGION_CITY),

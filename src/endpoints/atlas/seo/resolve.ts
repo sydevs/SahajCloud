@@ -5,12 +5,7 @@ import type { PayloadRequest, SelectType } from 'payload'
 import { APIError } from 'payload'
 
 import { WORLD_ROUTE } from '@/lib/atlas/canonicalUrl'
-import {
-  getCanonicalUrl,
-  getLocalizedUrlForRegion,
-  getLocalizedUrls,
-  localizedUrlsFor,
-} from '@/lib/atlas/ownerPages'
+import { getCanonicalUrl, getLocalizedUrls, localizedUrlsFor } from '@/lib/atlas/ownerPages'
 import { canonicalOwnerForClient } from '@/lib/atlas/regionOwners'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
 import type { RequestingPage } from '@/lib/atlas/requestingPage'
@@ -20,6 +15,7 @@ import { EVENT_IMAGE_LIMIT, readEventImages } from '@/lib/utilities/eventImages'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Event, Region } from '@/payload-types'
 
+import { currentClassesIn, languagesOf } from '../currentClasses'
 import { getAtlasLocales } from './atlasLocales'
 import { parseAtlasRoute } from './atlasRoute'
 import { callerHomeRoute } from './callerHome'
@@ -54,8 +50,9 @@ import {
 const REGION_EVENT_LIMIT = 50
 
 /**
- * Fields a region's own read needs. `webPath` / `webUrl` are virtual and derive
- * from the document id alone, so nothing extra has to be co-selected for them.
+ * Fields a region's own read needs. `webPath` is virtual and derives from the document id alone,
+ * so nothing extra has to be co-selected for it. Not `webUrl`: every URL here is resolved below,
+ * through the same resolver its hook runs, so selecting it would resolve each one twice (#1386).
  */
 const REGION_SELECT: SelectType = {
   name: true,
@@ -63,13 +60,11 @@ const REGION_SELECT: SelectType = {
   subtitle: true,
   level: true,
   webPath: true,
-  webUrl: true,
 }
 
 /**
- * Fields a listing card needs. `region` and `_status` back `webPath` /
- * `webUrl`; those fields declare both, so `virtualFieldsPlugin` keeps them
- * present even when a caller selects the URL fields without them.
+ * Fields a listing card needs. `region` and `_status` back `webPath`; that field declares both, so
+ * `virtualFieldsPlugin` keeps them present even when a caller selects it without them.
  */
 const EVENT_CARD_SELECT: SelectType = {
   title: true,
@@ -78,14 +73,13 @@ const EVENT_CARD_SELECT: SelectType = {
   inactive: true,
   schedule: true,
   region: true,
+  languages: true,
   webPath: true,
-  webUrl: true,
 }
 
 /** An event's own page: the card plus what only that page renders. */
 const EVENT_SELECT: SelectType = {
   ...EVENT_CARD_SELECT,
-  languages: true,
   description: true,
   website: true,
   images: true,
@@ -109,14 +103,14 @@ async function regionBreadcrumbs(
   const { chainById, pathById, nameById } = await getRegionTree(req)
   const chain = chainById.get(regionId) ?? [regionId]
   return Promise.all(
-    chain.map(async (ancestorId) => ({
-      name: nameById.get(ancestorId) ?? '',
+    chain.map(async (ancestorId) => {
       // `null`, not `''`, when the chain has a blank slug and no path can be
       // built — an empty string would render as a link back to the current
-      // page. It goes null in exactly the cases `url` does.
-      route: pathById.get(ancestorId) ?? null,
-      url: await getLocalizedUrlForRegion(req, ancestorId, locale, requesting),
-    })),
+      // page.
+      const route = pathById.get(ancestorId) ?? null
+      const url = route && (await getCanonicalUrl(req, ancestorId, route, locale, requesting))
+      return { name: nameById.get(ancestorId) ?? '', route, url }
+    }),
   )
 }
 
@@ -217,39 +211,26 @@ async function regionSeo(
   // prefix resolves here and is answered with the route it should have used.
   const route = region.webPath ?? `/${region.slug}`
 
-  const [breadcrumbs, listing, urls] = await Promise.all([
+  // Every class, though the page lists a bounded few: all of them decide which languages the place
+  // is listed in.
+  const [breadcrumbs, classes, locales] = await Promise.all([
     regionBreadcrumbs(req, region.id, locale, requesting),
-    req.payload.find({
-      collection: 'events',
-      where: { region: { in: regionIds } },
-      limit: REGION_EVENT_LIMIT,
-      // Stable ordering, so the same region yields a byte-identical body on
-      // every request and the edge cache is worth having. The stored English
-      // `label`: the title itself is computed per reader and cannot sort.
-      sort: 'label',
-      depth: 0,
-      select: EVENT_CARD_SELECT,
-      locale,
-      overrideAccess: false,
-      req,
-    }),
-    // ^ Finished events drop out of that read without being asked for: the
-    // `excludeFinishedEvents` beforeOperation hook ANDs its predicate onto the
-    // list read, exactly as it does for `GET /api/events`. A region page
-    // listing classes that have already ended would be the one surface
-    // contradicting the feed.
-    //
-    // The enabled languages ride along rather than being awaited afterwards —
-    // one more independent read, and the first caller in a request pays a real
-    // round trip for it.
-    getAtlasLocales(req).then((locales) =>
-      getLocalizedUrls(req, { regionId: region.id, webPath: route, locale, locales, requesting }),
-    ),
+    currentClassesIn(req, regionIds, EVENT_CARD_SELECT, locale),
+    getAtlasLocales(req),
   ])
 
-  // Each class on the page in this language too, off the same memoized ownership maps.
+  const urls = await getLocalizedUrls(req, {
+    regionId: region.id,
+    webPath: route,
+    locale,
+    locales,
+    languages: languagesOf(classes),
+    requesting,
+  })
+
+  // Each class's address in the reader's language, off the same memoized ownership maps.
   const events: AtlasSeoEventCard[] = await Promise.all(
-    (listing.docs as Event[]).map(async (doc) => {
+    classes.slice(0, REGION_EVENT_LIMIT).map(async (doc) => {
       const url = doc.webPath
         ? await getCanonicalUrl(req, relationId(doc.region), doc.webPath, locale, requesting)
         : null
@@ -267,7 +248,7 @@ async function regionSeo(
     canonical: urls.canonical,
     breadcrumbs,
     events,
-    eventCount: listing.totalDocs,
+    eventCount: classes.length,
     locale,
   })
 }
@@ -315,13 +296,21 @@ async function eventSeo(
   // Independent reads, so they overlap. Each is skipped entirely when there is
   // nothing to fetch — most classes have no photos, and only a region-less
   // event has no ancestry.
-  const [rawImages, breadcrumbs, urls] = await Promise.all([
+  const [rawImages, breadcrumbs, ownUrl, urls] = await Promise.all([
     imageIds.length === 0
       ? Promise.resolve([])
       : readEventImages(imageIds, { payload: req.payload, overrideAccess: false, req }),
     regionId === null ? Promise.resolve([]) : regionBreadcrumbs(req, regionId, locale, requesting),
+    getCanonicalUrl(req, regionId, route, locale, requesting),
     getAtlasLocales(req).then((locales) =>
-      getLocalizedUrls(req, { regionId, webPath: route, locale, locales, requesting }),
+      getLocalizedUrls(req, {
+        regionId,
+        webPath: route,
+        locale,
+        locales,
+        languages: languagesOf([event]),
+        requesting,
+      }),
     ),
   ])
   const images = seoImages(rawImages)
@@ -332,8 +321,8 @@ async function eventSeo(
     route,
     canonical: urls.canonical,
     // The event is the last rung of its own trail; the rungs above it are its
-    // region's ancestry.
-    breadcrumbs: [...breadcrumbs, { name: event.title, route, url: urls.canonical }],
+    // region's ancestry. In the reader's language like them, not the canonical.
+    breadcrumbs: [...breadcrumbs, { name: event.title, route, url: ownUrl }],
     images,
     locale,
   })

@@ -12,6 +12,7 @@ import {
   findMapPage,
   languagePageCandidates,
   mapPages,
+  setupPageLocale,
   MAX_LANGUAGE_PAGE_CANDIDATES,
 } from '@/lib/clients/mapPages'
 import { CANONICAL_FAILURE_LIMIT } from '@/lib/clients/verification'
@@ -187,14 +188,43 @@ describe('countingPages', () => {
     expect(countingPages(verified).get('fr')).toMatchObject({ mount: '/carte', setup: true })
   })
 
-  it('reads a page’s language from the choice that names it, never from its own marker', () => {
+  it('drops a pick once a check sees its page in another language', () => {
     const args = {
       site: { ...SITE, languagePages: { nl: '/en/map' } },
       language: 'fr',
       canonical: { pages },
     }
-    expect(countingPages(args).get('nl')?.mount).toBe('/en/map')
+    expect(chosenPages(args).has('nl')).toBe(false)
+    // Nor does it become the pick for the language its page speaks.
     expect(countingPages(args).get('en')?.mount).toBe('/en/paris')
+  })
+})
+
+describe('setupPageLocale', () => {
+  const checked = (locale?: string, mount = '/carte') => ({
+    site: SITE,
+    language: 'en',
+    canonical: {
+      pages: { [`https://sahajayoga.fr${mount}`]: page(mount, '2026-12-01', { locale }) },
+    },
+  })
+
+  it('is the language a check saw the page run in, ahead of the setting', () => {
+    expect(setupPageLocale(checked('fr'))).toBe('fr')
+    expect(countingPages(checked('fr')).get('fr')).toMatchObject({ mount: '/carte', setup: true })
+    expect(countingPages(checked('fr')).has('en')).toBe(false)
+  })
+
+  it('is the setting where no check names one, or the check was of another page', () => {
+    expect(setupPageLocale(checked())).toBe('en')
+    expect(setupPageLocale(checked('not-a-locale'))).toBe('en')
+    expect(setupPageLocale(checked('fr', '/ancienne'))).toBe('en')
+  })
+
+  it('is the setting on a Wix site, whose router asks in it', () => {
+    const wix = { ...checked('fr'), site: { ...SITE, track: 'wix' as const } }
+    expect(setupPageLocale(wix)).toBe('en')
+    expect(countingPages(wix).get('en')).toMatchObject({ mount: '/carte', setup: true })
   })
 })
 

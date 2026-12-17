@@ -1,123 +1,49 @@
-import type { SitemapCandidate } from './sitemapUrls'
 import type { AtlasSitemapUrl } from '../../responseTypes'
 import type { PayloadRequest, SelectType } from 'payload'
 
-import { andWhere, notFinishedWhere } from '@/collections/Events/lifecycle/finished'
-import { getCanonicalUrl, getClientHomeRoute } from '@/lib/atlas/ownerPages'
+import { WORLD_ROUTE } from '@/lib/atlas/canonicalUrl'
+import { getClientHomeRoute, listedPagesFor, ownerPageTarget } from '@/lib/atlas/ownerPages'
+import type { CanonicalOwner } from '@/lib/atlas/regionOwners'
 import { getCanonicalFallbackOwner, getRegionOwners } from '@/lib/atlas/regionOwners'
 import { getRegionTree } from '@/lib/atlas/regionTree'
 import type { RequestingPage } from '@/lib/atlas/requestingPage'
+import { withRequestingPage } from '@/lib/atlas/requestingPage'
 import { relationId } from '@/lib/utilities/relationId'
+import type { Region } from '@/payload-types'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
-import { fallbackRegionIds, ownedRegionIds, sitemapUrls } from './sitemapUrls'
+import { currentClassesIn, languagesOf } from '../currentClasses'
+import { classesByRegion, ownedRegionIds, sortSitemapUrls } from './sitemapUrls'
+import { getAtlasLocales } from '../seo/atlasLocales'
 
 /**
- * Which atlas URLs one client owns — the one resolution `GET /api/atlas/sitemap`
- * and `GET /api/atlas/wix/sitemap` (#1055) both serialize. A second
- * implementation of the URL rule is free to disagree, and a sitemap that
- * disagrees is a set of 404s submitted to a crawler (#650).
- */
-
-/**
- * The fields one sitemap row is built from. `webPath` / `webUrl` are the same
- * virtual fields `GET /api/atlas/seo` reads its `route` / `canonical` from —
- * reading them here, rather than composing a URL from the owner's domain, is
- * what makes the two byte-identical by construction.
+ * Which atlas pages one client's sitemap lists — the one resolution `GET /api/atlas/sitemap`
+ * and `GET /api/atlas/wix/sitemap` (#1055) both serialize.
  *
- * A region's pair derives from the document id alone, so nothing extra has to be
- * co-selected. An event's derives from `region` and `_status`, which the fields'
- * own declarations add back — `region` is named explicitly anyway, matching the
- * seo endpoint's selects.
+ * **A page is listed by the site its canonical is on, in every language it is listed in**
+ * (`listedPagesFor`, which `/api/atlas/seo` answers its `alternates` from, so the two agree: #650).
  */
-const REGION_SELECT: SelectType = {
-  webPath: true,
-  webUrl: true,
-  updatedAt: true,
-  // For Wix's `WixRouterSitemapEntry` (#1055): one more column, never a second query.
-  name: true,
-}
+
+/**
+ * The fields one sitemap row is built from — no URL field, since every `loc` is composed below.
+ * `webPath` carries the publish gate, so a draft class still drops out. `name` and `title` are
+ * Wix's (#1055): one more column, never a second query.
+ */
+const REGION_SELECT: SelectType = { webPath: true, updatedAt: true, name: true }
 const EVENT_SELECT: SelectType = {
   webPath: true,
-  webUrl: true,
   updatedAt: true,
   region: true,
   title: true,
-}
-
-/**
- * Every publishable document in the given regions: the regions themselves, and
- * the classes attached to them.
- *
- * Both reads are unpaginated. The corpus is ~595 regions and ~653 events in
- * total and a client owns a subtree of it, so a page boundary would be a limit
- * invented for its own sake — and a truncated sitemap is worse than a slow one,
- * because nothing in the response would say it had been cut. If it ever needs
- * bounding, a cursor is easier to add than to remove.
- *
- * Both forward the caller's `req` with `overrideAccess: false`, so the client's
- * own access rules still apply — published-only. They forward it **trusted**,
- * because the corpus bound above is this endpoint's judgement rather than the
- * caller's (#889).
- *
- * ⚠ **That bypass is why the events read ANDs `notFinishedWhere` itself.**
- * `excludeFinishedEvents` stands down for a trusted req, so leaving the filter
- * to the hook would publish finished classes. A finished class stays reachable
- * by direct link, but a sitemap is a list of pages we are asking a crawler to
- * index, and a class that no longer happens is not one of them.
- *
- * ⚠ **The `regions` read is not redundant with the region tree**, though it
- * looks it: resolving ownership has already loaded every region's `pathById`,
- * so a future optimization is bound to notice that the paths are in memory and
- * try to build `loc` as `canonicalUrlBase(owner) + path`. That would make this
- * endpoint the *second* implementation of the URL rule — the exact thing #650
- * exists to prevent — and the byte-identity case in
- * `tests/int/atlas-sitemap.int.spec.ts` is what would catch it. Reading the
- * document's own `webUrl` is the point, and it is also where `updatedAt` (the
- * `lastmod` a consumer cannot derive) comes from.
- */
-async function ownedDocuments(
-  req: PayloadRequest,
-  regionIds: number[],
-): Promise<(SitemapCandidate & { regionId: number | null })[]> {
-  const trustedReq = asTrustedReq(req)
-  const [regions, events] = await Promise.all([
-    req.payload.find({
-      collection: 'regions',
-      where: { id: { in: regionIds } },
-      pagination: false,
-      depth: 0,
-      select: REGION_SELECT,
-      overrideAccess: false,
-      req: trustedReq,
-    }),
-    req.payload.find({
-      collection: 'events',
-      where: andWhere({ region: { in: regionIds } }, notFinishedWhere(new Date())),
-      pagination: false,
-      depth: 0,
-      select: EVENT_SELECT,
-      overrideAccess: false,
-      req: trustedReq,
-    }),
-  ])
-  return [
-    ...(regions.docs as (SitemapCandidate & { id: number })[]).map((doc) => ({
-      ...doc,
-      regionId: doc.id,
-    })),
-    ...(events.docs as (SitemapCandidate & { region?: unknown })[]).map((doc) => ({
-      ...doc,
-      regionId: relationId(doc.region),
-    })),
-  ]
+  languages: true,
 }
 
 export interface AtlasSitemapResolution {
+  /** Ascending by route, then by locale. */
   urls: AtlasSitemapUrl[]
   /**
    * Each route's display name. Not a key on `AtlasSitemapUrl`, which client
-   * repos sync by raw GitHub URL — a fourth key there changes three repos' contract.
+   * repos sync by raw GitHub URL — a key added there changes three repos' contract.
    */
   titleByRoute: Map<string, string>
   /**
@@ -125,15 +51,19 @@ export interface AtlasSitemapResolution {
    * `null`. Not a key on `AtlasSitemapUrl`, for the same reason as `titleByRoute`.
    */
   mountRoute: string | null
+  /** The language of the client's main page, for a reader of that page's rows alone; `null` when it owns nothing. */
+  mainLocale: string | null
 }
 
 /**
- * Every atlas URL `clientId` owns, ascending by route.
+ * Every atlas page `clientId` is asked to list, one row per language.
  *
- * Ownership is per-subtree with the **nearest** declaring ancestor winning, and
- * one client may additionally be the canonical *fallback* (#652), whose answer
- * is the complement of the ownership map. Both rules live in `./sitemapUrls`;
- * this is the read around them.
+ * Ownership is per-subtree with the **nearest** declaring ancestor winning. The canonical
+ * *fallback* client (#652) is We Meditate, so it lists the regions nobody claims, and, for a
+ * region somebody does, each language its owner has no page in — plus the world list, which no
+ * document stands for.
+ *
+ * A place with no class beneath it is left out: its page is a name and an empty list.
  */
 export async function resolveAtlasSitemap(args: {
   req: PayloadRequest
@@ -143,49 +73,105 @@ export async function resolveAtlasSitemap(args: {
 }): Promise<AtlasSitemapResolution> {
   const { req, clientId, requesting } = args
 
-  // Two memoized reads; the fallback lookup is the one `sy-atlas-config`
-  // read #652 adds.
-  const [ownerById, fallbackOwner] = await Promise.all([
+  // Memoized reads; the fallback lookup is the one `sy-atlas-config` read #652 adds.
+  const [ownerById, fallback, { chainById, pathById }] = await Promise.all([
     getRegionOwners(req),
     getCanonicalFallbackOwner(req),
+    getRegionTree(req),
+  ])
+  const isFallback = fallback?.clientId === clientId
+  const regionIds = isFallback
+    ? [...chainById.keys()].sort((a, b) => a - b)
+    : ownedRegionIds(ownerById, clientId)
+  // Nothing owned means nothing to enumerate — and no reads at all.
+  if (regionIds.length === 0) {
+    return { urls: [], titleByRoute: new Map(), mountRoute: null, mainLocale: null }
+  }
+
+  const listed = new Set(regionIds)
+  // A place is listed in its classes' languages, wherever beneath it they are — a subtree a
+  // nearer client owns included, since the place's own page shows those classes too.
+  const beneath = [...chainById]
+    .filter(([, chain]) => chain.some((id) => listed.has(id)))
+    .map(([id]) => id)
+  const [locales, regions, classes] = await Promise.all([
+    getAtlasLocales(req),
+    req.payload.find({
+      collection: 'regions',
+      where: { id: { in: regionIds } },
+      pagination: false,
+      depth: 0,
+      select: REGION_SELECT,
+      overrideAccess: false,
+      req: asTrustedReq(req),
+    }),
+    currentClassesIn(req, beneath, EVENT_SELECT),
   ])
 
-  // The one branch. For the fallback client the answer is the *complement*
-  // of the ownership map plus whatever it declares itself; for everyone
-  // else it is the lookup it always was. The region tree is read inside
-  // that branch because only it takes a complement — every other client,
-  // including the `{ urls: [] }` case, would pay a `regions` query to
-  // compute a set it never looks at.
-  const regionIds =
-    fallbackOwner?.clientId === clientId
-      ? fallbackRegionIds((await getRegionTree(req)).chainById.keys(), ownerById, clientId)
-      : ownedRegionIds(ownerById, clientId)
-  // Nothing owned means nothing to enumerate — and, more usefully, no reads
-  // at all: `id: { in: [] }` would be two round trips to learn what the
-  // ownership map already said.
-  const read = regionIds.length === 0 ? [] : await ownedDocuments(req, regionIds)
-  // A home view the host sent moves its own page's URLs, which a document's stored `webUrl`
-  // cannot know: those are built again through the very resolver `webUrl` runs.
-  const docs =
-    requesting?.home === undefined
-      ? read
-      : await Promise.all(
-          read.map(async (doc) => ({
-            ...doc,
-            webUrl:
-              doc.webPath &&
-              (await getCanonicalUrl(req, doc.regionId, doc.webPath, undefined, requesting)),
-          })),
-        )
-
+  const ownerOf = (regionId: number): CanonicalOwner | undefined =>
+    withRequestingPage(ownerById.get(regionId) ?? fallback, requesting)
   const titleByRoute = new Map<string, string>()
-  for (const doc of docs) {
-    const title = doc.name ?? doc.title
-    if (doc.webPath && title) titleByRoute.set(doc.webPath, title)
+  const urls: AtlasSitemapUrl[] = []
+  const list = (row: {
+    webPath: string
+    /** Where the document lives, when not at `webPath`. */
+    route?: string
+    lastmod: string
+    owner: CanonicalOwner | undefined
+    languages?: ReadonlySet<string>
+  }) => {
+    const { webPath, route = webPath, lastmod, owner, languages } = row
+    for (const page of listedPagesFor({ owner, pathById, webPath, locales, languages })) {
+      // A page on no client's site is We Meditate's, which is the fallback client's to list.
+      if ((page.clientId ?? fallback?.clientId) !== clientId) continue
+      urls.push({ loc: page.url, lastmod, route, locale: page.locale })
+    }
+  }
+
+  const beneathRegion = classesByRegion(classes, chainById)
+  for (const doc of regions.docs as Region[]) {
+    const held = beneathRegion.get(doc.id)
+    if (!held || !doc.webPath) continue
+    if (doc.name) titleByRoute.set(doc.webPath, doc.name)
+    list({
+      webPath: doc.webPath,
+      lastmod: doc.updatedAt,
+      owner: ownerOf(doc.id),
+      languages: languagesOf(held),
+    })
+  }
+  for (const doc of classes) {
+    const regionId = relationId(doc.region)
+    if (regionId === null || !listed.has(regionId) || !doc.webPath) continue
+    if (doc.title) titleByRoute.set(doc.webPath, doc.title)
+    list({
+      webPath: doc.webPath,
+      lastmod: doc.updatedAt,
+      owner: ownerOf(regionId),
+      languages: languagesOf([doc]),
+    })
   }
 
   // Off the memoized ownership map and tree, so this costs no read.
   const mountRoute = await getClientHomeRoute(req, clientId, requesting)
 
-  return { urls: sitemapUrls(docs), titleByRoute, mountRoute }
+  if (isFallback && classes.length > 0) {
+    // The world list names no document, and its copy is translated into every locale. It shows
+    // every class, so it is listed even where other sites publish all of them.
+    const newest = [...(regions.docs as Region[]), ...classes].reduce(
+      (last, { updatedAt }) => (updatedAt > last ? updatedAt : last),
+      '',
+    )
+    const owner = withRequestingPage(fallback, requesting)
+    const route = ownerPageTarget(owner, null, pathById)?.home ? WORLD_ROUTE : '/'
+    list({ route, webPath: '/', lastmod: newest, owner })
+  }
+
+  const main = isFallback ? fallback : ownerById.get(regionIds[0])
+  return {
+    urls: sortSitemapUrls(urls),
+    titleByRoute,
+    mountRoute,
+    mainLocale: main?.language ?? null,
+  }
 }

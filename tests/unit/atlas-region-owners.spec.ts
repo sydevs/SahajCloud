@@ -8,7 +8,13 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { localizedUrlsFor, ownerPageTarget, weMeditateTarget } from '@/lib/atlas/ownerPages'
+import {
+  listedLocales,
+  listedPagesFor,
+  localizedUrlsFor,
+  ownerPageTarget,
+  weMeditateTarget,
+} from '@/lib/atlas/ownerPages'
 import type { CanonicalOwner } from '@/lib/atlas/regionOwners'
 import { resolveOwnersByRegion } from '@/lib/atlas/regionOwners'
 import { buildRegionPath, descendantRegionIds } from '@/lib/atlas/regionTree'
@@ -210,6 +216,71 @@ describe('localizedUrlsFor', () => {
       locales: [],
     })
     expect(alternates).toEqual([{ hreflang: 'x-default', href: `${we('en')}/gb` }])
+  })
+})
+
+describe('listedLocales', () => {
+  const LOCALES = ['en', 'pt-BR', 'de', 'nl']
+  const listed = (main: string, ...languages: string[]) =>
+    listedLocales({
+      main,
+      always: new Set([main]),
+      locales: LOCALES,
+      languages: new Set(languages),
+    })
+
+  it('lists the main page always, and each enabled language offered', () => {
+    expect(listed('en', 'de').listed).toEqual(['en', 'de'])
+    expect(listed('nl', 'nl').listed).toEqual(['nl'])
+    // Classes name a language and the atlas a locale.
+    expect(listed('en', 'pt').listed).toEqual(['en', 'pt-BR'])
+    expect(listed('en', 'ja').listed).toEqual(['en'])
+  })
+
+  it('stands English in where it is offered, else the first offered in the operator’s order', () => {
+    expect(listed('nl', 'de', 'en').standIn).toBe('en')
+    // English is listed as the main page here, but no class is in it.
+    expect(listed('en', 'nl', 'de').standIn).toBe('de')
+    expect(listed('nl').standIn).toBe('nl')
+  })
+})
+
+describe('a route whose classes are in some languages only', () => {
+  const route = {
+    owner: { ...UK, pages: new Map([['fr', page('sahajayoga.org.uk', '/fr')]]) },
+    pathById: new Map<number, string>(),
+    webPath: '/gb/leeds',
+    locales: ['en', 'fr', 'de', 'it'],
+    languages: new Set(['fr', 'de']),
+  }
+
+  it('names who publishes each listed page: the owner, or nobody on We Meditate’s surface', () => {
+    expect(listedPagesFor(route).map(({ locale, clientId }) => [locale, clientId])).toEqual([
+      ['en', 10],
+      ['fr', 10],
+      ['de', null],
+    ])
+  })
+
+  it('answers the same pages as its alternates, and drops the rest', () => {
+    const { alternates } = localizedUrlsFor({ ...route, locale: 'en' })
+    expect(alternates.map(({ hreflang }) => hreflang)).toEqual(['en', 'fr', 'de', 'x-default'])
+  })
+
+  it('lists a page of the site’s own at its bare address, and no route beneath it', () => {
+    const owner = {
+      ...UK,
+      pages: new Map([['it', page('sahajayoga.org.uk', '/it', { home: '/gb' })]]),
+    }
+    const listedIn = (webPath: string) =>
+      listedPagesFor({ ...route, owner, webPath }).map(({ locale }) => locale)
+    expect(listedIn('/gb')).toContain('it')
+    expect(listedIn('/gb/leeds')).not.toContain('it')
+  })
+
+  it('canonicalises an unlisted language to the page standing in for it', () => {
+    const { canonical } = localizedUrlsFor({ ...route, locale: 'it' })
+    expect(canonical).toBe('https://sahajayoga.org.uk/fr/gb/leeds')
   })
 })
 

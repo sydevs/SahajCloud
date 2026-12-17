@@ -21,6 +21,11 @@ const previewNumber = previewNumberFromEnvironmentName(railwayEnvironmentName())
 const previewHost = previewNumber ? previewHostname(previewNumber) : null
 
 const nextConfig: NextConfig = {
+  // Development only. Strict mode re-runs the effects of a document drawer each
+  // time it reappears, which Payload's drawer does not survive: typed text resets,
+  // or its code editor crashes the admin (payloadcms/payload#19671). Drop this
+  // once a Payload release fixes both.
+  reactStrictMode: false,
   // Self-hosted build: bundle only the traced production files and a small
   // server into `.next/standalone`. This skips shipping the full
   // `node_modules`. Railpack runs `pnpm build`, then

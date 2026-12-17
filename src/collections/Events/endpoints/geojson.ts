@@ -92,7 +92,9 @@ const openapi = {
       // `all` is deliberately absent: a map draws one language, and every
       // locale of the address is on `GET /api/events` for a consumer that
       // wants them (`clientReadParametersDocs.ts`).
-      description: 'Locale for localized fields: the street and town of each class.',
+      description:
+        'Locale for localized fields: the street and town of each class. ' +
+        '`webUrl` follows it too, onto the owning service’s page in that language.',
       schema: { type: 'string', enum: LOCALE_CODES },
     },
   ],

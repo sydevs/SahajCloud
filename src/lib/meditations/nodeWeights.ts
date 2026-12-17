@@ -1,6 +1,7 @@
 import type { Payload, PayloadRequest } from 'payload'
 
 import { normalizeMeditationFrames } from '@/lib/meditations/frames'
+import { SUBTLE_SYSTEM_NODE_OPTIONS } from '@/lib/subtleSystem'
 import type { Frame, Meditation } from '@/payload-types'
 
 /**
@@ -54,24 +55,84 @@ export function computeMeditationNodeWeights(args: {
 }
 
 /**
- * Read the cached subtle-system-node weights for `meditation` by re-computing
- * from its current `frames` JSON + `duration`. Bulk-fetches Frame docs at
- * depth 1 so each frame has its `subtleSystemNode` relationship populated
- * with `slug`. Returns `{}` for meditations with no frames or no nodes.
+ * The slug a meditation spends the most on-screen time on, from its
+ * `subtleSystemNodeWeights` map. `null` when no weight is a finite number.
+ *
+ * ⚠ A tie goes to the slug listed first in `SUBTLE_SYSTEM_NODE_OPTIONS`, never
+ * to key order: the column is `jsonb`, which reorders keys on write, so the
+ * in-memory map a save computes and the one a read gets back order differently.
+ * Ranking by the list keeps the stored `primaryNode` and the virtual `title`
+ * on the same node, and is what the backfill migration's SQL reproduces.
  */
-export async function recomputeWeightsForMeditation(
+export function meditationDominantNode(weights: unknown): string | null {
+  if (!weights || typeof weights !== 'object') return null
+
+  const rank = (slug: string) => {
+    const index = SUBTLE_SYSTEM_NODE_OPTIONS.findIndex((option) => option.value === slug)
+    return index === -1 ? SUBTLE_SYSTEM_NODE_OPTIONS.length : index
+  }
+
+  const [top] = Object.entries(weights as Record<string, unknown>)
+    .filter((entry): entry is [string, number] => Number.isFinite(entry[1]))
+    .sort(
+      ([slugA, a], [slugB, b]) => b - a || rank(slugA) - rank(slugB) || (slugA < slugB ? -1 : 1),
+    )
+
+  return top?.[0] ?? null
+}
+
+/** The two derived columns a meditation's frames produce, written together. */
+export type MeditationNodeCache = {
+  subtleSystemNodeWeights: Record<string, number>
+  /** The `subtle-system-nodes` id of {@link meditationDominantNode}'s slug. */
+  primaryNode: number | null
+}
+
+/**
+ * Recompute both derived columns for `meditation` from its current `frames`
+ * and `duration`. The node ids come off the same frame read the weights do, so
+ * no second query resolves the dominant slug.
+ */
+export async function recomputeNodeCacheForMeditation(
   payload: Payload,
   meditation: Pick<Meditation, 'duration' | 'frames'>,
   req?: PayloadRequest,
-): Promise<Record<string, number>> {
-  const rawFrames = meditation.frames
-  const { frames } = normalizeMeditationFrames(rawFrames)
-  if (frames.length === 0) return {}
-  if (typeof meditation.duration !== 'number' || meditation.duration <= 0) return {}
+): Promise<MeditationNodeCache> {
+  const frames = await readFrameNodes(payload, meditation, req)
+  const weights = computeMeditationNodeWeights({ frames, duration: meditation.duration ?? 0 })
+  const dominant = meditationDominantNode(weights)
+  const node = frames.find(
+    (frame) =>
+      typeof frame.subtleSystemNode === 'object' && frame.subtleSystemNode?.slug === dominant,
+  )?.subtleSystemNode
+
+  return {
+    subtleSystemNodeWeights: weights,
+    primaryNode: node && typeof node === 'object' ? node.id : null,
+  }
+}
+
+type PopulatedFrame = {
+  timestamp: number
+  subtleSystemNode: NonNullable<Frame['subtleSystemNode']> | null
+}
+
+/**
+ * The meditation's keyframes in timeline order, each with its Frame's
+ * `subtleSystemNode` populated (one bulk read at depth 1). Empty when there are
+ * no frames or no positive `duration`, which {@link computeMeditationNodeWeights}
+ * also answers with `{}`.
+ */
+async function readFrameNodes(
+  payload: Payload,
+  meditation: Pick<Meditation, 'duration' | 'frames'>,
+  req?: PayloadRequest,
+): Promise<PopulatedFrame[]> {
+  const { frames } = normalizeMeditationFrames(meditation.frames)
+  if (frames.length === 0) return []
+  if (typeof meditation.duration !== 'number' || meditation.duration <= 0) return []
 
   const frameIds = [...new Set(frames.map((f) => f.id))]
-
-  if (frameIds.length === 0) return {}
 
   const { docs: frameDocs } = await payload.find({
     collection: 'frames',
@@ -79,7 +140,6 @@ export async function recomputeWeightsForMeditation(
     limit: frameIds.length,
     depth: 1,
     pagination: false,
-    // Only need the subtleSystemNode relationship for weight computation
     select: {
       subtleSystemNode: true,
     },
@@ -88,24 +148,24 @@ export async function recomputeWeightsForMeditation(
 
   const frameMap = new Map<number, Frame>(frameDocs.map((d) => [d.id, d as Frame]))
 
-  type PopulatedFrame = {
-    timestamp: number
-    subtleSystemNode: NonNullable<Frame['subtleSystemNode']> | null
-  }
-  const populated: PopulatedFrame[] = []
-  for (const f of frames) {
-    const frameDoc = frameMap.get(f.id)
-    populated.push({
+  return frames
+    .map((f) => ({
       timestamp: f.timestamp,
-      subtleSystemNode: frameDoc?.subtleSystemNode ?? null,
-    })
-  }
-  populated.sort((a, b) => a.timestamp - b.timestamp)
+      subtleSystemNode: frameMap.get(f.id)?.subtleSystemNode ?? null,
+    }))
+    .sort((a, b) => a.timestamp - b.timestamp)
+}
 
-  return computeMeditationNodeWeights({
-    frames: populated,
-    duration: meditation.duration,
-  })
+/**
+ * The subtle-system-node weights for `meditation`, recomputed from its current
+ * `frames` and `duration`. `{}` for a meditation with no frames or no nodes.
+ */
+export async function recomputeWeightsForMeditation(
+  payload: Payload,
+  meditation: Pick<Meditation, 'duration' | 'frames'>,
+  req?: PayloadRequest,
+): Promise<Record<string, number>> {
+  return (await recomputeNodeCacheForMeditation(payload, meditation, req)).subtleSystemNodeWeights
 }
 
 /**
