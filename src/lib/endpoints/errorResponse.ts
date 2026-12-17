@@ -16,24 +16,17 @@ export function errorResponse(message: string, status: number): Response {
 }
 
 /**
- * The answer for a read that threw: an `APIError` — the client-query gates the
- * forwarded reads run — keeps its status and message, and anything else is
- * logged, reported, and answered as a 500 carrying `failure`.
+ * The answer for a read that threw: an `APIError` — the client-query gates the forwarded reads run
+ * — keeps its status and message; anything else is logged, reported and answered 500 `failure`.
  *
- * ⚠ **The 500 is RETURNED, never thrown**, so Payload's root `afterError` hook
- * and Next's `onRequestError` both miss it and this is the only thing that can
- * report it (#1182). `log.handler` names the route for the Sentry tag, and
- * rides in the same bag as `msg` so a site names itself once.
+ * ⚠ **The 500 is RETURNED, never thrown**, so Payload's root `afterError` hook and Next's
+ * `onRequestError` both miss it and this is the only thing that can report it (#1182).
  *
- * Both arms go through `reportHandlerFailure`, which decides from the status
- * alone whether anything is reported — so the gate's 4xx stays silent without a
- * second rule written here (#670), and an `APIError` that carries a 500 of its
- * own is reported rather than slipping past on its class.
+ * Both arms go through `reportHandlerFailure`, which decides from the status alone — so the gate's
+ * 4xx stays silent with no rule here, and an `APIError` with a 500 of its own is reported (#670).
  *
- * ⚠ **Only a 4xx `APIError` speaks for itself.** Payload marks a 500 `APIError`
- * `isPublic: false` and its own `routeError` withholds the message, so
- * surfacing one here would hand an API client a driver's text that nothing else
- * in the app discloses. A 5xx answers `failure`, whatever threw it.
+ * ⚠ **Only a 4xx `APIError` speaks for itself.** Payload marks a 500 one `isPublic: false` and
+ * withholds its message, so surfacing it would disclose a driver's text. A 5xx answers `failure`.
  */
 export function readFailureResponse(
   req: PayloadRequest,
@@ -61,13 +54,11 @@ export function readFailureResponse(
 /**
  * The caller's own client id as an integer, or the refusal to answer with.
  *
- * ⚠ **An unusable id has to fail loudly, and that is the whole reason this is
- * not a `?? 0`.** Payload types `id` as `string | number` (its Mongo adapter
- * uses strings) while this database is Postgres, and `CanonicalOwner.clientId`
- * is a number — so a string id matches no owner and the answer becomes "you own
- * nothing", which is **indistinguishable from the legitimate empty one**. A
- * consumer told it owns nothing publishes an empty sitemap, which is how a site
- * asks to be de-indexed.
+ * ⚠ **An unusable id has to fail loudly, and that is the whole reason this is not a `?? 0`.**
+ * Payload types `id` as `string | number` (its Mongo adapter uses strings) while this database is
+ * Postgres, and `CanonicalOwner.clientId` is a number — so a string id matches no owner and the
+ * answer becomes "you own nothing", **indistinguishable from the legitimate empty one**. A consumer
+ * told it owns nothing publishes an empty sitemap, which is how a site asks to be de-indexed.
  *
  * Call it only after `requireActiveClient` has established a published client.
  */

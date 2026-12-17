@@ -11,52 +11,18 @@ type LectureDoc = SmokeDoc & {
 }
 
 /**
- * The lecture this spec builds its parent from.
- *
- * **Take the ID from production, never from an embedded page video.**
- * The seed file's `vimeo_id` values are the videos WeMeditate embedded in page
- * content, and NV's catalogue is Shri Mataji's lectures — the two overlap only
- * by accident. `importLectures` says so itself, isolating a per-video NV 404 so
- * one absent video cannot kill the batch. A seed ID picked as if it were a
- * lecture is what made this spec's first CI run red: NV answered 404 for
- * `354365984`, a domain-restricted video Vimeo will not even describe over
- * oEmbed.
- *
- * Every full lecture in production was created through this same hook, so its
- * URL is one NV served. `393387855` is the most recent (id 162, synced
- * 2026-05-29), and Vimeo's own oEmbed returns the title and duration
- * production stored, so the video is public and unchanged.
- *
- * Two unkeyed checks are worth running before you blame the service, since
- * `mapi.nirmalavidya.org` answers 401 to every keyed-route request:
- *
- * - `GET /api/v2/videos/vimeo/<id>/hls` returning **401** proves the route
- *   still exists — auth runs after routing there, and a route NV has dropped
- *   returns 404 unkeyed. A 404 reaching the hook is therefore about the video,
- *   not the API version.
- * - `GET https://vimeo.com/api/oembed.json?url=<url>` returning a title and
- *   duration proves the video is public. A `domain_status_code` instead means
- *   it is restricted, which is what an NV lecture never is.
- *
- * Override with `SMOKE_LECTURE_VIMEO_URL` when NV stops serving this one. Any
- * lecture NV still knows will do: nothing else in the spec depends on which.
+ * Take the ID from a production full lecture, never a seed `vimeo_id`: those are page-content
+ * embeds, which NV mostly 404s — one made this spec's first CI run red. Two unkeyed probes tell
+ * a dropped video from a dropped route: `/api/v2/videos/vimeo/<id>/hls` answering 401 means the
+ * route lives, and a title from `vimeo.com/api/oembed.json` means the video is public.
  */
 const LECTURE_VIMEO_URL = process.env.SMOKE_LECTURE_VIMEO_URL ?? 'https://vimeo.com/393387855'
 
 /**
- * Why a clip create can fail for a reason that is not this repo's.
- *
- * A preview forks no data, so the spec has to build its own parent full
- * lecture, and `populateFromNirmalaVidya` fetches `mapi.nirmalavidya.org` on
- * every full-lecture create with no bypass
- * (`src/lib/lectures/nirmalaVidyaApi.ts`). That third party is therefore in the
- * lane's critical path by decision, not by accident — and the failure it
- * produces must not read as a Lectures regression.
- *
- * The hook wraps every upstream failure as a ValidationError reading
- * `Could not fetch lecture data from Nirmala Vidya: …`, and reports a missing
- * key as `NIRMALA_VIDYA_API_KEY is not configured`. Both name the service,
- * which is what this matches on.
+ * A preview forks no data, so this spec creates its own parent full lecture, and
+ * `populateFromNirmalaVidya` fetches `mapi.nirmalavidya.org` on every such create with no bypass
+ * (`src/lib/lectures/nirmalaVidyaApi.ts`). That upstream failure must not read as a Lectures
+ * regression; the hook names the service in both its messages, which is what this matches on.
  */
 function explainCreateFailure(status: number, body: string): string {
   if (!body.includes('Nirmala Vidya') && !body.includes('NIRMALA_VIDYA_API_KEY')) {

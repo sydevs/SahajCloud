@@ -13,10 +13,9 @@ import { withSchema } from '../utils/withSchema'
 /**
  * The move from split map-page storage to one record per page (#1396).
  *
- * ⚠ **The migration's own `up` cannot run here**: the lane builds its schema with Drizzle push,
- * which never created `canonical_verification`, so the column it reads is already gone. The pure
- * fold is what the migration loops, so this seeds a service through the fold and then asserts
- * `mapPages` reads back the list the split storage described.
+ * ⚠ **The migration's own `up` cannot run here**: Drizzle push never created
+ * `canonical_verification`, so the column it reads is already gone. This seeds a service
+ * through the pure fold the migration loops, then asserts `mapPages` reads the list back.
  */
 describe('merging a service’s split map-page storage', () => {
   let payload: Payload

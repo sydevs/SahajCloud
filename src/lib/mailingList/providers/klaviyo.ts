@@ -19,21 +19,17 @@ const KLAVIYO_REVISION = '2024-10-15'
 /**
  * Subscribe one address to a Klaviyo list.
  *
- * **Asynchronous, and the result type says so.** The subscribe-job endpoint
- * answers 202 with no per-profile result, so this adapter cannot tell "newly
- * subscribed" from "already on the list" from "previously unsubscribed"
- * inline. It therefore always returns `accepted`, and
- * `previously_unsubscribed` can never arise for it.
- *
- * ⚠ **Nothing here bypasses suppression.** This is the plain subscribe job,
- * with no `historical_import`-style flag: an address Klaviyo has suppressed
- * stays suppressed, even though we cannot see that it was. The opt-in model is
- * governed by the list's own setting in Klaviyo, which is why `doubleOptIn` is
- * not rendered for this provider either.
+ * **Asynchronous, and the result type says so.** The subscribe-job endpoint answers
+ * 202 with no per-profile result, so this cannot tell a new subscriber from one
+ * already listed. It always returns `accepted`, never `previously_unsubscribed`.
  */
 async function subscribeKlaviyo(args: SubscribeArgs): Promise<MailingListResult> {
   const { config, email, name, locale, signal } = args
 
+  // ⚠ **Nothing here bypasses suppression.** The plain subscribe job carries no
+  // `historical_import`-style flag: an address Klaviyo has suppressed stays
+  // suppressed, even though we cannot see that it was. The opt-in model is the
+  // list's own setting in Klaviyo, so `doubleOptIn` is not rendered for it either.
   const response = await postJson(
     'https://a.klaviyo.com/api/profile-subscription-bulk-create-jobs/',
     {

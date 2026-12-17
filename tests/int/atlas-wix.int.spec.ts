@@ -14,22 +14,12 @@ import { createData, testData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
- * `GET /api/atlas/wix/route` and `GET /api/atlas/wix/sitemap` (#1055) — the half
- * that needs a database.
+ * `GET /api/atlas/wix/route` and `GET /api/atlas/wix/sitemap` (#1055) — the database half.
  *
- * **The one thing only this file can assert**: that the Wix shape is a
- * serializer over the *same* resolution `/api/atlas/seo` answers, rather than a
- * second resolver. Every case below that compares the two endpoints exists for
- * that reason — the pure shaping rules are in
- * `tests/unit/wix-route-shape.spec.ts` and
- * `tests/unit/wix-route-body.spec.ts`, and neither can see a disagreement
- * between two reads.
+ * Only this file can assert the Wix shape is a serializer over the *same* resolution
+ * `/api/atlas/seo` answers, not a second resolver: a unit spec sees one read.
  *
- * The tree, built once:
- *
- *   canada              ← owned by the Wix client (path routing, mount `/classes`)
- *   └─ ontario              + one published class
- *   germany             ← unowned
+ * Pure shaping: `tests/unit/wix-route-shape.spec.ts`, `tests/unit/wix-route-body.spec.ts`.
  */
 
 type TestUser = {

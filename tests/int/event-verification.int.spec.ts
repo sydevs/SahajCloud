@@ -43,11 +43,10 @@ vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), captureMessage: vi
 const CANONICAL_FALLBACK = `${serverEnv.WEMEDITATE_WEB_URL}${serverEnv.WEMEDITATE_ATLAS_BASE_PATH}`
 
 /**
- * End-to-end coverage for the event verification lifecycle (#484): the
- * ExpireEvents job's stage machine + per-recipient log/resume, the
- * verify-on-save hook, and the explicit verify endpoints. Pure helpers
- * (period map, stage offsets, finished-check, token, email render) are unit
- * tested separately.
+ * End-to-end coverage for the event verification lifecycle (#484): the ExpireEvents job's stage
+ * machine and per-recipient log/resume, the verify-on-save hook, and the explicit verify
+ * endpoints. Pure helpers (period map, stage offsets, finished-check, token, email render) are
+ * unit tested separately.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -412,11 +411,10 @@ describe('Event verification lifecycle', () => {
 
   describe('one-click verification from the reminder, end to end', () => {
     /**
-     * The whole path a manager takes, driven by the email itself: the real job
-     * sends the reminder, the link is read out of its button, the page is opened
-     * the way a mail scanner would open it, and the button's own Server Action
-     * verifies. Nothing below mints a link — a reminder that carried the wrong
-     * one, or none, fails here.
+     * The whole path a manager takes, driven by the email itself: the real job sends the reminder,
+     * the link is read out of its button, the page is opened the way a mail scanner would, and the
+     * button's own Server Action verifies. Nothing below mints a link — a reminder that carried
+     * the wrong one, or none, fails here.
      */
     const sent: { to: string; html: string }[] = []
     let restore: () => void
@@ -530,10 +528,9 @@ describe('Event verification lifecycle', () => {
     /**
      * Run one reminder cycle for `event` and return the manager's email for it.
      *
-     * Selected by title, not by taking the first message: every event in this
-     * spec shares one manager address, and the job processes *every* due event
-     * in the suite's database — so a second reminder landing in the same run
-     * would otherwise be picked up here at random.
+     * Selected by title rather than by taking the first message: every event here shares one
+     * manager address and the job processes *every* due event in the suite's database, so a
+     * second reminder landing in the same run would otherwise be picked up at random.
      */
     async function remindOnce(eventId: number, title: string): Promise<string> {
       sent.length = 0
@@ -739,12 +736,10 @@ describe('Event verification lifecycle', () => {
     })
     const event = await createEvent({ region: city.id })
 
-    // Simulate a crash mid-fan-out at the escalated stage: the event manager
-    // was already logged, but the region manager was not.
-    // ⚠ **Two writes, because an array column is one of them.** A raw row write
-    // cannot seed `activityLog` — Payload generates each row's own id — so the
-    // log goes through the ordinary update, which moves no stage, and the stage
-    // is pinned beneath the guard afterwards.
+    // Simulate a crash mid-fan-out at the escalated stage: the event manager was logged, the
+    // region manager was not. ⚠ **Two writes, because an array column is one of them.** A raw
+    // row write cannot seed `activityLog` — Payload generates each row's own id — so the log
+    // goes through the ordinary update, which moves no stage, and the stage is pinned after.
     await payload.update({
       collection: 'events',
       id: event.id,
@@ -752,11 +747,10 @@ describe('Event verification lifecycle', () => {
       context: { skipVerifyHook: true },
       data: {
         nextCheckAt: daysAgo(1),
-        // Built with the real builders, not hand-written. The entries this
-        // used to spell out by hand omitted `type` and `cells`, which nothing
-        // that writes this column omits — so the crash it simulates was a
-        // state the app cannot actually reach, and a resume bug that depended
-        // on either key would have gone unnoticed here.
+        // Built with the real builders, not hand-written: entries spelled out by hand omitted
+        // `type` and `cells`, which nothing writing this column omits — so the crash simulated
+        // was a state the app cannot reach, and a resume bug depending on either key would have
+        // gone unnoticed.
         activityLog: [
           buildVerificationEntry('import', null, daysAgo(40)),
           buildReminderEntry({
@@ -814,26 +808,18 @@ describe('Event verification lifecycle', () => {
   })
 
   it("keeps the event manager's cadence when a different manager saves", async () => {
-    // The verify-on-save hook loads the event's manager with
-    // `overrideAccess: true, req` and reads `notificationPreferences` off that
-    // row. `stripLockedFieldsOnSelfRead` used to re-apply the field locks on
-    // ANY row of an auth collection the caller belongs to, so a save by a
-    // colleague stripped the cadence and `nextCheckAt` silently fell back to
-    // the 90-day default (#908).
-    //
-    // ⚠ The actor must be a NON-ADMIN manager, and not this event's manager:
-    // either one passes `selfOrAdminFieldAccess` and the regression does not
-    // reproduce.
-    //
-    // ⚠ The actor needs the event's region in their own subtree even under
-    // `overrideAccess: true`: `Events.region` narrows its `filterOptions` to
-    // that subtree, and Payload applies those at save time regardless of
-    // access. Hence a region of its own rather than `defaultRegion`, whose
-    // manager list every reminder case here counts recipients from.
+    // The verify-on-save hook loads the event's manager with `overrideAccess: true, req` and
+    // reads `notificationPreferences` off that row. `stripLockedFieldsOnSelfRead` used to re-apply
+    // the field locks on ANY row of an auth collection the caller belongs to, so a colleague's
+    // save stripped the cadence and `nextCheckAt` fell back to the 90-day default (#908).
     const otherManager = await testData.createManager(payload, {
       name: 'Other Manager',
       email: 'other-manager@example.com',
     })
+    // ⚠ The actor needs the event's region in their own subtree even under `overrideAccess: true`:
+    // `Events.region` narrows its `filterOptions` to that subtree, and Payload applies those at
+    // save time regardless of access. Hence a region of its own, not `defaultRegion`, whose manager
+    // list every reminder case here counts its recipients from.
     const region = await payload.create({
       collection: 'regions',
       overrideAccess: true,
@@ -846,6 +832,8 @@ describe('Event verification lifecycle', () => {
       }),
     })
     const event = await createEvent({ region: region.id })
+    // ⚠ The actor must be a NON-ADMIN manager, and not this event's manager: either one passes
+    // `selfOrAdminFieldAccess` and the regression does not reproduce.
     const saved = await payload.update({
       collection: 'events',
       id: event.id,
@@ -862,12 +850,10 @@ describe('Event verification lifecycle', () => {
   })
 
   describe('systemMeta write protection', () => {
-    // `systemMeta` is hidden from non-admin managers in the admin UI. That is
-    // only safe because visibility and writability are decided separately: the
-    // field's `access.update` refuses every non-overrideAccess write, and
-    // Payload responds by *deleting the key from the incoming patch* rather
-    // than nulling the column. Without that, a manager saving a form that
-    // never rendered the field could silently wipe it.
+    // `systemMeta` is hidden from non-admin managers in the admin UI, which is only safe because
+    // visibility and writability are decided separately: the field's `access.update` refuses every
+    // non-overrideAccess write, and Payload *deletes the key from the incoming patch* rather than
+    // nulling the column. Without that, a manager saving a form that never rendered it wipes it.
     it('survives a save that omits it, and one that tries to clear it', async () => {
       const event = await createEvent()
       const feedback = { confirmations: 3, denials: 1, updatedAt: new Date().toISOString() }
@@ -1039,14 +1025,11 @@ describe('Event verification lifecycle', () => {
         verificationStage: 'unverified',
       })
 
-      // Forcing the stage to `verified` while the manager is still null must
-      // fail validation: verified always implies managed. (Payload surfaces
-      // the per-field message in `error.data`. The thrown message names the
-      // field.)
+      // Forcing the stage to `verified` while the manager is still null must fail validation:
+      // verified always implies managed.
       //
-      // ⚠ **The write names its writer**, or the lifecycle guard refuses it
-      // first and this case would pass without validation running at all — an
-      // adoption is exactly the move being made here, minus the manager.
+      // ⚠ **The write names its writer**, or the lifecycle guard refuses it first and this case
+      // would pass without validation running — an adoption is this move, minus the manager.
       await expect(
         payload.update({
           collection: 'events',
@@ -1182,13 +1165,10 @@ describe('Event verification lifecycle', () => {
     expect(fresh.verificationStage).toBe('reminded')
   })
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // Reviving a finished event. Since #603 the public feeds key off
-  // `schedule.lastDate`, not `verificationStage`, so extending the schedule
-  // already puts the event back on the map — the stage has to follow, or the
-  // event sits publicly listed at `finished` with no `nextCheckAt`, never
-  // re-verified and counted inactive by the manager sidebar.
-  // ──────────────────────────────────────────────────────────────────────────
+  // Reviving a finished event. Since #603 the public feeds key off `schedule.lastDate`, not
+  // `verificationStage`, so extending the schedule already puts the event back on the map — the
+  // stage has to follow, or the event sits publicly listed at `finished` with no `nextCheckAt`,
+  // never re-verified and counted inactive by the manager sidebar.
   describe('reviving a finished event', () => {
     /** A published one-off whose only occurrence is past, marked finished by the sweep. */
     async function createFinishedEvent(): Promise<Event> {
@@ -1300,11 +1280,9 @@ describe('Event verification lifecycle', () => {
     })
   })
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // Invalid stored data (#842) — verify must keep refusing, and each surface
-  // must say what is actually wrong. The bookkeeping writes bypass validation
-  // instead; those live in their own specs.
-  // ──────────────────────────────────────────────────────────────────────────
+  // Invalid stored data (#842) — verify must keep refusing, and each surface must say what is
+  // actually wrong. The bookkeeping writes bypass validation instead; those live in their own
+  // specs.
   describe('verifying an event whose stored data fails a field validator', () => {
     /** Inactive, published, and stored with neither contact — the #835 shape. */
     async function createUnverifiableEvent(): Promise<Event> {

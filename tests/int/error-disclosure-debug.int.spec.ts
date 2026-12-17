@@ -9,24 +9,13 @@ import {
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
- * The other half of sydevs/SahajCloud#684: what a NON-production build still
- * discloses, and why that is the point rather than a leftover.
+ * The other half of sydevs/SahajCloud#684: what a NON-production build still discloses.
  *
- * `error-disclosure.int.spec.ts` pins production (`debug: false`). This file is
- * its control, and the pair is what makes the fix a measured claim instead of a
- * reading of upstream source: the same request, the same plugin, one flag apart.
- * Without it, every assertion in the production suite would pass just as well
- * with `debug` hard-coded false in the app — which is not what shipped, and not
- * what `payload.config.ts` now says.
+ * `error-disclosure.int.spec.ts` pins production; this is its control, one flag apart.
  *
- * It also covers #684's fourth acceptance criterion directly — *local dev and
- * E2E keep the verbose bodies the original comment asked for*. Nothing else
- * asserts that the flip did not simply blind developers.
+ * It also covers #684's fourth criterion: local dev and E2E keep their verbose bodies.
  *
- * Two files rather than two `describe`s: `getPayload` caches per config, so a
- * second `createTestEnvironment()` in one file returns the FIRST instance and a
- * same-file pair would assert one `debug` value twice. See the sibling's
- * docblock for what that looks like when you try it.
+ * Two files, not two `describe`s: `getPayload` caches per config and returns the FIRST.
  */
 describe('error disclosure over REST — debug ON, as local development is', () => {
   let request: RestClient

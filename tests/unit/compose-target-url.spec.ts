@@ -1,20 +1,13 @@
 /**
- * `composeTargetUrl` — the whole of the preview-target mechanism that can be
- * tested without booting Payload's admin.
- *
- * Two properties matter more than the path rewriting itself:
+ * `composeTargetUrl` — the preview-target mechanism, minus Payload's admin.
  *
  * 1. **The origin and the query survive.** The composed URL is what the Live
- *    Preview iframe loads, and the default it is built from is the only place
- *    the query exists — the declaration on the tab carries no origin and no
- *    credential. Drop the query and the panel loses the locale being edited.
- *    The `secret` below is a stand-in for any parameter the default sends: no
- *    global sends one today, because nothing reads it off a view path
- *    (`translations-globals.int.spec.ts` holds that), and the composer is
- *    deliberately incurious either way.
+ *    Preview iframe loads, and the default it is built from is the only place the
+ *    query exists; drop it and the panel loses the locale being edited. The
+ *    `secret` stands in for any parameter a default sends; none does today.
  * 2. **A target can never move the preview off that origin.** The declaration
- *    reaches the browser through `admin.custom`, so this is the check standing
- *    between a schema edit and an arbitrary page loaded inside the admin.
+ *    reaches the browser through `admin.custom`, so this is the check between a
+ *    schema edit and an arbitrary page loaded inside the admin.
  */
 import { describe, expect, it } from 'vitest'
 

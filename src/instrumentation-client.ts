@@ -17,12 +17,10 @@ import { SENTRY_INIT_OPTIONS } from '@/lib/sentry/initOptions'
 // `src/AGENTS.md`). Never read a NEXT_PUBLIC_* value any other way.
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN
 
-// ⚠ `.env` is git-tracked and carries the real DSN, so the read alone would
-// start sending every developer's local browser errors to the live project.
-// Reporting is a deployment's job, and a Railway deploy builds with
-// NODE_ENV=production (#733). A local production build still reports — the
-// deployment name now reaches the browser, so gating on it too is possible,
-// but it is a reporting decision rather than #737's tagging fix.
+// ⚠ `.env` is git-tracked and carries the real DSN, so the read alone would send
+// every developer's local browser errors to the live project. A Railway deploy
+// builds with NODE_ENV=production (#733). A local production build still reports;
+// gating on the deployment name too would be a reporting call, not #737's fix.
 const isProduction = process.env.NODE_ENV === 'production'
 
 // This is the ONE browser `Sentry.init` in the app. `ErrorBoundary`,

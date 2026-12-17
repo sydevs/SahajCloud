@@ -1,39 +1,14 @@
 /**
  * Observed embed metadata for a white-label Atlas client (#633).
  *
- * The widget reports what it *observed* about the page it is installed on
- * rather than someone ticking a box in the admin: the hand-maintained legacy
- * `embed_type` was wrong in the field (`sahajayoga.at` was recorded as `script`
- * and in fact serves an `<iframe>`), so observation is the only trustworthy
- * source.
+ * The widget reports what it *observed*, not what someone ticked in the admin: the legacy
+ * hand-kept `embed_type` called `sahajayoga.at` a `script` when it serves an `<iframe>`.
+ * Records are keyed by **origin + pathname**, one per mount. A JSON column because nothing
+ * queries it — the ownership resolver loads every client with `pagination: false` (~31 rows)
+ * and filters in memory. ⚠ Revisit that if the client count grows by an order of magnitude.
  *
- * Records are keyed by **origin + pathname**, so a site with several embeds
- * accumulates one record per mount instead of overwriting a single one. A JSON
- * column rather than a collection or indexed columns because nothing queries
- * it — the ownership resolver loads every client with `pagination: false`
- * (~31 rows) and filters in memory.
- *
- * ⚠ Revisit the JSON-column choice if the client count grows by an order of
- * magnitude.
- *
- * **One report says two things, so this module holds two stores** (#1414). The
- * mount is what the widget *observed*; `nominatedPages` below is what the host
- * page *named* — its own translations, pages nobody has opened yet. Both arrive
- * in one report body under one mount key, and both merge, cap and evict alike,
- * so they share {@link evictOldest} and {@link isRecentlySeen} rather than
- * keeping a second copy of each. Only the record shapes and the columns differ.
- *
- * ⚠ **A nomination must never reach `embedMetadata`**, and the five `required`
- * keys are not the whole reason. Two surfaces read that column as proof the
- * widget *ran*: `reportedMountsFor` (`./site.ts`) turns the Install tab's "not
- * installed yet" step green, and `loadOpenItems` turns `not-detected` into
- * `unconfirmed`. A named page landing there would make both say a page nobody
- * has visited is serving the map.
- *
- * Everything here is pure: `POST /api/clients/report`
- * (`../../collections/Clients/endpoints/report.ts`) is the only writer, and it
- * is a thin transport shell around {@link parseMountKey},
- * {@link mergeEmbedReport} and {@link mergeNominations}.
+ * `POST /api/clients/report` (`./endpoints/report.ts`) is the only writer, a thin transport
+ * shell around {@link parseMountKey}, {@link mergeEmbedReport} and {@link mergeNominations}.
  */
 
 import type { RoutingMode } from './canonical'
@@ -152,15 +127,13 @@ export type MountKeyResult =
 /**
  * Validate and normalize a reported mount URL into its storage key.
  *
- * The widget strips the host page's query string and fragment before sending,
- * on the same grounds `hostPageUrl()` already does for Sentry — a host page's
- * query can carry session tokens and personal data we have no business
- * storing. This **re-checks** rather than trusting the client, and rejects
- * rather than silently truncating: a payload that still carries either means
- * the widget is misbehaving, and quietly cleaning it up would hide that.
+ * The widget strips the host page's query and fragment before sending, as `hostPageUrl()` does
+ * for Sentry — a host page's query can carry session tokens we have no business storing. This
+ * **re-checks** rather than trusting the client, and rejects rather than truncating: a payload
+ * still carrying either means the widget is misbehaving, and cleaning it up would hide that.
  *
- * Returns the normalized `origin + pathname` key plus the bare `host`, which
- * the caller checks against the client's domain (`siteHosts`).
+ * Returns the normalized `origin + pathname` key plus the bare `host`, which the caller checks
+ * against the client's domain (`siteHosts`).
  */
 export function parseMountKey(raw: string): MountKeyResult {
   if (raw.length > MAX_MOUNT_KEY_LENGTH) return { ok: false, reason: 'too_long' }
@@ -175,11 +148,10 @@ export function parseMountKey(raw: string): MountKeyResult {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     return { ok: false, reason: 'unsupported_scheme' }
   }
-  // A WordPress site on default permalinks has no other way to name its page:
-  // every post is `/?p=<id>`, so discarding the query would collapse the whole
-  // site onto one mount and leave the canonical page unnameable. `?p=<digits>`
-  // is a post id, not seeker input — every other query string is still refused,
-  // `?p=123&utm_source=…` included.
+  // A WordPress site on default permalinks has no other way to name its page: every post is
+  // `/?p=<id>`, so discarding the query would collapse the whole site onto one mount and leave
+  // the canonical page unnameable. `?p=<digits>` is a post id, not seeker input; every other
+  // query string is still refused, `?p=123&utm_source=…` included.
   const permalink = WORDPRESS_PERMALINK_RE.test(url.search) ? url.search : ''
   if ((url.search && !permalink) || url.hash) {
     return { ok: false, reason: 'query_or_fragment' }
@@ -200,11 +172,10 @@ function isEmbedMountRecord(value: unknown): value is EmbedMountRecord {
     typeof record.urlWritable === 'boolean' &&
     typeof record.paramPersisted === 'boolean' &&
     ROUTING_MODES.includes(record.routing as RoutingMode) &&
-    // Parseable, not merely a string: `lastSeen` is the eviction sort key, and
-    // an unparseable stamp would make that comparator return NaN — which is not
-    // "sorts last", it corrupts the ordering of the whole array. Rejecting it
-    // here means the corrupt record is dropped and repaired on the next write,
-    // which is what this layer already promises for every other field.
+    // Parseable, not merely a string: `lastSeen` is the eviction sort key, and an unparseable
+    // stamp makes that comparator return NaN — which corrupts the ordering of the whole array
+    // rather than sorting last. Dropping the record here repairs it on the next write, as this
+    // layer already promises for every other field.
     typeof record.lastSeen === 'string' &&
     !Number.isNaN(Date.parse(record.lastSeen)) &&
     (record.locale === undefined || typeof record.locale === 'string') &&
@@ -269,12 +240,10 @@ function isRecentlySeen(lastSeen: string, at: string): boolean {
 }
 
 /**
- * Drop least-recently-seen records until at most `cap` remain, sparing `keep` — the keys this
- * write came to make, which a clock running behind would otherwise make look oldest.
- *
- * Evicts the whole overflow: a record written before the cap existed can start out above it.
- * **Equal stamps are broken by key**, because one report stamps every page it names at one
- * instant, so which of twenty nominations the cap drops would otherwise be arbitrary.
+ * Drop least-recently-seen records until at most `cap` remain, sparing `keep`: a clock running
+ * behind would make the record just written look oldest, deleting the write we came to make.
+ * Evicts the whole overflow, since a record written before the cap existed can start above it.
+ * **Equal stamps break by key**: one report stamps every page it names at the same instant.
  */
 function evictOldest<T extends { lastSeen: string }>(
   records: Record<string, T>,
@@ -344,6 +313,15 @@ export function mergeEmbedReport(args: MergeEmbedReportArgs): MergeEmbedReportRe
 }
 
 // ── Nominated pages: what the host page named, rather than what the widget saw ──
+//
+// One report says two things, so this module holds two stores (#1414): the mount the widget
+// observed above, and the translations the host page named below. Both cap and evict alike,
+// so they share `evictOldest` and `isRecentlySeen`.
+
+// ⚠ **A nomination must never reach `embedMetadata`.** Two surfaces read that column as proof
+// the widget ran — `reportedMountsFor` (`./site.ts`) turns the Install tab's "not installed
+// yet" step green, and `loadOpenItems` turns `not-detected` into `unconfirmed`. A named page
+// there would say a page nobody has visited is serving the map.
 
 /** Local shorthand: the `nominatedPages` column's own shape, named throughout below. */
 type NominatedPages = NonNullable<ClientNominatedPages>

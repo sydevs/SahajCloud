@@ -16,23 +16,15 @@ import {
 import type { Meditation } from '@/payload-types'
 
 /**
- * afterChange hook on Frames. When a frame's `subtleSystemNode`
- * relationship changes, find every meditation whose JSON `frames` array
- * references this frame and recompute its cached `subtleSystemNodeWeights` and
- * `primaryNode`.
+ * Recompute `subtleSystemNodeWeights` and `primaryNode` on every meditation that
+ * uses this frame. A full-table scan, because `frames` is a JSON column; fine
+ * while the active scale stays small, revisit past a few thousand meditations.
  *
- * Full-table scan: meditations store `frames` as a JSON column (array of
- * `{ id, timestamp }`), so we walk all meditations and filter in app code
- * rather than relying on a SQLite JSON_EXTRACT query (no precedent in this
- * codebase). Acceptable while the active scale stays small; revisit if the
- * meditations table grows past the order of a few thousand rows.
- *
- * This is the one node-weights writer with no save of its own to ride — it
- * touches meditations other than the document being saved — so it goes through
+ * The one node-weights writer with no save of its own to ride, so it goes through
  * `persistMeditationNodeWeightsCache`, whose DB-adapter bypass keeps a derived
- * write from restamping `updatedAt` on every meditation using the frame. That
- * write reaches the main row alone; the meditation's own next published save is
- * what brings its `latest: true` version row back in line (#843).
+ * write from restamping `updatedAt` on every meditation using the frame. It
+ * reaches the main row alone; the meditation's next published save realigns its
+ * `latest: true` version row (#843).
  */
 export const cascadeFrameNodeChange: CollectionAfterChangeHook = async ({
   doc,

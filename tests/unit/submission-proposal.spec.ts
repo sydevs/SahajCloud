@@ -336,11 +336,10 @@ describe('entry order', () => {
   })
 
   it('follows the collection when its field order changes', () => {
-    // The ordering is read off the live config rather than restated here, so
-    // moving a field in Events.ts moves it in the diff. Deliberately a
-    // permutation that interleaves a group and a list with the scalars: the
-    // unsorted output groups them (blocks first, then scalars in the order
-    // microdiff walked the patch), so it cannot pass by coincidence.
+    // The ordering is read off the live config, so moving a field in Events.ts
+    // moves it in the diff. The permutation interleaves a group and a list with
+    // the scalars because the unsorted output groups them — blocks first, then
+    // scalars as microdiff walked the patch — so it cannot pass by coincidence.
     const order = ['address', 'contactPhone', 'languages', 'description']
     const reordered = order.map((name) =>
       EVENT_FIELDS.find((entry) => 'name' in entry && entry.name === name)!,

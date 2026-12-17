@@ -2,21 +2,9 @@ import { signToken, verifyToken } from '@/lib/utilities/signedToken'
 
 /**
  * Signed calendar-feed token — the whole access control on
- * `GET /api/events/calendar/<token>.ics`.
- *
- * The feed is fetched server-side by Apple, Google and Microsoft, which carry no
- * API key, no `Origin` and no cookie, so the address itself has to be the
- * credential. Signing the event id with the Payload `secret` makes it
- * unguessable and unforgeable without storing anything: no column, no migration.
- *
- * **No expiry.** A subscription is re-fetched for as long as someone keeps the
- * calendar, which is exactly the "clicked arbitrarily late" case `ttlMs: null`
- * exists for.
- *
- * ⚠ **A stateless token cannot be withdrawn one at a time** — only by rotating
- * the Payload secret, which would invalidate every sign-in and unsubscribe link
- * too. Taking the class down is the per-class withdrawal: the feed then answers
- * `STATUS:CANCELLED` for 90 days so subscribed calendars clear it themselves.
+ * `GET /api/events/calendar/<token>.ics`. Apple, Google and Microsoft fetch the feed
+ * server-side with no API key, `Origin` or cookie, so the address itself is the
+ * credential: the event id signed with the Payload `secret`, never expiring, stored nowhere.
  */
 
 // ⚠ Versioned with the claim below — the integer addresses an `events` row.
@@ -38,7 +26,15 @@ export interface EventCalendarTokenClaims {
 export type EventCalendarTokenResult =
   { status: 'valid'; claims: EventCalendarTokenClaims } | { status: 'invalid' }
 
-/** Sign a calendar-feed token for one class. */
+/**
+ * Sign a calendar-feed token for one class. `ttlMs: null` because a subscription is
+ * re-fetched for as long as someone keeps the calendar.
+ *
+ * ⚠ **A stateless token cannot be withdrawn one at a time** — only by rotating
+ * the Payload secret, which would invalidate every sign-in and unsubscribe link
+ * too. Taking the class down is the per-class withdrawal: the feed then answers
+ * `STATUS:CANCELLED` for 90 days so subscribed calendars clear it themselves.
+ */
 export function signEventCalendarToken(
   claims: EventCalendarTokenClaims,
   secret: string,

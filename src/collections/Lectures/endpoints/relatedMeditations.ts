@@ -87,40 +87,14 @@ const openapi = {
 /**
  * GET /api/lectures/:id/related-meditations
  *
- * Returns daily meditations contextually relevant to a specific lecture, ranked
- * by topical overlap between the lecture's tagged `subtleSystemNodes` and each
- * candidate meditation's cached on-screen node weights
- * (`subtleSystemNodeWeights`). The mirror of
- * `/api/meditations/:id/related-lectures`.
+ * Daily meditations ranked by topical overlap between the lecture's tagged
+ * `subtleSystemNodes` and each candidate's cached `subtleSystemNodeWeights`, with
+ * a recency top-up when too few overlap. Mirrors `/api/meditations/:id/related-lectures`.
  *
- * Unlike `/related-lectures` there is **no** `audiences` param — meditations
- * aren't audience-gated, so there is nothing to filter on. The asymmetry is
- * intentional.
- *
- * Query params:
- *   - `limit` (required, 1–100)
- *   - `excludedMeditationIds` (optional comma-separated ints) — meditations to
- *     exclude (typically already-seen).
- *
- * Pipeline:
- *   1. Look up the anchor lecture at `depth: 1` (404 if not found) and collect
- *      the slugs of its tagged subtle-system nodes.
- *   2. If the lecture has no tagged nodes, skip straight to the recency
- *      fallback.
- *   3. Otherwise score every daily/same-locale candidate = Σ of the candidate's
- *      node weights over the lecture's slugs; drop zero-overlap candidates, sort
- *      weight DESC then id ASC, and take up to `limit`. Weighting-then-slicing
- *      keeps a high-frequency shared node from crowding the grid.
- *   4. Top-up fallback: if fewer than `limit` relevance cards survive shaping,
- *      fill the remaining slots with daily/same-locale meditations by recency
- *      (`createdAt` DESC), excluding already-selected + `excludedMeditationIds`.
- *   5. Shape every result via `shapeMeditation`, dropping any missing a public
- *      title / duration / thumbnail so no card carries a `null` or internal
- *      label.
- *
- * Response shape: `RelatedMeditationsResponse` — `{ docs, source,
- * relevanceCount }`. `source` is `'relevance'` only when the whole result is
- * genuine matches; a recency top-up (or empty relevance) makes it `'fallback'`.
+ * No `audiences` param, unlike `/related-lectures`: meditations are not
+ * audience-gated, so there is nothing to filter on. `source` is `'relevance'` only
+ * when every card is a genuine match — a recency top-up, or no overlap at all,
+ * makes it `'fallback'`. A card missing a public title, duration or thumbnail is dropped.
  */
 export const lectureRelatedMeditations: Endpoint = {
   path: '/:id/related-meditations',
@@ -177,11 +151,10 @@ export const lectureRelatedMeditations: Endpoint = {
     const locale = req.locale ?? 'en'
     const logger = req.payload.logger
 
-    // The daily/same-locale candidate pool (minus caller exclusions). Fetched
-    // once for relevance ranking and reused for the recency fallback below,
-    // instead of issuing a second identical query (mirrors how meditationLectures
-    // reuses its audience pool). Stays `null` for a no-nodes lecture, which skips
-    // the relevance pass and queries fresh for the fallback.
+    // Fetched once for relevance ranking and reused by the recency fallback below,
+    // rather than issuing a second identical query. Stays `null` for a lecture with
+    // no tagged nodes, which skips the relevance pass and queries fresh for the
+    // fallback.
     let candidatePool: Meditation[] | null = null
 
     // --- Relevance pass (skipped when the lecture has no tagged nodes) ---
@@ -213,11 +186,10 @@ export const lectureRelatedMeditations: Endpoint = {
         .filter((entry) => entry.score > 0)
         .sort((a, b) => b.score - a.score || a.meditation.id - b.meditation.id)
 
-      // Shape in score order, stopping at `limit` valid cards. Shaping AFTER the
-      // limit cut (rather than slicing to `limit` first) means a higher-ranked
-      // candidate that fails shaping doesn't demote a genuine lower-ranked match
-      // into the recency fallback — so `relevanceCount` stays the true count of
-      // leading relevance matches.
+      // Shaping as we go, rather than slicing to `limit` first, means a higher-ranked
+      // candidate that fails shaping does not demote a genuine lower-ranked match into
+      // the recency fallback — so `relevanceCount` stays the true count of leading
+      // relevance matches.
       for (const { meditation } of ranked) {
         if (relevanceShaped.length >= limit) break
         const card = shapeMeditation(meditation, logger)

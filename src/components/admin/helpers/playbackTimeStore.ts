@@ -1,24 +1,11 @@
 /**
  * Module-level store for the live-preview playback time.
  *
- * The PayloadCMS admin renders the FrameEditor's "Frames" and "Add New"
- * tabs as siblings inside a tabs field; switching tabs unmounts the
- * inactive subtree. Without a shared store, each remount resets local
- * React state to 0, so a frame inserted while audio was paused would
- * land at 0:00 instead of the current playhead.
- *
- * The store keeps the latest `PLAYBACK_TIME_UPDATE` value cached at
- * module scope and fans it out to all subscribers. The window listener
- * is attached lazily on first subscribe and then left attached for the
- * lifetime of the document — it's a UI singleton, not a leak.
- *
- * ⚠ **A subscriber names the origin it will hear from, and hears from no
- * other.** This playhead is the timestamp a newly inserted frame is written
- * at, so a message accepted from any origin let any page able to reach this
- * window decide where a frame lands. The send side has always derived its
- * `targetOrigin` from the iframe; the receive side now matches each message's
- * origin against the subscriptions, which ties the permission to a mounted
- * component rather than to a flag nobody clears.
+ * The admin renders the FrameEditor's "Frames" and "Add New" tabs as siblings in a
+ * tabs field and unmounts the inactive subtree, so React state local to a tab
+ * resets to 0 on every switch: a frame inserted while audio was paused would land
+ * at 0:00 instead of at the playhead. The latest `PLAYBACK_TIME_UPDATE` is cached
+ * here instead and fanned out to every subscriber.
  */
 
 type Subscriber = (time: number) => void
@@ -33,6 +20,10 @@ let cachedPlaybackTime = 0
 const subscriptions = new Set<Subscription>()
 let listenerAttached = false
 
+// ⚠ **A subscriber hears from the origin it named, and from no other.** This
+// playhead is the timestamp a newly inserted frame is written at, so accepting a
+// message from any origin lets any page able to reach this window decide where a
+// frame lands. The permission is a mounted component's, not a flag nobody clears.
 const handleMessage = (event: MessageEvent): void => {
   if (event.data?.type !== 'PLAYBACK_TIME_UPDATE') return
   const next = event.data.currentTime
@@ -45,6 +36,8 @@ const handleMessage = (event: MessageEvent): void => {
   listening.forEach((entry) => entry.cb(next))
 }
 
+// Attached on first subscribe and then left for the document's lifetime — a UI
+// singleton, not a leak.
 const ensureListener = (): void => {
   if (listenerAttached) return
   if (typeof window === 'undefined') return

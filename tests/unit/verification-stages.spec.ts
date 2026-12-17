@@ -132,8 +132,7 @@ describe('daysUntilUnpublish', () => {
   })
 })
 
-// `shouldFinish` moved to @/lib/schedule/scheduleStatus in #603 (it is now shared
-// with the public feeds and the registration gate, and keys off the stored
-// `schedule.lastDate` instead of the virtual `upcomingDates`). Its cases — and
-// the agreement test against `notFinishedWhere` — live in
-// tests/unit/schedule-status.spec.ts.
+// `shouldFinish` lives in @/lib/schedule/scheduleStatus (#603), shared with the public
+// feeds and the registration gate, and keys off the stored `schedule.lastDate` rather
+// than the virtual `upcomingDates`. Its cases, and the agreement test against
+// `notFinishedWhere`, live in tests/unit/schedule-status.spec.ts.

@@ -1,3 +1,4 @@
+/** The generated Wix snippets. */
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -12,14 +13,10 @@ import {
 import { isValidWixPrefix } from '../../src/lib/atlas/wixPrefix'
 
 /**
- * The generated Wix snippets.
- *
- * ⚠ **Fixture pre-mortem.** `VALUES` assumes nothing about the real
- * configuration except that `cmsUrl` and `widgetUrl` are origins — the Install
- * view resolves them from `getServerUrl()` and `serverEnv.SAHAJATLAS_URL`
- * respectively, both of which are validated as URLs in `src/lib/env/server.ts`.
- * The one real coupling these cases pin is to the endpoint's own contract, which
- * lives in `src/endpoints/atlas/wix/` in this repo and is released with them.
+ * ⚠ **Fixture pre-mortem.** `VALUES` assumes only that `cmsUrl` and `widgetUrl` are
+ * origins, resolved by the Install view from `getServerUrl()` and `serverEnv.SAHAJATLAS_URL`
+ * and validated as URLs in `src/lib/env/server.ts`. The one real coupling pinned here is
+ * the endpoint's own contract, `src/endpoints/atlas/wix/`, released with them.
  */
 
 const VALUES = {

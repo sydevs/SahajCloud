@@ -96,11 +96,10 @@ describe('Pages Collection', () => {
   })
 
   /**
-   * `webPath`, `webUrl` and `appUrl` are computed on read from `slug` and the
-   * publish gate's `_status`, and an include-mode `select` strips both before
-   * the afterRead field hooks run. An API client must send a `select`
-   * (`docs/rules/api-clients.md`), so without the `beforeOperation` declaration
-   * `?select[webUrl]=true` answered null for every published page (#1084).
+   * `webPath`, `webUrl` and `appUrl` are computed on read, and an include-mode `select` strips
+   * `slug` and the publish gate's `_status` before the afterRead field hooks run. An API client
+   * must send a `select` (`docs/rules/api-clients.md`), so without the `beforeOperation`
+   * declaration `?select[webUrl]=true` answered null for every published page (#1084).
    */
   describe('the deep links survive a select', () => {
     it('answers the same webPath as a read selecting nothing', async () => {
@@ -420,11 +419,10 @@ describe('Pages Collection', () => {
     })
 
     /**
-     * ⚠ **A tag does not enter the path**, and used to. No site has ever served
-     * `/<tag>/<slug>`: WeMeditateWeb routes a page at one segment and publishes
-     * the same shape in its sitemap, and the legacy Rails site puts articles at
-     * `/articles/<slug>`. So a tagged page's `webUrl` 404'd while an untagged
-     * one worked. This case is the regression guard for that.
+     * ⚠ **A tag does not enter the path**, and used to. No site has ever served `/<tag>/<slug>`:
+     * WeMeditateWeb routes a page at one segment and publishes that shape in its sitemap, and
+     * the legacy Rails site puts articles at `/articles/<slug>`. A tagged page's `webUrl` 404'd
+     * while an untagged one worked.
      */
     it('English page with a tag still returns base/slug — the tag is not a path segment', async () => {
       vi.stubEnv('WEMEDITATE_WEB_URL', 'https://wemeditate.com')
@@ -449,12 +447,10 @@ describe('Pages Collection', () => {
     })
 
     /**
-     * ⚠ These two publish Czech explicitly. Since #718 `pages` carries a
-     * per-locale `_status`, so creating a page `published` publishes the
-     * *default* locale alone — and the publish gate in `publicUrlFields` then
-     * nulls the URL for every other locale. These cases are about the path
-     * SHAPE for a non-English locale, so they publish the locale they read.
-     * The gate itself is the case below.
+     * ⚠ These two publish Czech explicitly. Since #718 `pages` carries a per-locale `_status`,
+     * so creating a page `published` publishes the *default* locale alone and the gate in
+     * `publicUrlFields` nulls the URL for every other locale. These cases are about the path
+     * SHAPE for a non-English locale; the gate itself is the case below.
      */
     const publishLocale = (id: number | string, locale: 'cs', title: string) =>
       payload.update({
@@ -493,14 +489,10 @@ describe('Pages Collection', () => {
     })
 
     /**
-     * The gate is now per locale (#718). A page live in English alone
-     * advertises no Czech URL — which is the point: WeMeditateWeb builds its
-     * `hreflang` cluster from exactly this, and a URL here would promise a
-     * crawler a Czech page that does not exist.
-     *
-     * This case went green against the old bare `_status !== 'published'`
-     * check for the wrong reason — that check nulled the URL in EVERY locale,
-     * English included — so it is paired with the English assertion.
+     * The gate is per locale (#718). A page live in English alone advertises no Czech URL:
+     * WeMeditateWeb builds its `hreflang` cluster from exactly this, and a URL here would
+     * promise a crawler a Czech page that does not exist. Paired with the English assertion,
+     * because the old bare `_status !== 'published'` check nulled the URL in EVERY locale.
      */
     it('exposes no URL for a locale the page is not published in', async () => {
       vi.stubEnv('WEMEDITATE_WEB_URL', 'https://wemeditate.com')
@@ -540,12 +532,10 @@ describe('Pages Collection', () => {
     })
   })
 
-  // #542: a bulk publish fans the appUrl afterRead across every doc. Guard that
-  // it publishes each and leaves version history intact. The once-per-request
-  // configuration load is guarded deterministically in
-  // tests/unit/page-services.spec.ts — the stampede reproduces only
-  // under production's connection-pool wait, not against a fast local DB, so a
-  // black-box count here would pass on the buggy code too.
+  // #542: a bulk publish fans the appUrl afterRead across every doc. The once-per-request
+  // configuration load is guarded deterministically in tests/unit/page-services.spec.ts — the
+  // stampede reproduces only under production's connection-pool wait, not against a fast local
+  // DB, so a black-box count here would pass on the buggy code too.
   describe('bulk publish (#542)', () => {
     it('publishes each doc and leaves one published latest version per doc', async () => {
       const drafts = await Promise.all(

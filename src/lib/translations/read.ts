@@ -157,20 +157,15 @@ const metaOf = (doc: Doc): Doc =>
   Object.fromEntries(META_KEYS.filter((key) => key in doc).map((key) => [key, doc[key]]))
 
 /**
- * Every translations global's `afterRead`: an API client gets each key it
- * selected filled from its layers, and with `?merge=false` the locale's
- * published overrides alone. A manager, and this server's own reads
- * (`overrideAccess`), get storage as it is — the admin must show what an
- * editor actually typed.
+ * Every translations global's `afterRead`: an API client gets each selected key filled from its
+ * layers, and with `?merge=false` the locale's published overrides alone. A manager, and this
+ * server's own reads (`overrideAccess`), get storage as it is — the admin shows what was typed.
  *
- * ⚠ **This hook is the client's publish gate**, not the access layer: these
- * globals declare `resolvesPublishState`, so a client's read reaches here
- * however its locale is published (a locale nobody published still has
- * machine text to serve). So anyone else's answer is rebuilt from the schema
- * and published layers, never passed through from `doc`, which may hold an
- * unpublished locale's values or a `?draft=true` version — and a read naming
- * no single locale (`?locale=all`) gets no copy at all. Never throws: a failed
- * read logs and serves code alone.
+ * ⚠ **This hook is the client's publish gate**, not the access layer: these globals declare
+ * `resolvesPublishState`, so a client's read reaches here however its locale is published — one
+ * nobody published still has machine text to serve. So anyone else's answer is rebuilt from the
+ * schema and published layers, never from `doc`, which may hold an unpublished locale's values or
+ * a `?draft=true` version. `?locale=all` gets no copy; a failed read logs and serves code alone.
  */
 export const resolveTranslationsHook: GlobalAfterReadHook = async ({
   doc,

@@ -1,10 +1,9 @@
 /**
- * Reading a server component's `searchParams`, which every admin view that
- * keeps its state in the URL has to do the same way.
+ * Readers for a server component's `searchParams`, shared by every admin view
+ * that keeps its state in the URL.
  *
- * Next hands a repeated key over as an array, so a bare `searchParams[key]`
- * is `string | string[]` and a visitor appending `?page=1&page=2` decides
- * which. Both readers take the first value and refuse anything else.
+ * Next hands a repeated key over as an array, so a visitor appending
+ * `?page=1&page=2` decides which value wins. Both readers take the first.
  *
  * ⚠ `req.searchParams` is not this query. `Root` rebuilds the request URL by
  * `qs.stringify`-ing this same object, which spells a repeated key `page[0]`

@@ -48,11 +48,10 @@ export const Lessons: CollectionConfig = {
             {
               name: 'panels',
               type: 'array',
-              // Localized as an array, so one language's translator cannot delete
-              // or reorder another's panels (#977). And deliberately without
-              // `required`, `minRows` or a default row: each one makes a write in
-              // a second locale store a blank list, hiding the panels that locale
-              // falls back to.
+              // Localized, so one language's translator cannot delete or reorder
+              // another's panels (#977). No `required`, `minRows` or default row:
+              // each makes a write in a second locale store a blank list, hiding
+              // the panels that locale falls back to.
               localized: true,
               admin: {
                 isSortable: true,
@@ -117,11 +116,10 @@ export const Lessons: CollectionConfig = {
               name: 'preMeditationLines',
               type: 'textarea',
               localized: true,
-              // Nullable by default — an unset value is null ("not overridden",
-              // so the app falls back to the pre_meditation_lines translation).
-              // We intentionally omit `defaultValue: null`: Payload renders it as
-              // a SQL `DEFAULT 'null'` (the literal string), which would taint
-              // existing rows on backfill rather than leaving them SQL NULL.
+              // An unset value is null, so the app falls back to the
+              // pre_meditation_lines translation. Never `defaultValue: null`:
+              // Payload renders that as SQL `DEFAULT 'null'`, the literal string,
+              // tainting rows on backfill instead of leaving them SQL NULL.
               admin: {
                 placeholder: 'find a quiet place\ntake a breath',
                 description:
@@ -135,12 +133,10 @@ export const Lessons: CollectionConfig = {
               label: 'Intro Audio',
               // Not `required`, for the reason `title` is not: see above.
               localized: true,
-              // Narrows the picker, and Payload's own `relationship` validator
-              // enforces it on save through `validateFilterOptions` — which a
-              // custom `validate` here would silently disarm
-              // (`src/collections/AGENTS.md`). The transcription keeps its own
-              // mime check: the field's upload tab can create a non-audio row
-              // before this is validated.
+              // Narrows the picker, and `validateFilterOptions` enforces it on
+              // save — a custom `validate` here silently disarms that
+              // (`src/collections/AGENTS.md`). Transcription keeps its own mime
+              // check: the upload tab can create a non-audio row before this runs.
               filterOptions: { mimeType: { equals: 'audio/mpeg' } },
               admin: {
                 description:

@@ -1,22 +1,11 @@
 /**
- * Every word the listing-quality panel shows a manager, in one place.
+ * Every word the listing-quality panel shows a manager, in one place. `checks.ts` owns
+ * *when* a check fails; this owns *what it says*, so wording is edited here alone.
  *
- * This file is meant to be edited on its own — change the wording here and
- * nothing else needs touching. `checks.ts` owns *when* a check fails; this owns
- * *what it says* when it does.
- *
- * Each entry has:
- * - `label` — the recommendation, in the imperative, shown when the check fails.
- * - `passedLabel` — the same item as a state already reached, shown when it passes.
- *   Never reuse `label` here: a tick beside "Take the address out" reads as an
- *   endorsement of leaving it in.
- * - `description` — the sentence under an open recommendation.
- * - `detail` — for the two checks that fold several problems into one finding,
- *   the sentence that names what was actually found. `%{problems}` is replaced
- *   with the list; the `problems` map below supplies each phrase.
- *
- * Placeholders use the `%{name}` convention used throughout the project's
- * translation schemas.
+ * `passedLabel` must never reuse `label`: a tick beside "Take the address out" reads as an
+ * endorsement of leaving it in. `detail`, on the two checks that fold several problems into
+ * one finding, names what was actually found — `%{problems}` is replaced from the `problems`
+ * map below, in the `%{name}` convention the project's translation schemas use.
  */
 
 /** Phrases naming what a description or title repeats, joined into one sentence. */

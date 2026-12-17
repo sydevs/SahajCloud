@@ -3,18 +3,14 @@ import type { CollectionBeforeOperationHook, Where } from 'payload'
 import { isVersionsRead } from '@/lib/utilities/versionsRead'
 
 /**
- * beforeOperation hook that filters meditations by their `locale` select field.
+ * Filters `find` and `count` to the requested locale.
  *
- * Unlike other collections that use PayloadCMS's field-level localization,
- * each meditation document belongs to a single locale via its `locale` field.
- * This hook adds a `where` clause to filter meditations by their locale
- * when `find` or `count` operations include a locale parameter.
+ * A meditation document belongs to a single locale through its own `locale`
+ * field, rather than PayloadCMS's field-level localization, so the scope is a
+ * `where` clause rather than a translation layer.
  *
- * Skipped for:
- * - versions reads — `locale` is not a queryable path there (#745)
- * - `findByID` operations (always return the specific document)
- * - `locale=all` requests (return all locales)
- * - Non-read operations (create, update, delete, etc.)
+ * Skipped for a versions read, where `locale` is not a queryable path (#745),
+ * for `findByID`, for `locale=all`, and for every write.
  */
 export const filterMeditationsByLocale: CollectionBeforeOperationHook = ({ operation, args }) => {
   // Only filter find, count, and deprecated 'read' operations

@@ -1,19 +1,14 @@
 /**
  * The locale on a hand-rolled admin REST call is a permission, not a query
- * option (#701). The call sites that carry the fix build a URL or an SWR key
- * from `useLocale().code`, and only a browser can observe them end to end — so
- * the string each one builds is pinned here instead.
+ * option (#701). Only a browser can observe those call sites end to end, so the
+ * string each one builds from `useLocale().code` is pinned here instead.
  *
- * The sibling integration specs prove the SERVER half: that `?locale=fr` is
- * accepted and its absence is refused. They cannot see whether a client sends
- * it. That is what these assertions cover.
+ * The sibling integration specs prove the SERVER half — that `?locale=fr` is
+ * accepted and its absence refused. They cannot see whether a client sends it.
  *
- * `fetchRelationshipDocs` is pinned in `relationshipDocLoader.spec.ts` against
- * a stubbed `fetch`.
- *
- * `submissionActionUrl` was one of them until #909 moved submission review onto
- * `WorkflowButtons`. Payload's own document form carries the locale in the
- * `action` it builds, so there is no hand-rolled URL left to pin.
+ * `fetchRelationshipDocs` is pinned in `relationshipDocLoader.spec.ts` against a
+ * stubbed `fetch`. Payload's own document form carries the locale in the `action`
+ * it builds, so submission review has no hand-rolled URL to pin (#909).
  */
 
 import { describe, expect, it } from 'vitest'

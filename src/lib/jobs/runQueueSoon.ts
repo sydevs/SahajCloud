@@ -33,11 +33,9 @@ export function runQueueSoon(args: {
   /**
    * Whether the caller queued its job row with `req`.
    *
-   * Such a row joins the caller's transaction, so the job cannot run until that
-   * transaction commits and the run has to wait a beat. A caller outside a
-   * transaction leaves the row already visible, so the run goes on the next
-   * tick. The fact, rather than a number, because every caller knows this about
-   * itself and none of them should be choosing a delay.
+   * Such a row joins the caller's transaction, so the run must wait for the commit; a row
+   * queued outside one is already visible, so the run goes on the next tick. The fact and
+   * not a number, because every caller knows this about itself and none should pick a delay.
    */
   afterCommit?: boolean
 }): void {

@@ -46,50 +46,31 @@ function lockedFields(collection: SanitizedCollectionConfig): LockedField[] {
 /**
  * Re-apply every field `read` lock when a caller reads its own auth collection.
  *
- * ⚠ **A field lock only covers a read that checks access, and a self-read may
- * not.** Payload's `refreshOperation` re-reads the document with `findByID` and
- * no `overrideAccess: false`, so it defaults to `true` and every field lock is
- * skipped — `meOperation` passes the flag, `refresh` does not.
- * `POST /api/clients/refresh-token` therefore returned the caller's own
- * decrypted `apiKey` and its `mailingList` provider secret to a key that ships
- * in the browser (#822). `disableLocalStrategy` does not close it: `refresh` is
- * the one auth operation that does not refuse on that flag.
- *
- * A hook runs on every read path, so this holds whichever operation forgets the
- * flag next. `accessPlugin` attaches it to every auth collection, because the
- * hole is Payload's auth operations rather than anything about `clients`: the
- * next `read` lock added to `managers` would leak the same way with nothing
- * else to catch it.
- *
- * The locks are evaluated rather than assumed, so the hook denies exactly what
- * field access would have denied. Only the flattened top level is walked —
- * that is where a locked field's value sits on the document, `mailingList`'s
- * group included.
- *
- * Reads by anyone else are untouched, and so are server-side reads, which run
- * with no user. So is authentication: `APIKeyAuthentication` resolves before
- * `req.user` exists, and matches the `apiKeyIndex` hash rather than the field.
- *
- * ⚠ **Only the caller's OWN row** — every operation in the class it closes
- * re-reads the authenticated document. On any row it also stripped internal
- * `overrideAccess: true` reads: `syncVerificationOnSave` reads an event's
- * manager while another manager saves, and a stripped `notificationPreferences`
- * moved `nextCheckAt` from 30 days to 90 (#908).
- *
- * ⚠ Own-row is a proxy: `afterRead` is handed no `overrideAccess`, so an
- * internal `overrideAccess: true` read of the caller's own row is still
- * stripped. No such path exists today.
+ * ⚠ **A field lock only covers a read that checks access, and a self-read may not.**
+ * `refreshOperation` re-reads with `findByID` and no `overrideAccess: false`, so
+ * every lock is skipped and `POST /api/clients/refresh-token` returned the caller's
+ * own decrypted `apiKey` and `mailingList` provider secret to a key that ships in the
+ * browser (#822); `disableLocalStrategy` does not close it. A hook runs on every read
+ * path, so this holds whichever operation forgets the flag next — the hole is
+ * Payload's auth operations, not anything about `clients`.
  */
 export const stripLockedFieldsOnSelfRead: CollectionAfterReadHook = async ({
   collection,
   doc,
   req,
 }) => {
+  // Authentication is unaffected: `APIKeyAuthentication` resolves before `req.user`
+  // exists, and matches the `apiKeyIndex` hash rather than the field.
   if (req.user?.collection !== collection.slug) return doc
   const id = (doc as { id?: number | string })?.id
+  // ⚠ Only the caller's OWN row — on any row this also stripped internal
+  // `overrideAccess: true` reads, and a stripped `notificationPreferences` moved an
+  // event's `nextCheckAt` from 30 days to 90 (#908). ⚠ It is only a proxy, though:
+  // `afterRead` sees no `overrideAccess`, so an internal own-row read is stripped too.
   if (!isOwnRow(req.user.id, id)) return doc
 
   for (const field of lockedFields(collection)) {
+    // Evaluated, not assumed, so this denies exactly what field access would have.
     const allowed = await field.read({
       req,
       id,

@@ -11,12 +11,10 @@ import { ID } from '../../src/fixture/ids'
 const audio = readFileSync('tests/files/audio-42s.mp3')
 
 /**
- * A Meditation needs a Narrator, an Image and a Frame: `narrator` and
- * `thumbnail` are required on update, and the `frames` validator demands at
- * least one frame on update (`src/collections/Meditations/Meditations.ts`).
- * The preview fixture holds all three at pinned ids (`src/fixture/`): a female
- * narrator, an image tagged `meditation` — the thumbnail's `filterOptions` —
- * and a frame from the female image set.
+ * A Meditation needs a Narrator, an Image and a Frame on update: `narrator`, `thumbnail` and the
+ * `frames` validator each demand one (`src/collections/Meditations/Meditations.ts`). The preview
+ * fixture holds all three at pinned ids (`src/fixture/`), the image tagged `meditation` for the
+ * thumbnail's `filterOptions`.
  */
 test('create, update, and delete a Meditation against preview', async ({
   request,

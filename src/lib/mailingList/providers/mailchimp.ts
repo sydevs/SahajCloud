@@ -23,11 +23,9 @@ export function datacenterOf(apiKey: string): string | null {
 /**
  * Subscribe one address to a Mailchimp audience.
  *
- * The only adapter with a per-call opt-in lever (`status`), and the only one
- * that can report `previously_unsubscribed`: Mailchimp answers 400 with
- * `title: 'Member In Compliance State'` (or "Forgotten Email Not Subscribed")
- * for an address that opted out, and re-adding it is exactly what gets a sender
- * blocklisted. That case is mapped terminal, never retried.
+ * The only adapter with a per-call opt-in lever (`status`), and the only one that
+ * can report `previously_unsubscribed`: Mailchimp answers 400 with a compliance
+ * `title` for an address that opted out, mapped terminal and never retried.
  */
 async function subscribeMailchimp(args: SubscribeArgs): Promise<MailingListResult> {
   const { config, email, name, locale, source, signal } = args

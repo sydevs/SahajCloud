@@ -13,17 +13,15 @@ const listFormat = new Intl.ListFormat('en', { style: 'long', type: 'conjunction
 type RegionRef = number | Region | null | undefined
 
 /**
- * Refuses to delete a region while any event (archived ones included) sits in
- * its subtree, any service has a region in it, or any region in it lists a
- * manager, naming what is in the way — for admins too. It runs before
- * `Regions`' `deleteChildren`, so nothing in the subtree goes until all of it
- * has been checked.
+ * Refuses to delete a region while any event (archived ones included) sits in its subtree,
+ * any service has a region in it, or any region in it lists a manager, naming what is in the
+ * way — for admins too. It runs before `Regions`' `deleteChildren`, so nothing in the
+ * subtree goes until all of it has been checked.
  *
- * Every foreign key onto `regions` is `ON DELETE SET NULL`, so without it a
- * delete silently emptied `events.region` and `clients.region`. A `managers`
- * listing is the same loss of a different kind: the listing *is* the
- * `atlas-region-manager` grant over that region, so deleting the region
- * revokes it, and a manager listed nowhere else loses the admin panel.
+ * Every foreign key onto `regions` is `ON DELETE SET NULL`, so without it a delete silently
+ * emptied `events.region` and `clients.region`. A `managers` listing *is* the
+ * `atlas-region-manager` grant over that region, so deleting the region revokes it, and a
+ * manager listed nowhere else loses the admin panel.
  */
 export const refuseDeleteWhileInUse: CollectionBeforeDeleteHook = async ({ id, req }) => {
   // The cascade runs this again on every descendant the first check cleared.

@@ -16,19 +16,12 @@ import { createFieldAccessConfig } from './accessConfigs'
 /**
  * Apply field-level access control to non-localized fields in translatable collections
  *
- * For collections with translate permissions, this restricts access to non-localized fields
- * so that users with only translate permission cannot modify them.
+ * `translate` grants an update on localized fields only, so every other editable
+ * field takes an access config here: not localized, not a container, not `ui`. An
+ * explicit `update` grant still passes the standard permission check.
  *
- * Recursively traverses the field tree and applies access control to fields that are:
- * - NOT localized (localized is false or missing)
- * - NOT container fields (no 'fields' property)
- * - NOT ui fields (type !== 'ui')
- *
- * Users with explicit update permission will still have access via standard permission checking.
- *
- * Note: Type assertions are used because the Field union type is complex and some field types
- * (like JoinField) have restricted access configurations. The assertions are safe because
- * we only modify fields that are eligible for access control (editable, non-localized).
+ * The `Field` union cannot express that some types (`JoinField`) carry no writable
+ * access config, hence the assertions — only eligible fields are touched.
  *
  * @param fields - Array of field configurations
  * @param collection - Collection slug for permission checking

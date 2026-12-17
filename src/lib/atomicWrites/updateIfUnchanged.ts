@@ -3,23 +3,10 @@ import type { CollectionSlug, Payload, PayloadRequest, RequestContext, Where } f
 /**
  * Update one row only while it still holds the values its caller read.
  *
- * A background writer reads a row, does slow work — sends an email, renders a
- * page — and writes afterwards. Anything decided in that window is lost unless
- * the write says what it assumed. `expect` is that assumption, ANDed with the
- * row's id into the `where` of a single `payload.update`, so the row is
- * re-selected at write time and the newer decision stands.
- *
- * ⚠ **`payload.update`, not the atomic `payload.db.updateOne`.** That form
- * writes the main table alone, and both callers need what the operation
- * carries: the `afterChange` hook that keeps an event's capacity flag in step
- * when a registration's delivery fails, and the version row an unpublish
- * writes. What stays open is Payload's own select-then-update, which is
- * milliseconds — not the render or the send this closes.
- *
- * A lost race is reported, never thrown: the caller has already done its
- * outside work, and the other writer's value is the newer one. A write that
- * genuinely failed is still raised — the bulk form collects a per-document
- * error rather than throwing it, so an unraised one would be swallowed here.
+ * A background writer reads a row, does slow work — sends an email, renders a page — and
+ * writes afterwards. `expect` is what it assumed, ANDed with the row's id into the `where`
+ * of a single `payload.update`, so the row is re-selected at write time and a decision taken
+ * in that window stands instead of being overwritten.
  */
 export async function updateIfUnchanged(args: {
   payload: Payload
@@ -39,6 +26,11 @@ export async function updateIfUnchanged(args: {
 }): Promise<boolean> {
   const { payload, collection, id, expect, ...update } = args
 
+  // ⚠ **`payload.update`, not the atomic `payload.db.updateOne`.** That form writes the main
+  // table alone, and both callers need what the operation carries: the `afterChange` hook
+  // keeping an event's capacity flag in step when a registration's delivery fails, and the
+  // version row an unpublish writes. Its own select-then-update stays open for milliseconds.
+
   // `as never`: `collection` is the whole slug union here, so Payload cannot
   // narrow `data` to one collection's shape. Each caller passes its own fields.
   const { docs, errors } = (await payload.update({
@@ -47,6 +39,10 @@ export async function updateIfUnchanged(args: {
     where: { and: [{ id: { equals: id } }, expect] },
   } as never)) as { docs: unknown[]; errors: { message: string }[] }
 
+  // A lost race is reported, never thrown: the caller has already done its outside work and
+  // the other writer's value is the newer one. A write that genuinely failed is still raised
+  // — the bulk form collects a per-document error rather than throwing it, so an unraised
+  // one would be swallowed here.
   if (errors.length > 0) throw new Error(errors[0].message)
   if (docs.length > 0) return true
 

@@ -1,15 +1,13 @@
 /**
- * How a custom admin component is registered, and how that registration
- * resolves to a file — shared by the specs that walk a `Cell:` or `Field:`
- * population.
+ * How a custom admin component is registered, and how that registration resolves to a
+ * file — shared by the specs that walk a `Cell:` or `Field:` population.
  *
- * ⚠ **`reaches` is this module's own, and must stay so.** `importGraph`'s walk
- * follows `@/` and dynamic imports, which widens a convention walk until it
- * passes through unrelated modules. The plumbing below is that module's,
- * re-exported from here rather than imported by each spec: a spec whose own
- * text names `importGraph` joins the per-edit hook's widest selection, which
- * `select-unit-specs.spec.ts` bounds. An import in this file adds no such
- * selection — the hook indexes spec text alone.
+ * ⚠ **`reaches` is this module's own, and must stay so.** `importGraph`'s walk follows
+ * `@/` and dynamic imports, which widens a convention walk until it passes through
+ * unrelated modules. Its plumbing is re-exported from here rather than imported by each
+ * spec: a spec whose own text names `importGraph` joins the per-edit hook's widest
+ * selection (`select-unit-specs.spec.ts` bounds it), and an import here adds none — the
+ * hook indexes spec text alone.
  */
 import { readFileSync } from 'node:fs'
 
@@ -32,14 +30,11 @@ const registrationPattern = (kind: 'Cell' | 'Field') =>
 const RELATIVE_IMPORT = /from\s+'(\.[^']+)'/g
 
 /**
- * A registration's specifier, with an identifier resolved against the `const`
- * that declares it in the same file.
+ * A registration's specifier, with an identifier resolved against its `const`.
  *
- * ⚠ **A constant-valued registration is invisible without this**, and lands in
- * no `unresolved` list either, so the assertion that guards the population's
- * size cannot see it. Six registrations are written that way, and two of their
- * components — `StringSelectField`, `SubmissionData` — are registered no other
- * way, so both sat outside every rule a walk here enforced (#1247).
+ * ⚠ **A constant-valued registration is invisible without this**, and lands in no
+ * `unresolved` list either, so the floor under the population's size cannot see it:
+ * `StringSelectField` and `SubmissionData` are registered no other way (#1247).
  */
 function pathFor(match: RegExpMatchArray, source: string): string | null {
   const literal = match[1] ?? match[3]

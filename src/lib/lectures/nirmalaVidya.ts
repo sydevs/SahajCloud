@@ -36,14 +36,9 @@ export function apiLanguageToLocale(apiCode: string): LocaleCode | null {
  * Wired onto the column as its `jsonSchema`, so Payload generates the
  * TypeScript type AND rejects a write it does not describe.
  *
- * The top level is closed because one function owns it: `buildLectureMetadata`
- * below, called by the create-time hook and by the monthly sync task, and by
- * nothing else. Adding a seventh key without extending this schema should fail
- * loudly rather than land untyped.
- *
- * Every key is optional, though. Payload validates this column on *every* save
- * of a lecture, including one that never touched it, so requiring a key would
- * make a row written under an earlier shape unsaveable.
+ * The top level is closed because `buildLectureMetadata` below is its only writer, so a new
+ * key with no schema entry fails loudly. Every key is optional, though: Payload validates
+ * the column on *every* lecture save, so a required one would make an older row unsaveable.
  *
  */
 export const lectureMetadataSchema = z.strictObject({

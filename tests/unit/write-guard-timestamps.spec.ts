@@ -6,13 +6,10 @@ import { DEFAULT_WRITE_GUARD_POLICIES } from '@/plugins/writeGuard/policies'
 import { writeGuardBeforeValidate } from '@/plugins/writeGuard/writeGuardPlugin'
 
 /**
- * A client may not date its own row, and that is a fact about clients rather
- * than about one collection — so it is the guard's, for every collection and
- * operation the policy map names. It lived in `prepareUserSubmission`, where
- * the next client-writable collection would have had to remember it.
- *
- * The stakes: a backdated `createdAt` hides the row from the 24h spam history
- * and ages it into retention early.
+ * A client may not date its own row — a fact about clients, not about one collection, so
+ * it is the guard's for every collection and operation the policy map names, not
+ * `prepareUserSubmission`'s. The stakes: a backdated `createdAt` hides the row from the
+ * 24h spam history and ages it into retention early.
  */
 describe('the write guard’s timestamp strip', () => {
   const BACKDATED = '2020-01-01T00:00:00.000Z'

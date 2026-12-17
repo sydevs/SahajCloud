@@ -1,18 +1,12 @@
 /**
- * Refuses a class that repeats one the Atlas already lists: same type, same
- * region, same local start time, same place — the street for a class with a
- * hall, the join link for an online one — and the same schedule, down to the
- * date a one-off falls on and the cadence a repeat keeps.
+ * Refuses a class that repeats one the Atlas already lists: same type, region and local
+ * start time, same place — the street for a class with a hall, the join link for an
+ * online one — and the same schedule, down to a one-off's date and a repeat's cadence.
  *
- * Only a change to that identity is checked on update, so a class that already
- * has a twin — Atlas imported some on purpose — can still be saved.
- *
- * A `beforeValidate` hook rather than a field `validate`, so it runs for a
- * draft save too: the bulk import creates drafts, and a repeat has to be
- * refused there rather than at the publish. Drafts count as well — importing
- * one file twice makes one set of drafts, not two.
- *
- * Thrown as an `APIError` with its own sentence, which the admin form shows as
+ * Only a change to that identity is checked on update, so a class that already has a twin
+ * — Atlas imported some on purpose — can still be saved. A `beforeValidate` hook rather
+ * than a field `validate`, so it runs for a draft save too: importing one file twice must
+ * make one set of drafts, not two. Thrown as an `APIError`, which the admin form shows as
  * a toast and the import records as the row's reason.
  */
 
@@ -145,11 +139,10 @@ export function classKey(event: Partial<Candidate>): string | null {
 }
 
 /**
- * What still tells two schedules apart once type, weekdays and start time
- * match. A one-off is its date — two single classes at one address on
- * different days are two classes. A repeat is its cadence, which the first
- * date does not stand in for: the same weekly slot started in March and in
- * June is one class listed twice.
+ * What still tells two schedules apart once type, weekdays and start time match. A one-off
+ * is its date — two single classes at one address on different days are two classes. A
+ * repeat is its cadence, which the first date does not stand in for: the same weekly slot
+ * started in March and in June is one class listed twice.
  */
 function cadenceKey(schedule: NonNullable<Candidate['schedule']>, localDate: string): string {
   const every = schedule.interval ?? 1

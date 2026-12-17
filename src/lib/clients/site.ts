@@ -57,11 +57,9 @@ export function asksInSiteLanguage(track: SiteTrack | null | undefined): boolean
 /**
  * The smallest element the atlas can be browsed in, quoted from the widget.
  *
- * ⚠ **Quoted, never decided here.** `src/views/InlineEmbedView/fit.ts` in SahajAtlasWeb measures
- * the element and decides, and reports the box it refused on the readiness marker's `tooSmall`
- * (#1264). These two numbers only let a reader say how much room to give it, so a copy that
- * drifts describes a box the atlas is happy with. The height counts only where the page cannot
- * let the element grow — a box it clips, or an iframe.
+ * ⚠ **Quoted, never decided here.** `src/views/InlineEmbedView/fit.ts` in SahajAtlasWeb decides,
+ * and reports the box it refused on the readiness marker's `tooSmall` (#1264); a drifted copy
+ * describes a box the atlas is happy with. The height counts only where the element cannot grow.
  */
 const MIN_EMBED_WIDTH_PX = 280
 const MIN_EMBED_HEIGHT_PX = 360

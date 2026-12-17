@@ -13,28 +13,8 @@ import { createTestEnvironment } from '../utils/testHelpers'
 /**
  * `GET /api/atlas/sitemap` (#650) — the half that needs a database: resolving
  * ownership to a set of regions, listing each place in the languages its classes
- * are offered in, and proving every `loc` is the *same string*
- * `GET /api/atlas/seo` answers with in that row's locale. The pure ownership/shaping rules are in
- * `tests/unit/atlas-sitemap.spec.ts`.
- *
- * The tree, built once for the suite:
- *
- *   netherlands          ← owned by the NL client (path routing, mount `/find-a-class`)
- *   ├─ amsterdam             + a class, a draft class, and a finished class
- *   │   └─ community-hall    + a class   ← a shared venue under the city
- *   ├─ utrecht           ← owned by a NEARER client (query routing) — carved out of NL's
- *   │   └─ + a class
- *   └─ groningen         ← owned by NL, and empty: no class at it or beneath it
- *   france               ← unowned, so it falls back to the We Meditate surface
- *   └─ lyon                  + a class
- *
- * Four things are load-bearing. `utrecht` proves the nearest-ancestor rule
- * applies in this direction too — a country-level client must not publish a city
- * another client owns. `france` proves an unowned subtree belongs to nobody's
- * sitemap rather than defaulting into the caller's. `groningen` pins the
- * decision to leave an empty place out. And the two clients
- * route differently (`path` vs `query`), so the byte-identity assertion covers
- * both URL shapes rather than the one the builder happens to be simplest at.
+ * are offered in, and proving every `loc` is the *same string* `GET /api/atlas/seo`
+ * answers with. The pure rules are in `tests/unit/atlas-sitemap.spec.ts`.
  */
 
 type TestUser = {
@@ -215,6 +195,9 @@ describe('atlasSitemap endpoint', () => {
       level: 'venue',
       parent: region.amsterdam,
     })
+    // Carved out of the NL client's country by a nearer client, so the
+    // nearest-ancestor rule is proved in this direction too: a country-level
+    // client must not publish a city another client owns.
     region.utrecht = await createRegion({
       name: 'Utrecht',
       slug: 'utrecht',
@@ -229,6 +212,8 @@ describe('atlasSitemap endpoint', () => {
       level: 'city',
       parent: region.netherlands,
     })
+    // Unowned, so it falls back to the We Meditate surface: an unowned subtree
+    // belongs to nobody's sitemap rather than defaulting into the caller's.
     region.france = await createRegion({ name: 'France', slug: 'france', level: 'country' })
     region.lyon = await createRegion({
       name: 'Lyon',
@@ -237,6 +222,8 @@ describe('atlasSitemap endpoint', () => {
       parent: region.france,
     })
 
+    // The two owners route differently, so the byte-identity assertions cover both
+    // URL shapes rather than whichever one the builder is simplest at.
     nlClient = await createOwner({
       name: 'NL Atlas Client',
       regionId: region.netherlands,
@@ -352,11 +339,10 @@ describe('atlasSitemap endpoint', () => {
       expect(body.generated).toEqual(expect.any(String))
     })
 
-    // The flip side of the case above, and the reason it needs its own guard:
-    // "owns nothing" is a legitimate 200, so an id that matches no owner
-    // *because it is unusable* would be indistinguishable from it — and a
-    // consumer told it owns nothing publishes an empty sitemap, which is how a
-    // site asks to be de-indexed. Fail loudly instead.
+    // "Owns nothing" is a legitimate 200, so an id that matches no owner *because
+    // it is unusable* would be indistinguishable from it — and a consumer told it
+    // owns nothing publishes an empty sitemap, which is how a site asks to be
+    // de-indexed. Fail loudly instead.
     it('refuses an unusable client id rather than reporting an empty sitemap', async () => {
       const { status, body } = await callSitemap({
         id: 'not-an-integer',
@@ -478,14 +464,10 @@ describe('atlasSitemap endpoint', () => {
   /**
    * The canonical fallback client (#652) — the half that needs a database.
    *
-   * Declared last and on regions of its own, so every case above ran against the
-   * pre-#652 world and this block is the only one that changes it. `france` and
+   * Declared last, so every case above ran against the pre-#652 world; `france` and
    * `lyon` stay unclaimed throughout, which is what makes them the complement.
    *
-   * A fallback client is an ordinary canonical owner, so it is built with the same
-   * `createOwner` helper every other owner here uses. It is the one service that may
-   * own with no region (`validateCanonicalOwnership`), which is We Meditate's own
-   * shape and has a case of its own below.
+   * It is the one service that may own with no region (`validateCanonicalOwnership`).
    */
   describe('canonical fallback client', () => {
     const WM_DOMAIN = 'wemeditate.com'
@@ -732,13 +714,9 @@ describe('atlasSitemap endpoint', () => {
     /**
      * The clause the other cases cannot reach, and the reason it exists.
      *
-     * `verified` is deliberately **not** cleared when verification fails — it is
-     * the last thing we observed (`buildVerificationState`) — while the job
-     * switches `canonical.enabled` off after repeated failures
-     * (`VerifyEmbeds.updateSql`). So "switched off, still carrying a verified
-     * snapshot" is a state production reaches on its own, and a fallback
-     * resolver reading `verified` alone would let a client the job has just
-     * given up on keep speaking for every unclaimed page in the atlas.
+     * Failed verification does not clear `verified` (`buildVerificationState`), while the job
+     * switches `canonical.enabled` off after repeated failures (`VerifyEmbeds.updateSql`) — so
+     * reading `verified` alone lets a client the job gave up on speak for unclaimed pages.
      */
     it('ignores a client the verification job switched off, verified snapshot and all', async () => {
       region.austria = await createRegion({ name: 'Austria', slug: 'austria', level: 'country' })

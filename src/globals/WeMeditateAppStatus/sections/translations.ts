@@ -28,11 +28,9 @@ interface Ctx {
 }
 
 /**
- * One row per tab, passing once a manager has reviewed every key in it: the
- * text a reader of the locale sees, against its English as it stands. Every
- * key has text, its machine translation at least, so "is there a value" says
- * nothing. The check carries its count, which the table shows in place of
- * its mark. English is the source, so it passes.
+ * One row per tab, passing once a manager has reviewed every key in it, against its
+ * English as it stands. Every key has text, its machine translation at least, so "is
+ * there a value" says nothing. English is the source, so it passes.
  */
 const reviewGroup: GroupSpec<Ctx, WeMeditateAppStatusConfig> = {
   key: 'translations-review',

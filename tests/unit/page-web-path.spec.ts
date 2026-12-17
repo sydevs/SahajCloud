@@ -5,16 +5,11 @@ import { describe, expect, it } from 'vitest'
 import { buildPagePath, buildPageWebPath } from '@/collections/Pages/webPath'
 
 /**
- * The shared composer behind a page's `path`, its `webPath` and its live-preview
- * URL. These were once written separately, and disagreed: a tag segment was
- * published that no site serves. Pinning the shape here is what keeps them one
- * answer.
+ * The shared composer behind a page's `path`, its `webPath` and its live-preview URL. Written
+ * separately once, the three disagreed and published a tag segment no site serves.
  *
- * ⚠ **Every case here passes `parent: null`, which is what keeps the lane
- * database-free.** The composer reads an ancestor only when there is one, so a
- * stub `req` is never touched. The ancestor walk — a chain, a cycle, the depth
- * ceiling, an ancestor the caller cannot read — is `pages-nesting.int.spec.ts`,
- * where pages exist to walk.
+ * ⚠ **Every case passes `parent: null`, which keeps the lane database-free.** With no ancestor
+ * to read, the stub `req` is never touched; the walk itself is `pages-nesting.int.spec.ts`.
  */
 const noReq = {} as PayloadRequest
 

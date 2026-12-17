@@ -20,8 +20,7 @@ export type JobStageConfig = {
    * How long a running stage may stand before the form opens anyway, in
    * milliseconds, measured against `updatedAt`. Nothing expires a stage, so
    * without this a run lost to a restart holds its row behind the waiting view
-   * for good. Past it the editor gets the form back, and setting the status
-   * column to its queued value is the retry.
+   * for good. Setting the status column to its queued value is the retry.
    */
   staleAfterMs?: number
   /** Where the stage lives. Defaults to `status`. */
@@ -93,8 +92,7 @@ export function jobStageWait(
 }
 
 /**
- * Whether a declared stall window has passed since the document was last
- * written, which releases the gate.
+ * Whether a declared stall window has passed since the document was last written.
  *
  * An unreadable `updatedAt` keeps the wait: the alternative opens the form on
  * a healthy run whenever a timestamp cannot be parsed, which is the failure

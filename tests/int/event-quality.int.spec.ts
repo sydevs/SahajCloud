@@ -70,12 +70,10 @@ describe('Event listing quality', () => {
 
   describe('the virtual report field', () => {
     it('keeps the title unlocalized, so the report needs no per-locale read', async () => {
-      // Asserted functionally, not by config introspection: Payload strips
-      // `localized` during sanitization, so `expect(field.localized).toBeFalsy()`
-      // passes whether or not the field is localized — a vacuous test. Writing
-      // in one locale and reading another with the fallback off is the only
-      // thing that actually proves it. Same approach as the `website` case in
-      // events.int.spec.ts.
+      // Asserted functionally, not by config introspection: Payload strips `localized` during
+      // sanitization, so `expect(field.localized).toBeFalsy()` passes either way — a vacuous
+      // test. Writing in one locale and reading another with the fallback off is the only thing
+      // that proves it, as the `website` case in events.int.spec.ts does.
       const event = await createPublished({ title: 'Evening Sitting for Carers' })
       await payload.update({
         collection: 'events',
@@ -183,11 +181,10 @@ describe('Event listing quality', () => {
     })
 
     it('can still be updated once trashed — what the Atlas importer needs', async () => {
-      // Payload appends `deletedAt exists: false` to every read on a
-      // trash-enabled collection, so an update targeting a trashed row throws
-      // `Not Found` unless it passes `trash: true`. Two archived Atlas events
-      // failed on every seed run until `upsert` did — on *both* its paths, the
-      // preloaded one included. See src/collections/AGENTS.md.
+      // Payload appends `deletedAt exists: false` to every read on a trash-enabled collection, so
+      // an update targeting a trashed row throws `Not Found` unless it passes `trash: true`. Two
+      // archived Atlas events failed on every seed run until `upsert` did — on *both* its paths,
+      // the preloaded one included. See src/collections/AGENTS.md.
       const event = await createPublished({ title: 'Archived Sitting' })
       await payload.update({
         collection: 'events',

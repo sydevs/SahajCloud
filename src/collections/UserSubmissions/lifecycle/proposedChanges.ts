@@ -9,16 +9,9 @@ import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 
 /**
  * What a submission would change, field by field — the reviewer's whole job in
- * one list.
- *
- * The comparison itself is `microdiff` (already a dependency, 4 KB): it walks
- * two objects and reports typed CREATE / REMOVE / CHANGE entries with a path
- * array. Everything here is the part microdiff can't know — which paths are
- * noise, what a field is called, and how to render a value a human can judge.
- *
- * Pure and server-side. Computed in the `proposedChanges` virtual field's
- * `afterRead` because that is the only place both sides exist: the reviewer's
- * browser has the proposal but not the event it would land on.
+ * one list. `microdiff` reports the typed entries; everything here is what it
+ * cannot know. Computed in the `proposedChanges` virtual field's `afterRead`,
+ * the only place both sides exist: the browser holds no copy of the target.
  */
 
 /** A run of text within a word-level diff of one long value. */
@@ -58,13 +51,10 @@ export interface ProposedChange {
 const WORD_DIFF_MIN_LENGTH = 60
 
 /**
- * Word-level diff of two long values.
- *
- * `diffWords` from `diff` (jsdiff) rather than a character-level differ:
- * character diffs shred prose into single letters — an edit from "main hall"
- * to "annexe building" came back as `m`/`a`/`i`/`n`/`n`/`exe`, which is
- * unreadable. This runs server-side, in the `proposedChanges` afterRead, so
- * the package never reaches the admin bundle.
+ * `diffWords` from `diff` (jsdiff), never a character-level differ: those shred
+ * prose into single letters — "main hall" to "annexe building" came back as
+ * `m`/`a`/`i`/`n`/`n`/`exe`. Runs server-side in the `proposedChanges`
+ * afterRead, so the package never reaches the admin bundle.
  */
 function wordSegments(before: string, after: string): DiffSegment[] {
   return diffWords(before, after).map((part) => ({
@@ -126,11 +116,10 @@ export function formatValue(value: unknown, field?: FlattenedField): string | nu
 }
 
 /**
- * `3 Sep 2026, 16:30 UTC` — fixed locale and zone on purpose. This runs
- * server-side, so anything locale- or machine-timezone-dependent would render
- * differently per deploy; and the stored value *is* a UTC instant (the event's
- * own zone lives beside it in `firstDate_tz`), so saying so is honest rather
- * than silently reinterpreting it.
+ * `3 Sep 2026, 16:30 UTC` — fixed locale and zone on purpose. Server-side,
+ * anything locale- or machine-timezone-dependent renders differently per
+ * deploy; and the stored value *is* a UTC instant (the event's own zone sits
+ * beside it in `firstDate_tz`), so saying so beats reinterpreting it silently.
  */
 function formatInstant(value: string): string | null {
   const text = formatDateTime(value, 'UTC')
@@ -190,8 +179,6 @@ export function labelForPath(path: (string | number)[], fields?: FlattenedField[
 }
 
 /**
- * Is this a group/json value — something rendered as a block, not a line?
- *
  * Lexical rich text is a plain object too, and emphatically not a block to
  * render: YAML-ing a description turned it into `Root: / Type: root /
  * Children: [{...}]`. `formatValue` already renders it as the words a reader
@@ -207,8 +194,7 @@ function isBlockValue(value: unknown): value is Record<string, unknown> {
  * A relationship or upload value is a **reference to name**, never a group to
  * expand. A populated one is a plain object like any group, so without this a
  * proposed manager rendered as their entire row — id, roles, email, every
- * notification preference — instead of `Manager: Jane Doe`. `formatValue`
- * already knows how to name one.
+ * notification preference — instead of `Manager: Jane Doe`.
  */
 function isReference(field: FlattenedField | undefined): boolean {
   return field?.type === 'relationship' || field?.type === 'upload'
@@ -228,19 +214,10 @@ function isNoiseField(field: FlattenedField | undefined, key: string): boolean {
 }
 
 /**
- * Does this field apply, given the values beside it?
- *
- * A schedule keeps every recurrence sub-field in one row of columns, so a
- * weekly event still carries whatever was last typed into the monthly ones.
- * Rendering all of them read as nine unrelated keys — `Repeats: Weekly` beside
- * `Monthly Mode: By date`, `Week: 1st`, `Day: Monday` — describing state that
- * has no effect on the event. The admin form already hides them; `admin.condition`
- * is that rule, and it lives on the field, so the diff can ask the same question
- * rather than hard-coding which keys pair with which.
- *
- * Only applied *inside* a rendered group, where an inapplicable key is noise
- * within a block the reviewer can still see. A top-level field is never hidden
- * this way — that would drop a proposed change from the diff entirely.
+ * A schedule keeps every recurrence sub-field in one row of columns, so a weekly
+ * event still carries whatever was last typed into the monthly ones — nine
+ * unrelated keys describing state with no effect. `admin.condition` is the rule
+ * the admin form hides them by, so ask it rather than pairing keys up here.
  */
 function isInapplicable(
   field: FlattenedField | undefined,
@@ -263,29 +240,14 @@ function isInapplicable(
   }
 }
 
-/**
- * Render a group as YAML-ish `label: value` lines.
- *
- * Hand-rolled rather than handed to a YAML library, because the point is *not*
- * to serialise the stored object: keys are replaced with the Events field
- * labels a reviewer already reads elsewhere in the diff, and leaves go through
- * `formatValue`, so a lexical description or a populated relationship reads the
- * same here as it does on its own row. A serialiser would print the raw shape.
- *
- * Empty leaves are dropped — a group listing ten `null`s buries the four values
- * that matter.
- */
 /** Rank of a name the field list doesn't declare — sorted last, order kept. */
 const UNRANKED = Number.MAX_SAFE_INTEGER
 
 /**
- * Where the collection declares each field, by name.
- *
- * `flattenedFields` is depth-first in declaration order, so this is the order a
- * manager reads down the Events form — tabs, rows and collapsibles flattened
- * away. Re-derived from the live config on every call, which is the whole
- * point: moving a field in `Events.ts` moves it in the diff, with nothing here
- * to keep in step.
+ * Where the collection declares each field, by name. `flattenedFields` is
+ * depth-first in declaration order — the order a manager reads down the Events
+ * form, tabs and collapsibles flattened away. Re-derived from the live config
+ * on every call, so moving a field in `Events.ts` moves it in the diff.
  */
 function declarationRank(fields?: FlattenedField[]): Map<string, number> {
   const rank = new Map<string, number>()
@@ -313,6 +275,12 @@ function orderedKeys(value: Record<string, unknown>, fields?: FlattenedField[]):
   return byDeclaration(Object.keys(value), (key) => key, declarationRank(fields))
 }
 
+/**
+ * Render a group as YAML-ish `label: value` lines. Hand-rolled, not a YAML
+ * library: the point is not to serialise the stored object but to print the
+ * Events field labels and `formatValue` renderings the reviewer already reads
+ * elsewhere in the diff. Empty leaves are dropped.
+ */
 function renderGroupYaml(
   value: unknown,
   fields?: FlattenedField[],
@@ -322,12 +290,10 @@ function renderGroupYaml(
 ): string {
   const filtered = renderLines(value, fields, data, depth, true)
   if (filtered) return filtered
-  // Every sub-field ruled out. Not every condition means "does not apply" —
-  // the address group's mean "don't reveal these until a place is picked", so
-  // a submission typed in by hand (no `mapboxId`) had its entire address
-  // filtered away and the reviewer saw no address at all. A condition is a
-  // hint for trimming noise; it is never a reason to show the reviewer
-  // nothing, so an emptied block falls back to the unfiltered one.
+  // Not every condition means "does not apply" — the address group's mean
+  // "don't reveal these until a place is picked", so a hand-typed submission
+  // (no `mapboxId`) had its whole address filtered away. A condition trims
+  // noise; it is never a reason to show the reviewer nothing.
   return renderLines(value, fields, data, depth, false)
 }
 
@@ -342,15 +308,17 @@ function renderLines(
   const pad = '  '.repeat(depth)
   const lines: string[] = []
 
-  // Ordered by the collection, not by the object's own keys. A proposal's
-  // patch and a stored event enumerate their keys in different orders, so
-  // rendering insertion order put the same group's lines in one order on a new
-  // submission and another on an update — and the word diff then reported the
-  // reshuffle as a change.
+  // Ordered by the collection, not by the object's own keys: a proposal's patch
+  // and a stored event enumerate theirs in different orders, so insertion order
+  // rendered one group two ways across a new submission and an update — and the
+  // word diff reported the reshuffle as a change.
   for (const key of orderedKeys(value, fields)) {
     const child = value[key]
     const field = fields?.find((entry) => 'name' in entry && entry.name === key)
     if (isNoiseField(field, key)) continue
+    // Only inside a rendered group, where an inapplicable key is noise in a
+    // block the reviewer still sees. Hiding a top-level field would drop a
+    // proposed change from the diff entirely.
     if (respectConditions && isInapplicable(field, data, value)) continue
     const label = fieldLabel(field, key)
     const nested =
@@ -398,15 +366,10 @@ export function buildProposedChanges(args: {
     (entry) => !OMITTED_ROOTS.has(String(entry.path[0])),
   )
 
-  // Two kinds of root are judged whole rather than key by key.
-  //
-  // **Groups**: seven separate "Address › …" rows told a reviewer which keys
-  // moved but never what the address now reads as; one block with every
-  // subfield shows the change in the context that makes it judgeable.
-  //
-  // **Arrays**: microdiff reports a hasMany list per index, so adding one
-  // language surfaced as `Languages › #2` — a row number the reviewer has no
-  // way to relate to anything. The list is one value; diff it as one.
+  // Two kinds of root are judged whole rather than key by key. **Groups**: seven
+  // separate "Address › …" rows said which keys moved, never what the address
+  // now reads as. **Arrays**: microdiff reports a hasMany list per index, so one
+  // added language surfaced as `Languages › #2`, a row number relating to nothing.
   const wholeKeys = new Set<string>()
   const isWhole = (value: unknown) => isBlockValue(value) || Array.isArray(value)
   for (const entry of entries) {

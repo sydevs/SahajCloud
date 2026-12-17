@@ -63,12 +63,10 @@ function OnDemandContactNotice() {
 
 /**
  * Switch the notice's own form to another tab and bring one of its fields into
- * view — its own form, since an event opened in a drawer sits over another
- * document's tabs.
+ * view — its own form, since an event in a drawer sits over another document's tabs.
  *
- * shortcut: Payload's `Tabs` field keeps its active tab in component state and
- * exposes no way to set it, so this clicks the tab's own button. Upgrade if
- * Payload ships a tab API or URL-addressable tabs.
+ * shortcut: Payload's `Tabs` keeps its active tab in state and exposes no setter,
+ * so this clicks the tab's own button. Upgrade on a Payload tab API.
  */
 function revealField(form: HTMLFormElement | null, tabLabel: string, fieldName: string) {
   if (!form) return

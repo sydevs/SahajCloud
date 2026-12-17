@@ -42,16 +42,10 @@ describe('Submission retention', () => {
   })
 
   /**
-   * ⚠ This asserts the **sweep**, not a table beside it. The version that
-   * asserted a `RETENTION_DAYS` table passed while the spam window deleted a
-   * `rejected` registration at 90 days, because nothing read the table. A
-   * window reaches a durable type by naming it, or by naming no type at all —
-   * so every shape has to be read here.
-   *
-   * ⚠ Asserted in **both** directions, because the two failures are opposite: a
-   * second window naming no type would delete a real attendance record, and an
-   * exclusion back on `machineSpam` would keep refused sign-ups for ever —
-   * the half that nothing red would report.
+   * ⚠ This asserts the **sweep**, not a table beside it. A version that asserted
+   * a `RETENTION_DAYS` table passed while the spam window deleted a `rejected`
+   * registration at 90 days, because nothing read the table. A window reaches a
+   * durable type by naming it or by naming none, so every shape has to be read.
    */
   it('lets only the machine-spam window reach a registration or a subscription', () => {
     const reaches = (window: PurgeWindow, type: string) => {
@@ -66,6 +60,10 @@ describe('Submission retention', () => {
       )
     }
 
+    // ⚠ Both directions, because the two failures are opposite: a second window
+    // naming no type would delete a real attendance record, and an exclusion back
+    // on `machineSpam` would keep refused sign-ups for ever — the half that
+    // nothing red would report.
     for (const window of PURGE_WINDOWS) {
       const mayReach = window.name === 'machineSpam'
 
@@ -97,11 +95,9 @@ describe('Submission retention', () => {
   /**
    * ⚠ The whole return on spelling a machine refusal `spam`. A decline is
    * `rejected` and goes with the rest of its type at 30 days; only a machine
-   * refusal waits out the 90-day evidence window. While both were `rejected`,
-   * nothing cheap could tell them apart and a decline got 90 days too.
+   * refusal waits out the 90-day evidence window. While both were `rejected`, a decline got 90 too.
    *
-   * Each status reaching exactly one window is also what keeps the windows
-   * disjoint, so a row cannot be counted twice by a sweep.
+   * One status per window is also what keeps the windows disjoint.
    */
   it('sends a declined proposal to the proposal window and a spam one to the spam window', () => {
     const selects = (name: string) => {

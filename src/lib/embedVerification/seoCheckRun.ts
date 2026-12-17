@@ -22,29 +22,17 @@ import { runSeoChecks } from './seoChecks'
 import { probeForOutcome } from './verifyEmbed'
 
 /**
- * The verification pass the `VerifyEmbeds` job and `POST
- * /api/clients/:id/verify-embed` share (#1055). The pure folds live in
- * `@/lib/clients/verification`, the observations in `./verifyEmbed` and
- * `./seoChecks`.
- *
- * ⚠ **An SEO failure sends no mail.** The stored snapshot is the record, and the
- * open-items digest reads it: a service's managers see it under "Your websites",
- * an admin in their own list (`@/lib/atlasOverview/openItems`).
+ * The verification pass the `VerifyEmbeds` job and `POST /api/clients/:id/verify-embed` share
+ * (#1055): the pure folds in `@/lib/clients/verification`, the observations in `./verifyEmbed` and
+ * `./seoChecks`. ⚠ **An SEO failure sends no mail.** The stored snapshot is the record, and the
+ * open-items digest reads it under "Your websites" (`@/lib/atlasOverview/openItems`).
  */
 
 /**
- * Resolve and run the SEO checks, as one client.
- *
- * ⚠ **The resolvers are driven on a request authenticated as the client being
- * checked, not as whoever started the run.** The atlas root's answer depends on
- * who asked (#739), and the reads are `overrideAccess: false` on purpose — the
- * page is compared against the client's published-only view, which is what a
- * crawler was served. A manager or a job running as nobody reaches no `clients`
- * read at all (`tests/int/client-canonical.int.spec.ts`).
- *
- * The client goes on a **copy** of the request, so nothing repoints the
- * caller's own, while `context` — and its region-tree and locale memos — is
- * still shared by reference.
+ * ⚠ **The resolvers run on a request authenticated as the client being checked**, not as whoever
+ * started the run: the atlas root's answer depends on who asked (#739), and `overrideAccess: false`
+ * compares the page against the published-only view a crawler was served. A manager, or a job
+ * running as nobody, reaches no `clients` read at all (`tests/int/client-canonical.int.spec.ts`).
  */
 async function runSeoChecksForClient(args: {
   req: PayloadRequest
@@ -63,13 +51,11 @@ async function runSeoChecksForClient(args: {
     depth: 0,
     overrideAccess: true,
   })
-  // ⚠ **No headers.** The admin panel's own `Origin` would reach
-  // `assertClientOriginAllowed`, which fires for any `clients` user, so every
-  // correctly configured client's reads threw 403 before the verification write.
-  // These reads *are* server-to-server, and with no headers the rule stands down.
+  // ⚠ **No headers.** The admin panel's own `Origin` reaches `assertClientOriginAllowed`, which
+  // fires for any `clients` user — every correctly configured client's reads threw 403 before the
+  // verification write. These reads *are* server-to-server, so with none the rule stands down.
   //
-  // A context of its own, too: the job runs many services on one `req`, and its
-  // own writes change the ownership a shared memo would still be holding.
+  // A context of its own, too: the job's own writes change the ownership a shared memo would hold.
   const auditReq = {
     ...req,
     context: {},
@@ -96,18 +82,15 @@ async function runSeoChecksForClient(args: {
 }
 
 /**
- * Verify one map page, probe its routing, and run the SEO checks, folded into
- * one record, so a button press and a scheduled run spend the same renders and
- * fold identically — and so every page climbs one ladder (#1396). Persistence,
- * counters and `disable` stay with each caller.
+ * Verify one map page, probe its routing, and run the SEO checks, folded into one record, so a
+ * button press and a scheduled run spend the same renders and fold identically — and so every page
+ * climbs one ladder (#1396). Persistence, counters and `disable` stay with each caller.
  *
- * The SEO checks run beside the probe, which they do not depend on, and only
- * where they can say something: the page is the service's atlas address, the
- * track can have search listings, and this pass learned enough. So a page in
- * another language never produces one, and its caller needs no rule of its own
- * saying so.
- * ⚠ **A throw there keeps the previous snapshot** rather than costing the
- * verification write — the checks read a stranger's page.
+ * The SEO checks run beside the probe, which they do not depend on, and only where they can say
+ * something: the page is the service's atlas address, the track can have search listings, and this
+ * pass learned enough — so a page in another language never produces one.
+ * ⚠ **A throw there keeps the previous snapshot** rather than costing the verification write —
+ * the checks read a stranger's page.
  */
 export async function verifyMount(args: {
   req: PayloadRequest

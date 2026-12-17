@@ -18,15 +18,8 @@ const MANAGER_PUBLIC_FIELDS = new Set(['name'])
  * `array` or `group` is locked whole. ⚠ A denied `array` reads back as `[]`,
  * not absent.
  *
- * ⚠ The `collapsible` arm is load-bearing: `legacyMigrationFields()` puts the
- * imported Atlas row in one.
- *
  * ⚠ It reaches only the fields passed to it, so a column `loginPlugin`
  * appends later carries its own lock.
- *
- * ⚠ Setting `access` stands `applyFieldAccessForTranslatableCollections` down,
- * which acts only `if (!field.access)` — moot until a role grants `translate`
- * on `managers`.
  */
 export function lockManagerFieldReads(fields: Field[]): Field[] {
   return fields.map((field): Field => {
@@ -36,6 +29,8 @@ export function lockManagerFieldReads(fields: Field[]): Field[] {
         tabs: field.tabs.map((tab) => ({ ...tab, fields: lockManagerFieldReads(tab.fields) })),
       }
     }
+    // ⚠ The `collapsible` arm is load-bearing: `legacyMigrationFields()` puts
+    // the imported Atlas row in one.
     if (field.type === 'row' || field.type === 'collapsible') {
       return { ...field, fields: lockManagerFieldReads(field.fields) }
     }
@@ -45,6 +40,9 @@ export function lockManagerFieldReads(fields: Field[]): Field[] {
     // `JoinField` declares `access.create?: never`, which the merge is not.
     return {
       ...field,
+      // ⚠ Setting `access` stands `applyFieldAccessForTranslatableCollections`
+      // down, which acts only `if (!field.access)` — moot until a role grants
+      // `translate` on `managers`.
       access: { ...field.access, read: field.access?.read ?? selfOrAdminFieldAccess },
     } as Field
   })

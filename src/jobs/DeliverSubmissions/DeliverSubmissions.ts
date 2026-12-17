@@ -13,32 +13,16 @@ const RETRIES = 3
 /**
  * Deliver one screened submission, and record the attempt whatever it produced.
  *
- * Queued by `ScreenSubmissions` after a clean verdict, never by the intake —
- * which is the ordering the whole pipeline turns on: **a submission failing
- * screening never reaches a recipient, a provider or a manager.** For a
- * subscribe row that also protects a real list's quota and a sender's
- * reputation, which is spent on every address pushed to it.
+ * Queued by `ScreenSubmissions` after a clean verdict, never by the intake: **a submission
+ * failing screening never reaches a recipient, a provider or a manager.**
  *
- * Three things every delivery gets, that the three collections being replaced
- * each had to arrange for themselves:
+ * `failed` is not terminal — the decision went fine and the delivery did not.
  *
- * - **an `activityLog` entry per attempt**, success or failure, so "why did
- *   this never arrive" is answerable from the document rather than from a log
- *   aggregator;
- * - **retries** on a failure that could plausibly go differently, and none on
- *   one that could not — see `DeliveryOutcome.retryable`;
- * - **a `failed` status that is not terminal.** It means the decision went fine
- *   and the delivery did not, which is the one state nobody else would notice.
+ * **Nothing below branches on the submission type.** The per-type work is a lookup in
+ * `DELIVERERS`, so a new type inherits the `activityLog` entry and `DeliveryOutcome.retryable`.
  *
- * **Nothing below branches on the submission type.** The per-type work is a
- * lookup in `DELIVERERS` (`./deliverers`), so everything in this handler is
- * written once and a new type inherits all of it — see that table for what
- * adding one costs.
- *
- * ⚠ **The row is marked before the throw**, so an admin sees `failed` *now*
- * while the throw still earns the retry. The job runner hands each task an
- * isolated `transactionID`, so the write commits on its own rather than rolling
- * back with the throw.
+ * ⚠ **The row is marked before the throw**, so an admin sees `failed` now while the throw
+ * still earns the retry — the job runner gives each task an isolated `transactionID`.
  */
 export const DeliverSubmissions: TaskConfig<'deliverSubmission'> = {
   slug: 'deliverSubmission',

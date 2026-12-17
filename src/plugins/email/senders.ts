@@ -1,15 +1,14 @@
 /**
  * The two envelope `From` addresses, split by audience (#790).
  *
- * Server-only on purpose. Nothing in the browser sends mail, and an unprefixed
- * `process.env` read is not substituted into a client bundle — it would take
- * the compiled default there while the server honoured the override (#760).
- * `client-bundle-safety.spec.ts` holds this module to that.
+ * Server-only on purpose. Nothing in the browser sends mail, and an unprefixed `process.env`
+ * read is not substituted into a client bundle — it would take the compiled default there
+ * while the server honoured the override (#760). `client-bundle-safety.spec.ts` holds this
+ * module to that.
  *
- * Read directly rather than through `serverEnv` so these stay module-level
- * constants: a `serverEnv` read here would validate the whole server
- * environment at import, in every consumer and every unit spec.
- * `ServerEnvSchema` still validates both formats when they are set.
+ * Read directly rather than through `serverEnv` so these stay module-level constants: a
+ * `serverEnv` read here would validate the whole server environment at import, in every
+ * consumer and every unit spec. `ServerEnvSchema` still validates both formats when set.
  */
 
 /**

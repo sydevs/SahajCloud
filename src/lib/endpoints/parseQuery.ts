@@ -18,9 +18,6 @@ type ParseQueryResult<T> = { ok: true; data: T } | { ok: false; response: Respon
  * if (!parsed.ok) return parsed.response
  * const { audiences, limit } = parsed.data
  * ```
- *
- * The `400` body (`{ errors: parsed.error.issues }`) is byte-identical to the
- * inline blocks it replaces.
  */
 export function parseQuery<S extends z.ZodTypeAny>(
   req: PayloadRequest,

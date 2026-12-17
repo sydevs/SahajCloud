@@ -27,18 +27,10 @@ export type Confirmation = {
  * the whole of what it has to pass — the same checks the redeem route spends
  * against, so no button is offered that the click then refuses.
  *
- * ⚠ **The `GET` a delivered link performs spends nothing.** The token is read to
- * tell a dead link from a live one, and the account it names is read to say who
- * it signs in — which is what keeps a mail scanner's fetch free of consequence.
- * The burn lives behind the confirmation's form. Its one write is
- * `recordReached`: opening any emailed link, expired or not, confirms the
- * address (owner decision, 2026-12-04).
- *
- * An expired link offers "Send me a fresh link" rather than asking for the
- * address: the token is authentic, so it already names whose link to renew.
- *
- * Naming the account is no oracle: only an authentic token gets this far, and
- * whoever holds one was mailed at that address.
+ * ⚠ **The `GET` a delivered link performs spends nothing.** The token is read
+ * to tell a dead link from a live one, and the account it names to say who it
+ * signs in, which keeps a mail scanner's fetch free of consequence. The burn
+ * lives behind the confirmation's form.
  */
 export async function deliveredLink(
   token: string,
@@ -52,12 +44,16 @@ export async function deliveredLink(
   })
   if (checked.status === 'refused') {
     if (!EXPIRED_REASONS.has(checked.reason)) return linkNotice(checked.reason) ?? NOTICES.invalid
+    // An expired link offers "Send me a fresh link" rather than asking for the
+    // address: the token is authentic, so it already names whose link to renew.
     await recordReachedByToken({ config: managersLogin, payload, token })
     return { ...(linkNotice(checked.reason) ?? NOTICES.expired), renew: token }
   }
 
   const { account, token: delivered } = checked
   if (!account.email) return NOTICES.invalid
+  // This page's one write: opening any emailed link, expired or not, confirms
+  // the address (owner decision, 2026-12-04).
   await recordReached({ account, config: managersLogin, payload }).catch((error) =>
     payload.logger.warn({
       msg: 'sign-in page: could not record a delivered link as reached',
@@ -65,6 +61,8 @@ export async function deliveredLink(
     }),
   )
 
+  // Naming the account is no oracle: only an authentic token gets this far, and
+  // whoever holds one was mailed at that address.
   const name = typeof account.name === 'string' ? account.name.trim() : ''
   const who = name || account.email
   const address = name ? account.email : undefined
@@ -91,14 +89,10 @@ export async function deliveredLink(
 }
 
 /**
- * A refused link, stated above the form that fixes it.
- *
- * ⚠ **The retry is the form, not a button to elsewhere.** The redeem route
- * redirects here with `?error=`, and this page already asks for a link — so the
- * reader is never told to request one on a page that cannot.
- *
- * Only the reasons the redeem routes distinguish, and no more: a refusal
- * that named which check failed would describe them to whoever is probing them.
+ * A refused link, stated above the form that fixes it. ⚠ **The retry is the
+ * form, not a button to elsewhere** — the redeem route redirects here with
+ * `?error=`, and this page already asks for a link. Only the reasons those
+ * routes distinguish: naming the failed check would describe it to a prober.
  */
 type NoticeReason = 'expired' | 'invalid' | 'invite-expired' | 'link-expired'
 

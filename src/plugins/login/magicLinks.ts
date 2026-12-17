@@ -1,3 +1,11 @@
+/**
+ * Issuing a sign-in link: the work, with no wiring around it. Two callers —
+ * `POST /api/<slug>/request-magic-link` and the sign-in page's Server Action — so
+ * everything that bounds abuse lives here rather than in either: the throttle, the
+ * eligibility refusal, and the discipline of reporting nothing. A second implementation
+ * would drift, and the one that drifts is the only in-app bound on link volume.
+ */
+
 import type { LoginCollectionConfig, LoginDocument, LoginMailArgs } from './types'
 import type { CollectionSlug, Payload } from 'payload'
 
@@ -13,15 +21,6 @@ import {
   readAnyLoginToken,
   SIGNIN_TOKEN_TTL_MS,
 } from './token'
-
-/**
- * Issuing a sign-in link: the work, with no wiring around it. Two callers —
- * `POST /api/<slug>/request-magic-link` and the sign-in page's Server Action —
- * so everything that bounds abuse lives here rather than in either: the
- * throttle, the eligibility refusal, and the discipline of reporting nothing. A
- * second implementation would drift, and the one that drifts is the only in-app
- * bound on per-account link volume.
- */
 
 /**
  * How long an account must wait between sign-in link requests.
@@ -80,18 +79,10 @@ export function returnPath(payload: Payload, redirect: null | string | undefined
  * reached it before: following the link is what confirms the address
  * (`redeem`), so there is no separate confirmation step to send instead.
  *
- * ⚠ **It tells no caller what happened**, and that silence is the point: a
- * caller that could distinguish "sent" from "unknown address", "ineligible" or
- * "throttled" would be an account-enumeration oracle, and both callers are
- * anonymous by necessity. It throws only on a transport failure, which every
- * caller swallows for the same reason.
- *
- * ⚠ **One exception, and it is not an oracle anywhere it can be reached.** With
- * `config.previewAutoSignIn` set, any account of the collection is signed in
- * here and the token returned, so a reviewer can be any manager in a preview
- * and the loop needs no credential of its own. The option is off in production,
- * in CI and in local dev, so there the answer is uniform for every address —
- * see {@link LoginCollectionConfig.previewAutoSignIn}.
+ * ⚠ **It tells no caller what happened**, and that silence is the point: a caller that
+ * could distinguish "sent" from "unknown address", "ineligible" or "throttled" would be an
+ * account-enumeration oracle, and both callers are anonymous by necessity. It throws only
+ * on a transport failure, which every caller swallows for the same reason.
  */
 export async function issueMagicLink({
   config,
@@ -139,6 +130,10 @@ export async function issueMagicLink({
     // The JWT strategy yields no user while `_verified` is false, and asking
     // here is the same proof of the address a delivered link's click is.
     await recordReached({ account, config, payload })
+    // ⚠ **The one exception to that silence, and no oracle anywhere it can be reached.**
+    // Any account of the collection is signed in here, so a reviewer can be any manager in
+    // a preview and the loop needs no credential of its own. The option is off in
+    // production, in CI and in local dev, so there every address gets the same answer.
     return { token: await createSession(payload, slug, account.id) }
   }
 
@@ -179,18 +174,15 @@ export async function issueMagicLink({
 }
 
 /**
- * Mail a fresh sign-in link for an expired one — the "Send me a fresh link"
- * button, so someone opening an email weeks late is one click from getting in
- * rather than asked to type their address.
+ * Mail a fresh sign-in link for an expired one — the "Send me a fresh link" button, so
+ * someone opening an email weeks late is one click from getting in.
  *
- * The expired token's claims are authentic (`SignedTokenResult`), so they name
- * the account, and the fresh link goes to that account's **stored** address
- * through {@link issueMagicLink} — its throttle, its eligibility check and its
- * silence included. It returns to the page the old link opened.
+ * The expired token's claims are authentic (`SignedTokenResult`), so they name the account,
+ * and the fresh link goes to that account's **stored** address through
+ * {@link issueMagicLink} — its throttle, its eligibility check and its silence included.
  *
- * ⚠ **It answers nothing either way**, like `issueMagicLink`. A token that is
- * not an expired link of this collection sends nothing, and the caller shows
- * the same "check your email" whatever happened.
+ * ⚠ **It answers nothing either way**, like `issueMagicLink`: a token that is not an
+ * expired link of this collection sends nothing, and the caller shows "check your email".
  */
 export async function renewExpiredLink({
   config,
@@ -222,18 +214,16 @@ export async function renewExpiredLink({
 }
 
 /**
- * A sign-in link for one account, minted exactly as a delivered one is, with no
- * mail — the operator's break-glass (`scripts/signin-link.ts`).
+ * A sign-in link for one account, minted exactly as a delivered one is, with no mail —
+ * the operator's break-glass (`scripts/signin-link.ts`).
  *
- * ⚠ **It stamps `magicLinkIssuedAt`, and must.** the redeem route spends a
- * link only while its `issuedAt` equals the stored stamp, so a token signed
- * without one is refused as invalid on the only click that matters. Stamping
- * replaces any outstanding link and restarts the throttle window, exactly as a
- * fresh request does.
+ * ⚠ **It stamps `magicLinkIssuedAt`, and must.** The redeem route spends a link only
+ * while its `issuedAt` equals the stored stamp, so a token signed without one is refused on
+ * the only click that matters. Stamping replaces any outstanding link and restarts the
+ * throttle window, exactly as a fresh request does.
  *
- * No eligibility or acceptance check: {@link issueMagicLink} answers anonymous
- * callers and must not say why it sent nothing, while the script's caller is an
- * operator who needs to be told — so the script checks, and says.
+ * No eligibility or acceptance check: {@link issueMagicLink} must not say why it sent
+ * nothing, while the script's caller is an operator who needs to be told.
  */
 export async function mintSignInLink({
   config,

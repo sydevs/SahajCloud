@@ -37,15 +37,9 @@ const forbidden = () => ({
 /**
  * The secret this caller may write, or a `Response` refusing them.
  *
- * ⚠ **`overrideAccess: false`, with the caller's own `req`** — `requireActiveManager`
- * admits any active manager with no document check, so the row's own read
- * access is what decides who reaches it at all.
- *
- * ⚠ **Everything Save would ask, not the factory's option alone**: the row's own
- * `update`, then every write lock on the way down — the parents' and the
- * control's included. A collection can stamp more onto a field than it declared
- * (`Clients`' `lockTabs`), and Save silently strips what a lock refuses, so a door
- * asking less would stage a value no Save could apply.
+ * ⚠ **`overrideAccess: false`, with the caller's own `req`** — `requireActiveManager` admits
+ * any active manager with no document check, so the row's own read access is what decides who
+ * reaches it at all.
  */
 async function resolve(
   req: PayloadRequest,
@@ -73,6 +67,10 @@ async function resolve(
   }
   const id = doc.id as number | string
 
+  // ⚠ **Everything Save would ask, not the factory's option alone**: the row's own `update`,
+  // then every write lock on the way down, the parents' and the control's included. A
+  // collection can stamp more onto a field than it declared (`Clients`' `lockTabs`), and Save
+  // silently strips what a lock refuses, so a door asking less would stage an unappliable value.
   const { config } = req.payload.collections[slug]
   const rowUpdate = await executeAccess(
     { data: doc, disableErrors: true, id, req },

@@ -73,11 +73,9 @@ export function pickChannel(
 }
 
 /**
- * Find the region manager to escalate to: the first manager up the region
- * parent chain (nearest region first) who is NOT the event manager — so we
- * never email the same person twice. Returns that manager plus the name of the
- * region that links them to the event, or `null` if no distinct manager exists
- * anywhere up the chain.
+ * The nearest region manager up the event's parent chain who is NOT the event
+ * manager, so nobody is emailed twice, plus the name of the region that links
+ * them to the event.
  */
 async function findRegionRecipient(
   payload: Payload,
@@ -175,16 +173,14 @@ export async function findManagerForRegion(
 }
 
 /**
- * Resolve who to notify for an event, plus the region manager to point replies
- * at. The event manager is always included (role `manager`). When
- * `includeRegion` is set (from `escalated` onward), the nearest region manager
- * up the parent chain who is NOT the event manager is added as a recipient too
- * (role `region`, tagged with the linking region's name), and their absence is
- * reported to Sentry — at `due` there is nobody to escalate to yet, so an
- * absence there is ordinary.
+ * Resolve who to notify for an event, plus the region manager to point replies at.
+ * The event manager is always a recipient. With `includeRegion` (set from `escalated`
+ * onward) the nearest region manager who is not the event manager joins them, and a
+ * missing one is reported to Sentry — at `due` there is nobody to escalate to yet, so
+ * an absence there is ordinary.
  *
- * `regionManager` is that same manager at every stage, whether or not they are
- * a recipient: the event manager's own copy replies to them.
+ * `regionManager` is that same manager at every stage, recipient or not: the event
+ * manager's own copy replies to them.
  */
 export async function resolveRecipients(args: {
   payload: Payload

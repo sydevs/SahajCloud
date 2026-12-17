@@ -11,15 +11,10 @@
 import { createHash } from 'node:crypto'
 
 /**
- * How the request's credential fared, from the error hook's point of view.
- *
- * - `anonymous` — nobody authenticated, and no `Authorization` header.
- * - `authenticated` — a caller Payload authenticated, by any strategy.
- * - `rejected` — a header that did NOT authenticate. Always a broken integration.
- *
- * Only `rejected` changes what the hook reports. `sentry-auth-attempt.spec.ts`
- * pins that neither of the other two escalates, and a report that stopped
- * telling the three apart is #734 back again.
+ * How the request's credential fared, from the error hook's point of view. `rejected` —
+ * a header that authenticated nobody — is always a broken integration, and the only one
+ * that changes what the hook reports; a report that stopped telling the three apart is
+ * #734 back again (`sentry-auth-attempt.spec.ts`).
  */
 type AuthOutcome = 'anonymous' | 'authenticated' | 'rejected'
 

@@ -11,21 +11,16 @@ import { isPreviewEnvironmentName } from '@/lib/preview/proxy'
 import { withWakeRetry } from './wakeRetry'
 
 /**
- * `adapter`, retrying each connection while a PR preview's Postgres wakes
- * (`wakeRetry.ts` holds the budget), and untouched anywhere else.
+ * `adapter`, retrying each connection while a PR preview's Postgres wakes; untouched elsewhere.
  *
- * ⚠ A preview's Postgres sleeps when idle (DEPLOYMENT.md → Cost Monitoring),
- * and the connection that wakes it is refused. Unretried, that fails the
- * request — and `request-magic-link` answers every failure as a 200 with no
- * token, which is how it broke CI's fixture fill. Production never sleeps.
+ * ⚠ A preview's Postgres sleeps when idle (DEPLOYMENT.md) and refuses the connection that
+ * wakes it. Unretried, `request-magic-link` answers that failure as a 200 with no token,
+ * which is how it broke CI's fixture fill.
  *
- * The retry wraps the adapter's own `pg` rather than passing ours through the
- * `pg` option, so a preview runs the driver version production does.
- *
- * ⚠ `init` is the seam because the adapter builds its pool later, in its own
- * `connect()`, as `new this.pg.Pool(this.poolOptions)` — `init` leaves `pool`
- * undefined. That pool's first connection is an unretried `pool.connect()`,
- * and a refusal there is the `cannot connect to Postgres` that fails init.
+ * The retry wraps the adapter's own `pg` rather than passing ours through the `pg` option,
+ * so a preview runs the driver version production does. ⚠ `init` is the seam because the
+ * adapter builds its pool later, in its own `connect()`: that pool's first connection is
+ * an unretried `pool.connect()`, whose refusal is the error that fails init.
  */
 export const retryWhilePostgresWakes = (
   adapter: DatabaseAdapterObj<PostgresAdapter>,

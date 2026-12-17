@@ -2,25 +2,15 @@
  * @vitest-environment jsdom
  *
  * What a custom field's markup owes, on the two fields #1221 fixed. Both put
- * `field-<path>` on the wrapper `<div>` and left the `<input>` without it, so
- * `FieldLabel`'s `htmlFor` resolved to a non-control — the click focused
- * nothing, and a screen reader announced the input unnamed. Their inline styles
- * also overrode the only focus affordance `formInput` gives an input.
+ * `field-<path>` on the wrapper `<div>`, not the `<input>`, so `FieldLabel`'s
+ * `htmlFor` named a non-control: the click focused nothing, a screen reader
+ * announced the input unnamed, and the inline styles killed `formInput`'s focus ring.
  *
- * It needs a DOM because the subject is a resolution against the whole rendered
- * page rather than one element's props: `label.control` is the browser's own
- * `htmlFor` resolution, and it answers `null` for a non-control, which is the
- * defect exactly.
+ * It needs a DOM because `label.control` is the browser's own `htmlFor`
+ * resolution, which answers `null` for a non-control — the defect exactly.
  *
- * The stand-in reproduces one `@payloadcms/ui` behaviour, read from
- * `dist/fields/FieldLabel/index.js` and `dist/utilities/generateFieldID.js`:
- * `FieldLabel` renders `<label htmlFor={htmlForFromProps || generateFieldID(path,
- * editDepth, uuid)}>`. A derived id is `field-<path>` on a document form —
- * `editDepth` is 1 there, and the form `uuid` only the drawers pass — but above
- * depth 1 it gains a `-<editDepth>` suffix the control never carries, which is
- * why both fields hand it the id outright (#1247). Both components take their own id from
- * `fieldId`, whose spec owns the `.` → `__` substitution; no collection nests
- * either field today, so the paths below are flat.
+ * `fieldId` owns the `.` → `__` substitution; no collection nests either field,
+ * so the paths below are flat.
  */
 import type { ComponentType } from 'react'
 
@@ -28,6 +18,12 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+/**
+ * One `@payloadcms/ui` behaviour, read from `dist/fields/FieldLabel/index.js` and
+ * `dist/utilities/generateFieldID.js`: a derived id is `field-<path>` on a document
+ * form, but above `editDepth` 1 it gains a `-<editDepth>` suffix no control carries,
+ * which is why both fields hand `FieldLabel` the id outright (#1247).
+ */
 vi.mock('@payloadcms/ui', () => ({
   FieldDescription: () => null,
   FieldError: () => null,

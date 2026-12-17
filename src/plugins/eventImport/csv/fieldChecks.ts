@@ -19,9 +19,8 @@ import { isTemplateExampleRow } from './template'
 /**
  * The characters that reorder what a reader sees: the explicit embedding and
  * override controls, the isolates, and the three bare marks. ⚠ Written as
- * escapes: the literal characters reorder this line itself in an editor.
- * ZWJ and ZWNJ are absent on purpose — Persian and the Indic locales spell
- * words with them.
+ * escapes, or they would reorder this line in an editor. ZWJ and ZWNJ are
+ * absent on purpose — Persian and the Indic locales spell words with them.
  */
 const BIDI_CONTROL_RE = /[؜‎‏‪-‮⁦-⁩]/
 

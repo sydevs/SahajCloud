@@ -2,38 +2,29 @@
  * An `afterChange` hook on `user-submissions` must gate on `data`, the input,
  * not on `doc`.
  *
- * `doc` is the `afterRead` projection, and a create's `select` is a query
- * parameter the caller sets which nothing polices —
- * `validateClientQueryParamsHook` returns on anything that is not a read, and
- * `docs/rules/api-clients.md` states that writes are unaffected. So
- * `POST /api/user-submissions?select[id]=true` empties `doc` of every column but
- * `id`, and a hook reading its guard there is switched off from the request.
+ * `doc` is the `afterRead` projection, and a create's `select` is an unpoliced query
+ * parameter (`docs/rules/api-clients.md`), so `POST /api/user-submissions?select[id]=true`
+ * empties `doc` of every column but `id` and switches off any guard read from it.
  *
- * Three hooks were reachable that way at once (#1093): screening was never
- * queued, the event's fullness flag was never recomputed, and a registrant's
- * mailing-list consent recorded nothing. Each was a one-word fix, which is
- * exactly why a reviewer will not catch the fourth — so it is checked here
- * rather than written down.
- *
- * `doc.id` is always exempt: payload returns the new row's id whatever the
- * projection asks for, and it is the one thing `data` does not carry.
- *
- * This reads the hooks' own source text, so a read that reaches `doc` through a
- * local alias is invisible to it. That is the known limit of the cheap check,
- * not a licence — and `tests/int/user-submissions-narrow-select.int.spec.ts`
- * drives the real request for the three that mattered.
- *
- * Scoped to this collection because it is the one intake for every public write.
- * Widen it the day a second collection takes client-authored creates.
+ * Three hooks were reachable that way at once (#1093): screening was never queued, the
+ * event's fullness flag was never recomputed, and a registrant's mailing-list consent
+ * recorded nothing. Each was a one-word fix, which is why a reviewer misses the fourth.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+/**
+ * Scoped to this collection because it is the one intake for every public write.
+ * Widen it the day a second collection takes client-authored creates.
+ */
 const HOOKS_DIR = join(process.cwd(), 'src/collections/UserSubmissions/hooks')
 
-/** `doc.id` is the one projection-proof read. */
+/**
+ * `doc.id` is the one projection-proof read: payload returns the new row's id whatever
+ * the projection asks for, and it is the one thing `data` does not carry.
+ */
 const EXEMPT_FIELDS = new Set(['id'])
 
 /**
@@ -55,7 +46,13 @@ function afterChangeHookBodies(source: string): Map<string, string> {
   return bodies
 }
 
-/** Lines reading `doc.<field>` without reading the same field off `data`. */
+/**
+ * Lines reading `doc.<field>` without reading the same field off `data`.
+ *
+ * It reads source text, so a read reaching `doc` through a local alias is invisible — a
+ * known limit, not a licence. `tests/int/user-submissions-narrow-select.int.spec.ts`
+ * drives the real request for the three that mattered.
+ */
 function unguardedDocReads(body: string): string[] {
   return (
     body

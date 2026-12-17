@@ -19,16 +19,10 @@ import { readLinkToken } from '@/plugins/login'
 import type { EventSchedule } from '@/types/schedule'
 
 /**
- * Shared "verify" semantics used by both verify paths (the save hook and the
- * explicit endpoint). Opening a fresh cycle means: stage → `verified`,
- * `nextCheckAt` = now + the manager's cadence, and `activityLog` reset to a
- * single `verification` first entry recording who verified and how.
- *
- * Re-publishing (`_status: 'published'`) is NOT part of this patch: the save
- * hook merges it into whatever the manager is saving, so forcing publish there
- * would override a deliberate "Save Draft" (and fail validation on an
- * incomplete draft). The explicit verify endpoints re-publish on top of this
- * patch — that's the path that revives an unpublished event.
+ * Re-publishing (`_status: 'published'`) is deliberately not part of
+ * `computeVerifyFields`' patch: the save hook merges it into whatever the manager is
+ * saving, so forcing publish would override a chosen "Save Draft" and fail validation
+ * on an incomplete draft. The explicit verify endpoints re-publish on top of it.
  */
 
 /**
@@ -163,12 +157,10 @@ export async function applyVerification(args: {
     data: { ...fields, _status: 'published' },
     context: { skipVerifyHook: true },
     req,
-    // ⚠ **By id, not a claim, and the write's own result.** The claim form is a
-    // `payload.update` carrying a `where`: access control narrows the selection
-    // there rather than throwing, so a manager who may not update the event
-    // would read as a lost race instead of a `Forbidden`, and `POST :id/verify`
-    // would answer 200. Nothing slow runs between the read above and this
-    // write, which is the window a claim exists to close.
+    // ⚠ **By id, not a claim, and the write's own result.** A claim carries a
+    // `where`, and access control narrows the selection rather than throwing, so a
+    // manager who may not update the event reads as a lost race instead of a
+    // `Forbidden` and `POST :id/verify` answers 200. No window here to close.
     write: async ({ data, context }) => {
       verified = await payload.update({
         collection: 'events',

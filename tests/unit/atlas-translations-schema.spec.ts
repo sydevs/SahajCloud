@@ -57,11 +57,10 @@ function stringProps(dotted: string): Partial<StringPropertySchema> {
 }
 
 describe('atlas translations schema', () => {
-  // ⚠ **No tab list is pinned here, and that is deliberate.** Every atlas key
-  // is SahajAtlasWeb's since #1324, so a literal would red this lane on an
-  // ordinary sync commit rather than on anything this server decided. What the
-  // cases below hold is the part that is still ours: the groups whose keys
-  // mirror code here, and which this server would render blank on a rename.
+  // ⚠ **No tab list is pinned here, deliberately.** Every atlas key is
+  // SahajAtlasWeb's since #1324, so a literal would red this lane on an ordinary
+  // sync commit. The cases below hold the part still ours: the groups whose keys
+  // mirror code here, which this server would render blank on a rename.
   it('declares the five groups only this server reads', () => {
     // The declaration is upstream's, so the failure this catches is a sync that
     // drops one: the widget renders none of these, so nothing else in this lane

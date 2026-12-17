@@ -21,15 +21,11 @@ interface Ctx {
    */
   labels: Map<number | string, unknown>
   /**
-   * The intro files with a finished transcript, spoken in the language being
-   * read — the file's own `spokenLanguage`.
-   * A step's intro subtitles are its intro file's transcript (#1016), so this
-   * is what `intro-subtitles-set` reads — one query for every step, rather
-   * than the virtual `introSubtitles` resolving one file per step.
+   * Intro files with a finished transcript in the locale's own `spokenLanguage`. A step's
+   * intro subtitles are its intro file's transcript (#1016), so one query serves every step.
    *
-   * ⚠ **A recording in another language does not count.** The same mismatch
-   * `RecordingLanguageWarning` warns the editor about would otherwise read green
-   * here, which is the one screen an operator decides a locale from.
+   * ⚠ **A recording in another language does not count**: the mismatch would read green
+   * on the one screen an operator decides a locale from.
    */
   subtitledForLocale: Set<number | string>
 }

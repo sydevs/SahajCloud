@@ -4,26 +4,10 @@ import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
 /**
- * The one place a page's public path is composed.
- *
- * Three callers need the same answer and must never drift:
- *
- * - the `path` field, which publishes the unprefixed nested path,
- * - `publicUrlFields`, which publishes it as `webPath` / `webUrl`, and
- * - `admin.livePreview.url`, which points the preview panel at it.
- *
- * When those disagree the panel lands on a 404 while the published URL looks
- * fine, or the reverse — both silent. They disagreed once already: a tag
- * segment was emitted here that no site has ever served.
- *
- * ⚠ **The locale is a parameter, not read from `req`.** `publicUrlFields`
- * passes `req.locale`; `livePreview.url` receives its own `locale.code` and
- * must pass that. They are not reliably the same value, and a builder that
- * reached for `req.locale` itself would silently render English in the panel.
- *
- * The ancestor walk lives here because a page's path *is* its ancestry, and the
- * `parent` validator reuses {@link pageAncestry}: what it must refuse is a chain
- * this composer could not compose.
+ * The one place a page's public path is composed. The `path` field,
+ * `publicUrlFields` and `admin.livePreview.url` all read it, and when they
+ * disagree the panel lands on a 404 while the published URL looks fine — both
+ * silent. The walk lives here because a page's path *is* its ancestry.
  */
 
 /** Locales that take no path prefix: the default, and the all-locales read. */
@@ -89,23 +73,22 @@ export async function pageAncestry(
 
     // ⚠ **`overrideAccess`, and `req` is not forwarded.** A page's address must
     // not depend on who reads it: a client's `pages` read is narrowed, so an
-    // ancestor it may not read would compose a truncated address for a child it
-    // may. Its own connection also keeps a failed read out of the caller's
-    // transaction, which an `afterRead` decorating a write still shares
-    // (`src/collections/AGENTS.md`). That is also what makes the id alone a
-    // sound memo key: the read runs at the default locale, and `slug` is not
-    // localized. The narrow `select` is what stops the walk recursing back into
-    // itself. `trash: true` because a trashed row still holds its slug —
-    // trashing a section must not move the address of every page beneath it.
+    // ancestor it may not read would truncate a child's address. Its own connection
+    // keeps a failed read out of the caller's transaction (`src/collections/AGENTS.md`).
     const id: number = next
+    // The read runs at the default locale and `slug` is not localized, which is
+    // what makes the id alone a sound memo key.
     const row = await memoizeOnRequest(req, `pages:ancestor:${id}`, () =>
       req.payload.findByID({
         collection: 'pages',
         id,
         depth: 0,
+        // Narrow, or the walk recurses back into itself.
         select: { slug: true, parent: true },
         overrideAccess: true,
         disableErrors: true,
+        // A trashed row still holds its slug: trashing a section must not move
+        // the address of every page beneath it.
         trash: true,
       }),
     )
@@ -162,6 +145,11 @@ export async function buildPagePath(opts: {
  *
  * The home page keeps no web path — the site root is not a page address the
  * consumer routes to, and a `/de` with nothing after it is not one either.
+ *
+ * ⚠ **The locale is a parameter, not read from `req`.** `publicUrlFields` passes
+ * `req.locale`; `livePreview.url` receives its own `locale.code` and must pass
+ * that. They are not reliably the same, and reading `req.locale` here would
+ * silently render English in the panel.
  */
 export async function buildPageWebPath(opts: {
   slug: unknown

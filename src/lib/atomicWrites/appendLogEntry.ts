@@ -11,31 +11,13 @@ import { quotedDbSchema } from '@/plugins/usage'
 /**
  * Add one entry to a document's `activityLog`.
  *
- * Every writer of this column used to rebuild the whole array from a copy it
- * had read — so two writers working at once kept only the later one's entries,
- * and a dropped reminder entry is what let the next run send the reminder
- * again. An entry is its own row now, so an append adds one and reads none:
- * concurrent writers cannot overwrite each other. The trim to
- * {@link DEFAULT_LOG_LIMIT} follows it, or the table would grow without bound.
+ * An entry is its own row, so an append adds one and reads none. Every writer used to rebuild
+ * the whole array from a copy it had read, so two writers at once kept only the later one's
+ * entries — and a dropped reminder entry is what let the next run send the reminder again.
+ * The trim to {@link DEFAULT_LOG_LIMIT} follows it, or the table would grow without bound.
  *
- * ⚠ **On the caller's own connection, never the pool.** Two callers are
- * `afterChange` hooks whose transaction has already written the row they are
- * logging on: a second connection would wait on that row lock, and the
- * transaction holding it is waiting on this call. `POST /api/clients/report`
- * documents the opposite trade — it is deliberately outside any transaction,
- * because its contended reader is another request.
- *
- * ⚠ **A collection carrying drafts needs the `latest: true` version row too.**
- * Payload serves a `draft: true` read from that row whenever one exists, with
- * no comparison against the main row — so the main row alone leaves the entry
- * invisible to the admin edit view, which is the log table's only reader. Worse,
- * `updateByID` loads the document it is about to write from the same row and
- * writes the merged whole back, so the next ordinary save of the document would
- * delete every entry appended since.
- *
- * It writes no version *history* and runs no hook, which is what the column
- * wants: nothing reads an activity log back as state, and the entry is built
- * here rather than taken from a caller's input.
+ * It writes no version *history* and runs no hook: nothing reads an activity log back as
+ * state, and the entry is built here rather than taken from a caller's input.
  */
 export async function appendLogEntry(args: {
   payload: Payload
@@ -54,10 +36,19 @@ export async function appendLogEntry(args: {
   // has one.
   const schema = quotedDbSchema(payload)
   const base = collection.replace(/-/g, '_')
+
+  // ⚠ **On the caller's own connection, never the pool.** Two callers are `afterChange`
+  // hooks whose transaction already wrote the row they log on, so a second connection would
+  // wait on a row lock held by the transaction waiting on this call. The opposite trade is
+  // `POST /api/clients/report`, outside any transaction because its reader is another request.
   const executor = await session(payload, req)
 
   await insert(executor, `${schema}."${base}_activity_log"`, id, entry, 'id', randomUUID())
 
+  // ⚠ **A collection carrying drafts needs the `latest: true` version row too.** Payload
+  // serves a `draft: true` read from that row whenever one exists, so the main row alone
+  // leaves the entry invisible to the admin edit view, the log table's only reader. Worse,
+  // `updateByID` writes that row back whole, deleting every entry appended since.
   if (!hasDraftsEnabled(payload.collections[collection]?.config)) return
 
   // The version row a `draft: true` read is served from. Its own `_uuid` holds
@@ -133,15 +124,9 @@ interface Executor {
 
 /**
  * The request's own transaction, or the adapter's connection where it has none.
- *
- * `src/plugins/usage/db.ts` holds the same narrow cast for the pool, and owns
- * the reasoning for casting at all; this is the transaction-aware twin it has
- * no caller for.
- *
- * A request naming a transaction the adapter no longer holds falls back to the
- * plain connection, as Payload's own `getTransaction` does: a session is gone
- * once it has committed or rolled back, so there is no row lock left for the
- * fallback to wait on.
+ * `src/plugins/usage/db.ts` holds the same narrow cast for the pool and owns the reasoning
+ * for casting at all. A request naming a transaction the adapter no longer holds falls back
+ * to the plain connection, as `getTransaction` does: a committed session leaves no row lock.
  */
 async function session(payload: Payload, req: PayloadRequest | undefined): Promise<Executor> {
   const adapter = payload.db as unknown as {

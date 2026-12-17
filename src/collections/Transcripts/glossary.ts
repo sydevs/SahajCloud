@@ -1,42 +1,12 @@
 /**
- * The one word list that decides how a Sahaja Yoga word is spelled in a
- * transcript, the pure pass that applies it, and the same list as the nudge
- * sent ahead of the vendor's own transcription.
+ * The one word list that decides how a Sahaja Yoga word is spelled in a transcript, the pure
+ * pass that applies it, and the same list as the nudge sent ahead of the vendor's own
+ * transcription.
  *
- * The list is `spellings` in `@/lib/glossary/glossary.json` — plain data, no
- * code around it, so anyone with a GitHub account can propose a change (#897).
- * The machine translator reads the same entries through
- * `@/lib/glossary/spellings`, so a spelling settled here is kept in every
- * translation too.
- *
- * ⚠ **The list settles capitalisation and endings, never transliteration.**
- * `Anahat` and `Anahata` are both accepted spellings and both appear; an entry
- * rewriting one into the other would impose a choice nobody made. Our own
- * ending of the word that was said is settled too — `Manipur` for `manipura`
- * — but its synonym is not: `Nabhi` names the same chakra and is a different
- * word, so no entry writes it (#1087 review).
- *
- * ⚠ **A match that already starts with a capital keeps it.** The match is
- * case-insensitive, so without that rule an entry whose `written` is
- * lower-case would rewrite a sentence-initial `Chakra` to `chakra`. It is what
- * lets a word already written lower-case carry an entry at all, and those
- * entries are the vocabulary record (#952 §5) rather than a correction.
- *
- * ⚠ **An entry names the languages it holds for, not one.** These are Sanskrit
- * words, so the same spelling is wanted in every language written in Latin
- * script — but `Sahasrara` is wrong for ru, uk, bg, el, hy and fa, which want
- * their own script. A list lets a Cyrillic entry sit beside the Latin one
- * instead of competing with it (#957).
- *
- * ⚠ **A language, never a locale: `en` covers `en-AU`, `pt` covers `pt-BR`.**
- * Spelling belongs to the language, so a regional entry would hold for one
- * variant and leave its siblings uncorrected. `BaseLanguage` makes the
- * regional code unrepresentable, and the pass reduces the transcript's locale
- * before it looks up (#957).
- *
- * ⚠ **`void` still earns no entry.** The rule above answers an entry that
- * strips a capital, never one that adds one, and `void` is the one
- * subtle-system node label that is also an ordinary English word.
+ * The list is `spellings` in `@/lib/glossary/glossary.json` — plain data, no code around
+ * it, so anyone with a GitHub account can propose a change (#897). The machine translator
+ * reads the same entries through `@/lib/glossary/spellings`, so a spelling settled here is
+ * kept in every translation too.
  */
 import { GLOSSARY } from '@/lib/glossary/spellings'
 import type { BaseLanguage, LocaleCode } from '@/lib/locales'
@@ -48,8 +18,20 @@ type Pass = { pattern: RegExp; written: Map<string, string> }
 /** A language with no entries is absent, which is what makes the pass a no-op for it. */
 const PASSES: ReadonlyMap<BaseLanguage, Pass> = buildPasses()
 
+// ⚠ **An entry names the languages it holds for, not one.** These are Sanskrit words, so the
+// same spelling is wanted in every language written in Latin script — but `Sahasrara` is wrong
+// for ru, uk, bg, el, hy and fa, which want their own script. A list lets a Cyrillic entry sit
+// beside the Latin one instead of competing with it (#957).
 function buildPasses(): Map<BaseLanguage, Pass> {
+  // ⚠ **A language, never a locale: `en` covers `en-AU`, `pt` covers `pt-BR`.** Spelling
+  // belongs to the language, so a regional entry would hold for one variant and leave its
+  // siblings uncorrected. `BaseLanguage` makes the regional code unrepresentable, and the pass
+  // reduces the transcript's locale before it looks up (#957).
   const byLanguage = new Map<BaseLanguage, Map<string, string>>()
+  // ⚠ **The list settles capitalisation and endings, never transliteration.** `Anahat` and
+  // `Anahata` are both accepted and both appear; `Manipur` settles our own ending for
+  // `manipura`, but `Nabhi` is a different word for the same chakra, so no entry writes it
+  // (#1087 review). ⚠ **`void` earns none either** — it is also an ordinary English word.
   for (const entry of GLOSSARY) {
     for (const language of entry.language) {
       const written = byLanguage.get(language) ?? new Map<string, string>()
@@ -79,18 +61,15 @@ function buildPasses(): Map<BaseLanguage, Pass> {
 const PROMPT_MAX_CHARS = 448
 
 /**
- * The language's own spellings, as the `prompt` sent with a transcription
- * request: the nudge that makes the vendor write our words our way in the
- * first place.
+ * The language's own spellings, as the `prompt` sent with a transcription request: the nudge
+ * that makes the vendor write our words our way in the first place. It does not replace the
+ * pass below — a prompt makes a right spelling likelier and guarantees nothing (#897), and a
+ * request carrying none wrote `muladhara` and `condalini` (#1084). `undefined` for a language
+ * no entry claims, which is also the language that takes no pass.
  *
- * It does not replace the pass below — a prompt makes a right spelling likelier
- * and guarantees nothing (#897, decision 3), and a request carrying none wrote
- * `muladhara` and `condalini` (#1084). `undefined` for a language no entry
- * claims, which is also the language that takes no pass.
- *
- * ⚠ **Nothing reports an overflow of that window.** So the list is cut here,
- * in file order, rather than left to be cut at an end we cannot see.
- * `tests/unit/glossary.spec.ts` pins that today's list is not cut at all.
+ * ⚠ **Nothing reports an overflow of that window.** So the list is cut here, in file order,
+ * rather than left to be cut at an end we cannot see. `tests/unit/glossary.spec.ts` pins that
+ * today's list is not cut at all.
  */
 export function glossaryPrompt(language: LocaleCode): string | undefined {
   const pass = PASSES.get(baseLanguage(language))
@@ -121,6 +100,10 @@ export function applyGlossary(text: string, language: LocaleCode): string {
   return text.replace(pass.pattern, (match) => {
     const written = pass.written.get(match.toLowerCase())
     if (written === undefined) return match
+    // ⚠ **A match that already starts with a capital keeps it.** The match is case-insensitive,
+    // so without this an entry whose `written` is lower-case would rewrite a sentence-initial
+    // `Chakra` to `chakra`. It is what lets a word already written lower-case carry an entry at
+    // all, and those entries are the vocabulary record (#952) rather than a correction.
     return /^\p{Lu}/u.test(match) ? written.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) : written
   })
 }

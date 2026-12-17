@@ -1,3 +1,15 @@
+/**
+ * The Regions tree, resolved once per request: every region's canonical Atlas web path,
+ * and the ancestor chain each path was built from.
+ *
+ * `webPath` is the ordered slug chain of a region's ancestors and itself
+ * (`/belgium/flanders/antwerp`). The nested-docs plugin already keeps a denormalized
+ * `breadcrumbs` trail and re-saves descendants when ancestry changes, so this resolver only
+ * maps that trail to *current* slugs: a rename shows on the next read, with no backfill.
+ *
+ * The chain is exposed beside the path because canonical ownership (`./regionOwners`) walks
+ * it — computing it twice from the same breadcrumbs would be two ways to disagree.
+ */
 import type { GenerateURL, NestedDocsPluginConfig } from '@payloadcms/plugin-nested-docs/types'
 import type { PayloadRequest } from 'payload'
 
@@ -7,43 +19,16 @@ import type { Region } from '@/payload-types'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
 /**
- * The Regions tree, resolved once per request: every region's canonical Atlas
- * web path, and the ancestor chain each path was built from.
+ * The nested-docs registration for Regions — **one definition**, imported by both
+ * `payload.config.ts` and `tests/utils/testHelpers.ts`. The harness builds its own config,
+ * so `generateURL` added only here left the integration suite reading `breadcrumbs.url: null`.
  *
- * A region's `webPath` is the ordered slug chain of its ancestors including
- * itself (`/belgium/flanders/antwerp`). The nested-docs plugin already keeps a
- * denormalized `breadcrumbs` trail (`[root, …, self]`) on every region and
- * re-saves descendants when ancestry changes, so this resolver just maps that
- * trail to current slugs — it never re-derives the hierarchy. Reading slugs
- * fresh (rather than off a stored breadcrumb URL) means a slug rename is
- * reflected on the next read with no backfill.
+ * `generateURL` makes the region path queryable — `where[breadcrumbs.url][equals]` in one
+ * query, against a sub-field that already existed and was simply null.
  *
- * The chain is exposed alongside the path because canonical **ownership**
- * resolves by walking it (see `./regionOwners`) — computing it twice from the
- * same breadcrumbs would be two ways for one hierarchy to disagree.
- */
-
-/**
- * The nested-docs registration for Regions — **one definition**, imported by
- * both `payload.config.ts` and `tests/utils/testHelpers.ts`.
- *
- * The test harness builds its own config rather than importing the real one, so
- * a plugin configured in only one of them behaves differently under test than
- * in production. That is not hypothetical: `generateURL` was added here and the
- * integration suite kept reading `breadcrumbs.url: null`, because the test
- * config still registered the plugin without it.
- *
- * `generateURL` is what makes the region path queryable —
- * `where[breadcrumbs.url][equals]='/nl/amsterdam'` resolves in one query, with
- * no new endpoint and no new stored field, because the `url` sub-field already
- * exists in the schema and has simply been null. It shares
- * {@link buildRegionPath} with the read-time resolver, so the canonical URL and
- * the lookup cannot disagree.
- *
- * ⚠ Breadcrumbs populate on write, and the rows predating `generateURL` were
- * backfilled once (#634). A `url` still null now means a blank slug in the
- * chain, which no resave repairs — the cascade 400s on the invalid child. See
- * `scripts/audit-region-slugs.ts`.
+ * ⚠ Breadcrumbs populate on write, and the rows predating `generateURL` were backfilled
+ * once (#634). A `url` still null now means a blank slug in the chain, which no resave
+ * repairs — the cascade 400s on the invalid child. See `scripts/audit-region-slugs.ts`.
  */
 export const REGION_NESTED_DOCS_CONFIG = {
   collections: ['regions'],
@@ -54,11 +39,10 @@ export const REGION_NESTED_DOCS_CONFIG = {
   parentFieldSlug: 'parent',
   generateLabel: (_docs: Array<Record<string, unknown>>, currentDoc: Record<string, unknown>) =>
     String(currentDoc?.name ?? ''),
-  // Returns `undefined` — not `''` — when a slug in the chain is blank, leaving
-  // the column NULL exactly as an unsupplied `generateURL` does. The plugin
-  // types this as `string`, but its own default *is* undefined (`let url =
-  // undefined`), so an absent path is a shape it already handles; an empty
-  // string would be a value claiming to be a path.
+  // Returns `undefined` — not `''` — when a slug in the chain is blank, leaving the
+  // column NULL exactly as an unsupplied `generateURL` does. The plugin types this as
+  // `string`, but its own default *is* `undefined`, so an absent path is a shape it already
+  // handles; an empty string would be a value claiming to be a path.
   generateURL: ((docs: Array<Record<string, unknown>>) =>
     buildRegionPath(docs.map((doc) => doc.slug as string | null | undefined)) ??
     undefined) as GenerateURL,
@@ -82,11 +66,9 @@ export interface RegionTree {
   /**
    * Display name, for labelling an ancestor a caller resolved by id.
    *
-   * Read from the same query as the chain rather than from the nested-docs
-   * `breadcrumbs[].label`, which is only refreshed when a document is re-saved:
-   * a renamed ancestor would keep its old label in every descendant's trail
-   * until the cascade caught up, the same staleness `pathById` avoids by
-   * reading slugs fresh.
+   * Read from the same query as the chain, not from the nested-docs
+   * `breadcrumbs[].label`, which only refreshes on re-save: a renamed ancestor would keep
+   * its old label in every descendant's trail until the cascade caught up.
    */
   nameById: Map<number, string>
   levelById: Map<number, Region['level']>
@@ -113,11 +95,10 @@ export function buildRegionPath(slugs: Array<string | null | undefined>): string
 }
 
 /**
- * Ordered region ids for a region's breadcrumb trail (root → self). The
- * nested-docs plugin stores self as the last breadcrumb, so the mapped chain is
- * already terminal-inclusive. When the trail is missing or holds no resolvable
- * ids (a root, a not-yet-populated create, or corrupt breadcrumbs) it collapses
- * to `[id]` — the region's own globally-unique slug still resolves.
+ * Ordered region ids for a region's breadcrumb trail (root → self). The nested-docs plugin
+ * stores self as the last breadcrumb, so the mapped chain is already terminal-inclusive.
+ * With no resolvable ids — a root, a not-yet-populated create, corrupt breadcrumbs — it
+ * collapses to `[id]`, and the region's own globally-unique slug still resolves.
  */
 function breadcrumbChainIds(region: RegionRow, id: number): number[] {
   const crumbs = region.breadcrumbs
@@ -134,13 +115,10 @@ async function loadRegionTree(req: PayloadRequest): Promise<RegionTree> {
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    // Only the slug (each segment), the display name (breadcrumb labelling) and
-    // the breadcrumb chain (the ordering) are read. Excluding every other field
-    // also skips their afterRead hooks — this resolver's own webPath/webUrl
-    // among them — so this query can't recurse back into the resolver (see
-    // stripUnselectedFields: an unselected field returns before its hook runs).
-    // Anything added here must be checked against that same rule; `name` and
-    // `level` are plain columns with no hooks.
+    // Excluding every other field also skips its afterRead hooks — this resolver's own
+    // `webPath`/`webUrl` among them — so this query cannot recurse back into the resolver
+    // (`stripUnselectedFields` returns an unselected field before its hook runs). Anything
+    // added here must be checked against that; `name` and `level` are hook-less columns.
     select: { slug: true, name: true, breadcrumbs: true, level: true },
     // ⚠ Trusted: the client asked for one document's `webPath`, and this
     // table scan is ours, so the unbounded-read refusal is not theirs to
@@ -220,21 +198,16 @@ export async function getRegionWebPaths(req: PayloadRequest): Promise<Map<number
 }
 
 /**
- * A region and every region beneath it, as ids — the region's own id first,
- * then its descendants at any depth.
+ * A region and every region beneath it, as ids: its own first, then descendants at any depth.
  *
- * The tree is denormalized as ancestor *chains*, so "descendants of R" is
- * exactly "every region whose chain contains R", read off the map that is
- * already loaded. That makes a subtree query one `region: { in: [...] }`
- * predicate rather than a recursive walk, which is what a city's page needs:
- * events attach to a city **or** to a venue under it, so listing only
- * `region: { equals: cityId }` would silently hide every class held at a
- * shared venue.
+ * The tree is denormalized as ancestor *chains*, so "descendants of R" is every region whose
+ * chain contains R, read off the map already loaded — one `region: { in: [...] }` predicate,
+ * not a recursive walk. A city's page needs it: events attach to a city **or** to a venue
+ * under it, so `region: { equals: cityId }` alone hides every class at a shared venue.
  *
- * Pure, and separate from the loader, so the containment rule is unit-testable
- * without a database. Order is the map's insertion order with `regionId`
- * hoisted to the front, so a caller applying a limit keeps the region's own
- * events first.
+ * Pure, and separate from the loader, so the containment rule is unit-testable without a
+ * database. `regionId` is hoisted to the front of the map's order, so a caller applying a
+ * limit keeps the region's own events first.
  */
 export function descendantRegionIds(chainById: Map<number, number[]>, regionId: number): number[] {
   const ids = [regionId]

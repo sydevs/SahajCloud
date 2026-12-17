@@ -1,16 +1,14 @@
 /**
- * `spawnSubscribeFromRegistration`'s own promise: the registrant is registered
- * by the time it runs, so nothing it does may undo that.
+ * `spawnSubscribeFromRegistration`'s own promise: the registrant is registered by the time it
+ * runs, so nothing it does may undo that.
  *
- * It runs inside the registration's transaction, so a throw here rolls that
- * registration back. The create was always guarded; the `(user, event)`
- * existence check (#1099) is a second thing that can throw, and a statement
- * timeout or a refused read would otherwise lose a signup that had already
- * succeeded.
+ * It runs inside the registration's transaction, so a throw here rolls that registration back.
+ * The create was always guarded; the `(user, event)` existence check (#1099) is a second thing
+ * that can throw, and a statement timeout or a refused read would otherwise lose a signup that
+ * had already succeeded.
  *
- * Driven directly rather than through Payload, because the behaviour under test
- * is what the hook does with a rejected promise — `tests/int/` covers what it
- * does with a real database.
+ * Driven directly rather than through Payload: the behaviour under test is what the hook does
+ * with a rejected promise, and `tests/int/` covers a real database.
  */
 import type { PayloadRequest } from 'payload'
 

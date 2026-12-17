@@ -17,19 +17,14 @@ const bodySchema = z.object({
 /**
  * POST /api/managers/set-project
  *
- * Self-only write path for the sidebar Current Project selector. Persists ONLY
- * `currentProject` on the **authenticated manager's own** document, so it skips
- * the generic `PATCH /api/managers/:id` pipeline — full-document validation plus
- * the per-field access resolution across every Managers field — that dominates
- * the perceived project-switch latency (#532).
+ * Self-only write path for the sidebar Current Project selector. Writes ONLY
+ * `currentProject` on the authenticated manager's own document, skipping the
+ * `PATCH /api/managers/:id` pipeline — full-document validation and per-field
+ * access resolution over every Managers field — that dominated switch latency (#532).
  *
- * Auth: intentionally NOT `requireActiveClient`. That guard is for public API
- * `clients`; this serves an authenticated admin-panel `manager` acting on
- * itself (self-scoped via `req.user.id`, never an arbitrary id). For the same
- * reason it is absent from the OpenAPI client spec — `managers` is admin-only /
- * in no project, so it exposes no public paths. `currentProject` is purely
- * presentational (it drives `admin.hidden` nav visibility, not access grants),
- * so this write can never widen what the caller may see.
+ * Auth: intentionally NOT `requireActiveClient` — only an admin-panel manager
+ * acting on itself, so no OpenAPI entry. `currentProject` drives nav visibility,
+ * never an access grant, so this write cannot widen what the caller sees.
  */
 export const setProject: Endpoint = {
   path: '/set-project',

@@ -10,9 +10,8 @@ import { relationId } from '@/plugins/access/documentManagers'
 /**
  * The one place an event's public path is composed — `<regionPath>/<id>`.
  *
- * Shared by `publicUrlFields` (which publishes it as `webPath` / `webUrl`) and
- * `admin.livePreview.url` (which points the preview panel at it), so the two
- * cannot drift. See `Pages/webPath.ts` for why that matters.
+ * Shared by `publicUrlFields` (`webPath` / `webUrl`) and `admin.livePreview.url`, so
+ * the two cannot drift. See `Pages/webPath.ts` for why that matters.
  *
  * ⚠ **This reads the whole region tree.** `getRegionWebPaths` is memoised per
  * request, so a save costs one read rather than one per call — but Payload's

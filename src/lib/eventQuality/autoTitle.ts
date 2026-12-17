@@ -11,12 +11,10 @@ import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
 import { normalizeForComparison } from './heuristics'
 
 /**
- * Whether `title` fills the shape of `template` with *some* place — the fallback
- * for an event with no address at all, whose auto-title is composed from its
- * region instead (`resolveTitlePlace` in the Events title hook). This module
- * holds the region's id, not its name, so the exact string can't be rebuilt;
- * matching the template around `%{place}` is what's left. A template without the
- * placeholder yields the bare place, which no shape can distinguish from prose.
+ * Whether `title` fills the shape of `template` with *some* place — the fallback for an
+ * event with no address, auto-titled from its region instead (`resolveTitlePlace` in the
+ * Events title hook). This module holds the region's id, not its name, so matching the
+ * template around `%{place}` is all that's left; without it, prose is indistinguishable.
  */
 function matchesTemplateShape(template: string, normalizedTitle: string): boolean {
   const normalizedTemplate = normalizeForComparison(template)
@@ -28,22 +26,14 @@ function matchesTemplateShape(template: string, normalizedTitle: string): boolea
 /**
  * Whether `title` is the auto-fill rather than something a manager wrote.
  *
- * This is the load-bearing judgement of the whole title tier. The auto-title is
- * *built* from the address — "Morning Meditation at «Venue»" — and #605
- * deliberately blanked 78 generic titles precisely so they'd fall back to it. A
- * rule that flagged "the title restates the address" without this guard would
- * fail the majority of listings, flagging the exact state we set out to create.
+ * The auto-title is *built* from the address, and #605 blanked 78 generic titles so they'd
+ * fall back to it — flagging "the title restates the address" alone would fail most listings.
  *
- * Detection is by **recomposition**: rebuild the auto-title from the event's own
- * address and compare. Every slot is tried, not just the one the current
- * schedule implies — a schedule edited from an evening to a morning slot leaves
- * the stored title on the old template, and that title is still auto-filled.
- * The locale's own templates are tried alongside the English defaults, so a
- * German auto-title isn't mistaken for hand-written prose.
- *
- * An event with **no address** — an online one — is auto-titled from its region
- * instead, which recomposition can't reach. Those fall back to matching the
- * template's shape, so the panel doesn't credit a manager for a title we wrote.
+ * Detection is by **recomposition**: rebuild the auto-title from the event's own address
+ * and compare, trying every slot — a schedule moved to another slot leaves the stored title
+ * on the old template — and the locale's own templates beside the English defaults.
+ * With no address the auto-title comes from the region, out of recomposition's reach, so that
+ * case falls back to matching the template's shape.
  */
 export function isAutoFilledTitle(
   title: string,

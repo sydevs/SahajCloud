@@ -103,11 +103,10 @@ function articleWithLectureLink(lectureId: number) {
 describe('WeMeditateAppStatus Global', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
-  // Every page relationship in the config's "Pages" tab is `required`, and so
-  // is `availableLocales` (#709), so updateGlobal rejects unless all are
-  // present. Build the page set from the source list (one shared placeholder
-  // page) so it never drifts as pages are added. `['en']` clears the publish
-  // gate on its own — see the note in `wm-app-config.int.spec.ts`.
+  // Every page relationship in the config's "Pages" tab is `required`, and so is
+  // `availableLocales` (#709), so updateGlobal rejects unless all are present. The
+  // page set is built from the source list so it never drifts as pages are added.
+  // `['en']` clears the publish gate on its own (`wm-app-config.int.spec.ts`).
   let requiredAppConfig: Record<string, unknown>
 
   /**
@@ -148,7 +147,6 @@ describe('WeMeditateAppStatus Global', () => {
     await cleanup()
   })
 
-  // --- Section 1 — UserChoices ---
   describe('Section 1 — UserChoices', () => {
     it('featured choice with all timing meditations passes; missing one fails', async () => {
       const morningMed = await testData.createMeditation(payload, undefined, {
@@ -198,7 +196,6 @@ describe('WeMeditateAppStatus Global', () => {
     })
   })
 
-  // --- Section 2 — Lessons ---
   describe('Section 2 — Lessons', () => {
     let fullLesson: Lesson
     let partialLesson: Lesson
@@ -321,7 +318,7 @@ describe('WeMeditateAppStatus Global', () => {
     })
   })
 
-  // --- Section 4 — Pages (run before Section 3 because Section 3 uses lecture seeds) ---
+  // Declared ahead of the Lectures section, which reads the lecture seeds.
   describe('Section 4 — Pages', () => {
     let publishedCorePage: Page
     let draftCorePage: Page
@@ -393,7 +390,6 @@ describe('WeMeditateAppStatus Global', () => {
     })
   })
 
-  // --- Section 3 — Lectures ---
   describe('Section 3 — Lectures', () => {
     it('emits the three expected group keys', async () => {
       const report = await run(lecturesSection, payload)
@@ -427,7 +423,6 @@ describe('WeMeditateAppStatus Global', () => {
     })
   })
 
-  // --- Section 5 — App Configuration ---
   describe('Section 5 — App Configuration', () => {
     it('vibe-check-tracks emits a row per identifier with present/audio-set/subtitles-set', async () => {
       const report = await run(appConfigSection, payload)
@@ -499,7 +494,6 @@ describe('WeMeditateAppStatus Global', () => {
     })
   })
 
-  // --- Section 6 — Translations ---
   describe('Section 6 — Translations', () => {
     const SCHEMA = translationsSchema as TranslationsSchema
     const tabs = Object.keys(SCHEMA.properties ?? {})
@@ -554,7 +548,6 @@ describe('WeMeditateAppStatus Global', () => {
     })
   })
 
-  // --- Section 7 — App Cards ---
   describe('Section 7 — App Cards', () => {
     let launchCard: AppCard
     let otherCard: AppCard
@@ -842,13 +835,10 @@ describe('WeMeditateAppStatus Global', () => {
       expect(row!.checks).toEqual([{ key: 'meditation-morning-published', passed: false }])
     })
 
-    // This stands in for "the report does not depend on the order its sections
-    // ran in" — a section that touches nothing shared cannot. An order
-    // comparison would not have failed for the bug: every read re-derives both
-    // flags from its own arguments.
-    // It is also what holds the per-read copy rule for a section added later,
-    // and only because `runSection` copies nothing — a copy there would pass
-    // this for every section whether or not its own reads copied.
+    // This stands in for "the report does not depend on the order its sections ran
+    // in": an order comparison would not have failed for the bug, because every read
+    // re-derives both flags from its own arguments. It also holds the per-read copy
+    // rule for a section added later, and only because `runSection` copies nothing.
     it("leaves the caller's locale and fallback untouched after every section", async () => {
       const req = newReq('fr')
       for (const spec of WeMeditateAppStatusSpec.sections) {

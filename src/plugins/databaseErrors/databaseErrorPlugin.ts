@@ -1,27 +1,14 @@
 /**
  * Answer a Postgres cast failure with a 400 instead of a 500.
  *
- * Payload's root `afterError` hook is documented to transform the result object
- * and the status code, and `payload/dist/utilities/routeError.js` does exactly
- * that with what a hook returns:
+ * Payload's root `afterError` hook rebuilds the response and the status code from what the
+ * hook returns (`payload/dist/utilities/routeError.js`), so the response is rebuilt here
+ * rather than the query pre-validated. Recognition is pure, in `@/lib/databaseErrors`; the
+ * reasoning is in `src/plugins/sentry/AGENTS.md`. (sydevs/SahajCloud#670)
  *
- * ```js
- * if (result) {
- *   response = result.response || response
- *   status = result.status || status
- * }
- * // …
- * return Response.json(response, { headers, status })
- * ```
- *
- * So the response is rebuilt here rather than the query pre-validated. The
- * recognition itself is pure and lives in `@/lib/databaseErrors`; the reasoning is
- * in `src/plugins/sentry/AGENTS.md`. (sydevs/SahajCloud#670)
- *
- * ⚠ **Payload's own REST routes only.** `routeError` is what invokes root `afterError`
- * hooks, so a custom endpoint that catches its own errors never reaches this — it has to
- * call `mapPostgresCastError` itself, as `Events/endpoints/geojson.ts` does. GraphQL
- * likewise takes its own path and reads `graphqlResult`, which this hook does not set.
+ * ⚠ **Payload's own REST routes only.** `routeError` invokes root `afterError` hooks, so a
+ * custom endpoint that catches its own errors must call `mapPostgresCastError` itself, as
+ * `Events/endpoints/geojson.ts` does. GraphQL reads `graphqlResult`, which this never sets.
  */
 import type { Config } from 'payload'
 
@@ -51,16 +38,11 @@ export const databaseErrorPlugin =
           const mapped = mapPostgresCastError(error)
           if (!mapped) return
 
-          // The caller gets the 400; this names the rejection in the
-          // application logs, so it stays diagnosable without Sentry.
+          // Named in the application logs, so a rejection stays diagnosable without Sentry.
           //
-          // ⚠ **Additive, not a downgrade.** `routeError` calls `logError` at
-          // ERROR with the full stack *before* any `afterError` hook runs, and
-          // `loggingLevels` cannot reach this one — it keys on `err.name`, and
-          // `DrizzleQueryError` never sets one, so it is plain `Error`. Every
-          // rejected request therefore emits two lines, one of them still at
-          // ERROR. Anything alerting on ERROR level still fires; only Sentry
-          // stops. Say so rather than implying the noise is gone.
+          // ⚠ **Additive, not a downgrade.** `routeError` already logged this at ERROR with
+          // the full stack, and `loggingLevels` cannot reach it — it keys on `err.name`, which
+          // `DrizzleQueryError` never sets. ERROR alerting still fires; only Sentry stops.
           req.payload.logger.warn({
             msg: 'Rejected a request Postgres could not cast',
             clientId: req.user?.id,

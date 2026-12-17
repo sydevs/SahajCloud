@@ -14,8 +14,6 @@ import { proposalLeaves } from '@/lib/antiSpam/proposalLeaves'
  * one it could not judge — a column whose exemption changed, or a write that
  * skipped the guard. Refusing after the fact keeps the attempt with its value
  * intact, which is what makes a sender's history worth counting.
- *
- * Returns `null` when the content is acceptable, or the reason it was not.
  */
 export function screenProposalContent(
   proposed: unknown,

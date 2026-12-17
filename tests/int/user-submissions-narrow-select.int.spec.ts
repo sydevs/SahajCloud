@@ -8,8 +8,7 @@
  * `mergeRepeatRegistration` is covered in its own file (#1093). These are its
  * three siblings on the same collection, which the same request reaches.
  *
- * A sibling file for the reason the gate spec gives: one
- * `createTestEnvironment()` per file (`tests/AGENTS.md`).
+ * A sibling file: one `createTestEnvironment()` per file (`tests/AGENTS.md`).
  */
 import type { Payload } from 'payload'
 

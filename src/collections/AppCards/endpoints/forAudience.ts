@@ -19,11 +19,10 @@ import { publicReadCacheHeaders } from '@/plugins/cache'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
 /**
- * Bounded select for app-card candidates: all fields except expensive
- * virtual fields like `viewSchedule` that would fire per-row (#560).
- * Destination relationships (page/lecture/album/meditation) are populated
- * at depth: 1 but their expensive virtual fields are gated by their
- * respective `defaultPopulate` (see Pages.defaultPopulate, etc.).
+ * Bounded select for app-card candidates: every field but the expensive virtual
+ * ones, such as `viewSchedule`, which fire per row (#560). Destination
+ * relationships populate at depth 1, where their own `defaultPopulate` gates the
+ * expensive fields (see Pages.defaultPopulate).
  */
 const APP_CARD_SELECT: AppCardsSelect<true> = {
   label: true,
@@ -118,20 +117,15 @@ const openapi = {
 /**
  * GET /api/app-cards/for-audience
  *
- * Returns a randomized, filtered list of published AppCards targeting the
- * requested `targetSection`, filtered down to cards whose `audiences`
- * relationship overlaps the supplied `audiences` ID list (OR semantics),
- * and whose `conditions` relationship is a subset of that ID list (AND semantics).
+ * Published AppCards for a `targetSection`, randomized, kept where `audiences`
+ * overlaps the supplied ID list (OR) and `conditions` is a subset of it (AND).
  *
- * Audience eligibility is **not** evaluated here — clients are expected to
- * call `/api/audiences/for-user` once to resolve their eligible audience
- * IDs and pass the result back as the `audiences` query param. Splitting
- * the rule eval out keeps this endpoint cacheable behind Cloudflare's edge
- * (see #340, #345).
+ * Audience eligibility is **not** evaluated here: a client resolves its IDs once
+ * at `/api/audiences/for-user` and passes them back, which keeps this endpoint
+ * cacheable behind Cloudflare's edge (#340, #345).
  *
- * Note: `countdown` schedule evaluation is not yet applied here — cards with
- * `countdown: true` are returned regardless of whether the schedule is
- * currently active. Tracked as follow-up work.
+ * TODO: a `countdown: true` card is returned whether or not its schedule is
+ * active.
  */
 export const appCardsForAudience: Endpoint = {
   path: '/for-audience',

@@ -1,24 +1,16 @@
 /**
  * @vitest-environment jsdom
  *
- * The two frame-editor controls a mouse was the only way to reach (#1221). A
- * frame card was a `<div onClick>` with no role and no key handler, and it is
- * the only way to add a frame to a meditation at all; a managed row seeks the
- * live preview from a click on the row, which holds an input and a remove
- * button and so can never be a control itself.
+ * The two frame-editor controls a mouse was the only way to reach (#1221). A frame card, the only
+ * way to add a frame to a meditation at all, was a `<div onClick>`; a managed row seeks the live
+ * preview on click, yet holds an input and a remove button, so it can never be the control itself.
  *
- * Both fixes are markup — a native `<button>`, which is what carries tab order,
- * Enter, Space and Payload's own focus ring — so the assertions are on the
- * rendered element rather than on a key event. jsdom runs no default activation
- * behaviour, so dispatching Enter at a button here would pass against a `<div>`
- * too, and prove nothing.
+ * Both fixes are markup — a native `<button>` carries tab order, Enter, Space and the focus ring
+ * — so the assertions read the rendered element. jsdom runs no default activation behaviour, so an
+ * Enter dispatched at a button here would pass against a `<div>` too.
  *
- * `livePreviewPlayback` is stubbed although it is ours, not the Payload
- * boundary: what the real hooks do with a `postMessage` is pinned by
- * `playbackTimeStore.spec.ts` and `meditation-transcript-tab.spec.ts`, and
- * re-running it here would be the second home `tests/AGENTS.md` rule 4 refuses.
- * What is left is the wiring these cases are for — which timestamp each control
- * hands over.
+ * `livePreviewPlayback` is stubbed although it is ours — `playbackTimeStore.spec.ts` and
+ * `meditation-transcript-tab.spec.ts` pin it, and `tests/AGENTS.md` rule 4 refuses a second home.
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

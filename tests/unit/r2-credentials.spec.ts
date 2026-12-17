@@ -61,10 +61,9 @@ describe('r2S3Endpoint', () => {
 })
 
 /**
- * Cloudflare issues account-owned and user-owned tokens, each verifiable under
- * one scope only, and asking the wrong one answers `Invalid API Token` — which
- * is indistinguishable from a genuinely bad token. A live dry run caught this:
- * the token worked for Images and Stream but the id lookup rejected it.
+ * Cloudflare issues account-owned and user-owned tokens, each verifiable under one scope only, and
+ * asking the wrong one answers `Invalid API Token` — indistinguishable from a bad token itself.
+ * A live dry run caught it: the token worked for Images and Stream, and the id lookup rejected it.
  *
  * `cfGet` is injected rather than stubbing global fetch, per `tests/AGENTS.md`.
  */

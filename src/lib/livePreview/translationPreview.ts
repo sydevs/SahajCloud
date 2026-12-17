@@ -1,24 +1,12 @@
 /**
- * The receiving half of a translations live preview: what a preview page needs so a translator can
- * see where the string they are editing is on screen.
- *
- * - **Key marks.** A string carries the key it was translated from, in characters a browser never
- *   draws.
- * - **The highlighter.** It outlines every place one marked key is on screen.
- * - **The focus answer.** The admin's translation row posts `{ type: TRANSLATION_FOCUS_MESSAGE, key }`
- *   to the preview frame. The preview outlines the key and answers with how many places show it.
+ * The receiving half of a translations live preview: a translator sees where the string they are
+ * editing is on screen, through a key mark no font draws, a highlighter over it, and a focus message.
  *
  * ⚠ **One file in three repos, and SahajCloud's `src/lib/livePreview/translationPreview.ts` is the
  * source.** `contractSync` in claude-workflow's `loop-config.json` copies it byte for byte into
- * SahajAtlasWeb and WeMeditateWeb, and names each copy's path. Edit it only in SahajCloud. That is
- * why it imports nothing: an import would have to resolve the same way in all three repos. Each
- * consumer keeps its own glue, such as the i18next post-processor, Payload's handshake and the
- * merge of the posted form, which only it knows the shape of.
- * Whether this becomes a package is sydevs/SahajCloud#1364.
- *
- * ⚠ **Marked copy is only for a preview.** A mark makes an empty string non-empty, and adds
- * characters that a `.length`, a comparison or a `split` will see. Nothing outside a preview session
- * may ever mark.
+ * SahajAtlasWeb and WeMeditateWeb, and names each copy's path. Edit it only in SahajCloud, and
+ * import nothing here: an import would have to resolve the same way in all three repos, so each
+ * consumer keeps its own glue. Whether this becomes a package is sydevs/SahajCloud#1364.
  *
  * ⚠ **Nothing here touches the DOM at import time.** A server render imports it too.
  */
@@ -66,7 +54,13 @@ export function encodeKey(key: string): string {
   return `${OPEN}${digits}${CLOSE}`
 }
 
-/** Text with its key appended. A blank string stays as it is, so it still reads as blank. */
+/**
+ * Text with its key appended. A blank string stays as it is, so it still reads as blank.
+ *
+ * ⚠ **Marked copy is only for a preview.** A mark makes an empty string non-empty, and adds
+ * characters that a `.length`, a comparison or a `split` will see. Nothing outside a preview
+ * session may ever mark.
+ */
 export function markText(text: string, key: string): string {
   return text.trim() ? `${text}${encodeKey(key)}` : text
 }
@@ -169,8 +163,7 @@ const onScreen = (rect: DOMRect, win: Window) =>
  * A mutation, a scroll and a resize each move them, and each is an event. An event cannot give the
  * frames **after** it: a drawer slides, a list scrolls smoothly, a live edit rewraps over several
  * frames, and none of those emits a second event. So each event redraws and then follows the page
- * for {@link FOLLOW_FRAMES}. A loop that never stopped would animate at 60 fps for as long as a row
- * stayed focused.
+ * for {@link FOLLOW_FRAMES}, rather than looping at 60 fps for as long as a row stays focused.
  *
  * ⚠ A shadow root is walked for marks but not watched for mutations. A consumer that re-renders
  * one calls `focus` again with the same key.

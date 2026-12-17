@@ -33,17 +33,14 @@ export type ChallengeConfig =
 /**
  * Runs in the challenge frame, called with the JSON config the server baked in.
  *
- * ⚠ **Every message goes to `config.parent` and nowhere else, and that is the whole security
- * property.** The browser delivers a `postMessage` only when the receiving window's origin equals
- * the target, so a page framing this one from an origin the server did not allow receives
- * nothing, whatever `?parent=` it claims. The refusal alone goes to `'*'`: it carries no token,
- * and the widget needs it to fail at once rather than at its handshake timeout.
+ * ⚠ **Every message goes to `config.parent` and nowhere else — the whole security property.**
+ * The browser delivers a `postMessage` only where the receiving window's origin equals the
+ * target, so a page claiming a `?parent=` the server did not allow receives nothing. `reset` is
+ * accepted from that origin alone. Only the refusal goes to `'*'`: it carries no token, and the
+ * widget must fail at once rather than at its handshake timeout.
  *
- * `reset` is accepted from the parent window at that origin only, so nobody else can discard a
- * challenge the visitor has just solved.
- *
- * The widget renders `interaction-only`: invisible unless Cloudflare needs a click. The parent
- * keeps its frame collapsed, and `interactive` / `settled` tell it when to open and close it.
+ * The widget renders `interaction-only`: invisible unless Cloudflare needs a click, and
+ * `interactive` / `settled` tell the parent when to open and close its collapsed frame.
  */
 export const CHALLENGE_SCRIPT = `(function (config) {
   var parentWindow = window.parent;

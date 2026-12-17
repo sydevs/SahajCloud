@@ -20,16 +20,14 @@ function fit(el: HTMLTextAreaElement): void {
 }
 
 /**
- * A translation input in Payload's own textarea markup, fitted to its text as
- * it grows and shrinks. Payload's `TextareaInput` sizes by `rows` or
- * `field-sizing`, which not every browser supports, and takes no `onBlur` or
- * `aria-label`.
+ * A translation input in Payload's own textarea markup, fitted to its text as it
+ * grows. Payload's `TextareaInput` sizes by `rows` or `field-sizing`, which not
+ * every browser supports, and takes no `onBlur` or `aria-label`.
  *
  * With nothing saved it shows the text a reader gets, so it is edited in place
- * rather than retyped. The fill is never put in the form: a save drops a value
- * equal to it anyway, and a form holding it would read as changed on open.
- * Clearing the field while it has focus leaves it empty to type into; on blur
- * an empty field shows the fill again.
+ * rather than retyped. The fill never enters the form: a save drops a value equal
+ * to it anyway, and a form holding it would read as changed on open. Clearing it
+ * while focused leaves it empty to type into; on blur an empty field refills.
  */
 export const FilledTextarea: React.FC<FilledTextareaProps> = ({
   value,

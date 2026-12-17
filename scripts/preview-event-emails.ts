@@ -1,22 +1,12 @@
 /**
- * Operator script: render the event verification reminder emails (due,
- * escalated, expired) and send them to the Mailpit capture inbox, for
- * visual review. Prints a direct preview link per level.
+ * Operator script: render the event verification reminder emails (due, escalated,
+ * expired) into the Mailpit capture inbox for visual review, and print a direct
+ * preview link per level. `PERSIST_EVENT=1` seeds a real sample Event and renders
+ * from that instead; without it, no database is touched.
  *
  * Usage:
  *   pnpm tsx scripts/preview-event-emails.ts              # render-only (no DB)
  *   PERSIST_EVENT=1 pnpm tsx scripts/preview-event-emails.ts
- *
- * With PERSIST_EVENT=1, this script first seeds a fully populated
- * sample Event, and its connected manager and region docs, into the
- * local database, then renders the emails from that real event. This
- * needs the local Postgres schema to be up to date. If `push` would
- * prompt interactively, for example right after a schema change, sync
- * it first: restart the dev server and answer the prompts, or apply
- * the pending migration. Without the flag, no database is touched.
- *
- * It boots with a plain `getPayload`, not `lib/payloadBoot.ts`, on purpose: it only ever runs
- * locally, and the dev schema push is what keeps the local database current.
  */
 
 import type {
@@ -48,7 +38,12 @@ interface SampleData {
   listingProgress?: EventListingProgress
 }
 
-/** Seed a fully populated Event and its connected docs, and return its summary. */
+/**
+ * Seed a fully populated Event and its connected docs, and return its summary.
+ * A plain `getPayload`, not `lib/payloadBoot.ts`: this runs only locally, and the dev
+ * schema push is what keeps the local database current. So that schema must be up to
+ * date — where `push` would prompt, restart the dev server and answer, or migrate.
+ */
 async function persistSampleEvent(): Promise<SampleData> {
   const { getPayload } = await import('payload')
   const { default: config } = await import('../src/payload.config')
@@ -372,11 +367,9 @@ async function main() {
     region: 'Maharashtra',
   }
 
-  // The event manager gets all four levels. Region managers get looped
-  // in from escalated onward, with a different framing and the
-  // manager's contacts. The manager combination carrying no
-  // `regionManager` is the chain with nobody above the event, which
-  // renders as the reminder did before #1193.
+  // A `region` audience gets a different framing and the manager's contacts, so a level
+  // that loops one in renders twice. The combination with no `regionManager` is the chain
+  // with nobody above the event, which renders as the reminder did before #1193.
   const combos: {
     level: ReminderLevel
     audience: ReminderAudience

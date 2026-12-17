@@ -7,19 +7,15 @@ import { applyReview } from '../lifecycle/review'
 import { type ReviewAction, SUBMISSION_MACHINE } from '../machine'
 
 /**
- * afterChange (update): apply what the status move a person just posted
- * means — write the event an accept approves, and log the decision.
+ * afterChange (update): write the event an accept approves, and log the decision.
  *
- * The decision is the name of the move `SUBMISSION_MACHINE` matched, judged
- * the same way the column's guard judged it on this write: a system writer's
- * move carries no name, and a refused one never reaches here.
+ * The decision names the move `SUBMISSION_MACHINE` matched, judged as the column's
+ * guard judged it: a system writer's move carries no name, a refused one never gets here.
  *
- * ⚠ **`afterChange`, not `beforeChange`.** A collection `beforeChange` runs
- * *ahead* of field validation (`payload/dist/collections/operations/utilities/update.js`),
- * so an event created there would be written before the document justifying it
- * had been validated. This runs after the write and before `commitTransaction`
- * (`payload/dist/collections/operations/updateByID.js`, where the commit is the
- * last statement before the `catch` that kills the transaction), so a throw in
+ * ⚠ **`afterChange`, not `beforeChange`.** A collection `beforeChange` runs *ahead* of
+ * field validation (`payload/dist/collections/operations/utilities/update.js`), so an event
+ * created there precedes the validation of the document justifying it. This runs before
+ * `commitTransaction` (`payload/dist/collections/operations/updateByID.js`), so a throw
  * here still takes the whole update back.
  */
 export const applyReviewDecision: CollectionAfterChangeHook = async ({
@@ -31,13 +27,10 @@ export const applyReviewDecision: CollectionAfterChangeHook = async ({
   req,
 }) => {
   if (operation !== 'update') return doc
-  // `applyReview`'s own write to this row forwards the same `req`.
-  //
   // ⚠ **Keyed on the row, because the flag outlives the write that set it.**
-  // `createLocalReq` assigns a nested write's context onto the request it was
-  // handed, and a bulk update runs every document on one `req` — so a boolean
-  // here let one accept's follow-up write skip another row's decision, leaving
-  // it `accepted` with no event and no log entry.
+  // `applyReview`'s own write forwards this `req`, `createLocalReq` assigns a nested
+  // write's context onto the request it was handed, and a bulk update runs every document
+  // on one `req` — so a boolean here let one accept skip another row's decision.
   if (context.skipSubmissionReview === (doc as UserSubmission).id) return doc
 
   const previous = previousDoc as UserSubmission

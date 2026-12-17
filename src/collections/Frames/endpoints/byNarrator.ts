@@ -36,17 +36,14 @@ const openapi = {
 /**
  * GET /api/frames/by-narrator/:narratorId
  *
- * Returns frames filtered by the narrator's gender (imageSet).
- * Sort by mimeType to show images before videos (image/* < video/*).
+ * Frames matching the narrator's gender (`imageSet`), sorted by `mimeType` so
+ * images come before videos (`image/*` < `video/*`).
  *
- * Access: gated on `frames` read permission, so anyone who can read frames may
- * use it — admins, managers whose project includes frames (the admin
- * FrameInserter caller), and published web/app API clients pass; unauthenticated
- * callers and clients without frames access (e.g. sahaj-atlas) get 403. The
- * narrator/frames reads run with `overrideAccess: false` + the caller's `req`
- * so the access plugin enforces per-project scoping and usage tracking fires for
- * clients. Without the gate the Local-API default `overrideAccess: true` would
- * let anyone — including unauthenticated requests — read narrator + frames data.
+ * Gated on `frames` read permission, so admins, managers whose project includes
+ * frames, and published web/app API clients pass while a client without frames
+ * access gets 403. The narrator and frames reads run at `overrideAccess: false`
+ * with the caller's `req`, so per-project scoping is enforced and usage tracking
+ * fires; the Local-API default would let an unauthenticated request read both.
  */
 export const framesByNarrator: Endpoint = {
   path: '/by-narrator/:narratorId',

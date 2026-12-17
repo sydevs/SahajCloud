@@ -20,12 +20,10 @@ import { createTestEnvironmentWithEmail } from '../utils/testHelpers'
 const { configRef } = vi.hoisted(() => ({ configRef: { current: undefined as unknown } }))
 vi.mock('@payload-config', () => ({ default: configRef.current }))
 
-// A daily class at 10:00 Europe/London (09:00 UTC in BST). With the run clock
-// pinned below, exactly one occurrence — 2026-07-20T09:00:00Z — falls in the
-// (now, now+24h] window, so the maths is deterministic, not wall-clock dependent.
-// The nth event this file creates starts n minutes later (`createEvent`): all
-// are online in one region, and the duplicate-class rule keys them apart on
-// start time alone. The window still holds exactly one occurrence each.
+// A daily class at 10:00 Europe/London (09:00 UTC in BST). With the run clock pinned
+// below, exactly one occurrence — 2026-07-20T09:00:00Z — falls in the (now, now+24h]
+// window. The nth event starts n minutes later (`createEvent`): all are online in one
+// region, and the duplicate-class rule keys them apart on start time alone.
 const SCHEDULE = {
   firstDate: '2026-07-01T09:00:00.000Z',
   firstDate_tz: 'Europe/London',

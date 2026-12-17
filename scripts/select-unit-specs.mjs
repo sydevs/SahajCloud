@@ -6,17 +6,9 @@ import { REPO_ROOT, toRepoPath } from './hook-run.mjs'
 
 /**
  * Chooses the unit specs one edit can break, for the per-edit hook (`scripts/unit-test-hook.mjs`).
- *
- * A spec is selected when its own text names the edited file — a module, or a Markdown doc a spec
- * asserts on — by any specifier the lane resolves: the `@/` and `@payload-config` aliases, a path relative to the spec (`../../src/…`,
- * `../utils/…`, `../../seeds/…`), or a repo-relative path like `tests/utils/…`. Specifiers are
- * resolved, never matched by name: specs live in `tests/unit/` and their subjects do not, so there
- * is no sibling to find, and `@/lib/thing-other` must not select `thing.ts`.
- *
- * ⚠ **It does not follow imports.** `src/lib/richEditor/index.ts` selects nothing, though dozens of
- * specs reach it through a collection. Following the graph selects most of the lane for a shared
- * module, which no per-edit budget fits (`tests/PERF.md`). The lean gate and CI still run the whole
- * lane, and `docs/rules/testing-reqs.md` carries the trade.
+ * A spec is selected when its own text names the edited file by any specifier the lane resolves:
+ * the `@/` and `@payload-config` aliases, a relative path, or a repo-relative one. Specifiers are
+ * resolved, never matched by name, so `@/lib/thing-other` cannot select `thing.ts`.
  */
 
 /** What the unit project collects (`vitest.config.mts`). */
@@ -102,7 +94,14 @@ export function readLane(root = REPO_ROOT) {
   return index
 }
 
-/** The specs to run for one edited path, sorted. Empty means the hook spawns nothing. */
+/**
+ * The specs to run for one edited path, sorted. Empty means the hook spawns nothing.
+ *
+ * ⚠ **It does not follow imports.** `src/lib/richEditor/index.ts` selects nothing, though dozens
+ * of specs reach it through a collection. Following the graph selects most of the lane for a
+ * shared module, which no per-edit budget fits (`tests/PERF.md`). The lean gate and CI still run
+ * the whole lane, and `docs/rules/testing-reqs.md` carries the trade.
+ */
 export function selectFrom(rel, lane) {
   if (!isLaneSource(rel)) return []
   return [...new Set(referenceKeys(rel).flatMap((key) => [...(lane.get(key) ?? [])]))].sort()

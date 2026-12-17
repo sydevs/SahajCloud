@@ -40,12 +40,10 @@ export const PROJECT_BRAND_COLORS: Record<ProjectSlug, BrandColors> = {
     light: '#72b3a9',
   },
   'sahaj-atlas': {
-    // Royal Blue - exploration, wisdom. ⚠ Dark enough that white text on both
-    // gradient stops passes WCAG AA (5.3 and 4.8) and APCA (Lc 81 and 78),
-    // while black fails APCA — so the email header and buttons are white by
-    // either measure (owner decision, 2026-12-04). `dark` stays light enough
-    // to be the admin's accent fill: 3.2:1 on the dark theme's page, and under
-    // 7:1 on the light one (`project-theme-contrast.spec.ts`).
+    // Royal Blue - exploration, wisdom. ⚠ White text on both gradient stops passes WCAG AA
+    // (5.3 and 4.8) and APCA (Lc 81 and 78) where black fails APCA, so the email header and
+    // buttons are white by either measure (owner decision, 2026-12-04). `dark` doubles as the
+    // admin's accent fill: 3.2:1 dark theme, under 7:1 light (`project-theme-contrast.spec.ts`).
     primary: '#2b6db5',
     dark: '#2763a5',
     light: '#2e74c2',
@@ -341,12 +339,10 @@ function buildLightScale(anchors: Record<number, string>): ElevationScale {
 }
 
 /**
- * A project's dark scale, from its brand hue: the surface steps at the
- * lightnesses the hand-tuned scales used, then the text steps spread from the
- * dimmest one that clears `TEXT_CONTRAST` on step 50 up to white.
- *
- * The old scales ramped too slowly to reach that floor at all — the Atlas's
- * muted text read at 2.6:1 on the surface behind it.
+ * A project's dark scale, from its brand hue: the surface steps at the lightnesses the
+ * hand-tuned scales used, then the text steps spread from the dimmest one that clears
+ * `TEXT_CONTRAST` on step 50 up to white. The old scales ramped too slowly to reach that
+ * floor at all — the Atlas's muted text read at 2.6:1 on the surface behind it.
  */
 function buildDarkScale(brand: BrandColors): ElevationScale {
   const { h, s } = hexToHsl(brand.primary)
@@ -481,11 +477,10 @@ const SUCCESS_RAMP: Array<[number, number]> = [
 ]
 
 /**
- * Payload's ramp at `SUCCESS_HUE`: each step keeps that step's saturation and
- * its **luminance**, so every contrast a consumer was built against is the one
- * it had. Lightness cannot carry over — a green at a blue's lightness is far
- * brighter, and step 500, which paints every filled bar and status icon, would
- * read 2.6:1 on white where Payload's reads 4.2:1.
+ * Payload's ramp at `SUCCESS_HUE`: each step keeps that step's saturation and its
+ * **luminance**, so every contrast a consumer was built against is the one it had. Lightness
+ * cannot carry over — a green at a blue's lightness is far brighter, and step 500, which
+ * paints every filled bar and status icon, would read 2.6:1 on white where Payload's is 4.2:1.
  */
 function buildSuccessScale(): ThemeColors {
   const light = Object.fromEntries(

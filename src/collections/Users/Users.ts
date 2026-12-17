@@ -79,15 +79,10 @@ export const Users: CollectionConfig = {
       },
     },
     {
-      // Everything this person has ever sent us, of any kind — a contact
-      // message, a subscription, a registration, an event proposal — in one
-      // place, where the `registrations` join this replaced could answer one
-      // of those four questions and made a sender's history look like two
-      // unrelated histories (#723).
-      //
-      // A join can only target a relationship column, which is why
-      // `user-submissions.user` is a real column on every type rather than a
-      // key inside `submissionData`.
+      // Everything this person has ever sent us — message, subscription,
+      // registration, proposal — in one place; the `registrations` join this
+      // replaced answered one of the four, making a sender's history look like
+      // two (#723). A join needs a relationship column, hence `user-submissions.user`.
       name: 'submissions',
       type: 'join',
       collection: 'user-submissions',

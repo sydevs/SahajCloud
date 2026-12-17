@@ -96,9 +96,8 @@ const AdjustedColors: UIFieldClientComponent = ({ field }) => {
  * The preview's latest palette report, or `null` before one arrives.
  *
  * ⚠ **The sender is checked as each message arrives**, against the preview
- * iframe as it is then, so a panel that opens after this field, reloads or is
- * repointed needs no re-subscribe. Any other message the atlas sends leaves the
- * report in place.
+ * iframe as it is then, so a panel opening after this field, reloading or
+ * repointed needs no re-subscribe.
  */
 function useLatestPaletteReport(): unknown {
   const { iframeRef } = useLivePreviewContext()

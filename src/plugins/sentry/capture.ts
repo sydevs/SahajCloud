@@ -1,20 +1,9 @@
 /**
  * The one capture body behind every report this service sends — an exception,
- * a warning, or a notice. It is the only place in `src/` that reaches
+ * a warning, or a notice. Nothing else in `src/` reaches
  * `Sentry.captureException` or `Sentry.captureMessage`, so no site can report
- * at a level, with tags, or without a guard that another site avoids.
- * `captureFailure` classifies a routed failure and reports through here;
- * every other site calls this directly.
- *
- * ⚠ **Never throws.** A site reports either from a path that is otherwise
- * succeeding, or from a `catch` already handling a failure. A telemetry error
- * must neither fail a working operation nor replace the failure the caller is
- * dealing with. The six per-item job sites that captured inline had no such
- * guard, so a Sentry transport error aborted a run written to continue.
- *
- * ⚠ **Not gated on `NEXT_PUBLIC_SENTRY_DSN`**, unlike `sentryPlugin`: the
- * capture is a no-op on an uninitialised SDK, and the logger mirror is the half
- * a deployment without a DSN can still read.
+ * at a level, with tags, or without a guard another site avoids.
+ * `captureFailure` classifies a routed failure and reports through here.
  *
  * ⚠ **Server-side only.** The browser reports through `clientLogger` and the
  * two React error boundaries, which carry a console mirror and a `getClient()`
@@ -41,13 +30,9 @@ export type CaptureSourceTag = 'afterError' | 'handler' | 'job' | 'localApi' | '
 /**
  * A tag is a non-empty string or absent: Sentry has no use for `''`.
  *
- * ⚠ **No `environment` tag.** Every event already carries an `environment`
- * FIELD, set by `Sentry.init` from `deploymentEnvironment()` on the server and
- * `clientDeploymentEnvironment()` in the browser — `sentry.server.config.ts`
- * and `instrumentation-client.ts`. That field is what the environment selector
- * and the alert rules read, so a tag beside it filtered nothing the field did
- * not already (#733 credited the tag with a fix that belongs to those two
- * `init` calls).
+ * ⚠ **No `environment` tag.** `Sentry.init` sets an `environment` FIELD on every
+ * event (`sentry.server.config.ts`, `instrumentation-client.ts`), and that field
+ * is what the environment selector and the alert rules read (#733).
  */
 const sentryTags = (record?: Record<string, string | undefined>): Record<string, string> =>
   Object.fromEntries(
@@ -89,7 +74,17 @@ export type CaptureArgs = CaptureCommon &
       }
   )
 
-/** Report to Sentry, and to the application log where a site asks. Returns whether an event was sent. */
+/**
+ * Report to Sentry, and to the application log where a site asks. Returns whether an event was sent.
+ *
+ * ⚠ **Never throws.** A site reports from a path that is otherwise
+ * succeeding, or from a `catch` already handling a failure, so a telemetry
+ * error must neither fail a working operation nor replace the caller's failure.
+ *
+ * ⚠ **Not gated on `NEXT_PUBLIC_SENTRY_DSN`**, unlike `sentryPlugin`: the
+ * capture is a no-op on an uninitialised SDK, and the logger mirror is the half
+ * a deployment without a DSN can still read.
+ */
 export const capture = (args: CaptureArgs): boolean => {
   const {
     error,
@@ -109,10 +104,9 @@ export const capture = (args: CaptureArgs): boolean => {
   if (logger) {
     try {
       // ⚠ **The error itself, not its message**, so the line carries the stack.
-      // `workerSafeLogger` is the one logger here (`src/payload.config.ts`) and
-      // reduces an Error to name/message/stack/cause under any key — it has no
-      // pino serializers, and no `redact`, so do not reason from pino's rules
-      // about what a key does here.
+      // `workerSafeLogger` (`src/payload.config.ts`) is the one logger here: it
+      // reduces an Error to name/message/stack/cause under any key, and has no
+      // pino serializers and no `redact`, so pino's rules do not apply.
       logger[LOG_METHOD[level]]({
         msg: message,
         ...extra,

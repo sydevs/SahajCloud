@@ -21,11 +21,8 @@ import { buildRegionPath, descendantRegionIds } from '@/lib/atlas/regionTree'
 import type { MapPage } from '@/lib/clients/mapPages'
 
 /**
- *   1 united-kingdom
- *   └─ 2 england
- *       ├─ 3 greater-london
- *       │   └─ 4 camden
- *       └─ 5 yorkshire
+ *   1 united-kingdom ─ 2 england ┬ 3 greater-london ─ 4 camden
+ *                                └ 5 yorkshire
  *   6 france  (separate root, never owned)
  */
 const CHAINS = new Map<number, number[]>([

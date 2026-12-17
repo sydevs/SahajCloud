@@ -7,11 +7,10 @@ import { DEFAULT_WRITE_GUARD_POLICIES } from '@/plugins/writeGuard/policies'
 import { writeGuardBeforeValidate } from '@/plugins/writeGuard/writeGuardPlugin'
 
 /**
- * One endpoint, one error shape. `prepareUserSubmission` refuses the answer
- * pairs no policy path can scan selectively, and raises the same codes as the
- * guard — so a client reading `errors[0].data` must not have to know which of
- * the two refused it. The guard composed the offending field and then dropped
- * it on the way out, which neither a type error nor any other spec could see.
+ * One endpoint, one error shape. `prepareUserSubmission` refuses the answer pairs no
+ * policy path can scan selectively and raises the same codes as the guard, so a client
+ * reading `errors[0].data` need not know which of the two refused it. The guard once
+ * composed the offending field and dropped it on the way out, invisibly to every spec.
  */
 describe('the write guard’s refusal', () => {
   const clientReq = { headers: new Headers(), user: { collection: 'clients' } } as PayloadRequest
@@ -50,18 +49,10 @@ describe('the write guard’s refusal', () => {
   })
 
   /**
-   * ⚠ A `derivedScan` is the ONLY create-time scan of its column, so a verdict
-   * it could not reach must refuse (#948). Both ways in are fail-open
-   * otherwise: a target collection whose config is absent derives no
-   * exemptions and would scan nothing, and a patch that tripped a bound was
-   * scanned only as far as the bound.
-   */
-  /**
-   * ⚠ **A listed `urlScanFields` path has its every string leaf scanned, not
-   * just a string sitting at the path.** The guard runs `beforeValidate`, so the
-   * value is whatever the body said, and `checkNoUrls` skips a non-string
-   * outright — reading the path as a scalar returns `ok` on the patch below.
-   * Every live entry is a scalar today, so this is what the walk is for.
+   * ⚠ **A listed `urlScanFields` path has its every string leaf scanned, not just a
+   * string sitting at the path.** The guard runs `beforeValidate`, so the value is
+   * whatever the body said, and `checkNoUrls` skips a non-string outright — reading the
+   * path as a scalar returns `ok` on the patch below. Every live entry is a scalar today.
    */
   it('scans a non-string value at a listed path', async () => {
     const clientReq = {
@@ -84,6 +75,12 @@ describe('the write guard’s refusal', () => {
     expect(error?.data?.field).toBe('name')
   })
 
+  /**
+   * ⚠ A `derivedScan` is the ONLY create-time scan of its column, so a verdict it could
+   * not reach must refuse (#948). Both ways in are fail-open otherwise: a target
+   * collection with no config derives no exemptions and would scan nothing, and a patch
+   * that tripped a bound was scanned only as far as the bound.
+   */
   describe('a derived scan it could not finish', () => {
     const derivedRefusalFor = async (data: Record<string, unknown>, req = clientReq) => {
       const hook = writeGuardBeforeValidate({

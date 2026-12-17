@@ -1,21 +1,14 @@
 /**
- * Generates the Ed25519 keypair that signs live-preview tokens.
+ * Generates the Ed25519 keypair that signs live-preview tokens. Run `pnpm generate:preview-keypair`
+ * once, then put the **private** key in `LIVE_PREVIEW_SIGNING_KEY` on the Railway service (and in
+ * `.env` for local work), and commit the **public** key into each consumer that verifies tokens.
  *
- * Run once, then:
- * - put the **private** key in `LIVE_PREVIEW_SIGNING_KEY` on the Railway
- *   service (and in `.env` for local work),
- * - commit the **public** key into each consumer that verifies tokens.
- *
- * The public key is not a secret. That is the whole point of signing rather
- * than sharing: the atlas ships as a public bundle, so any key it holds is
+ * The public key is no secret: the atlas ships as a public bundle, so any key it holds is
  * published, and a verification key being published costs nothing.
  *
- *   pnpm generate:preview-keypair
- *
- * ⚠ Rotating invalidates every outstanding token immediately. They live 45
- * minutes, so the blast radius is one editing session — but roll the consumers'
- * public key at the same time, or every panel shows the unavailable page until
- * they catch up.
+ * ⚠ Rotating invalidates every outstanding token immediately. They live 45 minutes, so the blast
+ * radius is one editing session — but roll the consumers' public key at the same time, or every
+ * panel shows the unavailable page until they catch up.
  */
 
 async function main(): Promise<void> {

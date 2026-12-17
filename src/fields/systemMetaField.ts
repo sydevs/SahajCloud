@@ -4,20 +4,16 @@ import type { JSONField } from 'payload'
 import { jsonField } from './jsonField'
 
 /**
- * The namespaced home for system-managed, non-editable, **non-indexable** values
- * on a document — vote tallies, counters, anything a hook maintains that nothing
- * needs to `where` on. Add a namespace here rather than a column.
+ * The namespaced home for system-managed, non-editable, **non-indexable** values: vote
+ * tallies, counters, anything a hook maintains that nothing needs to `where` on — a namespace
+ * here, never a column.
  *
- * The shape is a **JSON Schema**, which is what makes this safe to read with no
- * hand-written guard: Payload generates the exact TypeScript type into
- * `payload-types.ts`, and validates on write, so a mistyped value throws rather
- * than landing in the column.
+ * The shape is a **JSON Schema**, so no hand-written guard is needed: Payload generates the
+ * exact TypeScript type into `payload-types.ts` and validates on write.
  *
- * Never writable through the API, by anyone. System writers pass
- * `overrideAccess`, which skips field access entirely; for everyone else
- * Payload *deletes the key from the incoming patch* rather than nulling the
- * column (`beforeValidate/promise.js`), so a save that never rendered the field
- * cannot wipe it.
+ * Never writable through the API. System writers pass `overrideAccess`, skipping field access;
+ * for everyone else Payload *deletes the key from the patch* rather than nulling the column
+ * (`beforeValidate/promise.js`), so a save that never rendered the field cannot wipe it.
  */
 export function systemMetaField(options: {
   /** Names the generated interface in `payload-types.ts`, and derives the schema's URI. */

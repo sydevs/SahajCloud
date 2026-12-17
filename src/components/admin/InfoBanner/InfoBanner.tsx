@@ -71,12 +71,10 @@ function fromField(field: UIFieldClientProps['field']): InfoBannerProps | null {
 }
 
 /**
- * Payload's `Banner` with an icon, a bold title and a short description — the
- * one notice shape the admin panel uses.
- *
- * The icon sits inside the content rather than in `Banner`'s own `icon` slot,
- * which is a bare flex row with no gap or alignment: fine beside one line, but
- * beside a title and a sentence it strands a small icon at the top left.
+ * Payload's `Banner` with an icon, a bold title and a short description — the one
+ * notice shape the admin panel uses. The icon sits inside the content, not in
+ * `Banner`'s own `icon` slot: that slot is a bare flex row with no gap or
+ * alignment, so beside a title and a sentence it strands the icon at the top left.
  */
 function InfoBanner({ field, ...props }: InfoBannerProps): React.ReactElement | null {
   const banner = field ? fromField(field) : props

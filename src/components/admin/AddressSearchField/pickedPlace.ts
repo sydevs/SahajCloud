@@ -33,10 +33,8 @@ export interface PickedPlace {
 /**
  * Resolve the address subdivision to a code our region dropdown understands.
  * Mapbox usually returns a bare ISO 3166-2 code (`region_code`, e.g. `CA`), but
- * not for every result — so fall back to the country-prefixed
- * `region_code_full` (`US-CA` → `CA`), then to matching the region name against
- * our country-region-data options. This populates `region` whenever Mapbox
- * gives us anything to match on.
+ * not for every result — hence the country-prefixed `region_code_full`
+ * (`US-CA` → `CA`), then the region name matched against our own options.
  */
 function resolveRegionCode(
   region: MapboxContextLayer | undefined,

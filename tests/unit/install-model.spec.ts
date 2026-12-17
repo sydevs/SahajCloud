@@ -24,19 +24,10 @@ import { reportedMountsFor } from '../../src/lib/clients/site'
 import { CANONICAL_FAILURE_LIMIT, EMPTY_PAGE_RECORD } from '../../src/lib/clients/verification'
 
 /**
- * What the Install tab shows, for every state the record can be in.
- *
- * Two of these states cannot be set up by hand in a browser, which is the whole
- * reason the model is a pure function: a report arriving for the chosen page
- * while the tab is open, and one check failing on a region while it passes on
- * the root.
- *
- * ⚠ **Fixture pre-mortem.** `EmbedMetadata` is keyed on `origin + pathname` with
- * a per-mount record carrying `lastSeen` — verified against
- * `src/lib/clients/embedMetadata.ts`, whose `splitMountKey` counterpart in
- * `verification.ts` is what this model parses the keys with. `MapPageRecord`
- * is the generated type, so its `seo.results` rows are the real
- * `{ route, check, status, detail? }`.
+ * What the Install tab shows, for every state the record can be in. Two of those states cannot be
+ * set up by hand in a browser, which is the whole reason the model is a pure function: a report
+ * arriving for the chosen page while the tab is open, and one check failing on a region while it
+ * passes on the root.
  */
 
 const TRACK = tracksFor({
@@ -47,6 +38,11 @@ const TRACK = tracksFor({
   widgetUrl: 'https://sahajatlas.com',
 }).wix
 
+/**
+ * ⚠ **Fixture pre-mortem.** `EmbedMetadata` is keyed on `origin + pathname` with a per-mount
+ * record carrying `lastSeen` — verified against `src/lib/clients/embedMetadata.ts`, whose
+ * `splitMountKey` counterpart in `verification.ts` is what this model parses the keys with.
+ */
 const mount = (key: string, lastSeen: string): EmbedMetadata => ({
   [key]: {
     mode: 'inline',
@@ -76,6 +72,7 @@ const SITE = { domain: 'sahajayoga.ca', page: '/free-classes' }
 const atPage = (record: MapPageRecord | null | undefined): ClientMapPages | null =>
   record ? { 'https://sahajayoga.ca/free-classes': record } : null
 
+/** `MapPageRecord` is generated, so these rows are the real `{ route, check, status, detail? }`. */
 const seo = (results: SeoCheckResult[]): MapPageRecord['seo'] => ({
   at: '2026-10-01T00:00:00.000Z',
   results,

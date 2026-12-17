@@ -91,11 +91,10 @@ describe('Atlas events custom endpoints (OpenAPI)', () => {
 })
 
 describe('LecturePlayerData schema (OpenAPI)', () => {
-  // `endpointSchemas.ts` says to keep this schema in lockstep with
-  // `LecturePlayerData` in `src/lib/lectures/lectureShape.ts`. Only a comment
-  // said so, so adding a field to the type and forgetting the schema — or the
-  // reverse — drifted silently. `additionalProperties: false` does not catch
-  // it: nothing validates a response against this schema at runtime.
+  // Keep this schema in lockstep with `LecturePlayerData` in
+  // `src/lib/lectures/lectureShape.ts`. Only `endpointSchemas.ts` said so, so either
+  // side drifted silently, and `additionalProperties: false` does not catch it:
+  // nothing validates a response against this schema at runtime.
   it('documents exactly the keys the shaper emits', () => {
     const schema = CUSTOM_ENDPOINT_SCHEMAS['LecturePlayerData'] as {
       additionalProperties?: boolean
@@ -165,11 +164,10 @@ describe('limit and page parameters (OpenAPI)', () => {
     expect(pageParameter.schema.maximum).toBe(MAX_CLIENT_PAGE)
   })
 
-  // `limit=0` is payload's "no limit" spelling, refused since #889, so the
-  // published floor is 1. `page` is 1-based, and 0 still reaches the server:
-  // `find.js` reads it as page 1, and `assertWithinBound` admits it because
-  // one rule covers both numbers. So these two 1s mean different things —
-  // `limit` publishes a bound the gate enforces, `page` publishes a shape.
+  // `limit=0` is payload's "no limit" spelling, refused since #889, so the floor
+  // is 1. `page` is 1-based and 0 still reaches the server: `find.js` reads it as
+  // page 1, and `assertWithinBound` admits it under one rule covering both. So the
+  // two 1s differ — `limit` publishes a bound the gate enforces, `page` a shape.
   it('publishes limit=1 as the floor and keeps page 1-based', () => {
     expect(limitParameter.schema.minimum).toBe(1)
     expect(pageParameter.schema.minimum).toBe(1)
@@ -238,11 +236,10 @@ describe('rootEndpointPathsFrom', () => {
 })
 
 describe('transcripts (OpenAPI)', () => {
-  // ⚠ **ALWAYS_HIDDEN_COLLECTIONS is now the only tier hiding it.** The
-  // collection joined the two projects that carry `meditations`, so the project
-  // tier publishes it — a transcript is read alongside its recording, and the
-  // spec is deliberately still silent about the base paths, because a reader
-  // reaches a transcript through the meditation it belongs to.
+  // ⚠ **ALWAYS_HIDDEN_COLLECTIONS is now the only tier hiding it.** The collection
+  // joined the two projects carrying `meditations`, so the project tier publishes it.
+  // The spec stays silent about the base paths on purpose: a reader reaches a
+  // transcript through the meditation it belongs to.
   const baseSpec = () =>
     ({
       openapi: '3.1.0',
@@ -284,10 +281,9 @@ describe('transcripts (OpenAPI)', () => {
   })
 
   // No transcript endpoint exists since #968, so this guards the one #984 may
-  // re-add: a manager-only action reaches the spec only through an explicit
-  // opt-in. `POST /api/user-submissions/:id/review` was the precedent,
-  // deliberately absent for the same reason until #909 deleted it outright.
-  // `framesByNarrator` is listed because it admits published clients.
+  // re-add: a manager-only action reaches the spec only by explicit opt-in.
+  // `POST /api/user-submissions/:id/review` was the precedent, absent for the same
+  // reason until #909 deleted it. `framesByNarrator` is listed: it admits clients.
   it('publishes neither transcript endpoint', () => {
     expect(documentedPaths()['/api/meditations/{id}/transcribe']).toBeUndefined()
   })

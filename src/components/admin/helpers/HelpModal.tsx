@@ -21,19 +21,17 @@ import { refusalMessage, sendJson } from './payloadApi'
  * The "Need help?" form: a message box whose Send emails the support inbox,
  * with `Reply-To` set to the signed-in manager (`POST /api/managers/help-request`).
  *
- * It replaced a bare `mailto:` link, which on a device with no mail app set up
- * failed with "cannot compose an email" and left the manager with nothing.
+ * A bare `mailto:` link was the alternative, and on a device with no mail app set
+ * up it failed with "cannot compose an email" and left the manager with nothing.
  * The address and a Copy button stay in view until the message is sent, so a
- * failed send still leaves a way through.
- *
- * Each caller passes its own `slug`, since two can be mounted on one page (the
- * header's and a manager page's notice), and opens it with
- * `useModal().openModal(slug)`. ⚠ **The `zIndex` is what puts it above a
- * drawer**, as Payload's own `ConfirmationModal` does: a bare modal sits at
- * `--z-modal`, beneath every drawer, and the notice's form opens from one.
+ * failed send still leaves a way through. Each caller passes its own `slug`, since
+ * two can be mounted on one page, and opens it with `useModal().openModal(slug)`.
  */
 export function HelpModal({ slug }: { slug: string }): React.ReactElement {
   const { closeModal, isModalOpen } = useModal()
+  // ⚠ **The `zIndex` is what puts this above a drawer**, as Payload's own
+  // `ConfirmationModal` does: a bare modal sits at `--z-modal`, beneath every
+  // drawer, and the notice's form opens from one.
   const drawerDepth = useDrawerDepth()
   // Here rather than in the form, so a draft survives the modal closing.
   const [message, setMessage] = useState('')

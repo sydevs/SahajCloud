@@ -5,21 +5,14 @@ import { SUBTLE_SYSTEM_NODE_OPTIONS } from '@/lib/subtleSystem'
 import type { Frame, Meditation } from '@/payload-types'
 
 /**
- * Pure helper that converts a meditation's frames timeline into a
- * `{ slug → on-screen seconds }` map, used to weight lecture clips by
- * topical overlap (see Meditations/endpoints/lectures.ts).
+ * A meditation's frames timeline as a `{ slug → on-screen seconds }` map, which
+ * weights lecture clips by topical overlap (Meditations/endpoints/lectures.ts).
  *
- * Input contract:
- *   - `frames` are sorted by `timestamp` ascending. Each frame's on-screen
- *     window runs until the next frame's timestamp; the last frame extends
- *     to `duration`.
- *   - `subtleSystemNode` is either a populated object with a `slug`, an
- *     unpopulated id, or null. Only populated objects with a string `slug`
- *     contribute weight — unpopulated/null frames are skipped silently
- *     (the caller must populate at depth 1).
+ * `frames` must arrive sorted by `timestamp` ascending: each frame holds the screen
+ * until the next one's timestamp, and the last until `duration`.
  *
- * Returns `{}` when frames are empty, duration ≤ 0, or no frames have a
- * populated node.
+ * A frame contributes only while its `subtleSystemNode` is a populated object with a
+ * string `slug`, so the caller must read the frames at depth 1.
  */
 export type FrameWithNode = {
   timestamp: number

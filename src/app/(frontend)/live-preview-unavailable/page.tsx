@@ -3,25 +3,9 @@ import React from 'react'
 /**
  * What the Live Preview panel shows when a document has no URL to point at.
  *
- * ## Why a page, and not `null`
- *
- * Returning `null` from `admin.livePreview.url` does more than leave the panel
- * blank. `setLivePreviewURL` calls `setIsLivePreviewing(false)`, and an effect
- * then **persists `editViewType: 'default'` as that editor's preference** — so
- * live preview is off the next time they open *any* document of that
- * collection, and they have to find the eye icon again. On a first render a
- * falsy URL hides the toggle entirely, with no explanation at all.
- *
- * That matters most where it is most confusing. `pages` autosaves every 60
- * seconds and the URL re-resolves on each save, so an editor who clears the
- * slug field to retype it can lose the panel — and their stored preference —
- * mid-edit, with nothing on screen saying why.
- *
- * ## Why it is hosted here
- *
- * Same origin as the admin, so the CSP `frame-src` already allows it
- * (`'self'`), and a consumer site never has to carry a route whose only job is
- * to explain a CMS-side problem.
+ * Not `null`: that persists `editViewType: 'default'` as the editor's
+ * preference, so the panel stays shut for every document in the collection.
+ * `pages` autosaves, so clearing a slug to retype it loses it mid-edit.
  */
 
 /** Explanations, keyed by the `reason` the URL builder passed. */
@@ -68,6 +52,7 @@ const FALLBACK = {
 /** Never a URL to point a crawler at, and it is reachable unauthenticated. */
 export const metadata = { robots: { index: false, follow: false } }
 
+/** Hosted on the admin's own origin, which its CSP `frame-src 'self'` allows. */
 export default async function LivePreviewUnavailablePage(props: {
   searchParams: Promise<{ reason?: string }>
 }) {

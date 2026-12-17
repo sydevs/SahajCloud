@@ -230,13 +230,11 @@ function loadOpenProposals(req: PayloadRequest, adminUnmanaged?: number[]) {
 }
 
 /**
- * The newest rows a predicate holds, for one of the admin's two submission
- * lists.
+ * The newest rows a predicate holds, for one of the admin's two submission lists.
  *
- * ⚠ **Bounded, and `pagination: false`.** Nothing caps how many rows one spam
- * wave or one provider outage leaves, and an admin's home is not where an
- * unbounded read belongs — but nothing reads `totalDocs` either, and the
- * paginated form pays for a `countDistinct` beside the rows to produce it.
+ * ⚠ **Bounded, and `pagination: false`.** Nothing caps how many rows one spam wave or one
+ * provider outage leaves, and an admin's home is no place for an unbounded read — but
+ * nothing reads `totalDocs`, and the paginated form pays a `countDistinct` to produce it.
  */
 async function readSubmissions<T extends SubmissionSelect>(
   req: PayloadRequest,
@@ -308,16 +306,10 @@ function loadFailedDeliveries(req: PayloadRequest): Promise<OpenItemRow[]> {
 }
 
 /**
- * The atlas services whose map is missing or whose last SEO checks failed: a
- * service scope's own, or every one for an admin (#1055). Read off the stored
- * verification, so nothing here renders a page.
- *
- * An admin's list also holds every service no check has confirmed or missed
- * yet, to follow up. A service manager's digest leaves those out: the Install
- * tab already says so.
- *
- * ⚠ **A track with no search listings is never a search problem**, whatever
- * the snapshot holds, as on the Install tab (`installModel.ts`).
+ * The atlas services whose map is missing or whose last SEO checks failed — a service
+ * scope's own, or every one for an admin (#1055), read off the stored verification so
+ * nothing here renders a page. An admin's list also holds every service no check has
+ * confirmed or missed yet; a service manager's digest leaves those out to the Install tab.
  */
 async function readServiceRows(
   args: OverviewArgs & { scope: Extract<OverviewScope, { role: 'admin' | 'service' }> },
@@ -371,6 +363,8 @@ async function readServiceRows(
     }
     const seo = verification?.seo
     // No track yet means the install is unfinished, which is not a problem to report.
+    // ⚠ A track with no search listings is never a search problem either, whatever the
+    // snapshot holds, as on the Install tab (`installModel.ts`).
     const searchProblem =
       Boolean(doc.site?.track) &&
       hasSearchListings(doc.site?.track) &&

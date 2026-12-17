@@ -67,29 +67,24 @@ export const MACHINE_SPAM_DAYS = 90
 export const PROPOSAL_DAYS = 30
 
 /**
- * The sweeps, in the order they run. **Machine-spam first**, which makes the
- * windows disjoint by construction rather than by reading two `status` clauses
- * together.
+ * The sweeps, in the order they run. **Machine-spam first**, so the windows are
+ * disjoint by construction rather than by reading two `status` clauses together.
  *
- * ⚠ **A machine refusal is `spam` and a manager's decline is `rejected`**, so
- * each reaches exactly one window. That separation is what lets a declined
- * proposal go at 30 days with the rest of its type, rather than waiting out the
- * spam window because nothing cheap could tell the two refusals apart.
+ * ⚠ **A machine refusal is `spam` and a manager's decline is `rejected`**, so each
+ * reaches exactly one window — and a declined proposal goes at 30 days with the
+ * rest of its type instead of waiting out the spam window.
  *
- * ⚠ **`failed` is deliberately in no window**: it means we accepted a
- * submission, told nobody, and delivered nothing. It stays until a manager
- * resolves it.
+ * ⚠ **`failed` is deliberately in no window**: we accepted a submission, told
+ * nobody, and delivered nothing. It stays until a manager resolves it.
  */
 export const PURGE_WINDOWS: PurgeWindow[] = [
   {
     days: MACHINE_SPAM_DAYS,
     name: 'machineSpam',
     // ⚠ The one window that names no type, and the only one that may. A
-    // registration is an attendance record and a subscribe row is a consent
-    // record, kept for ever — but a `spam` one of either is neither, because
-    // nobody came and nobody subscribed. It is evidence like any other
-    // refusal, and ages out with the rest. `confirmed_spam` is an admin
-    // agreeing with that refusal, so it ages out on the same clock.
+    // registration is an attendance record and a subscribe row a consent record,
+    // kept for ever — but a `spam` one of either is neither, because nobody came and
+    // nobody subscribed. `confirmed_spam` is an admin agreeing, so it ages out on the same clock.
     where: (cutoff) => ({
       status: { in: ['spam', 'confirmed_spam'] },
       createdAt: { less_than: cutoff },
@@ -116,17 +111,15 @@ export const PURGE_WINDOWS: PurgeWindow[] = [
 ]
 
 /**
- * ⚠ **The users sweep is the half that makes retention mean anything**, and it
- * is why a collection's retention may carry hooks at all. A contact row's
- * retention promise is about the person who sent it, and every submission
- * upserts its sender into `users` — so deleting the message while keeping the
- * address would leave the personal data behind and the promise unkept.
- *
- * ⚠ **So the task reports a collection that declares no retention of its own.**
- * `users` is swept from here: an orphan ages nothing, going when its last
- * referencing submission goes, and retention windows are all the sweep reads.
+ * ⚠ **The users sweep is the half that makes retention mean anything**, and why a
+ * collection's retention may carry hooks at all. A contact row's promise is about
+ * the person who sent it, and every submission upserts its sender into `users`, so
+ * deleting the message while keeping the address leaves the personal data behind.
  */
 const USER_SUBMISSIONS_RETENTION: RetentionConfig = {
+  // ⚠ So the task reports a collection that declares no retention of its own.
+  // `users` is swept from here: an orphan ages nothing, going when its last
+  // referencing submission goes, and retention windows are all the sweep reads.
   hooks: orphanedUserHooks,
   windows: PURGE_WINDOWS,
 }
@@ -164,19 +157,18 @@ const NOT_SPAM: WorkflowButton = {
   buttonStyle: 'secondary',
 }
 
-/**
- * What an admin may do with a row the spam check refused, on every intake.
- *
- * Keyed on `SpamReviewStatus` rather than the whole vocabulary, so a third
- * spam status is a compile error here instead of one nobody can settle. The two
- * members are offered different decisions: there is nothing left to confirm
- * once an admin has.
- */
 const RESEND_STAGES: WorkflowRule<UserSubmission['status']>['stages'] = stagesFor(
   RESEND_FROM,
   RESEND_BUTTONS,
 )
 
+/**
+ * What an admin may do with a row the spam check refused, on every intake.
+ *
+ * Keyed on `SpamReviewStatus` rather than the whole vocabulary, so a third spam
+ * status is a compile error here instead of one nobody can settle. The two members
+ * are offered different decisions: nothing is left to confirm once an admin has.
+ */
 const SPAM_STAGES: Record<SpamReviewStatus, WorkflowButton[]> = {
   spam: [
     NOT_SPAM,
@@ -192,20 +184,16 @@ const SPAM_STAGES: Record<SpamReviewStatus, WorkflowButton[]> = {
 /**
  * Which buttons a reviewer is offered at which status.
  *
- * ⚠ **Built from the move table, never from a list of its own.** Which
- * statuses a reviewer may accept from, and which they may re-open, are
- * `SUBMISSION_MACHINE`'s answer — so a hand-written map here could offer a
- * button whose transition the guard then refuses, or leave a newly-open status
- * with no button at all (#1121).
- *
- * The two spam statuses are in `REOPENABLE_REVIEW_STATUSES` too, so they get a
- * Reopen here. An admin sees `SPAM_STAGES` on such a row instead, since that
- * rule comes first; a region manager reviewing a refused **proposal** sees this
- * Reopen, which is the move the table grants them — the admin-only gate
- * covers settling a refusal, not re-opening a proposal.
+ * ⚠ **Built from the move table, never from a list of its own** (#1121): a
+ * hand-written map could offer a button whose transition `SUBMISSION_MACHINE`
+ * then refuses, or leave a newly-open status with no button at all.
  */
 const REVIEW_STAGES: WorkflowRule<UserSubmission['status']>['stages'] = {
   ...stagesFor(reviewableFrom('review', 'accepted'), REVIEW_BUTTONS),
+  // The two spam statuses are in `REOPENABLE_REVIEW_STATUSES` too, so they get a
+  // Reopen here. An admin sees `SPAM_STAGES` instead, since that rule comes first;
+  // a region manager reviewing a refused **proposal** sees this Reopen — the
+  // admin-only gate covers settling a refusal, not re-opening a proposal.
   ...stagesFor(reviewableFrom('review', 'pending'), REOPEN_BUTTONS),
   // A stage with no action, not a missing one: Payload's own ⋯ menu carries this
   // row's Delete, for whoever holds the grant.
@@ -217,89 +205,44 @@ const REVIEW_STAGES: WorkflowRule<UserSubmission['status']>['stages'] = {
  * cannot express: clearing the plugin's `access` block and dropping its
  * `sendEmail` hook. Both are stated here and nowhere else.
  *
- * **One definition, shared with the test harness**, which builds its own
- * Payload config (`tests/utils/testHelpers.ts`) — a plugin configured in only
- * one of the two behaves differently under test than in production, which is
- * the trap `REGION_NESTED_DOCS_CONFIG` exists to avoid for nested-docs.
+ * **One definition, shared with the test harness**, which builds its own Payload
+ * config (`tests/utils/testHelpers.ts`) — a plugin configured in only one of the
+ * two behaves differently under test than in production.
  *
  * ⚠ Register it **before** `accessPlugin`, which must be last so it sees the
  * collections this creates.
- *
- * ⚠ **The plugin's own `access` block is cleared below, and without that every
- * access rule this repo writes for `user-submissions` is decorative.**
- *
- * `accessPlugin` composes `{ ...createAccessConfig(slug, …), ...collection.access }`
- * — a collection's own `access` wins, by design, so a hand-written override is
- * never clobbered. The form-builder plugin always supplies one, and it is not
- * an override anybody chose here. All three of its entries matter:
- *
- * - **`create: () => true`** — an *anonymous*, unauthenticated create. The
- *   write guard only inspects writes by an authenticated client, so this is
- *   also a captcha-free one. This is the entry that most needs clearing.
- * - **`read: ({ req: { user } }) => !!user`** — read for any authenticated
- *   user, every API client included, on a table of unscreened stranger
- *   messages and registrant addresses. It outranks the role table, the per-row
- *   manager scope and project-membership read alike.
- * - **`update: () => false`** — nothing could ever update a submission.
- *   Clearing it hands `update` to the roles that hold it, which is a real
- *   behaviour change from `form-submissions` and the reason `type`,
- *   `status` and the rest carry field-level access.
- *
- * `access: {}` hands the collection back to RBAC.
- * `tests/int/user-submissions-access.int.spec.ts` reads rows back through
- * `overrideAccess: false` rather than asserting the grants, which is what
- * catches this.
- *
- * `forms` keeps its plugin `access` (`read: () => true`): a public site renders
- * a form anonymously, so that one IS the intended rule.
- *
- * ⚠ Both the clear and the hook removal key on the literal slug
- * `user-submissions`. Renaming the collection without changing them silently
- * restores the anonymous create above.
- *
- * ⚠ **`applyReviewDecision` is listed in the `afterChange` array below, not in
- * `formSubmissionOverrides`.** The replacement below discards whatever that
- * array held, so a review hook declared there would never run — and the review
- * surface would be buttons that moved a status and applied nothing.
- *
- * ⚠ The plugin's `sendEmail` afterChange hook is removed below — as
- * `afterChange: []`, which discards the whole array — and stripping `emails` is
- * not enough on its own. `sendEmail` is the only afterChange the plugin
- * registers and this repo adds none, so nothing else is lost today; a future
- * `formSubmissionOverrides.hooks.afterChange` would be, so add it here rather
- * than there.
- *
- * That hook runs on **every** create, ahead of anything this repo registers,
- * and its first act is to load `data.form` and spread `data.submissionData`.
- * Both are optional here — a registration or proposal names an event and no
- * form — so on two of the four types it throws, is caught by its own handler,
- * and logs `Error while sending one or more emails` once per submission. It
- * would also cost a `forms` lookup per create for a feature that is off.
- *
- * Nothing is swallowed by removing it. `emails` does not exist on `forms`, so
- * no email can be authored, so there is provably nothing for it to send — the
- * concern behind "never suppress with `beforeEmail`" is a message somebody
- * wrote going missing, and none can be written. Delivery belongs to the queue.
  */
 export const formsPlugin = (): Plugin => async (config) => {
   const withForms = await formBuilder(config)
 
   return {
     ...withForms,
+    // ⚠ Both the clear and the hook removal key on the literal slug
+    // `user-submissions`. Renaming the collection without changing them silently
+    // restores the plugin's anonymous create.
     collections: withForms.collections?.map((collection) =>
       collection.slug === 'user-submissions'
         ? {
+            // `accessPlugin` composes `{ ...createAccessConfig(slug, …), ...collection.access }`,
+            // so a collection's own `access` wins by design and the plugin's block below has
+            // to be cleared rather than overridden — `tests/int/user-submissions-access.int.spec.ts`
+            // reads rows back through `overrideAccess: false`, which is what catches it.
             ...collection,
+            // ⚠ **Without this, every access rule this repo writes for `user-submissions`
+            // is decorative.** The plugin supplies an anonymous, captcha-free
+            // `create: () => true` and a `read` for any authenticated user, every API client
+            // included; clearing `update: () => false` is why `type` and `status` carry field access.
             access: {},
-            // The plugin's `sendEmail` is dropped by replacing the array, not by
-            // filtering it — see the docblock above. This repo's own afterChange
-            // hooks therefore have to be listed *here*, not in
-            // `formSubmissionOverrides`, where this replacement would discard
-            // them. Order matters: the spawned subscribe row is created inside
-            // the registration's transaction, so it exists before the queue kick
-            // below could ever run.
+            // This repo's own afterChange hooks have to be listed *here*, not in
+            // `formSubmissionOverrides`: replacing the array is what drops the plugin's
+            // `sendEmail`, and it would discard these too. Order matters — the subscribe
+            // row is spawned inside the registration's transaction, before the queue kick.
             hooks: {
               ...collection.hooks,
+              // ⚠ The plugin's `sendEmail` goes with the array it sat in, and stripping the
+              // `emails` field is not enough: it loads `data.form` and spreads
+              // `data.submissionData` on every create, absent on a registration or proposal,
+              // so it threw once per submission. No `emails` field means no email to send.
               afterChange: [
                 // First: it may swap in an existing registration as `doc`,
                 // which every hook below must act on (the hook says why).
@@ -320,22 +263,18 @@ export const formsPlugin = (): Plugin => async (config) => {
 /**
  * The plugin's own options — everything expressible as configuration.
  *
- * **The submissions collection is renamed `user-submissions`** (#723). It is
- * the one intake for every public write — contact, subscribe, registration,
- * proposal — and not every one of those comes from an authored form, which is
- * why the plugin's own name no longer fits. See
- * `src/collections/UserSubmissions/`.
- *
- * `formOverrides.fields` strips the plugin's `emails` array. Why, and what that
- * does and does not buy, is stated once in `src/collections/Forms/fields.ts`,
- * which owns that list — it is **not** what disables `sendEmail`. `formsPlugin`
- * above removes the hook.
+ * **The submissions collection is renamed `user-submissions`** (#723): it is the one
+ * intake for every public write, and not every one of those comes from an authored
+ * form, so the plugin's own name no longer fits (`src/collections/UserSubmissions/`).
  */
 const formBuilder = (config: Parameters<Plugin>[0]) =>
   formBuilderPlugin({
     defaultToEmail: CONTACT_EMAIL,
     formOverrides: {
       admin: { group: 'Content', enableRichTextRelationship: true },
+      // This strips the plugin's `emails` array. Why, and what that does and does not
+      // buy, is stated once in `src/collections/Forms/fields.ts`, which owns the list —
+      // it is **not** what disables `sendEmail`; `formsPlugin` above removes the hook.
       fields: formFields,
       hooks: { beforeValidate: [validateFormAction] },
     },
@@ -361,12 +300,10 @@ const formBuilder = (config: Parameters<Plugin>[0]) =>
               clientProps: {
                 fallback: 'save',
                 rules: [
-                  // First, because settling a refusal is one decision on every
-                  // intake and it outranks re-opening one: a reader looking at
-                  // a refused proposal is asked whether it is spam, not whether
-                  // to review it. Admin-only on both sides of the wire — only
-                  // an admin may make the move (`SUBMISSION_MACHINE`), so only an admin
-                  // is offered it.
+                  // First, because settling a refusal is one decision on every intake and
+                  // outranks re-opening one: a reader looking at a refused proposal is asked
+                  // whether it is spam, not whether to review it. Admin-only on both sides of
+                  // the wire — only an admin holds the move (`SUBMISSION_MACHINE`).
                   { stages: SPAM_STAGES, when: { userType: 'admin' } },
                   { stages: REVIEW_STAGES, when: { equals: 'proposal', field: 'type' } },
                   // Last, and after the review rule on purpose: a *proposal*
@@ -380,30 +317,18 @@ const formBuilder = (config: Parameters<Plugin>[0]) =>
             },
           },
         },
-        // Live Preview renders the event **as an accepted proposal would leave
-        // it**. The widget cannot fetch the row back — a new-event proposal has
-        // no Event id, and API clients hold create-only here — so Payload's own
-        // postMessage carries the merged event in `previewEvent` instead.
-        //
-        // ⚠ The one preview that keeps a dedicated route, for that reason.
-        //
-        // ⚠ `path: null` does **not** close the panel — `livePreviewUrl` never
-        // returns a falsy URL, because Payload would persist that as the
-        // editor's preference for the whole collection. The other three
-        // intakes land on the explanation page instead, which is why they need
-        // a `reason` of their own: `no-path` tells a reader to fill in a slug.
-        //
-        // `openByDefault` is deliberately absent. It is collection-wide and
-        // cannot branch on `type`, so opening it for the reviewer's benefit
-        // would greet every contact, subscribe and registration row with that
-        // explanation page. A conditioned `previewTargetField` opens the panel
-        // for `proposal` alone instead, and a second closes it for the other
-        // three — `proposalPreviewTargetField` and `closedPreviewTargetField` in
-        // `UserSubmissions/fields.ts`.
+        // Live Preview renders the event **as an accepted proposal would leave it**. The
+        // widget cannot fetch the row back — a new-event proposal has no Event id, and API
+        // clients hold create-only here — so Payload's own postMessage carries the merged
+        // event in `previewEvent` instead. ⚠ The one preview that keeps a dedicated route.
         livePreview: {
           url: ({ data, locale }) =>
             livePreviewUrl({
               base: serverEnv.SAHAJATLAS_URL,
+              // ⚠ `null` does **not** close the panel — `livePreviewUrl` never returns a
+              // falsy URL, because Payload would persist that as the editor's preference for
+              // the whole collection. The other three intakes land on the explanation page,
+              // which is why they need a `reason`: `no-path` tells a reader to fill in a slug.
               path: data?.type === 'proposal' && typeof data?.id === 'number' ? 'preview' : null,
               params: {
                 collection: 'user-submissions',
@@ -418,23 +343,20 @@ const formBuilder = (config: Parameters<Plugin>[0]) =>
       // Retention is declared beside the windows' own reasons, and read by
       // `cleanupCollections` off the built config.
       custom: { retention: USER_SUBMISSIONS_RETENTION },
+      // `openByDefault` is deliberately absent: it is collection-wide and cannot branch on
+      // `type`, so it would greet every contact, subscribe and registration row with the
+      // explanation page. `proposalPreviewTargetField` opens the panel for `proposal` alone
+      // and `closedPreviewTargetField` closes it for the other three (`UserSubmissions/fields.ts`).
       fields: userSubmissionFields,
-      // Order matters: the reach check refuses a forbidden target before
-      // `prepareUserSubmission` upserts a `users` row for its sender.
-      //
-      // `proposed` is a patch of real Events fields, so an ungated public POST
-      // stores what the accept path later applies to an Event with a manager's
-      // authority behind it — a submitter who could set `verificationStage` or
-      // `registrationMode` would be minting a verified listing, or redirecting
-      // every would-be registrant to a site of their choosing. The gate derives
-      // its allowlist from the live Events config, so there is nothing here to
-      // keep in step.
+      // `proposed` is a patch of real Events fields, so an ungated public POST stores what
+      // the accept path later applies with a manager's authority behind it — a submitter
+      // setting `verificationStage` or `registrationMode` would mint a verified listing. The
+      // gate's allowlist comes from the live Events config — nothing here to keep in step.
       hooks: {
-        // `gateRegistration` before `prepareUserSubmission` — both are
-        // `beforeValidate`, and Payload runs every one of those ahead of every
-        // `beforeChange`, so a refusal has to live in this array to come first.
-        // See the hook for why the ordering is about cost rather than
-        // correctness.
+        // `gateRegistration` before `prepareUserSubmission` — both are `beforeValidate`, and
+        // Payload runs every one of those ahead of every `beforeChange`, so a refusal has to
+        // live in this array to come first: the reach check refuses a forbidden target before
+        // a `users` row is upserted for its sender. The hook says why that is about cost.
         beforeValidate: [
           validateProposal,
           gateRegistration,

@@ -1,30 +1,10 @@
 #!/usr/bin/env node
 /**
- * Redeem a sign-in link for a session token — printed, or handed straight to a
- * seed run.
- *
- * A remote seed run needs a manager's session token, and a manager has no
- * password (#840). The token used to come from signing in with a browser and
- * copying the `payload-token` cookie out of devtools. This sends the same
- * `POST` the sign-in page's button sends (`src/plugins/login/endpoints/redeem.ts`)
- * and reads the cookie off the redirect instead.
- *
- * It grants nothing the link does not: the route is the public one the sign-in
- * page posts to, and the link is the credential.
- *
- * ⚠ **It spends the link.** A sign-in link works once, so the one redeemed here
- * cannot also sign a browser in.
- *
- * ⚠ **Nothing is written to disk.** The session expires within hours, so a
- * saved copy goes stale and is read later as a credential that no longer
- * works. With `--seed`, everything after it goes to `pnpm seed`, which gets
- * `ADMIN_TOKEN` and `SAHAJCLOUD_URL` from the link in its own environment —
- * the token is never printed, and the target is always the server the token is
- * valid on. Without it, the token goes to stdout for
- * `export ADMIN_TOKEN=$(…)`. Everything else goes to stderr.
- *
- * `--seed` runs `pnpm seed` and nothing else, so a permission rule for this
- * script's prefix cannot be used to run an arbitrary command.
+ * Redeem a sign-in link for a session token — printed, or handed straight to a seed run.
+ * A remote seed run needs a manager's session token, and a manager has no password (#840).
+ * This sends the `POST` the sign-in page's own button sends
+ * (`src/plugins/login/endpoints/redeem.ts`), so it grants nothing the link does not.
+ * ⚠ **It spends the link**, which works once, and saves nothing: a session expires in hours.
  *
  * Usage (quote the link: zsh reads `?` as a glob):
  *   pnpm -s tsx scripts/redeem-signin-link.ts '<sign-in link>'
@@ -81,12 +61,16 @@ async function main(): Promise<void> {
   // The seed route admits `type: 'admin'` and nothing else.
   if (user.type !== 'admin') say('⚠ Not an admin: the seed route will answer 403.')
 
+  // Only the token reaches stdout, for `export ADMIN_TOKEN=$(…)`; everything else is stderr.
   if (!seedArgs) {
     process.stdout.write(`${session}\n`)
     return
   }
 
   say(`→ pnpm seed ${seedArgs.join(' ')}  (against ${origin})\n`)
+  // `pnpm seed` and nothing else, so a permission rule for this script's prefix cannot run
+  // an arbitrary command. The token is never printed, and the target is always the server
+  // it is valid on.
   const child = spawn('pnpm', ['seed', ...seedArgs], {
     // `seeds/env.ts` ranks the process environment above `.env.local`, so a
     // stale file can neither replace this token nor aim it at another server.

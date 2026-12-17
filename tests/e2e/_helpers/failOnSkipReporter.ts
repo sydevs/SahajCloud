@@ -3,19 +3,15 @@ import type { FullResult, Reporter, TestCase, TestResult } from '@playwright/tes
 /**
  * Fails the smoke run when a spec skipped itself against a real preview.
  *
- * A skip is invisible in a green job. Playwright's `github` reporter prints
- * `3 skipped` and emits a `::notice`, but the run still exits 0 — which is how
- * three specs went a long time without asserting anything (#704).
+ * A skip is invisible in a green job: Playwright's `github` reporter prints `3 skipped` and
+ * exits 0, which is how three specs went a long time without asserting anything (#704).
  *
- * The gate is `PREVIEW_URL`. With one set, a deployed environment answered, so
- * there is nothing a spec may legitimately skip for. Without one, the run is
- * either a local pass over `localhost:3000` or a job with no preview, and the
- * two `error-disclosure` specs skip on purpose — `debug` is on by design in a
- * development server, so their assertion would be correct and inapplicable at
- * once. That case is the CI job's `::warning` to report, not this reporter's.
+ * The gate is `PREVIEW_URL`: with one set, a deployed environment answered, so nothing is
+ * legitimately skippable. Without one, the two `error-disclosure` specs skip on purpose —
+ * `debug` is on by design in a development server — and an absent preview is the CI job's
+ * `::warning` to report, not this reporter's.
  *
- * Driven directly by `tests/unit/fail-on-skip-reporter.spec.ts`, because the
- * failure mode this guards against is silence.
+ * Driven by `tests/unit/fail-on-skip-reporter.spec.ts`, since the failure it guards is silence.
  */
 export default class FailOnSkipReporter implements Reporter {
   private readonly skipped = new Set<TestCase>()

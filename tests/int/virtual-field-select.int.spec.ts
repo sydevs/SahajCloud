@@ -2,14 +2,12 @@
  * A computed field is selectable on its own because its own declaration
  * installs the repair (#1084), wherever that field is mounted.
  *
- * `images` is the case no collection could have fixed for itself: `url` is
- * declared by a shared factory, so the `url`→`filename` co-select was owed by
- * every caller on all eight upload collections (`docs/rules/endpoints.md`).
- * Nothing but the factory knows `filename` is what the hook reads.
+ * `images` is the case no collection could have fixed for itself: `url` comes from a
+ * shared factory, so the `url`→`filename` co-select was owed by every caller on all
+ * eight upload collections (`docs/rules/endpoints.md`), and only the factory knows it.
  *
- * The per-collection declarations are pinned where each collection's own reads
- * are — `events`, `pages`, `meditations` and `meditation-transcripts` each have
- * a case of their own. What `virtualFieldsPlugin` collects and mounts is
+ * The per-collection declarations are pinned where each collection's own reads are.
+ * What `virtualFieldsPlugin` collects and mounts is
  * `tests/unit/virtual-field-declarations.spec.ts`.
  */
 import type { Payload } from 'payload'

@@ -8,23 +8,15 @@ export interface VirtualFieldCustom {
 }
 
 /**
- * Declare the stored fields this computed field's `afterRead` hook reads.
+ * Declare the stored fields this computed field's `afterRead` hook reads, so
+ * `virtualFieldsPlugin` can put them back into an include-mode `select`: a field
+ * is selectable on its own wherever it is mounted, and no collection restates
+ * what its own fields read — which is how #1084 happened. A field in a group or
+ * tab names its inputs by its own full path (`address.roomTranslations`). A
+ * function, not a literal, because a misspelled key in `custom` declares nothing.
  *
- * `virtualFieldsPlugin` installs the hook that puts them back into an
- * include-mode `select`, so a field is selectable on its own wherever it is
- * mounted and no collection has to restate what its own fields read — which is
- * how #1084 happened. A field inside a named group or tab is keyed by its own
- * path, and names its inputs the same way: `address.roomTranslations`, not
- * `roomTranslations`.
- *
- * A function rather than a literal because `custom` is `Record<string, any>`:
- * a misspelled key there is a field that declares nothing, silently, and only
- * a caller's own co-select would be keeping it non-null.
- *
- * ⚠ **The input is returned too, so it is part of the response.** There is no
- * way to select a field for a hook alone. Name only what the hook truly reads:
- * a large column named here is paid for by every caller who selects the field
- * deriving from it.
+ * ⚠ **The input is returned too** — no field can be selected for a hook alone.
+ * Name only what the hook reads: every caller of the derived field pays for it.
  */
 export function virtualFieldInputs(...inputs: string[]): VirtualFieldCustom {
   return { virtualFieldInputs: inputs }

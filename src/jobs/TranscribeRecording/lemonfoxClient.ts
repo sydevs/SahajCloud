@@ -67,9 +67,7 @@ export async function requestLemonfoxTranscript({
    * into cues. Opt-in at this seam because they are most of the body.
    */
   wordTimings?: boolean
-  /**
-   * How long to wait for the vendor. The default suits a queued job.
-   */
+  /** How long to wait for the vendor. The default suits a queued job. */
   timeoutMs?: number
   fetchFn?: typeof fetch
 }): Promise<unknown> {

@@ -3,12 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CloudflareError, cfFetch } from '../../scripts/lib/cloudflare'
 
 /**
- * The Cloudflare client the operator scripts share (`scripts/lib/cloudflare.ts`).
- *
- * Both cases below were live in two of the three scripts that hand-rolled this,
- * and neither is reachable from a status check alone — which is why they are
- * pinned here rather than left to the one script that happened to get them
- * right.
+ * The Cloudflare client the operator scripts share (`scripts/lib/cloudflare.ts`). Both cases
+ * below were live in two of the three scripts that hand-rolled this, and neither is reachable
+ * from a status check alone — so they are pinned here, not left to the one script that got
+ * them right.
  */
 const respond = (body: string, init: ResponseInit): void => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, init)))

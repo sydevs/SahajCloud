@@ -11,9 +11,8 @@ import type { ProjectSlug } from '@/payload-types'
  * read their own fields off the index signature, which is why
  * {@link LoginCollectionConfig} carries `select` beside them.
  *
- * Distinct from `session.ts`'s `SessionDocument`, which narrows a different
- * read: this is what the endpoints select, that is what `createSession` needs
- * off its own `findByID`. Neither is a subset of the other.
+ * Distinct from `session.ts`'s `SessionDocument`: this is what the endpoints select,
+ * that is what `createSession` needs off its own `findByID`. Neither is a subset.
  */
 export interface LoginDocument {
   [field: string]: unknown
@@ -45,29 +44,19 @@ export interface LoginCollectionConfig {
   /** The auth collection. It must be able to hold a session — see `createSession`. */
   slug: CollectionSlug
   /**
-   * Take passwords away from this collection: `auth.disableLocalStrategy` in
-   * the object form, and `maxLoginAttempts: 0` (#840).
+   * Take passwords away from this collection: `auth.disableLocalStrategy` in the object
+   * form, and `maxLoginAttempts: 0` (#840).
    *
-   * ⚠ **Per collection, because it is a schema change.** The plugin serves any
-   * auth collection, and setting this plugin-wide would silently rewrite the
-   * auth columns of the next slug added to `collections` — `clients` needs the
-   * bare `true` form and would gain `email`, `_verified` and `sessions` from a
-   * one-line edit to an array.
+   * ⚠ **Per collection, because it is a schema change.** Plugin-wide, the next slug
+   * added to `collections` would silently gain `email`, `_verified` and `sessions`.
    */
   passwordless?: boolean
   /**
-   * This environment signs its accounts in on request, with no mail and no
-   * token — **any** account of this collection, not one named address.
+   * This environment signs its accounts in on request, with no mail and no token —
+   * **any** account of this collection, not one named address.
    *
-   * ⚠ **It is an anonymous enumeration surface**, which is the one thing
-   * `request-magic-link` refuses to be on production. So it is only ever set
-   * where the gate that owns the question says so — a Railway preview behind
-   * Cloudflare Access, never production, never CI, never local dev
-   * (`src/plugins/previewAdmin`). Off, `issueMagicLink` has no branch to take
-   * and every address is mailed.
-   *
-   * ⚠ **Per collection, for the same reason as `passwordless`.** A plugin-wide
-   * flag would sign a caller into the next slug added to `collections`.
+   * ⚠ **An anonymous enumeration surface**, so it is set per collection and only by
+   * `src/plugins/previewAdmin`: a Railway preview behind Cloudflare Access, never production.
    */
   previewAutoSignIn?: boolean
   /**
@@ -90,18 +79,11 @@ export interface LoginCollectionConfig {
    */
   project?: (doc: LoginDocument) => null | ProjectSlug | undefined
   /**
-   * The sign-in page this collection's links resolve against, as a
-   * site-absolute path.
+   * The sign-in page this collection's links resolve against, as a site-absolute path.
    *
-   * ⚠ **Required, because it is the address in the mail.** The delivered link is
-   * `<requestPagePath>?token=…`, and every refusal the redeem route can serve
-   * redirects to `<requestPagePath>?error=expired|invalid`. So one page asks for
-   * a link, confirms a delivered one, and explains a refused one — which is why
-   * this plugin no longer renders HTML of its own.
-   *
-   * For the collection the admin panel authenticates, with `passwordless` set,
-   * that page is `/admin/login`: the plugin replaces Payload's login view with
-   * it (`adminWithSignInView`). Any other entry must name a page it serves.
+   * ⚠ **Required, because it is the address in the mail**: the link is
+   * `<requestPagePath>?token=…` and every refusal redirects to `<requestPagePath>?error=…`.
+   * For the admin panel's collection it is `/admin/login`, which `adminWithSignInView` installs.
    */
   requestPagePath: string
   /**

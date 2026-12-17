@@ -28,23 +28,13 @@ export const MAILING_LIST_PROVIDER_LABELS: Record<MailingListProvider, string> =
 /**
  * What one subscribe attempt produced.
  *
- * The success arm carries the status the provider can actually **justify**,
- * which is why there are three of them rather than a boolean:
+ * `subscribed`: on the list now, an address already there included — idempotent,
+ * and it leaks no list membership. `pending`: the provider is waiting on the
+ * person to confirm. `accepted`: Klaviyo only, whose subscribe job answers 202
+ * with no per-profile result, so a caller must never read it as confirmation.
  *
- * - `subscribed` — the address is on the list now (Mailchimp and CleverReach
- *   with double opt-in off, Brevo always, and any of the three for an address
- *   already there — idempotent, and it does not leak list membership).
- * - `pending` — accepted, and the provider is waiting on the person to confirm
- *   (Mailchimp and CleverReach with double opt-in on).
- * - `accepted` — **Klaviyo only.** Its subscribe job answers 202 with no
- *   per-profile result, so the adapter genuinely cannot tell "newly
- *   subscribed" from "already there" from "previously unsubscribed" inline.
- *   Naming the gap beats faking a `subscribed`. A caller must never read
- *   `accepted` as confirmation.
- *
- * The failure arm's `code` is what a caller branches on, and `retryable` is
- * what the delivery job branches on — a refused credential will be refused
- * identically on every retry, so only transport trouble earns another attempt.
+ * The failure arm's `code` is what a caller branches on; `retryable` is the
+ * delivery job's, and only transport trouble earns another attempt.
  */
 export type MailingListResult =
   | { ok: true; status: 'subscribed' | 'pending' | 'accepted' }
@@ -57,10 +47,9 @@ type MailingListFailureCode =
   /**
    * The address opted out, or sits in a provider compliance state.
    *
-   * **Never resurrected.** Re-adding an address that unsubscribed is the single
-   * fastest way to get a sender blocklisted, so this is terminal rather than
-   * retryable, and the person re-subscribes from the provider's own email.
-   * **Cannot arise on Klaviyo** — see `accepted` above.
+   * **Never resurrected.** Re-adding an unsubscribed address is the fastest way
+   * to get a sender blocklisted, so this is terminal: the person re-subscribes
+   * from the provider's own email. **Cannot arise on Klaviyo** — see `accepted`.
    */
   | 'previously_unsubscribed'
   /** The list is off, or was never configured. Nothing to call. */
@@ -70,10 +59,9 @@ type MailingListFailureCode =
   /**
    * The provider was unreachable, timed out, or had a bad moment.
    *
-   * The only code a retry can help, and even then not always: a call whose
-   * side effect may already have landed is refused terminally under this same
-   * code, because what happened to the provider is not what a retry would
-   * cost. CleverReach's confirmation send is that case.
+   * The only code a retry can help, and not always: a call whose side effect may
+   * already have landed is refused terminally under this same code. CleverReach's
+   * confirmation send is that case.
    */
   | 'provider_unavailable'
 
@@ -91,8 +79,7 @@ export interface SubscribeArgs {
   /**
    * Client-reported request context off the submission row
    * (`CLIENT_CONTEXT_KEYS`), for a provider that keeps a record of the opt-in.
-   * Passed whenever the row carries them, like `locale` above. Nothing starts
-   * storing a visitor's IP for this: an incomplete record is worth more than a
+   * Nothing starts storing a visitor's IP for this: an incomplete record beats a
    * new column of personal data (#1086).
    */
   userAgent?: string

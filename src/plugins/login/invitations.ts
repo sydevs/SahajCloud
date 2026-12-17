@@ -1,3 +1,15 @@
+/**
+ * The invitation queue: a manager is invited when they are **assigned something** —
+ * a role, or a region, event or page that names them — never when their account is
+ * created, and only for what is new to them. Nothing is queued for their own change,
+ * for a document they already hold through a region or parent above it, or for one
+ * they were taken off and put back on within the same window (`released`).
+ *
+ * Assignments collect on the manager (`pendingInvitation`) and the send waits until
+ * {@link INVITATION_DELAY_MS} after the last one (`invitationDueAt`), so an admin who
+ * assigns a region and then twelve events sends one email, not thirteen.
+ */
+
 import type { PendingInvitation } from './grantSummary'
 import type { LoginCollectionConfig, LoginDocument } from './types'
 import type { CollectionAfterChangeHook, Field, PayloadRequest, TaskConfig } from 'payload'
@@ -11,27 +23,6 @@ import { capture } from '@/plugins/sentry/capture'
 
 import { MANAGERS_COLLECTION } from './grantSummary'
 import { composeResponsibilityEmails } from './invite'
-
-/**
- * The invitation queue: a manager is invited when they are **assigned
- * something** — a role, or a region, event or page that names them — never
- * when their account is created.
- *
- * Only what is new to them. Nothing is queued for their own change, for a
- * document they already hold through a region or parent above it, or for one
- * they were taken off and put back on within the same window (`released`).
- *
- * Assignments collect on the manager (`pendingInvitation`) and the send waits
- * until {@link INVITATION_DELAY_MS} after the last one (`invitationDueAt`), so
- * an admin who assigns a region and then twelve events sends one email, not
- * thirteen. `sendInvitations` sends whatever is due, every five minutes.
- *
- * ⚠ **Both fields are written with `payload.db.updateOne`, never `update`.**
- * They are bookkeeping on someone else's save: `update` would run the
- * manager's hooks and validate the whole stored document, so an imported
- * manager with legacy data that fails a newer validator would roll back the
- * region save that named them.
- */
 
 /** How long after the last assignment the invitation waits for more. */
 export const INVITATION_DELAY_MS = 10 * 60 * 1000
@@ -91,18 +82,11 @@ const isUnannounced = (req: PayloadRequest, managerId: number | string): boolean
   Boolean(req.context?.seed || req.context?.fixture)
 
 /**
- * Fold one save's change into what is queued for `managerId`, and push the
- * send out to {@link INVITATION_DELAY_MS} from now.
+ * Fold one save's change into what is queued, pushing the send {@link INVITATION_DELAY_MS} out.
  *
- * `managed` is what the save named them on and `released` what it took them
- * off. Each cancels the other within a window: a document put back after
- * being released was theirs all along, and one released after being newly
- * named was never theirs. A release still pushes the send out, so the queue
- * — and what it remembers — is cleared within the window either way.
- *
- * ⚠ **A read-modify-write, and not atomic.** Two saves naming the same manager
- * in the same instant can drop one of the two ids. The admin assigns one thing
- * at a time, and a dropped id only goes unannounced — access is unaffected.
+ * ⚠ **A read-modify-write, and not atomic.** Two saves naming the same manager in the
+ * same instant can drop one of the two ids: the admin assigns one thing at a time, and a
+ * dropped id only goes unannounced — access is unaffected.
  */
 async function enqueue(
   req: PayloadRequest,
@@ -125,6 +109,10 @@ async function enqueue(
     .catch(() => null)
   if (!manager || manager.type === 'inactive') return
 
+  // `managed` is what the save named them on and `released` what it took them off. Each
+  // cancels the other within a window: a document put back after being released was theirs
+  // all along, and one released after being newly named was never theirs. A release pushes
+  // the send out too, so the queue — and what it remembers — is cleared either way.
   const queued = (manager.pendingInvitation ?? {}) as PendingInvitation
   const managed = { ...queued.managed }
   const released = { ...queued.released }
@@ -152,6 +140,10 @@ async function enqueue(
   const actor = req.user?.collection === MANAGERS_COLLECTION ? req.user.id : null
   const by = assigns ? actor : (queued.by ?? null)
 
+  // ⚠ **Both fields are written with `payload.db.updateOne`, never `update`.** This is
+  // bookkeeping on someone else's save: `update` would run the manager's hooks and
+  // validate the whole stored document, so an imported manager with legacy data failing
+  // a newer validator would roll back the region save that named them.
   await payload.db.updateOne({
     collection: MANAGERS_COLLECTION,
     id: managerId,

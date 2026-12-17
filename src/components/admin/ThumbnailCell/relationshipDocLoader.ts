@@ -25,17 +25,13 @@ export type FetchRelationshipDocs = (
 
 /**
  * Default fetcher: one REST request to `/api/{relationTo}` selecting only the
- * thumbnail fields.
+ * thumbnail fields. A refusal throws, and `createRelationshipDocLoader` answers
+ * it with an empty map, so each cell falls back to a placeholder thumbnail.
  *
  * The locale is required even though none of the selected fields is localized.
  * The collection's read gate resolves the manager's roles at `req.locale`, and
  * a request naming no locale resolves to the default one — so a manager whose
- * roles live only in another locale got a 403 and a page of placeholder
- * thumbnails (#701).
- *
- * A refusal throws, where this returned `[]` before. `createRelationshipDocLoader`
- * resolves an empty map for either, so each cell still gets the placeholder
- * thumbnail it got then.
+ * roles live only in another locale got a 403 and a page of placeholders (#701).
  */
 export const fetchRelationshipDocs: FetchRelationshipDocs = async (relationTo, ids, locale) => {
   const query = qs.stringify(

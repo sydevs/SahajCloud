@@ -52,11 +52,9 @@ export const filterAvailableLocales = ({ locales, req }: FilterAvailableLocalesA
 
   // Regular managers — exactly the locales they hold a role in, best first.
   //
-  // English is NOT force-added. It used to be, which made the dropdown claim
-  // access the manager did not have and — because `localeCodes[0]` is also where
-  // Payload lands them — pinned every manager to a locale their roles might not
-  // cover. Dropping it is what activates `@payloadcms/next`'s own redirect to
-  // `localeCodes[0]` for a manager whose active locale grants them nothing.
+  // English is NOT force-added: it claimed access the manager did not have, and
+  // pinned their landing locale, `localeCodes[0]`. Dropping it activates
+  // `@payloadcms/next`'s own redirect there for a manager it grants nothing.
   const ranked = rankLocalesByRoleCount(normalizeLocalizedRoles(authUser.roles))
 
   const offered = ranked
@@ -64,21 +62,14 @@ export const filterAvailableLocales = ({ locales, req }: FilterAvailableLocalesA
     .filter((l): l is Locale => Boolean(l))
 
   // ⚠ A derived Atlas role is deliberately NOT widened to every locale here,
-  // though it is held in every one. Nothing either Atlas role grants carries a
-  // localized field — `regions` and `events` declare none, and an event's
-  // per-language copy is rows the edit form switches between in any admin
-  // locale — so a second language in this dropdown
-  // would open no content the first does not (#1068). `page-editor` is not
-  // widened either, though `pages` is localized: a page assignment carries no
-  // language, so a listed editor works on English unless a stored role names
-  // another. A manager whose only role is derived therefore lands on English,
-  // below.
+  // though it is held in every one: neither Atlas role grants a localized field,
+  // and a `page-editor` page assignment carries no language either (#1068). So a
+  // manager whose only role is derived lands on English, below.
 
-  // ⚠ Never return an empty array. `views/Root` redirects whenever `req.locale` is
-  // not in this list and sends the manager to `localeCodes[0]`; when that is
-  // `undefined`, `qs.stringify` drops the key and the route redirects to itself —
-  // an infinite loop. English is also what keeps the "No Projects Available"
-  // banner reachable, which is the correct outcome for a manager with no roles.
+  // ⚠ Never return an empty array. `views/Root` sends a manager whose `req.locale`
+  // is not in this list to `localeCodes[0]`; `undefined` there makes `qs.stringify`
+  // drop the key and the route redirect to itself — an infinite loop. English also
+  // keeps the "No Projects Available" banner reachable, the right answer with no roles.
   if (offered.length === 0) return [englishLocale]
 
   // Ordered by the ranking, not by the config's locale order: the first entry is

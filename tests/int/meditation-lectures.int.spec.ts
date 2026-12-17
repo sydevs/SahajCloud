@@ -122,12 +122,9 @@ describe('meditationLectures endpoint', () => {
       title: 'Topic-overlap test meditation',
     })
 
-    // Update frames after creation so the afterChange hook runs and the
-    // weights cache populates. audio-42s.mp3 → duration ≈ 42s.
-    // Frames at [0, 10, 25] over ~42s yields:
-    //   nodeA (mooladhara): 10s   (0→10)
-    //   nodeB (anahat):     15s   (10→25)
-    //   nodeC (sahasrara):  ~17s  (25→duration)
+    // Update frames after creation so the afterChange hook runs and the weights
+    // cache populates. Frames at [0, 10, 25] over audio-42s.mp3's ~42s give
+    // nodeA (mooladhara) 10s, nodeB (anahat) 15s and nodeC (sahasrara) ~17s.
     meditation = (await payload.update({
       collection: 'meditations',
       id: meditation.id,
@@ -277,13 +274,10 @@ describe('meditationLectures endpoint', () => {
     expect(res.relevanceCount).toBe(res.docs.length)
     const docs = res.docs
 
-    // Order:
-    //   lectureAB → nodeA + nodeB ≈ 25s
-    //   lectureB  → nodeC          ≈ 17s
-    //   lectureA  → nodeA          ≈ 10s
-    //   lectureUC → nodeA          ≈ 10s   (tie with lectureA. Tie-break by id asc)
-    //   lectureNone, lectureUCNone, lectureNoAudience excluded
-    //   (zero weight without userChoice, or no audience)
+    // Order by weight: lectureAB (nodeA + nodeB ≈ 25s), lectureB (nodeC ≈ 17s), then
+    // lectureA and lectureUC tied at ≈ 10s and broken by id asc. lectureNone,
+    // lectureUCNone and lectureNoAudience are excluded — zero weight without
+    // userChoice, or no audience.
     const ids = docs.map((d) => d.id)
     expect(ids[0]).toBe(lectureAB.id)
     expect(ids[1]).toBe(lectureB.id)
@@ -316,9 +310,8 @@ describe('meditationLectures endpoint', () => {
   })
 
   it('userChoice returns all matching lectures, ranking userChoice group first (#343)', async () => {
-    // With userChoice set, candidates are lectures that either carry the
-    // userChoice tag OR have positive subtle-system-node overlap with the
-    // meditation. The result is split into two groups:
+    // With userChoice set, a candidate either carries the userChoice tag OR overlaps
+    // the meditation's subtle-system nodes, and the result is split in two:
     //   Group 1 (userChoice-tagged, by weight): lectureUC (≈10s), lectureUCNone (0s)
     //   Group 2 (non-userChoice, positive weight): lectureAB (≈25s), lectureB (≈17s), lectureA (≈10s)
     const { status, body } = await callEndpoint(
@@ -614,11 +607,10 @@ describe('meditationLectures endpoint', () => {
   })
 
   it('populates userChoices with a real id and title, not bare ids (#526)', async () => {
-    // The key-set assertion above proves only that the key exists. This
-    // endpoint is the one that also *reads* `userChoices` for ranking, so a
-    // change to `CANDIDATE_SELECT` or the populate bound could leave the
-    // memberships unpopulated — `title: null` on every row, blank pills, and
-    // the key-set pin still green.
+    // The key-set assertion above proves only that the key exists. This endpoint also
+    // *reads* `userChoices` for ranking, so a change to `CANDIDATE_SELECT` or the
+    // populate bound could leave the memberships unpopulated — `title: null` on every
+    // row, blank pills, and the key-set pin still green.
     const { body } = await callEndpoint(
       payload,
       meditation.id,
@@ -908,11 +900,8 @@ describe('meditationLectures endpoint', () => {
 
   describe('Query optimization', () => {
     it('does not fire per-row frames queries (#560)', async () => {
-      // Verify that frames are not queried during the endpoint call,
-      // even though the meditation object has frames and the lectures
-      // might reference frames via complex relationships. The meditation
-      // is fetched at depth:0 and lectures at depth:2 with a select,
-      // so frames should not be queried at all.
+      // The meditation is fetched at depth 0 and the lectures at depth 2 with a
+      // select, so no `frames` read fires — though the meditation does have frames.
       const findSpy = vi.spyOn(payload, 'find')
       try {
         const { body } = await callEndpoint(

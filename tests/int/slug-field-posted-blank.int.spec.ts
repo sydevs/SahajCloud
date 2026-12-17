@@ -6,14 +6,10 @@ import { createData, testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
- * A blank slug, whether a caller posted it or the generator produced it
- * (#1038, #1040).
- *
- * Payload's Generate button posts `''` for a blank title, any REST or Local API
- * write can carry one, and a source that slugifies to nothing (`— · —`)
- * generates one. `pages` is the one collection with drafts — so the one whose
- * slug column is nullable — and its home page is the one document that keeps
- * `''`. `authors` and `regions` stand in for the NOT NULL collections.
+ * A blank slug, posted by a caller or produced by the generator (#1038, #1040). Payload's
+ * Generate button posts `''` for a blank title, and a source that slugifies to nothing
+ * (`— · —`) generates one. `pages` alone has drafts, so alone has a nullable slug column,
+ * and its home page keeps `''`; `authors` and `regions` stand in for the NOT NULL ones.
  */
 describe('slugField: a blank slug', () => {
   let payload: Payload

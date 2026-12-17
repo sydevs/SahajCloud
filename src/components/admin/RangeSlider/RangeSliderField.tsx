@@ -12,30 +12,9 @@ import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { RangeSlider } from './RangeSlider'
 
 /**
- * Range Slider Field Component
- *
- * A PayloadCMS field component wrapper for RangeSlider that provides:
- * - Field state management via useField hook
- * - Label, error, and description rendering
- * - Reads min/max from the number field config, step from admin config
- * - Reads optional custom labels from admin.custom.labels
- *
- * Usage in collection config:
- * ```typescript
- * {
- *   name: 'weight',
- *   type: 'number',
- *   min: 1,
- *   max: 5,
- *   defaultValue: 3,
- *   admin: {
- *     components: { Field: '@/components/admin/RangeSlider' },
- *     custom: {
- *       labels: { 1: 'Low', 3: 'Medium', 5: 'High' },
- *     },
- *   },
- * }
- * ```
+ * Payload field wrapper around `RangeSlider`: `min` and `max` come from the
+ * number field itself, `step` from `admin.step`, and the tick labels from
+ * `admin.custom.labels` (`{ 1: 'Low', 3: 'Medium', 5: 'High' }`).
  */
 const RangeSliderField: NumberFieldClientComponent = ({ field, readOnly }) => {
   const {
