@@ -11,10 +11,8 @@ import { loadInstallRecord } from '../InstallGuide/installRecord'
  * Who holds the atlas links of the saved region, or `null` where there is nothing to say: an app,
  * a new record, or a website with a worldwide map.
  *
- * ⚠ For admins alone, as the Config tab is: it names another website by its internal name. Read
- * from the stored row by id, never from the form's `data` (`docs/rules/admin-ui.md`) — which is
- * what `loadInstallRecord` does, under its own access gate and one React `cache` with the edit
- * form's banners, so the two render on one `clients` read and one holder query.
+ * ⚠ For admins alone, as the Config tab is: it names another website by its internal name. The
+ * loader reads the stored row by id under its own gate, never the form's `data`.
  */
 async function loadRegionLinks(
   req: PayloadRequest,
