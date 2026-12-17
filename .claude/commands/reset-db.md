@@ -6,7 +6,11 @@ Reset the local PayloadCMS database to match the current schema.
 
 ## Local reset
 
-Local development uses PostgreSQL with Drizzle `push: true` (auto-schema-sync).
+Local development uses PostgreSQL with Drizzle `push: true` (auto-schema-sync): each boot rebuilds
+the schema from `src/payload.config.ts`.
+
+**In a worktree**, run the `workflow` plugin's `lib/dev-server.sh teardown` and then `start`, in place
+of steps 1 and 2. A worktree has a database of its own, and a new one gets the local admin again.
 
 ### Step 1: Delete the local database
 
@@ -21,9 +25,6 @@ createdb sahajcloud
 ```bash
 pnpm devsafe   # clears .next, then restarts
 ```
-
-Or run `/workflow:dev-server restart` for the shared dev-server skill. Either way, Drizzle runs
-`push` on boot and rebuilds the schema from `src/payload.config.ts`.
 
 ### Step 3: Re-seed data (optional)
 

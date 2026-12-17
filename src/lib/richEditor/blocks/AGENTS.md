@@ -73,7 +73,7 @@ can tell what the icon shows without decoding the base64.
 
 ## Testing
 
-1. Start the dev server (`/workflow:dev-server`).
+1. Start the dev server.
 2. Go to Admin → Pages → edit any page.
 3. Type `/` in the editor and confirm your block's icon appears.
 4. Confirm the block renders correctly in both the light and dark admin themes.

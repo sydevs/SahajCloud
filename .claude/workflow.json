@@ -44,7 +44,8 @@
     "healthPath": "/api/managers/me",
     "isolateDatabase": true,
     "databaseUrlEnv": "DATABASE_URL",
-    "databaseNameTemplate": "sahajcloud_dev_{slug}"
+    "databaseNameTemplate": "sahajcloud_dev_{slug}",
+    "onFirstStart": "pnpm tsx scripts/create-manager.ts contact@sydevelopers.com 'SY Developers'"
   },
   "generatedFiles": [
     {

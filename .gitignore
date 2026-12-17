@@ -67,13 +67,10 @@ tests/.e2e.sqlite
 tests/.e2e.sqlite-wal
 tests/.e2e.sqlite-shm
 
-# Dev server skill state (PID, logs, etc.)
-.claude/skills/dev-server/state/
-
 # Scheduled-tasks runtime lock (written by the loop/schedule skills)
 .claude/scheduled_tasks.lock
 
-# Worktrees from /implement-ticket — a second checkout of this repo, never source
+# Worktrees from the workflow plugin — a second checkout of this repo, never source
 .claude/worktrees/
 
 # Seed logs
