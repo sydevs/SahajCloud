@@ -1,13 +1,13 @@
 /**
  * What one client request costs the usage meter: every case reads the counter, drives a
- * **real** read and asserts the delta, as `tests/int/globals-client-reads.int.spec.ts` does.
- * The version it replaced wrote the value it asserted, so 7 of its 8 cases passed against
- * any implementation, including none.
+ * **real** read and asserts the delta, as `tests/int/globals-client-reads.int.spec.ts` does. The
+ * version it replaced wrote the value it asserted, so 7 of its 8 cases passed against any
+ * implementation, including none.
  *
- * ⚠ **A route counting 0 is as wrong as one counting 5**, so every case asserts a number.
- * A custom endpoint runs none of its collection's `beforeOperation` hooks, so a fix that
- * only stopped counting forwarded reads left seven routes counting nothing (#891) — hence every
- * route named. The two absent are absent for opposite reasons: `clients` is excluded from the plugin outright, the registration POST is a write path (`docs/rules/api-clients.md`).
+ * ⚠ **A route counting 0 is as wrong as one counting 5**, so every case asserts a number. A
+ * custom endpoint runs none of its collection's `beforeOperation` hooks, so a fix that only
+ * stopped counting forwarded reads left seven routes counting nothing (#891) — hence every route
+ * named. Which cases catch a regression, and the two routes left out: `tests/AGENTS.md`.
  */
 
 import type { Endpoint, Payload, PayloadRequest } from 'payload'
