@@ -45,13 +45,13 @@ export const STATUS_LABELS: Record<UserSubmission['status'], string> = {
   failed: 'Failed',
 }
 
-/** Coloured by whether anyone must act. The Registrations view, for managers, colours by its filters. */
+/** Green once accepted, yellow while waiting, red once it no longer counts. */
 export const STATUS_PILLS: Record<UserSubmission['status'], PillStyle> = {
   pending: 'warning',
   accepted: 'success',
-  rejected: 'light-gray',
-  spam: 'light-gray',
-  confirmed_spam: 'light-gray',
+  rejected: 'error',
+  spam: 'error',
+  confirmed_spam: 'error',
   failed: 'error',
 }
 

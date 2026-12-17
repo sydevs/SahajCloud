@@ -1,12 +1,11 @@
 'use client'
 
 import type { EventRegistrationsData, RegistrationFilter, RegistrationRow } from './data'
-import type { PillProps } from '@payloadcms/ui/elements/Pill'
 import type { ReactNode } from 'react'
 
 import { Button, CalendarIcon, CheckIcon, Gutter, Pill, XIcon } from '@payloadcms/ui'
 
-import { STATUS_LABELS } from '@/collections/UserSubmissions/statuses'
+import { STATUS_LABELS, STATUS_PILLS } from '@/collections/UserSubmissions/statuses'
 
 import styles from './EventRegistrations.module.css'
 import { CenteredNotice } from '../CenteredNotice'
@@ -24,21 +23,16 @@ const FILTERS: Record<RegistrationFilter, { label: string; icon: ReactNode; empt
 }
 
 /**
- * Green once confirmed, yellow while waiting, red once it no longer counts —
- * the three filters at a glance. The detail says which of the three withdrawn
- * statuses it is, because "Failed" alone does not tell a manager the
+ * Which of the withdrawn statuses a row is, because "Failed" alone does not tell a manager the
  * registrant was never told they are registered.
  */
-const STATUS: Record<
-  RegistrationRow['status'],
-  { pillStyle: PillProps['pillStyle']; detail: string }
-> = {
-  accepted: { pillStyle: 'success', detail: 'Confirmation email sent' },
-  pending: { pillStyle: 'warning', detail: 'Awaiting screening and confirmation' },
-  failed: { pillStyle: 'error', detail: 'Confirmation email could not be sent' },
-  spam: { pillStyle: 'error', detail: 'Flagged by spam screening' },
-  confirmed_spam: { pillStyle: 'error', detail: 'Confirmed as spam by an admin' },
-  rejected: { pillStyle: 'error', detail: 'Declined by an admin' },
+const DETAIL: Record<RegistrationRow['status'], string> = {
+  accepted: 'Confirmation email sent',
+  pending: 'Awaiting screening and confirmation',
+  failed: 'Confirmation email could not be sent',
+  spam: 'Flagged by spam screening',
+  confirmed_spam: 'Confirmed as spam by an admin',
+  rejected: 'Declined by an admin',
 }
 
 const LIST_ID = 'event-registration-list'
@@ -134,10 +128,10 @@ export function EventRegistrationsView({ data }: { data: EventRegistrationsData 
                   accessor: 'status',
                   cells: rows.map((row) => (
                     <div key={row.id} className={styles.lines}>
-                      <Pill pillStyle={STATUS[row.status].pillStyle} size="small">
+                      <Pill pillStyle={STATUS_PILLS[row.status]} size="small">
                         {STATUS_LABELS[row.status]}
                       </Pill>
-                      <small>{STATUS[row.status].detail}</small>
+                      <small>{DETAIL[row.status]}</small>
                     </div>
                   )),
                   heading: 'Status',

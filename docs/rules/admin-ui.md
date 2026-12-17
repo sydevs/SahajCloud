@@ -193,7 +193,7 @@ A **server** cell keeps its `payload` prop by splitting rather than converting: 
 
 `tests/unit/custom-cell-drawer-select-coverage.spec.ts` walks every `Cell:` registration and fails on one that reaches no `SelectableCell`, so a new custom cell cannot forget this quietly.
 
-**A status column is `pillCell`** (`src/fields/pillCell.ts`), never a cell of its own: spread `pillCell({ <option value>: <pill style> })` into the select's `admin`. The label comes from the field's options and the colour from `admin.custom.pills`. Payload generates `_status`, so a collection with drafts colours it by declaring `publishStatusPill()`. ⚠ Declare that field **last**: the SEO plugin looks for the tabs field at `fields[0]`.
+**A status column is `pillCell`** (`src/fields/pillCell.ts`), never a cell of its own: `admin: pillCell({ <option value>: <pill style> }, <the rest of admin>)`. Payload generates `_status`, so a collection with drafts colours it by declaring `publishStatusPill()`. ⚠ Never declare that field first: the SEO plugin looks for the tabs field at `fields[0]`.
 
 ## Component wrapper pattern (pure UI + field wrapper)
 
