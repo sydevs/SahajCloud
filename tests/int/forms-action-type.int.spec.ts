@@ -1,16 +1,13 @@
 /**
- * `Forms.actionType` and what each action needs from the authored field list
- * (#723).
+ * `Forms.actionType` and what each action needs from the authored field list (#723).
  *
- * **Save time, not submit time.** A subscribe form with no email field collects
- * nothing a subscription can be made from, and a contact form with no message
- * body collects nothing to deliver. Both fail on every submission, one visitor
- * at a time, with the author never seeing it — so the refusal has to land while
- * the person who can fix it is present.
+ * **Save time, not submit time.** A subscribe form with no email field collects nothing a
+ * subscription can be made from, and a contact form with no message body collects nothing to
+ * deliver. Both fail on every submission, one visitor at a time, with the author never seeing it
+ * — so the refusal has to land while the person who can fix it is present.
  *
- * The `emails` cases are here rather than in the unit lane because "the field
- * does not exist" is a fact about the sanitized collection config, which only a
- * booted Payload has.
+ * The `emails` cases are here rather than in the unit lane because "the field does not exist" is
+ * a fact about the sanitized collection config, which only a booted Payload has.
  */
 import type { Payload } from 'payload'
 
@@ -231,11 +228,10 @@ describe('Forms action types', () => {
     })
 
     it('lets an unrelated edit through on a form the rule would refuse', async () => {
-      // Every form that predates `actionType` back-fills to `contact` through
-      // the column default, and a legacy one may hold no message field. If the
-      // rule ran on every save, a coordinator renaming such a form would meet a
-      // refusal about a field list they never touched — and the row would be
-      // unsaveable in the admin forever.
+      // Every form that predates `actionType` back-fills to `contact` through the column default,
+      // and a legacy one may hold no message field. If the rule ran on every save, a coordinator
+      // renaming such a form would meet a refusal about a field list they never touched — and the
+      // row would be unsaveable in the admin forever.
       const legacy = (await payload.create({
         collection: 'forms',
         data: {

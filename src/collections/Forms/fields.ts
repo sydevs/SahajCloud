@@ -6,23 +6,14 @@ import { managersOnlyFieldAccess } from '@/plugins/access'
 /**
  * The `forms` field list, as `formOverrides.fields` hands it to us.
  *
- * Three jobs:
+ * **`emails` is stripped.** The plugin's `sendEmail` afterChange hook fires on
+ * create, before anything screens the submission, and sends raw rather than
+ * through this repo's branded templates. With no `emails` on a form there is
+ * provably no message to send; all delivery belongs to the queue (#695 Phase 2).
  *
- * 1. **Strip `emails`.** The plugin's own `sendEmail` afterChange hook fires on
- *    create, before anything screens the submission, and sends through the raw
- *    `payload.sendEmail` rather than this repo's branded React Email templates.
- *    With no `emails` on a form, no email can be authored — so there is
- *    provably none to send, and no `beforeEmail` hook silently swallows a
- *    message anyone wrote. All delivery belongs to the queue (#695 Phase 2).
- *
- *    ⚠ Stripping the field does **not** disable the hook. `sendEmail` loads
- *    `data.form` and spreads `data.submissionData` before it looks at `emails`,
- *    so on a registration or proposal it throws first. `formsPlugin`
- *    (`src/plugins/formBuilder/index.ts`) removes the hook, and states why.
- * 2. **Add `actionType`** and the two fields conditional on it, so a form
- *    declares what a submission against it *is* rather than leaving that to
- *    whichever client happens to post it.
- * 3. **Localize the three plugin defaults that hold per-language text.**
+ * ⚠ Stripping the field does **not** disable the hook: `sendEmail` spreads
+ * `data.submissionData` before it looks at `emails`, so a registration throws
+ * first. `formsPlugin` (`src/plugins/formBuilder/index.ts`) removes it, and says why.
  */
 export function formFields({ defaultFields }: { defaultFields: Field[] }): Field[] {
   const withoutEmails = defaultFields.filter(
@@ -33,33 +24,20 @@ export function formFields({ defaultFields }: { defaultFields: Field[] }): Field
 }
 
 /**
- * Three plugin defaults store one value for every locale, so an admin
- * editing one in French replaced the English everyone else reads (#981).
- *
- * Done here rather than through the plugin's `fields: { select: … }` option,
- * which merges arrays by source — so reaching `placeholder` through it means
- * re-supplying the block's whole field list, label thunks included.
- *
- * ⚠ **`required` comes off with the flag.** `title` and `redirect.url` ship
- * `required: true`, and Payload validates a required localized field against
- * that locale's own value — the English fallback does not satisfy it — so a
- * save in any second locale would be refused unless the editor retyped both.
- * #977 settled the same question for `lessons.title`
- * (`src/collections/Lessons/AGENTS.md`). `tests/int/atlas-report-issue-form.int.spec.ts`
- * is what goes red if `required` comes back: it saves German labels and
- * carries neither value.
- *
- * ⚠ **Copies, never mutates.** `generateFormCollection` puts the plugin's own
- * module-level block objects straight into `blocks`, and both the production
- * config and the test harness build from them.
- *
- * ⚠ A plugin release that renamed one, or moved it into a `tabs` field, would
- * leave this a silent no-op; `tests/int/forms-action-type.int.spec.ts` pins
- * each one by writing French and reading English back.
+ * Three plugin defaults store one value for every locale, so an admin editing one
+ * in French replaced the English everyone else reads (#981). Not through the
+ * plugin's `fields: { select: … }` option, which merges arrays by source, so
+ * reaching `placeholder` through it means re-supplying the whole field list.
  */
 function localizePerLanguage(field: Field): Field {
+  // ⚠ **Copies, never mutates.** `generateFormCollection` puts the plugin's own
+  // module-level block objects straight into `blocks`, and both the production
+  // config and the test harness build from them.
   if (!('name' in field)) return field
 
+  // ⚠ A plugin release that renamed one of these, or moved it into a `tabs` field,
+  // would leave this a silent no-op; `tests/int/forms-action-type.int.spec.ts` pins
+  // each one by writing French and reading English back.
   if (field.name === 'title' && field.type === 'text') return perLanguage(field)
 
   if (field.name === 'redirect' && field.type === 'group') {
@@ -80,7 +58,12 @@ function localizePerLanguage(field: Field): Field {
   return field
 }
 
-/** Per language, and so no longer required — see `localizePerLanguage`. */
+/**
+ * ⚠ **`required` comes off with the flag.** Payload validates a required localized
+ * field against that locale's own value, so a save in a second locale is refused
+ * unless the editor retypes it (#977, `src/collections/Lessons/AGENTS.md`).
+ * `tests/int/atlas-report-issue-form.int.spec.ts` goes red if `required` returns.
+ */
 function perLanguage(field: TextField): TextField {
   return { ...field, localized: true, required: false }
 }
@@ -120,15 +103,10 @@ const actionTypeField: Field = {
 }
 
 /**
- * Who a contact submission is delivered to.
- *
- * Nullable on purpose. A null recipient falls back to `CONTACT_EMAIL`.
- *
- * ⚠ **Defence in depth, not the boundary** — `managers` is restricted (#821),
- * so populate already refuses the related read and hands back a bare id. Keep
- * the lock: `forms` carries the form-builder plugin's own `read: () => true`,
- * which outranks the generated access config, so a loosening of the shared-read
- * rule is felt here first. See `docs/rules/access.md`.
+ * ⚠ **Defence in depth, not the boundary** — `managers` is restricted (#821), so
+ * populate already refuses the related read and hands back a bare id. Keep the
+ * lock anyway: `forms` carries the plugin's own `read: () => true`, which outranks
+ * the generated access config (`docs/rules/access.md`), so a loosening lands here first.
  */
 const recipientField: Field = {
   name: 'recipient',
@@ -146,29 +124,19 @@ const recipientField: Field = {
 }
 
 /**
- * Whose mailing list a subscribe submission joins.
- *
- * Required for `subscribe` — a subscription with no list to join has nowhere to
- * be delivered. The provider credentials it resolves to (`Clients.mailingList`)
- * arrive in Phase 2; until then this is the target, and nothing reads it.
- *
- * ⚠ That requirement lives in `validateFormAction`, **not** in `required: true`
- * here. A required relationship makes the column `NOT NULL`, and a migration
- * that adds a `NOT NULL` column to a table with rows aborts the boot migration
- * on every environment carrying cloned production data. The rule is per-action
- * anyway, which no column constraint can express.
- *
- * ⚠ **`managersOnlyFieldAccess` is the security boundary here too**, for the
- * same reason as `recipient` above and with a worse payload. `forms` keeps the
- * plugin's `read: () => true`, which outranks the role table, so without the
- * lock a read at `depth >= 1` populates a whole `clients` document — plaintext `apiKey` included (#822).
- * `deliverSubscribe` resolves this field with `overrideAccess: true`, so the
- * lock cannot starve a subscription.
+ * ⚠ A subscribe submission must name a list, and that requirement lives in
+ * `validateFormAction`, **not** in `required: true` here: a required relationship
+ * makes the column `NOT NULL`, and a migration adding one to a table with rows
+ * aborts the boot migration wherever production data is cloned.
  */
 const clientField: Field = {
   name: 'client',
   type: 'relationship',
   relationTo: 'clients',
+  // ⚠ **The security boundary, not decoration.** `forms` keeps the plugin's own
+  // `read: () => true`, which outranks the role table, so without this lock a read
+  // at `depth >= 1` populates a whole `clients` document, plaintext `apiKey`
+  // included (#822). `deliverSubscribe` reads the field with `overrideAccess: true`.
   access: {
     read: managersOnlyFieldAccess,
     create: managersOnlyFieldAccess,

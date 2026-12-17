@@ -20,32 +20,20 @@ import { isAdminManager } from './adminOnly'
 /**
  * Access for the collections and globals Payload creates itself.
  *
- * ⚠ **`accessPlugin` never sees them.** `sanitizeConfig` appends `payload-jobs`,
- * `payload-jobs-stats`, `payload-locked-documents`, `payload-preferences`,
- * `payload-migrations` and `payload-kv` after every plugin has run. Up to
- * Payload 3.93 most carried `Boolean(user)` access — which a published client's
- * API key satisfies. Any client key could queue a job with arbitrary input,
- * rewrite a queued job's input, trigger `/api/payload-jobs/run`, overwrite the
- * job-stats global, create document locks, and PATCH another user's preference
- * row into its own. `jobs.access` (`run`/`queue`/`cancel`) had the same default.
- * 3.94 narrows `jobs.access`, the job-stats global and document locks to
- * `config.admin.user` (`defaultAdminPanelUserAccess`), which still admits every
- * manager, an inactive one included; `payload-migrations` keeps `Boolean(user)`.
+ * ⚠ **`accessPlugin` never sees them**: `sanitizeConfig` appends every `payload-*`
+ * entity after the plugins run, with defaults permissive enough for a published
+ * client's API key to queue and rewrite jobs, create locks and take a preference row.
  *
- * ⚠ **This runs on the sanitized config, so every `buildConfig` call site must
- * apply it** — `src/payload.config.ts` and `tests/utils/testHelpers.ts`.
- * Nothing enforces that but this line, so
- * count the sites when you add one: `grep -rn 'buildConfig(' src tests seeds`.
- * Not in `onInit`: Payload's dev hot reload swaps in a freshly sanitized config
- * without re-running `onInit`, so the patch would silently vanish on the first
- * edit.
- *
- * An unlisted `payload-*` entity gets admin-only access, so a Payload upgrade
- * or a newly enabled feature (folders, query presets) fails closed, not open.
+ * ⚠ **It runs on the sanitized config, so every `buildConfig` call site must apply
+ * it** — `src/payload.config.ts` and `tests/utils/testHelpers.ts`, with nothing but
+ * this line enforcing it. Not `onInit`, which dev hot reload skips while swapping in
+ * a freshly sanitized config.
  */
 export function restrictPayloadSystemEntities(config: SanitizedConfig): SanitizedConfig {
   for (const collection of config.collections) {
     if (!isSystemSlug(collection.slug)) continue
+    // An unlisted entity gets admin-only access, so a Payload upgrade or a newly
+    // enabled feature (folders, query presets) fails closed rather than open.
     const policy = SYSTEM_COLLECTIONS[collection.slug] ?? ADMIN_ONLY_COLLECTION
     collection.access = { ...collection.access, ...policy.access }
     if (policy.guardEndpoints && collection.endpoints) {

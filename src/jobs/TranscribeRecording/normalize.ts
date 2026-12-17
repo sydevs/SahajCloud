@@ -99,11 +99,10 @@ export function normalizeLemonfoxWords(raw: unknown): TimedWord[] {
   const segments = [...(parsed.data.segments ?? [])].sort((a, b) => a.start - b.start)
   const topLevel = parsed.data.words ?? []
 
-  // With no segments there is nothing to bucket into, so the top-level list is
-  // the whole answer. Either layout alone, and the mixed body too: a segment
-  // carrying its own words keeps them, and the top-level list fills the
-  // segments that carry none. Reading both unconditionally would list a
-  // WhisperX word twice.
+  // With no segments there is nothing to bucket into, so the top-level list is the
+  // whole answer. A mixed body works too: a segment carrying its own words keeps them,
+  // and the top-level list fills the segments that carry none. Reading both
+  // unconditionally would list a WhisperX word twice.
   let words: RawWord[]
   if (segments.length === 0) {
     words = topLevel

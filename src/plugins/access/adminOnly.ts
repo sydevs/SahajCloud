@@ -7,10 +7,8 @@ import { resolveProject } from './config/currentProject'
 /**
  * Admin-only access helpers.
  *
- * Centralizes the "is this request from an admin manager?" check used by
- * field-level access configs (e.g. `Managers.type`, `UserChoices.title`)
- * and by hooks that need the same predicate outside a FieldAccess context
- * (e.g. blocking non-admin icon uploads on user-choices).
+ * One "is this request from an admin manager?" predicate for field access
+ * configs and for the hooks that need it outside a `FieldAccess` context.
  */
 
 /**

@@ -6,12 +6,10 @@ import { withDerivedGrants } from '@/plugins/access/accessConfigs'
 
 /**
  * `readVersions` (#719) and `unlock` (#748) are DERIVED from `update`. Both bugs
- * shipped the same way: the key went unwritten, and Payload refilled it from its
- * collection defaults with `Boolean(user)` — which a published client's API key
- * satisfies. So the one branch that can leave the key unset must fail closed.
+ * shipped the same way: the key went unwritten and Payload refilled it from its
+ * collection defaults with `Boolean(user)`, which a client's API key satisfies.
  *
- * `createAccessConfig` always assigns `update`, so that branch is unreachable
- * through `accessPlugin` today. It is reachable here, which is the point.
+ * `createAccessConfig` always assigns `update`, so that branch is reachable only here.
  */
 
 type DerivedAccess = { readVersions?: Access; unlock?: Access; update?: Access }

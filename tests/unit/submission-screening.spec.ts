@@ -20,10 +20,9 @@ import { isScreeningResult, isSpamStrike } from '@/jobs/ScreenSubmissions/verdic
 describe('isSpamStrike', () => {
   /**
    * ⚠ The rule this file exists for. `spam` and `rejected` are two statuses so
-   * abuse counting never has to guess whose refusal it read — counting a
-   * manager's decline would make their judgement a spam strike against the
-   * person who wrote in, and enough of those would refuse that person's next
-   * genuine submission.
+   * abuse counting never has to guess whose refusal it read: counting a manager's
+   * decline would make their judgement a spam strike against the person who wrote
+   * in, and enough of those would refuse that person's next genuine submission.
    */
   it('counts a machine refusal', () => {
     expect(isSpamStrike({ status: 'spam' })).toBe(true)

@@ -7,15 +7,10 @@ import { REQUEST_MAGIC_LINK_PATH } from '@/plugins/login/endpoints/requestMagicL
 import { PREVIEW_ADMIN, REQUEST_PATH } from '../e2e/_helpers/preview'
 
 /**
- * The one value the smoke lane still spells by hand.
- *
- * ⚠ **The smoke specs import nothing from `src/`** — they run over HTTP against
- * a deployed preview, so a shared import would pull the app's module graph into
- * the Playwright process. `@/lib/preview/proxy` is the exception, because it has
- * zero imports of its own, so the admin's address is imported rather than
- * copied. `REQUEST_MAGIC_LINK_PATH` is not: its module pulls Payload. That copy
- * is free to drift, and a drifted route fails as a 404 the helper reports as
- * "refused the request", which reads like a broken gate.
+ * ⚠ **The smoke specs import nothing from `src/`** — a shared import would pull the app's
+ * module graph into the Playwright process. `@/lib/preview/proxy` is the exception, having
+ * no imports of its own; `REQUEST_MAGIC_LINK_PATH` pulls Payload, so its copy may drift —
+ * and a drifted route 404s, which the helper reports as a refused request, not a drift.
  */
 describe('the smoke lane copies', () => {
   it('reads the address the deploy provisions, rather than restating it', () => {

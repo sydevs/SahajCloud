@@ -31,21 +31,15 @@ const FALLBACKS = {
   saveDraft: SaveDraftButton,
 } as const
 
+// ⚠ **`clientProps`, not `admin.custom`.** An edit-view slot is not a field, and
+// `createClientCollectionConfig` strips a collection's top-level `custom`, so a
+// `RawPayloadComponent`'s own `clientProps` is all `renderDocumentSlots` passes
+// through (`@payloadcms/next/dist/views/Document/renderDocumentSlots.js`).
 /**
- * The document-control buttons for a collection whose saves mean different
- * things at different stages, declared as data in `clientProps` rather than
- * written as another component per collection.
- *
- * ⚠ **`clientProps`, not `admin.custom`.** An edit-view slot is not a field, so
- * there is no `field.admin.custom` to read — `renderDocumentSlots` passes a
- * `RawPayloadComponent`'s own `clientProps` through and nothing else
- * (`@payloadcms/next/dist/views/Document/renderDocumentSlots.js`). A
- * collection's top-level `custom` key would not arrive either way:
- * `createClientCollectionConfig` strips it before the client sees the config.
- *
- * Which slot a declaration belongs in is Payload's choice, not ours: that same
- * module serves a drafts-enabled collection `PublishButton` / `SaveDraftButton`
- * and never `SaveButton`, so Meditations declares the first two.
+ * The document-control buttons for a collection whose saves mean different things
+ * at different stages, declared as data rather than as another component per
+ * collection. Which slot to declare in is Payload's choice: it serves a
+ * drafts-enabled collection `PublishButton` and `SaveDraftButton`, never `SaveButton`.
  */
 const WorkflowButtons: React.FC<WorkflowButtonsProps> = ({ fallback, rules, statusField }) => {
   const { uploadStatus } = useDocumentInfo()
@@ -61,12 +55,10 @@ const WorkflowButtons: React.FC<WorkflowButtonsProps> = ({ fallback, rules, stat
   // `ClientUser` carries no `type` — it is a field of ours, not Payload's.
   const isAdmin = (user as null | { type?: unknown })?.type === 'admin'
   const named = resolveStage({ operation, status, statusField })
-  // The first rule that both applies and names this stage, as an index: a
-  // selector returning a primitive re-renders only when the answer changes. A
-  // rule that applies but is silent about the stage falls through to the next,
-  // so an earlier rule narrows rather than claims. ⚠ A stage declared `[]` is
-  // named, so it still wins and renders nothing; that is what keeps "no action
-  // here" from reading as "not my kind of document", which would restore Save.
+  // The first rule that both applies and names this stage, as an index: a selector
+  // returning a primitive re-renders only when the answer changes. A rule silent
+  // about the stage falls through, so an earlier rule narrows rather than claims.
+  // ⚠ A stage declared `[]` is named, so it wins and renders nothing instead of Save.
   const ruleIndex = useFormFields(([fields]) =>
     named === undefined
       ? -1

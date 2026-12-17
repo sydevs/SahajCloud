@@ -14,12 +14,11 @@ const FIXTURE_FILES = path.join(process.cwd(), 'src', 'fixture', 'files')
 const read = (name: string) => fs.readFileSync(path.join(FIXTURE_FILES, name))
 
 /**
- * `seconds` of constant-bitrate MP3 carrying no Xing or Info header — the
- * shape of most songs uploaded before #1202. Its length is stated only as size
- * over bitrate (#1210).
+ * `seconds` of constant-bitrate MP3 with no Xing or Info header — most songs
+ * uploaded before #1202, whose length is only size over bitrate (#1210).
  *
- * Built rather than stored: each frame is an MPEG-1 Layer III header (32 kbps,
- * 48 kHz, no padding — 96 bytes, 24 ms) followed by silence.
+ * Each frame is an MPEG-1 Layer III header (32 kbps, 48 kHz, no padding —
+ * 96 bytes, 24 ms) followed by silence.
  */
 const cbrMp3WithoutInfoHeader = (seconds: number): Buffer => {
   const frame = Buffer.alloc(96)

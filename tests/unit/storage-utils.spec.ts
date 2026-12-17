@@ -972,15 +972,10 @@ describe('Storage Adapter handleUpload', () => {
 })
 
 /**
- * End-to-end wiring test for the R2 filename preassignment.
- *
- * Catches the bug class this PR exists to prevent: a new R2-backed collection
- * added to `cloudStoragePlugin`'s collections block but missing from
- * `r2FilenameHookModes`, which would silently reintroduce DB↔R2 filename drift.
- *
- * Drives `storagePlugin` directly with a synthetic config (R2 S3 creds come from
- * env), captures the hooks it attaches, and verifies hook + adapter cooperate
- * through the actual contract (preassignment → adapter no-op).
+ * A new R2-backed collection added to `cloudStoragePlugin`'s collections block but
+ * missing from `r2FilenameHookModes` silently reintroduces DB↔R2 filename drift.
+ * Hook and adapter are driven through their real contract: the hook preassigns,
+ * the adapter no-ops.
  */
 describe('storagePlugin R2 filename hook wiring', () => {
   const originalEnv = process.env
@@ -1024,9 +1019,8 @@ describe('storagePlugin R2 filename hook wiring', () => {
   }
 
   it('attaches a beforeOperation hook to every R2-backed collection (and only those)', async () => {
-    // Cover every collection currently in `r2FilenameHookModes` plus a
-    // non-R2 collection (`pages`) and the pure Cloudflare-Images collection
-    // (`images`) which must NOT receive the hook.
+    // `pages` is non-R2 and `images` is pure Cloudflare-Images: neither may
+    // receive the hook.
     //
     // Matched by tag, not by count: `cloudStoragePlugin` adds a `beforeOperation`
     // hook of its own to every collection it manages (3.94.2), `images` included.

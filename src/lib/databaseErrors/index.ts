@@ -1,23 +1,14 @@
 /**
  * Recognising a Postgres cast failure, and deciding what to answer for it.
  *
- * A caller-supplied value that Postgres cannot cast to a column's type raises
- * SQLSTATE **`22P02` (`invalid_text_representation`)**, and until this module
- * existed every one of them surfaced as a `500`. Two are live in production and
- * are the same error class one type apart:
+ * A value Postgres cannot cast to a column's type raises SQLSTATE **`22P02`** (an enum asked for
+ * `path`, an integer id asked for `"NaN"`), and each one surfaced as a `500` before this module.
  *
- *   - `invalid input value for enum enum_meditations_type: "path"`
- *     on `GET /api/meditations?where[type][equals]=path`
- *   - `invalid input syntax for type integer: "NaN"`
- *     on `GET /api/lectures/daily_fallback_shri_mataji_clip`
- *
- * Pure by design: no Payload types, no request, no logging. `@/plugins/databaseErrors`
- * answers with it on Payload's own REST routes, `@/plugins/sentry` asks it whether an
- * error is a caller's mistake before reporting an incident, and a custom endpoint that
- * catches its own errors calls it directly. The reasoning — why the error is matched
- * rather than the query pre-validated, and what the seam does and does not reach — is in
- * `src/plugins/sentry/AGENTS.md`; the decision that `lesson` (not `Path`) is the in-code name is
- * on sydevs/SahajCloud#670.
+ * Pure by design: no Payload types, no request, no logging. `@/plugins/databaseErrors` answers
+ * with it on Payload's own REST routes, `@/plugins/sentry` asks it whether an error is a caller's
+ * mistake before reporting an incident, and a custom endpoint that catches its own errors calls
+ * it directly. Why the error is matched rather than the query pre-validated, and what the seam
+ * reaches, is in `src/plugins/sentry/AGENTS.md`; `lesson` (not `Path`) is on sydevs/SahajCloud#670.
  */
 
 /** SQLSTATE `22P02` — `invalid_text_representation`. */
@@ -48,16 +39,13 @@ const isPostgresErrorLike = (value: unknown): value is PostgresErrorLike =>
  * The first error in `error`'s `cause` chain whose driver `code` is `code`.
  *
  * Drizzle wraps every failed query in a `DrizzleQueryError` (`drizzle-orm/pg-core/session.js`)
- * keeping `pg`'s `DatabaseError` — and with it the SQLSTATE — on `cause`, so the chain is
- * walked rather than the message matched.
+ * keeping `pg`'s `DatabaseError` and its SQLSTATE on `cause`, so the chain is walked rather than
+ * the message matched. Returns `null`, never throws: a second failure here would leave no response.
  *
- * ⚠ **Match the code; never stop at the first error that carries one.** Anything between
- * Payload and the driver may set a `code` of its own (a `SystemError` such as
- * `ECONNRESET`), and stopping there is silent — no 22P02 found, the 500 comes back.
- * The `ECONNRESET` decoy in `tests/unit/postgres-cast-error.spec.ts` pins it.
- *
- * Returns `null` rather than throwing on a cycle or a non-error — this runs on the error
- * path, where a second failure would replace a bad response with no response at all.
+ * ⚠ **Match the code; never stop at the first error that carries one.** Anything between Payload
+ * and the driver may set a `code` of its own (a `SystemError` such as `ECONNRESET`), and stopping
+ * there is silent — no 22P02 found, the 500 comes back. The `ECONNRESET` decoy in
+ * `tests/unit/postgres-cast-error.spec.ts` pins it.
  */
 export function findPostgresError(error: unknown, code: string): null | PostgresErrorLike {
   const seen = new Set<unknown>()

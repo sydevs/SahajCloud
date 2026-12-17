@@ -1,21 +1,14 @@
 /**
  * No API client reads a manager's name or email address (#821).
  *
- * `managers` sat in no project, which implicit read treats as *shared* rather
- * than restrictive, so every published key — the Atlas widget's browser key
- * included — read every manager's name and address, directly and through every
- * `relationTo: 'managers'` populate. Two fields on `events` hold a manager's
- * address as a *value* instead, which no collection-level rule reaches.
+ * `managers` sits in no project, which implicit read treats as *shared*: every
+ * published key read every manager's name and address, a `relationTo: 'managers'`
+ * populate and two `events` fields holding one as a *value* included. Reads run
+ * `overrideAccess: false`, since a collection's `access` outranks the generated one.
  *
- * Every read runs through `overrideAccess: false`, because a collection's own
- * `access` block outranks the generated one: `hasPermission` can answer
- * "denied" while the composed config still serves rows. The one `hasPermission`
- * case is about role *configuration*, which is what a predicate is right for.
- *
- * ⚠ **A client read is refused for two different reasons, and only one is this
- * ticket's.** The usage plugin rejects a client read carrying no `select` with
- * a 400 before access runs, so a bare `rejects.toThrow()` would go green
- * against a wide-open collection. The refusals assert a 403 specifically.
+ * ⚠ **A client read is refused for two different reasons, and only one is this ticket's.**
+ * The usage plugin rejects a client read carrying no `select` with a 400 before access runs,
+ * so a bare `rejects.toThrow()` would go green against a wide-open collection: assert 403.
  */
 import type { Payload, PayloadRequest } from 'payload'
 
@@ -141,12 +134,10 @@ describe('Managers access (#821)', () => {
     })
     eventOnlyManager = await testData.authUser(payload, assignedOnly)
 
-    // Written after the create, under `skipVerifyHook` — `syncVerificationOnSave`
-    // RESETS `activityLog` to a single `re-save` entry on any managed save, so
-    // a log passed to the create, or written without the flag, is discarded and
-    // the assertion below would pass vacuously. Built through the real
-    // `buildReminderEntry`, so the fixture carries production's shape rather
-    // than a guess at it: `destination` is the field holding the address.
+    // Written after the create, under `skipVerifyHook`: `syncVerificationOnSave`
+    // RESETS `activityLog` to a single `re-save` entry on any managed save, so a
+    // log written without the flag is discarded and the assertion below passes
+    // vacuously. Built through the real `buildReminderEntry`, not a guessed shape.
     await payload.update({
       collection: 'events',
       id: event.id,
@@ -335,15 +326,10 @@ describe('Managers access (#821)', () => {
     })
 
     it('answers "no" for every field but the picker title and the timestamps', async () => {
-      // ⚠ **The locks are EVALUATED, not counted.** "Carries a read function"
-      // is not the property: the base `_verified` field ships
-      // `read: defaultAccess`, which is `Boolean(user)` — a function, and wide
-      // open. A sweep that only asked whether a lock existed passed with that
-      // field readable by every Atlas region manager.
-      //
-      // `createdAt` / `updatedAt` are Payload's own, appended outside `fields`,
-      // so the locker never reaches them — which is why they are named here and
-      // not in `MANAGER_PUBLIC_FIELDS`.
+      // ⚠ **The locks are EVALUATED, not counted.** The base `_verified` field ships
+      // `read: defaultAccess`, which is `Boolean(user)` — a function, and wide open.
+      // A sweep that only asked whether a lock existed passed with that field
+      // readable by every Atlas region manager.
       const readable: string[] = []
       for (const field of payload.collections.managers.config.flattenedFields) {
         // A hidden field is dropped from every read unless the caller passes
@@ -363,6 +349,8 @@ describe('Managers access (#821)', () => {
         if (allowed) readable.push(field.name)
       }
 
+      // `createdAt` / `updatedAt` are Payload's own, appended outside `fields`, so the
+      // locker never reaches them — hence named here and not in `MANAGER_PUBLIC_FIELDS`.
       expect(readable.sort()).toEqual(['createdAt', 'name', 'updatedAt'])
     })
 
@@ -469,10 +457,9 @@ describe('Managers access (#821)', () => {
 
     it('is offered its own locked inputs in the admin, and not another row’s', async () => {
       // What the edit view renders from. ⚠ `getEntityPermissions` calls
-      // `populateFieldPermissions` with no `id`, only the fetched row as `doc`,
-      // so a lock reading `id` alone answers "unreadable" for the holder's own
-      // document — and `RenderFields` renders nothing for a field with no read
-      // permission, which would leave this manager's Contact tab empty.
+      // `populateFieldPermissions` with no `id`, only the fetched row as `doc`, so a
+      // lock reading `id` alone answers "unreadable" for the holder's own document —
+      // and `RenderFields` renders nothing for a field with no read permission.
       const readableOn = async (id: number, names: string[]): Promise<string[]> => {
         const { fields } = await docAccessOperation({
           id,

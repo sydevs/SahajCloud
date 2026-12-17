@@ -1,16 +1,12 @@
 /**
  * Every page a service's map runs on, one list for every reader (sydevs/SahajAtlasWeb#667): the
- * Install tab's "Your map pages", the requesting page's home view, and the page an owner publishes
- * each language on.
+ * Install tab's "Your map pages", the requesting page's home view, and each language's page.
  *
- * Each page is in one language, and every language is alike to a reader of this list. **One store
- * lies behind it** (#1396): `canonical.pages` holds one record per page, the service's atlas
- * address included, written only by a check that loaded that page itself. A page the widget has
- * reported but no check has loaded yet is listed as unchecked, from its report.
- *
- * A page speaks the language a check saw the map run in there. The record names it only until one
- * has: `Clients.language` for the atlas address ({@link setupPageLocale}), and for any other page
- * the maintainer's pick (`site.languagePages`), else what its report said.
+ * **One store lies behind it** (#1396): `canonical.pages` holds one record per page, the atlas
+ * address included, written only by a check that loaded that page. A page the widget reported but
+ * no check has loaded is listed as unchecked, from its report. A page speaks the language a check
+ * saw the map run in; until one has, the record names `Clients.language` for the atlas address
+ * ({@link setupPageLocale}), else the maintainer's pick (`site.languagePages`), else its report.
  *
  * Pure, and free of server imports: the Install tab shows the same answer the resolvers use.
  */
@@ -32,15 +28,10 @@ import { isValidLocale, localeForLanguage } from '@/lib/locales'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /**
- * What the checks know about one page.
- *
- * - `live` — the last check found the map, and the page is used.
- * - `query-only` — live, but its host does not serve the addresses below it, so class links on
- *   it end in `?atlas=…`.
- * - `failing` — verified, but the map was missing at the last check. Still used until
- *   {@link CANONICAL_FAILURE_LIMIT} checks in a row fail.
- * - `stopped` — that many failed, so it is no longer used.
- * - `unchecked` — chosen or reported, not yet loaded by a check.
+ * What the checks know about one page. `live`: the last check found the map. `query-only`: live,
+ * but its host does not serve the addresses below it, so class links end in `?atlas=…`. `failing`:
+ * the map was missing at the last check, still used until {@link CANONICAL_FAILURE_LIMIT} fail in a
+ * row. `stopped`: that many failed. `unchecked`: chosen or reported, not yet loaded by a check.
  */
 type PageHealth = 'live' | 'query-only' | 'failing' | 'stopped' | 'unchecked'
 
@@ -224,9 +215,7 @@ function pageKeys(client: MapPagesClient, reported: readonly string[] = []): Pag
   return [...keys.values()]
 }
 
-/**
- * The store and the reports, read once for however many passes a caller makes over them.
- */
+/** The store and the reports, read once for however many passes a caller makes over them. */
 function pageReader(client: MapPagesClient): (reported?: readonly string[]) => MapPage[] {
   const stored = client.canonical?.pages ?? {}
   const homes = reportedHomes(client, siteHosts(client.site?.domain))

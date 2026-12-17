@@ -3,19 +3,11 @@
  * response (#1182). `captureFailure` is its sibling for a failure that was
  * **thrown** and routed; both report through `capture`, the single body.
  *
- * ⚠ **`status` is the policy, not a label.** The status the caller is about to
- * answer with decides whether anything is reported at all: a 5xx is an
- * incident, and a 4xx is a caller's mistake (#670). That rule used to be a
- * paragraph repeated at twelve sites, each free to get it wrong; here it is one
- * comparison every site runs. A site answering 2xx after recording an upstream
- * failure says `report: true`, which is the only way past it.
- *
- * ⚠ **This reports and answers nothing.** The response stays the caller's,
- * because the four shapes answer four different consumers — the JSON envelope
- * `errorResponse` builds, the HTML document the Atlas widget frames, the plain
- * text R2 delivery serves, and the `{ status, body }` Cloudflare retries on.
- * `readFailureResponse` (`@/lib/endpoints`) fuses this with the envelope for
- * the one composition that recurs.
+ * ⚠ **This reports and answers nothing.** The response stays the caller's: its
+ * four shapes answer four consumers — the JSON envelope `errorResponse` builds,
+ * the HTML document the Atlas widget frames, the plain text R2 delivery serves,
+ * and the `{ status, body }` Cloudflare retries on. `readFailureResponse`
+ * (`@/lib/endpoints`) fuses the two where that composition recurs.
  */
 import type { CaptureLevel, CaptureSourceTag } from './capture'
 import type { Payload } from 'payload'
@@ -54,7 +46,14 @@ export interface HandlerFailure {
   status: number
 }
 
-/** Report a returned failure. Answers whether an event was sent. */
+/**
+ * Report a returned failure. Answers whether an event was sent.
+ *
+ * ⚠ **`status` is the policy, not a label.** The status the caller is about to
+ * answer with decides whether anything is reported: a 5xx is an incident, a 4xx
+ * a caller's mistake (#670). A site answering 2xx after recording an upstream
+ * failure says `report: true`, the only way past it.
+ */
 export const reportHandlerFailure = (failure: HandlerFailure): boolean => {
   const { error, extra, handler, level, logger, message, report, status } = failure
   if (!(report ?? status >= 500)) return false

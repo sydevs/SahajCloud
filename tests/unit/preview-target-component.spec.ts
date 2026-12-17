@@ -1,21 +1,15 @@
 /**
  * @vitest-environment jsdom
  *
- * `PreviewTarget` against a stand-in for Payload's live-preview provider
- * (#708). `composeTargetUrl` is pinned separately; what needs a DOM is the
- * part that exists only across mounts — which URL the panel goes back to.
+ * `PreviewTarget` against a stand-in for Payload's live-preview provider (#708). The DOM is here
+ * for the part that exists only across mounts. The stand-in reproduces the two provider behaviours
+ * it is built around, both read from `@payloadcms/ui/dist/providers/LivePreview/index.js`: `setURL`
+ * ignores an identical URL, and a falsy one closes the panel.
  *
- * The stand-in reproduces the two provider behaviours the component is built
- * around, both read from `@payloadcms/ui/dist/providers/LivePreview/index.js`:
- * `setURL` ignores an identical URL, and a falsy one closes the panel.
- *
- * The case worth the file is the **tab switch**. React mounts the incoming
- * tab's field with the URL from the render it mounted in — still the outgoing
- * tab's composed URL, because the outgoing restore has not re-rendered the
- * provider yet. A per-instance "remember the first URL I saw" therefore
- * records a composed URL as the default and, on the way out, sends the panel
- * to a view nobody asked for. No single-mount test can see it, and this is the
- * spec that caught it.
+ * The case worth the file is the **tab switch**. React mounts the incoming tab's field with the URL
+ * from the render it mounted in — still the outgoing tab's composed URL, as the outgoing restore
+ * has not re-rendered the provider yet. A per-instance "remember the first URL I saw" then records
+ * that as the default and sends the panel somewhere nobody asked for; no single-mount test sees it.
  */
 import type { UIFieldClientComponent } from 'payload'
 import type { ReactNode } from 'react'

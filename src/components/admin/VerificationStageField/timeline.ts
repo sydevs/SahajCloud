@@ -8,24 +8,10 @@ import {
 } from '@/lib/eventVerification/stages'
 
 /**
- * View model for the verification tracker: which steps to draw for an event,
- * what each one says, and the date to put against it.
- *
- * The tracker shows the **journey the event is on**, not a fixed list of
- * stages. There are three, and every stage belongs to exactly one:
- *
- * - **pre-adoption** (`unverified` → `denied` → `verified`) — a submitted or
- *   imported listing, what could take it down, and what it takes to adopt it.
- * - **managed** (`verified` → reminders → `expired`) — the re-verification
- *   cycle a manager owns.
- * - **finished** — a single terminal step; its schedule has run out.
- *
- * Three reminder stages collapse into one "Reminders" step because a manager
- * doesn't care which of the three reminders was last sent — only that the
- * event is being chased. That collapse is the *only* thing this file knows
- * that the stage config doesn't; everything else (which stages are
- * pre-adoption, the ladder order, each stage's dwell time) is imported from
- * `@/lib/eventVerification/stages` so the two can't drift.
+ * View model for the verification tracker: the steps to draw, their copy and dates.
+ * It shows the **journey the event is on**, not a fixed list of stages. Collapsing
+ * the three reminder stages into one step is all this file knows that the stage
+ * config doesn't — a manager cares that the event is chased, not which reminder went.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -61,13 +47,11 @@ interface StepCopy {
 }
 
 /**
- * Label + one-line caption for every step, tensed by status — `done` reads in
- * the past, `current` in the present, `upcoming` in the future.
+ * Label + one-line caption for every step, tensed by status.
  *
- * `verified.upcoming` is written for the pre-adoption journey, where it's the
- * destination and the reader needs to know what *they* must do to get there.
- * It can't collide with the managed journey, where `verified` is the first
- * step and so is never `upcoming`.
+ * `verified.upcoming` is written for the pre-adoption journey, where it is the
+ * destination: the reader needs to know what *they* must do to get there. The
+ * managed journey opens on `verified`, so it never reads that copy.
  */
 const STEP_COPY: Record<StepKey, Record<StepStatus, StepCopy>> = {
   unverified: {
@@ -247,11 +231,10 @@ export function buildStageTracker(args: {
   const verifiedDate = verificationAt(log)
   const expiredActual = advancedFrom(log, 'urgent') // when it entered `expired`
 
-  // The schedule runs out before the next check is due, so the ladder never
-  // gets there: `nextCheckAt` is the finish date, not a reminder date (see
-  // `resolveNextCheckAt` — the watermark is capped by the schedule's end).
-  // Drawing the ladder would label a finish date as a reminder and project an
-  // expiry that will never happen.
+  // The schedule runs out before the next check is due, so `nextCheckAt` is the
+  // finish date rather than a reminder date (`resolveNextCheckAt` caps the
+  // watermark at the schedule's end). Drawing the ladder would label a finish
+  // date as a reminder and project an expiry that never happens.
   const finishesFirst = steps === MANAGED_STEPS && finishesBeforeNextCheck(scheduleEnd, nextCheckAt)
 
   const layout: StepKey[] = finishesFirst ? ['verified', 'finished'] : steps

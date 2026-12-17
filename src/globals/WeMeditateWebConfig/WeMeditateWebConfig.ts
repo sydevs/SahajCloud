@@ -133,10 +133,9 @@ export const WeMeditateWebConfig: GlobalConfig = {
     },
     {
       // The site owns two detail routes in code — a meditation's page and a
-      // talk's — so neither can carry a `parent` of its own. Naming the page
-      // each sits under is what lets the site give them an address and a
-      // breadcrumb trail. No `parent`, because a route the site builds is
-      // mounted at the named page, not beneath it.
+      // talk's — so neither carries a `parent` of its own. Naming the page each
+      // sits under is what gives them an address and a breadcrumb trail; the
+      // route is mounted at that page, not beneath it.
       name: 'indexPages',
       type: 'group',
       label: 'Index Pages',

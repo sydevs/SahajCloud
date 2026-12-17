@@ -56,25 +56,15 @@ export async function sendDigest(args: {
 /**
  * One digest email per manager per role, holding only what is due.
  *
- * CADENCE: daily at 07:00 UTC (`0 7 * * *`), riding the hourly `nightly`
- * autoRun — the 06:00 tick enqueues it and the 07:00 tick runs it
- * (`src/jobs/queues.ts`). `recordAtlasSnapshot` runs on the 06:00 tick, so the
- * statistics an email quotes are the ones the home shows.
+ * CADENCE: 07:00 UTC daily on the hourly `nightly` autoRun — 06:00 enqueues, 07:00 runs
+ * (`src/jobs/queues.ts`), after `recordAtlasSnapshot`, so an email quotes the home's figures.
  *
- * ⚠ **One schedule, not three** — `PACES` in `./buildDigest.ts`.
+ * ⚠ **One schedule, not three** (`PACES` in `./buildDigest.ts`). ⚠ **One email per role,
+ * never one per manager**: one manager's three hats each have their own pace and watermarks.
  *
- * ⚠ **One email per role, never one per manager.** A manager who runs a class,
- * looks after a region and administers the map does three jobs, and each hat's
- * work arrives on its own pace with its own watermarks.
- *
- * Exactly-once: per-role, per-key watermarks on `Managers.digestWatermarks`. A
- * run covers `(watermark, runStart]` (`windowStart`) and advances it after the
- * send, and a key already advanced today is not due, so a task retry re-sends
- * nothing. **A crash between the send and the advance re-sends that role's
- * email**, which is the accepted direction: a duplicate is a nuisance, a
- * dropped month of open items is not.
- *
- * Manual trigger: `pnpm payload jobs:run --queue nightly`
+ * Exactly-once: a run covers `(watermark, runStart]` and advances `Managers.digestWatermarks`
+ * after it sends, so a retry re-sends nothing. A crash in between duplicates one email, which
+ * beats dropping a month of open items.
  */
 export const SendDigests: TaskConfig<'sendDigests'> = {
   slug: 'sendDigests',

@@ -5,20 +5,17 @@ import { describe, expect, it } from 'vitest'
 import { managersSignInDirectly } from '@/plugins/previewAdmin'
 
 /**
- * The gate on the preview-admin seeder (sydevs/SahajCloud#662), and on the two
- * things it now also decides: whether `previewAutoSignIn` is on, and whether
- * `/admin/login` lists every account in the environment.
- *
- * `onInit` fires on every boot in every environment, and the sign-in view
- * renders everywhere, so what keeps either from reaching production — or the
- * integration lane's database — is entirely this predicate. Each case below is
- * a place it must not hold.
- *
- * ⚠ **The address arm is gone on purpose.** The gate used to require the
- * address as an environment variable, because the address was the credential. A
- * preview is now reachable only through Cloudflare Access and the proxy gate, so
- * the environment alone decides and the account's address is a committed
- * constant.
+ * The gate on the preview-admin seeder (sydevs/SahajCloud#662), which now also decides whether
+ * `previewAutoSignIn` is on and whether `/admin/login` lists every account. `onInit` fires on every
+ * boot in every environment and the sign-in view renders everywhere, so this predicate alone keeps
+ * both out of production and out of the integration lane's database.
+ */
+
+/**
+ * ⚠ **The address arm is gone on purpose.** The gate used to require the address as an
+ * environment variable, because the address was the credential. A preview is reachable only
+ * through Cloudflare Access and the proxy gate now, so the environment alone decides and the
+ * account's address is a committed constant.
  */
 describe('managersSignInDirectly', () => {
   const preview = { environmentName: 'SahajCloud-pr-662', isProduction: false }
@@ -50,11 +47,10 @@ describe('managersSignInDirectly', () => {
   })
 
   it('never holds on a named environment that is not a PR preview', () => {
-    // ⚠ The fail-open this replaced, and the one the docblock used to deny. The
-    // test was "any Railway name but production", so a `staging` deployment —
-    // reached on its own public URL, with no Worker in front of it and no
-    // Access app covering it — published every manager's address, roles and
-    // managed records, with one-click admin sign-in beside them.
+    // ⚠ The fail-open this replaced. The test was "any Railway name but
+    // production", so a `staging` deployment — on its own public URL, with no
+    // Worker in front of it and no Access app over it — published every manager's
+    // address, roles and managed records, with one-click admin sign-in beside them.
     for (const environmentName of [
       'staging',
       'hotfix',

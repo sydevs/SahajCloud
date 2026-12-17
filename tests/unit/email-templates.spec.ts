@@ -1,6 +1,4 @@
 /**
- * Unit tests for the React Email transactional templates.
- *
  * Pure render contract — no Payload bootstrap, no DB. Asserts each template
  * places the links it is handed and carries its project's brand.
  *
@@ -607,13 +605,11 @@ describe('UserMessageEmail', () => {
   })
 
   it('previews the longest answer, not the first', async () => {
-    // A form's first block is almost always its Email field, so picking by
-    // position made every inbox preview the sender's own address — which is
-    // already the `Reply-To` and already two lines into the body.
+    // A form's first block is almost always its Email field, so picking by position
+    // made every inbox preview the sender's own address — already the `Reply-To`.
     //
-    // `<Preview>` renders nothing at all for an empty string, so the assertion
-    // names the preview element: a bare `toContain` would pass on the answer
-    // row alone, and would not notice which answer was chosen.
+    // `<Preview>` renders nothing for an empty string, so the assertion names the preview
+    // element: a bare `toContain` would pass on the answer row alone.
     const html = await renderHtml(
       createElement(UserMessageEmail, {
         answers: [

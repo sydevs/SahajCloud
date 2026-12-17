@@ -7,8 +7,7 @@
  * ⚠ A different suite from `meditation-transcription.int.spec.ts`, which covers
  * the run that fills a row in.
  *
- * The read cases go through `payload.find` with `overrideAccess: false`.
- * Project membership proves nothing on its own — asserting `hasPermission`
+ * The read cases go through `payload.find` with `overrideAccess: false` — `hasPermission`
  * would have passed while the hole was open (`docs/rules/access.md`).
  */
 import type { Payload } from 'payload'
@@ -49,13 +48,11 @@ describe('transcripts', () => {
     })
 
   /**
-   * A meditation with no transcript row, which is what every case below builds
-   * its own row on.
+   * A meditation with no transcript row, which every case below builds its own row on.
    *
-   * ⚠ Since #953 an upload asks for a transcription by itself, so the row
-   * already exists and `source` is unique. The cases that assert a refusal
-   * would otherwise be refused by that constraint instead of by the rule under
-   * test — green, and testing nothing.
+   * ⚠ Since #953 an upload asks for a transcription by itself, so the row already exists
+   * and `source` is unique. A case asserting a refusal would otherwise be refused by that
+   * constraint rather than by the rule under test — green, and testing nothing.
    */
   /**
    * A file these cases give a transcript row by hand. An image, because an MP3
@@ -105,26 +102,10 @@ describe('transcripts', () => {
     })
 
     /**
-     * ⚠ **Project membership is the whole gate, and that is a priced
-     * exposure rather than an oversight.** A client used to read a transcript
-     * only where its meditation was published and untrashed, spelled
-     * `meditation._status` — and a polymorphic `source` cannot carry that path
-     * at all: Payload resolves `source`, `source.relationTo` and
-     * `source.value` and throws `Not supported` on anything deeper. So the
-     * narrowing went and nothing replaced it, which reopens #968 on purpose:
-     * a transcript holds no personal data, and a client reading one is one
-     * that reads the recording. ⚠ It is wider than the cues — `audioFilename`
-     * resolves to a public, unsigned R2 URL — and that was priced too
-     * (#1043, #1075).
-     *
-     * Both directions are the assertion. A refusal that denied every client
-     * would pass a test that only checked the Atlas key, and a grant that
-     * admitted every client would pass one that only checked the two We
-     * Meditate keys.
-     *
-     * Real clients, not stubs. A caller the access layer cannot interpret — a
-     * client that was never published — is refused for the wrong reason, which
-     * reads exactly like a working restriction.
+     * ⚠ **Project membership is the whole gate, a priced exposure rather than an oversight.**
+     * A polymorphic `source` cannot carry `meditation._status` — Payload throws `Not supported`
+     * below `source.value` — so the narrowing went, reopening #968 on purpose: a transcript holds
+     * no personal data. ⚠ Wider than the cues — `audioFilename` is a public R2 URL (#1043, #1075).
      */
     it('answers a client whose project carries meditations, and no other', async () => {
       const editor = await testData.createManager(payload, {
@@ -144,6 +125,8 @@ describe('transcripts', () => {
           depth: 0,
         })
 
+      // Real clients, not stubs: a caller the access layer cannot interpret — one that was
+      // never published — is refused for the wrong reason, and reads like a working rule.
       for (const roles of [['wemeditate-app-client'], ['wemeditate-web-client']] as const) {
         await expect(
           read(await testData.createClient(payload, editor.id, { roles: [...roles] })),
@@ -187,11 +170,10 @@ describe('transcripts', () => {
     })
 
     /**
-     * ⚠ **The join is the canonical client read**, so it is the one that
-     * breaks first. `sanitizeJoinQuery` suppresses a join whose child access
-     * answers `false`, which empties this field on every client key without
-     * failing a read — the whole visible cost of refusing the collection to
-     * clients, and invisible to a direct-read assertion (#1075).
+     * ⚠ **The join is the canonical client read**, so it is the one that breaks first.
+     * `sanitizeJoinQuery` suppresses a join whose child access answers `false`, emptying
+     * this field on every client key without failing a read — the whole visible cost of
+     * refusing the collection to clients, and invisible to a direct-read assertion (#1075).
      */
     it('carries the transcript to a client key through the join', async () => {
       const meditation = await createMeditationWithoutTranscript()
@@ -487,11 +469,10 @@ describe('transcripts', () => {
   })
 
   /**
-   * The cascade that replaced the orphan sweep (#1043). With the source in a
-   * rels table there is no column for a delete to null, and the rels row's own
-   * foreign keys cascade — so without `deleteChildren` a deleted parent leaves a
-   * transcript with no source at all, which `required` makes unloadable and
-   * unsaveable through the admin.
+   * The cascade that replaced the orphan sweep (#1043). With the source in a rels table
+   * there is no column for a delete to null, and the rels row's own foreign keys cascade —
+   * so without `deleteChildren` a deleted parent leaves a transcript with no source, which
+   * `required` makes unloadable and unsaveable through the admin.
    */
   describe('the cascade from each parent', () => {
     const rowExists = async (id: number) =>

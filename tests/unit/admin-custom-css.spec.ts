@@ -1,18 +1,15 @@
 /**
  * Every Payload name `custom.scss` reaches for is a name Payload still ships.
  *
- * The sheet is unlayered, so a selector that stops matching stops silently:
- * the rule never applies and the page still renders. A class renamed or a
- * variable dropped in a Payload upgrade surfaces only when someone tabs to a
- * link, or opens the one screen the rule was for — and four `:root` overrides
- * had already outlived the variables they were written against.
+ * The sheet is unlayered, so a selector that stops matching stops silently: the rule
+ * never applies and the page still renders. A class renamed or a variable dropped in
+ * a Payload upgrade surfaces only when someone opens the one screen the rule was for
+ * — and four `:root` overrides had already outlived their variables.
  *
- * So the sheet may only name what Payload's own stylesheet names. A class
- * Payload renders but never styles is unpinnable, and is matched by position
- * instead (`docs/rules/admin-ui.md`).
+ * So the sheet may only name what Payload's own stylesheet names; a class Payload
+ * renders but never styles is matched by position instead (`docs/rules/admin-ui.md`).
  *
- * Source text, like `lib-boundary.spec.ts`: the rule is about which names the
- * sheet spells, so there is nothing to run.
+ * Source text, like `lib-boundary.spec.ts`: there is nothing to run.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'

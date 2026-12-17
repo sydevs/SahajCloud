@@ -36,18 +36,16 @@ const pick = (doc: Doc, fields: string[]): Doc =>
   Object.fromEntries(fields.map((field) => [field, doc[field]]))
 
 /**
- * Republish every published locale whose stored text now repeats what code
- * supplies, so storage keeps holding deltas only. A save already drops such a
- * value; this catches the ones a machine file or a schema `default` came to
- * match after they were stored. The save hook (`storeTranslationDeltas`) does
- * the dropping, and keeps each key's review mark, since a reader's text does
- * not change.
+ * Republish every published locale whose stored text now repeats what code supplies, so
+ * storage keeps holding deltas only. A save already drops such a value; this catches the ones
+ * a machine file or a schema `default` came to match after they were stored. The save hook
+ * (`storeTranslationDeltas`) keeps each key's review mark, since a reader's text does not
+ * change.
  *
  * CADENCE: daily at 05:00 UTC on the hourly `nightly` autoRun.
  *
- * ⚠ **A global with any unpublished draft is left alone.** Publishing one
- * locale rewrites the whole global from its published copy plus that locale,
- * which would bury another locale's pending draft under a newer version.
+ * ⚠ **A global with any unpublished draft is left alone.** Publishing one locale rewrites the
+ * whole global from its published copy plus that locale, burying another locale's draft.
  */
 export const PruneTranslations: TaskConfig<'pruneTranslations'> = {
   slug: 'pruneTranslations',

@@ -1,24 +1,13 @@
 #!/usr/bin/env node
 /**
  * Name every published offline class's street and town in every locale: what
- * `localizeEventAddress` does after a save, run once over the classes that
- * predate it.
+ * `localizeEventAddress` does after a save, run once over the classes that predate it.
  *
- * Lists the classes it would touch and the Mapbox requests that costs. Classes
- * sharing an address share its lookups, so the count is per distinct address:
- * one request naming the town in every language, plus one per street language
- * the classes there are offered in. A manual address costs none: its typed
- * street and town are copied into every locale.
+ * Lists the classes it would touch and the Mapbox requests that costs. **A dry run unless
+ * `--apply` is passed**, and the dry run asks Mapbox nothing. A class that fails is listed and
+ * skipped; re-running is safe, and `--from` resumes at an id.
  *
- * **A dry run unless `--apply` is passed**, and the dry run asks Mapbox
- * nothing. A class that fails is listed and skipped; re-running is safe, and
- * `--from` resumes at an id.
- *
- * Usage:
- *   pnpm tsx scripts/localize-event-addresses.ts              # dry run
- *   pnpm tsx scripts/localize-event-addresses.ts --apply
- *   pnpm tsx scripts/localize-event-addresses.ts --apply --from 1234
- *
+ * Usage: `pnpm tsx scripts/localize-event-addresses.ts [--apply] [--from 1234]`.
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
  */
 import { parseArgs } from 'node:util'
@@ -70,8 +59,10 @@ async function main(): Promise<void> {
     select: { languages: true, address: { mapboxId: true } },
   })
 
-  // The union of every class's street languages at one address, which is what
-  // `lookup` below asks for once — so this count is what `--apply` spends.
+  // The union of every class's street languages at one address, which is what `lookup` below
+  // asks for once — so this count is what `--apply` spends: one request naming the town in every
+  // language, plus one per street language the classes there are offered in. A manual address
+  // costs none; its typed street and town are copied into every locale.
   const named: readonly string[] = localeLanguages()
   const languagesByAddress = new Map<string, Set<string>>()
   for (const event of docs) {

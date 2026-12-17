@@ -39,8 +39,7 @@ export const scheduledBy = (input: unknown): { id: string } | undefined =>
  * Whether this failure is the job's last: the runner's own rule for a
  * single-task job, which runs the task as id `'1'` and retries it until its
  * prior tries reach the task's `retries` (none by default). A workflow job is
- * never judged final here — its own `retries` decide too, which the handler
- * cannot see, and none is configured.
+ * never final here — its own `retries` decide too, and the handler cannot see them.
  */
 const isFinalAttempt = (task: TaskConfig, job: unknown): boolean => {
   if (!isRecord(job) || job.taskSlug !== task.slug) return false

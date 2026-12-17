@@ -12,13 +12,10 @@ interface SessionDocument {
 }
 
 /**
- * The collection's config, or a throw.
- *
- * Payload injects `sessions` only when the collection keeps the local strategy
- * and `useSessions` (`getAuthFields.ts`), so that one field refuses every
- * collection a session cannot be minted for. `clients` is the live case: it
- * sets `disableLocalStrategy`, so it carries neither `sessions` nor `email`,
- * and a token minted for it type-checks and authenticates nothing.
+ * Payload injects `sessions` only when the collection keeps the local strategy and
+ * `useSessions` (`getAuthFields.ts`), so that one field refuses every collection a session
+ * cannot be minted for. `clients` is the live case: `disableLocalStrategy` leaves it
+ * neither `sessions` nor `email`, so a token for it type-checks and authenticates nothing.
  */
 function sessionCapableConfig(
   payload: Payload,
@@ -38,16 +35,13 @@ function hasTopLevelField(config: SanitizedCollectionConfig, name: string): bool
 /**
  * Mint a session token for a user of any auth collection, without a password.
  *
- * This is the tail of Payload's own `resetPassword` operation, rebuilt from
- * its public exports: `getFieldsToSign` and `jwtSign`. `addSessionToUser` is
- * internal, so the session row is written here instead.
+ * The tail of Payload's own `resetPassword` operation, rebuilt from its public exports.
+ * `addSessionToUser` is internal, so the session row is written here instead.
  *
- * ⚠ **The session row is not optional.** An auth collection inheriting
- * `useSessions: true` has a JWT strategy that returns no user when the token's
- * `sid` is absent from `sessions` — a token minted without one authenticates
- * nothing. `expiresAt` is equally load-bearing: `managers_sessions.expires_at`
- * is `NOT NULL`, so omitting it fails the insert rather than minting a token
- * that outlives its row.
+ * ⚠ **The session row is not optional.** With `useSessions: true` the JWT strategy
+ * returns no user when the token's `sid` is absent from `sessions`. `expiresAt` is equally
+ * load-bearing: `managers_sessions.expires_at` is `NOT NULL`, so omitting it fails the
+ * insert rather than minting a token that outlives its row.
  *
  * Writing the cookie is {@link sessionCookie}.
  *
@@ -63,16 +57,16 @@ export async function createSession(
   const collectionConfig = sessionCapableConfig(payload, collection)
   const { tokenExpiration } = collectionConfig.auth
 
-  // No `select`: `getFieldsToSign` reads whichever fields carry `saveToJWT`,
-  // so a field list here would silently drop the first one anybody adds.
-  // `joins: false` is safe — `Managers` declares three join fields, and an
-  // unset `joins` enables every one of them for a document nothing else reads.
-  // The cast is the price of a run-time slug: `joins` narrows per collection,
-  // and over the whole union it collapses to `undefined`.
+  // No `select`: `getFieldsToSign` reads whichever fields carry `saveToJWT`, so a field
+  // list here would silently drop the first one anybody adds. `joins: false` is safe —
+  // an unset `joins` enables each of `Managers`' three join fields for a document
+  // nothing else reads.
   const user = (await payload.findByID({
     collection,
     id,
     depth: 0,
+    // The cast is the price of a run-time slug: `joins` narrows per collection, and over
+    // the whole union it collapses to `undefined`.
     joins: false as never,
   })) as SessionDocument & { id: number | string }
 
@@ -85,11 +79,10 @@ export async function createSession(
   }
   const live = (user.sessions ?? []).filter(({ expiresAt }) => new Date(expiresAt) > now)
 
-  // `sessions` carries `access.update: () => false`, so this write depends on
-  // the local API's default `overrideAccess: true`. Only `sessions` is sent:
-  // `user` was read at one locale, so writing it back whole would flatten a
-  // localized field (`roles`, on `managers`) onto that locale.
-  // `lastLoginAt` rides along on the collections `loginPlugin` serves.
+  // `sessions` carries `access.update: () => false`, so this write depends on the local
+  // API's default `overrideAccess: true`. Only `sessions` is sent: `user` was read at one
+  // locale, so writing it back whole would flatten a localized field (`roles`, on
+  // `managers`) onto that locale.
   await payload.update({
     collection,
     id,

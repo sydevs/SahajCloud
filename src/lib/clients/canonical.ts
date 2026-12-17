@@ -1,23 +1,19 @@
 /**
  * Canonical-ownership vocabulary for the Sahaj Atlas white-label program (#633).
  *
- * A client may own the canonical URLs for its `region` — the page a seeker
- * should land on for events in that region (`canonical.owned`, set by the
- * Install tab's claim). The page is the service's primary page (`site`); the
- * host, mount and routing a URL is built from are filled in by the verification
- * job from what it observed on the live page.
+ * A client may own the canonical URLs for its `region` — the page a seeker lands
+ * on for events there (`canonical.owned`, set by the Install tab's claim). The page
+ * is the service's primary page (`site`); the verification job fills in the host,
+ * mount and routing a URL is built from, from what it saw on the live page.
  *
- * Shared by the `Clients` field definitions, the observed-mount metadata
- * (`./embedMetadata`), the verification state (`./verification`), and the
- * OpenAPI schemas (which source the `routing` enum from here so it can't drift
- * from the handler).
+ * The `Clients` fields, `./embedMetadata`, `./verification` and the OpenAPI schemas
+ * all read from here, so the `routing` enum cannot drift from the handler.
  */
 
-// Deep import, not the `@/plugins/usage` barrel, and load-bearing: this module is
-// reached from the Install tab (a client component), and the barrel re-exports
-// the pg-pool seam — which drags `pg` into the browser bundle and fails the
-// Next.js build. `originEnforcement` is pure and type-only at its edges.
-// See the barrel note in `src/AGENTS.md`.
+// Deep import, not the `@/plugins/usage` barrel: the barrel re-exports the pg-pool
+// seam, which drags `pg` into the browser bundle and fails the Next.js build — and
+// the Install tab reaches this module from a client component. `originEnforcement`
+// is pure. See the barrel note in `src/AGENTS.md`.
 import { z } from 'zod'
 
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
@@ -49,13 +45,10 @@ export function isValidCanonicalDomain(value: string | null | undefined): value 
  * nothing host-like survives. Accepts what the legacy Atlas config stored — a
  * bare host, occasionally with a scheme or a trailing path.
  *
- * Delegates the parsing to `normalizeHost`, the origin-enforcement helper that
- * already reduces exactly these shapes to a bare host, rather than keeping a
- * second URL-normalizer that could drift from it. One thing it does that we
- * must not inherit: it *preserves* a `*.` wildcard label, because allowlist
- * patterns are allowed to be wildcards while a canonical domain names one
- * page's host. {@link CANONICAL_DOMAIN_PATTERN} rejects those for free — `*`
- * is not in its character class.
+ * Parsing goes through `normalizeHost` rather than a second URL-normalizer that
+ * could drift from it. It *preserves* a `*.` wildcard label, since an allowlist
+ * pattern may be a wildcard while a canonical domain names one page's host;
+ * {@link CANONICAL_DOMAIN_PATTERN} rejects those for free.
  */
 export function normalizeCanonicalDomain(raw: string | null | undefined): string | null {
   const host = normalizeHost(raw)

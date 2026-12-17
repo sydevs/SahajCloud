@@ -1,29 +1,14 @@
 /**
  * Locale-Scoped Writes (per-locale editors)
  *
- * A collection carrying a top-level `locale` column stores one language per
- * document, while the role that writes it is granted per locale and carries no
- * language of its own. So a manager's write is narrowed to the locale their
- * role was read in — never the language the document claims (#980,
- * `docs/rules/access.md`).
+ * A top-level `locale` column stores one language per document, while the role
+ * that writes it is granted per locale. So a write is narrowed to the locale the
+ * role was read in, never the language the document claims (#980, `docs/rules/access.md`).
  *
- * ⚠ **A top-level field named `locale` IS the document's own language.** That
- * is an invariant this repo keeps, not a guess the code makes: a column
- * meaning anything else takes a name of its own — `Clients.language` for a
- * service's preferred language, `imports.uploadLocale` for the admin locale an
- * upload happened in (#912). `role-based-access.int.spec.ts` names every
- * collection carrying one and reds the suite when another appears, so a new
- * column cannot take this scope silently. `Lectures.subtitles[].locale` is a
- * row key inside an array, which no top-level rule reaches either way.
- *
- * Two layers, because a create's language arrives at either of two moments.
- * `scopeLocaleWrite` answers `access[operation]`, which runs before the field
- * pass and so sees only a language the caller STATED.
- * `restrictCreateToRequestLocale` is the `beforeValidate` hook `accessPlugin`
- * attaches to every collection, and is the complete rule: it runs after that
- * pass, the first point a filled value exists — which is what a `duplicate`
- * has, since it sends empty `data` and then clones the SOURCE document's
- * locale.
+ * ⚠ **A top-level field named `locale` IS the document's own language** — a column
+ * meaning anything else takes a name of its own (`Clients.language`,
+ * `imports.uploadLocale`, #912), and `role-based-access.int.spec.ts` reds the suite
+ * when a new one appears. `Lectures.subtitles[].locale` is an array row key.
  */
 
 import type { CollectionBeforeValidateHook, FlattenedField, PayloadRequest, Where } from 'payload'
@@ -95,6 +80,10 @@ export function isOutsideWritableLocale(req: PayloadRequest, documentLocale: unk
  * they are editing in. Attached by `accessPlugin` to every collection, and
  * answers for the ones carrying a top-level `locale` — a verdict it reads off
  * the same `flattenedFields` a write decision does.
+ *
+ * It is the complete rule, because it runs after the field pass — the first point
+ * a filled value exists, which is what a `duplicate` has: it sends empty `data`
+ * and then clones the SOURCE document's locale.
  */
 export const restrictCreateToRequestLocale: CollectionBeforeValidateHook = ({
   collection,

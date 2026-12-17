@@ -1,32 +1,10 @@
 import type { PayloadRequest } from 'payload'
 
 /**
- * A lifecycle declared once, as a table of the moves that exist.
- *
- * Two collections carry a column whose value walks a fixed set of stages, and
- * before this each writer decided for itself what it was allowed to do: a hook
- * here, a job there, an endpoint somewhere else, with only a manager's
- * submission review checked at all. A move that no reader could find was a
- * move nobody could refuse.
- *
- * A machine states the column it governs, its states, where a row may open,
- * every `(from, to, by)` that is legal, and who may name themselves as a
- * writer. `can` is the table's lookup, `transition` is the only write, and the
- * guard `stateMachineField` mounts on the column refuses everything else
- * (#1121).
- *
- * ⚠ **A table, its conditions, a lookup and a claim — nothing more.** No
- * actions, no side-effect registry, no nested states, no timers. A move's
- * `name` is how a collection's own `afterChange` knows which decision it is
- * acting on; the work stays in that hook. A machine that needs more wants
- * XState, not a bigger version of this (#1120).
- *
- * ⚠ **The conditions widen the limit #1121 set — a table, a lookup and the
- * claim — and that was the price of one table rather than two.** A review
- * decision is a row only if a row can carry the condition it turns on, so
- * folding `reviewMove` in brought `when`, `person` and `refusal` with it. Each
- * stays pure and nothing but the guard reads one, which is what kept the
- * actions, the nested states and the timers out behind them.
+ * A lifecycle declared once, as a table of the moves that exist — a move no reader
+ * could find was a move nobody could refuse. `can` is the table's lookup, `transition`
+ * is the only write, and the guard `stateMachineField` mounts on the column refuses
+ * everything else (#1121).
  */
 
 /** A move's `from` standing for every state: the job's "any stage → finished". */
@@ -56,10 +34,9 @@ export interface Move<State extends string, Actor extends string, Doc = unknown>
   /**
    * A condition on the document, judged by the guard alone.
    *
-   * ⚠ **Synchronous and pure over the document and the request.** `can` never
-   * calls it, so a button map and the table's own tests stay enumerable
-   * without a document; and a read here would be slow and could race, which is
-   * what `transition`'s claim already answers.
+   * ⚠ **Synchronous and pure over the document and the request.** `can` never calls
+   * it, so a button map and the table's own tests stay enumerable without a document;
+   * a read here would be slow and could race, which `transition`'s claim answers.
    */
   readonly when?: (ctx: MoveContext<Doc>) => true | Refusal
   /** What a person who is not in `by` is told, where another person may. */
@@ -88,6 +65,15 @@ export interface Opening<State extends string, Actor extends string, Doc = unkno
 /** Who the person behind a request is, or why they may not move this column at all. */
 type PersonResolution<Actor extends string> = Actor | { refused: string } | null
 
+/**
+ * A lifecycle's whole declaration: the column it governs, its states, where a row may
+ * open, every `(from, to, by)` that is legal, and who may name themselves a writer.
+ *
+ * ⚠ **The conditions widen the limit #1121 set, and that was the price of one table
+ * rather than two.** A review decision is a row only if a row can carry the condition
+ * it turns on, so folding `reviewMove` in brought `when`, `person` and `refusal` with
+ * it — each pure, and read by nothing but the guard.
+ */
 export interface StateMachine<State extends string, Actor extends string, Doc = unknown> {
   /** What the lifecycle is called, in a refusal and in its Sentry report. */
   readonly name: string
@@ -99,22 +85,25 @@ export interface StateMachine<State extends string, Actor extends string, Doc = 
    * Where a row opens when no writer names another state — the column's
    * `defaultValue`, which `stateMachineField` takes from here.
    *
-   * ⚠ **Open to every writer**, because it is what the column does on its own:
-   * the admin's create form, a public form's intake and a fixture all land
-   * here naming nobody.
+   * ⚠ **Open to every writer**, because it is what the column does on its own: the
+   * admin's create form, a public intake and a fixture all land here naming nobody.
    */
   readonly opensAt: State
   /** Every other state a row may be created at. */
   readonly opens?: readonly Opening<State, Actor, Doc>[]
+  /**
+   * ⚠ **A table, its conditions, a lookup and a claim — nothing more.** No actions,
+   * no side-effect registry, no nested states, no timers: a move's `name` tells a
+   * collection's own `afterChange` which decision it is acting on, and the work stays
+   * in that hook. A machine that needs more wants XState (#1120).
+   */
   readonly moves: readonly Move<State, Actor, Doc>[]
   /**
-   * The actors a write may **name** on its context, which is never every actor
-   * in the table.
+   * The actors a write may **name** on its context, never every actor in the table.
    *
-   * ⚠ **Not derived from the moves**, on purpose. `req.context` is written by
-   * whatever code made the call, so a declarable person would be an authority
-   * check anything server-side could skip. Declaring is for a writer with no
-   * person behind it; a person comes from {@link StateMachine.person}.
+   * ⚠ **Not derived from the moves**, on purpose: `req.context` is written by whatever
+   * code made the call, so a declarable person would be an authority check anything
+   * server-side could skip — a person comes from {@link StateMachine.person} instead.
    */
   readonly declarable: readonly Actor[]
   /**

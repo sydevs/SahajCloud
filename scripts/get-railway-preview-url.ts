@@ -1,53 +1,15 @@
 #!/usr/bin/env node
 /**
- * Find the Railway PR-preview URL for the current pull request. Wait
- * until it is healthy, then export it as PREVIEW_URL for the
- * Playwright smoke specs.
+ * Find the Railway PR-preview URL for the current pull request. Wait until it is healthy, then
+ * export it as PREVIEW_URL for the Playwright smoke specs.
  *
- * When Railway deploys a per-PR preview environment, it posts a GitHub
- * commit status on the PR's head commit. That status's description
- * carries the public URL, for example
- * `"Success - sahajcloud-sahajcloud-pr-470.up.railway.app"`. The GitHub
- * Deployment's `environment_url` field only points at the Railway
- * dashboard, and a Railway project token cannot read other
- * environments' domains over the API. So the commit-status description
- * is the reliable source. This script reads it with the built-in
- * GITHUB_TOKEN. It needs no Railway API token.
+ * The Railway commit status's description carries a host only while the PR's own service holds a
+ * Railway-provided domain. Without one it reads a bare `"Success"` — a missing domain, not an
+ * absent preview, and reading it as one hid a dead smoke lane for weeks (#661). Which domain, and
+ * what clears it: RAILWAY_RUNBOOK.md.
  *
- * The description carries a host only while the PR's own service holds a
- * Railway-provided domain. Without one it reads a bare `"Success"` — a
- * missing domain, not an absent preview, and reading it as one hid a dead
- * smoke lane for weeks (#661). Which domain, and what clears it:
- * RAILWAY_RUNBOOK.md.
- *
- * Env:
- *   GITHUB_TOKEN         - GitHub token (CI default), workflow needs `statuses: read`
- *   GITHUB_REPOSITORY    - "owner/repo" (CI default)
- *   PR_HEAD_SHA          - PR head commit SHA (github.event.pull_request.head.sha)
- *   STATUS_CONTEXT_MATCH - substring of the Railway status context (default "SahajCloud")
- *   HEALTH_PATH          - health endpoint (default "/api/health")
- *
- * Three exit paths:
- *
- *   exit 0, url    - the deploy published a host and the preview answered
- *                    HEALTH_PATH. Smoke runs.
- *   exit 0, empty  - no Railway status within the timeout, a failed or
- *                    cancelled deploy, or missing env. There is genuinely
- *                    no preview to test, so the smoke lane skips and
- *                    ci.yml's `::warning` says so. A statuses API that
- *                    refused every read for the whole budget also lands
- *                    here, under its own `::warning`, because that cause
- *                    is transient.
- *   exit 1         - the deploy succeeded but published NO host, GitHub
- *                    refused the statuses read with 401/403, the preview
- *                    never became healthy, it never caught up with this
- *                    PR's head commit, or it cannot say which commit it
- *                    serves at all. None of them is an absent preview, so
- *                    none may read as green. The error names which one it
- *                    was, because only some of them are Railway's to fix.
- *
- * It writes `preview_url=<url>` to $GITHUB_OUTPUT and `PREVIEW_URL=<url>`
- * to $GITHUB_ENV.
+ * Env: GITHUB_TOKEN with `statuses: read`, GITHUB_REPOSITORY, PR_HEAD_SHA (CI defaults),
+ * STATUS_CONTEXT_MATCH (default "SahajCloud"), HEALTH_PATH (default "/api/health").
  */
 import { appendFileSync } from 'node:fs'
 
@@ -71,6 +33,12 @@ const POLL_INTERVAL_MS = 15_000
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
+/**
+ * Railway posts a commit status on the PR's head commit whose description carries the public
+ * host, as `"Success - sahajcloud-sahajcloud-pr-470.up.railway.app"`. That is the reliable
+ * source: the GitHub Deployment's `environment_url` only points at the Railway dashboard, and a
+ * Railway project token cannot read another environment's domains, so GITHUB_TOKEN suffices.
+ */
 async function fetchStatuses(): Promise<CommitStatus[]> {
   const res = await fetch(
     `https://api.github.com/repos/${REPO}/commits/${SHA}/statuses?per_page=100`,
@@ -122,11 +90,10 @@ async function main(): Promise<void> {
   })
 
   if (outcome.kind === 'unpublished') {
-    // Fail closed, and do not restate the remediation here — the runbook
-    // owns it, and a copy in this string is the one that goes stale.
-    // Two missing domains produce this status byte for byte. Asserting one
-    // sent a reader to production while the gap was the PR environment's
-    // own missing domain (#1230).
+    // Fail closed, and do not restate the remediation here — the runbook owns it, and a copy in
+    // this string is the one that goes stale. Two missing domains produce this status byte for byte,
+    // and asserting one sent a reader to production while the gap was the PR environment's own
+    // missing domain (#1230).
     console.error(
       '::error title=Railway preview has no URL::The Railway deploy succeeded but published no ' +
         'host, so the smoke lane has nothing to test. Either production lost its ' +
@@ -164,11 +131,9 @@ async function main(): Promise<void> {
   if (outcome.kind === 'timeout') {
     const seconds = Math.round(outcome.elapsedMs / 1000)
 
-    // Every read failed, so we never actually looked, and "no preview
-    // exists" would overstate what we know. The permanent causes already
-    // exited above, so what is left is transient — a statuses-API incident
-    // outlasting the deadline. That must not redden every open PR, so it
-    // warns and skips rather than failing.
+    // Every read failed, so "no preview exists" would overstate what we know. The permanent
+    // causes already exited above, leaving a transient statuses-API incident that outlasted the
+    // deadline. That must not redden every open PR, so it warns and skips rather than failing.
     if (outcome.reads === 0) {
       console.error(
         `::warning title=Railway preview discovery could not read any status::All ` +

@@ -29,11 +29,10 @@ const ROLES = {
     label: 'Meditations Editor',
     description: 'Can create and edit meditations, upload related media and files',
     project: 'wemeditate-app' as const,
-    // The `meditations` grants are *scoped to the locale this role was assigned
-    // in* by `scopeLocaleWrite` (localeScopedWrites.ts) — they are NOT
-    // collection-wide despite appearing here, since a meditation is one
-    // language. `narrators` is collection-wide on purpose: every language
-    // shares them.
+    // `scopeLocaleWrite` (localeScopedWrites.ts) narrows the `meditations` grants to
+    // the locale the role was assigned in — a meditation is one language, so they are
+    // NOT collection-wide despite appearing here. `narrators` is collection-wide on
+    // purpose: every language shares them.
     permissions: {
       meditations: ['update', 'create'] as PermissionLevel[],
       narrators: ['update', 'create'] as PermissionLevel[],
@@ -65,11 +64,9 @@ const ROLES = {
   },
   // --- Derived manager roles (never stored) ---
   //
-  // Each is `virtual`: nobody assigns them, `virtualRoles` resolves them from
-  // the `managedPages` / `managedRegions` / `managedEvents` / `managedClients`
-  // joins on every request, and the listing is therefore the only record of
-  // who holds one. Removing someone from a page, a region, an event or a
-  // service withdraws the role on their next request.
+  // Nobody assigns these: `virtualRoles` reads each off its `managed*` join on every
+  // request, so the listing is the only record of who holds one. Remove someone from a
+  // page, a region, an event or a service and the role is gone on their next request.
   'page-editor': {
     label: 'Page Editor',
     description: 'Edits the We Meditate pages they are assigned to',
@@ -89,11 +86,10 @@ const ROLES = {
     description: 'Manages events and regions within their own regions for Sahaj Atlas',
     project: 'sahaj-atlas' as const,
     virtual: { join: 'managedRegions' as const },
-    // Read comes implicitly from project membership. These create/update/delete
-    // grants are *scoped to the manager's owned-region subtree* in the access
-    // layer (regionSubtreeAccess.ts) — they are NOT collection-wide despite
-    // appearing here. Region delete reaches only the sub-regions of an owned
-    // region, and only a subtree nothing uses (`refuseDeleteWhileInUse`).
+    // Read comes implicitly from project membership. `regionSubtreeAccess.ts` scopes
+    // these create/update/delete grants to the manager's owned-region subtree — they are
+    // NOT collection-wide despite appearing here. Region delete reaches only a sub-region
+    // of an owned one, and only a subtree nothing uses (`refuseDeleteWhileInUse`).
     permissions: {
       regions: ['create', 'update', 'delete'] as PermissionLevel[],
       events: ['create', 'update', 'delete'] as PermissionLevel[],
@@ -172,17 +168,11 @@ const ROLES = {
     description: 'Access for Sahaj Atlas application',
     project: 'sahaj-atlas' as const,
     // All collections/globals get implicit read via project parameter.
-    // `user-submissions` is create-ONLY, for every one of its four types: the
-    // widget submits registrations, proposals and messages through the built-in
-    // create endpoint (guarded by the write-guard plugin), but must never read
-    // one back — the collection is restricted (sender addresses, free text).
-    // There is deliberately **no update grant of any kind** (#723): the
-    // registrant confirm/deny vote it used to carry was never written by a
-    // client — the CMS-hosted `/registrations/feedback` page records it with
-    // `overrideAccess`, and always did — so the old `registrations: ['update']`
-    // grant, the uuid-scoped access branch, and the field whitelist beside it
-    // were an open write path nothing used.
     permissions: {
+      // Create-ONLY, for every one of its four types: the widget submits registrations,
+      // proposals and messages, but must never read one back — the rows hold sender
+      // addresses and free text. No update grant of any kind (#723); the registrant's
+      // confirm/deny vote is recorded with `overrideAccess` by `/registrations/feedback`.
       'user-submissions': ['create'] as PermissionLevel[],
     },
   },
@@ -311,10 +301,9 @@ function virtualJoinOf(role: InternalRoleSlug): keyof VirtualRoleUser | undefine
 /**
  * The roles a manager holds by being listed, rather than by assignment.
  *
- * Being named on a page, a region, an event or a service *is* the role, so there is nothing to
- * keep in step: the grant appears on the request after the listing is saved
- * and is gone from the next request after it is removed. Which join each role
- * is read off is declared beside the role, so adding one is a table edit.
+ * Being named on a page, a region, an event or a service *is* the role, so there is nothing
+ * to keep in step: the grant appears once the listing is saved, and is gone from the next
+ * request after it is removed.
  *
  * ⚠ **A join carries at most its own `limit` of rows** (Payload's default is
  * 10), which is why this reads only whether `docs` is non-empty. It must never

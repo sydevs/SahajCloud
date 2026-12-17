@@ -1,11 +1,10 @@
 /**
  * The mailing-list provider key as a `secretField` (#1109).
  *
- * Three guarantees, and the first is why the other two exist: Payload's live
- * preview posts the whole edit form's state to the preview iframe, so a key in
- * that state would reach sahajatlas.com. Keeping it out means no read returns
- * it, and that in turn means a key reaches the row only through a staged token
- * the form's own Save applies — the secret routes stage, they never write.
+ * Payload's live preview posts the whole edit form's state to the preview
+ * iframe, so a readable key would reach sahajatlas.com. No read returns it, and
+ * so a key reaches the row only through a staged token the form's own Save
+ * applies — the secret routes stage, they never write.
  *
  * ⚠ The fixtures store a **real** key. A probe against a service with none
  * returns `null` either way, which reads exactly like a protected field and

@@ -8,18 +8,10 @@ import type { ReadinessMarker } from '@/payload-types'
 import { firstAttribute } from './htmlRead'
 
 /**
- * Reading the widget's readiness marker out of a rendered page.
- *
- * The cross-repo contract (sydevs/SahajAtlasWeb#153, `src/lib/readiness.ts` there): once the widget
- * has genuinely mounted, it writes a JSON payload to `data-sahaj-atlas-ready` on `<html>`.
- *
- * **What this proves, precisely.** It detects an embed that is *installed but not working* — the
- * case a report can never reveal, because the report is sent by the same widget whose health is in
- * question. It does **not** prove the page is honest: the attribute carries no nonce, and any host
- * that can run our script can hand-write it. The trust boundary stays the service's domain, server
- * side. What it does buy against a *third party* holding a stolen key is real, though: they can
- * claim a mount on the client's domain in a report, but they cannot make that domain serve a
- * marker they control.
+ * The widget writes a JSON payload to `data-sahaj-atlas-ready` on `<html>` once it has genuinely
+ * mounted (sydevs/SahajAtlasWeb#153, `src/lib/readiness.ts` there). That catches an embed that is
+ * *installed but not working*, which the widget's own report cannot. It is no proof the page is
+ * honest — no nonce, and any host running our script can hand-write it; trust stays server side.
  */
 
 /** The attribute the widget writes. Changing it is a cross-repo break. */

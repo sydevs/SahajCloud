@@ -1,21 +1,14 @@
 /**
  * Shared capture transport for the `preview-*-emails` scripts.
  *
- * Every preview script drives the real send path, and needs somewhere
- * for the mail to land. Each script used to call
- * `nodemailer.createTestAccount()`, which creates a throwaway Ethereal
- * inbox. That was convenient, but Ethereal deletes messages after a few
- * hours. So the links these scripts print, now also used in PR
- * descriptions, went dead before anyone reviewed them.
+ * Every preview script drives the real send path and needs somewhere for the mail to land.
+ * Mailpit keeps a message 7 days at a stable `/view/<id>` link; an Ethereal inbox
+ * (`createTestAccount`) deletes one after hours, so links printed into PR descriptions went dead.
  *
- * These scripts send to Mailpit instead. Mailpit keeps messages for 7
- * days, at a stable `/view/<id>` link.
- *
- * ⚠ **They send over Mailpit's HTTP API, not SMTP.** A Claude routine
- * reaches the network only through an HTTPS proxy, so SMTP to Mailpit's
- * TCP proxy times out there (#807) and no routine could post a preview
- * link. `SMTP_URL` stays what the *app* sends through, on a Railway
- * preview and under `pnpm dev`.
+ * ⚠ **They send over Mailpit's HTTP API, not SMTP.** A Claude routine reaches the network only
+ * through an HTTPS proxy, so SMTP to Mailpit's TCP proxy times out there (#807) and no routine
+ * could post a preview link. `SMTP_URL` stays what the *app* sends through, on a Railway preview
+ * and under `pnpm dev`.
  */
 
 import type { SendMailOptions, Transport } from 'nodemailer'

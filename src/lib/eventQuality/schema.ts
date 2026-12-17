@@ -1,16 +1,14 @@
 /**
- * The schema behind `EventQualityReport`, for `Events.qualityReport`.
+ * The schema behind `EventQualityReport`, for `Events.qualityReport`. Flat, because `title`
+ * is not localized — the Atlas widget translates client-side from the one stored value.
  *
- * Flat, because `title` stopped being localized — the Atlas widget translates
- * client-side from the one stored value.
+ * That column is virtual: `computeEventQualityReport` is its only writer and nothing
+ * stores it, so the shape can be closed — no row exists under an earlier one to strand.
+ * `event-quality.spec.ts` pins the two definitions to each other, so a new key on the
+ * type fails the unit lane until it lands here.
  *
- * That column is virtual: `computeEventQualityReport` is its only writer and
- * nothing stores it, so the shape can be closed — no row exists under an
- * earlier one to strand. `event-quality.spec.ts` pins the two definitions to
- * each other, so a new key on the type fails the unit lane until it lands here.
- *
- * **Named here rather than inline at the field**: a two-branch discriminated
- * union is past what a reader can take in beside a field's admin config.
+ * **Named here rather than inline at the field**: a two-branch discriminated union is
+ * past what a reader can take in beside a field's admin config.
  */
 import { z } from 'zod'
 

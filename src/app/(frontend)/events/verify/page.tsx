@@ -33,20 +33,13 @@ const BRAND = 'sahaj-atlas' as const
  * Logged-out event verification, one click from a reminder.
  *
  * ⚠ **Opening it verifies nothing.** Mail scanners fetch every link in every
- * email, and some render the page — none submits a form. So the `GET` reads the
- * link and shows the event, and the verification runs only on the "Verify this
- * event" button's `POST` (a Server Action). "Update the details" is a `POST`
- * too, to the page link's redeem route, which signs the manager in and lands
- * on the event's admin page.
+ * email, and some render the page; none submits a form. So the `GET` only shows
+ * the event — verifying, and "Update the details", are `POST`s.
  *
- * The link is a login-plugin page link (`manager-link`) whose `verifies` claim
- * names the event. A tampered one, or one without that claim, 404s — the page
- * is invisible without a genuine link. Opening a genuine one, live or expired,
- * confirms the address (`recordReachedByToken`), the page's one write.
- *
- * An expired link goes to the sign-in page, which offers "Send me a fresh link"
- * for it — one click to a link that opens the same event. A pre-#839 `?token=`
- * link has no claims to renew, so it is told what to do instead.
+ * The `verifies` claim on the page link names the event; one without it, or
+ * tampered, 404s. Opening a genuine one confirms the address
+ * (`recordReachedByToken`), the page's one write. An expired link goes to the
+ * sign-in page for a fresh one; a pre-#839 `?token=` link has no claims to renew.
  */
 export default async function VerifyEventPage({
   searchParams,

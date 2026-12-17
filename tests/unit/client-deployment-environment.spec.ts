@@ -3,13 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clientDeploymentEnvironment, deploymentEnvironment } from '@/lib/env/deploymentEnvironment'
 
 /**
- * The browser half of #733's fix (#737).
- *
- * A browser bundle reads no environment at runtime, so the deployment name
- * only reaches it if `next.config.ts` inlines it under a `NEXT_PUBLIC_*` key.
- * Two things therefore have to hold, and the second is the one a pure test
- * cannot see: the helper reads the right key, **and** the config actually
- * publishes it.
+ * The browser half of #733's fix (#737). A browser bundle reads no environment at
+ * runtime, so the deployment name reaches it only if `next.config.ts` inlines it
+ * under a `NEXT_PUBLIC_*` key. Both halves have to hold, and a pure test cannot
+ * see the second: the helper reads the right key, **and** the config publishes it.
  */
 
 const KEY = 'NEXT_PUBLIC_DEPLOYMENT_ENVIRONMENT'
@@ -58,13 +55,10 @@ describe('clientDeploymentEnvironment', () => {
 
 describe('next.config.ts publishes the deployment name', () => {
   /**
-   * ⚠ This imports the real config, on purpose. `clientDeploymentEnvironment`
-   * can be perfectly correct and still read `undefined` in every browser, if
-   * nothing inlines the key — the wiring is the half no pure spec covers.
-   *
-   * The config calls `deploymentEnvironment()` rather than restating its
-   * chain, so each case below reads that helper through two routes: the
-   * `env` entry Next will inline, and a direct call.
+   * ⚠ This imports the real config, on purpose. `clientDeploymentEnvironment` can
+   * be correct and still read `undefined` in every browser if nothing inlines the
+   * key. The config calls `deploymentEnvironment()` rather than restating its chain,
+   * so each case reads it twice: the `env` entry Next inlines, and a direct call.
    */
   it('inlines the Railway environment name, agreeing with the server helper', async () => {
     set('RAILWAY_ENVIRONMENT_NAME', 'pr-737')
@@ -105,10 +99,9 @@ describe('next.config.ts publishes the deployment name', () => {
   })
 
   /**
-   * ⚠ The case above cannot see a fourth link. A config chain ending
-   * `?? 'development'` returns `development` there too, whatever the code
-   * does — the `read() ?? fallback` trap. Only an unset `NODE_ENV` separates
-   * them, and parity with the server helper is the whole point: both answer
+   * ⚠ The case above cannot see a fourth link: a chain ending `?? 'development'`
+   * returns `development` whatever the code does — the `read() ?? fallback` trap.
+   * Only an unset `NODE_ENV` separates them, and parity is the point: both answer
    * `undefined`, which `deploymentEnvironment()`'s own ⚠ explains.
    */
   it('adds no fourth link the server helper lacks', async () => {

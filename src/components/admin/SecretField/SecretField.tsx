@@ -28,18 +28,16 @@ const MASK = '•'.repeat(20)
 
 /**
  * The control for a `secretField`, drawn as Payload's own API-key field: a
- * masked, disabled input with a button on its end.
- *
- * Its form value is an instruction, never the secret — empty (keep), `remove`,
- * or `stage:<token>` for a value the set modal staged on the server. The
- * document's own Save applies it, so setting or removing a secret changes
- * nothing until then, and the secret never enters form state.
- *
- * Not built from Payload's `APIKey`: that is not exported, and is hard-wired to
- * the auth `apiKey` path, its reveal route and a PATCH of the document.
+ * masked, disabled input with a button on its end. Not built from Payload's
+ * `APIKey`, which is not exported and is hard-wired to the auth `apiKey` path,
+ * its reveal route and a PATCH of the document.
  */
 const SecretField: TextFieldClientComponent = ({ field, path }) => {
   const config = field.admin?.custom?.secret as SecretControlConfig
+  // The form value is an instruction, never the secret — empty (keep),
+  // `remove`, or `stage:<token>` for a value the set modal staged on the
+  // server. The document's own Save applies it, so the secret never enters form
+  // state and nothing changes until then.
   const { value: change, setValue } = useField<string | null>({ path })
   const { collectionSlug, id, savedDocumentData } = useDocumentInfo()
   const { getDataByPath } = useForm()

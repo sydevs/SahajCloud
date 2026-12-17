@@ -7,17 +7,15 @@ import { globals } from '@/globals'
 import { LIVE_PREVIEW_NOTICE, previewNoticePlugin } from '@/plugins/previewNotice'
 
 /**
- * Every entity declaring `admin.livePreview` gets the notice, with no
- * per-surface wiring (#1204).
- *
- * It runs over the **real** collection and global arrays, not a fixture: a
- * fixture would assume the very thing under test — which entities declare a
- * live preview. Synthetic entities still earn their place for what the real
- * arrays cannot show: a brand-new surface, and one already using the slot.
- *
- * ⚠ `user-submissions` declares its preview inside `formsPlugin`, so it is
- * absent from the plain `collections` array here and covered by the ordering
- * in `payload.config.ts` instead.
+ * Every entity declaring `admin.livePreview` gets the notice, with no per-surface wiring (#1204).
+ * It runs over the **real** collection and global arrays: a fixture would assume the very thing
+ * under test, which entities declare a live preview. Synthetic entities still earn their place for
+ * what the real arrays cannot show — a brand-new surface, and one already using the slot.
+ */
+
+/**
+ * ⚠ `user-submissions` declares its preview inside `formsPlugin`, so it is absent from the plain
+ * `collections` array here and covered by the ordering in `payload.config.ts` instead.
  */
 
 /** An entity whose consumer mounts no subscriber, declared as such. */

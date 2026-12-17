@@ -1,32 +1,14 @@
 #!/usr/bin/env node
 /**
- * Give every Mapbox-identified region its own point (`latitude` / `longitude`),
- * every country and state its `isoCode`, and every place but a venue its `bbox`: the same
- * lookup the Regions `fillRegionPoint` hook runs on a save. The atlas places an online class
- * at its city's point, outlines a country or state by its code, and narrows its place search
- * to a page's box.
+ * Give every Mapbox-identified region its own point (`latitude` / `longitude`), every country
+ * and state its `isoCode`, and every place but a venue its `bbox`: the same lookup the Regions
+ * `fillRegionPoint` hook runs on a save. The atlas places an online class at its city's point,
+ * outlines a country or state by its code, and narrows its place search to a page's box.
  *
- * Walks every region whose coordinates are empty, that is a country or state with no code,
- * or that has no box or one under 1 km a side, asks
- * Mapbox for each id in turn, and prints what it would write. A manual region takes only its
- * box, computed from its circle with no request. A place Mapbox gives no code or box keeps none.
+ * **A dry run unless `--apply` is passed.** A failed lookup, or a write the collection refuses,
+ * is listed and skipped, never fatal; re-run to retry.
  *
- * **A dry run unless `--apply` is passed.** `--apply` stores a point or a code through
- * the Local API, so each write runs the collection's hooks and the nested-docs
- * resave. A row needing only its box is written below the hooks instead: nearly every row
- * needs one, and through the hooks each would resave its subtree and purge the edge cache.
- * ⚠ So the atlas sees those boxes once the regions' cache TTL has run. A failed lookup,
- * or a write the collection refuses, is listed and skipped, never fatal; re-run to retry.
- *
- * `--skip` leaves a region alone. Mapbox's answer is the wrong place's whenever a
- * region's `mapboxId` names another place: "North of England" carries England's
- * id, so it would take England's code and then England's outline.
- *
- * Usage:
- *   pnpm tsx scripts/backfill-region-points.ts            # dry run
- *   pnpm tsx scripts/backfill-region-points.ts --apply
- *   pnpm tsx scripts/backfill-region-points.ts --skip 1342
- *
+ * Usage: `pnpm tsx scripts/backfill-region-points.ts [--apply] [--skip 1342]`.
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
  */
 import { parseArgs } from 'node:util'
@@ -46,6 +28,9 @@ async function main(): Promise<void> {
       // `--force` beside `--apply`, as `scripts/AGENTS.md` asks of any script
       // that changes state.
       force: { type: 'boolean' },
+      // `--skip` leaves a region alone: Mapbox's answer is the wrong place's whenever a
+      // region's `mapboxId` names another one. "North of England" carries England's id, so
+      // it would take England's code and then England's outline.
       skip: { type: 'string', multiple: true },
     },
   }).values
@@ -128,6 +113,10 @@ async function main(): Promise<void> {
     }
     console.log(`${label}: ${JSON.stringify(data)}`)
     try {
+      // A point or a code goes through the Local API, so the write runs the collection's
+      // hooks and the nested-docs resave. A box-only row is written below the hooks: nearly
+      // every row needs one, and each would otherwise resave its subtree and purge the edge
+      // cache. ⚠ So the atlas sees those boxes only once the regions' cache TTL has run.
       if (apply && throughHooks) {
         await payload.update({
           collection: 'regions',

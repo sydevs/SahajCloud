@@ -22,30 +22,8 @@ import { composeTargetUrl } from './composeTargetUrl'
 
 /**
  * Points the Live Preview panel at the view its tab describes, and puts it
- * back when the tab closes. Renders nothing.
- *
- * Wired in by `previewTargetField`, which explains why a mounted field is the
- * signal. Three things about Payload's provider shape this:
- *
- * - **`setURL` closes the panel on a falsy URL** and no-ops on an identical one
- *   (`@payloadcms/ui/dist/providers/LivePreview/index.js:84-96`), so a restore
- *   never passes an empty string.
- * - **The provider overwrites `url` whenever the server-resolved URL changes**
- *   (`:100-104`). Any URL no field of ours composed is therefore the current
- *   default — `helpers/panelUrl` holds that answer for every field that moves
- *   the panel, and is where a restore reads it back.
- * - **A data-dependent `livePreview.url` re-resolves mid-edit** and would
- *   clobber the repoint on every save. A targeted global's URL reads `locale`
- *   and never `data` for that reason. ⚠ `clients` cannot avoid it — the preview
- *   opens the service's own region — so the effect below re-applies whenever
- *   the resolved URL changes under it, which is what keeps a save on another
- *   tab from putting the real atlas back in a panel that should be explaining
- *   itself.
- *
- * ⚠ **`unavailable` and `adminPage` are the targets that change the origin**,
- * and `composeTargetUrl` is not asked about either. Each declaration is a name
- * rather than a URL, so it carries no origin and no credential, and it lands on
- * the admin's own origin. See `previewTargetField`.
+ * back when the tab closes. Renders nothing. `previewTargetField` wires it in,
+ * and says why a mounted field is the signal.
  */
 const PreviewTarget: UIFieldClientComponent = ({ field }) => {
   const target = (field?.admin?.custom as { previewTarget?: PreviewTargetDeclaration } | undefined)
@@ -77,12 +55,20 @@ const PreviewTarget: UIFieldClientComponent = ({ field }) => {
     setIsLivePreviewing(false)
   }, [isLivePreviewEnabled, setIsLivePreviewing, target?.autoClose])
 
+  // ⚠ **A data-dependent `livePreview.url` re-resolves mid-edit** and would
+  // clobber the repoint on every save, so a targeted global's URL reads
+  // `locale` and never `data`. `clients` cannot avoid it — the preview opens
+  // the service's own region — so this effect re-applies on every change.
   useEffect(() => {
     // An empty `url` is the provider before it has resolved one. Composing
     // against the last document's default instead is how the panel would end
     // up on another global's origin.
     if (!isLivePreviewEnabled || !target || !url) return
 
+    // The provider overwrites `url` whenever the server-resolved URL changes,
+    // so any URL no field of ours composed is the current default —
+    // `helpers/panelUrl` holds that answer for every field that moves the
+    // panel, and is where a restore reads it back.
     trackPanelUrl(url)
 
     // A name this admin does not host falls through to the document's own
@@ -100,6 +86,10 @@ const PreviewTarget: UIFieldClientComponent = ({ field }) => {
     // told that on every tab, not that its preview belongs to a tab it lacks.
     if (!resolved || isLivePreviewUnavailableUrl(resolved)) return
 
+    // ⚠ **`unavailable` and `adminPage` are the targets that change the
+    // origin**, and `composeTargetUrl` is not asked about either. Each
+    // declaration is a name rather than a URL, so it carries no origin and no
+    // credential, and it lands on the admin's own origin.
     if (target.unavailable) {
       if (composePanelPath(setURL, livePreviewUnavailableUrl(target.unavailable), url))
         repointed.current = true
@@ -116,7 +106,8 @@ const PreviewTarget: UIFieldClientComponent = ({ field }) => {
   useEffect(
     () => () => {
       // Only what this instance moved, and never a falsy URL — `setURL` reads
-      // that as "close the panel".
+      // that as "close the panel", and no-ops on an identical one
+      // (`@payloadcms/ui/dist/providers/LivePreview/index.js:84-96`).
       const resolved = panelDefaultUrl()
       if (repointed.current && resolved) setUrlRef.current(resolved)
     },

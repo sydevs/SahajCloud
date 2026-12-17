@@ -25,10 +25,9 @@ import type { UserSubmission } from '@/payload-types'
 /**
  * The lifecycle table, its lookup and its claim (#1121).
  *
- * The table-shaped cases below are deliberately about *derivation*: the
- * ladder's moves and the overdue sets are computed from `STAGES`, so a case
- * that re-lists them would only pin a second copy of what it is checking.
- * Each asserts the derivation's consequence instead.
+ * The table-shaped cases below are deliberately about *derivation*: the ladder's moves and the
+ * overdue sets are computed from `STAGES`, so a case that re-lists them would pin a second copy of
+ * what it is checking. Each asserts the derivation's consequence instead.
  */
 /** Every state `by` may reach from `from` — the whole set, not one membership. */
 const reachable = <S extends string, A extends string>(

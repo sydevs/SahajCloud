@@ -47,12 +47,9 @@ const answer = (status: number, body: unknown = {}) =>
   ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response
 
 /**
- * CleverReach is the one provider that takes several calls — a token, then a
- * receiver read, then the upsert, then the confirmation flow — so each case
- * names only the answers it changes and the order stays an assertion about
- * which calls were made rather than about which mock came next.
- *
- * The receiver rule sits above the group rule, and `/send` above the flow
+ * CleverReach is the one provider taking several calls, so each case names only the
+ * answers it changes: the order then asserts which calls were made, not which mock
+ * came next. The receiver rule sits above the group rule, and `/send` above the flow
  * rule, because each longer path contains the shorter one.
  */
 const cleverreachAnswers =
@@ -355,8 +352,7 @@ describe('subscribeToMailingList', () => {
      * ⚠ The same mapping, against a shape `Number` cannot read. Nothing proves
      * CleverReach spells `deactivated` as a number on every endpoint, and a
      * predicate that answered "not deactivated" to a date would resurrect the
-     * address. An unreadable value counts as set, and only a recognisable zero
-     * does not.
+     * address.
      */
     it('counts an unreadable deactivated value as set, and a zero as not', async () => {
       for (const deactivated of ['2026-01-01T00:00:00Z', true, '1700000000']) {

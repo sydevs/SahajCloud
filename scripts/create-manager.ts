@@ -2,26 +2,15 @@
 /**
  * Create a manager directly against the database (#840).
  *
- * ⚠ **This is the only way to bootstrap an empty `managers` table.** Managers
- * hold no password, so Payload's `create-first-user` route answers `Forbidden`
- * like every other local-strategy operation, and `admin.autoLogin` needs a row
- * that already exists. A fresh database — a new local checkout, a restored
- * dump, a new environment — has no manager to invite the next one.
+ * ⚠ **This is the only way to bootstrap an empty `managers` table.** Managers hold no password,
+ * so `create-first-user` answers `Forbidden` like every other local-strategy operation, and
+ * `admin.autoLogin` needs a row that already exists. A fresh database has none to invite the next.
  *
- * It writes through the local API with `overrideAccess: true`, which is what
- * lets it run with no session: the routes are closed, the database is not.
+ * Writing through the local API with `overrideAccess: true` is what lets it run with no session:
+ * the routes are closed, the database is not.
  *
- * The account is created **accepted** (`_verified: true`), because nobody can
- * send this one an invitation. Every manager created afterwards should be
- * created in the admin panel and accept their own emailed invitation instead.
- *
- * Usage:
- *   pnpm tsx scripts/create-manager.ts <email> [name]
- *
+ * Usage: `pnpm tsx scripts/create-manager.ts <email> [name]`.
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET (as for any Payload CLI run).
- *
- * The boot changes no schema, so run it once the app has booted against the database and built
- * its tables — on a new environment, after the first deploy.
  */
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
@@ -35,6 +24,8 @@ async function main(): Promise<void> {
   }
 
   loadEnvFiles()
+  // The boot changes no schema, so run this once the app has booted against the database and
+  // built its tables — on a new environment, after the first deploy.
   const payload = await loadPayloadWithoutSchemaChanges()
 
   const existing = await payload.find({
@@ -56,6 +47,8 @@ async function main(): Promise<void> {
       email,
       name: name ?? email,
       type: 'admin',
+      // Created accepted: nobody can send the first manager an invitation. Every manager after
+      // it belongs in the admin panel, accepting their own emailed invitation.
       _verified: true,
     },
     // No invitation: an assignment would queue one, and a first admin has

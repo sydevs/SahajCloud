@@ -13,18 +13,14 @@ type AuthUser = NonNullable<PayloadRequest['user']>
  * Stand the manager the cookie names in for the support account.
  *
  * Prepended to `managers` by `loginPlugin`, ahead of `localized-roles`. With no cookie it
- * yields no user and costs nothing, and the next strategy authenticates the
- * request as usual.
+ * yields no user, and the next strategy authenticates the request as usual.
  *
- * ⚠ **Every request re-checks all of it** — support's own session, that the
- * account is still the support account, and that the target is still an
- * active manager — so a demotion or a sign-out on either side ends the
- * impersonation on the next request. A refused cookie answers with support
- * themself, and clears itself where the response can carry the header.
+ * ⚠ **Every request re-checks all of it** — support's own session, that the account is
+ * still the support account, and that the target is still an active manager — so a
+ * demotion or a sign-out on either side ends the impersonation on the next request.
  *
- * ⚠ **The target goes through `hydrateAuthUser`**, the per-locale role load
- * an ordinary request gets. Loaded any other way it would carry flat,
- * default-locale roles, and the view support is debugging would be wrong.
+ * ⚠ **The target goes through `hydrateAuthUser`**, the per-locale role load an ordinary
+ * request gets: loaded any other way it would carry flat, default-locale roles.
  */
 export const impersonationStrategy: AuthStrategy = {
   name: IMPERSONATION_STRATEGY,

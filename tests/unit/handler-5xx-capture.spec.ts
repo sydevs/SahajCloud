@@ -60,26 +60,23 @@ beforeEach(() => {
 })
 
 /**
- * Fixture pre-mortem — what the request stubs below assume, and where each was
- * checked:
+ * Fixture pre-mortem — what the request stubs below assume, each checked at its source.
  *
- * - `req.user` is read as `{ collection, enabled }` by `requireActiveClient`
- *   and as `{ collection, type }` by `requireActiveManager`
- *   (`src/lib/endpoints/`). A `clients` user is the whole client document, as
- *   `report.ts` says, so `site.domain` and `embedMetadata` sit on it.
- * - `getPgPool` reads `req.payload.db.pool` (`src/plugins/usage/db.ts`), so a
- *   `db` with no pool is exactly the branch under test.
- * - `assertClientOriginAllowed` reads `Origin` off `req.headers` and compares
- *   it to `siteHosts(site.domain)` (`src/plugins/usage/hooks.ts`,
- *   `src/lib/clients/site.ts`).
- * - `parseBody` reads the body with `req.json()` (`src/lib/endpoints/parseBody.ts`).
+ * `parseBody` reads the body with `req.json()` (`src/lib/endpoints/parseBody.ts`).
  */
 const clientRequest = (over: Partial<Record<string, unknown>> = {}): PayloadRequest =>
   ({
+    // `assertClientOriginAllowed` reads `Origin` off `req.headers` and compares it to
+    // `siteHosts(site.domain)` (`src/plugins/usage/hooks.ts`, `src/lib/clients/site.ts`).
     headers: new Headers({ origin: 'https://example.org' }),
+    // `getPgPool` reads `req.payload.db.pool` (`src/plugins/usage/db.ts`), so a `db` with no pool
+    // is exactly the branch under test.
     payload: { db: {}, logger },
     query: {},
     url: 'https://cloud.sydevelopers.com/api/events/geojson',
+    // Read as `{ collection, enabled }` by `requireActiveClient` and as `{ collection, type }` by
+    // `requireActiveManager` (`src/lib/endpoints/`). A `clients` user is the whole client
+    // document, as `report.ts` says, so `site.domain` and `embedMetadata` sit on it.
     user: {
       collection: 'clients',
       enabled: true,

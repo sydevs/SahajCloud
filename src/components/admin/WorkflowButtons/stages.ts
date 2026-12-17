@@ -37,13 +37,12 @@ export interface WorkflowButton {
  *
  * ⚠ **A rule may name the viewer, and a rule offering a privileged move must.**
  * A button is an offer and the server owes its own guard, so an offer the guard
- * will refuse is the one shape to avoid — a control that can only answer 403
- * (`docs/rules/access.md`). `user-submissions` settles a spam refusal on an
- * admin's authority alone, so its rule says so here as well as in
- * `SUBMISSION_MACHINE`.
+ * will refuse is a control that can only answer 403 (`docs/rules/access.md`).
+ * `user-submissions` settles a spam refusal on an admin's authority alone, so its
+ * rule says so here as well as in `SUBMISSION_MACHINE`.
  *
- * `field`/`equals` match by value (`!==`), so an object or an array would be a
- * test nothing can satisfy.
+ * `field`/`equals` match by value (`!==`), so an object or an array is a test
+ * nothing can satisfy.
  */
 export interface WorkflowRuleCondition {
   equals?: boolean | null | number | string
@@ -71,14 +70,8 @@ export interface WorkflowButtonsProps<TStage extends string = string> {
   /**
    * The rules, in precedence order: the first that both applies and names the
    * document's stage wins, and a stage no applying rule names takes `fallback`.
-   *
-   * One ordered list rather than a map plus a gate plus an ungated map, because
-   * a slot serving several kinds of document decides over **(kind, viewer,
-   * stage)** and precedence between those is the thing a reader most needs to
-   * see. `user-submissions` holds four intakes sharing one status vocabulary,
-   * so its first rule is the admin's spam settlement and its second the
-   * proposal review — and a contact row matches neither, which is how it keeps
-   * its ordinary Save (`AGENTS.md` beside this file).
+   * One ordered list, because a slot serving several kinds of document decides over
+   * **(kind, viewer, stage)** and precedence is what a reader most needs to see.
    */
   rules: WorkflowRule<TStage>[]
   /** Form field whose value picks the stage; omit to key on the create alone. */

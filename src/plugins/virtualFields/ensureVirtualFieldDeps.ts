@@ -7,19 +7,12 @@ import { getPath, isWholeSelected, setPath } from '@/lib/utilities/objectPath'
  * Keep a computed field resolvable when an include-mode `select` names it
  * without the stored fields its `afterRead` hook reads.
  *
- * A caller selecting only a computed field has no reason to also select its
- * inputs — but `select` strips them before the afterRead field hooks run, so
- * the hook sees `undefined` and the field comes back wrong. Whenever a computed
- * field is requested, its inputs go back into the `select`.
- *
- * Mounted on `beforeOperation`, rather than in one endpoint, so each computed
- * field stays selectable on its own across every read path. A no-op unless the
- * caller uses an include-mode `select` naming one, so it can neither strip nor
- * alter any other read.
- *
- * Nothing calls this directly: `virtualFieldsPlugin` builds one per collection
- * from the declarations its own fields carry (`declare.ts`), so a computed
- * field cannot be mounted without saying what it reads.
+ * A caller selecting only a computed field has no reason to select its inputs,
+ * but `select` strips them before the afterRead field hooks run, so the hook
+ * sees `undefined` and the field comes back wrong. Mounted on `beforeOperation`
+ * rather than in one endpoint, so a computed field stays selectable on its own
+ * everywhere; a no-op unless an include-mode `select` names one. Nothing calls
+ * it directly: `virtualFieldsPlugin` builds one per collection (`declare.ts`).
  *
  * @param deps the computed field's dotted path → the stored fields its hook reads
  */

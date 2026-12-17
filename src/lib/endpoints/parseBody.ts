@@ -7,9 +7,8 @@ import { errorResponse } from './errorResponse'
 
 /**
  * Validate a JSON request body against a Zod `schema` — the POST counterpart to
- * {@link parseQuery}. Custom Payload endpoints don't get `req.data` populated, so
- * this reads the body via `await req.json()` (returning a `400` on unparseable
- * JSON) and then runs the same `safeParse → 400` envelope:
+ * {@link parseQuery}. Payload leaves `req.data` unpopulated on a custom endpoint,
+ * so the body comes from `await req.json()`, with a `400` on unparseable JSON.
  *
  * ```typescript
  * const parsed = await parseBody(req, bodySchema)

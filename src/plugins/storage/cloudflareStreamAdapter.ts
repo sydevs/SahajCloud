@@ -71,24 +71,6 @@ export interface CloudflareStreamConfig {
 }
 
 /**
- * Create Cloudflare Stream storage adapter
- *
- * Uploads videos to Cloudflare Stream with automatic transcoding, HLS streaming,
- * and thumbnail generation. Enables MP4 downloads for HTML5 video compatibility.
- *
- * @param config - Cloudflare Stream configuration
- * @returns PayloadCMS storage adapter
- *
- * @example
- * ```ts
- * const adapter = cloudflareStreamAdapter({
- *   accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
- *   apiKey: process.env.CLOUDFLARE_API_KEY,
- *   deliveryUrl: process.env.CLOUDFLARE_STREAM_DELIVERY_URL,
- * })
- * ```
- */
-/**
  * Whether a Cloudflare Stream video is preview-owned, read from its `meta` via
  * GET. Used by the non-production delete guard. Fails safe: any error, missing
  * video, or missing marker → `false` (refuse the delete), so a transient API
@@ -115,6 +97,17 @@ const isPreviewOwnedStreamVideo = async (
   }
 }
 
+/**
+ * Create Cloudflare Stream storage adapter
+ *
+ * Uploads to Cloudflare Stream, which transcodes, serves HLS and renders
+ * thumbnails. MP4 downloads are enabled later, by the webhook.
+ *
+ * @example
+ * ```ts
+ * cloudflareStreamAdapter({ accountId, apiKey, deliveryUrl })
+ * ```
+ */
 export const cloudflareStreamAdapter = (config: CloudflareStreamConfig): Adapter => {
   return () => ({
     name: 'cloudflare-stream',
@@ -165,11 +158,10 @@ export const cloudflareStreamAdapter = (config: CloudflareStreamConfig): Adapter
 
         req.payload.logger.info({ msg: 'Video uploaded successfully', videoId })
 
-        // Preview isolation: in non-prod, tag the video as preview-owned so the
-        // delete guard + scheduled cleanup can identify it. Stream UIDs are
-        // assigned by Cloudflare (not caller-chosen), so the marker lives in
-        // `meta`. Best-effort — a tagging failure only means this video won't be
-        // auto-reaped; it must never break the (already-succeeded) upload.
+        // Cloudflare assigns the Stream UID, so the preview marker the delete
+        // guard and the cleanup job read lives in `meta` instead. Best-effort: a
+        // tagging failure costs this video its auto-reaping, and must never break
+        // an upload that has already succeeded.
         if (isStorageIsolationActive()) {
           try {
             const tagResponse = await fetch(

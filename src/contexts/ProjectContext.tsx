@@ -44,8 +44,8 @@ export const ProjectProvider = ({ children }: { children: ReactNode }) => {
     if (resolved) setCurrentProject(resolved.project)
   }, [resolved])
 
-  // Separate from the effect above, so a retry on navigation never resets a
-  // project the selector has switched to since.
+  // Its own effect: a retry on navigation must never reset a project the
+  // selector has since chosen.
   useEffect(() => {
     const project = resolved?.persist ? resolved.project : null
     if (!project || attempted.current === project) return

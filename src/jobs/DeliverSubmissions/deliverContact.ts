@@ -35,13 +35,11 @@ export async function deliverContact({
       to,
     })
   } catch (error) {
-    // Every transport failure is retryable: the mail server being unavailable
-    // is the failure this whole queue exists to survive, and there is no 4xx
-    // equivalent from `payload.sendEmail` to tell a permanent refusal apart.
+    // Every transport failure is retryable: the mail server being unavailable is
+    // what this queue exists to survive, and nothing tells a permanent refusal apart.
     //
     // ⚠ **A throw is the only signal there is**: `payload.sendEmail` resolves to
-    // `unknown`, and both adapters throw on a message not sent
-    // (`docs/rules/email.md`).
+    // `unknown`, and both adapters throw on a message not sent (`docs/rules/email.md`).
     return {
       ok: false,
       detail: error instanceof Error ? error.message : String(error),
@@ -55,46 +53,32 @@ export async function deliverContact({
 /**
  * Which language the recipient reads the questions in.
  *
- * The forms plugin localizes a field's `label` and a select option's `label`
- * (`forms_blocks_*_locales`), so the form read has to choose one. The
- * submission's own locale means the manager reads the question as the visitor
- * was asked it, and the resolved option label means what the visitor clicked.
- *
- * ⚠ **Gated through `isValidLocale`, not optionally.** The pair is
- * submitter-chosen text, exempt from the URL scan, and it reaches the database
- * layer as a query parameter.
- *
- * Choosing the visitor's locale is only safe because `buildPayloadLocales` sets
- * `fallbackLocale: 'en'` on every non-English locale (`src/lib/locales`). Drop
- * that and a label the author never translated arrives empty, so the recipient
- * reads the raw field name instead of the question.
+ * Localized labels show the manager the question as the visitor was asked it. Safe
+ * only because `buildPayloadLocales` sets `fallbackLocale: 'en'` (`src/lib/locales`):
+ * otherwise an untranslated label arrives empty and the raw field name shows instead.
  */
 function submissionLocale(submissionData: unknown): LocaleCode {
   const locale = readSubmissionValue(submissionData, 'locale')?.trim()
+  // ⚠ **Gated through `isValidLocale`, not optionally.** Submitter-chosen text,
+  // exempt from the URL scan, reaching the database layer as a query parameter.
   return locale != null && isValidLocale(locale) ? locale : DEFAULT_LOCALE
 }
 
 /**
- * The two things the named form decides: who reads the message, and what it
- * asked.
+ * The two things the named form decides: who reads the message, and what it asked.
  *
- * One read, not two — the recipient and the field list come off the same
- * document. It drops `req`, because a form is committed state and a nested read
- * joining the caller's transaction takes the whole operation down with it when
- * it goes wrong (`src/collections/AGENTS.md`), and it degrades to the fallbacks
- * rather than throwing, because a manager who has since been deleted must not
- * strand the message.
- *
- * ⚠ **The one-row `Message` body covers a form deleted after the row was
- * written**, which `disableErrors` turns into `null` — nothing else. A `contact`
- * row is required to name a form (`UserSubmissions/fields.ts`, `needsForm`), and
- * the other three types never reach this file (`deliverers.ts`). Built here
- * rather than branched on in the template, so the email has one body shape.
+ * Drops `req`: a nested read joining the caller's transaction takes the whole operation
+ * down with it when it goes wrong (`src/collections/AGENTS.md`). Degrades to the
+ * fallbacks rather than throwing, so a manager since deleted strands no message.
  */
 async function formDelivery(
   req: DeliveryContext['req'],
   submission: DeliveryContext['submission'],
 ): Promise<{ to: string; answers: UserMessageRow[] }> {
+  // ⚠ **This one-row `Message` body covers a form deleted after the row was written**,
+  // which `disableErrors` turns into `null` — nothing else: a `contact` row must name a
+  // form (`UserSubmissions/fields.ts`, `needsForm`), and the other three types never
+  // reach this file (`deliverers.ts`). Built here, not branched in the template.
   const messageOnly = [
     { label: 'Message', value: readSubmissionValue(submission.submissionData, 'message') ?? '' },
   ]
@@ -106,11 +90,10 @@ async function formDelivery(
     collection: 'forms',
     id: formId,
     depth: 1,
-    // `fields: true` is wider than the four keys used — it pulls all nine
-    // form-builder block tables and their `_locales` siblings. Narrowing it is
-    // not worth it: a blocks `select` is keyed per block *slug*, so the narrow
-    // form enumerates all nine, and a block type added upstream would be
-    // dropped silently — losing its answers, the failure this file exists to fix.
+    // `fields: true` pulls all nine form-builder block tables and their `_locales`
+    // siblings. Narrowing is not worth it: a blocks `select` is keyed per block
+    // *slug*, so the narrow form enumerates all nine, and a block type added
+    // upstream would be dropped silently, losing its answers.
     select: { recipient: true, fields: true },
     locale: submissionLocale(submission.submissionData),
     overrideAccess: true,

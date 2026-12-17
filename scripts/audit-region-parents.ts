@@ -1,26 +1,15 @@
 #!/usr/bin/env node
 /**
- * Report regions below country level that have no parent, and what each one
- * costs (#1316).
+ * Report regions below country level that have no parent, and what each one costs (#1316).
  *
- * A parentless region, city or venue sits under no country, so it falls
- * outside every manager's owned subtree above it: nobody but an admin can
- * reach it or the events filed under it, and the atlas tree never walks to it.
- * `requireParent` refuses a new one, and refuses any write that names `parent`
- * on an old one — so the way out is to open each row below and pick a parent.
+ * A parentless region, city or venue sits under no country, so it falls outside every manager's
+ * owned subtree: nobody but an admin can reach it or the events under it, and the atlas tree
+ * never walks to it. `requireParent` refuses a new one, and any write naming `parent` on an old one.
  *
- * **Read-only, always.** There is no `--force`. Which region each of these
- * belongs under cannot come from the data, so it is a human decision, made in
- * the admin panel.
+ * **Read-only, always.** Which region each of these belongs under cannot come from the data, so
+ * it is a human decision, made in the admin panel. There is no `--force`.
  *
- * ⚠ **This is the trigger for `requireParent`'s legacy carve-out.** That hook
- * lets a write omitting `parent` through, so an old row stays saveable. Once
- * this script reports 0 on production, that carve-out can be replaced by
- * `required: true` on the field and the hook retired.
- *
- * Usage:
- *   pnpm tsx scripts/audit-region-parents.ts
- *
+ * Usage: `pnpm tsx scripts/audit-region-parents.ts`.
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET (as for any Payload CLI run).
  */
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
@@ -42,6 +31,9 @@ async function main(): Promise<void> {
   const rows = docs as RegionParentRow[]
 
   const report = parentlessReport(rows)
+  // ⚠ **This is the trigger for `requireParent`'s legacy carve-out.** That hook lets a write
+  // omitting `parent` through, so an old row stays saveable. Once this prints 0 on production,
+  // the field can take `required: true` and the hook can retire.
   if (report.rows.length === 0) {
     console.log(`All ${report.total} regions below country level have a parent. Nothing to fix.`)
     return

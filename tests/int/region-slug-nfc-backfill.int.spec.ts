@@ -2,10 +2,9 @@
  * `20261201_180000_compose_region_slugs_nfc`: the region rows written before
  * #1274 made every reader of an atlas route compose it.
  *
- * The first case is the defect as an assertion — a decomposed slug seeded
- * underneath `slugField`, which the composed spelling the parser now sends
- * matches nowhere. The second is the migration answering it, run inside
- * `withSchema` so its unqualified table name reaches this suite's schema.
+ * The first case is the defect as an assertion: a decomposed slug seeded underneath `slugField`,
+ * which the composed spelling the parser now sends matches nowhere. The second is the migration
+ * answering it, inside `withSchema` so its unqualified table name reaches this suite's schema.
  *
  * The third is why the migration skips rather than composes unconditionally:
  * both spellings are distinct text, so both sit under `regions_slug_idx` today,

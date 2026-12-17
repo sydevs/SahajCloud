@@ -14,12 +14,9 @@ import {
 
 /**
  * `scripts/select-unit-specs.mjs` decides what the per-edit hook runs. Nothing times the hook, so
- * what is pinned is what its budget rests on: every specifier form a spec writes reaches the
- * module it names, a near name does not, and the widest selection in the tree stays a small slice
- * of the lane.
- *
- * The fixture assumes the unit project collects `tests/unit/**\/*.spec.ts` and that the aliases
- * are `@/`, `@payload-config` and `tests/`. Both are asserted against the real config below.
+ * what is pinned is what its budget rests on: every specifier form a spec writes reaches the module
+ * it names, a near name does not, and the widest selection stays a small slice of the lane. Its
+ * glob (`tests/unit/**\/*.spec.ts`) and aliases (`@/`, `@payload-config`, `tests/`) are asserted below.
  */
 
 const ROOT = resolve(__dirname, '../..')

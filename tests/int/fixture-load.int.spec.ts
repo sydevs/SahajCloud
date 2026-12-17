@@ -144,11 +144,10 @@ describe('preview fixture loader', () => {
     }, 300_000)
   })
   /**
-   * What the stored hash cannot see: a writer other than this loader. A boot
-   * has to undo it, because the next change to the entry — or, for a dated
-   * one, the first boot of a new day — is too late for a required check
-   * (#1370). Each case runs on the committed fixture and leaves it healed, so
-   * the next one starts level.
+   * What the stored hash cannot see: a writer other than this loader. A boot has to undo it,
+   * because the next change to the entry — or, for a dated one, the first boot of a new day — is
+   * too late for a required check (#1370). Each case runs on the committed fixture and leaves it
+   * healed, so the next one starts level.
    */
   describe('healing what another writer did', () => {
     const UNVERIFIED = EVENT_IDS.unverified

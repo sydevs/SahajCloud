@@ -101,12 +101,9 @@ const lines = (parts: readonly React.ReactNode[]) =>
  *
  * ⚠ **Not Payload's `RelationshipTable`.** That table lists one collection's
  * documents, and half these rows — the skipped ones — never became a document.
- * The pieces are Payload's own: `Table`, `CheckboxInput`, pill `Button`s laid
- * out like that table's header, `ConfirmationModal`, and the document drawer.
  *
  * ⚠ **The row colour rides on the row's `data-id`** (`styles.css`), the one
- * per-row hook Payload's `Table` renders, which is why each id leads with its
- * status.
+ * per-row hook Payload's `Table` renders, which is why each id leads with its status.
  */
 export const ImportResultsTable: React.FC<{
   description: string

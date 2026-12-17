@@ -1,24 +1,14 @@
 /**
- * Transcription end to end: a recording is transcribed by itself, and a
- * replacement takes the old transcript with it.
+ * Transcription end to end: a recording is transcribed by itself, and a replacement takes
+ * the old transcript with it.
  *
- * ⚠ A different suite from `meditation-transcripts.int.spec.ts`, which covers
- * what the table itself enforces (#957). This one covers the `meditations`
- * hook, the row's own queueing hook and the task. The derived status is pure,
- * and lives in `tests/unit/transcript-status.spec.ts`.
+ * ⚠ `meditation-transcripts.int.spec.ts` covers what the table itself enforces (#957); here
+ * it is the hooks and the task, and the pure status is `tests/unit/transcript-status.spec.ts`.
  *
- * **Fixture pre-mortem.** The vendor is mocked at
- * `@/jobs/TranscribeRecording/lemonfoxClient` — `tests/AGENTS.md`'s boundary rule — so the
- * suite can drive a completed run and **cannot** make a paid call. Two claims
- * the fixtures make about the real configuration, both verified:
- *
- * - The body shape is `{ segments: [{ text, start, end, words }] }` in seconds,
- *   with the word timings a run asks for (`wordTimings: true`).
- *   Checked against `src/jobs/TranscribeRecording/normalize.ts`, the
- *   one normaliser, which is the real code under these assertions.
- * - `LEMONFOX_API_KEY` is `''` in `vitest.config.mts`, so the unmocked key
- *   reader returns `undefined`. The mock's default overrides that on purpose:
- *   without it every case here would take the unavailable path.
+ * The vendor is mocked at `@/jobs/TranscribeRecording/lemonfoxClient` (`tests/AGENTS.md`'s
+ * boundary rule), so no case can make a paid call, and the mock's default key is deliberate:
+ * `LEMONFOX_API_KEY` is `''`, so without it every case would take the unavailable path. The
+ * segment shape the fixtures claim is pinned by `src/jobs/TranscribeRecording/normalize.ts`.
  */
 import type { Payload } from 'payload'
 
@@ -210,12 +200,10 @@ describe('meditation transcription', () => {
     ).totalDocs
 
   /**
-   * Take a meditation's recording away.
-   *
-   * Unreachable from the API — Payload refuses a create with no file, and
-   * `restrictUploadToAdmin` refuses to clear one — so it is seeded underneath.
-   * `seedLatestVersion` writes the version row too, which is the half that
-   * matters here: `findMeditationRecording` reads the draft.
+   * Take a meditation's recording away. Unreachable from the API — Payload refuses a create
+   * with no file, and `restrictUploadToAdmin` refuses to clear one — so it is seeded
+   * underneath. `seedLatestVersion` writes the version row too, the half that matters here:
+   * `findMeditationRecording` reads the draft.
    */
   const takeAwayRecording = (meditationId: number): Promise<void> =>
     seedLatestVersion(payload, 'meditations', meditationId, { filename: null })
@@ -478,26 +466,10 @@ describe('meditation transcription', () => {
     })
   })
   /**
-   * `POST /api/meditations/:id/transcribe` — the Transcript tab's
-   * Transcribe-again button (#984).
-   *
-   * Driven through Payload's real REST pipeline rather than a hand-built `req`,
-   * for two reasons: `req.locale` is **derived** there, which is the whole of
-   * the #701 gate below, and the handler opens its own transaction, which a
-   * plain object cannot be trusted to carry.
-   *
-   * **Fixture pre-mortem.** Two claims about the real configuration, both
-   * verified against the code under test:
-   *
-   * - A row reads `failed` because its retained job row carries `hasError` —
-   *   `deriveTranscriptStatus` (`src/collections/Transcripts/status.ts`) reads
-   *   nothing else, since the collection stores no status column.
-   *   `runTaskHandler` bypasses the queue, so a rejected run leaves that flag
-   *   unset and the row would read `processing`.
-   * - `createdAt` is what the cooldown measures, and Payload accepts it in
-   *   `data` (`cleanup-orphaned-media.int.spec.ts` ages rows the same way).
-   *   `updatedAt` is not writable — Payload overwrites it on every update —
-   *   which is why the stalled case moves the clock instead.
+   * `POST /api/meditations/:id/transcribe` — the Transcript tab's Transcribe-again button
+   * (#984). Driven through Payload's real REST pipeline rather than a hand-built `req`:
+   * `req.locale` is **derived** there, which is the whole of the #701 gate below, and the
+   * handler opens its own transaction, which a plain object cannot be trusted to carry.
    */
   describe('asking for a transcript again', () => {
     let rest: RestClient
@@ -509,7 +481,12 @@ describe('meditation transcription', () => {
     const post = (meditationId: number | string, locale = 'en', caller: RestClient = rest) =>
       caller(`/api/meditations/${meditationId}/transcribe?locale=${locale}`, { method: 'POST' })
 
-    /** Mark the run behind this meditation's transcript errored, so the row reads `failed`. */
+    /**
+     * Mark the run behind this meditation's transcript errored, so the row reads `failed`.
+     * `deriveTranscriptStatus` (`src/collections/Transcripts/status.ts`) reads the retained
+     * job row's `hasError` and nothing else — there is no status column — and `runTaskHandler`
+     * bypasses the queue, so a rejected run leaves the flag unset and the row reads `processing`.
+     */
     const failTheRun = async (meditationId: number): Promise<Transcript> => {
       const row = await transcriptOf(meditationId)
       await payload.update({
@@ -521,7 +498,11 @@ describe('meditation transcription', () => {
       return row!
     }
 
-    /** Put the last request behind the cooldown, which `createdAt` alone decides. */
+    /**
+     * Put the last request behind the cooldown, which `createdAt` alone decides. Payload
+     * accepts `createdAt` in `data`; `updatedAt` it overwrites on every update, which is why
+     * the stalled case moves the clock instead.
+     */
     const backdate = (transcriptId: number) =>
       payload.update({
         collection: 'transcripts',
@@ -780,11 +761,9 @@ describe('meditation transcription', () => {
     })
 
     /**
-     * The gate. A manager's roles are per locale, so the answer depends on the
-     * locale the request names — and a request naming none resolves the default
-     * locale and denies anyone whose roles live elsewhere (#701). Only the REST
-     * pipeline derives that, which is why these are here and not over a
-     * hand-built `req`.
+     * The gate. A manager's roles are per locale, so the answer depends on the locale the
+     * request names — and a request naming none resolves the default locale and denies anyone
+     * whose roles live elsewhere (#701). Only the REST pipeline derives that.
      */
     describe('who may ask', () => {
       const API_KEY = 'transcript-retry-client-key-20chars'
@@ -831,12 +810,10 @@ describe('meditation transcription', () => {
       })
 
       /**
-       * The grant is per locale and a meditation IS one language, so holding
-       * the role is not enough — the row's own language has to match. Nothing
-       * narrows this read: the gate proves `meditations: update`, and the
-       * handler then reads with `overrideAccess`, so a `Where` reaches none of
-       * it (#980). Without the comparison a `fr`-only editor deletes an `en`
-       * transcript and buys a new run.
+       * The grant is per locale and a meditation IS one language, so the role is not enough:
+       * the row's own language must match, or a `fr`-only editor deletes an `en` transcript
+       * and buys a new run. Nothing narrows this read — the gate proves `meditations: update`
+       * and the handler then reads with `overrideAccess`, so a `Where` reaches none of it (#980).
        */
       it('denies a meditation outside the language the editor is in', async () => {
         const meditation = await retryableMeditation()

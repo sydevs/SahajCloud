@@ -34,13 +34,10 @@ import { regionShapeSchema, shapeOf } from './shapeOf'
 import { buildRegionWebPath } from './webPath'
 
 /**
- * Manual coordinates apply only to nodes whose location was entered by
- * hand: a `manual`-prefixed `mapboxId` (see isManualMapboxId). A
- * Mapbox-identified node's point is looked up from its id by the
- * `fillRegionPoint` hook. This is used as each coordinate field's own
- * `condition`, so Payload keeps the columns nullable — the field is `required`
- * only when visible. A `required` field with no condition of its own would
- * force a NOT NULL column, and reject every Mapbox-identified region.
+ * Each coordinate field's own `condition`, so Payload keeps the columns nullable:
+ * `required` applies only while the field is visible. A `required` field with no condition
+ * would force a NOT NULL column and reject every Mapbox-identified region, whose point
+ * `fillRegionPoint` looks up from its `mapboxId` instead.
  */
 const isManualLocation = (data: Record<string, unknown>): boolean =>
   isManualMapboxId(data?.mapboxId)
@@ -158,11 +155,10 @@ export const Regions: CollectionConfig = {
                   },
                 },
                 {
-                  // Declared here so it sits in the main area rather than the
-                  // sidebar the nested-docs plugin would put it in, with this
-                  // `filterOptions` rather than the plugin's default. Unlike
-                  // `breadcrumbs` below, the plugin never finds this one — see
-                  // `parentFieldSlug` in REGION_NESTED_DOCS_CONFIG.
+                  // Declared here so it sits in the main area rather than the sidebar the
+                  // nested-docs plugin would use, with this `filterOptions` rather than the
+                  // plugin's default. Unlike `breadcrumbs` below, the plugin never finds this
+                  // one — see `parentFieldSlug` in REGION_NESTED_DOCS_CONFIG.
                   name: 'parent',
                   type: 'relationship',
                   relationTo: 'regions',
@@ -195,19 +191,15 @@ export const Regions: CollectionConfig = {
               ],
             },
             {
-              // The owning side of Managers.managedRegions, a join on this
-              // field. The Atlas `managed_records` import populates it.
-              // Optional: most Atlas regions have no manager on file, so
-              // requiring it would block the import. Managers are assigned
-              // where they exist.
-              //
-              // ⚠ Listing someone here grants them `atlas-region-manager` over
-              // this region and everything under it, so the write is itself a
-              // delegation — see `regionManagersFieldAccess`.
+              // The owning side of Managers.managedRegions, a join on this field. Optional:
+              // most Atlas regions have no manager on file, and requiring one would block
+              // the `managed_records` import.
               name: 'managers',
               type: 'relationship',
               relationTo: 'managers',
               hasMany: true,
+              // ⚠ Listing someone here grants them `atlas-region-manager` over this region
+              // and everything under it, so the write is itself a delegation.
               access: { update: regionManagersFieldAccess },
               admin: {
                 description:
@@ -227,20 +219,15 @@ export const Regions: CollectionConfig = {
               type: 'text',
               label: 'Location',
               required: true,
-              // A real Mapbox feature id identifies exactly one region.
-              // Manual locations also satisfy this: each gets a unique
-              // `manual-<id>` (the admin generates a uuid, and the importer
-              // a per-node key), so the bare shared `'manual'` sentinel is
-              // never written here.
+              // A real Mapbox feature id identifies exactly one region, and a manual location
+              // gets a unique `manual-<id>` too (a uuid from the admin, a per-node key from
+              // the importer), so the bare shared `'manual'` sentinel is never written here.
               unique: true,
               admin: {
                 components: { Field: '@/components/admin/AddressSearchField' },
                 custom: {
-                  // Scope the search to what each level resolves to: a
-                  // country, a region or state, a city, or a venue — which
-                  // Geocoding v6 holds no POI layer for, so it is picked by
-                  // its address. AddressSearchField reads this live off the
-                  // `level` field.
+                  // Geocoding v6 holds no POI layer, so a venue is picked by its address
+                  // rather than as a place. AddressSearchField reads this live off `level`.
                   searchTypesField: 'level',
                   searchTypesByValue: {
                     country: 'country',
@@ -268,11 +255,9 @@ export const Regions: CollectionConfig = {
                   name: 'name',
                   type: 'text',
                   required: true,
-                  // Only meaningful once a location is chosen. AddressSearchField
-                  // populates the name from the picked place. Hidden, and — per
-                  // the conditional-validation rule — not required and kept
-                  // nullable, until `mapboxId` has any value, manual or a real
-                  // Mapbox id.
+                  // Only meaningful once a location is chosen: AddressSearchField populates
+                  // it from the picked place. Hidden until `mapboxId` has any value, manual
+                  // or a real Mapbox id, which keeps the column nullable too.
                   admin: { condition: (data) => !!data?.mapboxId },
                 },
                 {
@@ -425,13 +410,10 @@ export const Regions: CollectionConfig = {
       type: 'collapsible',
       admin: { initCollapsed: true },
       fields: [
-        // A stable, URL-friendly identity for Sahaj Atlas routing. Without it, a
-        // region exposes only an opaque `mapboxId` and a display `name`.
-        // Required, unique, and indexed, all hardcoded by the helper.
-        // `collectionSlug` adds app-layer uniqueness validation. A handful of
-        // regions share a `name` across the tree (for example Georgia the
-        // country versus the US state), so the Atlas importer assigns
-        // collision-free slugs, instead of the bare `name`.
+        // A stable, URL-friendly identity for Sahaj Atlas routing; without it a region
+        // exposes only an opaque `mapboxId`. `collectionSlug` adds the app-layer uniqueness
+        // a tree with duplicate names needs — Georgia the country versus the US state,
+        // which the Atlas importer slugs apart.
         slugField({
           useAsSlug: 'name',
           collectionSlug: 'regions',
@@ -439,18 +421,10 @@ export const Regions: CollectionConfig = {
           description:
             'Stable identifier for Atlas routing (auto-generated from {sourceField}). Picking a country fills it with that country\'s code. Cannot be a route word such as "world", "search" or "calendar".',
           overrides: (field) => {
-            // generateSlug defaults OFF for regions. The slugField default keeps
-            // native letters (Москва → "москва"), so this is not about empty
-            // slugs. The importer assigns
-            // *disambiguated* slugs for duplicate names (Georgia the country
-            // versus the US state → `georgia` / `georgia-united-states`), and an
-            // on-by-default checkbox would rewrite those back to the bare,
-            // colliding `slugify(name)` on any save, including the nested-docs
-            // breadcrumb cascade that re-saves descendants. New regions still
-            // get an auto-slug: the create hook fills it from `name`,
-            // regardless of the checkbox. Off also keeps the
-            // column default off, so the production backfill of existing rows
-            // stays cascade-safe.
+            // The importer disambiguates duplicate names (`georgia` / `georgia-united-states`),
+            // and an on-by-default checkbox would rewrite those back to the colliding
+            // `slugify(name)` on any save — the nested-docs cascade over descendants included.
+            // New regions still get an auto-slug from the create hook.
             if (field.fields[0].type === 'checkbox') {
               field.fields[0].defaultValue = false
             }
@@ -471,28 +445,15 @@ export const Regions: CollectionConfig = {
         },
       ],
     },
-    // plugin-nested-docs populates breadcrumbs. Defining the field here, at
-    // the top level, makes the plugin reuse it instead of injecting its own,
-    // which lets us hide it. It is an internal denormalization, not
-    // something managers edit.
-    //
-    // `localized: false` overrides the plugin's localized-by-default. Region
-    // `name` (the breadcrumb label) is not localized, so the trail is
-    // identical in every locale. Keeping it localized would partition it
-    // per locale, and break any reverse-lookup on `breadcrumbs.doc` in a
-    // locale where the trail was not written. The child tabs
-    // above would list nothing, and the document-manager descendant query
-    // (documentManagers.ts) would resolve zero descendants. Non-localized
-    // makes this one denormalized path locale-stable. (The tabs key on
-    // `doc` id, which is locale-invariant. If `name` ever becomes localized,
-    // only the hidden breadcrumb labels would go stale.)
+    // Declared here so plugin-nested-docs reuses the field rather than injecting its own,
+    // which is what lets it be hidden. `localized: false` overrides the plugin's default:
+    // a per-locale trail resolves nothing on a `breadcrumbs.doc` reverse-lookup — the child
+    // tabs above, the descendant query in documentManagers.ts — in a locale that wrote none.
     createBreadcrumbsField('regions', { localized: false, admin: { hidden: true } }),
-    // The canonical Atlas web path and URL: the ordered ancestor slug chain
-    // that includes this region (`/belgium/flanders/antwerp`), built from
-    // the breadcrumbs above. Region-optional and venue-optional shapes
-    // collapse naturally, because they reflect actual ancestry. Regions have
-    // no `_status`, so `requirePublished: false` exposes `webPath` and
-    // `webUrl`. (`appUrl` is null. There is no Atlas app deep-link.)
+    // The canonical Atlas web path and URL: the ancestor slug chain including this region
+    // (`/belgium/flanders/antwerp`), built from the breadcrumbs above. Regions have no
+    // `_status`, so `requirePublished: false` exposes `webPath` and `webUrl`; `appUrl` is
+    // null, as there is no Atlas app deep-link.
     ...publicUrlFields({
       // Per-region base (#634): the client that owns this region, or its
       // nearest owning ancestor, on its own domain, falling back to the We

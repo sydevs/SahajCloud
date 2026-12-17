@@ -86,17 +86,10 @@ describe('the import template reads as an upload of it does', () => {
 })
 
 /**
- * The volunteer downloads a static file, not a generated one: the Import tab's
- * description links `/event-import-template.csv`, which Next serves straight out
- * of `public/`. So nothing but this case stands between a renamed column and a
- * template the parser refuses — which is exactly the failure `columns.ts` was
- * made one constant to prevent.
- *
- * ⚠ **No endpoint and no build step, deliberately.** An endpoint would have to
- * be reachable anonymously (a volunteer downloads before anything is saved), and
- * a generated file in `public/` is one nobody can see go stale. A checked-in file
- * plus this case is the whole mechanism, and the failure message carries what to
- * paste.
+ * The volunteer downloads a static file: the Import tab links `/event-import-template.csv`,
+ * served out of `public/`, so only this case stands between a renamed column and a template
+ * the parser refuses. ⚠ **No endpoint and no build step, deliberately.** An endpoint would
+ * need anonymous reach, and a generated file in `public/` is one nobody can see go stale.
  */
 describe('the checked-in template matches the generated one', () => {
   it('has not drifted from IMPORT_COLUMNS', () => {

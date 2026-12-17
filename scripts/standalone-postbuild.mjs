@@ -1,15 +1,8 @@
 #!/usr/bin/env node
-// Postbuild step for `output: 'standalone'` (next.config.ts).
-//
-// Next.js writes a minimal server to `.next/standalone/server.js`, but it
-// does not copy the static assets that server needs. The standalone
-// server resolves `.next/static` and `public/` relative to itself, so
-// this script copies both next to `server.js`:
-//   .next/static  ->  .next/standalone/.next/static
-//   public/       ->  .next/standalone/public
-//
-// Runs as part of `pnpm build`, both locally and on Railpack. See issue
-// #471.
+// Postbuild step for `output: 'standalone'` (next.config.ts). Next.js writes a minimal
+// server to `.next/standalone/server.js` but copies none of the static assets it needs,
+// and that server resolves `.next/static` and `public/` relative to itself — so this
+// copies both next to it. Runs as part of `pnpm build`, locally and on Railpack. #471
 
 import { cpSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'

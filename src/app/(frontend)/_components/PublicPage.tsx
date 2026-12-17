@@ -9,24 +9,20 @@ import type { EmailBrand } from '@/plugins/email'
  * The layout every public, logged-out page in this route group renders inside.
  *
  * ⚠ **A private folder, not a route.** Next excludes an `_`-prefixed segment
- * from routing, which is what lets shared UI sit beside the pages that use it.
- * A route folder is not a module home: shared UI imported from one goes when
- * that route does.
- *
- * ⚠ **Colour comes from the tokens in `styles.css`, never from a literal.**
- * That file redefines every token under `prefers-color-scheme: dark`, so an
- * inline `#fff` here is a white card on a dark page. A brand accent is the one
- * exception: it is the page's own identity, and it is passed in.
- *
- * Only the layout, the tone emblems and the button styles live here. Each page
- * keeps its own outcome and tone types, because what a page can conclude is its
- * own business: {@link PageTone} is the widest set, and a page narrows it.
+ * from routing, so shared UI can sit beside the pages that use it — and a route
+ * folder is not a module home, since UI imported from one goes when it does.
  */
 
 /** Every flavour the emblem can take. A page narrows this to what it can produce. */
 export type PageTone = 'success' | 'warning' | 'error'
 
-/** Outcome flavour → emblem icon + accent token. */
+/**
+ * Outcome flavour → emblem icon + accent token.
+ *
+ * ⚠ **Colour comes from the tokens in `styles.css`, never from a literal.** That
+ * file redefines every token under `prefers-color-scheme: dark`, so an inline
+ * `#fff` here is a white card on a dark page. A brand accent is passed in.
+ */
 export const TONES: Record<PageTone, { Icon: LucideIcon; accent: string }> = {
   success: { Icon: CircleCheck, accent: 'var(--tone-success)' },
   warning: { Icon: Clock, accent: 'var(--tone-warning)' },

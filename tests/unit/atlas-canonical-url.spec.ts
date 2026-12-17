@@ -117,16 +117,10 @@ describe('slug charset', () => {
 })
 
 /**
- * A verified host only becomes a public origin if it is a *bare* host.
- *
- * `CANONICAL_DOMAIN_PATTERN` declares that rule and the `canonical.pages`
- * JSON schema enforces it on `payload.update` — but the VerifyEmbeds job writes
- * that column with a raw `pool.query`, so the schema never runs on the job's
- * write, and `splitMountKey` records `url.host`, which keeps a port.
- *
- * Before #634 that was inert: the value only rendered an admin sample. This
- * ticket is what puts it in a public canonical URL, so the check has to hold
- * here rather than be assumed upstream.
+ * A verified host becomes a public origin only if it is a *bare* host, which
+ * `CANONICAL_DOMAIN_PATTERN` and the `canonical.pages` JSON schema declare. The
+ * VerifyEmbeds job writes that column with a raw `pool.query` the schema never runs
+ * on, and `splitMountKey` keeps the port — and #634 made that value public.
  */
 describe('canonicalTargetForHost rejects anything that is not a bare host', () => {
   it('accepts a bare host', () => {

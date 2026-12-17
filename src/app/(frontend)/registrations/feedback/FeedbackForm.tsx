@@ -43,21 +43,14 @@ const RECORDED_MESSAGE: Record<Vote, string> = {
 /**
  * The post-event feedback question, and its answer.
  *
- * **One click, not two.** The emailed buttons already say "Yes, it took place";
- * landing on an identical question and having to say it again reads as though
- * the first click failed. So a `?vote=` arrival submits that answer on mount
- * and goes straight to the confirmation.
+ * **One click, not two.** The emailed buttons already say "Yes, it took place",
+ * so a `?vote=` arrival submits that answer on mount rather than asking again.
  *
  * The vote still travels by POST, never by opening the link: mail scanners and
  * prefetchers issue GETs, and a vote nobody cast corrupts the community verdict
- * this whole feature exists to produce. Auto-submitting from JS keeps it to one
- * click for a real reader while a scanner fetching the URL still records
- * nothing — and `<noscript>` leaves the two buttons for anyone without JS.
- *
- * Every path ends on the same confirmation, which names the recorded answer and
- * offers to flip it. A misclick in an email client is the mistake the old
- * second page was nominally guarding against, and it never really could —
- * it showed the same two buttons with no idea which one had been clicked.
+ * this feature exists to produce. `<noscript>` leaves the two buttons for anyone
+ * without JS. The confirmation names the recorded answer and offers to flip it,
+ * the only real guard against a misclick in an email client.
  */
 export function FeedbackForm({
   brand,

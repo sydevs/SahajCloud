@@ -13,28 +13,17 @@ export const REQUEST_MAGIC_LINK_PATH = '/request-magic-link'
 const ACCEPTED = { ok: true } as const
 
 /**
- * `POST /api/<slug>/request-magic-link` — trade an address for an emailed
- * sign-in link. The work is `issueMagicLink`, shared with the sign-in page.
+ * `POST /api/<slug>/request-magic-link` — trade an address for an emailed sign-in link.
  *
- * Auth: **intentionally anonymous** — an account that cannot sign in is exactly
- * who asks for a link. Absent from the OpenAPI client spec for the same reason
- * `set-project` is: the collections this serves are admin-only and in no
- * project, so they publish no public paths.
+ * Auth: **intentionally anonymous** — an account that cannot sign in is who asks for a
+ * link. Absent from the OpenAPI client spec: these collections are admin-only, in no project.
  *
- * ⚠ **The response is identical for every outcome** — a link sent, an address
- * nobody holds, a document `isEligible` rejects, and a repeat inside the
- * throttle window. Any difference is an account-enumeration oracle on an
- * anonymous endpoint, and the throttle is the sharpest one: a 429 would tell the
- * caller the address is real *and* recently used. The work still differs (an
- * unknown address neither writes nor sends), so this is uniform in status and
- * body rather than in elapsed time.
+ * ⚠ **The response is identical for every outcome** — a link sent, an unknown address, a
+ * document `isEligible` rejects, a repeat inside the throttle window. Any difference is an
+ * account-enumeration oracle, and a 429 would be the sharpest: real *and* recently used.
  *
- * ⚠ **One exception, on a Railway preview only.** `previewAutoSignIn` answers
- * **any** address this collection holds with a session — `token` in the body for
- * CI and the loop, and the cookie for a browser. That makes this an anonymous
- * enumeration surface, so the option is off everywhere the uniform answer could
- * be read as an oracle, and a preview carries it only behind Cloudflare Access
- * and the proxy gate (`src/middleware.ts`).
+ * ⚠ **One exception, on a Railway preview only** (behind Cloudflare Access and the proxy
+ * gate, `src/middleware.ts`): `previewAutoSignIn` answers **any** address with a session.
  */
 export function requestMagicLink(config: LoginCollectionConfig): Endpoint {
   return {

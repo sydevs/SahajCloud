@@ -1,18 +1,15 @@
 /**
  * Which locale's roles a permission check evaluates (#665)
  *
- * `Managers.roles` is localized, so every check has to say which locale it means.
- * These specs pin the three answers — a locale, `'union'`, and nothing — against
- * the two callers that get them wrong in opposite directions:
+ * `Managers.roles` is localized, so every check has to say which locale it means,
+ * and the two callers get it wrong in opposite directions:
  *
- * - a collection check scoped to the WRONG locale would grant a manager's English
- *   roles in all 19 locales. This is the over-grant half of the bug.
- * - the admin nav check has no locale to offer at all, and scoping it to none
+ * - a collection check scoped to the WRONG locale grants a manager's English
+ *   roles in all 19 locales.
+ * - the admin nav check has no locale to offer at all, so scoping it to none
  *   empties the sidebar for every non-admin manager.
  *
- * The nav case is here because removing `locale: 'union'` from `createHidden`
- * broke nothing in the suite when this was written — the guard was real and
- * entirely uncovered.
+ * Removing `locale: 'union'` from `createHidden` once broke nothing in the suite.
  */
 
 import { describe, it, expect } from 'vitest'

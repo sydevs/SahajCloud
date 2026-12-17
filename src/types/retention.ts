@@ -2,12 +2,9 @@ import type { PayloadRequest, Where } from 'payload'
 
 /**
  * The vocabulary a swept collection declares its retention in, read by
- * `cleanupCollections` off the built config (#987).
- *
- * Here rather than beside the job, because every swept collection's own config
- * declares one of these and nothing outside a job folder may import a job's
- * code (`src/AGENTS.md`). Discovery and the sweep itself live in
- * `src/jobs/CleanupCollections/`.
+ * `cleanupCollections` off the built config (#987). Here, not beside the job in
+ * `src/jobs/CleanupCollections/`, because every swept collection's config declares
+ * one and nothing outside a job folder may import a job's code (`src/AGENTS.md`).
  */
 
 /** One sweep: what to delete, and what to call it in the log. */

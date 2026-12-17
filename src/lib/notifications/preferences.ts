@@ -1,21 +1,14 @@
 /**
  * What a manager can be notified about, how often, and by what route.
  *
- * The `NotificationPreferences` field renders one row per `NOTIFICATION_TYPES`
- * entry and adapts entirely from here, so adding or removing a type needs no
- * component change. The digest run, the proposal delivery, the invitation mail
- * and `Managers.contactDetails` read the same vocabulary, which is why it is
- * here rather than in the field's folder (`src/CLAUDE.md` rule 4). The helpers
- * are pure — no React, no Payload — so the field's `defaultValue`/`validate`
- * reuse them and a unit spec calls them directly.
+ * `NotificationPreferencesField` renders a row per `NOTIFICATION_TYPES` entry, so a new
+ * type needs no component change. The digest run, the proposal delivery and the invitation
+ * mail read this vocabulary too, so it is not the field's to hold (`src/CLAUDE.md` rule 4).
  *
- * ⚠ **Keep this module free of runtime imports.** `NotificationPreferencesField`
- * is a `'use client'` component and value-imports from here, so anything added
- * at the top level lands in an admin browser chunk. The column's `jsonSchema`
- * lives beside its field in `Managers.ts` for that reason — declaring it here
- * would ship `zod` and a `toJSONSchema` call to the browser to describe a shape
- * only the server validates. `ManagerRole` is a type-only import, so it is
- * erased.
+ * ⚠ **Keep this module free of runtime imports.** `NotificationPreferencesField` is a
+ * `'use client'` component and value-imports from here, so anything at the top level lands
+ * in an admin browser chunk. That is why the column's `jsonSchema` sits beside its field in
+ * `Managers.ts`: declaring it here would ship `zod` to the browser for a server-only shape.
  */
 import type { ManagerRole } from '@/lib/notifications/managerRoles'
 import type { NotificationPreferences } from '@/payload-types'
@@ -53,10 +46,9 @@ interface NotificationTypeShape<Key extends string = string> {
   /**
    * The pace a manager who never saved this row is on.
    *
-   * ⚠ **Not `frequencyOptions[0]`.** The two agree for most rows and must not
-   * be collapsed: `new_proposals` offers Immediate first, because a proposal
-   * someone is waiting on is worth the interruption if you want it, and still
-   * defaults to Daily, because most managers do not.
+   * ⚠ **Not `frequencyOptions[0]`.** `new_proposals` offers Immediate first, for
+   * whoever wants the interruption of a proposal, and still defaults to Daily,
+   * because most managers do not.
    */
   defaultFrequency: string
   /** Which roles the row applies to — a manager holding none never sees it. */

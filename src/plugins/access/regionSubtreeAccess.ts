@@ -1,29 +1,14 @@
 /**
  * Region-Subtree Write Scoping (Atlas managers)
  *
- * The `atlas-region-manager` role grants create/update/delete on `regions` and
- * create/update/delete on `events`; `atlas-event-manager` grants
- * update/delete on `events` alone. Those grants are intentionally **not**
- * collection-wide: a region manager may only write to events and regions inside
- * the region subtree they own (the regions that list them in `managers`, plus
- * every descendant via the nested-docs `breadcrumbs` trail), and an event
- * assignee only to the events naming them.
+ * `atlas-region-manager` writes only inside the region subtree it owns — the regions
+ * listing it in `managers`, plus every descendant via the nested-docs `breadcrumbs`
+ * trail; `atlas-event-manager` owns none, so its grant narrows to the events naming
+ * it. Wired into `createAccessConfig` after the role check, so it only tightens.
  *
- * This module narrows a role-granted write into a scoped `Where` (or a boolean
- * for single-document / create checks). It is wired into `createAccessConfig`
- * *after* the role-based permission check has already passed — so it only ever
- * tightens access, never widens it.
- *
- * Scope is intentionally keyed off an explicit slug allowlist (`regions`,
- * `events`) rather than generic field introspection. Unlike the collection-
- * agnostic document-manager fallback (`documentManagers.ts`), create/delete
- * scoping is a deliberate, security-sensitive grant we want to be able to audit
- * at a glance — a stray `managers` field on some future collection must not
- * silently opt it into writable-by-subtree behavior.
- *
- * Events are scoped by their `region` relationship (not a manager field of
- * their own); the union with `manager === user` is what an event assignee's
- * whole grant narrows to, since they own no region.
+ * The slug allowlist (`regions`, `events`) is deliberate rather than field
+ * introspection: a stray `managers` field on a future collection must not opt it in
+ * silently.
  */
 
 import type { ContentSlug } from './types'
@@ -68,18 +53,14 @@ export function resolveOwnedRegionIds(req: PayloadRequest, userId: number): Prom
 
 /**
  * `filterOptions` for region relationships (events.region, regions.parent): an
- * active non-admin manager may only pick from their owned-region subtree; admins
- * and other users see all regions. A manager who owns no region gets no options.
+ * active non-admin manager picks only from their owned-region subtree; admins and
+ * other users see all regions.
  *
- * ⚠ **`keepCurrent` is the region the document already holds, and a document
- * that can hold one owes it.** `validateFilterOptions` re-runs on every save
- * with no exemption for a value that did not change, so without it two managers
- * could not save a document they may edit: an event assignee owns no region at
- * all, and a region manager's own top region sits under a parent above their
- * subtree. It is the value the caller **posted**, not a stored one — so keeping
- * it selectable is not permission to move it. `scopeRegionSubtreeWrite` reads
- * the stored row and refuses a real move at the row level, before any field
- * runs.
+ * ⚠ **`keepCurrent` is the region the document already holds, and a document that
+ * can hold one owes it.** `validateFilterOptions` re-runs on every save with no
+ * exemption for an unchanged value, so without it neither an event assignee nor a
+ * region manager's own top region could be saved. It is the posted value, so it is
+ * no permission to move one — `scopeRegionSubtreeWrite` does that at the row level.
  */
 export async function ownedRegionFilterOptions(
   { req }: { req: PayloadRequest },
@@ -135,26 +116,25 @@ export async function scopeRegionSubtreeWrite({
     const posted = (data as { parent?: unknown } | null)?.parent
     const newParentId = relationId(posted)
     // ⚠ **Any posted parent that is not an owned region is a move, an empty one
-    // included.** It makes the region a root, out of the subtree of every manager
-    // above it. Access sees the raw body, and Payload reads `''`, `'none'` and
-    // `'null'` as empty only after it, so test for "not an owned id", never for
-    // `null`. An omitted `parent` is no move.
+    // included** — it makes the region a root, outside every manager above it.
+    // Access sees the raw body, and Payload reads `''`, `'none'` and `'null'` as
+    // empty only after it, so test for "not an owned id", never for `null`.
     const leavesSubtree =
       posted !== undefined && (newParentId === null || !ownedRegionIds.includes(newParentId))
     if (id !== undefined) {
       if (!ownedRegionIds.includes(Number(id))) return false
       if (!leavesSubtree) return true
       // ⚠ **A posted parent that repeats the stored one is not a re-parent.**
-      // Payload's admin posts the whole document, and a subtree ROOT's own
-      // parent sits above the subtree — so refusing every outside parent
-      // refused every save of the one region the manager is listed on. The
-      // stored value is read only here, where the posted one is otherwise
-      // about to be refused, and `overrideAccess` answers about the row the
-      // caller already reached rather than about what they may read.
+      // Payload's admin posts the whole document, and a subtree ROOT's own parent
+      // sits above the subtree — so refusing every outside parent refused every
+      // save of the one region the manager is listed on.
       const stored = (await req.payload.findByID({
         collection: 'regions',
         id,
         depth: 0,
+        // Answers about the row the caller already reached, not about what they may
+        // read; the stored parent is consulted only here, where the posted one is
+        // otherwise about to be refused.
         overrideAccess: true,
         disableErrors: true,
         select: { parent: true },
@@ -194,10 +174,9 @@ export async function scopeRegionSubtreeWrite({
     if (!event) return false
     const regionId = relationId(event.region)
     // ⚠ **A posted region that repeats the stored one is not a re-home.**
-    // Payload's admin posts the whole document, and an event assignee owns no
-    // region at all — so refusing every outside region refused every save of
-    // the event their role comes from, which is also the save that
-    // re-verifies it.
+    // Payload's admin posts the whole document, and an event assignee owns no region
+    // at all — so refusing every outside region refused every save of the event
+    // their role comes from, which is also the save that re-verifies it.
     if (newRegionId !== null && newRegionId !== regionId && !ownedRegionIds.includes(newRegionId)) {
       return false
     }
@@ -218,16 +197,12 @@ export async function scopeRegionSubtreeWrite({
  * holds what they may edit, not the project-wide read.
  *
  * ⚠ **A list filter, not access.** It narrows the list view, its drawers, the
- * rich-text link picker and a relationship inside a Lexical block; a document
- * opened by its URL, a relationship select and the REST API still read
- * project-wide.
+ * rich-text link picker and a relationship inside a Lexical block; a document opened
+ * by its URL, a relationship select and the REST API still read project-wide.
  *
- * ⚠ **Only the block case can refuse a save.** `BlocksFeature` ANDs this
- * filter into each block relationship's `filterOptions`
- * (`applyBaseFilterToFields`), and a block field validates in the normal pass,
- * so `validateFilterOptions` enforces it on save — a link node validates as
- * `onChange`, which skips `filterOptions` and narrows the menu alone. Inert
- * while no block relates to `events` or `regions`.
+ * ⚠ **Only the block case can refuse a save.** `BlocksFeature` ANDs this filter
+ * into a block relationship's `filterOptions`, which validates in the normal pass so
+ * `validateFilterOptions` enforces it; a link node validates `onChange` and skips it.
  */
 export const managedListFilter =
   (collection: ContentSlug): BaseFilter =>
@@ -238,17 +213,11 @@ export const managedListFilter =
   }
 
 /**
- * Whether this request's user may hand out a role on a row sitting in
- * `regionId` — the test both `managers`-field locks below run.
+ * Whether this request's user may hand out a role on a row sitting in `regionId`.
  *
- * Writing such a field grants `atlas-region-manager` or `atlas-event-manager`,
- * because the listing **is** the role. So the write is admins, plus a region
- * manager whose own subtree holds the row — and never an event assignee, whose
- * grant on their event would otherwise let them reassign or disown it.
- *
- * With no row to judge — the capability call `/api/access` makes with no
- * document — it answers whether the user owns any region at all, the same
- * answer `scopeRegionSubtreeWrite` gives a create.
+ * Writing a `managers` field grants the role, because the listing **is** the role —
+ * so admins, plus a region manager whose own subtree holds the row, and never an
+ * event assignee, who could otherwise reassign or disown their own event.
  */
 async function maySetManagerOn(
   req: PayloadRequest,
@@ -265,17 +234,15 @@ async function maySetManagerOn(
 
 /**
  * Whether this request's user may name managers anywhere at all: an admin, or a
- * region manager who owns a region. `POST /api/managers/invite-by-email` asks
- * it before finding or creating an account for the manager pickers.
+ * region manager who owns a region. `POST /api/managers/invite-by-email` asks it
+ * before finding or creating an account for the manager pickers.
  *
- * ⚠ **It is the gate on creating an account, never on assigning one.** An
- * account with no listing holds no role and is sent no invitation, so where it
- * may be named is still the two field locks' answer, on the Save that names it.
+ * ⚠ **The gate on creating an account, never on assigning one.** An account with
+ * no listing holds no role and is sent no invitation, so where it may be named is
+ * still the two field locks' answer, on the Save that names it.
  *
- * ⚠ **This is `maySetManagerOn`'s no-row answer, which exists to tell the admin
- * whether to offer a Create button — far looser than any row-level test.** It
- * is enough here only because `createManagerAccount` fixes every field it
- * writes. Widen what the endpoint may set and this gate stops covering it.
+ * ⚠ **It is `maySetManagerOn`'s no-row answer, far looser than any row-level
+ * test**, enough only because `createManagerAccount` fixes every field it writes.
  */
 export function mayAssignManagers(req: PayloadRequest): Promise<boolean> {
   return maySetManagerOn(req, null)
@@ -331,17 +298,15 @@ export const eventManagerFieldAccess: FieldAccess = ({ doc, req }) =>
   maySetManagerOn(req, relationId((doc as { region?: unknown } | undefined)?.region))
 
 /**
- * Whether a manager already holds a document through what sits above it, so
- * naming them on it grants nothing new. The invitation queue reads it to stay
- * quiet when a region manager is named on a class or sub-region they already
- * look after.
+ * Whether a manager already holds a document through what sits above it, so naming
+ * them on it grants nothing new. The invitation queue reads it to stay quiet when a
+ * region manager is named on a class or sub-region they already look after.
  *
  * ⚠ **An event's ancestor is its `region`, and only this module may say so.**
  * `documentManagers.ts` finds ancestors by introspection, which reaches a
- * self-referential `parent` and nothing else — `events.region` points at
- * another collection, so no field shape identifies it as inheritance. Every
- * other collection defers to `userManagesAncestor` there, which is the one
- * implementation of the walk.
+ * self-referential `parent` and nothing else — `events.region` points at another
+ * collection, so no field shape identifies it as inheritance. Every other collection
+ * defers to `userManagesAncestor` there, the one implementation of the walk.
  */
 export async function managesThroughAncestor(
   req: PayloadRequest,

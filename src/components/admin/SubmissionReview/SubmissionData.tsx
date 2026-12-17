@@ -27,17 +27,11 @@ const FIXED_LABELS: Record<string, string> = {
 }
 
 /**
- * A submission's `submissionData` as key/value rows — the visitor's answers on
- * the field itself, and the client-context keys (`CLIENT_CONTEXT_KEYS`) on a
- * `ui` field under System. One component, split by the `part` server prop.
+ * A submission's `submissionData` as key/value rows: the visitor's answers on the field itself,
+ * the client-context keys (`CLIENT_CONTEXT_KEYS`) on a `ui` field under System, split by `part`.
  *
- * **A server component**, so the labels come from the form the row names
- * without a client fetch: an authored block's own label, else a fixed one, else
- * the key in words.
- *
- * ⚠ **Every value is untrusted text and renders as a React child, never a
- * link** — `error` alone may hold 5000 characters a sender chose
- * (`URL_EXEMPT_KEYS`).
+ * ⚠ **Every value is untrusted text and renders as a React child, never a link** — `error`
+ * alone may hold 5000 characters a sender chose (`URL_EXEMPT_KEYS`).
  */
 const SubmissionData: FieldServerComponent<Field, never, { part?: Part }> = async ({
   data,
@@ -59,6 +53,8 @@ const SubmissionData: FieldServerComponent<Field, never, { part?: Part }> = asyn
   // Hidden rather than empty under System: most rows carry no context at all.
   if (part === 'context' && entries.length === 0) return null
 
+  // A server component, so the labels come from the form the row names with no client fetch: an
+  // authored block's own label, else a fixed one, else the key in words.
   const labels = part === 'answers' ? await formLabels(payload, req, data?.form) : {}
   const keyLabel = (key: string) => labels[key] || FIXED_LABELS[key] || toWords(key)
 
@@ -98,17 +94,10 @@ const SubmissionData: FieldServerComponent<Field, never, { part?: Part }> = asyn
 }
 
 /**
- * The authored labels of the form a contact or subscribe row names, by block
- * name. Read in the editor's locale; a missing form (a registration, a deleted
- * form) labels nothing.
- *
- * ⚠ **`formValue` comes off the form body, and needs no gate** — the one
- * server field component here that does not (#1126,
- * `docs/rules/admin-ui.md`). `forms` keeps the form-builder plugin's
- * `read: () => true`, because a public site renders a form anonymously
- * (`src/plugins/formBuilder`), so a caller naming another form's id is handed
- * block labels they could already read unauthenticated. Gating this would
- * refuse nobody.
+ * The authored labels of the form a contact or subscribe row names, by block name, in the editor's
+ * locale. ⚠ **`formValue` comes off the form body and needs no gate** — the one server field
+ * component here that does not (#1126, `docs/rules/admin-ui.md`). `forms` keeps the form-builder
+ * plugin's `read: () => true`, so a caller naming another form's id gets labels anyone may read.
  */
 async function formLabels(
   payload: Payload,

@@ -2,27 +2,14 @@
 /**
  * Report regions with a blank slug, and the damage each one does (#634).
  *
- * A region's slug is one segment of every canonical URL beneath it. So a
- * blank slug silently costs that region, its whole descendant subtree,
- * and every event inside them their `webPath` and `webUrl`.
- * `buildRegionPath` refuses a chain with a gap, rather than emitting
- * `//`.
+ * A region's slug is one segment of every canonical URL beneath it, so a blank slug silently
+ * costs that region, its whole descendant subtree and every event inside them their `webPath`
+ * and `webUrl`. `buildRegionPath` refuses a chain with a gap rather than emitting `//`.
  *
- * **Read-only, always.** There is no `--force`. The right name for each
- * of these regions cannot come from the data, so fixing them is a human
- * decision, made in the admin panel or by the Atlas importer. This
- * script exists to say exactly which rows need that decision, and what
- * each one costs.
+ * **Read-only, always.** There is no `--force`. The right name for a region cannot come from the
+ * data, so fixing one is a human decision, made in the admin panel or by the Atlas importer.
  *
- * ⚠ **Production held 0 of 646 such regions on 2026-10-29.** One can only
- * arrive by a write that bypasses the hooks, and `slugField` refuses it on its
- * next save — nothing refills a region's slug. The nested-docs cascade
- * re-saves every descendant, so every save of an ancestor then fails with a
- * 400, "One or more children are invalid".
- *
- * Usage:
- *   pnpm tsx scripts/audit-region-slugs.ts
- *
+ * Usage: `pnpm tsx scripts/audit-region-slugs.ts`.
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET (as for any Payload CLI run).
  */
 import type { Payload } from 'payload'
@@ -58,6 +45,10 @@ async function main(): Promise<void> {
   const rows = docs as RegionRow[]
 
   const blank = rows.filter((row) => typeof row.slug !== 'string' || row.slug.trim() === '')
+  // ⚠ **Production held 0 of 646 such regions on 2026-10-29.** One can only arrive by a write
+  // that bypasses the hooks; `slugField` refuses it on the next save and nothing refills a slug.
+  // The nested-docs cascade re-saves every descendant, so every save of an ancestor then fails
+  // with a 400, "One or more children are invalid".
   if (blank.length === 0) {
     console.log(`All ${rows.length} regions have a slug. Nothing to fix.`)
     process.exit(0)

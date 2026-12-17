@@ -5,20 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { findInImportGraph, SRC } from '../utils/importGraph'
 
 /**
- * Nothing the Payload config reaches may import the `react-dom/server` barrel.
- *
- * Another build failure CI cannot see, and the sibling of
- * `client-bundle-safety.spec.ts`: GitHub Actions does not build this app —
- * Railway does — so the barrel type-checks, passes every test, and then fails
- * the deploy with "You're importing a component that imports react-dom/server".
- * Turbopack refuses it anywhere in an app graph, and `payload.config.ts` is in
- * one: every endpoint handler hangs off it, and every server component that
- * loads the config drags the lot in. `wixBody.tsx` did exactly that.
- *
- * The barrel alone is refused. `react-dom/server.edge` exports the same
- * synchronous `renderToStaticMarkup` and is what a module here renders a string
- * with — so this guard is not "never render to a string", it is "not through the
- * entry point that picks a build at resolution time".
+ * Nothing the Payload config reaches may import the `react-dom/server` barrel. Sibling of
+ * `client-bundle-safety.spec.ts`: Railway builds this app, not CI, so the barrel type-checks and
+ * passes every test, then fails the deploy. Turbopack refuses it anywhere in an app graph, and
+ * every endpoint hangs off `payload.config.ts`. Only the barrel — `server.edge` renders the same.
  */
 const FORBIDDEN = 'react-dom/server'
 

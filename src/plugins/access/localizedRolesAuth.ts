@@ -1,35 +1,14 @@
 /**
  * Making the per-locale role record survive authentication.
  *
- * `hydrateLocalizedRoles` produces the record. This file is the four places
- * where that record must run again, so nothing later flattens it back. All
- * four live in the access plugin, not in `Managers`: the per-locale role
- * model belongs to the plugin. The collection only stores the field. A
- * collection that had to remember to wire this up could forget to.
+ * `hydrateLocalizedRoles` produces the record; this file is the four places it must
+ * run again, so nothing later flattens it back. They live in the plugin rather than
+ * in `Managers`, giving one wiring site no collection can forget.
  *
- * `withLocalizedRoleAuth` attaches all four. `accessPlugin` applies it to
- * every collection that qualifies. So there is exactly one wiring site for
- * the whole mechanism, and it is not in a collection file.
- *
- * ## Why four, and not one
- *
- * No single extension point covers all four moments. Payload re-reads the
- * manager at four different points:
- *
- * | Moment | What re-reads the manager | Without this fix |
- * | --- | --- | --- |
- * | Every authenticated request | `local-jwt`, at the default locale | `req.user.roles` is flat. Every server-side access check is wrong. |
- * | `POST /api/managers/login` | `login.js` | The first user the admin holds is flat. |
- * | `GET /api/managers/me` | `me.js`, at `req.locale` | `AuthProvider` calls this on mount and overwrites the strategy's work. Projects are right on first paint, then "No Projects Available". |
- * | `POST /api/managers/refresh-token` | `refresh.js`, at `req.locale` | A tab left open reverts mid-session. |
- *
- * The strategy fixes the first moment. The three `after*` hooks fix the
- * rest. Dropping any one of them leaves a reachable path where the bug is
- * still live. That is why this uses four fixes, not a judgment call about
- * which matter most — see #665.
- *
- * `afterMe`, `afterRefresh`, and `afterLogin` are the correct hooks to use,
- * not `me` or `refresh`. The latter two short-circuit before token handling.
+ * Four, because no extension point covers every moment Payload re-reads the manager
+ * at, and a dropped one leaves a path where #665 is still live. Use `afterMe`,
+ * `afterRefresh` and `afterLogin`, never `me` or `refresh` — those short-circuit
+ * before token handling.
  */
 
 import type { LocalizedRoles } from './localizedRoles'
@@ -56,11 +35,9 @@ const LOCALIZED_ROLES_STRATEGY = 'localized-roles'
 /**
  * Attach the per-locale record to an authenticated user.
  *
- * The cast here is unavoidable. `tests/utils/testData.ts` documents the same
- * one: Payload generates `Manager['roles']` as a flat array, because that is
- * what a single-locale read returns. The generated types cannot express the
- * per-locale record that a `locale: 'all'` read produces. Every consumer
- * inside this plugin already accepts both shapes (`TypedAuthUser.roles`).
+ * The cast is unavoidable: Payload generates `Manager['roles']` as the flat array
+ * a single-locale read returns, and no generated type can express what a
+ * `locale: 'all'` read produces — `tests/utils/testData.ts` carries the same cast.
  */
 function withRoles<T extends AuthUser>(user: T, roles: LocalizedRoles): T {
   return { ...user, roles } as unknown as T
@@ -69,14 +46,10 @@ function withRoles<T extends AuthUser>(user: T, roles: LocalizedRoles): T {
 // --- 1. THE AUTH STRATEGY: fixes `req.user` on every authenticated request ---
 
 /**
- * `payload`, as `JWTAuthentication` needs to see it: the same instance, except
- * that `collections[slug].config.auth.disableLocalStrategy` reads `false`.
- *
- * Scoped to one call rather than written into the config, because `login`,
- * `forgotPassword` and the rest read the same flag to refuse a password — a
- * shared mutation would reopen them. Methods are bound to the real instance, so
- * the `findByID` the verifier makes runs against the real config too; only the
- * verifier's own `payload.collections` read sees the override.
+ * `payload`, as `JWTAuthentication` needs to see it: `disableLocalStrategy` on
+ * `collections[slug]` reads `false`. Scoped to one call rather than the config,
+ * because `login` and `forgotPassword` refuse a password on that same flag;
+ * methods bind to the real instance, so only the verifier sees the override.
  */
 function withLocalStrategyView(payload: Payload, slug: string): Payload {
   const entity = payload.collections[slug as CollectionSlug]
@@ -100,38 +73,16 @@ function withLocalStrategyView(payload: Payload, slug: string): Payload {
 }
 
 /**
- * The JWT's own user for one collection, before any role is resolved.
- * Exported for the support impersonation strategy, which must authenticate the
- * support account exactly as an ordinary request would — a second copy of this
- * path would drift.
+ * The JWT's own user for one collection, before any role is resolved. Exported so
+ * the support impersonation strategy shares this path instead of copying it.
  *
- * Payload's own `local-jwt` loads the user with
- * `payload.findByID({ id, collection, depth })`, passing no `locale` and no
- * `req`, so `createLocalReq` resolves localized fields at the default locale.
- * This wraps that strategy instead of reimplementing it: the collection
- * inherits `useSessions: true`, so a hand-rolled copy would have to reproduce
- * the session check, the `_verified` gate and the autoLogin fallbacks, each of
- * which fails closed in a way nobody notices until someone cannot log in.
+ * It wraps Payload's strategy rather than reimplementing it: the collection inherits
+ * `useSessions: true`, so a copy owes the session check, the `_verified` gate and
+ * the autoLogin fallbacks, each failing closed until someone cannot log in.
  *
- * ⚠ **There is no `local-jwt` behind it any more.** Payload registers that
- * strategy only for a collection whose `disableLocalStrategy` is falsy
- * (`payload/dist/index.js:434,441`), and `clients` and `managers` now both set
- * it (#840) — so this is the app's only JWT path.
- * `tests/int/manager-passwordless.int.spec.ts` asserts that.
- *
- * ⚠ **And Payload's verifier refuses this collection unless told otherwise.**
- * Since 3.90, `JWTAuthentication` throws — and so yields no user — for any
- * collection whose `disableLocalStrategy` is truthy (`auth/strategies/jwt.js`).
- * That guard is about Payload's own password sessions, and this app mints its
- * sessions without one (`createSession`). {@link withLocalStrategyView} lets
- * this one call see the collection as local; every other reader, including
- * the `login` operation's refusal, still sees the real config.
- *
- * **Another collection's user yields `null`, never a hydration.**
- * `authStrategies` is one flat global array shared across every auth
- * collection, so this sees other collections' JWTs too. Hydrating one against
- * the wrong collection would silently restore #665. Nothing authenticates them
- * here, which is correct: `clients` authenticates by API key.
+ * ⚠ **The app's only JWT path** — Payload registers `local-jwt` only where
+ * `disableLocalStrategy` is falsy (`payload/dist/index.js:434,441`), and `managers`
+ * and `clients` both set it (#840; `tests/int/manager-passwordless.int.spec.ts`).
  */
 export async function authenticateJWT(
   args: AuthStrategyFunctionArgs,
@@ -139,24 +90,30 @@ export async function authenticateJWT(
 ): Promise<AuthStrategyResult> {
   const result = await JWTAuthentication({
     ...args,
+    // ⚠ Payload's verifier refuses this collection unless told otherwise: since
+    // 3.90 `JWTAuthentication` throws, and so yields no user, wherever
+    // `disableLocalStrategy` is truthy (`auth/strategies/jwt.js`). That guard is
+    // about its own password sessions, which `createSession` mints without.
     payload: withLocalStrategyView(args.payload, slug),
   })
 
+  // `authStrategies` is one flat global array, so this sees other collections' JWTs
+  // too, and hydrating one against the wrong collection would silently restore #665.
+  // `clients` authenticates by API key, so nothing authenticates them here.
   if (!result.user || result.user.collection !== slug) return { user: null }
   return result
 }
 
 /**
  * `user` with the per-locale record in place of its flat `roles`. Shared by the
- * strategy and the support impersonation one, which stands a different manager
- * in for the authenticated one.
+ * strategy and the support impersonation one, which stands a different manager in
+ * for the authenticated one.
  *
  * ⚠ **A failed hydration returns an empty record rather than throwing.**
- * `executeAuthStrategies` SWALLOWS a thrown error and moves on to the next
- * strategy, leaving the request unauthenticated with no diagnosis. An empty
- * record shows the "No Projects Available" banner — visible and recoverable,
- * where silently handing out default-locale roles in every locale is #665
- * again.
+ * `executeAuthStrategies` SWALLOWS a thrown error and moves to the next strategy,
+ * leaving the request unauthenticated with no diagnosis. An empty record shows the
+ * "No Projects Available" banner — visible, where default-locale roles in every
+ * locale is #665 again.
  */
 export async function hydrateAuthUser<T extends AuthUser>(payload: Payload, user: T): Promise<T> {
   try {
@@ -191,19 +148,8 @@ function createLocalizedRolesStrategy(slug: string) {
 /**
  * Replace `roles` on an auth-response user with the per-locale record.
  *
- * This never throws. An auth response that returns 500 locks the user out of
- * the admin entirely, which is far worse than the flat roles it would fix.
- * On failure, this logs the error and leaves the response as Payload built it.
- *
- * ⚠ **Use `localeIsolatedReq(req)`. Do not use `req` alone, and do not pass
- * nothing.** All three hooks run inside an open transaction. `login.js` opens
- * it at :190 and commits at :321, with `afterLogin` at :263. So the read must
- * JOIN that transaction, rather than take a second pool connection — a busy
- * lane could otherwise hold two connections per login and stop making
- * progress. Passing the caller's own `req` would join the transaction, but
- * would also repoint their `locale` to `'all'` for the rest of the operation
- * (#609). The copy shares `transactionID` by reference, and owns its own
- * `locale` — exactly the pair of properties this needs.
+ * It never throws: a 500 from an auth response locks the user out of the admin
+ * entirely, which is worse than the flat roles it would have fixed.
  */
 async function withLocalizedRoles<T extends AuthUserShape>(
   user: null | T | undefined,
@@ -212,6 +158,10 @@ async function withLocalizedRoles<T extends AuthUserShape>(
   if (!user?.id) return user
 
   try {
+    // ⚠ `localeIsolatedReq(req)`, never `req` alone and never nothing. All three
+    // hooks run inside an open transaction, so the read must join it instead of
+    // taking a second pool connection; the caller's own `req` would join it but
+    // repoint their `locale` to `'all'` for the rest of the operation (#609).
     const roles = await hydrateLocalizedRoles(req.payload, user.id, localeIsolatedReq(req))
     return { ...user, roles }
   } catch (err) {
@@ -252,12 +202,9 @@ const afterRefreshLocalizedRoles: NonNullable<
 /**
  * The login response: the very first user the admin holds.
  *
- * ⚠ `afterLogin` runs BEFORE the field-level `afterRead` pass in `login.js`,
- * which resolves localized fields at the request locale. Setting the record
- * here, and letting that pass run afterward, risks flattening it straight
- * back. So this ultimately relies on the `/me` call on mount. This hook stays
- * anyway: it costs one read, and removes a frame of wrong state. The
- * integration test asserts `/me`, which is the load-bearing hook.
+ * ⚠ `afterLogin` runs BEFORE `login.js`'s field-level `afterRead` pass, which may
+ * flatten the record straight back, so `/me` on mount is what the outcome relies
+ * on. The hook stays for the one frame of wrong state it removes.
  */
 const afterLoginLocalizedRoles: NonNullable<
   NonNullable<CollectionConfig['hooks']>['afterLogin']
@@ -270,29 +217,16 @@ const afterLoginLocalizedRoles: NonNullable<
 /**
  * Does this collection actually have the problem?
  *
- * The bug exists only where an AUTH collection stores its `roles` as a
- * LOCALIZED field. That pair is what makes an ordinary read return one
- * locale's roles, where the access checks want every locale's roles.
- * Detecting the pair beats naming `managers` directly: a second auth
- * collection that later gets localized roles would otherwise break in a way
- * nothing announces. And `Clients`, whose `roles` is flat, is correctly
- * skipped for a stated reason, not by accident.
- *
- * ⚠ **Use `flattenTopLevelFields`, not `collection.fields.some`.**
- * `Managers.roles` lives inside a `tabs` field, which is presentational — the
- * data path is still `manager.roles`. A scan of the top-level array alone
- * does not find it, and the whole mechanism goes inert with no announcement.
- * This is not hypothetical: the first version of this check did exactly
- * that, and only the integration lane caught it.
- *
- * Payload's own utility is the right tool, because it makes the distinction
- * that matters here: it flattens presentational containers (tabs, rows,
- * collapsibles), but does NOT descend into `group` or `array`. Their
- * children sit at a different data path, and are not the field
- * `hydrateLocalizedRoles` reads.
+ * The bug needs an AUTH collection whose `roles` is LOCALIZED. Detecting that pair
+ * beats naming `managers`: a second auth collection that later localizes its roles
+ * would break unannounced, and `Clients`' flat `roles` is skipped for a stated reason.
  */
 function hasLocalizedRoles(collection: CollectionConfig): boolean {
   if (!collection.auth) return false
+  // ⚠ `flattenTopLevelFields`, not `collection.fields.some`. `Managers.roles` sits
+  // inside a presentational `tabs` whose data path is still `manager.roles`, so a
+  // top-level scan found nothing and the mechanism went inert unannounced. It
+  // flattens tabs, rows and collapsibles, never `group` or `array` — another path.
   return flattenTopLevelFields(collection.fields ?? []).some(
     (field) =>
       'name' in field && field.name === 'roles' && 'localized' in field && field.localized === true,

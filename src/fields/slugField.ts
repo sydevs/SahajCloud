@@ -51,26 +51,11 @@ export type SlugFieldOptions = {
 const isBlank = (value: unknown): boolean => typeof value !== 'string' || value.trim() === ''
 
 /**
- * Settles a blank slug (#1038, #1040), whether a caller posted it — the admin
- * Generate button posts `''` for a blank title — or the generator produced it.
- * The two hooks sit either side of Payload's own `generateSlug`, so they judge
- * the slug it leaves rather than predict it.
+ * Settles a blank slug (#1038, #1040), whether a caller posted it — the admin Generate
+ * button posts `''` for a blank title — or the generator produced it.
  *
- * - A document `blankAllowed` names keeps `''`.
- * - A page not yet live is filled from a usable source, whatever the checkbox
- *   says. Payload's generator stores `generateSlug: false` on a publish, on a
- *   posted slug, and once a draft passes two versions, and a non-admin can
- *   reset neither it nor the slug — so an untitled draft titled later could
- *   otherwise never publish.
- * - Otherwise a page not yet live gets NULL, unless this write publishes it.
- *   Only a collection with drafts can store it
- *   (Payload drops NOT NULL there), and Postgres admits many NULLs under a
- *   unique index but one `''`, which is what made every untitled draft after
- *   the first unsaveable. It is nulled before the generator too, or the
- *   autosave branch reads a posted `''` against a stored NULL as a deliberate
- *   override and never regenerates.
- * - Anything else is refused: a live page's slug, which is its public URL, and
- *   every write to a collection whose column is NOT NULL.
+ * The two hooks sit either side of Payload's own `generateSlug`, so they judge the slug it
+ * leaves rather than predict it.
  */
 function blankSlugHooks(options: {
   blankAllowed?: SlugFieldOptions['blankAllowed']
@@ -79,6 +64,8 @@ function blankSlugHooks(options: {
 }) {
   const { blankAllowed, slugFieldName, sourceField } = options
 
+  // Nulled before the generator too, or the autosave branch reads a posted `''` against a
+  // stored NULL as a deliberate override and never regenerates.
   const nullOnDrafts: FieldHook = ({ collection, data }) => {
     if (data && isBlank(data[slugFieldName]) && collection && hasDraftsEnabled(collection)) {
       data[slugFieldName] = null
@@ -87,11 +74,10 @@ function blankSlugHooks(options: {
   }
 
   /**
-   * Whether the page is live in any locale — the slug is not localized. Read
-   * from the published row (`draft: false`): on a drafts update the hook's
-   * `siblingDocWithLocales` is the latest version, which a draft over a live
-   * page makes look unpublished. In the write's transaction, on a copy of `req`
-   * so `locale: 'all'` does not repoint the write.
+   * Whether the page is live in any locale — the slug is not localized. Read from the
+   * published row (`draft: false`): on a drafts update `siblingDocWithLocales` is the latest
+   * version, which a draft over a live page makes look unpublished. In the write's
+   * transaction, on a copy of `req` so `locale: 'all'` does not repoint the write.
    */
   const isLive = async ({ collection, operation, originalDoc, req }: FieldHookArgs) => {
     if (operation !== 'update' || !collection || originalDoc?.id == null) return false
@@ -117,17 +103,25 @@ function blankSlugHooks(options: {
       data[slugFieldName] = ''
       return undefined
     }
+    // A page not yet live is filled from a usable source, whatever the checkbox says:
+    // Payload's generator stores `generateSlug: false` on a publish, on a posted slug and
+    // once a draft passes two versions, and a non-admin can reset neither it nor the slug —
+    // so an untitled draft titled later could otherwise never publish.
     if (collection && hasDraftsEnabled(collection) && !(await isLive(args))) {
       const generated = slugify(data[sourceField] as string | undefined)
       if (generated) {
         data[slugFieldName] = generated
         return undefined
       }
+      // Only a collection with drafts can store NULL (Payload drops NOT NULL there), and
+      // Postgres admits many NULLs under a unique index but one `''` — which made every
+      // untitled draft after the first unsaveable.
       if (!isPublished(data._status, req.locale ?? undefined)) {
         data[slugFieldName] = null
         return undefined
       }
     }
+    // A live page's slug is its public URL, and a NOT NULL column has nothing else to hold.
     throw new ValidationError(
       {
         collection: collection?.slug,
@@ -141,35 +135,18 @@ function blankSlugHooks(options: {
 }
 
 /**
- * Composes a posted slug to NFC, in every collection that uses `slugField`:
- * `regions`, `pages`, `authors`, `song-tags` and `user-choices`.
- *
- * `slugify` composes what it generates, but Payload runs it only on create and
- * on a regenerate — an update posting a slug directly stores the bytes as
- * typed, and the checkbox is off by default on `regions`. NFC is the first step
- * of the slug recipe every repo shares (#1269), so a typed slug gets the one
- * spelling a generated one would. Postgres compares text bytewise, and
- * `regions.slug` is where a second spelling breaks a reader: it answers every
- * atlas route, every reader of a route composes it
- * (`src/endpoints/atlas/seo/atlasRoute.ts`), and the sitemap goes on
- * advertising a row no spelling reaches.
- *
- * An admin save posts the stored slug back, so a stored slug that is not
- * composed is respelled, and its URL moves, on its row's next save. `regions`
- * was backfilled (`20261201_180000_compose_region_slugs_nfc`). The other four
- * held no decomposed slug in production on 2026-12-02 (#1330), so they needed
- * none. That is a reading, not a guarantee: a slug written underneath this
- * hook, by raw SQL or a restore, still moves.
- *
- * ⚠ **At `beforeValidate`, so the uniqueness `validate` below reads the
- * spelling that gets stored.** That validate runs in the later `beforeChange`
- * phase, so composing there let a decomposed paste of a taken slug pass it and
- * reach the UNIQUE index instead — answering the adapter's generic refusal
- * rather than the message `collectionSlug` exists to give.
+ * Composes a posted slug to NFC — the first step of the slug recipe every repo shares
+ * (#1269). Payload composes only what it generates, on create and on a regenerate, and
+ * Postgres compares text bytewise, so a second spelling of `regions.slug` leaves the sitemap
+ * advertising a row no atlas route reaches (`src/endpoints/atlas/seo/atlasRoute.ts`).
  */
 const composeSlugHook =
   (slugFieldName: string): FieldHook =>
   ({ data }) => {
+    // An admin save posts the stored slug back, so an uncomposed slug is respelled, and its
+    // URL moves, on its row's next save. `regions` was backfilled
+    // (`20261201_180000_compose_region_slugs_nfc`); the other four held none in production on
+    // 2026-12-02 (#1330). A slug written underneath this hook, by SQL or a restore, still moves.
     const value = data?.[slugFieldName]
     if (data && typeof value === 'string') data[slugFieldName] = value.normalize('NFC')
     return undefined
@@ -210,6 +187,10 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
         const blank = blankSlugHooks({ blankAllowed, slugFieldName, sourceField })
         field.fields[0].hooks = {
           ...field.fields[0].hooks,
+          // ⚠ **At `beforeValidate`, so the uniqueness `validate` below reads the spelling
+          // that gets stored.** That validate runs in `beforeChange`, so composing there let a
+          // decomposed paste of a taken slug reach the UNIQUE index, answering the adapter's
+          // generic refusal rather than the message `collectionSlug` exists to give.
           beforeValidate: [
             ...(field.fields[0].hooks?.beforeValidate ?? []),
             composeSlugHook(slugFieldName),

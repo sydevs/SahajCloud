@@ -5,10 +5,8 @@ import nextConfig from '../../next.config'
 /**
  * The admin's CSP `frame-src` must admit whatever `livePreview.url` points at.
  *
- * `headers()` runs at BUILD time, so it reads `process.env` rather than
- * `serverEnv` and cannot fail closed on a missing variable — it falls back to a
- * literal instead, on every local and CI build. A stale fallback is invisible:
- * the build succeeds, and the panel is blank only for whoever opens it.
+ * `headers()` runs at BUILD time, so a missing variable falls back to a literal
+ * rather than failing closed — the build stays green and only the panel goes blank.
  *
  * These pin the fallbacks to the production values `.env.example` documents.
  */

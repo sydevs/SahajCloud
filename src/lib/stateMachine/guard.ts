@@ -25,17 +25,10 @@ type Writer<Actor extends string> =
   | { kind: 'none' }
 
 /**
- * Who a write speaks for: a declared system writer first, then the person.
- *
- * ⚠ **A declared system writer wins, whoever's request carries it.** A system
- * write can ride a person's request — the seed importer runs as an admin, and
- * the repeat-signup fold runs inside a client's create — and judging those by
- * what the person may do would refuse a move the writer is for. The other
- * direction is closed by `declarable`: no write may claim to be the person.
- *
- * One request can write both collections, and the two tables share actor names,
- * so the context key carries the column — an actor declared for another machine
- * is invisible here (`declaredActor`).
+ * Who a write speaks for. ⚠ **A declared system writer wins, whoever's request
+ * carries it.** A system write rides a person's request — the seed importer runs as
+ * an admin — so judging it by what the person may do would refuse the move it is
+ * for. `declarable` closes the other direction: no write may claim to be the person.
  */
 function resolveWriter<State extends string, Actor extends string, Doc>(
   machine: StateMachine<State, Actor, Doc>,
@@ -88,15 +81,10 @@ const refused = <Actor extends string>(
 type Row<Actor extends string, Doc> = Pick<Opening<never, Actor, Doc>, 'by' | 'refusal' | 'when'>
 
 /**
- * Which of the rows already matching a write's own shape the writer lands on.
- *
- * ⚠ **The refusal a person reads prefers the row they could not reach.** Where
- * a row exists for this document but for another person, its `refusal`
- * explains the authority they lack ("Only an admin can …") — a failed
- * condition on a row of their own would describe one they cannot use anyway.
- *
- * Shared by the move and the opening judgement so the two cannot answer a
- * writer differently.
+ * Which of the rows matching a write's own shape the writer lands on, for both
+ * judgements. ⚠ **The refusal a person reads prefers the row they could not reach**:
+ * its `refusal` explains the authority they lack ("Only an admin can …"), where a
+ * failed condition on a row of their own describes one they cannot use anyway.
  */
 function pick<Actor extends string, Doc, R extends Row<Actor, Doc>>(
   rows: readonly R[],
@@ -123,19 +111,16 @@ function pick<Actor extends string, Doc, R extends Row<Actor, Doc>>(
 }
 
 /**
- * Judge one write against the machine: nothing moved, the move it makes, or
- * why it is refused.
+ * Judge one write against the machine: nothing moved, the move it makes, or why it
+ * is refused. A create has no `from`, so {@link judgeOpening} judges it instead.
  *
  * `to` **undefined** means the write left the column alone — the guard sees the
  * patch, not the merged document, so an absent key is the only way to tell
- * "unchanged" from "set to the value it already held". Both are legal: the
- * document form re-posts every stored field.
+ * "unchanged" from "set to the value it already held", and the form re-posts both.
  *
- * ⚠ An explicit `null` is not an absent key, and is judged like any other
- * target: the column is `required`, so nothing legitimate posts one, and a
- * refusal that names the writer beats the validator's later complaint.
- *
- * A create has no `from`, so it is judged by {@link judgeOpening} instead.
+ * ⚠ An explicit `null` is not an absent key, and is judged like any other target:
+ * the column is `required`, so nothing legitimate posts one, and a refusal that
+ * names the writer beats the validator's later complaint.
  */
 export function judgeTransition<State extends string, Actor extends string, Doc>(args: {
   machine: StateMachine<State, Actor, Doc>
@@ -177,18 +162,16 @@ export function judgeTransition<State extends string, Actor extends string, Doc>
 }
 
 /**
- * Judge a create against the machine: where the row opens, or why that is
- * refused.
+ * Judge a create against the machine: where the row opens, or why that is refused.
  *
- * `machine.opensAt` stands for every writer — it is what the column does on
- * its own. Every other state needs an `opens` row, which is what makes the
- * table the whole declaration of a lifecycle rather than its moves alone: a
- * row could otherwise be created at a state no writer may ever move it to.
+ * `machine.opensAt` stands for every writer — it is what the column does on its own.
+ * Every other state needs an `opens` row, which is what makes the table the whole
+ * declaration of a lifecycle rather than its moves alone: a row could otherwise be
+ * created at a state no writer may ever move it to.
  *
- * ⚠ **A missing or unlisted value is left to the column.** It is `required`
- * and its options are the machine's states, so Payload's own validator
- * answers both — refusing here would report a person's validation mistake as a
- * writer the table was not told about.
+ * ⚠ **A missing or unlisted value is left to the column.** It is `required` and its
+ * options are the machine's states, so Payload's own validator answers both —
+ * refusing here would report a person's mistake as a writer the table lacks.
  */
 export function judgeOpening<State extends string, Actor extends string, Doc>(args: {
   machine: StateMachine<State, Actor, Doc>

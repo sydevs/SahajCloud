@@ -50,16 +50,9 @@ export interface R2NativeConfig {
  *
  * It sanitizes every filename into a URL-safe slug with a random suffix.
  *
- * @param config - R2 (S3) configuration.
- * @returns A PayloadCMS storage adapter.
- *
  * @example
  * ```ts
- * const adapter = r2NativeAdapter({
- *   client: s3Client,
- *   bucket: serverEnv.R2_BUCKET,
- *   publicUrl: serverEnv.CLOUDFLARE_R2_DELIVERY_URL,
- * })
+ * r2NativeAdapter({ client, bucket, publicUrl })
  * ```
  */
 export const r2NativeAdapter = (config: R2NativeConfig): Adapter => {
@@ -123,19 +116,10 @@ export const r2NativeAdapter = (config: R2NativeConfig): Adapter => {
     },
 
     staticHandler: async (_req, { params }) => {
-      // ⚠ **The key its siblings compose, from the factory's own `prefix` —
-      // never from `params.collection`, and never from the document's own
-      // `prefix` column.** Upstream's `url` afterRead does read that column,
-      // appending `?prefix=<value>` when it has a stored `url` to append to.
-      // Every `url` on these eight is virtual, so that value is `undefined` and
-      // the branch never fires; a stored `url` here would revive it.
-      // `storagePlugin` passes no prefix, so objects sit flat at the bucket
-      // root; reading `<collection>/<filename>` fetched a key nothing had ever
-      // written and answered 404 for every file.
-      // Dormant until #907, because until then every R2 collection set
-      // `disablePayloadAccessControl: true` and the plugin mounted no handler on
-      // this route at all — so the first collection to want a gated download is
-      // the first to need this right.
+      // ⚠ **The key its siblings compose, from the factory's own `prefix`** — never
+      // `params.collection`, since `storagePlugin` passes no prefix and objects sit flat at
+      // the bucket root, and never the document's `prefix` column, which upstream's `url`
+      // afterRead appends to a stored `url`. Nothing mounted this route until #907.
       const key = prefix ? `${prefix}/${params.filename}` : params.filename
 
       try {

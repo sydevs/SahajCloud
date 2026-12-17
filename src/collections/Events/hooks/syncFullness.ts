@@ -3,21 +3,16 @@ import type { CollectionBeforeChangeHook } from 'payload'
 import { countActiveRegistrations, isEventFull } from '@/lib/registrations/fullness'
 
 /**
- * Keep the denormalized `registrationsFull` flag correct when a manager edits an
- * event's capacity. Registration create/delete keeps the flag in step with the
- * count (`syncEventRegistrationsFull`); this covers the other input — a change
- * to `registrationMode` / `registrationLimit`:
+ * Keep the denormalized `registrationsFull` flag correct when a manager edits an event's
+ * capacity — the input registration create/delete does not cover
+ * (`syncEventRegistrationsFull` keeps the flag in step with the count):
  *
- * - A non-atlas or blank-limit (unlimited) event can never be full → clear it
- *   without a query.
+ * - A non-atlas or blank-limit (unlimited) event can never be full → clear it, no query.
  * - A brand-new event has no registrations yet → derive from a count of 0.
- * - Otherwise recompute from a live count, but only when the capacity actually
- *   changed (a save that leaves mode + limit untouched skips the query, so
- *   system writes of `registrationsFull` itself don't recurse into a count).
+ * - Otherwise recompute from a live count, but only when the capacity changed, so a system
+ *   write of `registrationsFull` itself does not recurse into a count.
  *
- * Sets the flag inline in the outgoing `data` — no extra write or version. Uses
- * `'field' in data` rather than `??` so clearing the limit (an explicit `null`)
- * is distinguished from leaving it untouched (absent).
+ * `'field' in data` rather than `??` tells a cleared limit (`null`) from an untouched one.
  */
 export const syncEventFullness: CollectionBeforeChangeHook = async ({
   data,

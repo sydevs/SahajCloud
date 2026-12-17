@@ -49,13 +49,10 @@ export const lecturesSection: SectionSpec<WeMeditateAppStatusConfig, Ctx> = {
   },
   prepare: async ({ payload, locale, config, req }) => {
     // These reads keep the locale fallback, unlike every other section's
-    // (#982): no check here reads a localized field, so it resolves the row
-    // labels and nothing else. `subtitles-available` is the one to look at
-    // twice — it answers per locale from the `subtitles` rows' own `locale`
-    // column, not from field localization.
+    // (#982): no check here reads a localized field. `subtitles-available`
+    // answers per locale from the `subtitles` rows' own `locale` column.
     //
-    // Fetch priority candidates and resolve baseline audience IDs in parallel.
-    // depth: 1 is needed so lectureHasSubtitlesForLocale can inspect populated metadata.
+    // `depth: 1` populates the metadata `lectureHasSubtitlesForLocale` reads.
     const [{ docs: rawPriorityCandidates }, baselineAudienceIds] = await Promise.all([
       payload.find({
         collection: 'lectures',

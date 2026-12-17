@@ -172,12 +172,10 @@ describe('retention discovery', () => {
   })
 
   /**
-   * ⚠ **The sweep must never visit `transcripts` again.** Its window was the
-   * one here that destroyed data rather than keeping it — the rows age on
-   * `updatedAt`, which every row has, so a predicate that stopped matching
-   * would take the collection. With a polymorphic source there is no
-   * `meditation_id` for a delete to null and nothing to express, so the
-   * collection declares no retention and the cascade owns the lifetime.
+   * ⚠ **The sweep must never visit `transcripts` again.** Its window destroyed
+   * data rather than keeping it: rows age on `updatedAt`, which every row has, so
+   * a predicate that stopped matching would take the collection. A polymorphic
+   * source has no `meditation_id` to null, so the cascade owns the lifetime.
    */
   it('never sweeps transcripts', () => {
     expect(Transcripts.custom?.retention).toBeUndefined()

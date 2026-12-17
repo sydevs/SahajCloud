@@ -67,11 +67,10 @@ describe('ownedRegionIds', () => {
 })
 
 /**
- * The map stays sparse — the decision the ticket calls out as deciding whether
- * #652 is free. Materializing the fallback into `resolveOwnersByRegion`'s output
- * would give every unclaimed region an entry, and **absence is what expresses
- * the nearest-ancestor rule**: `ownedRegionIds` would start answering with the
- * fallback's regions for every caller.
+ * The map stays sparse, which is what makes #652 free. Materializing the fallback
+ * into `resolveOwnersByRegion`'s output would give every unclaimed region an entry,
+ * and **absence is what expresses the nearest-ancestor rule**: `ownedRegionIds`
+ * would start answering with the fallback's regions for every caller.
  */
 describe('the ownership map stays sparse', () => {
   const CHAINS = new Map<number, number[]>([

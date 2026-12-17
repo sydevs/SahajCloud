@@ -27,16 +27,13 @@ export type TransitionWrite = (args: {
  * Make one move, and claim it.
  *
  * The claim is the whole point. A writer reads a row, does slow work — sends an
- * email, renders a page — and writes afterwards; the state it read is ANDed
- * into the write's own `where`, so a move decided in that window stands and
- * this one reports `false` rather than overwriting it (#1116).
+ * email, renders a page — and writes afterwards; the state it read is ANDed into the
+ * write's own `where`, so a move decided in that window stands and this one reports
+ * `false` rather than overwriting it (#1116).
  *
- * The write runs as an ordinary `payload.update`, hooks and all, so the cache
- * purge, the sidebar revalidation and the import-status refresh still fire. It
- * carries the actor on its context, which is what the machine's guard reads.
- *
- * A move absent from the table throws rather than returning `false`: a caller
- * naming one is a defect in this repository, not a race with another writer.
+ * The write runs as an ordinary `payload.update`, hooks and all, and carries the actor
+ * on its context for the machine's guard. A move absent from the table throws rather
+ * than returning `false`: a caller naming one is a defect here, not a race.
  */
 export async function transition<State extends string, Actor extends string, Doc>(args: {
   payload: Payload

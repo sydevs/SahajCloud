@@ -1,20 +1,13 @@
 /**
- * Decide what Railway's commit status says about a PR preview.
+ * Decide what Railway's commit status says about a PR preview. Split out of
+ * `get-railway-preview-url.ts`, which keeps the environment, the two fetches and the exit
+ * codes, so this decision is testable with no network, clock or direct-run guard.
  *
- * Split out of `get-railway-preview-url.ts` so the decision is testable
- * without network, a clock, or a direct-run guard on the CI entrypoint.
- * That script keeps the environment, the two fetches and the exit codes.
- * This module classifies and polls, both for the Railway commit status and
- * for the preview's own health answer.
- *
- * The case that matters is `unpublished`: Railway reports `success` but
- * publishes no host. Discovery used to treat that as "not ready yet" and
- * re-read the identical status every 15s for 12 minutes, then skip the
- * smoke lane and exit 0 — so `Lint, Test & Smoke: pass` meant "unit +
- * integration passed" on every PR for weeks (#661). A deploy that
- * succeeds without a host is a missing Railway domain, not an absent
- * preview, and it is terminal on the first poll. Which domain, and what
- * clears it: RAILWAY_RUNBOOK.md.
+ * The case that matters is `unpublished`: Railway reports `success` but publishes no host.
+ * Discovery re-read that identical status every 15s for 12 minutes, then skipped the smoke
+ * lane and exited 0 — so `Lint, Test & Smoke: pass` meant "unit + integration passed" on
+ * every PR for weeks (#661). It is a missing Railway domain, terminal on the first poll;
+ * which domain, and what clears it: RAILWAY_RUNBOOK.md.
  */
 
 import type { FixtureRefusal } from '../src/fixture/gate'
@@ -100,30 +93,15 @@ export interface DiscoverDeps {
 }
 
 /**
- * Poll until the status reaches a terminal state, or the deadline passes.
+ * Poll until the status reaches a terminal state, or the deadline passes. It returns on the
+ * first `ready`, `failed` or `unpublished` without sleeping again: a commit status is
+ * immutable and Railway writes state and description together, so the status just read will
+ * never gain a host.
  *
- * Returns on the first `ready`, `failed` or `unpublished` without sleeping
- * again. A single commit status is immutable, and Railway writes state and
- * description together, so the status just read will never gain a host.
- * GitHub does let a context post a *later* status — `classifyStatuses`
- * exists to take the newest — so acting on the first `unpublished` is a
- * deliberate choice on #661, not an impossibility: one grace re-poll was
- * the alternative, and immediate was chosen. Revisit if a Railway deploy
- * is ever seen publishing its host in a second status.
- *
- * Two things bound the risk of that choice, and both are observations
- * rather than arguments. The evidence for `unpublished` is settled-state
- * only — #699 posted a bare `Success`, #700 posted one with a host — so
- * nobody has watched a pending→success transition attach a host late.
- * Against that: discovery starts about six minutes into the job, behind
- * lint, both typechecks and `pnpm test`, so any status it reads is already
- * minutes old. The window where a late second status could redden a
- * healthy PR is much narrower than the 15s poll interval suggests.
- *
- * A throwing fetch is logged and retried, and counted: polls that all fail
- * are not evidence that no preview exists. A 401 or 403 is the exception —
- * GitHub will not relent inside one run, so it returns `forbidden` at once
- * instead of spending the budget. Only the deadline yields `timeout`.
+ * A throwing fetch is logged, retried and counted — polls that all fail are not evidence
+ * that no preview exists. A 401 or 403 is the exception: GitHub will not relent inside one
+ * run, so it returns `forbidden` at once instead of spending the budget. Only the deadline
+ * yields `timeout`.
  */
 export async function discoverPreview(deps: DiscoverDeps): Promise<PreviewOutcome> {
   const { fetchStatuses, contextMatch, timeoutMs, pollIntervalMs, sleep, now, log } = deps
@@ -157,6 +135,10 @@ export async function discoverPreview(deps: DiscoverDeps): Promise<PreviewOutcom
       } else {
         log(`railway status: ${last.kind} desc="${last.description}"`)
       }
+      // GitHub does let a context post a later status, so returning on the first
+      // `unpublished` is a choice on #661, not an impossibility — revisit it if a deploy is
+      // ever seen publishing its host in a second status. The evidence is settled-state only
+      // (#699 posted a bare `Success`, #700 one with a host), and minutes stale when CI reads it.
       if (last.kind === 'ready' || last.kind === 'failed' || last.kind === 'unpublished') {
         return last
       }
@@ -179,20 +161,14 @@ export type ServingVerdict = 'behind' | 'fieldless' | 'serving' | 'unknown'
 /**
  * Whether the preview that answered is serving the commit CI is testing.
  *
- * ⚠ **Nothing else can tell.** `version` is `npm_package_version`, identical on
- * every commit, and Railway's commit status proves only that it *started* that
- * deploy — so CI used to fill and test whichever build happened to be up,
- * which on a PR pushed twice in quick succession is the one before.
+ * ⚠ **Nothing else can tell.** `version` is `npm_package_version`, identical on every
+ * commit, and Railway's commit status proves only that it *started* that deploy — so CI
+ * used to test whichever build happened to be up, which on a double push is the one before.
  *
- * Neither unnamed answer is worth waiting out, and they have different causes.
- * `commit: 'unknown'` or `''` is `RAILWAY_GIT_COMMIT_SHA` going unset, which is
- * Railway's. **No `commit` key** is not: a 200 from the health route fills that
- * field unconditionally, so a build omitting it predates the field and wants the
- * base merged in. Folded together, the Railway wording sent #1122 to Railway.
- *
- * Compared by prefix, in the longer-first direction, because the two sides are
- * not guaranteed to be the same length — a short SHA from either is still an
- * answer about the same commit.
+ * Neither unnamed answer is worth waiting out, and the causes differ. `commit: 'unknown'`
+ * or `''` is `RAILWAY_GIT_COMMIT_SHA` going unset, which is Railway's; **no `commit` key**
+ * is not, as a 200 fills that field unconditionally, so such a build predates the field and
+ * wants the base merged in. Folded together, the Railway wording sent #1122 to Railway.
  */
 export function servingVerdict(body: unknown, expectedSha: string): ServingVerdict {
   // A body that is no answer at all names no cause, so it must not claim a
@@ -204,6 +180,8 @@ export function servingVerdict(body: unknown, expectedSha: string): ServingVerdi
   const served = body.commit
   if (typeof served !== 'string' || served === '' || served === 'unknown') return 'unknown'
 
+  // Longer-first prefix compare: the two sides need not be the same length, and a short SHA
+  // from either is still an answer about the same commit.
   const [longer, shorter] =
     served.length >= expectedSha.length ? [served, expectedSha] : [expectedSha, served]
   return shorter.length > 0 && longer.startsWith(shorter) ? 'serving' : 'behind'
@@ -254,16 +232,14 @@ export interface HealthDeps {
 /**
  * Poll until the preview serves `expectedSha`, or the deadline passes.
  *
- * ⚠ **Only `unknown` is terminal.** That build carries the field and found
- * the variable unset, which no further poll changes. `fieldless` is waited out
- * alongside `behind`, because the build still answering may be the previous
- * one — failing on the first such answer would reject the very push that
- * fixes it.
+ * ⚠ **Only `unknown` is terminal.** That build carries the field and found the variable
+ * unset, which no further poll changes. `fieldless` is waited out alongside `behind`,
+ * because the build still answering may be the previous one — failing on the first such
+ * answer would reject the very push that fixes it.
  *
- * ⚠ **At the deadline the last healthy verdict wins.** Which failure it was
- * decides what the error tells the reader to look at: reported as `behind`, a
- * preview that never answered at all sent them to Railway's deploy list for a
- * build that was down.
+ * ⚠ **At the deadline the last healthy verdict wins.** Which failure it was decides what
+ * the error tells the reader to look at: reported as `behind`, a preview that never
+ * answered at all sent them to Railway's deploy list for a build that was down.
  */
 export async function pollHealth(deps: HealthDeps): Promise<HealthOutcome> {
   const { fetchHealth, expectedSha, timeoutMs, pollIntervalMs, sleep, now, log } = deps

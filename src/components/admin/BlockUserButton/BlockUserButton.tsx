@@ -35,15 +35,9 @@ const MODAL_SLUG = 'block-user'
 
 /**
  * Block / Unblock beside Save, on a Registrant and on every submission one sent.
- *
  * An offer, not a permission: `POST /api/users/:id/block` gates on the admin
- * bypass itself. Shown to admins only, since no other manager could use it, and
- * hidden on an anonymous submission, which has nobody to block.
- *
- * On a submission the block state is the Registrant's, so it is read from
- * there; on a Registrant it is the form's own. Either way the page refreshes
- * after a change, because a block also moves this sender's open submissions to
- * spam — the row on screen among them.
+ * bypass itself, so admins alone see it, never on an anonymous submission. It
+ * refreshes the page after: a block also spams this sender's open submissions.
  */
 const BlockUserButton: React.FC<BlockUserButtonProps> = ({ source }) => {
   const { user: me } = useAuth()

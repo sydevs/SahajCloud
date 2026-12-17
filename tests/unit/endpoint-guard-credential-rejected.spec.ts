@@ -31,15 +31,11 @@ const URL = 'https://cloud.sydevelopers.com/api/atlas/seo?path=/gb/london'
 const logger = { warn: vi.fn(), info: vi.fn() }
 
 /**
- * Fixture pre-mortem — what this assumes about the real configuration:
+ * Fixture pre-mortem — what this builder assumes, as `sentry-credential-rejected.spec.ts` does:
  *
- * - `req.user` is read as `{ collection, _status }`. Checked against
- *   `src/lib/endpoints/requireActiveClient.ts`, the only reader.
- * - `req.headers` is a `Headers`, and `req.payload.collections` is keyed by
- *   slug. Both checked against `src/payload.config.ts` and shared with
- *   `sentry-credential-rejected.spec.ts`'s builder.
- * - The header format is `<slug> API-Key <key>`, pinned by
- *   `src/plugins/openapi/specFilter.ts`.
+ * - `req.user` as `{ collection, _status }` (`src/lib/endpoints/requireActiveClient.ts`).
+ * - `req.headers` a `Headers`, `req.payload.collections` keyed by slug (`src/payload.config.ts`).
+ * - The header format `<slug> API-Key <key>` (`src/plugins/openapi/specFilter.ts`).
  */
 const buildRequest = (
   authorization: string | null,

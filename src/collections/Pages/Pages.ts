@@ -23,14 +23,10 @@ export const Pages: CollectionConfig = {
     useAsTitle: 'title',
     defaultColumns: ['title', '_status'],
     livePreview: {
-      // The real page, not a preview route: `buildPageWebPath` is the same
-      // composer `webPath` publishes, so the panel and the published URL
-      // cannot disagree. A page with no slug yet has no address, and lands on
-      // the explanation instead of a URL that 404s.
-      //
-      // ⚠ This re-resolves on every autosave, so do not swap the ancestor walk
-      // for a tree load, as `buildEventWebPath` uses: Events have no autosave
-      // and these pages save themselves every 60 seconds.
+      // The real page, not a preview route: `buildPageWebPath` is the composer
+      // `webPath` publishes, so the two cannot disagree; a page with no slug has
+      // no address and lands on the explanation. ⚠ This re-resolves on every
+      // autosave, so keep the ancestor walk, not `buildEventWebPath`'s tree load.
       url: async ({ data, locale, req }) =>
         livePreviewUrl({
           base: weMeditatePreviewUrl(),
@@ -51,10 +47,9 @@ export const Pages: CollectionConfig = {
       },
       schedulePublish: true,
       // `_status` is stored per locale, so publishing German says nothing about
-      // French. `?locale=all&select[_status]=true` then answers "which languages
-      // is this page live in?" in one query — the `hreflang` contract
-      // WeMeditateWeb reads (#718). Needs `experimental.localizeStatus` at the
-      // config root, or Payload sanitises this back to false.
+      // French, and `?locale=all&select[_status]=true` answers which languages a
+      // page is live in — the `hreflang` contract WeMeditateWeb reads (#718).
+      // Needs `experimental.localizeStatus` at the root, or Payload sanitises it back.
       localizeStatus: true,
     },
   },
@@ -86,11 +81,9 @@ export const Pages: CollectionConfig = {
     },
     {
       // Where each service's configuration places this page, and which one to
-      // name it in. A table rather than a column: nothing stores it, and
-      // `webUrl` and `appUrl` are what a consumer reads the answer from.
-      //
-      // First among the sidebar fields, so the answer an editor opens the page
-      // for sits above the slug and the parent that decide its address.
+      // name it in. A table rather than a column: nothing stores it, and a
+      // consumer reads the answer from `webUrl` and `appUrl`. First among the
+      // sidebar fields, above the slug and parent that decide its address.
       name: 'availability',
       type: 'ui',
       label: 'Availability',
@@ -179,22 +172,10 @@ export const Pages: CollectionConfig = {
         description: 'Managers who can edit this page without broader permissions.',
       },
     },
-    // Virtual deep links: public web URL + in-app URL, each only for a page its
-    // service places (`exposeWhen`). Both require the page to be published
-    // (gate built into publicUrlFields). Web path carries the optional locale,
-    // then the slug.
-    //
     // ⚠ **The segments are the ancestors' slugs, then this page's — and no tag.**
     // WeMeditateWeb routes a page at its nested address (sydevs/WeMeditateWeb#333),
-    // and its sitemap publishes the same shape. A **tag** segment is a different
-    // thing and is still never emitted: this used to publish `[locale, tag, slug]`,
-    // which no site has ever served. The legacy Rails site does not serve it
-    // either — its articles live at `/articles/<slug>` and `wisdom` appears only
-    // as `/inspiration/wisdom`, a category index (checked against production,
-    // 2026-09-15). So every tagged page published a `webUrl` that 404s, while
-    // untagged ones worked, which is why it went unnoticed. `buildPageWebPath`
-    // below is also what the live-preview URL is built from, so the panel would
-    // have landed on those same 404s.
+    // and its sitemap publishes the same shape. No site has ever served a tag
+    // segment: the legacy Rails site has `wisdom` only as a category index.
     ...publicUrlFields({
       // Raw `process.env`, deliberately: this callback runs per read, so the
       // late bind is what lets a spec stub the base with `vi.stubEnv`. The
@@ -205,20 +186,16 @@ export const Pages: CollectionConfig = {
           ? `${process.env.WEMEDITATE_WEB_URL}/${encodeURI(path)}`
           : null,
       app: 'wemeditate://',
-      // All three deep links read `slug`, and an include-mode `select` strips
-      // it before the afterRead field hooks run — so `?select[webUrl]=true`
-      // answered null for every published page (#1084). The publish gate's own
-      // `_status` is added by the factory; `tags` is what places a page in a
-      // service beside its configuration (`exposeWhen`).
+      // Every deep link reads `slug`, and an include-mode `select` strips it
+      // before the afterRead field hooks run, so `?select[webUrl]=true` answered
+      // null for every published page (#1084). The factory adds `_status`;
+      // `tags` is what places a page in a service (`exposeWhen`).
       inputs: ['slug', 'tags', 'parent'],
       buildPath: ({ platform, data, req }) => {
-        // The app deep-links by bare slug — it hands `webUrl` to a WebView
-        // verbatim for four config pages, so a nested one needs no app release,
-        // but `appUrl` is a route the app resolves itself and stays one segment.
-        //
-        // The web path is shared with the live-preview panel through
-        // `buildPageWebPath`, so the two cannot drift. See that module for why
-        // the locale is passed, not read.
+        // The app deep-links by bare slug: it hands `webUrl` to a WebView verbatim
+        // for four config pages, so a nested one needs no app release, while
+        // `appUrl` is a route the app resolves itself and stays one segment.
+        // `buildPageWebPath` is shared with the live-preview panel, so neither drifts.
         if (platform === 'app') {
           return typeof data?.slug === 'string' && data.slug.length > 0 ? data.slug : null
         }

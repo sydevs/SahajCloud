@@ -6,10 +6,8 @@ import { transportFailure } from './types'
  * One JSON POST, for an adapter's `subscribe`. Answers the provider's response,
  * or the failure a transport error narrows to.
  *
- * Shared because the mapping is not a per-provider decision, and because the
- * `let response: Response` plus try/catch it replaces was written out in every
- * adapter that posts. What differs stays at the call site: the URL, the auth
- * header, and the body shape.
+ * Shared because the mapping is not a per-provider decision. What differs stays
+ * at the call site: the URL, the auth header, and the body shape.
  *
  * ⚠ **Tell the two arms apart with `'code' in result`, never `instanceof
  * Response`.** Every adapter's suite stubs `fetch` with a plain object carrying

@@ -7,12 +7,10 @@ import { type JobStageWait, jobStageWait, readJobStageConfig } from './stages'
 import { WaitingNotice } from './WaitingNotice'
 
 /**
- * Every client prop, required. Each `DocumentSlots` member is optional, so a
- * slot a Payload release adds would otherwise be dropped with no type error
- * and no symptom but a missing control — keying off `Required<>` makes that
- * upgrade a TS2741 here. Keying off `Required<>` rather than mapping with
- * `-?` is load-bearing: `-?` strips `undefined` from the value type too, and
- * every slot Payload hands over is `ReactNode | undefined`.
+ * Every client prop, required. Each `DocumentSlots` member is optional, so a slot a Payload
+ * release adds would be dropped with no type error and no symptom but a missing control;
+ * `Required<>` makes that upgrade a TS2741 here. Not a `-?` mapping, which strips `undefined`
+ * from the value type too — every slot Payload hands over is `ReactNode | undefined`.
  */
 type PickedClientProps = {
   [K in keyof Required<DocumentViewClientProps>]: DocumentViewServerProps[K]
@@ -20,10 +18,9 @@ type PickedClientProps = {
 
 /**
  * Payload hands a view the server and client prop sets merged, and renders
- * `DefaultEditView` with the client half alone, so the fall-through rebuilds
- * it. Picked rather than omitted so that a prop Payload adds on the server
- * side stays there: `req` and `payload` carry methods, and a client component
- * handed either throws.
+ * `DefaultEditView` with the client half alone, so the fall-through rebuilds it.
+ * Picked rather than omitted so a prop Payload adds on the server side stays
+ * there: `req` and `payload` carry methods, and a client component handed either throws.
  */
 function clientPropsOf(props: DocumentViewServerProps): PickedClientProps {
   return {

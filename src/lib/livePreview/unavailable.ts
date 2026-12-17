@@ -1,23 +1,14 @@
 /**
  * Why a live-preview panel has no page to show.
  *
- * Each value is explained by `src/app/(frontend)/live-preview-unavailable`.
- * Adding one here without adding it there falls back to a generic message
- * rather than breaking, which is the right way round for a panel.
+ * Each value is explained by `src/app/(frontend)/live-preview-unavailable`; one added here and
+ * not there falls back to a generic message rather than breaking. The two halves below say which
+ * caller pointed the panel there: the server resolves a {@link ServerResolvedReason} into
+ * `admin.livePreview.url`; a tab declaration or the watchdog composes a {@link PanelComposedReason}.
  *
- * Three things point a panel at that page, and the two halves below are which
- * one did it: the server resolves a {@link ServerResolvedReason} into
- * `admin.livePreview.url`, while a `previewTargetField` declaration and the
- * `LivePreviewNotice` watchdog compose a {@link PanelComposedReason} in the
- * browser.
- *
- * ⚠ **The halves must stay disjoint**, which is what the split states and
- * `live-preview-unavailable.spec.ts` pins. `helpers/panelUrl` tells a URL a
- * component composed from one the server resolved by comparing the URL text
- * alone, so a reason emitted from both sides makes the two byte-identical: the
- * server's explanation is then taken for ours, the recorded default stays the
- * *previous* document's, and a tab's repoint composes against that document's
- * origin.
+ * ⚠ **The halves must stay disjoint**, which `live-preview-unavailable.spec.ts` pins.
+ * `helpers/panelUrl` tells a composed URL from a resolved one by its text alone, so a reason from
+ * both sides makes the two byte-identical, and the server's explanation is taken for ours.
  */
 
 /** Resolved on the server, where `livePreviewUrl` has no page to point at. */
@@ -46,15 +37,10 @@ export function isLivePreviewUnavailableUrl(url: string): boolean {
  * docblock for the full reasoning.
  */
 export function livePreviewUnavailableUrl(reason: LivePreviewUnavailableReason): string {
-  // ⚠ **Root-relative, not absolute.** Payload's `formatAbsoluteURL` resolves
-  // it against the admin window, so it is `'self'` by construction and the CSP
-  // `frame-src` admits it everywhere.
+  // ⚠ **Root-relative, not absolute.** Payload's `formatAbsoluteURL` resolves it against the
+  // admin window, so it is `'self'` by construction and the CSP `frame-src` admits it everywhere.
   //
-  // An absolute URL built from `SAHAJCLOUD_URL` did not survive a Railway PR
-  // preview: previews inherit the shared production value, so the iframe
-  // pointed cross-origin from a `pr-<n>` host and was refused. That combined
-  // badly with the other half — a preview environment has no signing key, so
-  // EVERY panel resolves here, and the page that exists to avoid a blank panel
-  // would have produced one on every PR.
+  // An absolute `SAHAJCLOUD_URL` did not survive a Railway PR preview, which inherits the shared
+  // production value: the iframe pointed cross-origin from a `pr-<n>` host and was refused.
   return `${UNAVAILABLE_PATH}?reason=${reason}`
 }

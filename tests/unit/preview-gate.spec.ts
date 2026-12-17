@@ -6,25 +6,9 @@ import { PREVIEW_PROXY_SECRET_HEADER } from '@/lib/preview/proxy'
 /**
  * The gate in front of a Railway preview (`src/middleware.ts`).
  *
- * ⚠ **It is the whole of what makes a preview private on the Railway host.**
- * Cloudflare Access protects the fixed `pr-<n>` address; the Railway host is a
- * second address for the same deployment, and Access never sees a request that
- * arrives there. That host is also published, anonymously readable, in Railway's
- * commit status on every PR of this public repository — so every case below is
- * reached by a stranger who read one web page.
- *
- * Three properties, each of which failed in a way nothing else would catch:
- *
- * - **The secret's VALUE is compared.** The header's name is in this repository,
- *   so a gate that asked whether the header was *present* was opened by anyone
- *   who read the source — and the same request then gets an admin session, since
- *   the preview signs any manager in and the admin's address is a committed
- *   constant.
- * - **Whether this is a preview comes from Railway's environment name**, never
- *   the request's own `Host`. A host test fails *open* on every shape it does
- *   not recognise, and what it does not recognise is a caller's choice.
- * - **A missing secret refuses.** The alternative is serving the admin panel to
- *   anyone while the deployment looks healthy.
+ * ⚠ **It is the whole of what makes a preview private on the Railway host.** Cloudflare Access
+ * protects the fixed `pr-<n>` address only, never a request arriving at the Railway host — which
+ * is published anonymously in Railway's commit status on every PR of this public repository.
  */
 const SECRET = 'a-real-shared-secret'
 const FIXED = 'https://pr-470.cloud-preview.sydevelopers.com'
@@ -40,6 +24,11 @@ async function load(env: Record<string, string | undefined>) {
   middleware = (await import('@/middleware')).middleware
 }
 
+/**
+ * Preview-ness comes from Railway's environment name, never the request's own `Host`. A host test
+ * fails *open* on every shape it does not recognise, and what it does not recognise is a caller's
+ * choice.
+ */
 const onPreview = (over: Record<string, string | undefined> = {}) =>
   load({ PREVIEW_PROXY_SECRET: SECRET, RAILWAY_ENVIRONMENT_NAME: 'SahajCloud-pr-470', ...over })
 

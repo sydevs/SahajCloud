@@ -18,26 +18,15 @@ import {
 } from './mergeProposal'
 
 /**
- * Record a decision, and for an accept write the event it approves.
+ * Record a decision, and for an accept write the event it approves. Nothing here
+ * writes `status`: the review's own update already did, which is also why
+ * `submission` is the document that update wrote rather than a fresh read — an
+ * edit the reviewer made in the same post is already in it.
  *
- * Nothing here writes `status`: the review's own update already did, which is
- * also why `submission` is the document that update wrote rather than a fresh
- * read — an edit the reviewer made in the same post is already in it.
- *
- * A spam decision is a status move whose effect is which rows
- * `INACTIVE_STATUSES`, the spam-strike count and the admin's open items select;
- * releasing a sign-up or message also queues the delivery screening withheld,
- * which is the same work a resend queues after a send that failed.
- *
- * Accept:
- * - update proposal (`event` set) → the proposed patch is applied with a
- *   plain `payload.update` — partial data merges field-wise, and the
- *   verify-on-save hook re-verifies a managed event exactly as any manager
- *   edit would (an unverified target stays unverified);
- * - new event → created **published**, attached to the reviewer-set `region`
- *   (falling back to the screening-resolved anchor). `unverified` by default —
- *   accepting only vouches "not spam" — unless the reviewer also named a
- *   `manager` on the submission, which adopts and verifies it in the same act.
+ * A spam decision is a status move, read by `INACTIVE_STATUSES`, the spam-strike
+ * count and the admin's open items select; releasing a sign-up or message also
+ * queues the delivery screening withheld. An accept merges an update proposal
+ * field-wise, and creates a new event published and unverified.
  */
 export async function applyReview(args: {
   req: PayloadRequest
@@ -71,11 +60,9 @@ export async function applyReview(args: {
         depth: 0,
         overrideAccess: true,
         // This write forwards the reviewing manager's `req`, so the review hook
-        // would see it too. It moves no status, so the machine already answers
-        // `unchanged` — the flag is the belt, because a recursion here would
-        // create an event per turn. ⚠ It names the row rather than saying
-        // "skip": the flag lands on the caller's own request and stays there, so
-        // a bare `true` silenced every later row of a bulk accept.
+        // sees it too — and a recursion here would create an event per turn.
+        // ⚠ It names the row: the flag lands on the caller's own request, so a
+        // bare `true` silenced every later row of a bulk accept.
         context: { skipSubmissionReview: submission.id, skipWriteGuard: true },
         req,
       })
@@ -164,11 +151,10 @@ export async function applyReview(args: {
   const created = await payload.create({
     collection: 'events',
     data: {
-      // `newEventDefaults` is the whole contract — including the derived
-      // `inactive` (no schedule proposed → a dormant listing, whose contact
-      // info the Events validation then requires) and `_status`. The preview
-      // and the diff compose from the same function, so what a reviewer
-      // approves is what gets written.
+      // `newEventDefaults` is the whole contract — the derived `inactive` (no
+      // schedule proposed, so a dormant listing, whose contact info the Events
+      // validation then requires) and `_status` included. The preview and the
+      // diff compose from the same function, so approving is what gets written.
       ...newEventDefaults(patch, assignedManagerId),
       ...patch,
       region: regionId,
@@ -180,11 +166,10 @@ export async function applyReview(args: {
     // Only `id` is read below; see the update above for what the decoration costs.
     depth: 0,
     overrideAccess: true,
-    // `skipVerifyHook` means "don't open a verification cycle", which is right
-    // for an unadopted listing and wrong for an adopted one: with a manager
-    // this save must take the same path as assigning a manager in the admin,
-    // or the event would be stamped `verified` with no `nextCheckAt` and never
-    // come up for re-verification again.
+    // `skipVerifyHook` means "don't open a verification cycle" — right for an
+    // unadopted listing, wrong for an adopted one: with a manager this save must
+    // take the same path as assigning one in the admin, or the event is stamped
+    // `verified` with no `nextCheckAt` and never comes up again.
     context: withActor(
       { skipVerifyHook: assignedManagerId == null, skipWriteGuard: true },
       EVENT_MACHINE,

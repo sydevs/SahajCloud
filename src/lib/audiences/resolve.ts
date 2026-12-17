@@ -83,11 +83,8 @@ export async function resolveAudienceIds(
 /**
  * Count lectures whose `audiences` overlaps the supplied audience ID list.
  *
- * Mirrors the audience filter used by `lecturesForAudience` (OR semantics
- * via `{ audiences: { in: [...] } }`) so Section 3 of the launch
- * readiness data model can produce a count without re-implementing the
- * filter. Pass `locale` to align with locale-aware collection hooks
- * where applicable.
+ * Mirrors `lecturesForAudience`'s filter (OR semantics via `{ audiences: { in: [...] } }`),
+ * so a count cannot disagree with the list it counts.
  */
 export async function countLecturesForAudiences(
   payload: BasePayload,

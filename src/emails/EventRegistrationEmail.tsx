@@ -74,12 +74,10 @@ interface EventRegistrationEmailProps {
  * Manager-facing notification that a seeker registered for an event, or
  * updated the registration they already held.
  *
- * Informational, not an alert — no callout or deadline. Reuses the shared
- * EmailLayout shell, DetailRow fact table, and a Reply / See-all-signups link list,
- * branded for the Sahaj Atlas project (this is an internal manager notice, not
- * registrant mail, so it is not client-branded). The primary action replies to
- * the registrant (pre-filled with a quoted recap); their answers to the event's
- * registration questions are forwarded below.
+ * Informational, not an alert — no callout or deadline. Branded for the Sahaj
+ * Atlas project, not the client: this is an internal manager notice, not
+ * registrant mail. The primary action replies to the registrant, pre-filled
+ * with a quoted recap.
  *
  * `isUpdate` changes the wording only: a manager acting on an update needs the
  * same facts and the same two links, so this is one template, not two.

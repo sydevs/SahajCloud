@@ -18,10 +18,9 @@ export interface PreviewTarget {
   /**
    * The view to show, resolved against the global's own live-preview URL.
    *
-   * A leading `/` replaces that URL's whole path. Anything else resolves
-   * relatively, which is how a locale-prefixed site keeps its prefix (`map` on
-   * a base of `…/fr/` gives `…/fr/map`). An absolute URL is refused: it would
-   * change the origin.
+   * A leading `/` replaces that URL's whole path; anything else resolves relatively, which is
+   * how a locale-prefixed site keeps its prefix (`map` on a base of `…/fr/` gives
+   * `…/fr/map`). An absolute URL is refused: it would change the origin.
    */
   path?: string
   /** Query parameters merged over the default URL's own. */
@@ -35,22 +34,19 @@ export interface PreviewTarget {
    */
   autoClose?: boolean
   /**
-   * Point the panel at the explanation page instead of the consumer site, so an
-   * editor who reopens it on the wrong tab is told why it is empty.
+   * Point the panel at the explanation page instead of the consumer site, so an editor who
+   * reopens it on the wrong tab is told why it is empty.
    *
-   * ⚠ **The one target that changes the origin.** Safe only because the
-   * declaration is a reason CODE rather than a URL, and lands on the admin's
-   * own origin. `composeTargetUrl` still refuses every cross-origin path.
+   * ⚠ **One of two targets that change the origin**, safe only because it names a reason
+   * code rather than a URL: `composeTargetUrl` refuses every cross-origin path.
    */
   unavailable?: PanelComposedReason
   /**
-   * Point the panel at a page this admin hosts (`ADMIN_PREVIEW_PAGES`), for a
-   * tab whose words no consumer site renders.
+   * Point the panel at a page this admin hosts (`ADMIN_PREVIEW_PAGES`), for a tab whose words
+   * no consumer site renders.
    *
-   * ⚠ **Changes the origin, like `unavailable`, and safe for the same reason**:
-   * it names a page rather than giving a URL, and lands on the admin's own
-   * origin. Unlike `unavailable` it outranks the document's own refusal, since
-   * the page needs neither the consumer site nor its signing key.
+   * ⚠ **Changes the origin, like `unavailable`, and safe for the same reason**: it names a
+   * page, not a URL. It outranks the document's refusal — needing neither site nor key.
    */
   adminPage?: AdminPreviewPage
 }
@@ -59,15 +55,13 @@ export interface PreviewTarget {
  * A zero-height `ui` field that applies one {@link PreviewTarget}.
  *
  * Payload's `TabsField` renders only the **active** tab's content
- * (`@payloadcms/ui/dist/fields/Tabs/index.js`), so a field inside a tab mounts
- * exactly while that tab is open. That mount is the only signal the client has:
- * `admin.livePreview.url` runs on the server (`payload/dist/config/types.d.ts`)
- * and can never see which tab a translator opened.
+ * (`@payloadcms/ui/dist/fields/Tabs/index.js`), so a field inside a tab mounts exactly while
+ * that tab is open — the only signal the client has, since `admin.livePreview.url` runs on
+ * the server (`payload/dist/config/types.d.ts`) and never sees which tab is open.
  *
- * ⚠ **Tab level only.** A sub-group renders as a collapsible, and a collapsed
- * collapsible still mounts its fields
- * (`@payloadcms/ui/dist/fields/Collapsible/index.js`), so the same trick inside
- * one would fire for every sub-group at once.
+ * ⚠ **Tab level only.** A collapsed collapsible still mounts its fields
+ * (`@payloadcms/ui/dist/fields/Collapsible/index.js`), so a target on a sub-group would fire
+ * for every sub-group at once.
  */
 export function previewTargetField(target: PreviewTarget, name: string): UIField {
   return {

@@ -1,19 +1,15 @@
 /**
  * Server-side Cloudflare Turnstile verification.
  *
- * A captcha token proves a *browser* solved the challenge; only the siteverify
- * call proves the token is real, unexpired, and unspent. Tokens are single-use,
- * so a replay of a previously-redeemed token fails here exactly like a forged one.
+ * A captcha token proves a *browser* solved the challenge; only the siteverify call proves the
+ * token is real, unexpired and unspent. Tokens are single-use, so a replay fails like a forgery.
  *
  * https://developers.cloudflare.com/turnstile/get-started/server-side-validation/
  *
- * **Fails closed.** An unset `TURNSTILE_SECRET_KEY`, a network error, or a
- * non-2xx from Cloudflare all return `{ success: false }` with a reason — never
- * a pass. There is deliberately no dev/test bypass: a captcha gate that silently
- * disables itself when misconfigured is worse than no gate, because nothing
- * surfaces the misconfiguration. Point `TURNSTILE_SECRET_KEY` at Cloudflare's
- * always-passes test key (`1x0000000000000000000000000000000AA`) in local
- * development instead — see `.env.example`.
+ * **Fails closed.** An unset `TURNSTILE_SECRET_KEY`, a network error or a non-2xx all return
+ * `{ success: false }` with a reason, never a pass. No dev/test bypass, deliberately: a captcha
+ * gate that silently disables itself when misconfigured is worse than none, because nothing
+ * surfaces it. Use Cloudflare's always-passes test key locally — see `.env.example`.
  */
 import { serverEnv } from '@/lib/env/server'
 

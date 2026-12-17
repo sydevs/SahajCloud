@@ -21,30 +21,25 @@ import {
 export const LANGUAGE_DETECTED = 'transcriptLanguageDetected'
 
 /**
- * Give the recording a fresh transcript row for its current file, deleting the
- * one it had. Cues produced from a recording nobody can hear any more, or in a
- * language it is not spoken in, are misleading, not history (review, #968).
+ * Give the recording a fresh transcript row for its current file, deleting the one it had. Cues
+ * produced from a recording nobody can hear any more, or in a language it is not spoken in, are
+ * misleading, not history (review, #968).
  *
- * It creates and deletes a row; queueing the run belongs to the transcript's own
- * afterChange (`queueTranscription`), so a row cannot exist without a request
- * behind it. `segments` are cues that already exist for the recording, and a
- * row created with them queues nothing, so the vendor is not paid to redo them.
+ * Queueing the run belongs to the transcript's own afterChange (`queueTranscription`), so a row
+ * cannot exist without a request behind it. `segments` are cues that already exist for the
+ * recording, and a row created with them queues nothing, so the vendor is not paid to redo them.
  *
- * Runs on the caller's `req`, so the row commits or rolls back with whatever
- * asked for it.
- *
- * ⚠ **The delete is by `where`, and its `errors` are read.** A request that loses
- * a race finds the row already gone, and a delete by id would answer that with a
- * 404 that reads as a missing recording. But a delete by `where` collects a
- * row's failure rather than throwing it, so unread, a row that refused to go
- * would fall through to the create and trip the unique index on `source` — and
- * be reported as a race, with the real cause logged nowhere.
+ * Runs on the caller's `req`, so the row commits or rolls back with whatever asked for it.
  */
 export async function replaceTranscript(
   req: PayloadRequest,
   source: TranscriptSource,
   { audioFilename, segments }: { audioFilename: string; segments?: TranscriptSegment[] },
 ): Promise<number> {
+  // ⚠ **The delete is by `where`, and its `errors` are read.** A request that loses a race finds
+  // the row already gone, where a delete by id would answer with a 404 that reads as a missing
+  // recording. But a delete by `where` collects a row's failure rather than throwing it, so
+  // unread, a row that refused to go would trip the unique index on `source` in the create below.
   const { errors } = await req.payload.delete({
     collection: 'transcripts',
     where: whereSource(source),
@@ -70,39 +65,22 @@ export async function replaceTranscript(
 }
 
 /**
- * afterChange for a collection of recordings: a recording is transcribed when
- * it is added, and again when its file or its language changes, so its
- * transcript is usually ready by the time anyone reads it and is always in the
- * language the recording says it is in (#897's 2026-10-12 Decision —
- * transcribed "by itself when a recording is added").
+ * afterChange for a collection of recordings: a recording is transcribed when it is added, and
+ * again when its file or its language changes, so its transcript is usually ready by the time
+ * anyone reads it and is always in the language the recording says it is in (#897's 2026-10-12
+ * Decision — transcribed "by itself when a recording is added").
  *
- * Which column states that language is `RECORDING_LANGUAGE_FIELD`'s, so this
- * hook and the glossary pass cannot read different ones.
- *
- * **A video's first run does not start here.** It is a Cloudflare Stream
- * upload whose MP4 — the only form the vendor can fetch — exists only after
- * Stream has processed it, so it starts from Stream's `ready` webhook instead
- * (`transcribeStreamVideo`, below). A language change re-runs one that has
- * already started; a video with no run yet is left to the panel's own
- * Transcribe (`useRetryTranscript`), because a run queued while Stream is still
- * preparing the MP4 would burn its wait and then leave the webhook nothing to
- * start — a row naming the filename is a row `transcribeStreamVideo` skips.
- *
- * **A change supersedes a run in flight**, as a replaced recording always has:
- * the run's cues would be in a language the recording no longer claims. Only
- * the transcribe endpoint, which one click reaches, bounds a run by its cost.
- *
- * `req.context.importedSegments`: cues that already exist for the recording
- * being uploaded — passed with the file's `spokenLanguage`, so the upload
- * stores them rather than paying for a run. An importer carrying hand-made
- * subtitles is what it is for; no caller passes it today. Unreachable over
- * REST, where Payload hard-codes an empty `context`.
+ * **A change supersedes a run in flight**, as a replaced recording always has: the run's cues
+ * would be in a language the recording no longer claims. Only the transcribe endpoint, which one
+ * click reaches, bounds a run by its cost.
  */
 export const syncTranscriptOnSave =
   (relationTo: RecordingCollection): CollectionAfterChangeHook =>
   async ({ context, doc, previousDoc, req }) => {
     // The preview fixture writes a recording's transcript as a row of its own.
     if (context.fixture) return doc
+    // `RECORDING_LANGUAGE_FIELD` is the one statement of which column holds that language, so
+    // this hook and the glossary pass cannot read different ones.
     const languageField = RECORDING_LANGUAGE_FIELD[relationTo]
     const media = transcribableMedia(doc.mimeType)
     const audioFilename = doc.filename
@@ -114,6 +92,10 @@ export const syncTranscriptOnSave =
       !context[LANGUAGE_DETECTED] &&
       (previousDoc?.[languageField] ?? null) !== (doc[languageField] ?? null)
 
+    // **A video's first run does not start here.** Its MP4, the only form the vendor can fetch,
+    // exists only once Cloudflare Stream has processed the upload, so a first run starts from
+    // Stream's `ready` webhook (`transcribeStreamVideo`) and a video with no run yet is left to
+    // the panel's Transcribe (`useRetryTranscript`) — queued now it would burn its wait.
     const transcribe =
       media === 'audio'
         ? fileChanged || languageChanged
@@ -122,6 +104,10 @@ export const syncTranscriptOnSave =
 
     await replaceTranscript(req, source, {
       audioFilename,
+      // Cues that already exist for the recording being uploaded, passed with the file's
+      // `spokenLanguage` so the upload stores them rather than paying for a run. For an importer
+      // carrying hand-made subtitles; no caller passes it today, and it is unreachable over REST,
+      // where Payload hard-codes an empty `context`.
       segments: context.importedSegments as TranscriptSegment[] | undefined,
     })
     return doc

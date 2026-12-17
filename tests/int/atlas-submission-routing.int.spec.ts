@@ -2,15 +2,13 @@
  * Where an atlas submission goes: a new-event proposal onto the region tree
  * (#1021), and a registration opt-in onto the right mailing list (#1022).
  *
- * The intake cases run as a real published client with `overrideAccess: false`,
- * because the point of `location` is that it is the one location input a client
- * can write — `region` and `routingRegion` must still be stripped.
+ * The intake cases run as a real published client with `overrideAccess: false`:
+ * `location` is the one input a client may write, and `region`/`routingRegion` are stripped.
  *
- * Fixture pre-mortem: `createRegionNode` stores `mapboxId` as `<prefix>-<slug>`,
- * which `MAPBOX_FEATURE_ID` in `src/collections/UserSubmissions/fields.ts`
- * accepts, and its `level` values are the four `Regions.level` options. A
- * client's list ownership is `clients.region` + `mailingList.provider` +
- * published, read in `src/lib/atlas/mailingListOwners.ts`.
+ * Fixture pre-mortem: `createRegionNode` stores `mapboxId` as `<prefix>-<slug>`, which
+ * `MAPBOX_FEATURE_ID` in `src/collections/UserSubmissions/fields.ts` accepts. A client's
+ * list ownership is `clients.region` + `mailingList.provider` + published, read in
+ * `src/lib/atlas/mailingListOwners.ts`.
  */
 import type { Payload, PayloadRequest } from 'payload'
 
@@ -237,11 +235,10 @@ describe('atlas submission routing', () => {
     })
 
     /**
-     * ⚠ **Routing is settled before the pace is read**, which is what these
-     * cases are about together. Who should hear about a proposal is a fact of
-     * the atlas; whether they hear about it *now* is their own choice — and
-     * reading the pace first would escalate a muted manager's proposal to
-     * somebody else, which is not what a pace asks for (#1070).
+     * ⚠ **Routing is settled before the pace is read.** Who should hear about a
+     * proposal is a fact of the atlas; whether they hear about it *now* is their own
+     * choice — and reading the pace first would escalate a muted manager's proposal
+     * to somebody else (#1070).
      */
     const placeWithManager = async (pace: string) => {
       const stateManager = await testData.createManager(payload, {

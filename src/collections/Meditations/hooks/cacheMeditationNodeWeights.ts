@@ -10,24 +10,17 @@ import {
 import { recomputeNodeCacheForMeditation } from '@/lib/meditations/nodeWeights'
 
 /**
- * beforeChange hook: compute the derived `subtleSystemNodeWeights` cache and
- * its `primaryNode`, and hand both to the save already in flight.
+ * Computes `subtleSystemNodeWeights` and its `primaryNode` into the save in flight.
  *
- * Riding the save is what makes the cache correct rather than merely fresh.
- * Payload writes the main row and the `latest: true` version row from one
- * `data`, so they cannot disagree, and no second write follows for a later save
- * to start behind (#843).
+ * Riding the save makes the cache correct rather than merely fresh: Payload
+ * writes the main row and its `latest: true` version row from one `data` (#843).
  *
- * Recomputes on every save, whether or not `frames` and `duration` changed. The
- * Frames cascade writes the main row alone, so the `latest: true` version row it
- * leaves behind holds the pre-cascade value, and the next save recombines from
- * that row. Recomputing unconditionally is what keeps the stale value from
- * landing — it is the reason no version-row write is needed anywhere (#843).
+ * It recomputes on every save because the Frames cascade writes the main row
+ * alone, leaving the `latest: true` version row pre-cascade — the next save
+ * recombines from that row, which is why no version-row write is needed (#843).
  *
- * Never throws (#390). A compute failure clears both columns and reports.
- *
- * `context.skipRecomputeNodeWeights` still opts a write out, for a caller
- * setting the column deliberately.
+ * Never throws (#390): a compute failure clears both columns and reports.
+ * `context.skipRecomputeNodeWeights` opts a deliberate writer out.
  */
 export const cacheMeditationNodeWeights: CollectionBeforeChangeHook = async ({
   context,

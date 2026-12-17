@@ -34,12 +34,10 @@ interface InstallRecord {
  * ⚠ **`readAsRequestUser` has to come first.** A `form-state` request names its
  * own `id` past nothing but `canAccessAdmin`, so without a read under the
  * caller's own access any manager is handed any service's address, region and
- * install progress (#1126, `docs/rules/admin-ui.md`). Gating here rather than
- * at each caller is what covers the next one.
+ * install progress (#1126, `docs/rules/admin-ui.md`).
  *
  * Wrapped in React's `cache`, so one request reads the row once however many of
- * them render — and so both count the same milestones. ⚠ The key is the
- * caller's own `req`: copying it here would miss the memo on every call.
+ * them render. ⚠ The key is the caller's own `req`: copying it would miss the memo.
  */
 export const loadInstallRecord = cache(
   async (req: PayloadRequest, id: number): Promise<InstallRecord | null> => {

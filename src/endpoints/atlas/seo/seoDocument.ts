@@ -1,24 +1,13 @@
 /**
- * Shape a resolved atlas document into the SEO answer `GET /api/atlas/seo`
- * returns — title, meta description, hreflang, Open Graph, JSON-LD, and the
- * body content a host renders as children of `<sahaj-atlas>`.
+ * Shape a resolved atlas document into the SEO answer `GET /api/atlas/seo` returns:
+ * title, meta description, hreflang, Open Graph, JSON-LD, and the body a host renders
+ * as children of `<sahaj-atlas>`. **Pure** — everything needing a database happens in
+ * the endpoint and arrives as plain values, so every rule below unit-tests without Payload.
  *
- * **Pure.** Everything that needs a database (resolving the route, the canonical
- * URLs, the region's event list) happens in the endpoint and arrives here as
- * plain values, so every rule below is unit-testable without booting Payload.
- *
- * **Two things this module deliberately does not do:**
- *
- * - **It never composes prose.** A region name is one value, and an event's
- *   copy is the class's own, in the language it is offered in (the widget
- *   translates its own chrome client-side). So a sentence written here would
- *   be English served to a Dutch site's `<head>`, in the one place a visitor
- *   cannot skip.
- *   Titles are the document's own names; a region, which has no description
- *   field at all, gets `description: null` and the host writes its own line in
- *   its own language.
- * - **It never derives a canonical.** `canonical` arrives resolved, from the one resolver that
- *   builds every atlas URL. A second derivation here would be free to disagree with #640's.
+ * **It composes no prose and derives no canonical.** A sentence written here would be
+ * English served into a Dutch site's `<head>`, so a region, having no description field,
+ * gets `description: null` and the host writes its own line. `canonical` arrives from
+ * the one resolver that builds every atlas URL; a second here could disagree with #640's.
  */
 
 import type { JsonLdGraph, JsonLdNode } from './jsonLd'
@@ -400,14 +389,11 @@ export function buildEventSeo(input: EventSeoInput): AtlasSeoDocument {
  * The SEO answer for the atlas root — `/`, and every bare view route (#739).
  *
  * The one answer built from no document at all, so every value arrives already
- * resolved: the title and description from the translations global (see
- * `./rootStrings`), the canonical from the client's own verified embed. This
- * still composes no prose — it only decides the *shape*.
- *
- * `WebSite` rather than `Place` or `Event`: the root is the atlas itself, not a
- * location in it. There is no `BreadcrumbList`, because a trail of one rung
- * tells a crawler nothing it does not already have — the same rule
- * {@link breadcrumbList} applies everywhere else.
+ * resolved: title and description from the translations global (see `./rootStrings`),
+ * the canonical from the client's own verified embed. It composes no prose — only
+ * shape. `WebSite` rather than `Place` or `Event`, because the root is the atlas
+ * itself, not a location in it, and no `BreadcrumbList`, because a trail of one rung
+ * tells a crawler nothing ({@link breadcrumbList} applies the same rule elsewhere).
  */
 export function buildRootSeo(input: RootSeoInput): AtlasSeoDocument {
   const { title, canonical, locale, alternates } = input
@@ -469,11 +455,10 @@ export function buildRegionSeo(input: RegionSeoInput): AtlasSeoDocument {
     eventCount,
   }
 
-  // Ancestry-qualified, because region names collide across the tree (Georgia
-  // the country and Georgia the US state are both in this data) and a `<title>`
-  // that can't tell them apart is a `<title>` a search engine can't either. Only
-  // the root is added — the whole chain would push the name past what a result
-  // page shows.
+  // Ancestry-qualified, because region names collide across the tree (Georgia the
+  // country and Georgia the US state are both in this data) and a `<title>` that can't
+  // tell them apart is one a search engine can't either. Only the root is added — the
+  // whole chain would push the name past what a result page shows.
   const country = breadcrumbs.length > 1 ? breadcrumbs[0].name : null
   const title = country && country !== name ? `${name}, ${country}` : name
 

@@ -1,15 +1,12 @@
 /**
- * Tests for contentTabs() — the factory that converts a nested JSON
- * schema into PayloadCMS tabs. After issue #414 each leaf group emits one
- * localized JSON field (for its string keys, rendered as rows by
- * TranslationsRow) plus one richText field per richText key. The legacy
- * `group` wrapper and `strings` sub-field are gone.
+ * contentTabs() converts a nested JSON schema into PayloadCMS tabs: each leaf
+ * group emits one localized JSON field, rendered as rows by TranslationsRow,
+ * plus one richText field per richText key (#414).
  *
- * Why JSON-per-leaf instead of a column-per-key: this design dates to
- * Cloudflare D1 (SQLite), whose `json_array()` argument limit (~100) broke
- * `findGlobal` once a global had too many flat localized columns.
- * wm-app-translations has ~478 leaf keys, well past what a column-per-key
- * design allows. The shape carried over unchanged after the move to Postgres.
+ * JSON-per-leaf rather than a column-per-key because Cloudflare D1's
+ * `json_array()` argument limit (~100) broke `findGlobal` once a global had too
+ * many flat localized columns, and wm-app-translations has ~478 leaf keys. The
+ * shape carried over unchanged after the move to Postgres.
  */
 import type { Field } from 'payload'
 

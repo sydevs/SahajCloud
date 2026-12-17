@@ -7,15 +7,8 @@
  * manager, so nothing here sends mail.
  *
  * ⚠ **Keyed on the lowercased address, because Payload is.** An auth collection
- * lowercases `email` on write, so a CSV naming `Anna@x.org` on one row and
- * `anna@x.org` on another is one manager — and matching case-sensitively would
- * find neither on the second pass and try to create a duplicate the unique
- * index then refuses, mid-import.
- *
- * ⚠ **Nothing here decides whether the address is usable.** `Managers` owns the
- * email validator, and the import reports its refusal against the rows that
- * named the address — a second copy here would answer differently the first
- * time either changes.
+ * lowercases `email` on write, so a case-sensitive match would miss `Anna@x.org`
+ * on the second pass and create a duplicate the unique index refuses, mid-import.
  */
 
 import type { PayloadRequest } from 'payload'
@@ -84,7 +77,14 @@ export interface ImportManagers {
   failures: Map<string, string>
 }
 
-/** Find each requested manager by email, creating the ones that do not exist. */
+/**
+ * Find each requested manager by email, creating the ones that do not exist.
+ *
+ * ⚠ **Nothing here decides whether the address is usable.** `Managers` owns the
+ * email validator, and the import reports its refusal against the rows that named
+ * the address; a second copy here would answer differently the first time either
+ * changes.
+ */
 export async function ensureManagers(
   req: PayloadRequest,
   roster: readonly ManagerRequest[],

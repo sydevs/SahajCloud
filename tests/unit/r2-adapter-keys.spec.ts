@@ -1,18 +1,14 @@
 /**
- * `handleUpload`, `handleDelete` and `staticHandler` have to address the same
- * R2 object (#907).
+ * `handleUpload`, `handleDelete` and `staticHandler` have to address the same R2 object (#907).
  *
  * ⚠ **They did not, and nothing could see it.** `staticHandler` composed
- * `<collection>/<filename>` while its two siblings composed the factory's own
- * `prefix` — and `storagePlugin` passes no prefix, so every object sits flat at
- * the bucket root. Reading the collection-prefixed key fetched something
- * nothing had ever written and answered 404 for every file.
+ * `<collection>/<filename>` while its siblings composed the factory's own `prefix`, which
+ * `storagePlugin` never passes — so every object sits flat at the bucket root, and the prefixed
+ * key fetched something nothing had ever written and answered 404 for every file.
  *
- * It stayed dormant because `disablePayloadAccessControl: true` on every R2
- * collection meant `cloudStoragePlugin` mounted no handler on that route at
- * all. `imports` is the first collection to want a gated download — the
- * CSV is PII — so it is the first that this being wrong would break, and the
- * break would send everyone back to the public delivery URL.
+ * It stayed dormant because `disablePayloadAccessControl: true` on every R2 collection left
+ * `cloudStoragePlugin` mounting no handler on that route. `imports` is the first collection to want
+ * a gated download — the CSV is PII — so the first this would break, back to the public URL.
  */
 import type { S3Client } from '@aws-sdk/client-s3'
 import type { PayloadRequest } from 'payload'

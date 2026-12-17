@@ -11,13 +11,14 @@ import { documentedPaths } from '../utils/openapiDocs'
 /**
  * Every custom endpoint an API client can call documents itself (`custom.openapi`). Only this
  * direction needs a check: payload-oapi documents an endpoint where it is declared, so a document
- * naming an endpoint the config does not register cannot be written. This spec must not share a
- * module graph with the sanitized config: `buildConfig` mutates the raw collection configs in
- * place, appending Payload's own 440-odd REST routes to the same `endpoints` array. Imported
- * alone, the barrel yields only what this repo declares.
- *
- * `payload-oapi` skips an endpoint carrying no `custom.openapi`, so one left without it is
- * invisible in `/api/docs` with nothing going red.
+ * naming an unregistered endpoint cannot be written. It also skips an endpoint carrying no
+ * `custom.openapi`, so one left without it is invisible in `/api/docs` with nothing going red.
+ */
+
+/**
+ * This spec must not share a module graph with the sanitized config: `buildConfig` mutates the raw
+ * collection configs in place, appending Payload's own 440-odd REST routes to the same `endpoints`
+ * array. Imported alone, the barrel yields only what this repo declares.
  */
 
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const

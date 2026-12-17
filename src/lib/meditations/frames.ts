@@ -1,23 +1,13 @@
 /**
- * Centralized frame normalization for the Meditations `frames` JSON field.
- *
- * Shared by:
- *   - Meditations field hooks (validate / beforeChange / afterRead) — see
- *     `src/collections/Meditations/Meditations.ts`
- *   - `cacheMeditationNodeWeights` in
- *     `src/collections/Meditations/hooks/`
- *   - `cascadeFrameNodeChange` in `src/collections/Frames/hooks/`
- *
- * `normalizeMeditationFrames` is idempotent: it drops malformed entries,
- * coerces string IDs to numbers, and returns diagnostics suitable for
- * `req.payload.logger.warn` and Sentry breadcrumbs.
+ * Centralized frame normalization for the Meditations `frames` JSON field, read by
+ * the field hooks (`src/collections/Meditations/Meditations.ts`),
+ * `cacheMeditationNodeWeights` and the Frames cascade. `normalizeMeditationFrames`
+ * is idempotent.
  *
  * A meditation's own save carries the derived `subtleSystemNodeWeights` in its
- * `beforeChange` data, so payload writes the cache itself. The persistence
- * helper (`persistMeditationNodeWeightsCache`) exists for the one writer that
- * has no save to ride — the Frames cascade, which touches other documents. It
- * writes best-effort; failures must not propagate to the user-facing save
- * (root cause of issue #390).
+ * `beforeChange` data, so payload writes the cache itself.
+ * `persistMeditationNodeWeightsCache` is for the one writer with no save to ride,
+ * the Frames cascade; it writes best-effort, never failing that save (#390).
  */
 import type { Payload, PayloadRequest } from 'payload'
 
@@ -28,21 +18,16 @@ import { capture } from '@/plugins/sentry/capture'
 import type { KeyframeDefinition } from '@/types/frames'
 
 /**
- * What `Meditations.frames` holds: a list of keyframes, each naming a frame and
- * when it appears.
+ * What `Meditations.frames` holds: keyframes, each naming a frame and when it appears.
  *
  * **This types the column; it does not gate a save.** A field's `beforeChange`
- * hooks run before its `validate` (`payload/dist/fields/hooks/beforeChange/promise.js`
- * — hooks at line 58, validate at 86), and this field's hook runs
- * `normalizeMeditationFramesForStorage`, which reduces every entry to exactly
- * `{ id, timestamp }` and drops the rest. So by the time the schema sees a
- * value it always matches. What the schema buys is the generated type, which is
- * what `FrameListManager` and the ranking code read.
+ * hooks run before its `validate`
+ * (`payload/dist/fields/hooks/beforeChange/promise.js`), and this field's hook
+ * reduces every entry to exactly `{ id, timestamp }`, so by the time the schema
+ * sees a value it always matches. What it buys is the generated type.
  *
- * Entries stay open for the same reason the normalizer exists: `afterRead`
- * enriches each keyframe with the whole Frame document, and `FrameListManager`
- * posts that enriched array straight back. Nothing but the hook stands between
- * that and the column today.
+ * Entries stay open because `afterRead` enriches each keyframe with the whole
+ * Frame document, and `FrameListManager` posts that enriched array straight back.
  */
 export const meditationFramesSchema = z.array(
   z.looseObject({
@@ -230,31 +215,15 @@ export function reportMeditationNodeWeightsCacheError(args: {
 }
 
 /**
- * Persist the derived `subtleSystemNodeWeights` cache and its `primaryNode`
- * directly via the DB adapter, for the one writer that has no save of its own to ride: the Frames
- * cascade, which updates meditations other than the document being saved. A
- * meditation's own save carries the cache in its `beforeChange` data instead, so
- * payload writes it (`cacheMeditationNodeWeights`).
+ * Persist the derived `subtleSystemNodeWeights` cache and its `primaryNode` via the
+ * DB adapter, for the one writer with no save to ride: the Frames cascade. A
+ * meditation's own save carries it in `beforeChange` (`cacheMeditationNodeWeights`).
  *
- * Intentionally bypasses `payload.update` for two reasons:
- *
- * 1. `payload.update` stamps `updatedAt` on the main row before writing it, so
- *    a derived-field write would make the document look edited — the Frames
- *    cascade would bump every meditation using the frame. It also re-enters
- *    this collection's hook chain, which the bypass sidesteps.
- * 2. The write is best-effort: on failure we report to logger + Sentry
- *    and return `false`, but never throw. This is the fix for issue #390
- *    — a cache-write error must never 500 the user-facing publish.
- *
- * `payload.update({ unpublishAllLocales: true })`, the route sydevs/SahajCloud#835
- * took for Events, skips validation but keeps both costs above.
- *
- * ⚠ Writes the main row alone. Meditations is drafts-enabled, so the
- * `latest: true` version row keeps the pre-cascade value, and the next
- * `payload.update` starts from that row (`getLatestCollectionVersion`). #843 is
- * closed on the other side instead: `cacheMeditationNodeWeights` recomputes on
- * every published save, so the value this write skipped cannot survive a
- * recombine. Do not add a version-row write here — recompute there.
+ * `payload.update` is bypassed because it stamps `updatedAt` — making every
+ * cascaded meditation look edited — and re-enters this collection's hook chain.
+ * Its `unpublishAllLocales: true` route, taken for Events in sydevs/SahajCloud#835,
+ * skips validation but keeps both costs. The write is best-effort and never
+ * throws: a cache-write error must never 500 the user-facing publish (#390).
  */
 export async function persistMeditationNodeWeightsCache(args: {
   diagnostics?: Record<string, unknown>
@@ -268,6 +237,10 @@ export async function persistMeditationNodeWeightsCache(args: {
   const { cache, diagnostics, locale, meditationId, payload, reason, req } = args
 
   try {
+    // ⚠ Writes the main row alone; never add a version-row write here. Meditations
+    // is drafts-enabled, so the `latest: true` row keeps the pre-cascade value that
+    // the next `payload.update` starts from (`getLatestCollectionVersion`). #843 is
+    // closed instead by `cacheMeditationNodeWeights` recomputing on each publish.
     await payload.db.updateOne({
       collection: 'meditations',
       id: meditationId,

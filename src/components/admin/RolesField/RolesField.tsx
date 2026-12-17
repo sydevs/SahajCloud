@@ -35,17 +35,9 @@ const derivedChipClassNames = {
 
 /**
  * The Managers `roles` select, with the derived Atlas roles shown among the
- * stored ones as chips that cannot be removed.
- *
- * Custom because Payload's `SelectInput` passes no react-select props
- * through, so it cannot mark one chip apart from another. This composes the
- * same exported `ReactSelect` and field primitives instead, and `withCondition`,
- * which a custom field owes itself or its `admin.condition` is ignored.
- *
- * The derived roles are read off the saved document's page, region and event
- * joins —
- * the source `virtualRoles` reads on the server — and never enter the field's
- * value: `storedRoles` strips them from every change.
+ * stored ones as chips that cannot be removed. Custom because Payload's
+ * `SelectInput` passes no react-select props through, so it cannot mark one
+ * chip apart from another; this composes the exported `ReactSelect` instead.
  */
 const RolesFieldComponent: SelectFieldClientComponent = ({ field, readOnly }) => {
   const {
@@ -67,6 +59,9 @@ const RolesFieldComponent: SelectFieldClientComponent = ({ field, readOnly }) =>
   } = useField<RoleSlug[] | null>()
   const { savedDocumentData } = useDocumentInfo()
 
+  // The derived roles are read off the saved document's page, region and event
+  // joins — the source `virtualRoles` reads on the server — and never enter the
+  // field's value: `storedRoles` strips them from every change.
   const derived = useMemo(() => virtualRoles(savedDocumentData ?? {}), [savedDocumentData])
 
   const options = useMemo(
@@ -149,6 +144,8 @@ const RolesFieldComponent: SelectFieldClientComponent = ({ field, readOnly }) =>
   )
 }
 
+// `withCondition` is what a custom field owes itself, or its `admin.condition`
+// is ignored.
 const RolesField = withCondition(RolesFieldComponent)
 
 export default RolesField
