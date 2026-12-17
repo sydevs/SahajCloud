@@ -295,7 +295,7 @@ function evictOldest<T extends { lastSeen: string }>(
   return evicted
 }
 
-export interface MergeEmbedReportArgs {
+interface MergeEmbedReportArgs {
   /** The column as read back — untrusted, possibly malformed. */
   stored: unknown
   /** Normalized mount key from {@link parseMountKey}. */
@@ -305,7 +305,7 @@ export interface MergeEmbedReportArgs {
   at: string
 }
 
-export interface MergeEmbedReportResult {
+interface MergeEmbedReportResult {
   metadata: EmbedMetadata
   /**
    * `false` when the stored record already says exactly this and was seen
@@ -371,7 +371,7 @@ function storedNominations(stored: unknown): NominatedPages {
   return stored as NominatedPages
 }
 
-export interface MergeNominationsResult {
+interface MergeNominationsResult {
   pages: NominatedPages
   /**
    * `false` when every named page is already stored in the same language and was
