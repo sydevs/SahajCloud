@@ -1,11 +1,9 @@
 /**
  * Walk the real import graph under `src/`, from an entry file outwards.
  *
- * Two specs need this and neither can get the answer any other way: CI does not
- * build this app (Railway does), so what a browser entry actually pulls in is
- * invisible until a deploy fails. Walking the graph keeps a guard honest —
- * asserting on a hand-written list of files goes stale the moment someone adds
- * a module in between.
+ * CI does not build this app (Railway does), so what a browser entry pulls in
+ * is invisible until a deploy fails, and a hand-written file list goes stale the
+ * moment someone adds a module in between.
  *
  * Used by `client-bundle-safety.spec.ts` (nothing client-side may reach
  * server-only code) and `public-env-substitution.spec.ts` (browser code may
@@ -59,12 +57,11 @@ export function sourceOf(file: string): string {
 }
 
 /**
- * `source` with leading whitespace and any run of leading comments removed, so
- * what follows is the first thing a compiler reads.
+ * `source` with leading whitespace and any run of leading comments removed.
  *
- * A loop, not a regex: a directive can sit behind a licence block, a `//` note,
- * or both in either order, and the nested quantifier that expresses "any run of
- * either" backtracks badly on a long file that never matches.
+ * A loop, not a regex: a directive can sit behind a licence block, a `//` note
+ * or both in either order, and the nested quantifier for "any run of either"
+ * backtracks badly on a long file that never matches.
  */
 function afterLeadingTrivia(source: string): string {
   let rest = source.trimStart()
@@ -121,12 +118,10 @@ function importsOf(file: string): string[] {
 }
 
 /**
- * Depth-first walk from `entry`. `onSpec` sees every specifier reached **and
- * the file it resolves to** — a specifier alone cannot answer "does this reach
- * module X", because the edge into X is usually a barrel's own relative import,
- * never the specifier a caller wrote. The first non-null return wins, carrying
- * the import chain that led there — so a failure message can name the path, not
- * just the offender.
+ * Depth-first walk from `entry`. `onSpec` sees every specifier **and the file it
+ * resolves to**: a specifier alone cannot answer "does this reach module X",
+ * since the edge into X is usually a barrel's own relative import. The first
+ * non-null return wins, carrying the chain, so a failure can name the path.
  */
 function walk<T>(
   entry: string,
@@ -206,14 +201,9 @@ export function sourceFiles(dir: string = SRC, extensions = /\.tsx?$/): string[]
 
 /**
  * The modules a browser executes: every `'use client'` file, plus the entries
- * Next runs client-side by filename convention.
- *
- * Derived, never listed, and read by both guards — see the barrel rule in
- * `src/AGENTS.md` for why a hand-written entry list is the failure mode they
- * exist to prevent.
- *
- * Memoized: `src/` does not change while a spec runs, and this reads every file
- * under it.
+ * Next runs client-side by filename convention. Derived, never listed — a
+ * hand-written entry list is the failure mode both guards exist to prevent (the
+ * barrel rule in `src/AGENTS.md`). Memoized; it reads every file under `src/`.
  */
 let entries: string[] | null = null
 export function clientEntries(): string[] {

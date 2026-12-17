@@ -1,43 +1,13 @@
 /**
- * What one client request costs the usage meter.
+ * What one client request costs the usage meter: every case reads the counter, drives a
+ * **real** read and asserts the delta, as `tests/int/globals-client-reads.int.spec.ts` does.
+ * The version it replaced wrote the value it asserted, so 7 of its 8 cases passed against
+ * any implementation, including none.
  *
- * Every case reads the counter, drives a **real** read, and asserts the delta.
- * That is the whole design of this file, because the version it replaced wrote
- * the value it then asserted: 7 of its 8 cases ran `payload.update` setting
- * `dailyRequests = initial + 1` by hand and expected `initial + 1`, so they
- * passed against any implementation, including none. The eighth read `managers`
- * as a manager and asserted the *client* row was unchanged — true whatever the
- * hook does. `tests/int/globals-client-reads.int.spec.ts` is the honest shape
- * this follows.
- *
- * ⚠ **A route counting 0 is as wrong as one counting 5**, so every case asserts a
- * number rather than "fewer than before". A custom endpoint runs none of its
- * collection's `beforeOperation` hooks, so a fix that only stopped counting
- * forwarded reads would have left seven routes counting nothing (#891).
- *
- * The routes are enumerated deliberately. Two client-reachable routes are
- * absent, for opposite reasons. `POST /api/clients/report` counts nothing by
- * design, because `clients` is excluded from the usage plugin. A client's
- * registration `POST /api/user-submissions` counts 1, through the gate's own
- * events lookup. That is a write path this change does not move, so the reads
- * below are the whole subject (`docs/rules/api-clients.md`).
- *
- * ## Which cases are regression tests, and which are contract pins
- *
- * Measured by reverting each half of the fix, not asserted:
- *
- * - **Remove the per-request cell** and seven go red at 2, 2, 2, 4, 4, 2 and 6
- *   — related-lectures, related-meditations, by-narrator, sitemap, the seo
- *   region route, the `webPath` read, and the cell case itself.
- * - **Remove the two root endpoints' `countClientRead`** and exactly one goes
- *   red, at 0: the seo **root** route. The sitemap's own reads count it anyway,
- *   so its call is a floor rather than the only count.
- * - Of the eleven route cases, five pass under **both** reverts: `/songs`, both
- *   `/for-audience` feeds, `/for-user`, and `geojson` — with these fixtures
- *   each reaches exactly one metered read, and `geojson` is meant to. They are
- *   **contract pins**, not regression tests: they go red if a route ever counts
- *   0 or 2, which is what the enumeration is for, and they are the reason this
- *   file names every route rather than only the ones that were wrong.
+ * ⚠ **A route counting 0 is as wrong as one counting 5**, so every case asserts a number.
+ * A custom endpoint runs none of its collection's `beforeOperation` hooks, so a fix that
+ * only stopped counting forwarded reads left seven routes counting nothing (#891) — hence
+ * every route named, the two absent ones being write paths (`docs/rules/api-clients.md`).
  */
 
 import type { Endpoint, Payload, PayloadRequest } from 'payload'
@@ -341,11 +311,10 @@ describe('usage metering, per client-reachable route (#891)', () => {
     })
 
     it('GET /api/atlas/seo for the root route, which reads no metered collection', async () => {
-      // The route that makes the "counts 0" half of this ticket concrete: it
-      // resolves through two globals (skipped by `onlyOnCallerAuthority`) and the
-      // caller's own `clients` row (an excluded collection), so no
-      // `beforeOperation` chain runs and nothing counted it before #891. It is
-      // why the two root endpoints call `countClientRead` themselves.
+      // The route that makes the "counts 0" half of this ticket concrete: it resolves
+      // through two globals (skipped by `onlyOnCallerAuthority`) and the caller's own
+      // `clients` row (an excluded collection), so no `beforeOperation` chain runs and
+      // nothing counted it before #891 — why the root endpoints call `countClientRead`.
       await expectOneCount(() => callHandler(atlasSeo, clientReq({ query: { route: '/' } })))
     })
 
@@ -418,11 +387,10 @@ describe('usage metering, per client-reachable route (#891)', () => {
     })
 
     it('a global read, whose surface this change does not touch', async () => {
-      // Kept rather than left to #710's own spec: this PR moves the meter, so
-      // the global surface staying put is a claim about *this* change.
-      // `overrideAccess: false` is load-bearing — the wrapper
-      // `onlyOnCallerAuthority` uses that flag as its internal-read exemption,
-      // so omitting it skips every gate and the assertion proves nothing.
+      // Kept rather than left to #710's own spec: this PR moves the meter, so the global
+      // surface staying put is a claim about *this* change. `overrideAccess: false` is
+      // load-bearing — `onlyOnCallerAuthority` uses that flag as its internal-read
+      // exemption, so omitting it skips every gate and the assertion proves nothing.
       const counted = await countedBy(() =>
         payload.findGlobal({
           slug: 'sy-atlas-config',
@@ -513,13 +481,10 @@ describe('usage metering, per client-reachable route (#891)', () => {
     })
 
     it('an endpoint whose forwarded read is refused for its origin', async () => {
-      // ⚠ This pair is why the count lands inside the first read rather than at
-      // the top of a handler. A collection endpoint has no origin check of its
-      // own — enforcement happens in the forwarded read's `beforeOperation`
-      // chain, because `validateClientOriginHook` deliberately does not honour
-      // `asTrustedReq`. A handler counting before its first read would let a
-      // misconfigured or hostile host page drain a client's whole daily quota
-      // while being refused every single time.
+      // ⚠ This pair is why the count lands inside the first read rather than at the top of
+      // a handler. A collection endpoint has no origin check of its own — enforcement is in
+      // the forwarded read's `beforeOperation` chain, since `validateClientOriginHook` does
+      // not honour `asTrustedReq` — so counting first drains a refused client's quota.
       const req = (origin: string) =>
         clientReq({ routeParams: { id: meditationId }, domain: 'allowed.org', origin })
 

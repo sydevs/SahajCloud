@@ -1,20 +1,13 @@
 /**
- * Who signs in without mail, and who gets passwords taken away (#840).
+ * Who signs in without mail, and who gets passwords taken away (#840), with what the option does
+ * once set in `tests/int/preview-auto-signin.int.spec.ts`. `disableLocalStrategy` closes
+ * `POST /api/managers/login`, whose only non-human caller was the smoke lane; `issueMagicLink`
+ * mints a session for **any** manager instead, so neither CI nor the loop needs a credential.
  *
- * `disableLocalStrategy` closes `POST /api/managers/login`, and the smoke lane was
- * its only non-human caller. What replaces it is a flag the environment sets:
- * `issueMagicLink` mints a session for **any** manager instead of mailing a
- * link, so a reviewer can be any manager in a preview and neither CI nor the
- * loop needs a credential of its own.
- *
- * ⚠ **`passwordless` is per collection, not a branch inside a handler.** Applied
- * plugin-wide it would rewrite the auth columns of the next slug added to
- * `collections`, so it is asserted by folding the plugin and reading what came
- * out. `previewAutoSignIn` needs no such guard: it is a value on one entry, which
- * `payload.config.ts` spreads onto `managers` alone.
- *
- * What the option DOES once set is `tests/int/preview-auto-signin.int.spec.ts`.
- * The gate around the deployment itself is `preview-admin-gate.spec.ts`.
+ * ⚠ **`passwordless` is per collection, not a branch inside a handler.** Applied plugin-wide it
+ * would rewrite the auth columns of the next slug added to `collections`, so it is asserted by
+ * folding the plugin and reading what came out. `previewAutoSignIn` needs none: it is one entry's
+ * value, spread onto `managers` alone.
  */
 import type { CollectionConfig, Config, Endpoint } from 'payload'
 

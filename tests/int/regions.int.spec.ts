@@ -10,24 +10,10 @@ import { createData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
- * Recursive-descendant coverage for the Regions child tabs: Regions & Cities,
- * which reads `regionAreasQuery`, and Venues, the `childrenVenues` join.
- *
- * Both match `breadcrumbs.doc` (the denormalized nested-docs ancestor path),
- * not `parent`, so each tab must list every descendant at its levels — at any
- * depth — rather than only direct children.
- *
- * Tree built once for the whole suite:
- *
- *   countryA
- *   ├─ regionA
- *   │   └─ cityA
- *   │       └─ venueA
- *   └─ regionB
- *       └─ cityB
- *
- * The two region branches prove scoping (regionA's tab must not see cityB) on
- * top of recursion (countryA's tab must see the 2-hop cityA / 3-hop venueA).
+ * Regions child tabs — Regions & Cities (`regionAreasQuery`) and Venues (`childrenVenues`) —
+ * match `breadcrumbs.doc`, the denormalized nested-docs ancestor path, and not `parent`, so each
+ * must list every descendant at its levels at any depth. The suite's tree hangs two region
+ * branches off countryA, proving scoping (regionA must not see cityB) on top of recursion.
  */
 describe('Regions child tabs: recursive descendants', () => {
   let payload: Payload

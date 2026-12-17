@@ -2,10 +2,9 @@
  * The registration eligibility gate on the unified create path (#797).
  *
  * `POST /api/user-submissions` with `type: registration` used to be accepted
- * unconditionally — the gates hung off `POST /api/events/{id}/register` and
- * nothing moved them. These cases pin what `gateRegistration` refuses, the
- * machine-readable `code` it refuses with, and the three things it must NOT
- * refuse: a create with no event, a manager's own write, and an import.
+ * unconditionally: the gates hung off `POST /api/events/{id}/register` and nothing
+ * moved them. These pin what `gateRegistration` refuses, its machine-readable
+ * `code`, and the three it must NOT refuse: no event, a manager's write, an import.
  *
  * A sibling file rather than a suite inside `user-submissions-create.int.spec.ts`,
  * because `getPayload` caches per config: a second `createTestEnvironment()` in

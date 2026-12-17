@@ -1,12 +1,9 @@
 /**
- * Unit tests for the Cloudflare Turnstile server-side verifier.
- *
- * Pure — no Payload bootstrap. `fetch` is stubbed, so these pin the two things
- * that matter about a captcha gate: it passes only on an explicit Cloudflare
- * `success: true`, and every other outcome (unset secret, network error, non-2xx,
- * unparseable body, explicit rejection) **fails closed** with a reason that says
- * which. A verifier that silently passes when misconfigured is worse than no
- * verifier at all, so the not-configured case is asserted as hard as the rest.
+ * A captcha gate passes only on an explicit Cloudflare `success: true`; every
+ * other outcome (unset secret, network error, non-2xx, unparseable body, explicit
+ * rejection) **fails closed** with a reason that says which. One that silently
+ * passes when misconfigured is worse than no verifier at all, so the
+ * not-configured case is asserted as hard as the rest.
  *
  * `serverEnv` caches its parsed result on first access, so each test resets the
  * module registry and re-imports — the same pattern `server-env.spec.ts` uses.

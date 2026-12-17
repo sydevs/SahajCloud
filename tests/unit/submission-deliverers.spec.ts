@@ -26,21 +26,14 @@ beforeEach(() => {
 })
 
 /**
- * The delivery registry is total over the submission types.
- *
- * `DeliveryRegistry` already keys on the generated `UserSubmission['type']`
- * union, so a missing deliverer is normally a compile error — this covers the
- * window where it is not. `SUBMISSION_TYPES` is what *generates* that union, so
- * between adding an option there and running `pnpm generate:types` the union is
- * stale, the `Record` is satisfied, and `DELIVERERS[submission.type]` would be
- * `undefined` at runtime: a `TypeError` in a job with no caller watching, on a
- * row that already passed screening.
- *
- * Both directions are asserted. A stale row the other way — a deliverer for a
- * type the collection no longer offers — is dead code the type checker cannot
- * see either, since an extra key satisfies the `Record` just as happily.
+ * `SUBMISSION_TYPES` generates the `UserSubmission['type']` union that
+ * `DeliveryRegistry` keys on, so between adding an option there and running
+ * `pnpm generate:types` a missing deliverer still compiles and
+ * `DELIVERERS[submission.type]` is `undefined` in a job with no caller watching.
  */
 describe('DELIVERERS', () => {
+  // `toEqual` holds both directions: an extra key — a deliverer for a type the
+  // collection no longer offers — satisfies the `Record` just as happily.
   it('has exactly one deliverer per submission type', () => {
     expect(Object.keys(DELIVERERS).sort()).toEqual([...SUBMISSION_TYPES].sort())
   })
@@ -53,18 +46,14 @@ describe('DELIVERERS', () => {
 })
 
 /**
- * What a successful delivery leaves the row at.
- *
  * ⚠ **A proposal's delivery only emails a reviewer**, so that row stays
- * `pending` for them to decide on. Settling it `accepted` hid the review
- * buttons on every proposal whose notification sent, and since #909 put the
- * accept on that same transition it would create the event nobody approved.
- *
- * Pinned against `OPEN_REVIEW_STATUSES` rather than the literal `pending`: the
- * point is that a delivered proposal is still open for review, so the day that
- * set changes this reads the new answer instead of the old one.
+ * `pending` for them to decide on. Settling it `accepted` hid the review buttons
+ * on every proposal whose notification sent, and since #909 put the accept on
+ * that same transition it would create the event nobody approved.
  */
 describe('deliveredStatus', () => {
+  // Pinned against `OPEN_REVIEW_STATUSES`, not the literal `pending`: the day
+  // that set changes, this reads the new answer instead of the old one.
   it('leaves a delivered proposal open for review', () => {
     expect(OPEN_REVIEW_STATUSES).toContain(DELIVERERS.proposal.deliveredStatus)
   })
@@ -78,15 +67,11 @@ describe('deliveredStatus', () => {
 })
 
 /**
- * The manager notice's wording, decided from the row's own activity log.
- *
  * ⚠ **The notice goes to the event's manager, at their own `event_registration`
- * pace**, so the fixture manager carries that preference at `Immediate` —
- * verified against `NOTIFICATION_TYPES` in `src/lib/notifications/preferences.ts`,
- * which declares the key and `Immediate` among its options.
+ * pace**, so the fixture manager carries that preference at `Immediate` — the key
+ * and the option are declared by `NOTIFICATION_TYPES` in `src/lib/notifications/preferences.ts`.
  *
- * The registrant's confirmation goes out first, so the manager's notice is the
- * last send.
+ * The registrant's confirmation goes out first, so the manager's notice is last.
  */
 describe('deliverRegistration', () => {
   const MANAGER = {

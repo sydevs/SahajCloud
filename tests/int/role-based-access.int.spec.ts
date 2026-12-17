@@ -33,16 +33,10 @@ import {
 import { createTestEnvironment, idOnlySelect } from '../utils/testHelpers'
 
 /**
- * Region fixture data — the whole doc, loosely: every field optional at every
- * depth, but each one that *is* passed checked against the real collection.
- * Replaces the `Record<string, unknown>` these helpers used to take, which is
- * how `level: 'center'` survived the rename to `venue` and surfaced only as a
- * CI runtime failure.
- *
- * As of #606 Phase 2 this is a live guard, not just editor feedback:
- * `tsconfig.test.json` covers `tests/**`, so `pnpm typecheck:tests` reads this
- * file and a stale enum literal fails in seconds rather than 7 minutes into the
- * int lane.
+ * Region fixture data — every field optional at every depth, each one passed
+ * checked against the real collection. A `Record<string, unknown>` is how
+ * `level: 'center'` survived the rename to `venue` and surfaced only at CI
+ * runtime; `pnpm typecheck:tests` now fails on a stale enum in seconds (#606).
  */
 type RegionFixture = FixtureOverrides<Region>
 
@@ -66,15 +60,11 @@ vi.mock('@/lib/lectures/nirmalaVidyaApi', async (importOriginal) => {
 })
 
 /**
- * A request as live preview makes one: a client key plus a short-lived token
- * this service issued, forwarded in `x-sahajcloud-preview-secret`.
+ * A request as live preview: a client key plus a short-lived token this service
+ * issued, forwarded in `x-sahajcloud-preview-secret`.
  *
- * ⚠ **`resolveLivePreviewHook` is awaited here on purpose.** In a real request
- * Payload runs it as the first `beforeOperation` hook, before access resolves,
- * and the gates read the verdict it stamps. A helper that only set the header
- * would leave the verdict unstamped and every "trusted preview" case would
- * quietly assert the *published* path instead — which is what failing closed
- * means, and is not what these cases are for.
+ * ⚠ **`resolveLivePreviewHook` is awaited on purpose** — it stamps the verdict
+ * the gates read, so a helper that only set the header asserts the *published* path.
  */
 async function createTrustedPreviewRequest(
   payload: Payload,
@@ -696,11 +686,10 @@ describe('Role-Based Access Control', () => {
     })
 
     it('resolves the owned-region subtree once across one /api/access evaluation (#749)', async () => {
-      // `getAccessResults` IS what `GET /api/access` calls. It fires every
-      // operation of every collection — including the `readVersions` #719
-      // added — in one `Promise.all` with byte-identical args, and dedups
-      // nothing between them. Uncached, `resolveManagedDocIds` ran once per
-      // operation that reached it.
+      // `getAccessResults` IS what `GET /api/access` calls: every operation of
+      // every collection — the `readVersions` #719 added included — in one
+      // `Promise.all` with byte-identical args, dedupping nothing. Uncached,
+      // `resolveManagedDocIds` ran once per operation that reached it.
       const req = {
         payload,
         user: managerUser(atlasManager),
@@ -1527,12 +1516,10 @@ describe('Role-Based Access Control', () => {
     })
 
     it('offers English alone to a manager whose only role is derived', async () => {
-      // The role is held in every locale, and still opens no locale here: the
-      // only localized fields either Atlas role grants are the address names a
-      // job writes, so a second language would author nothing. Asserted
-      // against the booted config rather than trusted, since the day one of
-      // those collections takes a localized field a manager AUTHORS, this
-      // answer is wrong.
+      // The role is held in every locale and still opens none here: the only
+      // localized fields either Atlas role grants are address names a job
+      // writes. Asserted against the booted config, not trusted — the day one
+      // of them takes a localized field a manager AUTHORS, this is wrong.
       const listed = await testData.createManager(payload, { name: 'Locales', roles: {} })
       await payload.update({
         collection: 'regions',
@@ -1577,11 +1564,9 @@ describe('Role-Based Access Control', () => {
 
     it('routes a proposal only by indexed relationship columns', () => {
       // ⚠ Every path in the subtree clause must be a real relationship column.
-      // These facts lived in a JSON column until #1068, where
-      // each path cost one inlined `jsonb_path_exists` per owned region id and
-      // a country manager's read degraded to a seq scan. A JSON path added back
-      // here would reintroduce that silently — the query still answers
-      // correctly, only slowly — so the shape is asserted rather than trusted.
+      // These facts lived in a JSON column until #1068, where each path cost an
+      // inlined `jsonb_path_exists` per owned region id and a country manager's
+      // read fell to a seq scan. A JSON path back here still answers, only slowly.
       const fieldsOf = (slug: 'user-submissions' | 'events') =>
         payload.collections[slug]!.config.flattenedFields
 
@@ -1605,10 +1590,9 @@ describe('Role-Based Access Control', () => {
 
     it('reaches the routing region a proposal with no city is reviewed by', () => {
       // The clause and `submissionRoutingRegionId` are two spellings of one
-      // rule, in two files, which no type checks against the other. The chain's
-      // answer for the case that has no `region` at all — a proposal above a
-      // city the atlas does not hold — has to be a column the clause queries,
-      // or its region manager cannot read the row `deliverProposal` mailed them.
+      // rule, in two files, which no type checks against the other. For a
+      // proposal above a city the atlas does not hold, the chain's answer has to
+      // be a column the clause queries, or its region manager cannot read it.
       expect(submissionRoutingRegionId({ region: null, routingRegion: 7 })).toBe(7)
       expect(PROPOSAL_REGION_PATHS as readonly string[]).toContain('routingRegion')
 
@@ -1734,9 +1718,8 @@ describe('Role-Based Access Control', () => {
 
         // Payload STRIPS a field its `access.update` refuses rather than
         // erroring, so the proof is that the save went through and `manager`
-        // did not move. Reassigning and disowning are both refused. The phone
-        // needs `allowContact` beside it, or the save is refused for it
-        // (`hooks/withholdContact.ts`) and proves nothing.
+        // did not move. The phone needs `allowContact` beside it, or the save
+        // is refused for it (`hooks/withholdContact.ts`) and proves nothing.
         const reassigned = await payload.update({
           collection: 'events',
           id: event.id,
@@ -1797,11 +1780,9 @@ describe('Role-Based Access Control', () => {
     /**
      * The mock-only gap that hid #665 for as long as it existed.
      *
-     * Every assertion above builds its user by hand, in the per-locale shape the
-     * access plugin expects — so they were all green while the shape a REAL
-     * authenticated request carried was a flat, default-locale array. These two
-     * authenticate for actual, through `payload.auth`, which runs the strategy
-     * chain the same way an HTTP request does.
+     * Every assertion above builds its user by hand in the per-locale shape the
+     * access plugin expects, while a REAL authenticated request carried a flat,
+     * default-locale array. These two go through `payload.auth`.
      */
     describe('roles on a genuinely authenticated request', () => {
       it('carries roles for every locale, not just the default one', async () => {
@@ -1928,11 +1909,10 @@ describe('Role-Based Access Control', () => {
     })
 
     it('grants both web and atlas clients read on forms', () => {
-      // `forms` is in two projects (#813): We Meditate Web renders its own
-      // forms, and the atlas widget renders the report-issue form named on
+      // `forms` is in two projects (#813): We Meditate Web renders its own, and
+      // the atlas widget renders the report-issue form named on
       // `sy-atlas-config`. The atlas half is the grant this pins — the
-      // form-builder plugin's `read: () => true` reaches the same rows without
-      // it, so nothing else would notice the collection leaving the list.
+      // form-builder plugin's `read: () => true` reaches the same rows anyway.
       for (const role of ['wemeditate-web-client', 'sahaj-atlas-client'] as const) {
         expect(
           hasPermission(
@@ -2891,19 +2871,9 @@ describe('Role-Based Access Control', () => {
   })
 
   /**
-   * Version history is EDIT authority (#719) — see `withDerivedGrants`
-   * in `src/plugins/access/accessConfigs.ts` for what the rule is and why.
-   *
-   * Fixture assumptions, each checked against the real config rather than
-   * assumed: `pages` and `app-cards` both enable `versions.drafts`
-   * (`src/collections/Pages/Pages.ts`, `src/collections/AppCards/AppCards.ts`);
-   * `sahaj-atlas`'s collection list omits `pages` entirely, `wemeditate-web`'s
-   * includes it, and `wemeditate-app`'s includes `app-cards`
-   * (`src/plugins/access/config/projects.ts`); `web-translator` grants
-   * `translate` on `pages`, and `meditations-editor` grants nothing on
-   * `app-cards` (`src/plugins/access/config/roles.ts`); `wm-web-translations`
-   * enables drafts and no role grants `update` on it
-   * (`src/globals/WeMeditateWebTranslations/WeMeditateWebTranslations.ts`).
+   * Version history is EDIT authority (#719) — `withDerivedGrants` in
+   * `src/plugins/access/accessConfigs.ts` holds the rule and the reasoning.
+   * Every fixture premise below is read off the booted config, never assumed.
    */
   describe('Version history access (readVersions)', () => {
     /** The `select` the original #719 probe used to clear the client query gate. */
@@ -2928,7 +2898,9 @@ describe('Role-Based Access Control', () => {
         enabled: true,
       })
 
-      // The ordinary read is already Forbidden — this is the baseline the
+      // The ordinary read is already Forbidden: `sahaj-atlas`'s project list
+      // omits `pages`, while `wemeditate-web`'s includes it
+      // (`src/plugins/access/config/projects.ts`). This is the baseline the
       // versions read used to sail straight past.
       await expect(
         payload.find({
@@ -2997,8 +2969,9 @@ describe('Role-Based Access Control', () => {
     })
 
     it('lets a manager who may edit the collection read its versions', async () => {
-      // `web-translator` holds `translate` on pages, which is update authority
-      // for localized fields — so pages IS a collection they edit.
+      // `web-translator` holds `translate` on pages (`src/plugins/access/config/roles.ts`),
+      // which is update authority for localized fields — so pages IS a collection they edit,
+      // and it enables `versions.drafts` (`src/collections/Pages/Pages.ts`).
       const translator = await testData.createManager(payload, {
         name: 'Translator for Version History Test',
         roles: { en: ['web-translator'] },
@@ -3017,18 +2990,10 @@ describe('Role-Based Access Control', () => {
     })
 
     it('denies a manager who may read the collection but not edit it', async () => {
-      // The middle case the rule exists for: `app-cards` is inside
-      // `meditations-editor`'s project (so they read it) and carries no grant of
-      // theirs (so they cannot edit it), and it enables drafts.
-      //
-      // NOT `web-translator` on `meditations`, the obvious pairing with the
-      // test above. Payload maps `findVersions` onto the `read` hook operation,
-      // so `filterMeditationsByLocale` appended `{ locale: { equals } }` to the
-      // versions query, where that path does not exist — meditations'
-      // `findVersions` threw QueryError for EVERY caller, `overrideAccess:
-      // true` included, so a `rejects.toThrow()` there passed for the wrong
-      // reason. Fixed in #745; `app-cards` stays the fixture here because it is
-      // still the cleaner read-but-not-edit pairing.
+      // The middle case: `app-cards` is in `meditations-editor`'s project, carries no grant
+      // of theirs, and enables drafts (`src/collections/AppCards/AppCards.ts`). NOT
+      // `web-translator` on `meditations`, where `filterMeditationsByLocale` once made
+      // `findVersions` throw for every caller and `rejects.toThrow()` passed wrongly (#745).
       const editor = await testData.createManager(payload, {
         name: 'Read-Only Editor for Version History Test',
         roles: { en: ['meditations-editor'] },
@@ -3070,12 +3035,9 @@ describe('Role-Based Access Control', () => {
       })
 
       // ⚠ Offset the two sequences first. Page ids and version-row ids are
-      // independent, and in a fresh schema where every page has exactly one
-      // version they line up 1:1 — so the untranslated query returns the RIGHT
-      // rows by coincidence and every assertion below passes with the
-      // translation deleted. Each extra update writes another version row and
-      // breaks the alignment. Verified by deleting the translation and watching
-      // this case go red.
+      // independent, and in a fresh schema where every page has one version they
+      // line up 1:1 — so the untranslated query returns the RIGHT rows by
+      // coincidence and every assertion below passes with the translation deleted.
       const decoy = await testData.createPage(payload, { title: 'Version Row Offset Decoy' })
       for (const title of ['Offset One', 'Offset Two']) {
         await payload.update({ collection: 'pages', id: decoy.id, data: { title } })
@@ -3111,12 +3073,10 @@ describe('Role-Based Access Control', () => {
       expect(parentIds).not.toContain(theirs.id)
       expect(new Set(parentIds)).toEqual(new Set([mine.id]))
 
-      // The by-ID path, where the same collision is a live authorization bug.
+      // The by-ID path, where the same collision is a live authorization bug:
       // `findVersionByID` calls access with the VERSION ROW's id, and
-      // `collidingRow` is the row whose id equals `mine.id` while belonging to
-      // a page the editor does not manage. Forward that id to `update` and
-      // `userManagesDocument` loads page `mine.id`, which the editor DOES
-      // manage — granting them a row of someone else's page.
+      // `collidingRow`'s id equals `mine.id` while belonging to a page the editor
+      // does not manage — so `userManagesDocument` loads one they DO manage.
       await expect(
         payload.findVersionByID({
           collection: 'pages',
@@ -3143,20 +3103,10 @@ describe('Role-Based Access Control', () => {
     })
 
     it('translates a recursive `or` — a region manager reads its subtree, not outside', async () => {
-      // Every other case here proves the translation for `{ id: { in } }`.
-      // `events` is the one collection whose `update` returns a `Where` keyed on
-      // something else: `scopeRegionSubtreeWrite` hands back
-      // `{ or: [{ region: { in } }, { manager: { equals } }] }`, so this is the
-      // only case exercising `appendVersionToQueryKey`'s recursion into `or` and
-      // two `version.` paths at once.
-      //
-      // Untranslated it does not return the wrong rows — `region` is not a path
-      // on `_events_v`, so the read throws `Cannot find field for path at
-      // region` and both assertions fail. Verified by deleting the translation.
-      //
-      // NOT the `excludeFinishedEvents` trap either: that hook filters list
-      // reads for `req.user.collection === 'clients'` only, so a manager's
-      // versions read reaches the access layer unmodified.
+      // Every other case here proves the translation for `{ id: { in } }`. `events` is the
+      // one collection whose `update` returns a `Where` keyed on something else —
+      // `scopeRegionSubtreeWrite` hands back `{ or: [{ region: { in } }, { manager: { equals } }] }`
+      // — so only this case reaches `appendVersionToQueryKey`'s recursion into `or`.
       const filler = await testData.createManager(payload, {
         name: 'Atlas Filler for Version History Test',
         roles: [],
@@ -3240,6 +3190,10 @@ describe('Role-Based Access Control', () => {
         address: { street: 'Version Outside' },
       })
 
+      // Untranslated this throws `Cannot find field for path at region` rather than
+      // returning wrong rows; verified by deleting the translation. Not the
+      // `excludeFinishedEvents` trap either — that hook filters list reads for
+      // `req.user.collection === 'clients'` only.
       const versions = await payload.findVersions({
         collection: 'events',
         depth: 0,
@@ -3256,8 +3210,9 @@ describe('Role-Based Access Control', () => {
 
     it('applies the same rule to a global', async () => {
       // accessPlugin's globals branch spreads the same access config, so
-      // `wm-web-translations` gets `readVersions` too. No role grants update on
-      // it, so only the admin bypass reaches its history.
+      // `wm-web-translations` gets `readVersions` too. No role grants update on it
+      // (`src/globals/WeMeditateWebTranslations/WeMeditateWebTranslations.ts`), so only
+      // the admin bypass reaches its history.
       await payload.updateGlobal({
         slug: 'wm-web-translations',
         data: {},
@@ -3320,34 +3275,17 @@ describe('Role-Based Access Control', () => {
   })
 
   /**
-   * ⚠ **The `unlock` suite is gone, and its grant is still enforced.** #840
-   * removed `maxLoginAttempts`, so `managers` carries no `loginAttempts` or
-   * `lockUntil` column to clear, and `disableLocalStrategy` makes both
-   * `payload.login` and `payload.unlock` throw `Forbidden` — there is no state
-   * left to drive the suite through. The derivation it defended (#748:
-   * `unlock` comes from `update`, never from Payload's `Boolean(user)`
-   * default) is asserted by `tests/unit/access-derived-grants.spec.ts`, which
-   * needs no lockable account.
+   * ⚠ **The `unlock` suite is gone, and its grant is still enforced.** #840 left
+   * `managers` with no `loginAttempts` or `lockUntil` to clear and `payload.unlock`
+   * throwing `Forbidden`, so no state can drive the suite. The derivation (#748:
+   * `unlock` from `update`) is asserted by `tests/unit/access-derived-grants.spec.ts`.
    */
 
   /**
-   * Meditation writes are scoped to the editor's language (#980).
-   *
-   * Three things the fixtures assume, each read off the live config: `en` and
-   * `fr` are configured locales (`src/lib/locales/index.ts`),
-   * `meditations-editor` grants `create` and `update` on `meditations`
-   * (`src/plugins/access/config/roles.ts`), and `Meditations.locale` is a
-   * required select defaulting to the admin locale, not updatable by anyone
-   * (`src/collections/Meditations/Meditations.ts`).
-   *
-   * ⚠ **Which half each route proves.** `testData.createManager` returns the
-   * document as the create locale read it, so `user:` on a local-API call
-   * carries a FLAT `roles` array that `extractRoles` grants in every locale.
-   * A local-API case therefore proves the `Where`, never the per-locale role —
-   * only a REST case does, because the auth strategy is what hydrates the
-   * per-locale record (`localizedRolesAuth.ts`). The cases that turn on
-   * holding a role in one locale and not another go through REST for that
-   * reason.
+   * Meditation writes are scoped to the editor's language (#980). Fixture premises, read off
+   * the live config: `en` and `fr` are locales (`src/lib/locales/index.ts`), and
+   * `meditations-editor` grants `create` and `update` (`src/plugins/access/config/roles.ts`).
+   * Nobody may update `Meditations.locale` (`src/collections/Meditations/Meditations.ts`).
    */
   describe('meditation writes scoped to the editor locale', () => {
     let frEditor: ManagerFixture
@@ -3437,8 +3375,10 @@ describe('Role-Based Access Control', () => {
     })
 
     it('refuses the same update over REST, in either admin locale', async () => {
-      // REST is where `req.locale` is DERIVED from the query string, which a
-      // hand-built `req` cannot show (#701).
+      // ⚠ REST is where `req.locale` is DERIVED from the query string, which a hand-built
+      // `req` cannot show (#701). `user:` on a local-API call carries the FLAT `roles` array
+      // `testData.createManager` returned, which `extractRoles` grants in every locale, so
+      // only a REST case proves a per-locale role (`localizedRolesAuth.ts`).
       const refused = await asFrEditor(`/api/meditations/${enMeditation.id}?locale=fr`, {
         method: 'PATCH',
         json: { label: 'Hijacked over REST' },
@@ -3479,12 +3419,10 @@ describe('Role-Based Access Control', () => {
     })
 
     it('refuses a duplicate of an en meditation, which states no locale', async () => {
-      // `duplicate` reaches `create` with an empty `data`, then clones the
-      // SOURCE document's locale rather than taking the field's default — so
-      // the access function cannot see the language and
-      // `restrictCreateToRequestLocale` is what refuses it.
-      // Counted either side of the attempt rather than against a fixture
-      // label, which a sibling case rewrites when IT fails.
+      // `duplicate` reaches `create` with an empty `data`, then clones the SOURCE
+      // document's locale rather than the field's default, so the access function
+      // cannot see the language — `restrictCreateToRequestLocale` refuses it. Counted
+      // either side of the attempt, since a sibling case rewrites the fixture label.
       const englishBefore = await payload.count({ collection: 'meditations', locale: 'en' })
 
       const refused = await asFrEditor(`/api/meditations/${enMeditation.id}/duplicate?locale=fr`, {
@@ -3614,31 +3552,24 @@ describe('Role-Based Access Control', () => {
   })
 
   /**
-   * A top-level `locale` column IS the document's own language, and its
-   * presence is the whole opt-in to write scoping. Nothing declares that per
-   * collection, so this is what keeps the invariant honest: it names every
-   * collection carrying the column and goes red when another appears. A column
-   * that means something else needs its own name — `Clients.language`,
-   * `imports.uploadLocale` — rather than a scope nobody asked for
-   * (`docs/rules/access.md`).
-   *
-   * `flattenedFields` is the queryable top-level path set, so `lectures` is
-   * absent from it — its `locale` sits in `subtitles` rows, which no top-level
-   * rule reaches.
-   *
-   * ⚠ Confirming a new column is a language is not the whole job: the locale
-   * branch in `createAccessConfig` returns before the `user-submissions` one,
-   * so a `locale` column on that collection would replace
-   * `managerSubmissionScope`'s row restriction with a language clause. Read the
-   * branch order there before you widen this list.
+   * A top-level `locale` column IS the document's own language, and its presence is the
+   * whole opt-in to write scoping. Nothing declares that per collection, so this suite
+   * keeps the invariant honest. A column meaning something else needs its own name —
+   * `Clients.language`, `imports.uploadLocale` (`docs/rules/access.md`).
    */
   describe('a top-level locale column is the document language', () => {
+    // `flattenedFields` is the queryable top-level path set, so `lectures` is absent:
+    // its `locale` sits in `subtitles` rows, which no top-level rule reaches.
     const carryingLocale = () =>
       payload.config.collections.filter((collection) =>
         collection.flattenedFields.some((field) => 'name' in field && field.name === 'locale'),
       )
 
     it('names every collection carrying one', () => {
+      // ⚠ Confirming a new column is a language is not the whole job: the locale branch
+      // in `createAccessConfig` returns before the `user-submissions` one, so a `locale`
+      // column there would replace `managerSubmissionScope`'s row restriction with a
+      // language clause. Read the branch order before you widen this list.
       expect(
         carryingLocale()
           .map((collection) => collection.slug)

@@ -5,11 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { SplashBlock } from '@/lib/richEditor/blocks/SplashBlock'
 
 /**
- * The WeMeditate web app overlays the site header on a page's lead Splash block
- * and themes it from `splash.textColor` (light text ⇒ dark hero ⇒ dark header,
- * and vice-versa). The field name and its `'dark' | 'light'` values are a
- * cross-repo contract, so this guards them against accidental rename/removal.
- * See issue #516.
+ * The WeMeditate web app overlays the site header on a page's lead Splash block and themes it from
+ * `splash.textColor` (light text ⇒ dark hero ⇒ dark header, and vice-versa). The field name and
+ * its `'dark' | 'light'` values are a cross-repo contract, so this guards them against an
+ * accidental rename or removal. #516
  */
 describe('SplashBlock textColor field', () => {
   const textColor = SplashBlock.fields.find(

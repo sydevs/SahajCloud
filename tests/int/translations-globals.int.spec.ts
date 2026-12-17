@@ -1,27 +1,13 @@
 /**
- * Integration tests for translations globals after the #414 refactor.
+ * The translations globals' composed shape, after the #414 refactor.
  *
- * Verifies:
- * - The tabs field is the first (and only) top-level field in each global.
- * - The tabs structure preserves Title-Case labels per global.
- * - Each leaf group emits one JSON field. richText keys live as siblings.
- * - Nested tabs (all three globals) are wrapped in a Payload group named after
- *   the tab slug so the API response is namespaced: `{ onboarding: { welcome:
- *   {…} } }` instead of `{ onboarding_welcome: {…} }`.
- * - Sy-atlas and wm-web both mix leaf tabs with nested ones (#706). Which
- *   sy-atlas tab is which is read off its declaration rather than listed here,
- *   because SahajAtlasWeb owns those tabs. Every nested wm-web tab declares a
- *   `general` sub-group, so its field names repeat across tabs and only the
- *   `<group>.<field>` PAIR identifies a leaf group.
- * - richText fields inside nested tabs keep the sub-slug prefix (the group
- *   wrapper supplies the tab namespace), so the field name is
- *   `welcome_legal_disclaimer` and the API path is
- *   `onboarding.welcome_legal_disclaimer`.
- * - Since #705 each sub-group renders as a collapsible rather than an inner
- *   tabs row, `localizeStatus` is on for the two web-project globals and off
- *   for `wm-app-translations`, the JSON columns enforce their own schema on
- *   write, and an API client reading a partly translated locale gets English
- *   for the blanks.
+ * A nested tab is wrapped in a Payload group named after the tab slug, so the API response
+ * is namespaced (`{ onboarding: { welcome: {…} } }`, not `{ onboarding_welcome: {…} }`),
+ * while a richText field inside one keeps its sub-slug prefix because the wrapper already
+ * supplies the tab namespace. Every nested wm-web tab declares a `general` sub-group, so
+ * field names repeat across tabs and only the `<group>.<field>` PAIR identifies a leaf
+ * group. Which sy-atlas tab is leaf and which is nested is read off its declaration,
+ * because SahajAtlasWeb owns those tabs (#706, #705).
  */
 import type { Field, JSONField, Payload, TabsField } from 'payload'
 
@@ -171,15 +157,10 @@ describe('Translations Globals Configuration', () => {
       ])
     })
 
-    // One tab per widget view since #706 — Region is gone (RegionView owns no
-    // key of its own), and the seven views that had no CMS home now have one.
-    // `Seo` and `Emails` are the two exceptions: no widget view reads either.
-    // `Seo` holds the atlas landing page's own `<head>` copy (#739) — the one
-    // group here a visitor never sees, read by crawlers and link previews.
-    // Derived, not pinned: the widget's tabs are SahajAtlasWeb's to name, and a
-    // literal here would red the lane on a sync commit rather than on a change
-    // to the builder. What this holds is that every declared tab becomes one,
-    // labelled by its slug in title case, in the composed order.
+    // One tab per widget view since #706 — Region is gone (RegionView owns no key of its
+    // own). `Seo` and `Emails` are the exceptions no widget view reads; `Seo` holds the
+    // atlas landing page's own `<head>` copy (#739). Derived, not pinned: the tabs are
+    // SahajAtlasWeb's to name, so a literal would red the lane on a sync commit.
     it('sy-atlas-translations has one tab per declared group, in order', () => {
       const tabsField = tabsOf('sy-atlas-translations')
       const titleCase = (slug: string) =>
@@ -217,11 +198,10 @@ describe('Translations Globals Configuration', () => {
       ])
     })
 
-    // Derived from the composed schema, by the nesting rule the builder itself
-    // follows: a flat tab emits one field named after the tab, a nested one a
-    // field per sub-group. So this holds the schema-to-field mapping in both
-    // directions — a dropped sub-group and a field with no declaration each
-    // fail it — without naming a key SahajAtlasWeb owns.
+    // Derived from the composed schema, by the nesting rule the builder follows: a flat
+    // tab emits one field named after the tab, a nested one a field per sub-group. So a
+    // dropped sub-group and a field with no declaration each fail this, without naming a
+    // key SahajAtlasWeb owns.
     it('sy-atlas-translations emits a JSON field named after each leaf slug', () => {
       const tabsField = tabsOf('sy-atlas-translations')
       const fields = tabsField.tabs.flatMap((t) =>
@@ -393,11 +373,10 @@ describe('Translations Globals Configuration', () => {
     })
   })
 
-  // The root `experimental.localizeStatus` flag alone changes nothing: Payload
-  // forces it off per entity unless the global also asks for it. #709 opted
-  // `wm-app-translations` in, so all three now read `true` — and that is still
-  // what catches a test config missing the root flag, because without it
-  // Payload would sanitise all three back to `false` however they are written.
+  // The root `experimental.localizeStatus` flag alone changes nothing: Payload forces it
+  // off per entity unless the global also asks for it. #709 opted `wm-app-translations`
+  // in, so all three read `true` — which still catches a test config missing the root
+  // flag, since Payload would then sanitise all three back to `false`.
   describe('per-locale publish status', () => {
     it('is on for all three translations globals', () => {
       const localizeStatus = (slug: Slug) => {
@@ -434,13 +413,10 @@ describe('Translations Globals Configuration', () => {
     })
   })
 
-  // The JSON columns carry a `jsonSchema` and no `validate` of their own, so
-  // Payload's built-in validator enforces the schema. These assertions exist
-  // because a `validate` accidentally reintroduced anywhere would REPLACE that
-  // validator, and every shape check would silently stop running. The value
-  // checks are what carry that now: the shape itself is open on purpose, so a
-  // site can retire a key without making its global unsaveable
-  // (`src/fields/translationsField.ts`).
+  // The JSON columns carry a `jsonSchema` and no `validate` of their own, so Payload's
+  // built-in validator enforces the schema — a `validate` reintroduced anywhere would
+  // REPLACE it and every shape check would silently stop running. The shape itself is
+  // open on purpose, so a site can retire a key (`src/fields/translationsField.ts`).
   describe('the JSON columns enforce their schema on write', () => {
     const write = (data: Record<string, unknown>) =>
       payload.updateGlobal({
@@ -494,12 +470,9 @@ describe('Translations Globals Configuration', () => {
     const previewUrl = async (slug: Slug, code = 'fr'): Promise<string> => {
       const url = findGlobal(slug).admin?.livePreview?.url
       if (typeof url !== 'function') throw new Error(`${slug} resolves no live-preview URL`)
-      // Deliberately called with no document: a URL that reached for `data`
-      // would throw here, and mid-edit it would re-resolve and clobber the
-      // repoint instead.
-      //
-      // Async since the credential became a minted token rather than a
-      // constant read from the environment.
+      // Deliberately called with no document: a URL that reached for `data` would throw
+      // here, and mid-edit it would re-resolve and clobber the repoint instead. Async
+      // since the credential became a minted token rather than an environment constant.
       return (await url({ locale: { code } } as never)) as string
     }
 
@@ -538,14 +511,10 @@ describe('Translations Globals Configuration', () => {
       expect(withoutToken(fr)).not.toBe(withoutToken(de))
     })
 
-    // ⚠ **This inverts what it used to assert.** #773 had to strip the
-    // credential, because a secret was read only on the one route that also
-    // scrubbed it from the address bar — so sending it anywhere else parked a
-    // permanent credential in the panel's URL for a whole editing session.
-    //
-    // Every route reads and scrubs a short-lived token now, and the token
-    // expires on its own, so the URL carries one again. That is what #776 was
-    // filed for: without it a translator previews published copy.
+    // ⚠ **This inverts what it used to assert.** #773 stripped the credential, which a
+    // route that did not scrub it parked in the panel's URL for a whole editing session.
+    // Every route now scrubs a short-lived, self-expiring token, so the URL carries one
+    // again — #776, without which a translator previews published copy.
     it.each(TARGETED)('%s carries a live-preview token', async (slug) => {
       const url = new URL(await previewUrl(slug))
       const token = url.searchParams.get('live-preview')
@@ -564,11 +533,10 @@ describe('Translations Globals Configuration', () => {
       expect(new URL(await previewUrl(slug)).searchParams.get('scope')).toBe(slug)
     })
 
-    // This URL is what the eight untargeted tabs show, and what every targeted
-    // tab restores to. A consumer's `/preview` boot route wants a `collection`
-    // and an `id`: given neither, SahajAtlasWeb renders "Save this document to
-    // preview it." over a click-swallowing `fixed inset-0`, and WeMeditateWeb
-    // answers 403. So a global points at a view that renders with no document.
+    // This URL is what the eight untargeted tabs show, and what every targeted tab
+    // restores to. A consumer's `/preview` boot route wants a `collection` and an `id`:
+    // given neither, SahajAtlasWeb renders "Save this document to preview it." over a
+    // click-swallowing `fixed inset-0`, and WeMeditateWeb answers 403.
     it.each(TARGETED)('%s points at a view, not a document-less preview route', async (slug) => {
       expect(new URL(await previewUrl(slug)).pathname).not.toMatch(/(^|\/)preview\/?$/)
     })
@@ -597,11 +565,10 @@ describe('Translations Globals Configuration', () => {
       }
     })
 
-    // The base's query rides along verbatim, so a repoint never loses the
-    // locale being edited. Asserted on the Atlas because that is where the
-    // locale IS a query parameter — wm-web carries it in the path, checked
-    // above. Dropping `secret` left `locale` the only parameter either sends,
-    // so without this case nothing would notice the carry-forward going.
+    // The base's query rides along verbatim, so a repoint never loses the locale being
+    // edited. Asserted on the Atlas because that is where the locale IS a query parameter
+    // — wm-web carries it in the path, checked above. Dropping `secret` left `locale` the
+    // only parameter either sends, so nothing else would notice the carry-forward going.
     it('sy-atlas-translations keeps the edited locale across a repoint', async () => {
       const base = await previewUrl('sy-atlas-translations', 'de')
       expect(new URL(base).searchParams.get('locale')).toBe('de')
@@ -613,14 +580,10 @@ describe('Translations Globals Configuration', () => {
         expect(new URL(composeTargetUrl(base, target)!).searchParams.get('locale'), name).toBe('de')
     })
 
-    // Narrowing the two cases above to what composes a URL is what lets an
-    // origin-changing tab declare one at all. Without this, a declaration
-    // nothing here acts on — a typo, or a key only a newer build reads — would
-    // drop out of every case in this file unnoticed.
-    //
-    // An `adminPage` this build lacks is a failure rather than the fall-through
-    // `PreviewTarget` performs: the page is this repo's to ship, and the panel
-    // quietly showing the consumer site instead is the defect.
+    // Narrowing the two cases above to what composes a URL is what lets an origin-changing
+    // tab declare one at all; without it a declaration nothing acts on — a typo, or a key
+    // only a newer build reads — drops out of every case here unnoticed. An `adminPage`
+    // this build lacks fails rather than falling through: the page is this repo's to ship.
     it.each(TARGETED)('%s declares nothing this server cannot act on', (slug) => {
       for (const [name, target] of declaredTargets(slug)) {
         if (composes(target)) continue

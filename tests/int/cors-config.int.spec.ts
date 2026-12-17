@@ -9,11 +9,9 @@ import configPromise from '@/payload.config'
 
 /**
  * #575 — the Atlas live-preview widget fetches drafts client-side, so the
- * `x-sahajcloud-preview-secret` header rides cross-origin browser requests
- * and must clear CORS preflight. Runs Payload's own `headersWithCors` against
- * the real app config (not the test-helper config), so it breaks if the
- * `cors` shape stops allowing the header — or starts allowing credentials,
- * which #509 requires stays off.
+ * `x-sahajcloud-preview-secret` header rides cross-origin browser requests and must clear
+ * preflight. Runs `headersWithCors` against the real app config, not the test helper's, so
+ * it breaks if `cors` stops allowing the header, or starts allowing credentials (#509).
  */
 describe('CORS preflight config', () => {
   it('allows the live-preview secret and Turnstile token headers without enabling credentials', async () => {

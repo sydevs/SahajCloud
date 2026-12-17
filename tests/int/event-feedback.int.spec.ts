@@ -108,12 +108,10 @@ describe('Event feedback (registrant voting)', () => {
     })
 
   /**
-   * Vote the way the only real writer does — the CMS-hosted
-   * `/registrations/feedback` page's server action, which records the vote with
-   * `overrideAccess: true` behind a signed token and an explicit button press
-   * (`src/app/(frontend)/registrations/feedback/actions.ts`). The gate and the
-   * roll-up below are properties of that write, not of the client grant that
-   * #723 removed.
+   * Vote the way the only real writer does — the server action behind the CMS-hosted
+   * `/registrations/feedback` page, which writes with `overrideAccess: true` behind a signed
+   * token and a button press (`src/app/(frontend)/registrations/feedback/actions.ts`). The gate
+   * and the roll-up below are properties of that write, not of the client grant #723 removed.
    */
   const vote = (registration: UserSubmission, verdict: 'confirmed' | 'denied') =>
     payload.update({
@@ -278,11 +276,10 @@ describe('Event feedback (registrant voting)', () => {
     })
 
     /**
-     * An anonymous registration carries no `user` — `senderEmail` is optional,
-     * and that column is what `prepareUserSubmission` upserts the join from. The
-     * hand-built `Set` this replaced keyed such a row on its own id, so five of
-     * them were five denials: enough to reach the threshold and unpublish the
-     * listing with nobody identified behind it.
+     * An anonymous registration carries no `user` — `senderEmail` is optional, and that column
+     * is what `prepareUserSubmission` upserts the join from. Keying such a row on its own id
+     * makes five of them five denials: enough to reach the threshold and unpublish the listing
+     * with nobody identified behind it.
      */
     it('counts every unidentified registrant as one, not one each', async () => {
       const event = await createUnverifiedEvent()
@@ -412,12 +409,10 @@ describe('Event feedback (registrant voting)', () => {
     })
 
     it('skips a non-registration row carrying a past startingAt', async () => {
-      // `startingAt` is registration-shaped by an admin `condition` only, so
-      // the column holds one on any type — which is why `dueWhere` needs
-      // `activeRegistrationWhere` to be the type filter. A `subscribe` row
-      // naming an `event` and no form is the cheapest such row the collection
-      // accepts: `needsForm` exempts exactly that shape (it is what
-      // `spawnSubscribeFromRegistration` writes).
+      // `startingAt` is registration-shaped by an admin `condition` only, so the column holds one
+      // on any type — which is why `dueWhere` needs `activeRegistrationWhere` as the type filter.
+      // A `subscribe` row naming an `event` and no form is the cheapest such row the collection
+      // accepts: `needsForm` exempts that shape, which `spawnSubscribeFromRegistration` writes.
       const event = await createUnverifiedEvent()
       const elapsed = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
       const subscriber = await payload.create({

@@ -1,14 +1,12 @@
 /**
  * Where a verification reminder's button lands its recipient (#839).
  *
- * ⚠ **The gap this closes.** Both recipients' buttons are page links whose
- * landing is a signed `to` claim, and the redeem route falls back to `/admin` —
- * the dashboard — whenever that claim is absent. A `to` lost at signing is
- * therefore not an error anywhere: the manager is signed in and dropped on the
- * dashboard, with the event they were asked about nowhere in sight. Only the
- * event manager's end of this is covered by an integration spec
- * (`event-verification.int.spec.ts`), and a region manager's link is nothing
- * but this claim.
+ * ⚠ **The gap this closes.** Each button's landing is a signed `to` claim, and
+ * the redeem route falls back to `/admin` whenever that claim is absent — so a
+ * `to` lost at signing errors nowhere: the manager is signed in and dropped on
+ * the dashboard, the event nowhere in sight. Only the event manager's end has an
+ * integration spec (`event-verification.int.spec.ts`); a region manager's link
+ * is nothing but this claim.
  */
 import { describe, expect, it } from 'vitest'
 

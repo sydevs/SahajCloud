@@ -1,29 +1,15 @@
 /**
  * @vitest-environment jsdom
  *
- * The Transcript tab's DOM facts, which no pure spec can state: what a phrase
- * is as an element, which one carries `aria-current`, what a key press seeks
- * to, and which notice each phase renders.
+ * The Transcript tab's DOM facts, which no pure spec can state: what a phrase is as
+ * an element, which one carries `aria-current`, what a key press seeks to, and which
+ * notice each phase renders.
  *
- * **Mocked at the Payload boundary only** — `@payloadcms/ui` and `swr`. Four
- * behaviours are reproduced, each read from the real thing:
- *
- * - `useSWR(key, fetcher, options)` makes no request for a null key, and calls
- *   `refreshInterval` with the latest data
- *   (`swr/dist/index/index.mjs`, `useSWRHandler`).
- * - `useDocumentInfo()` carries the saved document: its `id`, and the `data`
- *   the Edit view last read, which is where `filename` lives.
- * - `useLocale().code` is the active admin locale, and its context default is
- *   `{}`, so the code can be `undefined` at runtime (#701).
- * - `useLivePreviewContext().iframeRef` is the live-preview iframe, which is
- *   where both playhead seams reach: `usePlaybackTime` subscribes to its
- *   origin and `useSeekToTime` posts back to it.
- * - `useAuth().user` carries the signed-in manager, `type` included, which is
- *   what exempts an admin from the language gate below.
- *
- * Everything under test is therefore our own: the playhead arrives as a real
- * `PLAYBACK_TIME_UPDATE` message through `playbackTimeStore`, and a seek is
- * read off the iframe's own `postMessage`.
+ * **Mocked at the Payload boundary only** — `@payloadcms/ui` and `swr` — and each
+ * reproduced behaviour is noted at the stub that reproduces it, read off the real
+ * thing. Everything under test is therefore our own: the playhead arrives as a real
+ * `PLAYBACK_TIME_UPDATE` message through `playbackTimeStore`, and a seek is read off
+ * the iframe's own `postMessage`.
  */
 import type { UIFieldClientComponent } from 'payload'
 import type { ReactNode } from 'react'
@@ -62,9 +48,8 @@ const stub = vi.hoisted(() => ({
 }))
 
 /**
- * One more behaviour of the boundary, read off the real thing like the four
- * above: `Button` renders a `<button type="button">` — its own default, which
- * is what keeps a click out of the document's save.
+ * `Button` renders a `<button type="button">` — its own default, which is what keeps
+ * a click out of the document's save.
  */
 vi.mock('@payloadcms/ui', () => ({
   Banner: ({ children, icon }: { children?: ReactNode; icon?: ReactNode }) =>
@@ -88,15 +73,25 @@ vi.mock('@payloadcms/ui', () => ({
   Spinner: ({ loadingText }: { loadingText?: string | null }) =>
     createElement('div', { 'data-spinner': 'true' }, loadingText),
   toast: { error: stub.toastError, success: stub.toastSuccess },
+  // `user` carries the signed-in manager, `type` included, which is what exempts an
+  // admin from the language gate.
   useAuth: () => ({ user: stub.user }),
+  // The saved document: its `id`, and the `data` the Edit view last read, which is
+  // where `filename` lives.
   useDocumentInfo: () => ({
     data: { filename: stub.filename, locale: stub.docLocale },
     id: stub.id,
   }),
+  // The active admin locale. The context default is `{}`, so `code` can be `undefined`
+  // at runtime (#701).
   useLocale: () => ({ code: stub.locale }),
+  // The live-preview iframe, where both playhead seams reach: `usePlaybackTime`
+  // subscribes to its origin and `useSeekToTime` posts back to it.
   useLivePreviewContext: () => ({ iframeRef: stub.iframe, url: '' }),
 }))
 
+// `useSWR(key, fetcher, options)` makes no request for a null key, and calls
+// `refreshInterval` with the latest data (`swr/dist/index/index.mjs`, `useSWRHandler`).
 vi.mock('swr', () => ({
   default: (key: unknown, _fetcher: unknown, options: { refreshInterval?: unknown }) => {
     stub.swrCalls.push({ key, options })

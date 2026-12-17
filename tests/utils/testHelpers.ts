@@ -96,11 +96,10 @@ function createBaseTestConfig(emailConfig: any, schemaName: string, debug = fals
       user: Managers.slug,
       disable: true, // Disable admin UI in tests
     },
-    // Mirrors `payload.config.ts`'s `debug: !isProduction`. The default is
-    // FALSE — that is, production's value — because this flag decides whether an
-    // error body is redacted, and the suite that cares about disclosure has to
-    // be able to observe production's behaviour. Pass `true` to get a
-    // development-mode instance (sydevs/SahajCloud#684).
+    // Mirrors `payload.config.ts`'s `debug: !isProduction`. Defaults to FALSE,
+    // production's value: the flag decides whether an error body is redacted, and
+    // the suite that cares about disclosure has to observe production's behaviour.
+    // Pass `true` for a development-mode instance (sydevs/SahajCloud#684).
     debug,
     collections: getTestCollections(),
     globals,
@@ -115,10 +114,9 @@ function createBaseTestConfig(emailConfig: any, schemaName: string, debug = fals
       defaultLocale: DEFAULT_LOCALE,
     },
     // Mirrors `src/payload.config.ts`. Payload forces `localizeStatus` off per
-    // entity unless the root flag is set, so without this every suite would
-    // silently run the two translations globals with one status for all
-    // locales — and every publish-gating assertion would pass for the wrong
-    // reason.
+    // entity unless the root flag is set, so without this every suite would run
+    // the two translations globals with one status for all locales, and every
+    // publish-gating assertion would pass for the wrong reason.
     experimental: {
       localizeStatus: true,
     },

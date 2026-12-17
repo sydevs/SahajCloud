@@ -1,17 +1,14 @@
 /**
  * The #1278 sweep: `20261125_230000_atlas_drop_captcha_blocked`.
  *
- * ⚠ **This migration no longer answers anything, and the cases say so.** It was
- * written because a stored key the schema had retired made the global refuse
- * every later save; #1317 opened the validated shape instead
- * (`src/fields/translationsField.ts`), so the refusal is gone and the sweep is
- * tidying. What is still worth holding is that the frozen statements run
- * against today's schema, inside `withSchema` so their unqualified table names
- * reach this suite's own schema.
+ * ⚠ **This migration no longer answers anything, and the cases say so.** #1317 opened the
+ * validated shape (`src/fields/translationsField.ts`), so the refusal it was written for is gone
+ * and the sweep is tidying. What still holds: the frozen statements run against today's schema,
+ * inside `withSchema` so their unqualified table names reach this suite's own schema.
  *
- * ⚠ **`common.errors` is retired itself now**, so the group is seeded and read
- * raw rather than through the API: the column outlives the declaration by a
- * deploy, and `seedRetiredGroups` supplies the one this lane no longer builds.
+ * ⚠ **`common.errors` is retired itself now**, so the group is seeded and read raw rather than
+ * through the API: the column outlives the declaration by a deploy, and `seedRetiredGroups`
+ * supplies the one this lane no longer builds.
  */
 import type { MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'

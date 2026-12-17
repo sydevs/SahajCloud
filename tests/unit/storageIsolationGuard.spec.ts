@@ -1,14 +1,11 @@
 /**
- * Safety test for the preview/non-production storage delete guard (issue #432,
- * acceptance criterion: "from preview, attempt to delete a cloned asset that
- * exists in prod. Confirm it is intact afterwards").
+ * The preview/non-production storage delete guard (#432).
  *
- * We prove the guard deterministically rather than by deleting a real prod asset:
- * a non-production deployment's `handleDelete` must NOT issue the underlying
- * delete API/SDK call for an asset that lacks the preview marker (a cloned prod
- * asset), while production deletes anything and preview deletes its own marked
- * assets. The network/SDK layer is mocked, so "did we call delete?" is the
- * assertion.
+ * Proved deterministically rather than by deleting a real prod asset: a
+ * non-production `handleDelete` must NOT issue the underlying delete call for an
+ * asset lacking the preview marker — a cloned prod asset — while production
+ * deletes anything and preview deletes its own marked assets. The SDK layer is
+ * mocked, so "did we call delete?" is the assertion.
  */
 import type { S3Client } from '@aws-sdk/client-s3'
 import type { Adapter, GeneratedAdapter } from '@payloadcms/plugin-cloud-storage/types'

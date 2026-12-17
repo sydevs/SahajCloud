@@ -2,18 +2,13 @@
  * The Live Preview panel opens by itself on a `proposal` row, and closes by
  * itself on every other intake.
  *
- * `admin.openByDefault` is the option that would say this. It is collection-wide
- * and takes no function, so on a table holding four intakes it would greet a
- * contact, subscribe or registration row with the `not-reviewable` page. The
- * branch therefore lives on a field, and this pins the two halves that make that
- * work: the condition is true for exactly one type, and the declaration carries
- * `autoOpen` alone.
+ * `admin.openByDefault` would say this, but it is collection-wide and takes no
+ * function, so on a table holding four intakes it would greet a contact,
+ * subscribe or registration row with the `not-reviewable` page. Hence a field.
  *
- * **Why `autoOpen` alone matters.** `composeTargetUrl` returns `null` — leave
- * the panel where it is — only while the target names neither a `path` nor
- * `params`. Adding either here would repoint a URL that `livePreview.url`
- * already resolves per type, and the two would then disagree about where a
- * proposal previews.
+ * `autoOpen` must stand alone: `composeTargetUrl` leaves the panel where it is
+ * only while the target names neither a `path` nor `params`. Either one would
+ * repoint a URL `livePreview.url` already resolves per type.
  */
 import type { Field, Operation, UIField } from 'payload'
 

@@ -11,12 +11,10 @@ import {
 } from '../../src/plugins/uploadErrors/uploadErrorPlugin'
 
 /**
- * The errors here are built with Payload's own `APIError`, so the fixtures
- * carry the real `status` and `message` shape rather than a guess at it. The
- * wording is Payload's, from
- * `payload/dist/uploads/fetchAPI-multipart/processMultipart.js` — confirmed
- * against a running server, which answered a 60 MB upload with exactly this
- * message and a 413.
+ * The fixtures use Payload's own `APIError`, so they carry the real `status` and
+ * `message` rather than a guess. The wording is Payload's, from
+ * `payload/dist/uploads/fetchAPI-multipart/processMultipart.js` — confirmed against a
+ * running server, which answered a 60 MB upload with this message and a 413.
  */
 const requestSizeError = () => new APIError('Multipart request size limit has been reached', 413)
 
@@ -62,11 +60,10 @@ describe('uploadErrorPlugin', () => {
 })
 
 /**
- * A category limit is well under `UPLOAD_FILE_SIZE_LIMIT`, so this is the gate
- * an oversized image or document reaches, and it is thrown from an adapter's
- * `handleUpload` into `routeError`. Without a status it defaults to 500, which
- * `isErrorPublic` refuses to disclose — the message is replaced by "Something
- * went wrong." and the size it names never reaches the caller (#939).
+ * A category limit is well under `UPLOAD_FILE_SIZE_LIMIT`, so an oversized image or
+ * document reaches this gate, thrown from an adapter's `handleUpload` into `routeError`.
+ * Without a status it defaults to 500, which `isErrorPublic` refuses to disclose: the
+ * message becomes "Something went wrong." and the size it names is lost (#939).
  */
 describe('FileValidationError', () => {
   it.each([

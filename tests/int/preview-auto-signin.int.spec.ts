@@ -1,27 +1,15 @@
 /**
  * A preview's auto sign-in, driven the way CI and the loop drive it (#840).
  *
- * `tests/unit/preview-auto-signin.spec.ts` covers WHO the option is set for.
- * This covers what it does once it is: **any** manager in the environment is
- * signed in on request — which is what lets a reviewer check what a region or
- * event manager sees — and an account that could not hold a session is refused
- * rather than handed a token nobody can spend.
+ * `tests/unit/preview-auto-signin.spec.ts` covers WHO the option is set for; this covers what it
+ * does once it is: **any** manager signs in, and one that cannot hold a session is refused.
  *
- * ⚠ **The environment is set in `vi.hoisted`, and it has to be.**
- * `previewSignInHere()` runs when `testHelpers` constructs the plugin, so an
- * assignment in `beforeAll` would run after it, the option would silently be off,
+ * ⚠ **The environment is set in `vi.hoisted`, and it has to be.** `previewSignInHere()` runs when
+ * `testHelpers` constructs the plugin, so an assignment in `beforeAll` would leave the option off
  * and every "no token" case below would still pass.
  *
- * ⚠ **Production is asserted through `issueMagicLink` rather than a second
- * environment.** Naming this environment `production` would also switch the mail
- * adapter and the storage isolation over, which is a different suite's business;
- * the uniform answer is entirely `previewAutoSignIn` being off, so the last case
- * drives that directly.
- *
- * The endpoint is also what the preview's sign-in picker posts to, so the cases
- * below that sign another manager in are how a reviewer becomes one. The
- * sign-in form's Server Action is driven too: it takes the same config, though a
- * preview shows the picker in its place.
+ * ⚠ **Production is asserted through `issueMagicLink`, not a second environment**, which would
+ * switch the mail adapter and the storage isolation over too.
  */
 import type { Payload } from 'payload'
 
@@ -125,11 +113,10 @@ describe('POST /api/managers/request-magic-link, on a Railway preview', () => {
   })
 
   it('signs any other manager in too, which is how a reviewer checks their view', async () => {
-    // ⚠ The behaviour this ticket is about. The address used to BE the
-    // credential, so one address was signed in and every other manager stayed
-    // unreachable — and the promise a change like #1073 makes, that an event's
-    // own manager sees their registrants and another manager is turned away,
-    // could not be checked at all.
+    // ⚠ The address used to BE the credential, so one address was signed in and every other
+    // manager stayed unreachable — and a promise like #1073's, that an event's own manager
+    // sees their registrants while another manager is turned away, could not be checked at
+    // all.
     const other = await testData.createManager(payload, {
       _verified: true,
       name: 'Region Manager',

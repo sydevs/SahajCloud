@@ -40,11 +40,10 @@ const geocoder = vi.hoisted(() => ({
 }))
 
 /**
- * The results table is a `'use client'` module reaching `@payloadcms/ui`, whose
- * stylesheets this node lane cannot load. Nothing here renders it: the field
- * returns `<ImportResultsTable {...}/>`, and a React element carries its props
- * without the component being called — so the stub is only what keeps the CSS
- * out of the graph, and the rows asserted below are the field's own output.
+ * The results table is a `'use client'` module reaching `@payloadcms/ui`, whose stylesheets this
+ * node lane cannot load. Nothing here renders it: the field returns `<ImportResultsTable {...}/>`,
+ * and a React element carries its props without the component being called — so the stub only
+ * keeps the CSS out of the graph, and the rows asserted below are the field's own output.
  */
 vi.mock('@/components/admin/EventImport/ImportResultsTable', () => ({
   ImportResultsTable: () => null,
@@ -549,12 +548,10 @@ describe('class imports', () => {
       expect((await importedClasses(created.id)).docs.map(({ title }) => title)).toEqual(['Valid'])
     })
 
-    // ⚠ The budget is deliberately several times the observed cost (154–296 s across
-    // CI runs, and one runner ran every int file 1.33x slower again), because
-    // overflowing it is unrecoverable rather than merely red: the abandoned attempt
-    // still finishes its creates, so the CI retry re-imports 500 rows that
-    // `findDuplicateClass` now refuses, creates nothing, and reports `failed` instead
-    // of `review` — a symptom that names neither the row limit nor the clock.
+    // ⚠ The budget is deliberately several times the observed cost (154–296 s across CI runs, and
+    // one runner ran every int file 1.33x slower again): overflowing it is unrecoverable, not
+    // merely red. The abandoned attempt still finishes its creates, so the retry re-imports 500
+    // rows `findDuplicateClass` now refuses, creates nothing, and reports `failed`, not `review`.
     it(
       'imports a file at the row limit, every row a class with its line',
       { timeout: 900_000 },
@@ -961,12 +958,10 @@ describe('class imports', () => {
     })
 
     /**
-     * The results field is a server component, so it renders on every
-     * `form-state` request too — and that request carries its own `data` and
-     * names its own `id`, past nothing but `canAccessAdmin` (#1126). It reads
-     * each named class with `overrideAccess: true`, populating the manager's
-     * name and email, so the rows must come off the stored row rather than off
-     * whatever the caller posted.
+     * The results field is a server component, so it renders on every `form-state` request too —
+     * and that request carries its own `data` and names its own `id`, past nothing but
+     * `canAccessAdmin` (#1126). It reads each named class with `overrideAccess: true`, populating
+     * the manager's name and email, so the rows must come off the stored row, not the posted one.
      */
     it('builds its results from the stored row, never the posted form data', async () => {
       // Its own class line: a repeat of the shared fixture imports as a

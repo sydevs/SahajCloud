@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
 /**
- * Pinned ids are a preview's, never production's (#1168). `allowIDOnCreate`
- * is adapter-wide, so on production a REST create naming an `id` would plant a
- * row ahead of the serial and fail a later insert.
+ * Pinned ids are a preview's, never production's (#1168). `allowIDOnCreate` is adapter-wide, so a
+ * production REST create naming an `id` plants a row ahead of the serial; the next insert fails.
  *
- * The config reads the environment when it is built, so this file builds it
- * once, as production, before anything else imports it.
+ * The config reads the environment as it is built, so this file builds it once, as production,
+ * before anything else imports it.
  */
 describe('allowIDOnCreate', () => {
   it('is off on production', async () => {

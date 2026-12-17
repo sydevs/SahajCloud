@@ -150,11 +150,10 @@ describe('checkSubmissionData', () => {
   })
 
   it('does not throw on a type outside the union', () => {
-    // The schema spreads `TYPE_SUBMISSION_KEYS[type]`, so an unrecognised key
-    // spreads `undefined` and throws a TypeError — which the hook would
-    // surface as a 500 rather than a 400. `prepareUserSubmission` checks the
-    // value before it gets here; this pins that the hazard is real so nobody
-    // removes that check as redundant.
+    // Spreading `TYPE_SUBMISSION_KEYS[type]` for an unrecognised key spreads
+    // `undefined` and throws, which the hook surfaces as a 500 rather than a 400.
+    // `prepareUserSubmission` checks the value first; this pins that the hazard
+    // is real, so nobody drops that check as redundant.
     expect(() => checkSubmissionData([], { type: 'bogus' as never })).toThrow()
   })
 
@@ -282,11 +281,10 @@ describe('checkSubmissionData content checks', () => {
   })
 
   it('still URL-scans an answer authored as a text block', () => {
-    // Deliberate: `text`/`textarea` is where the message body lives, so
-    // exempting it would disable the scan. The same input the `email` block
-    // judges as `invalid_email` above, so the pair is one contrast keyed on
-    // block type — an address can no longer carry it, since #922 stopped the
-    // URL pattern reading the domain half of one as a link anywhere.
+    // `text`/`textarea` is where the message body lives, so exempting it would
+    // disable the scan. Paired with the `email` block above judging the same input
+    // `invalid_email` — one contrast keyed on block type. An address can no
+    // longer carry it: #922 stopped the URL pattern reading its domain half.
     const problems = checkSubmissionData(
       [{ field: 'howDidYouHear', value: 'see example.com' }],
       withEmail,
@@ -336,12 +334,11 @@ describe('registrationAnswers', () => {
   })
 
   /**
-   * An unrecognised key is labelled by the key itself, so every reserved key
-   * left in reaches a manager as something the visitor was asked —
-   * `userAgent: Mozilla/5.0 …`, their own name, or `subscribe: Yes`.
+   * An unrecognised key is labelled by the key itself, so a reserved key left in
+   * reaches a manager as something the visitor was asked — `userAgent: Mozilla/5.0 …`.
    *
-   * It loops both declarations rather than naming keys, so a reserved key added
-   * to either has to be excluded for this to stay green.
+   * Both declarations are looped rather than named, so a reserved key added to
+   * either has to be excluded for this to stay green.
    */
   it('drops every reserved key, not only the ones a list remembered', () => {
     const reserved = [...BASE_SUBMISSION_KEYS, ...TYPE_SUBMISSION_KEYS.registration].filter(

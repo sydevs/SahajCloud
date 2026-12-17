@@ -1,23 +1,14 @@
 /**
  * The responsibility email, end to end (#839).
  *
- * The sibling of `manager-magic-link.int.spec.ts`, and the same discipline: the
- * link is read out of the captured EMAIL rather than rebuilt from the token this
- * file could sign itself, so a template that embedded no link at all would fail
- * here rather than pass.
+ * Like `manager-magic-link.int.spec.ts`, the link is read out of the captured
+ * EMAIL, so a template that embedded none would fail here rather than pass.
  *
- * ⚠ **What is asserted is the SEND, not the template.** `manager-invite.spec.ts`
- * covers the composer and the grant summary without a bootstrap. What only a
- * booted Payload can show is the queue: that a create sends nothing, that an
- * assignment queues and the task sends it once the delay has passed, and that
- * following any link in it flips `_verified` and — through the sign-in page —
- * mints a session.
- *
- * The one property `manager-verification.int.spec.ts` held alone — an account
- * whose address is unconfirmed refused a session, and admitted after — is
- * asserted below against the real redeem route. Managers hold no password since
- * #840, so the refusal it reads is the JWT strategy's `_verified` gate rather
- * than a login error.
+ * ⚠ **What is asserted is the SEND, not the template** — the composer is
+ * `manager-invite.spec.ts`'s, with no bootstrap. Only a booted Payload shows the
+ * queue, and that following a link flips `_verified` and mints a session. The
+ * refusal before that is the JWT strategy's `_verified` gate, not a login error:
+ * managers hold no password since #840 (`manager-verification.int.spec.ts`).
  */
 import type { Payload } from 'payload'
 

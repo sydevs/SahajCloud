@@ -15,12 +15,10 @@ import { getDefaultBatchSize, validatePaginationParam } from '../../seeds/lib/pa
 const ALL_SCRIPTS = Object.keys(EXPECTED_COUNTS) as ScriptName[]
 
 /**
- * ⚠ **No surviving script states a collection floor**, so nothing here can
- * exercise `verifyCountsForScript`'s floor arithmetic or a dependency order.
- * #1169 retired the one-shot importers and #1181 the `preview-fixture` seed,
- * which was the last registry with steps in it. What is left are the
- * registry-wide invariants, which hold over an empty registry and fail the day
- * a script is added that breaks one.
+ * ⚠ **No surviving script states a collection floor**, so nothing here can exercise
+ * `verifyCountsForScript`'s floor arithmetic or a dependency order: #1169 retired the one-shot
+ * importers and #1181 the `preview-fixture` seed, the last registry with steps. What is left are
+ * the registry-wide invariants, which hold over an empty registry and fail when a script breaks one.
  */
 describe('Pagination Utilities', () => {
   describe('getDefaultBatchSize', () => {

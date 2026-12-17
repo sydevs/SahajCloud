@@ -1,21 +1,13 @@
 /**
  * Per-locale publish state on `pages` and `app-cards` (#718).
  *
- * `versions.drafts.localizeStatus` moves `_status` into each collection's
- * `_locales` table, so `?locale=all&select[_status]=true` answers "which
- * languages is this document live in?" in one query. WeMeditateWeb reads that
- * map to build an `hreflang` cluster that only names locales it really has
- * (WeMeditateWeb#81).
+ * `versions.drafts.localizeStatus` moves `_status` into each collection's `_locales` table, so
+ * `?locale=all&select[_status]=true` answers which languages a document is live in.
+ * WeMeditateWeb#81 builds its `hreflang` cluster from that map.
  *
- * Every case here needs a database: the property under test is *stored* state
- * across 19 locale rows, and the flag's whole effect is on the read path. There
- * is no pure half to extract.
- *
- * ⚠ Each case must go red when `localizeStatus` is removed from the collection
- * config — that is the acceptance criterion these were written against, and it
- * was checked by actually removing the key, not assumed. The status map's
- * *shape* is what carries that: without the flag Payload returns the plain
- * string `'published'` where these expect a per-locale object.
+ * ⚠ Each case must go red when `localizeStatus` leaves the collection config — checked by
+ * removing the key, not assumed. The map's *shape* carries that: without the flag Payload
+ * returns the plain string `'published'` where these expect a per-locale object.
  */
 import type { Payload, PayloadRequest } from 'payload'
 
@@ -47,12 +39,9 @@ async function statusMap(payload: Payload, id: number | string): Promise<StatusM
 }
 
 /**
- * Which locales the map reports as published.
- *
- * A locale is published only when it says so. Absent is **not** published: a
- * locale with no row at all — never translated — simply does not appear in the
- * map, which is the shape a page published in one language has for the other
- * eighteen. Consumers must read the map this way round, so the spec does too.
+ * Absent is **not** published: a never-translated locale has no row in the map at all, which
+ * is the shape a page published in one language has for the other eighteen. Consumers must
+ * read the map this way round, so the spec does too.
  */
 function publishedLocales(map: StatusMap): string[] {
   return Object.keys(map)
@@ -187,14 +176,10 @@ describe('per-locale publish status', () => {
 
   describe('published-only access still holds (criterion 8)', () => {
     /**
-     * The criterion most likely to break, and the reason the access `Where` in
-     * `accessConfigs.ts` needs no change: it constrains `_status`, that column
-     * moved into `pages_locales`, and Drizzle now scopes the same clause to the
-     * requested locale for free.
-     *
-     * Measured, not assumed: with the gate removed, a read at `?locale=de`
-     * returns the unpublished German title. So this is a live leak the clause
-     * prevents, not a formality.
+     * The access `Where` in `accessConfigs.ts` needs no change: it constrains `_status`, that
+     * column moved into `pages_locales`, and Drizzle scopes the same clause to the requested
+     * locale for free. Measured: with the gate removed, a read at `?locale=de` returns the
+     * unpublished German title, so this is a live leak the clause prevents.
      */
     it('refuses a client the content of a locale it unpublished', async () => {
       const page = await createPage({ title: 'Secret EN' })
@@ -228,19 +213,10 @@ describe('per-locale publish status', () => {
     })
 
     /**
-     * A cross-locale read carries every locale's value, including one the
-     * editor has unpublished — the access clause filters DOCUMENTS, not the
-     * locales in the response.
-     *
-     * ⚠ That is a decision, not an oversight. An earlier revision of this
-     * branch redacted every key but `_status` and `id` on such a read. The
-     * reviewer removed it: content here is not sensitive to read, only to
-     * write, edit and delete, and the filtering would cost more than it bought
-     * (#765). This case pins the accepted behaviour so the next reader meets
-     * the decision instead of re-deriving the gap and re-plugging it.
-     *
-     * The sibling case above is what still gates content: read one locale at a
-     * time and an unpublished locale is unreachable.
+     * ⚠ The access clause filters DOCUMENTS, not the locales in a response, so a cross-locale
+     * read carries an unpublished locale's value. A decision, not an oversight: review removed
+     * an earlier redaction of every key but `_status` and `id`, because content here is
+     * sensitive to write and not to read (#765). Pinned so nobody re-plugs it.
      */
     it('hands a client every locale on a cross-locale read, unpublished included', async () => {
       const page = await createPage({ title: 'Visible EN' })
@@ -271,24 +247,10 @@ describe('per-locale publish status', () => {
     })
 
     /**
-     * Decided behaviour, pinned so nobody re-plugs it. A never-translated
-     * locale has no row in `pages_locales`, so the published-only clause — SQL,
-     * which sees rows and not the fallback — matches nothing there. The page is
-     * unreachable in that locale even though nobody unpublished it.
-     *
-     * ⚠ This fires on **existing** data, not on a deliberate unpublish: the
-     * migration copies each document's old status into every locale row that
-     * exists, and there is none to copy into here. WeMeditateWeb's
-     * `getPageBySlug` reads `pages` at the visitor's locale and 404s on an
-     * empty result, so an English-only page stops serving German the day this
-     * deploys. **That 404 is the answer we want** — review settled it on #765:
-     * an unpublished locale should not serve, and an English-only page must not
-     * fall back to a German URL. So no backfill inserts the missing rows, and
-     * no consumer restores the fallback. Payload's own `localizeStatus`
-     * template agrees: it `UPDATE`s locale rows and never inserts one.
-     *
-     * Measured, not inferred: the client read below returns 0 docs while the
-     * English one returns the page.
+     * ⚠ A never-translated locale has no row in `pages_locales`, and the migration copies a
+     * status only into rows that exist, so the published-only clause matches nothing there:
+     * an English-only page stops serving German the day this deploys, with nobody having
+     * unpublished it. Review settled the 404 is wanted (#765) — no backfill inserts the rows.
      */
     it('serves a never-translated locale to nobody, published elsewhere or not', async () => {
       const page = await createPage({ title: 'English only, untranslated' })
@@ -361,13 +323,10 @@ describe('per-locale publish status', () => {
 
   describe('no fan-out (criterion 7)', () => {
     /**
-     * The reason `publishedLocales` is not a field on the document (#718): a
-     * collection `afterRead` hook computing one would have to re-read each row
-     * at `locale: 'all'`, which is 25 extra queries on a 25-row list. Reading
-     * `_status` under `locale=all` costs nothing extra, because the Postgres
-     * adapter already joins `_locales` unfiltered on every localized read.
-     *
-     * Counted at the pool, so it counts what the database actually received.
+     * Why `publishedLocales` is no field on the document (#718): an `afterRead` hook computing
+     * one re-reads each row at `locale: 'all'` — 25 extra queries on a 25-row list, while
+     * `_status` under `locale=all` costs nothing extra. Counted at the pool, so the assertion
+     * sees what the database received.
      */
     it('answers a 25-row list in a single query', async () => {
       for (let i = 0; i < 25; i++) {

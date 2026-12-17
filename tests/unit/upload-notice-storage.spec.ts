@@ -2,12 +2,10 @@
  * The uploading notice mounts whatever `storagePlugin` does with the
  * credentials (#888).
  *
- * It lives in that plugin because the notice is about an upload, and the
- * reviewer asked for one plugin rather than two. But the plugin returns early
- * when disabled and again when any Cloudflare credential is missing — local
- * dev, the test suite, `migrate:create` — and a save still posts a file on all
- * three paths. So the notice is applied above every return, and this is what
- * says so: fold it in below one and a whole class of environment loses the
+ * The plugin returns early when disabled, and again when any Cloudflare
+ * credential is missing — local dev, the test suite, `migrate:create` — and a
+ * save still posts a file on all three paths. So the notice is applied above
+ * every return: fold it in below one and a whole class of environment loses the
  * feedback with nothing failing.
  */
 import type { Config } from 'payload'

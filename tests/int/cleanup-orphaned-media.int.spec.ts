@@ -590,15 +590,11 @@ describe('CleanupOrphanedMedia Job', () => {
 
   describe('Default Scan Window', () => {
     /**
-     * ⚠ This was three cases, one per `month % 3` band, each a single run. They
-     * passed while every run of a quarter scanned the same calendar month and
-     * eight months of uploads in twelve were never scanned — one run cannot show
-     * that, so coverage across runs is pinned in `tests/unit/job-schedules.spec.ts`.
-     * This case pins the span of one run.
+     * ⚠ Three cases, one per `month % 3` band, passed while eight months of uploads
+     * in twelve were never scanned — one run cannot show that, so coverage across runs
+     * is pinned in `tests/unit/job-schedules.spec.ts`. This pins one run's span.
      *
-     * It creates six files in the old cases' order, scanned and spared
-     * alternately, so no file id changes outcome (see "Phase A: Trash
-     * Retention" for why that matters here).
+     * The six files are scanned and spared alternately, so no file id changes outcome.
      */
     it('scans uploads from 24 hours to 3 months old', async () => {
       const mockDate = new Date('2025-02-15T12:00:00Z')
@@ -767,11 +763,9 @@ describe('CleanupOrphanedMedia Job', () => {
     })
   })
   /**
-   * These cases used to have to go last. Each fixture here creates a `files`
-   * row, and a Lexical upload id counted for both collections, so an image id
-   * read as a referenced file id and the file ids a case happened to land on
-   * decided whether the suite passed. The scan now matches the collection a
-   * node names (#1118), so the order is free.
+   * Each fixture here creates a `files` row, and an image id read as a referenced file
+   * id once let the ids a case landed on decide whether the suite passed. The scan
+   * matches the collection a node names (#1118), so these cases need not go last.
    */
   describe('Phase A: Trash Retention', () => {
     /**
@@ -849,14 +843,10 @@ describe('CleanupOrphanedMedia Job', () => {
       expect(await fileInTrash(payload, recording.id)).toBe(false)
     })
 
-    // ⚠ **A cascade child is not a user of its parent.** `transcripts.source`
-    // points at the `files` row the cue set belongs to, and `Files.ts` deletes
-    // that row when the file goes — so the pointer cannot be the reason the
-    // file is still in use. The reference walk saw it as one, and a recording
-    // that had ever had cues made was never trashed again: measured before the
-    // fix at `exists: true, trashed: false` with no lesson referencing it in
-    // any locale (#1016). Every MP3 is transcribed as it is saved since then,
-    // so every recording carries such a row: the upload below makes it.
+    // ⚠ **A cascade child is not a user of its parent.** `transcripts.source` points at
+    // the `files` row the cue set belongs to, and `Files.ts` deletes that row with the
+    // file, so the pointer cannot keep the file in use. The walk read it as one and no
+    // transcribed recording was trashed again (#1016); the upload below makes such a row.
     const transcriptCount = async (fileId: number): Promise<number> =>
       (
         await payload.count({
@@ -916,11 +906,9 @@ describe('CleanupOrphanedMedia Job', () => {
   })
 
   describe('Phase A: Referenced trash', () => {
-    // Last in the file, after the throughput cases, for the reason the
-    // localized ones above are: these runs raise `maxOperations` so the whole
-    // expired backlog fits one Phase A page, which would otherwise decide
-    // whether a fixture is even looked at. That spends the budget those cases
-    // measure.
+    // Last in the file: these runs raise `maxOperations` so the whole expired backlog
+    // fits one Phase A page, which would otherwise decide whether a fixture is looked
+    // at — and that spends the budget the throughput cases measure.
     const RUN = { maxOperations: 50 }
 
     it('spares a trashed image a published page still references', async () => {

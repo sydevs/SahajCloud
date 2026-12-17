@@ -1,17 +1,13 @@
 /**
- * The pure half of `JobStageView`: what a collection's declaration selects,
- * and the two structural properties the view's acceptance criteria name but no
- * assertion about a rendered page can reach — that it names no collection, and
- * that it never fetches. The third, that it forwards every `DocumentSlots`
- * member, is the `PickedClientProps` annotation's: a type catches the Payload
- * upgrade that adds one, where a regex over the installed `.d.ts` could not.
+ * The pure half of `JobStageView`: what a declaration selects, and the two structural properties
+ * no rendered-page assertion can reach — that it names no collection, and that it never fetches.
+ * The third, forwarding every `DocumentSlots` member, is the `PickedClientProps` annotation's: a
+ * type catches a Payload upgrade adding one, where a regex over the installed `.d.ts` could not.
  *
- * The declaration cases below are inline literals, but the pair that matters
- * most is read off the real `transcripts` config: that the
- * collection declares `processing`, and that the virtual `status` field can
- * actually hold it. Stated as two inline fixtures those two facts could drift
- * apart silently, and the row stranded behind a waiting view is what drift
- * would cost (#960).
+ * The declaration cases below are inline literals; the pair that matters most is read off the real
+ * `transcripts` config, that the collection declares `processing` and the virtual `status` field
+ * can hold it. Two inline fixtures would drift apart silently, stranding a row behind a waiting
+ * view (#960).
  */
 import type { CollectionConfig } from 'payload'
 

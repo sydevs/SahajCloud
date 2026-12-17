@@ -17,17 +17,10 @@ const HEAD_SHA = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678'
 const EARLIER_SHA = 'ffffffffffffffffffffffffffffffffffffffff'
 
 /**
- * Guards the fail-closed rule from #661: a Railway deploy that reports
- * `success` while publishing no host is a terminal misconfiguration, not
- * a preview that has yet to appear. Discovery used to re-poll it for the
- * full 12-minute budget and then skip the smoke lane with exit 0, so CI
- * read green while the Tier-3 lane had not run on any PR for weeks.
- *
- * Fixture assumption: Railway posts context `"sahajcloud - SahajCloud"`
- * — `<project> - <service>` — with either
- * `"Success - <host>.up.railway.app"` or a bare `"Success"`. Verified
- * against the live commit statuses on PR #700 (host present) and PR #699
- * (bare `Success`), via the GitHub statuses API.
+ * Guards #661's fail-closed rule: a deploy reporting `success` while publishing
+ * no host is a terminal misconfiguration, not a preview yet to appear — discovery
+ * re-polled it for the full 12-minute budget, then skipped the smoke lane with
+ * exit 0. Fixtures match live statuses on PR #700 (host) and PR #699 (bare).
  */
 
 const READY: CommitStatus = {
@@ -51,12 +44,9 @@ const FAILED: CommitStatus = {
   description: 'Deployment cancelled',
 }
 // Railway's context is `<project> - <service>`, so a sibling service on the
-// same project shares the project half. `mailpit - Mailpit` was never a
-// shape Railway posts, so the old fixture asserted against a string that
-// could not occur. With the real shape, the discrimination rests on
-// `includes` being case-sensitive: the project slug is `sahajcloud`, the
-// service is `SahajCloud`. That is load-bearing — a case-insensitive match
-// here would claim a sibling service's host as the preview.
+// same project shares the project half. The discrimination rests on `includes`
+// being case-sensitive: the project slug is `sahajcloud`, the service is
+// `SahajCloud` — a case-insensitive match would claim the sibling's host.
 const OTHER: CommitStatus = {
   context: 'sahajcloud - Mailpit',
   state: 'success',

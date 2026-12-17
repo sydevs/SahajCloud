@@ -29,47 +29,31 @@ import { filterSpec, rootEndpointPathsFrom, type OpenAPISpec } from '@/plugins/o
 import { entryAndDirectImports, resolveSpec, sourceOf, SRC } from '../utils/importGraph'
 
 /**
- * Three rules that hold over every collection and global, asserted against the
- * sanitized config rather than by naming the components and fields that happen
- * to break them today.
- *
- * `meditation-transcript-tab-wiring` and `upload-notice-coverage` each used to
- * pin one component's path into the import map by hand. The rule was never
- * about those two: every registration resolves there or someone skipped
- * `pnpm generate:importmap`, and the two hand-written cases covered 2 of 61.
- *
- * `@/payload.config`'s default export is **already sanitized** — `buildConfig`
- * sanitizes, so this awaits it and calls nothing. Passing it to `sanitizeConfig`
- * a second time throws `DuplicateCollection: payload-kv`. The sanitized config
- * is also the only input that sees a plugin's registrations: `UploadNotice` and
- * the four `EventImport` components arrive during a plugin fold, so the raw
- * `collections` array would miss them.
- *
- * It costs about 6.5 s and opens no database connection. That import is paid
- * once per worker, not per case, so the `await config` in each helper below is
- * on an already-settled promise.
+ * Three rules over every collection and global, asserted against the sanitized config rather
+ * than by naming today's offenders. `@/payload.config`'s default export is **already
+ * sanitized** — `sanitizeConfig` a second time throws `DuplicateCollection: payload-kv` — and
+ * it is the only input that sees a plugin's registrations, which arrive during a plugin fold.
  */
 
-/** The config import alone exceeds vitest's 5 s default. */
+/**
+ * The config import alone exceeds vitest's 5 s default. It is paid once per worker, not per
+ * case, so each helper's `await config` below is on an already-settled promise.
+ */
 const TIMEOUT = 60_000
 
 const IMPORT_MAP = `${SRC}/app/(payload)/admin/importMap.js`
 
 /**
- * What `pnpm generate:importmap` would write for this config, from Payload's
- * own generator — so nothing here decides a second time what a registration
- * is. That mattered: `iterateConfig` also reads `admin.avatar.Component`,
- * `admin.dependencies`, root `blocks` and any `importMap.generators`, none of
- * which sits under a key named `components`.
- *
- * The generator only writes, so it is pointed at a scratch file. Its output
- * does not depend on where that file sits as long as no registration is a
- * relative path: `addPayloadComponentToImportMap` prepends the map's path to
- * the base directory only for one starting `.` or `/`, and every registration
- * here is a tsconfig alias or a package.
+ * What `pnpm generate:importmap` would write for this config, from Payload's own generator —
+ * so nothing here decides a second time what a registration is. That mattered: `iterateConfig`
+ * also reads `admin.avatar.Component`, `admin.dependencies`, root `blocks` and any
+ * `importMap.generators`, none of which sits under a key named `components`.
  */
 const generatedImportMap = async (): Promise<string> => {
   const sanitized = await config
+  // A scratch path is safe because no registration is relative:
+  // `addPayloadComponentToImportMap` prepends the map's base directory only to one starting
+  // `.` or `/`, and every registration here is a tsconfig alias or a package.
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sahajcloud-importmap-'))
   const importMapFile = path.join(dir, 'importMap.js')
 
@@ -101,23 +85,14 @@ const blocksOf = (field: Field): Block[] => {
 type Namespace = { fields: Field[]; label: string }
 
 /**
- * Every `ui` field whose name is already taken in the namespace it sits in.
- *
- * Payload refuses a repeated name itself — `sanitizeFields` throws
- * `DuplicateFieldName` — but only where `fieldAffectsData` is true, and that is
- * `'name' in field && field.type !== 'ui'`. So a data-field collision is already
- * a boot failure and needs no spec, and a `ui` field sharing a name with a
- * sibling is the one shape that reaches production. `transcriptPanel` is named
- * as it is so it cannot shadow the `transcript` join.
- *
- * `flattenTopLevelFields` answers what one namespace holds, so this does not
- * restate the flattening rules: with hoisting off, a row, a collapsible and an
- * unnamed group or tab give up their children to the level above, while a named
- * group, an array, a named tab and a blocks field stay whole and open one of
- * their own. `keepPresentationalFields` is on here, which is the whole point —
- * the default drops exactly the fields under test.
+ * Every `ui` field whose name is already taken in the namespace it sits in. `sanitizeFields`
+ * throws `DuplicateFieldName` only where `fieldAffectsData` is true — `'name' in field &&
+ * field.type !== 'ui'` — so a data-field collision is already a boot failure, and a `ui` field
+ * is the one shape that reaches production. `transcriptPanel` is named not to shadow `transcript`.
  */
 function uiNameClashes({ fields, label }: Namespace): string[] {
+  // `keepPresentationalFields` on is the whole point: the default drops exactly the fields
+  // under test.
   const members = flattenTopLevelFields(fields, true)
   const taken = new Map<string, number>()
 
@@ -168,11 +143,10 @@ describe(
   { timeout: TIMEOUT },
   () => {
     /**
-     * Byte equality against the generator's own output. It reads from both
-     * sides at once: a component registered without `pnpm generate:importmap`,
-     * and an entry left behind for one nothing registers any more, are the same
-     * failure. A spec is the home rather than a CI dirty-tree check so the
-     * per-edit hook and the lean gate catch it before a push.
+     * Byte equality against the generator's own output, so a component registered without
+     * `pnpm generate:importmap` and an entry left behind for one nothing registers any more
+     * are the same failure. A spec rather than a CI dirty-tree check, so the per-edit hook
+     * and the lean gate catch it before a push.
      */
     it('matches what generate:importmap would write', async () => {
       expect(await generatedImportMap()).toBe(sourceOf(IMPORT_MAP))
@@ -276,12 +250,10 @@ const pathBearingViews = async (): Promise<[string, AdminViewConfig][]> => {
 }
 
 /**
- * The view's own module and the ones it imports directly, because a
- * registration naming a folder resolves to its barrel rather than to the
- * component that calls the guard. One hop and no further: the whole graph
- * below a view would pass it on any reachable module's call. The guard's own
- * module is excluded: its definition matches `CALLS_GUARD` too, and would make
- * every importer green.
+ * The view's own module and the ones it imports directly, because a registration naming a
+ * folder resolves to its barrel rather than to the component that calls the guard. One hop
+ * and no further: the whole graph below a view would pass on any reachable module's call. The
+ * guard's own definition matches `CALLS_GUARD` too, so it is excluded, or every importer wins.
  */
 const callsTheGuard = (view: AdminViewConfig): boolean => {
   const entry = resolveSpec(parsePayloadComponent(view.Component).path, IMPORT_MAP)
@@ -314,16 +286,10 @@ describe('every path-bearing admin view gates itself', { timeout: TIMEOUT }, () 
 })
 
 /**
- * The Install tab's registration (#1055).
- *
- * ⚠ **A document view, not a root one.** `isCustomAdminView` — and the guard
- * above it — only reach `admin.components.views`, so nothing there covers this
- * one. Payload routes to a document view only with read access to the row,
- * which for `clients` is the document-manager path, and `InstallView` re-reads
- * the row with `overrideAccess: false` anyway because it reveals the API key.
- *
- * Pinned because the whole feature is one config key: a `path` lost in a
- * refactor leaves the tab unroutable with every test still green.
+ * The Install tab's registration (#1055). ⚠ **A document view, not a root one**, so
+ * `isCustomAdminView` and the guard above it reach only `admin.components.views`; Payload gates
+ * a document view on read access to the row, and `InstallView` re-reads it with
+ * `overrideAccess: false` anyway. Pinned because a lost `path` unroutes the tab, tests green.
  */
 describe('the Install tab is registered on clients', { timeout: TIMEOUT }, () => {
   const installView = async () => {
@@ -355,10 +321,9 @@ describe('the Install tab is registered on clients', { timeout: TIMEOUT }, () =>
 
 /**
  * The readiness marker is a cross-repo wire shape no column holds, so `typescript.schema` is what
- * puts its interface in `payload-types.ts` for SahajAtlasWeb to sync (#1264). `tsc` already holds
- * the shape — `parseReadinessMarker` returns the generated type — but nothing holds the wiring:
- * drop the injector and the type goes with the next `generate:types`, while every other check
- * stays green until someone regenerates.
+ * puts its interface in `payload-types.ts` for SahajAtlasWeb to sync (#1264). `tsc` holds the
+ * shape, not the wiring: drop the injector and the type goes with the next `generate:types`,
+ * while every other check stays green until someone regenerates.
  */
 describe('the readiness marker reaches payload-types', { timeout: TIMEOUT }, () => {
   /** What `generate:types` hands the injectors: Payload's own definitions, already built. */

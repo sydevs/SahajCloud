@@ -8,11 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { GIT_SPEC_TIMEOUT_MS } from '../utils/gitSpecTimeout'
 
 /**
- * **A doc citing a file that does not exist costs nothing until a human reads
- * it and goes hunting.** `docs/rules/admin-ui.md` named a component that exists
- * nowhere in the repo, three times, and two paths that were the flat spelling
- * of a component which had since grown a folder (#860, #862). Nothing checked.
- *
+ * **A doc citing a file that does not exist costs nothing until a human reads it and
+ * goes hunting.** `docs/rules/admin-ui.md` named a component that exists nowhere, three
+ * times, and two paths flat-spelled for a component that had grown a folder (#860, #862).
  * Scope is tracked files, which is what can land on `main`.
  */
 
@@ -55,13 +53,10 @@ function inScopeDocs(tracked: Map<string, string>): string[] {
 }
 
 /**
- * Matching `<doc>:<line>:<cited path>` rows for every citation resolving to no
- * tracked file, or `[]`.
- *
- * A fenced block writes a path as a sample argument or a code comment, and a
- * `://` run makes it the tail of an upstream URL. Both name somebody else's
- * tree. Anything wanting a third exclusion is a sign the scope is wrong, not a
- * case to waive.
+ * Matching `<doc>:<line>:<cited path>` rows for every citation resolving to no tracked
+ * file, or `[]`. A fenced block writes a path as a sample argument or a code comment, and
+ * a `://` run makes it the tail of an upstream URL — both name somebody else's tree.
+ * Anything wanting a third exclusion is a sign the scope is wrong, not a case to waive.
  */
 function unresolvedCitations(cwd: string): string[] {
   const tracked = trackedFiles(cwd)
@@ -150,14 +145,10 @@ describe("every `src/…` path this repo's docs cite resolves", () => {
   )
 
   /**
-   * A guard that has never matched anything has not been tested: a regex typo,
-   * a `git ls-files` that cannot see the tree, and an exclusion that swallows
-   * everything all produce the green a clean tree does.
-   *
-   * `src/gone.tsx` pins the `x`, and `src/Real.tsx` pins that a resolving one
-   * stays unreported — `(ts|tsx)` fails both ways round. `src/fenced.ts`,
-   * `src/index.ts` and `src/vendored.ts` are each absent from the fixture's
-   * index, so an exclusion that stopped working would report them.
+   * A guard that has never matched anything has not been tested: a regex typo and an
+   * exclusion that swallows everything both produce a clean tree's green. `src/gone.tsx`
+   * pins the `x` and `src/Real.tsx` that a resolving one stays unreported; `src/fenced.ts`,
+   * `src/index.ts` and `src/vendored.ts` are untracked, so a dead exclusion reports them.
    */
   it(
     'reports a cited path no tracked file answers, and skips a fenced block, a URL tail and a symlink',

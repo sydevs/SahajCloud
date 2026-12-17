@@ -12,18 +12,10 @@ import {
 import { SRC, sourceOf } from '../utils/importGraph'
 
 /**
- * Lowering or removing `experimental.proxyClientMaxBodySize` is invisible: every
- * upload under Next's 10 MB default keeps working, and a larger one fails inside
- * Payload instead (#938). `next.config.ts` carries the mechanism.
- *
- * What is pinned is the ORDERING, not `cap >= each limit`. The latter holds even
- * for a limit above the request ceiling, which can never fire: that is how
- * `fileSize` sat at 100 MB inside a 50 MB request with this spec green.
- *
- * Payload's two ceilings are read from the module that declares them, not from
- * `payload.config.ts`, because importing that config builds the whole app. The
- * `set upload.<option>` cases keep the config honest about using them — a
- * literal typed back in would otherwise pass every comparison above it.
+ * Lowering or removing `experimental.proxyClientMaxBodySize` is invisible: every upload
+ * under Next's 10 MB default keeps working, and a larger one fails inside Payload
+ * instead (#938). `next.config.ts` carries the mechanism. What is pinned below is the
+ * ORDERING, not `cap >= each limit`, which holds even for a limit that can never fire.
  */
 describe('the upload size limits', () => {
   const cap = nextConfig.experimental?.proxyClientMaxBodySize
@@ -42,7 +34,8 @@ describe('the upload size limits', () => {
 
   it('keep one file inside the request that has to carry it', () => {
     // Strictly under: the boundary, the part headers and `_payload` ride along
-    // in the same body.
+    // in the same body. A `cap >= each limit` check instead let `fileSize` sit at
+    // 100 MB inside a 50 MB request with this spec green.
     expect(UPLOAD_FILE_SIZE_LIMIT).toBeLessThan(UPLOAD_REQUEST_SIZE_LIMIT)
   })
 
@@ -60,6 +53,10 @@ describe('the upload size limits', () => {
     expect(UPLOAD_SIZE_LIMIT_MESSAGE).toContain(`${UPLOAD_REQUEST_SIZE_LIMIT / 1024 / 1024} MB`)
   })
 
+  // Payload's two ceilings are read from the module that declares them, not from
+  // `payload.config.ts`, because importing that config builds the whole app. These cases
+  // keep the config honest about using them — a literal typed back in would pass every
+  // comparison above.
   it.each([
     ['requestSizeLimit', 'UPLOAD_REQUEST_SIZE_LIMIT'],
     ['fileSize', 'UPLOAD_FILE_SIZE_LIMIT'],

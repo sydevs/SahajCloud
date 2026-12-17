@@ -8,13 +8,10 @@ import { labelOf } from '@/lib/status'
 import { testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
-// The readiness section (src/globals/WeMeditateAppStatus/sections/appCards.ts)
-// fetches app-cards with exactly this narrowed select. These tests guard that
-// appCardChecks + labelOf still resolve correctly under it — a future check that
-// reads an unselected field would regress to a false "not ready" or a "#id" label.
-// app-cards carry their display name in the top-level `label` field (there is no
-// top-level title/name — those live inside the `default` view group), so labelOf
-// resolves to `label`.
+// The readiness section (src/globals/WeMeditateAppStatus/sections/appCards.ts) fetches app-cards
+// with exactly this narrowed select, so a check reading an unselected field would regress to a
+// false "not ready" or a "#id" label. app-cards carry their display name in the top-level
+// `label` (no top-level title/name — those sit in the `default` view group), so labelOf does too.
 const READINESS_SELECT = { _status: true, default: true, label: true } as const
 
 type LabelDoc = { id: number | string; title?: unknown; name?: unknown; label?: unknown }

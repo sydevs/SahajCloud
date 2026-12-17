@@ -31,14 +31,10 @@ let verifySignature: typeof import('@/plugins/storage/cloudflareStreamWebhook').
 let handleStreamWebhook: typeof import('@/plugins/storage/cloudflareStreamWebhook').handleStreamWebhook
 
 /**
- * The injected logger, mocked method-for-method off the real interface.
- *
- * Each method was `ReturnType<typeof vi.fn>`, which resolves the generic to its
- * *constraint* (`Mock<Procedure | Constructable>`) rather than its default — so
- * the mock was not callable as `(obj: object) => void` and every
- * `handleStreamWebhook({ logger })` call failed to typecheck (11 of #606
- * Phase 2's errors). Mapping over `WebhookLogger` also means a new method on
- * the interface breaks `makeLogger` here instead of going unmocked.
+ * The injected logger, mapped method-for-method off `WebhookLogger` — a new method
+ * on the interface then breaks `makeLogger` instead of going unmocked.
+ * `ReturnType<typeof vi.fn>` resolves the generic to its *constraint*, not its
+ * default, so the mock is not callable and nothing typechecks (#606).
  */
 type CapturedLogger = { [K in keyof WebhookLogger]: Mock<WebhookLogger[K]> }
 

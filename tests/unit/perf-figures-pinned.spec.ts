@@ -4,20 +4,10 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Two claims, each red on its own:
- *
- * 1. Every consumer doc states PERF.md's lane figure, so a re-measurement that stops at PERF.md
- *    reddens all four rather than passing quietly.
- * 2. Each tier target covers the measurement its own row is set from — Tier 2's cold gate, Tier
- *    1's slowest per-edit selection. The budgets once drifted an order of magnitude — `< 5 s`
- *    described a 59 s lane — because no command compared them to a run (#990).
- *
  * ⚠ **Timings are deliberately not asserted.** A wall-clock bound in the lane would redden on a
  * loaded runner and teach everyone to ignore it. What is pinned is agreement between the docs and
- * PERF.md, which only a re-measurement moves.
- *
- * Lane file and test counts are deliberately not pinned: pinning them made every PR that added a
- * spec edit PERF.md and four docs. Docs point at PERF.md instead of quoting the counts.
+ * PERF.md, which only a re-measurement moves. Lane file and test counts are not pinned either:
+ * pinning them made every PR that added a spec edit PERF.md and four docs.
  */
 
 const ROOT = resolve(__dirname, '../..')
@@ -65,12 +55,18 @@ function tierRow(tier: string): string {
   return row[0]
 }
 
+/** A re-measurement that stops at PERF.md reddens all four consumers instead of passing quietly. */
 describe('tests/PERF.md is the single writer of every tier timing', () => {
   it.each(CONSUMERS)('%s states PERF.md’s lane figure', (path) => {
     expect(read(path)).toContain(`${laneSeconds} s`)
   })
 })
 
+/**
+ * Each target is read from the tier's own row, so it covers the measurement that row is set from.
+ * The budgets once drifted an order of magnitude — `< 5 s` described a 59 s lane — because no
+ * command compared them to a run (#990).
+ */
 describe('each tier target covers its measurement in tests/PERF.md', () => {
   it('gives Tier 2 a target the gate named in its own row can meet', () => {
     const target = Number(capture(tierRow('2 — Pre-PR'), "Tier 2's target", /< (\d+) s/))

@@ -160,11 +160,10 @@ describe('proposalLeaves', () => {
   })
 
   /**
-   * ⚠ What the bound is sized for. `description` is `richText`, so a patch for
-   * it is a Lexical tree and the text nodes sit five levels down before any
-   * formatting — below the 6 the screening job's walk used, which is why
-   * adopting that number unchanged would have stopped scanning a column the
-   * create-time path list did reach.
+   * ⚠ What the bound is sized for. `description` is `richText`, so its patch is a
+   * Lexical tree whose text nodes sit five levels down before any formatting —
+   * under the 6 the screening job's walk used, so adopting that number unchanged
+   * would have stopped scanning a column the create-time path list did reach.
    */
   it('reaches the text node of a rich-text column', () => {
     const leaves = leavesOf({
@@ -188,9 +187,8 @@ describe('proposalLeaves', () => {
   /**
    * ⚠ The bound has to clear a real description, because tripping it is now a
    * refusal rather than a silent stop. Lexical banks about 11 string leaves per
-   * formatted paragraph — its own `type`, `mode` and `direction` keys, not the
-   * sender's prose — so the 200 this replaced turned an ordinary 20-paragraph
-   * blurb into a 400 asking the sender to simplify.
+   * formatted paragraph — `type`, `mode` and `direction` keys, not the sender's
+   * prose — so the 200 this replaced turned a 20-paragraph blurb into a 400.
    */
   it('scans a long formatted description without truncating, and still finds a link', () => {
     const text = (value: string, format = 0) => ({

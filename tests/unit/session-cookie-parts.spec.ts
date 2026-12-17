@@ -1,16 +1,13 @@
 /**
  * The session cookie, as a Server Action has to set it (#840).
  *
- * The redeem routes send a `Set-Cookie` header. The manager sign-in page's Server
- * Action cannot — it signs the preview admin in and then redirects — so it sets
- * the same cookie through `cookies().set`, which takes a name, a value and Next's
- * own options object.
+ * The redeem routes send a `Set-Cookie` header. The manager sign-in page's Server Action cannot
+ * — it signs the preview admin in and then redirects — so it sets the same cookie through
+ * `cookies().set`, which takes a name, a value and Next's own options object.
  *
- * ⚠ **What this pins is that the two are the SAME cookie.** A second derivation
- * of the name, the expiry or `secure` would drift from `generatePayloadCookie`'s,
- * and a session cookie wrong by one attribute fails only in a browser — nothing
- * in either lane would see it. So every assertion below reads the parts back
- * against the header string rather than against a literal.
+ * ⚠ **What this pins is that the two are the SAME cookie.** A second derivation of the name, the
+ * expiry or `secure` would drift from `generatePayloadCookie`'s, and a session cookie wrong by one
+ * attribute fails only in a browser. So every assertion reads the parts back against the header.
  */
 import { describe, expect, it } from 'vitest'
 

@@ -3,13 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { MAX_ATLAS_ROUTE_LENGTH, parseAtlasRoute } from '../../src/endpoints/atlas/seo/atlasRoute'
 
 /**
- * Route parsing for `GET /api/atlas/seo` (#645).
- *
- * The rule under test is not ours alone — it is the widget's `resolveStack`
- * applied to the same `?atlas=` string. A host that renders a route server-side
- * and the widget that upgrades over it must agree on which document that route
- * names, so the cases below are written as "what does the widget do with this",
- * not "what did we happen to implement".
+ * Route parsing for `GET /api/atlas/seo` (#645). The rule is not ours alone: it is
+ * the widget's `resolveStack` over the same `?atlas=` string, and a host rendering
+ * a route server-side must name the document the widget would. So the cases read
+ * as "what does the widget do with this", not what we happened to implement.
  */
 describe('parseAtlasRoute', () => {
   it('names the world list for `/world`, a reserved word that is not dropped', () => {
@@ -52,11 +49,10 @@ describe('parseAtlasRoute', () => {
       expect(parseAtlasRoute('/gb/100%')).toEqual({ kind: 'region', slug: '100%' })
     })
 
-    // Once place slugs carry native letters, the same word has two spellings,
-    // and the two sibling parsers both compose to NFC — the widget's `safeDecode`
-    // (sydevs/SahajAtlasWeb `src/lib/shape/path.ts`) and We Meditate's
-    // `canonicalAtlasRoute`. A route arriving in NFD has to name the same region
-    // here, or a host's canonical describes a document its body does not.
+    // A place slug with native letters has two spellings, and both sibling parsers
+    // compose to NFC — the widget's `safeDecode` (sydevs/SahajAtlasWeb
+    // `src/lib/shape/path.ts`) and We Meditate's `canonicalAtlasRoute`. An NFD route
+    // must name the same region here, or a host's canonical names another document.
     describe('decomposed (NFD) spellings', () => {
       const nfc = 'universit\u00e4t-trier'
       const nfd = 'universita\u0308t-trier'

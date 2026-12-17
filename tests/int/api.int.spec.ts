@@ -332,12 +332,9 @@ describe('API', () => {
       // Before the fix, internal relationship-population sub-reads had fresh contexts,
       // causing the deduplication tracker to fail and multiple UPDATEs to fire.
 
-      // Create a meditation and a user-choice that references it, so a depth>=1
-      // read fans out into an internal population sub-read (meditations also carry
-      // the usage hook). Pre-fix, that sub-read ran under a fresh context that
-      // defeated the afterRead dedup tracker and double-counted. Post-fix,
-      // beforeOperation counts the top-level read once and skips the
-      // currentDepth-bearing populate sub-read.
+      // A user-choice referencing a meditation makes a depth>=1 read fan out into an internal
+      // population sub-read, and meditations carry the usage hook too. `beforeOperation` counts
+      // the top-level read once and skips the `currentDepth`-bearing populate sub-read.
       const meditation = await testData.createMeditation(payload, undefined, {
         title: 'Test Meditation for Usage Tracking',
       })
