@@ -1,6 +1,5 @@
 'use client'
 
-import type { Appearance } from '@/lib/clients/appearance'
 import type { PlatformId, Step, TrackId } from './steps'
 import type { InstallValues } from './templates'
 
@@ -10,6 +9,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
 import { payloadFetcher, sendJson } from '@/components/admin/helpers/payloadApi'
 import { ToggleGroup } from '@/components/admin/ToggleGroupField/ToggleGroup'
+import type { Appearance } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { EmbedHeight } from '@/lib/clients/site'
 import {

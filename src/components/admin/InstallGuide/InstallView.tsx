@@ -1,4 +1,3 @@
-import type { Appearance } from '@/lib/clients/appearance'
 import type { DocumentViewServerProps } from 'payload'
 
 import { Gutter, SetDocumentStepNav } from '@payloadcms/ui'
@@ -7,6 +6,7 @@ import { executeAccess } from 'payload'
 import { formatAdminURL } from 'payload/shared'
 import React from 'react'
 
+import type { Appearance } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { ownedHost } from '@/lib/clients/site'
 import { serverEnv } from '@/lib/env/server'

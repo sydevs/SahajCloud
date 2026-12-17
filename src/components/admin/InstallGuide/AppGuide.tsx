@@ -1,6 +1,5 @@
 'use client'
 
-import type { Appearance } from '@/lib/clients/appearance'
 import type { AppTrack } from './appSteps'
 import type { BannerContent, Milestone, StepStatus } from './installModel'
 
@@ -9,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import React, { useState } from 'react'
 
 import { ToggleGroup } from '@/components/admin/ToggleGroupField/ToggleGroup'
+import type { Appearance } from '@/lib/clients/appearance'
 
 import { APP_TRACKS, appSteps } from './appSteps'
 import styles from './InstallGuide.module.css'
