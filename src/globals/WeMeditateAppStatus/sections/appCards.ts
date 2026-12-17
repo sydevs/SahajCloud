@@ -85,11 +85,9 @@ export const appCardsSection: SectionSpec<WeMeditateAppStatusConfig, Ctx> = {
 
     let otherDocs: DocumentReport[] = []
     if (enPublishedIds.size > 0) {
-      // Fetch the latest per-locale content for the non-launch-critical cards
-      // using a small `not_in` filter, then keep only those published in
-      // English. We deliberately avoid an `id: { in: [...] }` list here: with
-      // many cards that IN-list exceeds D1's 100-bound-variable cap
-      // ("too many SQL variables"), which 404s the whole status global.
+      // `not_in` rather than an `id: { in: [...] }` list: with many cards that
+      // IN-list exceeds D1's 100-bound-variable cap ("too many SQL variables"),
+      // which 404s the whole status global.
       const otherLocaleWhere: Where | undefined =
         launchCriticalIds.length > 0 ? { id: { not_in: launchCriticalIds } } : undefined
       const { docs: otherCardDocs } = await payload.find({

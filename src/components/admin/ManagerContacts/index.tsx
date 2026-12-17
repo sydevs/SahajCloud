@@ -16,8 +16,7 @@ import { LiveManagerContacts } from './LiveManagerContacts'
  *
  * ⚠ Each field also declares an empty `afterInput`, or Payload renders a
  * `Description` once and keeps it through a save (`renderField`'s
- * `hasBeforeOrAfterInput`). The cost: these reads run on every form-state
- * request.
+ * `hasBeforeOrAfterInput`). The cost: these reads run on every form-state request.
  */
 export default async function ManagerContacts({
   collectionSlug,

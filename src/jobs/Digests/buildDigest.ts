@@ -32,15 +32,13 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /**
  * When each pace sends, and how far back its window reaches with no watermark.
  *
- * ⚠ **One schedule, three paces**, decided from the same 07:00 UTC run: three
- * schedules would send a Weekly manager two emails on a Monday the 1st. Both
- * anchors are absolute — Monday, and the 1st — never "seven days since the last
- * one", which drifts on every missed run.
- *
- * ⚠ **Keyed by `SummaryFrequency`**, so a fourth cadence fails `tsc` here rather
- * than leaving every manager who picks it unmailed. `Immediate`, `Never` and a
- * retired pace are in no row, so are never due.
+ * ⚠ **One schedule, three paces**, decided from the same 07:00 UTC run: three schedules
+ * would send a Weekly manager two emails on a Monday the 1st. Both anchors are absolute —
+ * Monday, and the 1st — never "seven days since the last one", which drifts on a missed run.
  */
+// ⚠ **Keyed by `SummaryFrequency`**, so a fourth cadence fails `tsc` here rather than
+// leaving every manager who picks it unmailed. `Immediate`, `Never` and a retired pace are
+// in no row, so are never due.
 const PACES: Record<SummaryFrequency, { days: number; due(now: Date): boolean }> = {
   Daily: { days: 1, due: () => true },
   Weekly: { days: 7, due: (now) => now.getUTCDay() === 1 },
@@ -168,12 +166,11 @@ function arrivedSince(item: OpenItem, since: Date): boolean {
 }
 
 /**
- * An admin's closing lines: sign-ups filed as spam in the last week, and
- * deliveries that never went out.
+ * An admin's closing lines: sign-ups filed as spam in the last week, and deliveries that
+ * never went out.
  *
- * Each is a count with a link rather than a row per item — neither is work for
- * the person reading, and both are counted over rows the open-items list above
- * already carries one by one.
+ * Each is a count with a link rather than a row per item — neither is work for the person
+ * reading, and the open-items list above already carries both one by one.
  */
 async function closingNotesFor(
   req: PayloadRequest,
@@ -194,16 +191,14 @@ async function closingNotesFor(
 /**
  * Build one manager's email for one role, holding only what is due.
  *
- * ⚠ **A section that throws is counted and left out**, never allowed to empty
- * the email: a manager whose statistics query fails should still get their open
- * items. The count rides out in the run's output so a silently degraded email
- * is visible in the job row.
+ * ⚠ **A section that throws is counted and left out**, never allowed to empty the email: a
+ * manager whose statistics query fails should still get their open items. The count rides
+ * out in the run's output, so a silently degraded email is visible in the job row.
  *
- * ⚠ **Open items is one list, however many paces contribute to it.** At the
- * `open_items` pace it is the whole list; at the `new_proposals` pace the
- * proposals that arrived since that key's own watermark join it, and for an
- * admin the refused sign-ups do the same at theirs. Three sections would mean
- * one listing appearing twice in one email, under two headings.
+ * ⚠ **Open items is one list, however many paces contribute to it.** At the `open_items`
+ * pace it is the whole list; at `new_proposals` the proposals since that key's own watermark
+ * join it, and for an admin the refused sign-ups do the same. Three sections would mean one
+ * listing appearing twice in one email, under two headings.
  */
 export async function buildDigest(args: {
   manager: Manager

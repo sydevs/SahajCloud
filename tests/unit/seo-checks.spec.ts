@@ -23,18 +23,10 @@ import {
 } from '../../src/lib/embedVerification/seoChecks'
 
 /**
- * The post-install SEO checks (#1055).
- *
- * ⚠ **Fixture pre-mortem.** Two shapes are assumed, and both are declared as
- * the real types so a drift is a compile error rather than a passing test about
- * a shape nothing returns:
- *
- * - `AtlasSeoDocument` — the discriminated union in
- *   `src/endpoints/responseTypes.ts`, so a region carries `content.events` with
- *   `title`, and the root carries `content.paragraphs`.
- * - `VerifiedEmbed` — the `verified` snapshot on a page's record, whose required
- *   keys are `domain`, `mount` and `at` (checked against `mapPageRecordSchema`
- *   in `src/collections/Clients/Clients.ts`).
+ * The post-install SEO checks (#1055). ⚠ **Fixture pre-mortem.** Both assumed shapes are declared
+ * as the real types, so a drift is a compile error rather than a passing test about a shape nothing
+ * returns: `AtlasSeoDocument`, the union in `src/endpoints/responseTypes.ts`, and `VerifiedEmbed`,
+ * checked against `mapPageRecordSchema` in `src/collections/Clients/Clients.ts`.
  */
 
 const PAGE_URL = 'https://sahajayoga.ca/classes/ca/ontario'

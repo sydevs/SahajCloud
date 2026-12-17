@@ -1,16 +1,13 @@
 /**
  * The wiring, not the behaviour
  *
- * `withLocalizedRoleAuth` decides WHICH collections get the auth strategy and
- * the three auth-response hooks. That decision moved out of `Managers.ts` (an
- * explicit list of four wiring points) and into a predicate over the collection
- * config — which is more robust but also silent: a predicate that stops matching
- * takes the whole of #665's fix offline and no behavioural test in this lane
- * would notice, because nothing in this lane authenticates.
+ * `withLocalizedRoleAuth` decides WHICH collections get the auth strategy and the
+ * three auth-response hooks, through a predicate over the collection config. A
+ * predicate that stops matching takes the whole of #665's fix offline silently:
+ * nothing in this lane authenticates, so no behavioural test here would notice.
  *
- * The integration lane covers what the strategy DOES (`role-based-access.int.spec.ts`
- * authenticates for real). These cover only that it is attached at all, and to
- * the right collections.
+ * `role-based-access.int.spec.ts` covers what the strategy DOES. These cover only
+ * that it is attached at all, and to the right collections.
  */
 
 import type { CollectionConfig } from 'payload'
@@ -21,13 +18,9 @@ import { withLocalizedRoleAuth } from '../../src/plugins/access/localizedRolesAu
 
 /**
  * An auth collection with a localized `roles` field — the shape `Managers` has.
- *
- * ⚠ **`roles` is inside a `tabs` field, and that is the point.** The real
- * `Managers` config nests it exactly this way, and the first version of this
- * fixture put it at the top level instead — so the spec passed against a
- * predicate that could not find the real field, and CI's integration lane was
- * what caught it. A fixture that is easier to write than the real config is not
- * covering the real config.
+ * ⚠ **`roles` is inside a `tabs` field, and that is the point.** A flatter
+ * fixture passes against a predicate that cannot find the real field, and only
+ * the integration lane catches that.
  */
 const managersLike: CollectionConfig = {
   slug: 'managers',

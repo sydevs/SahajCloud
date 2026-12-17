@@ -5,12 +5,10 @@ import { getPayload } from 'payload'
 import { flushCachePurges } from '@/plugins/cache'
 
 /**
- * The adapter properties the boot turns off, asserted present before they are written.
- *
  * ⚠ **Presence is the only check worth making.** A write to a renamed key lands on a fresh
- * property and reads back as whatever it was set to, so reading one back proves nothing. `connect`
- * pushes the dev schema, or applies `prodMigrations` under `NODE_ENV=production`, so a Payload
- * rename has to fail here rather than leave an operator script a schema writer against production.
+ * property and reads back as set, so reading one back proves nothing. `connect` pushes the dev
+ * schema, or applies `prodMigrations` under `NODE_ENV=production`, so a Payload rename must fail
+ * here rather than hand an operator script a schema push against production.
  */
 const SCHEMA_KEYS = ['push', 'prodMigrations', 'connect'] as const
 

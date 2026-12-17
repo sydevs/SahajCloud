@@ -2,34 +2,14 @@
 /**
  * Scheduled cleanup of preview-namespaced storage assets (issue #432).
  *
- * Non-production deployments (Railway PR previews, staging) mark every
- * upload with a `preview-` marker: an object-ID or key prefix for
- * Cloudflare Images and R2, and a `meta.env=preview` tag for Cloudflare
- * Stream (see `src/plugins/storage/previewIsolation.ts`). This script
- * deletes those marked assets once they pass `--days` in age, so preview
- * test uploads do not build up in the shared Cloudflare account or R2
- * bucket.
+ * Non-production deployments (Railway PR previews, staging) mark every upload with a `preview-`
+ * marker: an object-ID or key prefix for Cloudflare Images and R2, a `meta.env=preview` tag for
+ * Cloudflare Stream (`src/plugins/storage/previewIsolation.ts`). A production asset carries no
+ * marker, so `isReapablePreviewAsset` never reaps one. A dry run unless `--apply` is passed.
  *
- * Safety: this script deletes an asset only when it is both
- * preview-marked and older than the cutoff (`isReapablePreviewAsset`).
- * Production assets carry no marker and are never touched. The script
- * defaults to a dry run. Pass `--apply` to delete for real.
- *
- * Usage:
- *   pnpm tsx scripts/cleanup-preview-assets.ts                  # dry run, 7-day cutoff
- *   pnpm tsx scripts/cleanup-preview-assets.ts --apply          # actually delete
- *   pnpm tsx scripts/cleanup-preview-assets.ts --days 3 --apply
- *
- * Env required (all three):
- *   CLOUDFLARE_ACCOUNT_ID
- *   CLOUDFLARE_API_KEY   one token covering Images:Edit, Stream:Edit, and
- *                        R2 Object Read & Write — see `r2CredentialsFromToken`
- *   R2_BUCKET
- * Optional:
- *   R2_JURISDICTION      `eu` or `fedramp`, when the bucket was created
- *                        with one. Not a secret; set it in the
- *                        workflow. A jurisdictional bucket cannot be
- *                        reached on the default host.
+ * `CLOUDFLARE_API_KEY` is one token covering Images:Edit, Stream:Edit and R2 Object Read & Write
+ * (`r2CredentialsFromToken`). `R2_JURISDICTION` (`eu` or `fedramp`) is needed where the bucket was
+ * created with one, which the default host cannot reach; it is no secret, so the workflow sets it.
  */
 import { DeleteObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3'
 import { z } from 'zod'
@@ -169,13 +149,11 @@ async function reapImages(
 }
 
 /**
- * Reap preview-marked Cloudflare Stream videos older than the cutoff.
- * Cloudflare assigns Stream UIDs, so the marker lives in
- * `meta.env=preview` instead.
+ * Reap preview-marked Cloudflare Stream videos older than the cutoff. Cloudflare assigns Stream
+ * UIDs, so the marker lives in `meta.env=preview` instead.
  *
- * Note: `GET /stream` returns only the most recent ~1000 videos. Preview
- * video uploads are rare, since smoke tests do not upload video, so one
- * listing is enough. This script logs a warning if the cap is reached.
+ * `GET /stream` returns only the most recent ~1000 videos, and preview video uploads are rare
+ * since smoke tests upload none, so one listing is enough; reaching the cap logs a warning.
  */
 async function reapStream(
   accountId: string,
@@ -230,11 +208,10 @@ async function r2CredentialsFromToken(
   accountId: string,
   apiKey: string,
 ): Promise<{ accessKeyId: string; secretAccessKey: string }> {
-  // ⚠ **A refused scope has to come back as a value, not a throw.**
-  // `r2AccessKeyId` tries the account-scoped verify path and then the
-  // user-scoped one, and a token that only accepts the second answers the first
-  // with a 403 — so letting `cfFetch` throw would abort on the path that is
-  // meant to fail.
+  // ⚠ **A refused scope has to come back as a value, not a throw.** `r2AccessKeyId` tries the
+  // account-scoped verify path and then the user-scoped one, and a token that accepts only the
+  // second answers the first with a 403 — so letting `cfFetch` throw would abort on the path
+  // that is meant to fail.
   const tolerant = async (path: string): Promise<unknown> => {
     try {
       return await cfFetch('GET', path)

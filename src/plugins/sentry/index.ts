@@ -1,16 +1,5 @@
 /**
- * Sentry Plugin
- *
  * Server-side error tracking for Payload operations via @sentry/nextjs.
- *
- * @example
- * ```typescript
- * import { sentryPlugin } from '@/plugins/sentry'
- *
- * plugins: [
- *   sentryPlugin({ enabled: true }),
- * ]
- * ```
  *
  * ⚠ None of `capture`, `captureFailure` or `reportHandlerFailure` is here.
  * `captureFailure`'s callers outside this folder — the managers sign-in action

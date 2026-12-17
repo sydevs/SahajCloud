@@ -7,13 +7,11 @@ import { livePreviewUnavailableUrl, type ServerResolvedReason } from './unavaila
  * Prefixes a WeMeditate Web path with its locale.
  *
  * ⚠ **WeMeditateWeb derives the locale from the PATH and nowhere else.**
- * `pages/+onBeforeRoute.ts` matches `^/([a-z]{2}(?:-[A-Z]{2})?)(?:/(.*))?$`;
- * nothing in that repo reads a `locale` query parameter. Passing one leaves a
- * translator's panel silently rendering English while they edit another
- * locale — no error, just the wrong copy.
+ * `pages/+onBeforeRoute.ts` matches `^/([a-z]{2}(?:-[A-Z]{2})?)(?:/(.*))?$`, and
+ * nothing there reads a `locale` query parameter. Passing one leaves a
+ * translator's panel rendering English while they edit another locale.
  *
- * English takes no prefix: `/en/x` 301s to `/x`, so prefixing it costs a
- * redirect for nothing.
+ * English takes no prefix: `/en/x` 301s to `/x`.
  *
  * The atlas is the opposite and correctly keeps `?locale=` — it reads the
  * parameter through i18next's `lookupQuerystring`.
@@ -25,21 +23,15 @@ export function wmWebLocalePath(path: string, localeCode: string): string {
 /**
  * Composes the URL the Live Preview panel points at.
  *
- * Every `admin.livePreview.url` goes through here, so the shape of a preview
- * URL is stated once. Before this there were six hand-built templates, three
- * reading raw `process.env` and three reading `serverEnv`, and they had already
- * drifted — different parameter orders, different null handling, one reading
- * `data.locale` where the others read the `locale` argument.
+ * Every `admin.livePreview.url` goes through here, so a preview URL's shape is stated once.
  *
  * ⚠ **Never returns `null`.** A falsy URL makes Payload close the panel *and*
  * persist `editViewType: 'default'` as that editor's preference, so preview is
  * off next time they open any document of that collection. Every failure lands
- * on the "unavailable" page instead, which explains itself. See
- * `unavailable.ts`.
+ * on `unavailable.ts`'s page instead, which explains itself.
  *
  * ⚠ **Never throws.** `handleLivePreview` swallows an exception into a logger
- * call, so a throwing composer surfaces as "the panel vanished" plus a line
- * nobody reads.
+ * call, so a throwing composer surfaces as "the panel vanished".
  */
 export async function livePreviewUrl(opts: {
   /** Origin of the consumer site, with no trailing slash. */
@@ -47,11 +39,9 @@ export async function livePreviewUrl(opts: {
   /**
    * Path within that site, or `null` when the document has no address yet.
    *
-   * A leading slash is optional and normalised away: the atlas composers
-   * (`buildRegionWebPath`, `buildEventWebPath`) return `/belgium/antwerp`
-   * while the page one returns `cs/about`, because each matches the shape its
-   * own `webPath` publishes. Normalising here means neither has to change to
-   * suit the other.
+   * A leading slash is optional and normalised away: `buildRegionWebPath` and
+   * `buildEventWebPath` return `/belgium/antwerp` while the page composer returns
+   * `cs/about`, each matching the shape its own `webPath` publishes.
    */
   path: string | null
   /**

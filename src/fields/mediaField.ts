@@ -28,13 +28,11 @@ export function mediaField(options: MediaFieldOptions): UploadField {
     : undefined
 
   /**
-   * Supplying a validator at all is what stops Payload installing its own,
-   * which re-judges a stored id (`relationUnchanged`). It is left only
-   * `required`, which is meant to follow the condition.
+   * Supplying a validator at all stops Payload installing its own, which re-judges a stored
+   * id (`relationUnchanged`). It is left only `required`, meant to follow the condition.
    *
-   * ⚠ `filterOptions: undefined` is load-bearing: Payload spreads the whole
-   * field into a validator's options, so omitting the key would pass the field's
-   * own and state the tag rule a second time.
+   * ⚠ `filterOptions: undefined` is load-bearing: Payload spreads the whole field into a
+   * validator's options, so omitting the key would state the tag rule a second time.
    */
   const validate: UploadFieldValidation | undefined = tagName
     ? async (value, validateOptions) => {
@@ -50,14 +48,11 @@ export function mediaField(options: MediaFieldOptions): UploadField {
     : undefined
 
   /**
-   * ⚠ **The tag is enforced here, not in `validate`** — a validator is skipped
-   * under a false `admin.condition`, a field hook is not, and the full argument is
-   * in `src/collections/AGENTS.md` (#1314, #1329).
+   * ⚠ **The tag is enforced here, not in `validate`** — a validator is skipped under a
+   * false `admin.condition`, a field hook is not (`src/collections/AGENTS.md`, #1314, #1329).
    *
-   * Two consequences of living in a hook. A refusal aborts the save instead of
-   * joining Payload's error pass, so a caller with two bad fields hears about one
-   * at a time. And a duplicate is a create with no `previousValue`, so a row whose
-   * stored image has since lost the tag is copied only after the tag is restored.
+   * Two costs of the hook: a refusal aborts the save instead of joining Payload's error pass,
+   * and a duplicate has no `previousValue`, so an image that lost the tag blocks the copy.
    */
   const hooks: UploadField['hooks'] | undefined = tagName
     ? {

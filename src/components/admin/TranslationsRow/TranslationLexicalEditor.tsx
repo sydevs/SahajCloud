@@ -32,10 +32,8 @@ import { clientLogger } from '@/lib/logger/clientLogger'
 /**
  * A minimal controlled Lexical editor for a richText translation key, with
  * `basicRichTextEditor`'s Bold, Italic and Link. Payload's own Lexical pipeline
- * needs a server-built `editorConfig`, which a client-only field cannot reach.
- * Links are stored in Payload's shape, `fields: { linkType: 'custom', url,
- * newTab }`; `LinkNode` comes from the package's client entry, which keeps its
- * server-only dependencies out.
+ * needs a server-built `editorConfig`, which a client-only field cannot reach, and
+ * `LinkNode` comes from the client entry, which leaves its server-only deps behind.
  */
 
 export type TranslationLexicalValue = SerializedEditorState | null | undefined

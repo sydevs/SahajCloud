@@ -20,41 +20,15 @@ import {
 import { isScreeningResult, VERDICT_NOTES } from './verdicts'
 
 /**
- * Async screening for a fresh submission of any type — the deep checks that do
- * not belong in the request path, then a hand-off to delivery.
+ * Async screening for a fresh submission of any type — the deep checks that do not
+ * belong in the request path, then a hand-off to delivery. The request path has
+ * already run the cheap checks through the write-guard plugin; this adds what costs
+ * real time or a second query: the admin-set block on the sender's Registrant record,
+ * an MX lookup (fail-open on DNS trouble), cross-intake sender history, and content
+ * screening of a proposal's patch, which no create-time scan reaches.
  *
- * Replaces `ScreenUserMessages` and `ScreenEventSubmissions`, which duplicated
- * about 38 lines of MX checking between them and could not share a sender's
- * history at all. The request path has already run the cheap checks (Turnstile,
- * the disposable-domain list, the URL scan over `submissionData`) through the
- * write-guard plugin. This adds what costs real time or a second query:
- *
- * 1. the **admin-set block** on the sender's Registrant record, which is the
- *    lasting half of what `repeat_sender` does for 24 hours at a time;
- * 2. a disposable-list re-check plus an **MX lookup** on the sender's address
- *    (fail-open on DNS trouble);
- * 3. **cross-intake sender history** — what this person has had refused lately,
- *    whatever intake they used, which is the whole point of one table;
- * 4. for a proposal alone, **content screening of the proposed patch**, which
- *    no create-time scan reaches.
- *
- * ⚠ **A machine refusal is `spam`, never `rejected`.** `rejected` is a
- * manager's decline, and everything that counts abuse selects `spam` — see
- * `verdicts.ts`. The verdict says which check refused; the status says who did.
- *
- * ⚠ **A refused registration is flagged, never unwound.** It becomes
- * `spam`, which excludes it from reminders and fullness counts
- * (`src/lib/registrations/active.ts`), and nothing is undone: the row stands,
- * any email already sent stands, and no job ever recalls an email. The admin's
- * home and digest list it while it stays `spam`, which is how a real mistake
- * reaches someone who can unwind it.
- *
- * Known gap, filed separately: the duplicate-body check is scoped to one
- * sender, because the cross-sender version needs a queryable `bodyHash` column
- * that `user-submissions` does not have.
- *
- * Queued per-submission by `queueScreening`; the `screening`
- * queue's 15-minute autoRun retries anything a crash dropped.
+ * Queued per submission by `queueScreening`; the `screening` queue's 15-minute
+ * autoRun retries anything a crash dropped.
  */
 export const ScreenSubmissions: TaskConfig<'screenSubmission'> = {
   slug: 'screenSubmission',
@@ -125,6 +99,9 @@ export const ScreenSubmissions: TaskConfig<'screenSubmission'> = {
         ...common,
       })
     } else {
+      // ⚠ **A machine refusal is `spam`, never `rejected`.** `rejected` is a manager's
+      // decline, and everything that counts abuse selects `spam` (`verdicts.ts`). The
+      // verdict says which check refused; the status says who did.
       await transition({
         payload,
         machine: SUBMISSION_MACHINE,
@@ -153,6 +130,10 @@ export const ScreenSubmissions: TaskConfig<'screenSubmission'> = {
       req,
     })
 
+    // ⚠ **A refused registration is flagged, never unwound.** `spam` excludes it from
+    // reminders and fullness counts (`src/lib/registrations/active.ts`), but the row and
+    // any email already sent both stand. The admin home and digest list it while it stays
+    // `spam`, which is how a real mistake reaches someone who can unwind it.
     if (!passed) return { output: { verdict, status: 'spam' } }
 
     // Delivery is a separate task, not the rest of this handler: a transport
@@ -165,11 +146,9 @@ export const ScreenSubmissions: TaskConfig<'screenSubmission'> = {
       req,
     })
 
-    // Deferred for the same reason the create hook defers: this row is queued
-    // inside the job's own transaction, so without it delivery waits for the
-    // next autoRun. Harmless for the rows this phase serves — it is Phase 3,
-    // where a registrant's confirmation moves behind this queue, that would
-    // feel a fifteen-minute wait.
+    // `afterCommit`, because this row is queued inside the job's own transaction:
+    // without it delivery waits for the next autoRun, a fifteen-minute wait that
+    // starts to matter once a registrant's confirmation moves behind this queue.
     runQueueSoon({
       payload,
       queue: 'screening',

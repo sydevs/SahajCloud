@@ -28,18 +28,10 @@ interface NoticeConfig {
 }
 
 /**
- * What each stage says, declared once for every stage.
- *
  * ⚠ **An exhaustive `Record`, with `null` for the stages that say nothing.** A
- * `Partial` leaves a stage added later silently banner-less, which is the same
- * failure `bucketForEvent`'s `default:` had (#624, #1121). `verified` and an
- * unsaved document are the two silences.
- *
- * Every ladder banner tells the manager to **republish** — saving the event
- * runs the verify-on-save hook, which re-opens the verification cycle (and
- * publishing an unpublished/expired event also restores its public listing).
- * The pre-adoption pair (`unverified` / `denied`) instead tells them to
- * **assign a manager**, which adopts the listing and publishes it.
+ * `Partial` leaves a stage added later silently banner-less, the same failure
+ * `bucketForEvent`'s `default:` had (#624, #1121). `verified` and an unsaved
+ * document are the two silences.
  */
 const NOTICES: Record<VerificationStage, NoticeConfig | null> = {
   verified: null,
@@ -53,6 +45,8 @@ const NOTICES: Record<VerificationStage, NoticeConfig | null> = {
     message: ({ votes }) =>
       `This event was unpublished after attendee feedback${votes}. Assign a manager to adopt it — that verifies the listing and puts it back on the map.`,
   },
+  // Republishing is what verifies: saving runs the verify-on-save hook, which
+  // re-opens the verification cycle.
   reminded: {
     severity: 'warning',
     message: ({ dueDate: due }) =>

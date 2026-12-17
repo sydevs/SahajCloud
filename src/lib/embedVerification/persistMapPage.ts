@@ -4,26 +4,10 @@ import type { MapPageRecord } from '@/lib/clients/verification'
 import { getPgPool, quotedDbSchema } from '@/plugins/usage'
 
 /**
- * Store one verification pass's outcome for **one map page**, for the nightly
- * job and for a press of Check alike (#1055, #1396).
- *
- * ⚠ **One key per write, and only while that key still holds the state the fold
- * was computed from.** Every page now lives in one column, so a whole-column
- * write would make a Check on the atlas address and the same night's run over
- * the other languages discard each other for no reason. `jsonb_set` touches
- * one key and the condition reads one key, so two writers only ever contend
- * over the same page. A lost race there is reported, never retried: the other
- * writer looked at that page later.
- *
- * `IS NOT DISTINCT FROM` is what makes a page no check has loaded (`->` answers
- * SQL NULL) a condition like any other.
- *
- * ⚠ **Raw SQL on the pool, not `payload.update`.** The usage plugin increments
- * `usage_daily_requests` on these same rows on its own connection, and holding
- * one inside a request transaction is what deadlocked `POST
- * /api/clients/report` (fixed in 1554fcb1). It skips the column's JSON Schema
- * validator, which is safe because the value is `nextVerificationState`'s own
- * output and no caller-supplied shape reaches it.
+ * ⚠ **One key per write, and only while that key still holds the state the fold was computed
+ * from.** Every page lives in one column, so a whole-column write would make a Check on the atlas
+ * address and the same night's run over the other languages discard each other for no reason.
+ * `IS NOT DISTINCT FROM` makes a page no check has loaded (`->` answers SQL NULL) a condition.
  */
 const updateSql = (quotedSchema: string) => `
   UPDATE ${quotedSchema}.clients
@@ -34,6 +18,17 @@ const updateSql = (quotedSchema: string) => `
     AND coalesce(canonical_pages, '{}'::jsonb) -> $1 IS NOT DISTINCT FROM $6::jsonb
 `
 
+/**
+ * Store one verification pass's outcome for **one map page**, for the nightly job and for a press
+ * of Check alike (#1055, #1396). Two writers only ever contend over the same page, and a lost race
+ * there is reported, never retried: the other writer looked at that page later.
+ *
+ * ⚠ **Raw SQL on the pool, not `payload.update`.** The usage plugin increments
+ * `usage_daily_requests` on these same rows on its own connection, and holding one inside a request
+ * transaction is what deadlocked `POST /api/clients/report` (fixed in 1554fcb1). It skips the
+ * column's JSON Schema validator, which is safe because the value is `nextVerificationState`'s own
+ * output and no caller-supplied shape reaches it.
+ */
 export async function persistMapPage(args: {
   req: PayloadRequest
   clientId: number
@@ -67,17 +62,15 @@ export async function persistMapPage(args: {
 }
 
 /**
- * Drop the records of pages a pass no longer has any reason to keep — a page
- * taken off the site stops being reported, and its record would otherwise
- * outlive it.
+ * Drop the records of pages a pass no longer has any reason to keep — a page taken off the site
+ * stops being reported, and its record would otherwise outlive it.
  *
- * ⚠ **`stale` must never name the atlas address**, whose record is the one
- * ownership, routing and the search checks are read from. The caller builds the
- * list from the keys its own read returned, minus that page and the candidates
- * it just checked.
+ * ⚠ **`stale` must never name the atlas address**, whose record is the one ownership, routing and
+ * the search checks are read from. The caller builds the list from the keys its own read returned,
+ * minus that page and the candidates it just checked.
  *
- * `jsonb - text[]` deletes keys only, so a Check landing meanwhile keeps every
- * other page — the same reason `forget-page` writes this shape.
+ * `jsonb - text[]` deletes keys only, so a Check landing meanwhile keeps every other page — the
+ * same reason `forget-page` writes this shape.
  */
 export async function pruneMapPages(args: {
   req: PayloadRequest

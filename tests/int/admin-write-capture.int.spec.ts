@@ -1,21 +1,15 @@
 /**
  * The facts about a real Payload write that the unit lane can only assume.
  *
- * One: that `data.errors[].path` is where a failing field's name lives — a
- * stubbed error that is wrong about the shape passes while production reports
- * no field at all, which is the gap #1039 is about.
+ * One: that `data.errors[].path` is where a failing field's name lives — a stubbed error wrong
+ * about the shape passes while production reports no field at all (#1039).
  *
- * Two: that `createLocalReq` **preserves** a `REST` stamp into a Local API
- * call. The whole gate rests on it. Nothing in this repo sets that property, so
- * only a real `payload.create` can show it still holds after a Payload bump.
+ * Two: that `createLocalReq` **preserves** a `REST` stamp into a Local API call. Nothing here
+ * sets that property, so only a real `payload.create` shows the gate still holds after a bump.
  *
- * `pages` is the collection that reaches the autosave create-on-open, and
- * `title` is its one required field.
- *
- * Three: that the job runner reads each task's handler off the live config, so
- * the wrapper `onInit` installs is the one a job runs, and that the job it hands
- * the handler counts prior tries in `taskStatus` — the final-attempt rule's
- * one input.
+ * Three: that the job runner reads each task's handler off the live config, so the wrapper
+ * `onInit` installs is the one a job runs, and that the job counts prior tries in `taskStatus` —
+ * the final-attempt rule's one input.
  */
 import type { Payload, PayloadRequest } from 'payload'
 

@@ -77,22 +77,13 @@ const CheckRow: React.FC<{ item: PanelItem }> = ({ item }) => {
 
 /**
  * Advisory listing-quality recommendations, in the Event sidebar above Legacy
- * Data (#609).
- *
- * Replaces the raw JSON rendering of the `qualityReport` virtual field. Never
- * blocks anything — it tells a volunteer manager what would make their listing
- * better, in their terms rather than as check keys.
- *
- * Laid out for a ~275px column: one flat list, open recommendations first with
- * their reason, then what already passes as faded single lines. There is
- * deliberately no refresh control — the report is computed on read, so opening
- * the event is already fresh, and a button that re-saved the document to
- * recompute would write on read.
- *
- * All wording comes from `src/lib/eventQuality/copy.ts` via `admin.custom`.
+ * Data (#609), in a volunteer manager's terms rather than as check keys. Blocks
+ * nothing, and is laid out flat for a ~275px column. No refresh control: the
+ * report is computed on read, so refreshing it would mean re-saving on a read.
  */
 const EventQualityPanel: JSONFieldClientComponent = ({ field }) => {
   const { value } = useField<EventQualityReport>()
+  // All wording comes from `src/lib/eventQuality/copy.ts` via `admin.custom`.
   const custom = (field?.admin?.custom ?? {}) as {
     checksMetadata?: ChecksMetadata
     skipReasonLabels?: Record<QualitySkipReason, string>

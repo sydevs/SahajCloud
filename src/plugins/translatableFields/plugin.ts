@@ -49,19 +49,10 @@ const FALLBACK = 'translationFallback'
 /**
  * Turn every field declared `translatable()` into rows of `{ language, value }`,
  * one per language its document is offered in, and a computed field of the old
- * name answering the request locale's (`pickTranslation`).
- *
- * The rows are the only storage, so the document's languages can be reordered
- * or changed without moving any text. Everything a reader sees is computed:
- *
- * - **Reads** get the computed field. API clients never get the rows, so a
- *   read carries one language however many a document holds.
- * - **A plain write** of the old name (a CSV import, a proposal, an API
- *   client) lands as the row for the request's language where the document is
- *   offered in it, else for its first (`writeLanguage`).
- * - **The admin** edits the rows a language at a time (`TranslatableField`).
- *   A manager's read is padded with an empty row per listed language, so the
- *   form opens with every row it shows; a save drops the empty ones.
+ * name answering the request locale's (`pickTranslation`). The rows are the only
+ * storage, so a document's languages reorder without moving any text, and no API
+ * client sees them: a read carries one language. A plain write of the old name
+ * lands as the row for the request's language, else the first (`writeLanguage`).
  *
  * ⚠ **Runs at config build over the collections as written**, like
  * `virtualFieldsPlugin`. A field inside an array or a block is not supported.

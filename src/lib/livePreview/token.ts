@@ -1,35 +1,13 @@
 /**
- * Live-preview tokens — the credential the admin panel puts on a preview URL.
+ * Live-preview tokens — the credential the admin panel puts on a preview URL. The CMS signs
+ * and the consumers verify, so only this service holds a key that can mint. A shared
+ * `SAHAJCLOUD_PREVIEW_SECRET` could never do that: it rode on the URL, where browser history,
+ * `Referer`, Sentry session replay and a script posting `location.href` all read it, and a
+ * public bundle like the atlas widget cannot be given a symmetric key to check it with —
+ * holding one means being able to mint one.
  *
- * The CMS signs and the consumers verify, so only this service holds a key that
- * can mint. That is what a shared `SAHAJCLOUD_PREVIEW_SECRET` could never do:
- * it rode on the URL, where browser history, `Referer`, Sentry session replay
- * and an analytics script that posts `location.href` all read it, and a public
- * bundle like the atlas widget cannot be given a symmetric key to check it with
- * — holding one means being able to mint one.
- *
- * ## The crypto is `jose`'s, not ours
- *
- * Same call as `lib/utilities/signedToken.ts`, for the same reasons: `jose` is
- * already in the tree as Payload's own dependency, the algorithm is pinned on
- * verify so a token cannot talk us into `none`, and `exp` is checked by the
- * library against an injectable clock.
- *
- * ## What the token binds
- *
- * `{ exp }`, and nothing else.
- *
- * ⚠ **There is deliberately no audience claim.** One named the API-client role
- * that could redeem the token, and it was dropped in #788: the client key on
- * the request already decides which collections are readable, so the claim only
- * narrowed which *surface* a leaked token unlocked drafts on, never what it
- * could reach. Path binding was rejected earlier for breaking on
- * WeMeditateWeb's `/en/*` redirect, the atlas's in-app navigation and a slug
- * renamed mid-edit — each a silent preview failure rather than an error.
- *
- * ⚠ **This is a bearer credential for draft content, not an identity.** It says
- * "the CMS issued this, recently", never "who". Anything needing attribution
- * wants a session, not this.
+ * ⚠ **This is a bearer credential for draft content, not an identity.** It says "the CMS
+ * issued this, recently", never "who". Anything needing attribution wants a session, not this.
  */
 
 import { base64url, importJWK, jwtVerify, SignJWT, type JWK, type KeyLike } from 'jose'
@@ -45,7 +23,8 @@ import { base64url, importJWK, jwtVerify, SignJWT, type JWK, type KeyLike } from
 export const LIVE_PREVIEW_TOKEN_TTL_SECONDS = 45 * 60
 
 /**
- * The JWS algorithm, pinned on both halves.
+ * The JWS algorithm, pinned on both halves, so a token cannot talk us into `none`. The crypto is
+ * `jose`'s, the same call as `lib/utilities/signedToken.ts` — Payload's own dependency already.
  *
  * ⚠ Not the same spelling as the Web Crypto algorithm, which is `Ed25519`. A
  * consumer importing a raw key needs that name; `jwtVerify` needs this one.
@@ -55,17 +34,9 @@ const ALGORITHM = 'EdDSA'
 /**
  * The configured key pair, imported once per process.
  *
- * ⚠ **The key is a JWK, not PKCS8.** A PKCS8 private key cannot yield its own
- * public half, and this service needs both: it mints tokens for the panel and
- * verifies them again when a consumer forwards one back. A JWK carries `x`
- * beside `d`, so one variable gives both and they cannot drift out of step —
- * which two variables would eventually do, in a way that looks exactly like a
- * forged token.
- *
- * Held as the promise, not the resolved keys, so concurrent callers share one
- * import. A malformed or absent key resolves to `null` and is cached as such:
- * this is config, so retrying per request would repeat the same failure at
- * request cost.
+ * ⚠ **The key is a JWK, not PKCS8.** PKCS8 cannot yield its own public half, and this service
+ * needs both — it mints for the panel and verifies again what a consumer forwards back. A JWK
+ * carries `x` beside `d`, so the two cannot drift apart into what looks like a forged token.
  */
 interface LivePreviewKeys {
   sign: KeyLike | Uint8Array
@@ -74,6 +45,9 @@ interface LivePreviewKeys {
   publicRaw: Uint8Array
 }
 
+// Held as the promise, not the resolved keys, so concurrent callers share one import. A
+// malformed or absent key resolves to `null` and is cached as such: it is config, and
+// retrying per request would repeat the same failure at request cost.
 let keys: Promise<LivePreviewKeys | null> | undefined
 
 async function getKeys(keyBase64: string | undefined): Promise<LivePreviewKeys | null> {
@@ -118,11 +92,16 @@ export async function livePreviewPublicKey(
 }
 
 /**
- * Mints a token, or `null` when no signing key is configured.
+ * Mints a token, or `null` when no signing key is configured. It binds `{ exp }`, nothing else.
  *
- * ⚠ **`null` is a supported outcome, not an error.** An environment with no key
- * — a fresh checkout, a preview deploy that never had the variable — should
- * render the admin panel and simply not offer live preview.
+ * ⚠ **`null` is a supported outcome, not an error.** An environment with no key — a fresh
+ * checkout, a preview deploy that never had the variable — renders the panel without preview.
+ *
+ * ⚠ **There is deliberately no audience claim.** One named the API-client role that could
+ * redeem the token, and it was dropped in #788: the client key on the request already decides
+ * which collections are readable, so the claim narrowed only which *surface* a leaked token
+ * unlocked drafts on. Path binding broke on WeMeditateWeb's `/en/*` redirect, the atlas's
+ * in-app navigation and a slug renamed mid-edit — each a silent failure, not an error.
  */
 export async function mintLivePreviewToken(
   keyBase64: string | undefined,
@@ -131,13 +110,10 @@ export async function mintLivePreviewToken(
   const pair = await getKeys(keyBase64)
   if (!pair) return null
 
-  // ⚠ **The expiry is bucketed, and there is no `iat`, so that consecutive
-  // mints are byte-identical.** Payload compares the preview URL by value and
-  // reassigns the iframe's `src` when it changes, and re-resolves that URL on
-  // every save — `pages` autosaves every 60s. Any per-second claim would
-  // therefore reload the panel each minute: scroll position lost, `appIsReady`
-  // reset, the postMessage stream stalled until the consumer re-announces
-  // `ready`. A token lives between one and two TTLs as a result.
+  // ⚠ **The expiry is bucketed, and there is no `iat`, so that consecutive mints are
+  // byte-identical.** Payload reassigns the iframe's `src` whenever the preview URL changes by
+  // value, and re-resolves it on every save (`pages` autosaves every 60s) — so a per-second
+  // claim would reload the panel each minute. A token lives between one and two TTLs.
   const bucket = Math.floor(nowSeconds / LIVE_PREVIEW_TOKEN_TTL_SECONDS)
 
   return new SignJWT({})

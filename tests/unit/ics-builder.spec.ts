@@ -209,9 +209,9 @@ describe('buildEventCalendar — recurrence shapes', () => {
 
     const rrule = line(ics, 'RRULE')!
     expect(rrule).toContain('FREQ=WEEKLY')
-    // UTC, per RFC 5545 §3.3.10: UNTIL must be UTC when DTSTART carries a TZID.
-    // The date part is the same either way, so matching it alone would not tell
-    // this from the floating `UNTIL=20260930T235900` it replaced (#1158).
+    // RFC 5545 demands UNTIL in UTC once DTSTART carries a TZID. The date part is the same
+    // either way, so matching it alone would not tell this from the floating
+    // `UNTIL=20260930T235900` it replaced (#1158).
     expect(rrule).toContain('UNTIL=20260930T225900Z')
   })
 })
@@ -261,10 +261,9 @@ describe('buildEventCalendar — exclusions', () => {
 })
 
 describe('buildEventCalendar — UTC as the event zone', () => {
-  // `buildEventCalendar` falls back to 'UTC' when the rule carries no TZID, and
-  // RFC 5545 spells a UTC instant with a trailing `Z`, never `TZID=UTC`. These
-  // were floating times — no TZID and no `Z`, which a client reads as its own
-  // local time wherever it happens to be (#1158).
+  // `buildEventCalendar` falls back to 'UTC' when the rule carries no TZID, and RFC 5545 spells
+  // a UTC instant with a trailing `Z`, never `TZID=UTC`. These were floating times — no TZID and
+  // no `Z`, which a client reads as its own local time wherever it happens to be (#1158).
   it('spells a UTC event as a UTC instant, not a floating one', () => {
     const ics = build({ firstDate_tz: 'UTC', recurrenceType: 'WEEKLY', weekdays: ['TU'] })!
 

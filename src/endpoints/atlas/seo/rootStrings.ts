@@ -1,32 +1,13 @@
 /**
- * The atlas landing page's own copy — the one page in the atlas that names no
- * document, and so has no name of its own to borrow (#739).
+ * The atlas landing page's own copy — the one page that names no document, so it has
+ * no name of its own to borrow (#739). Its title and description live on the `seo`
+ * group of `sy-atlas-translations`, already machine-translated into every locale.
  *
- * Everything else this endpoint answers describes a row: a region's name, an
- * event's title and description. The root describes the atlas itself, so its
- * title and meta description live on the `seo` group of
- * `sy-atlas-translations`. That global was chosen over `sy-atlas-config`
- * because it is already localized, machine-translated into every locale, and
- * already the place a translator visits.
- *
- * ## Two fallbacks, deliberately asymmetric
- *
- * - **`title` falls back within the locale first.** `<title>` is mandatory
- *   markup and `AtlasSeoResponse` types it as a string, so it must resolve to
- *   something. It resolves to the locale's own `common.chrome.widget_label`
- *   — the widget's name for itself — before it looks at English, so a locale nobody has written `seo.root_title` for is
- *   named in its own language rather than in ours. English, and then the
- *   constant, are reached only by a locale carrying neither string.
- * - **`description` never falls back.** A locale with no description gets
- *   `null`, exactly as a region does, and the host writes its own line in its
- *   own language. An untranslated English sentence in a Dutch site's `<head>`
- *   is worse than none, which is the rule #646 set and this keeps.
- *
- * Holding that second rule is why a locale's read here skips the English layer
- * every other reader gets (`readTranslations`'s `english: false`): it would
- * silently supply the sentence we just refused to invent. What comes back is
- * the locale's own copy — an editor's, else its machine translation — and
- * {@link resolveRootStrings} decides what an absence means.
+ * **The two fallbacks are asymmetric.** `<title>` is mandatory, so a locale with no
+ * `seo.root_title` is named by its own `common.chrome.widget_label` before English or
+ * a constant is reached; `description` has no fallback at all, because an invented
+ * English line in a Dutch `<head>` is worse than none (#646). That is why this read
+ * skips the English layer every other reader gets (`readTranslations`'s `english: false`).
  */
 
 import type { PayloadRequest, SelectType } from 'payload'
@@ -105,13 +86,11 @@ function group(value: unknown): Record<string, unknown> | null {
 const ROOT_COPY_SELECT: SelectType = { common: { chrome: true }, seo: true }
 
 /**
- * The `common` and `seo` groups for one locale — with English filled in only
- * for English itself — or `null` when the read failed.
+ * The `common` and `seo` groups for one locale, or `null` when the read failed.
  *
- * Never throws: a landing page falling back to its default title is a far
- * better outcome than a 500 on somebody else's page render. A failed read is
- * kept distinct from a blank locale so it does not send the caller off to
- * retry the same broken read in English.
+ * Never throws: a default title beats a 500 on somebody else's page render. `null`
+ * stays distinct from a blank locale, so the caller does not retry the broken read
+ * in English.
  */
 async function readRootCopy(req: PayloadRequest, locale: LocaleCode): Promise<RootCopy | null> {
   try {

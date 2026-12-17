@@ -48,30 +48,6 @@ import {
   tracksFor,
 } from './steps'
 
-/**
- * The Install tab: how one volunteer gets the atlas onto their own site (#1055).
- *
- * **There is no Verify step, on purpose.** Every check this tab can run, it runs
- * by itself: the address is validated as it is typed, and the moment the widget
- * reports itself from the chosen page the tab confirms the embed, claims the
- * region's canonical URLs if nobody else holds them, and runs the SEO checks.
- * A button to remember is a button somebody does not press, and the failure that
- * follows — a site that looks installed and is unindexable — is invisible to the
- * person who caused it. The Check buttons only bring that forward.
- *
- * **Each section waits for the one before it.** Nothing is chosen for the
- * volunteer, so the steps never show for a platform they did not pick, and
- * step 4 waits until the atlas is detected and confirmed: it builds on a working
- * map, and on Wix it starts by renaming the page step 3 made.
- *
- * **Everything it knows comes off the website's own record**, re-read on a
- * timer, and every choice made here is saved back to it as it is made
- * (`useSiteSave`): the kind of site, the address, the map's height and the
- * site's language. Reopening the tab picks up where it was left. The edit form
- * never carries those fields (`admin.disabled` on `Clients.site`), so saving
- * the form cannot write back an older copy.
- */
-
 const POLL_MS = 10_000
 
 /** What `GET /api/clients/:id` gives the tab, narrowed to what it reads. */
@@ -103,6 +79,18 @@ interface InstallGuideProps {
   appearance: Appearance
 }
 
+/**
+ * The Install tab: how one volunteer gets the atlas onto their own site (#1055).
+ *
+ * **There is no Verify step, on purpose.** The address is validated as it is typed,
+ * and the moment the widget reports itself from the chosen page the tab confirms the
+ * embed, claims the region's canonical URLs if nobody else holds them, and runs the
+ * SEO checks. A button to remember is a button somebody does not press, and a site
+ * that looks installed and is unindexable is invisible to whoever caused it.
+ *
+ * **Each section waits for the one before it**, because nothing is chosen for the
+ * volunteer: step 4 builds on a detected, confirmed map, and renames step 3's page on Wix.
+ */
 export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const { clientId, apiKey, cmsUrl, widgetUrl, editUrl } = props
 
@@ -118,6 +106,10 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const [embedMetadata, setEmbedMetadata] = useState(props.initialEmbedMetadata)
   const [mapPageRecords, setMapPageRecords] = useState(props.initialPages)
   const [pageChoices, setPageChoices] = useState(saved?.languagePages ?? null)
+  // Everything the tab knows comes off the service's own record, re-read on a timer,
+  // and every choice is saved back to it as it is made, so reopening the tab picks up
+  // where it was left. The edit form never carries those fields (`admin.disabled` on
+  // `Clients.site`), so saving the form cannot write back an older copy.
   const { state: saveState, save, report } = useSiteSave(clientId)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ from: CheckSource; banner: BannerContent } | null>(null)
@@ -256,13 +248,10 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   }
 
   /**
-   * Re-read the record. The one thing that makes this tab live.
-   *
-   * Two bounds, both because this runs every {@link POLL_MS} for as long as the
-   * tab is open — and the tab is the one page a volunteer is told to leave open
-   * while they work: it asks for the four fields the tab reads rather than the
-   * whole document, and it leaves state untouched when the answer is byte-for-byte
-   * the previous one, so an unchanged poll costs no re-render.
+   * Re-read the record — the one thing that makes this tab live. It runs every
+   * {@link POLL_MS} while the tab is open, and a volunteer is told to leave it open:
+   * so it asks for the four fields the tab reads, not the whole document, and leaves
+   * state untouched when the answer is byte-for-byte the previous one.
    */
   const reread = useCallback(async (): Promise<PolledClient | null> => {
     try {
@@ -307,12 +296,11 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
     }
   }, [clientId, reread, save, saveAddress])
 
-  // The poll. Re-reading the record is what turns a report arriving on the
-  // volunteer's own site into a confirmed install with nothing clicked.
+  // The poll. Re-reading the record turns a report arriving on the volunteer's own
+  // site into a confirmed install with nothing clicked.
   //
-  // ⚠ **It stops once nothing it reads can change without a person** — see
-  // `installSettled`. A volunteer leaves this page open, so polling on would be
-  // 360 document reads an hour saying the same thing.
+  // ⚠ **It stops once nothing it reads can change without a person** (`installSettled`).
+  // A volunteer leaves this page open, so polling on costs 360 reads an hour for nothing.
   const settled = installSettled(model)
   useEffect(() => {
     if (settled) return
@@ -675,16 +663,14 @@ type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
  * Save part of the record, as the Install tab's choices are made.
  *
  * ⚠ **Payload's own `PATCH /api/clients/:id`, not an endpoint of this tab's.**
- * Field access and hooks apply exactly as they do for the edit form — the
- * Config tab's locks included — so the tab can write nothing a manager could
- * not. `clients` keeps no drafts, so a PATCH is a plain update of the row.
- *
- * Saves run one at a time, in order, so a slow save cannot land after a later
- * one and undo it. `save.flush()` waits for the queue, which is what the Check
- * runs before checking: the check reads the saved address, not the typed one.
+ * Field access and hooks apply exactly as they do for the edit form — the Config
+ * tab's locks included — so the tab can write nothing a manager could not.
  */
 function useSiteSave(clientId: number) {
   const [state, setState] = useState<SaveStatus>('idle')
+  // Saves run one at a time, in order, so a slow save cannot land after a later one
+  // and undo it. `save.flush()` waits for the queue, which is what the Check runs
+  // before checking: the check reads the saved address, not the typed one.
   const queue = useRef<Promise<void>>(Promise.resolve())
   const save = useMemo(() => {
     const run = (patch: Record<string, unknown>) => {

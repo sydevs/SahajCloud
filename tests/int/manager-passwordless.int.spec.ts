@@ -1,16 +1,14 @@
 /**
  * The password cut-over (#840).
  *
- * `loginPlugin` sets `auth.disableLocalStrategy: { enableFields: true }` on
- * every collection it serves. Almost everything that follows from that is
- * Payload's behaviour, not ours — which is exactly why it is pinned here. A
- * framework upgrade that changed any of it would otherwise surface as managers
- * unable to sign in, on a deploy nothing failed on.
+ * `loginPlugin` sets `auth.disableLocalStrategy: { enableFields: true }` on every
+ * collection it serves. What follows from that is Payload's behaviour, not ours —
+ * an upgrade changing it would surface only as managers unable to sign in.
  *
  * ⚠ **The object form and the bare `true` form differ, and both are in this
  * repo.** `clients` uses bare `true`; `managers` must not, or it loses `email`,
- * `_verified` and `sessions`. The first suite below is what catches a
- * "consistency" edit that swaps one for the other.
+ * `_verified` and `sessions`. The first suite below catches a "consistency" edit
+ * that swaps one for the other.
  */
 import type { Payload } from 'payload'
 
@@ -137,11 +135,10 @@ describe('managers hold no password', () => {
     })
 
     it('stores no password sent on an update, either', async () => {
-      // ⚠ Unlike `create`, Payload's update still hashes a `password` under
-      // the object form — `update.js` saves one whenever `enableFields` is set.
-      // Nothing could log in with it, but it would put back the hash the
-      // `null_manager_password_hashes` migration removed. `loginPlugin` drops
-      // the field before the operation reads it.
+      // ⚠ Unlike `create`, Payload's update still hashes a `password` under the
+      // object form — `update.js` saves one whenever `enableFields` is set. Nothing
+      // could log in with it, but it would put back the hash the
+      // `null_manager_password_hashes` migration removed. `loginPlugin` drops it first.
       const created = await testData.createManager(payload, { name: 'Updated Passwordless' })
 
       await payload.update({
@@ -164,14 +161,10 @@ describe('managers hold no password', () => {
 
   describe('the only JWT path left', () => {
     /**
-     * Payload pushes `local-jwt` only for a collection whose
-     * `disableLocalStrategy` is falsy (`payload/dist/index.js:434,441`), and
-     * both auth collections now set it — so `accessPlugin`'s own strategy is
-     * the only one that authenticates anybody.
-     *
-     * ⚠ It attaches only where `roles` is **localized**
-     * (`localizedRolesAuth.ts`). Un-localize that field and this suite is what
-     * says so, rather than a preview nobody can log in to.
+     * Payload pushes `local-jwt` only for a collection whose `disableLocalStrategy`
+     * is falsy (`payload/dist/index.js:434,441`), and both auth collections now set
+     * it, leaving `accessPlugin`'s strategy the only one that authenticates anybody.
+     * ⚠ It attaches only where `roles` is **localized** (`localizedRolesAuth.ts`).
      */
     it('carries a manager-capable strategy and no local-jwt', () => {
       const names = payload.authStrategies.map((strategy) => strategy.name)

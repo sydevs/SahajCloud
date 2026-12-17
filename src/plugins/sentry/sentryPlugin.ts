@@ -44,21 +44,9 @@ export interface SentryPluginOptions {
 /**
  * Create a Sentry plugin for PayloadCMS with Cloudflare Workers support
  *
- * @param options - Plugin configuration options
- * @returns Payload plugin configuration
- *
  * @example
  * ```ts
- * import { sentryPlugin } from '@/plugins/sentry'
- *
- * export default buildConfig({
- *   plugins: [
- *     sentryPlugin({
- *       captureErrors: [400, 403, 404],
- *       debug: process.env.NODE_ENV !== 'production',
- *     }),
- *   ],
- * })
+ * plugins: [sentryPlugin({ captureErrors: [400, 403, 404] })]
  * ```
  */
 export const sentryPlugin = (options: SentryPluginOptions = {}) => {

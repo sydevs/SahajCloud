@@ -22,17 +22,7 @@ import { asSystemReq, asTrustedReq } from '@/plugins/usage/hooks'
  * registration row itself.
  *
  * ⚠ Both hooks run on every `user-submissions` write, for all four intakes, so
- * both open with a `type === 'registration'` guard. The vote check below it is
- * not a substitute: on a create `previousDoc` is undefined, and
- * `null === undefined` is false.
- *
- * The vote's only writer is the CMS-hosted `/registrations/feedback` page,
- * which records it with `overrideAccess` behind a signed token and an explicit
- * button press. No API client writes here: the `registrations: ['update']`
- * grant, its uuid-scoped access branch, and the field-whitelist hook that used
- * to guard them were removed with #723, having never been on the path a vote
- * actually takes. These two hooks survive because the page's write goes
- * through them.
+ * both open with a `type === 'registration'` guard.
  */
 
 /**
@@ -40,17 +30,19 @@ import { asSystemReq, asTrustedReq } from '@/plugins/usage/hooks'
  * published and `unverified` — a denied event stops collecting votes (the
  * verdict landed), an adopted one no longer needs them (409 `feedback_closed`).
  * Re-voting while open is allowed and simply overwrites (idempotent recount).
+ *
+ * The vote's only writer is the CMS-hosted `/registrations/feedback` page,
+ * which records it with `overrideAccess` behind a signed token and a button
+ * press; #723 removed the `registrations: ['update']` grant and its access
+ * branch, which were never on the path a vote takes. Both hooks serve that page.
  */
 export const gateEventFeedback: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
   if ((data?.type ?? originalDoc?.type) !== 'registration') return data
   const incoming = data?.eventFeedback
   if (incoming === undefined || incoming === originalDoc?.eventFeedback) return data
 
-  // One lookup, one condition. The previous shape nested the checks inside
-  // `if (eventId != null)`, so an absent relationship skipped the gate and the
-  // vote was accepted — unreachable in practice, since `event` is required, but
-  // it made the gate read as though a missing event were a tolerated case.
-  // A *failed lookup* was always refused; that part is unchanged.
+  // An absent relationship must reach `isFeedbackOpen` as a null event, not skip
+  // the gate: `event` is required, so a missing one is a refusal, not a case.
   const eventId = relationId(data?.event ?? originalDoc?.event)
   const event =
     eventId == null
@@ -76,14 +68,12 @@ export const gateEventFeedback: CollectionBeforeChangeHook = async ({ data, orig
 /**
  * afterChange: recount the event's confirm/deny tallies and store the verdict.
  *
- * Recount, never increment: concurrent votes converge on the true tally
- * instead of compounding a race. Each registrant (`user`) counts once, so
- * registering twice does not buy a second vote. Writes the Wilson lower bound
- * to the indexed `confidenceScore` and the tallies into
- * `systemMeta.communityFeedback` (admin notice), preserving sibling keys.
- * When the denial threshold lands (≥5 denials AND Wilson upper bound < 0.5)
- * on a still-unverified event, the listing flips to `denied` + draft — the
- * community verdict unpublishes it.
+ * Recount, never increment: concurrent votes converge on the true tally instead
+ * of compounding a race. Writes the Wilson lower bound to the indexed
+ * `confidenceScore` and the tallies into `systemMeta.communityFeedback`,
+ * preserving sibling keys. When the denial threshold lands (≥5 denials AND
+ * Wilson upper bound < 0.5) on a still-unverified event, the listing flips to
+ * `denied` + draft — the community verdict unpublishes it.
  */
 export const syncCommunityFeedback: CollectionAfterChangeHook = async ({
   data,
@@ -92,18 +82,14 @@ export const syncCommunityFeedback: CollectionAfterChangeHook = async ({
   req,
 }) => {
   // ⚠ The type guard is not redundant with the vote check below it. On a
-  // **create** `previousDoc` is undefined, so `null === undefined` is false and
-  // a row that never carried a vote still passes that check — which on the old
-  // single-purpose collection only ever meant a registration. Here it would fire
-  // on every proposal and every spawned subscribe row that names an event,
-  // paying for two counts and an Events write per create.
-  //
-  // `data` first, as `gateEventFeedback` above reads it: `doc` is the
-  // `afterRead` projection, which a caller-set `select` narrows (#1093). No
-  // client may write this column — the vote's one writer is the feedback page's
-  // server action — so this is consistency, not a reachable hole. The vote is
-  // read by presence rather than `??`, because clearing it sends `null`.
+  // **create** `previousDoc` is undefined, so `null === undefined` is false and a
+  // row that never carried a vote passes it — here, every proposal and every
+  // spawned subscribe row naming an event, at two counts and an Events write each.
   if ((data.type ?? doc.type) !== 'registration') return doc
+  // `data` first: `doc` is the `afterRead` projection, which a caller-set
+  // `select` narrows (#1093). Consistency with the gate above, not a reachable
+  // hole — no client writes this column. The vote is read by presence rather
+  // than `??`, because clearing it sends `null`.
   const feedback = 'eventFeedback' in data ? data.eventFeedback : doc.eventFeedback
   if (feedback === previousDoc?.eventFeedback) return doc
   const eventId = relationId(data.event ?? doc.event)
@@ -111,20 +97,15 @@ export const syncCommunityFeedback: CollectionAfterChangeHook = async ({
 
   const trustedReq = asTrustedReq(req)
   /**
-   * Distinct registrants, counted by Postgres. Each registrant votes once, so
-   * registering twice buys no second vote.
-   *
-   * ⚠ **A row with no registrant is one bucket, not one vote each.** An
-   * anonymous registration carries no `user` — `prepareUserSubmission` sets it
-   * only from a `senderEmail` — and the hand-built `Set` this replaced keyed
-   * such a row on its own id, so every one of them counted. DISTINCT folds
-   * them together instead, which is the cap the rule asks for.
-   *
-   * ⚠ **Passing a `limit` would undo that.** The adapter's paginating branch
-   * counts with `COUNT(DISTINCT …)`, which drops NULL entirely; only the
-   * unpaginated branch returns the NULL group as a value of its own.
+   * Distinct registrants, counted by Postgres: registering twice buys no second
+   * vote. ⚠ **A row with no registrant is one bucket, not one vote each.** An
+   * anonymous registration carries no `user` (`prepareUserSubmission` sets it
+   * only from a `senderEmail`), and DISTINCT folds every such row together.
    */
   const countVotes = async (vote: 'confirmed' | 'denied') => {
+    // ⚠ **No `limit` here, or the DISTINCT fold above is undone.** The adapter's
+    // paginating branch counts with `COUNT(DISTINCT …)`, which drops NULL
+    // entirely; only the unpaginated branch returns the NULL group as a value.
     const { totalDocs } = await req.payload.findDistinct({
       collection: 'user-submissions',
       field: 'user',

@@ -77,7 +77,7 @@ const MANAGER_CONTACTS = '@/components/admin/ManagerContacts'
 
 /** Bound for the free-text contact fields. Matches the address fields' limit. */
 const CONTACT_TEXT_MAX = 100
-/** Bound for a contact email address (the RFC 5321 maximum). */
+/** Bound for a contact email address: the longest one RFC 5321 admits. */
 const CONTACT_EMAIL_MAX = 254
 
 /**
@@ -101,36 +101,23 @@ const eventDescriptionEditor = lexicalEditor({
 })
 
 /**
- * Events: Sahaj Atlas events (offline meetups and online sessions), migrated
- * from the Atlas `events` table. Drafts replace Atlas's `published` boolean.
- * Payload owns the publish control. The schedule lives in the project's
- * `scheduleFields`, which also stores the timezone on its First Date & Time.
- * The Atlas `finishDate` maps into the schedule's ending, not a standalone field.
+ * Sahaj Atlas events: offline meetups and online sessions.
  *
- * **Finished-event read contract, for `sahaj-atlas-client`.** When an event's
- * schedule runs out, the ExpireEvents job marks it `finished`, but leaves it
- * **published** (#603, see `finishEvent`). Its Atlas page must keep resolving
- * for a late seeker who follows an old link, and `webPath`/`webUrl` are
- * publish-gated. So `GET /api/events/:id` stays readable, and the widget
- * renders an "Ended" panel. The public *feeds* drop the event instead
- * (`GET /api/events` for clients, and `GET /api/events/geojson`), through
- * `excludeFinishedEvents` and `notFinishedWhere`. The pinned contract: a
- * finished event stays readable by id, but is absent from the feeds.
- *
- * The `gateRegistration` hook (`event_ended`) refuses registration for a
- * finished, or otherwise elapsed, event. So the read staying open cannot leak
- * a registration into an event that has really ended.
+ * **Finished-event read contract, for `sahaj-atlas-client`.** A run-out event is
+ * marked `finished` but stays **published** (#603, `finishEvent`): its Atlas page must
+ * keep resolving for a late seeker, and `webPath`/`webUrl` are publish-gated. So
+ * `GET /api/events/:id` stays readable and the widget renders an "Ended" panel, while
+ * `excludeFinishedEvents` and `notFinishedWhere` drop it from the feeds
+ * (`GET /api/events`, `GET /api/events/geojson`). `gateRegistration` answers
+ * `event_ended`, so the open read cannot leak a registration into one.
  */
 export const Events: CollectionConfig = {
   slug: 'events',
   labels: { singular: 'Event', plural: 'Events' },
-  // ⚠ Never add `localizeStatus` here. Every bookkeeping write — a registration,
-  // a feedback vote, the nightly sweep — goes through
-  // `updateEventWithoutValidation`, which passes `unpublishAllLocales` to skip
-  // validation. That argument writes `_status: 'draft'` for every locale only on
-  // a collection which sets this flag, turning each of those writes into a mass
-  // unpublish. The root `experimental.localizeStatus` flag is already on, so
-  // nothing else stops it. Held by `tests/unit/event-localize-status-guard.spec.ts`.
+  // ⚠ Never add `localizeStatus` here: `updateEventWithoutValidation` passes
+  // `unpublishAllLocales`, which with this flag set writes `_status: 'draft'` for
+  // every locale, turning each bookkeeping write into a mass unpublish. Nothing else
+  // stops it — `tests/unit/event-localize-status-guard.spec.ts` holds the rule.
   versions: { drafts: true },
   // Soft delete: "archiving" a long-expired event means trashing it, and it
   // stays recoverable from the admin trash view. This replaces Atlas's
@@ -164,13 +151,10 @@ export const Events: CollectionConfig = {
         },
       },
     },
-    // Live Preview loads the Atlas widget's /preview route. Unlike WeMeditate's
-    // server-side preview, the widget fetches the document back
-    // **client-side**. It forwards the secret in the x-sahajcloud-preview-secret
-    // header, which unlocks drafts (see @/lib/utilities/previewSecret) and
-    // must clear the CORS preflight (see `cors` in payload.config.ts). `locale`
-    // rides along too, so the widget renders its own chrome in the edited
-    // locale, and the widget reads the event back in it.
+    // Live Preview loads the Atlas widget's /preview route, which fetches the document
+    // back **client-side**. The secret rides in the x-sahajcloud-preview-secret header,
+    // unlocking drafts (@/lib/utilities/previewSecret) and needing the CORS preflight
+    // (`cors` in payload.config.ts); `locale` rides along so the widget renders in it.
     livePreview: {
       // An unsaved document has nothing to fetch yet. Returning null disables the panel.
       // The event's own map path, shared with `webPath` through
@@ -203,11 +187,9 @@ export const Events: CollectionConfig = {
     // goes first: it refuses for less, and the restore and proposal-accept
     // writes reach no other region check.
     beforeValidate: [keepRegionInSubtree, refuseDuplicateClass],
-    // syncVerificationOnSave must run first. It decides the stage this save
-    // lands on: verify, or just re-arm the pre-adoption watermark, and it
-    // names the writer the stage column's own guard then judges. Both stamping
-    // hooks must run after it. `syncEventFullness` writes `registrationsFull`,
-    // and `stampEventQuality`'s skip rules read `verificationStage`.
+    // syncVerificationOnSave must run first: it decides the stage this save lands on,
+    // and names the writer the stage column's own guard then judges. The stamping hooks
+    // follow because `stampEventQuality`'s skip rules read `verificationStage`.
     beforeChange: [syncVerificationOnSave, syncEventFullness, stampEventLabel, stampEventQuality],
     // Clear the Atlas manager sidebar cache (event list and region counts)
     // whenever an event changes, or is trashed or restored.
@@ -348,11 +330,9 @@ export const Events: CollectionConfig = {
                   type: 'text',
                   maxLength: CONTACT_TEXT_MAX,
                   ...withheldUnlessAllowed(),
-                  // Whoever answers the phone, or reads the inbox. Not
-                  // *required*. The Atlas dump holds numbers and addresses
-                  // with no name against them, and refusing those would throw
-                  // away the only contact route a dormant listing had. A
-                  // nicety, not a necessity.
+                  // Not *required*: the Atlas dump holds numbers and addresses with no
+                  // name against them, and refusing those would throw away the only
+                  // contact route a dormant listing had.
                   admin: {
                     condition: (data) => !!data?.allowContact,
                     description: 'Who seekers will reach.',
@@ -365,17 +345,10 @@ export const Events: CollectionConfig = {
                       name: 'contactEmail',
                       type: 'email',
                       ...withheldUnlessAllowed(),
-                      // An `email` field validates format, but takes no
-                      // `maxLength` of its own. Without this, it stays unbounded
-                      // on a public-facing listing. Composed with `email` from
-                      // payload/shared, for the same reason as the phone field
-                      // below: a custom `validate` replaces the built-in check,
-                      // so it must re-run that check before adding the bound.
-                      //
-                      // This deliberately does NOT repeat the inactive-contact
-                      // rule. Either field satisfies that rule, and asserting it
-                      // here too would surface the same complaint on two fields
-                      // at once.
+                      // An `email` field takes no `maxLength` of its own, and a custom
+                      // `validate` replaces the built-in check, so compose `email` first.
+                      // The inactive-contact rule stays off this field: either field
+                      // satisfies it, and both asserting would complain twice at once.
                       validate: (
                         value: string | null | undefined,
                         options: Parameters<typeof email>[1],
@@ -397,16 +370,10 @@ export const Events: CollectionConfig = {
                       type: 'text',
                       maxLength: CONTACT_TEXT_MAX,
                       ...withheldUnlessAllowed(),
-                      // A phone or an email satisfies the dormant-class rule. A
-                      // website deliberately does not: a page is metadata about
-                      // the event, not a route to someone who can answer a
-                      // question, and `onlineUrl` is a join link for sessions a
-                      // dormant class is not running.
-                      //
-                      // Composed with `text` from payload/shared, because
-                      // supplying `validate` REPLACES Payload's default, which
-                      // would otherwise silently drop `maxLength`. See
-                      // src/collections/AGENTS.md.
+                      // A website does not satisfy the dormant-class rule: a page is
+                      // metadata, not a route to someone who can answer. Composed with
+                      // `text` because `validate` replaces Payload's default, which
+                      // would otherwise drop `maxLength`. See src/collections/AGENTS.md.
                       validate: (
                         value: string | null | undefined,
                         options: {
@@ -432,28 +399,22 @@ export const Events: CollectionConfig = {
                 },
               ],
             },
-            // Canonical Atlas web path and URL: the event's region path, plus
-            // `/<id>` (for example `/belgium/flanders/antwerp/downtown-hall/12345`).
-            // Publish-gated: an unpublished event has no public page, and the
-            // verify and reminder links, plus the ExpireEvents job, rely on
-            // that null-on-unpublish contract. (`appUrl` is always null. There
-            // is no Atlas app deep-link.)
-            // `region` (an id at depth 0) must be present for the path to
-            // resolve, which is what `inputs` below declares — it keeps
-            // `region` selectable on its own. It is also exactly the input
-            // that canonical ownership resolves on, so the per-region base
-            // needs nothing of its own to keep `webUrl` resolvable.
-            //
-            // The base is per-region (#634): the client that owns this
-            // event's region, or the nearest owning ancestor, on its own
-            // domain, falling back to the We Meditate surface. Not
-            // `SAHAJATLAS_URL`, which is `noindex` by policy.
+            // The public path is the event's region path plus `/<id>`, for example
+            // `/belgium/flanders/antwerp/downtown-hall/12345`. Publish-gated: the verify
+            // and reminder links and the ExpireEvents job all rely on null-on-unpublish.
+            // `appUrl` is always null — there is no Atlas app deep-link.
             ...publicUrlFields({
+              // The base is per-region (#634): the client that owns this event's region,
+              // or the nearest owning ancestor, on its own domain, falling back to the
+              // We Meditate surface. Not `SAHAJATLAS_URL`, which is `noindex` by policy.
               web: ({ data, req }, path) =>
                 getCanonicalUrl(req, relationId(data?.region), path, requestedLocale(req)),
               // Shared with the live-preview panel through `buildEventWebPath`,
               // so the published URL and the previewed one cannot drift.
               buildPath: buildEventWebPath,
+              // `region` (an id at depth 0) must be present for the path to resolve, and
+              // is the input canonical ownership resolves on too — so declaring it keeps
+              // `region` selectable on its own and the per-region base needs nothing more.
               inputs: ['region'],
             }),
           ],
@@ -533,12 +494,10 @@ export const Events: CollectionConfig = {
               admin: { components: { Field: '@/components/admin/EventFrequencyField' } },
             },
             {
-              // Dormant events have no active schedule. They still need
-              // verification, and can expire, but never auto-finish: the
-              // ExpireEvents finished-check skips inactive events. Hiding the
-              // schedule when inactive also drops its `required` validation.
-              // Payload skips `required` and `validate` when a condition is
-              // false. Set through the `frequency` control above.
+              // A dormant event still needs verification and can expire, but never
+              // auto-finishes: the ExpireEvents finished-check skips it. Hiding the
+              // schedule also drops its `required`, since Payload skips `required` and
+              // `validate` under a false condition. Written by `frequency` above.
               name: 'inactive',
               type: 'checkbox',
               defaultValue: false,
@@ -642,16 +601,10 @@ export const Events: CollectionConfig = {
               name: 'manager',
               type: 'relationship',
               relationTo: 'managers',
-              // Conditionally required, not `required: true`. The
-              // pre-adoption stages (`unverified` and `denied`) have no
-              // manager by definition, and the field must stay *visible*
-              // there. Assigning a manager and saving is exactly how those
-              // events get adopted — the save hook then flips the stage to
-              // `verified`. Every other stage still demands a manager:
-              // verified implies managed. `finished` is also exempt. The
-              // stale sweep finishes run-out unverified events that never
-              // got adopted, and a terminal stage sends no reminders for a
-              // manager to receive.
+              // Conditionally required, not `required: true`: the pre-adoption stages
+              // have no manager by definition and the field must stay *visible* there,
+              // because assigning one and saving is how an event gets adopted.
+              // `finished` is exempt too — a terminal stage sends no reminders.
               validate: (
                 value: unknown,
                 { data }: { data?: { verificationStage?: string | null } },
@@ -688,24 +641,18 @@ export const Events: CollectionConfig = {
               admin: { components: { Field: '@/components/admin/VerificationStageField' } },
             }),
             logField({
-              // Today this logs the verification cycle: the verification
-              // that opened it, plus one reminder entry per send. It is
-              // named generically, because an event's history will grow past
-              // verification. It resets on every verification, which is why
-              // it stays its own field, rather than accumulating like a
-              // registration's log.
-              //
-              // This log also acts as the job's exactly-once marker: it
-              // skips recipients already logged for this stage, by reading
-              // entries back as data. The builders emit these cells
-              // *alongside* `stage`, `level`, and `manager`, and the row's
-              // ⋯ menu shows the rest.
-              //
-              // ⚠ Reminder entries record the address each went to, so the
-              // log reads as the contacts table does (#908).
+              // Resets on every verification, which is why it is its own field rather
+              // than accumulating like a registration's log. The name stays generic:
+              // an event's history will grow past verification.
               description:
                 'Current verification cycle — the verification that opened it plus each reminder sent. Reset on every verification.',
+              // ⚠ Reminder entries record the address each went to, so the log reads as
+              // the contacts table does (#908).
               read: eventContactsFieldAccess,
+              // Also the reminder job's exactly-once marker: it reads these entries back
+              // as data and skips a recipient already logged for this stage. The builders
+              // emit these cells *alongside* `stage`, `level` and `manager`, and the row's
+              // ⋯ menu shows what is not a column.
               columns: [
                 { key: 'activity', label: 'Event' },
                 { key: 'who', label: 'Who' },
@@ -713,26 +660,19 @@ export const Events: CollectionConfig = {
               ],
             }),
             {
-              // The Wilson lower bound of registrant confirm/deny votes, in
-              // [0, 1]. Null until the first vote. A real, indexed column,
-              // unlike the raw tallies in `systemMeta`, so it stays a queryable
-              // scalar — though nothing queries or sorts on it today. The two
-              // indexes (here and on the versions table) stay anyway: they are
-              // cheap, and dropping them costs a migration (#831). Only the
-              // `user-submissions` vote-sync hook writes it
-              // (`UserSubmissions/hooks/eventFeedback.ts`).
-              //
-              // Shown for both pre-adoption stages. `unverified` is where
-              // votes get collected, and on a `denied` event the score is
-              // the reason it was taken down — exactly when a manager wants
-              // to see it. Hidden once adopted, where a manager vouches for
-              // the event instead, and the number becomes a stale artifact.
+              // The Wilson lower bound of registrant confirm/deny votes, in [0, 1], null
+              // until the first vote. Nothing queries this indexed column today, but the
+              // two indexes are cheap and dropping them costs a migration (#831). Only
+              // `UserSubmissions/hooks/eventFeedback.ts` writes it.
               name: 'confidenceScore',
               label: 'Community Confidence',
               type: 'number',
               index: true,
               admin: {
                 readOnly: true,
+                // Shown pre-adoption only: `unverified` is where votes are collected, and
+                // on a `denied` event the score is why it was taken down. Once adopted a
+                // manager vouches instead, and the number becomes a stale artifact.
                 condition: (data) => isPreAdoptionStage(data?.verificationStage),
                 description:
                   'How strongly attendees confirm this event is real (0–1) — your check before adopting a listing, or why a denied one stays down. Rises with confirmations, falls with denials, and stays cautious while there are few votes. Blank until the first vote.',
@@ -743,19 +683,13 @@ export const Events: CollectionConfig = {
       ],
     },
     jsonField({
-      // Advisory listing-quality recommendations (#609), shown in the
-      // sidebar above Legacy Data. Computed on read, so opening the event is
-      // already fresh. There is deliberately no refresh control: one would
-      // have to re-save the document, and would churn `updatedAt` and the
-      // version history.
-      //
-      // NOT localized: `description`, `images`, and `website` are not
-      // localized either, and the per-locale tier's whole job is answering
-      // "which of my languages is missing a title." A localized field
-      // returns only the active locale, so it structurally cannot answer that.
-      // Virtual: written by the hook below, never stored. The schema mirrors
-      // `EventQualityReport` in `@/lib/eventQuality`. See `src/collections/AGENTS.md`.
+      // Advisory listing-quality recommendations (#609), in the sidebar, computed on
+      // read. No refresh control: it would have to re-save the document, churning
+      // `updatedAt` and the version history. Not localized — a localized field returns
+      // only the active locale, so it could not say which language is missing a title.
       name: 'qualityReport',
+      // Written by the hook below, never stored; the schema mirrors `EventQualityReport`
+      // in `@/lib/eventQuality`. See `src/collections/AGENTS.md`.
       virtual: true,
       schemaTitle: 'EventQualityReport',
       schema: eventQualityReportZodSchema,
@@ -809,17 +743,10 @@ export const Events: CollectionConfig = {
           },
         },
         {
-          // A denormalized "at capacity" flag. The Atlas widget reads it to
-          // render its "Full" registration state. A boolean, never a raw
-          // count, so a public `sahaj-atlas-client` can select fullness
-          // without learning exact registration numbers. Stored, not
-          // computed per read, so the geojson feed and list reads stay O(1).
-          // The `user-submissions` registration hooks maintain it on create
-          // and delete (`syncEventRegistrationsFull`), and it recomputes here on a
-          // registrationMode or registrationLimit change (`syncEventFullness`
-          // beforeChange). True only for `sahaj-atlas` mode with a set limit
-          // the registration count has reached. False for `external` mode,
-          // or a blank (unlimited) limit.
+          // A boolean, never a raw count, so a public `sahaj-atlas-client` can select
+          // fullness without learning exact registration numbers. Stored, not computed
+          // per read, so the geojson feed and list reads stay O(1). True only for
+          // `sahaj-atlas` mode with a set limit the registration count has reached.
           name: 'registrationsFull',
           type: 'checkbox',
           defaultValue: false,
@@ -849,14 +776,9 @@ export const Events: CollectionConfig = {
           },
         },
         {
-          // The subscribable calendar address for this class, so the widget's
-          // "Add to calendar" menu gets it from the single-event read it
-          // already makes rather than composing one (sydevs/SahajAtlasWeb#393).
-          //
-          // ⚠ The token is the feed's only access control, so it is minted for
-          // a single-document read alone: `findMany` and `defaultPopulate`
-          // below both withhold it, or every reader of a registration row would
-          // be handed the class's calendar address.
+          // The subscribable calendar address for this class, so the widget's "Add to
+          // calendar" menu gets it from the single-event read it already makes rather
+          // than composing one (sydevs/SahajAtlasWeb#393).
           name: 'calendarFeedUrl',
           type: 'text',
           virtual: true,
@@ -868,6 +790,10 @@ export const Events: CollectionConfig = {
             description: 'Subscribable calendar address. Anyone holding it can subscribe.',
           },
           hooks: {
+            // ⚠ The token is the feed's only access control, so it is minted for a
+            // single-document read alone: `findMany` here and `defaultPopulate` above
+            // both withhold it, or every reader of a registration row would be handed
+            // the class's calendar address.
             afterRead: [
               async ({ data, findMany, req }) => {
                 if (findMany || !data?.id) return null

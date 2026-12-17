@@ -1,24 +1,12 @@
 /**
- * Seed API route.
+ * Seed API route: `GET` returns the script's collections, to plan pagination;
+ * `POST` runs the seed and streams progress over Server-Sent Events. Both need
+ * an admin session.
  *
- * GET /api/seed/:script
- *   Returns metadata about the script's collections. Use it to plan pagination.
- *
- * POST /api/seed/:script
- *   Starts content seeding for the named script.
- *   Streams progress updates over Server-Sent Events.
- *
- * Scripts:
- * - file-transcripts: a transcript for every recording the target holds without one
- *
- * Authentication: Needs an admin session.
- *
- * Query parameters (POST):
- * - dryRun: 'true' validates the data. It does not write to the database.
- * - update: 'true' updates existing records. The default skips existing records.
- * - collection: Target collection for a paginated import. Required with offset or limit.
- * - offset: Start index for pagination. Default: 0.
- * - limit: Maximum items to process. Default: set by the environment.
+ * `POST` query: `dryRun` validates without writing, `update` overwrites existing
+ * records rather than skipping them, and `collection` names the target of a
+ * paginated import — required alongside `offset` or `limit`. The one script is
+ * `file-transcripts`, a transcript per recording the target holds without one.
  */
 
 import type { BaseImporter } from '../../../../../../seeds/lib/BaseImporter'

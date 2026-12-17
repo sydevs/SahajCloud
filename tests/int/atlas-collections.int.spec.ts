@@ -247,16 +247,10 @@ describe('Atlas collections', () => {
     })
   })
 
-  // #575 — the Live Preview tab appears iff the sanitized collection config
-  // carries `admin.livePreview`.
-  //
-  // ⚠ **This block was rewritten when preview moved onto real paths.** It used
-  // to call `url()` with a bare `{ data: { id: 42 } }` and assert a literal
-  // `/preview?collection=…&id=…&secret=…`. Both halves are gone: the URL is now
-  // the document's own map path, composed by the same builder `webPath`
-  // publishes, and composing it reads the region tree — so the call needs a
-  // real `req` and real rows. A spec that kept passing a bare object would
-  // resolve no path and silently assert the "unavailable" page instead.
+  // #575 — the Live Preview tab appears iff the sanitized collection config carries
+  // `admin.livePreview`. ⚠ The URL is the map path `webPath` publishes, and composing it reads
+  // the region tree — so the call needs a real `req` and real rows. A spec passing a bare
+  // `{ data: { id: 42 } }` resolves no path and silently asserts the "unavailable" page.
   describe('Live preview', () => {
     let country: Region
 
@@ -316,11 +310,10 @@ describe('Atlas collections', () => {
       // editor is likely to be previewing it while they fix it. Returning
       // `null` here would close the panel AND persist "live preview off" as
       // their preference.
-      // Root-relative: Payload resolves it against the admin window, so it is
-      // same-origin wherever the admin is served. An absolute URL built from
-      // `SAHAJCLOUD_URL` was refused by the CSP on a Railway PR preview, which
-      // inherits the production value.
       const raw = await resolve('events', { id: 999_999 })
+      // Root-relative: Payload resolves it against the admin window, so it is same-origin wherever
+      // the admin is served. An absolute URL built from `SAHAJCLOUD_URL` was refused by the CSP on
+      // a Railway PR preview, which inherits the production value.
       expect(raw.startsWith('/')).toBe(true)
 
       const url = new URL(raw, 'https://admin.example')

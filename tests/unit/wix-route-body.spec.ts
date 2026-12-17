@@ -1,3 +1,6 @@
+/**
+ * The crawlable body — the one place the atlas SEO surface emits markup.
+ */
 import type { AtlasSeoDocument } from '../../src/endpoints/atlas/seo/seoDocument'
 
 import { describe, expect, it } from 'vitest'
@@ -5,19 +8,10 @@ import { describe, expect, it } from 'vitest'
 import { safeUrl, wixBodyHtml } from '../../src/endpoints/atlas/wix/wixBody'
 
 /**
- * The crawlable body — the one place the atlas SEO surface emits markup.
- *
- * ⚠ **Fixture pre-mortem.** These answers assume `AtlasSeoDocument`'s content
- * shape: a root carries `paragraphs` only and takes its heading from the
- * top-level `title`, a region carries `name` / `subtitle` / `events`, and an
- * event carries `schedule.oneLine`, `address.oneLine`, `paragraphs`, `images`
- * and `website`. Verified against `src/endpoints/responseTypes.ts`, which is the
- * type these objects are declared as, so a drift is a compile error here rather
- * than a passing test about a shape nothing returns.
- *
- * The element order is a deliberate mirror of `sahaj_atlas_seo_children` in
- * `SahajAtlasWordpress/includes/seo.php`, so the two hosts show a crawler the
- * same page. Change one and change the other.
+ * ⚠ **Fixture pre-mortem.** The answers below assume `AtlasSeoDocument`'s content
+ * shape — a root's heading from the top-level `title`, a region's `name`/`subtitle`/
+ * `events`, an event's `schedule.oneLine`, `address.oneLine`, `paragraphs`, `images`,
+ * `website`. Declared as that type (`src/endpoints/responseTypes.ts`), so a drift fails `tsc`.
  */
 
 const root = (paragraphs: string[], title = 'Free meditation classes'): AtlasSeoDocument =>
@@ -188,6 +182,11 @@ describe('wixBodyHtml — a region', () => {
   })
 })
 
+/**
+ * The element order is a deliberate mirror of `sahaj_atlas_seo_children` in
+ * `SahajAtlasWordpress/includes/seo.php`, so the two hosts show a crawler the same page.
+ * Change one and change the other.
+ */
 describe('wixBodyHtml — an event', () => {
   it('renders its facts, description, photos and own link, in that order', () => {
     const html = wixBodyHtml(

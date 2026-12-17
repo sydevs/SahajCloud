@@ -32,10 +32,6 @@ const REGION_NAME_KEY = 'eventTitleRegionName'
  *
  * The listing-quality tier reads the same set, to tell a title the auto-fill
  * wrote from one a manager typed (#611), so one memo key serves both.
- *
- * `memoizeOnRequest` is what collapses a feed's N concurrent reads to one
- * `findGlobal` — see its own doc comment for why the in-flight promise, rather
- * than the resolved value, is the thing cached.
  */
 export async function resolveTitleTemplates(
   req: PayloadRequest,
@@ -67,15 +63,10 @@ export async function resolveTitleTemplates(
 }
 
 /**
- * The place an auto-title names. The venue (or, failing that, the street) when
- * the event has an address; otherwise the region it hangs off — an online event
- * has no address at all, so "Evening Meditation at Toronto" is composed from its
- * city node. Returns `''` when there is nothing to name the event after.
- *
- * The region read is memoized per request: a feed of many events in one city
- * resolves the name once. It forwards no `req`, because it runs inside a read's
- * `afterRead` — on a write's response too, where joining the open transaction
- * lets a failed read roll the write back (`src/collections/AGENTS.md`).
+ * The place an auto-title names: the venue, else the street, else the region the
+ * event hangs off — an online event has no address at all. The region read
+ * forwards no `req`: it runs in an `afterRead`, and on a write's response joining
+ * the open transaction lets a failed read roll the write back (`src/collections/AGENTS.md`).
  */
 async function resolveTitlePlace(
   address: unknown,

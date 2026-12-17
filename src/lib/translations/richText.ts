@@ -1,15 +1,12 @@
 /**
- * A richText translation key's code copy — its English `default` and its
- * machine translations — is written as a small Markdown subset, and served as
- * the Lexical tree the admin's own editor persists.
+ * A richText translation key's code copy — its English `default` and its machine translations —
+ * is a small Markdown subset, served as the Lexical tree the admin's own editor persists.
  *
- * The subset is what `basicRichTextEditor` can hold: paragraphs (separated by a
- * blank line), a line break inside one (a single newline), `**bold**`,
- * `*italic*`, `***both***`, and `[text](url)`.
- * Payload's own `convertMarkdownToLexical` needs the sanitized editor config and
- * an async boot, and accepts far more syntax than this editor can render; the
- * values below fill the editor's own serialized node types field for field, so
- * a stored override and a served default are the same shape to a reader.
+ * The subset is what `basicRichTextEditor` can hold: paragraphs (a blank line apart), a line
+ * break inside one (a single newline), `**bold**`, `*italic*`, `***both***`, and `[text](url)`.
+ * Payload's own `convertMarkdownToLexical` needs the sanitized editor config and an async boot,
+ * and accepts far more syntax than this editor can render. The values below fill the editor's own
+ * serialized node types field for field, so a stored override and a served default read alike.
  */
 
 import type { SerializedLinkNode } from '@payloadcms/richtext-lexical'

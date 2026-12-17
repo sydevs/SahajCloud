@@ -56,16 +56,15 @@ export async function servicePagesClause(
 }
 
 /**
- * That membership as a `Where`: a page any of these services names, or one
- * carrying a tag any of them lists. Taken together, so a key reading two
- * services sends one id list and one tag list rather than a clause each — the
- * two forms match the same pages, and this one sends half the predicates.
+ * That membership as a `Where`: a page any of these services names, or one carrying
+ * a tag any of them lists. Taken together, so a key reading two services sends one id
+ * list and one tag list rather than a clause each — the same pages, half the
+ * predicates.
  *
- * ⚠ **Services placing nothing match nothing**, never everything — the
- * direction a missing configuration must fail, since the point of the clause
- * is that a page the website was not given never reaches it. `id` always
- * exists, so `exists: false` is the empty set without an empty `in` list,
- * whose SQL varies by adapter.
+ * ⚠ **Services placing nothing match nothing**, never everything — the direction a
+ * missing configuration must fail, since the clause exists so that a page the website
+ * was not given never reaches it. `id` always exists, so `exists: false` is the empty
+ * set without an empty `in` list, whose SQL varies by adapter.
  */
 export function servicePagesWhere(services: readonly ServicePages[]): Where {
   const ids = new Set(services.flatMap((pages) => [...pages.named.keys()]))

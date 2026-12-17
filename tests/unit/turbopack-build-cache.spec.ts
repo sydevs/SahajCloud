@@ -6,11 +6,10 @@ import { describe, expect, it } from 'vitest'
 import nextConfig from '../../next.config'
 
 /**
- * Both levers are pinned because each reads as a plausible tidy-up alone.
- * They are coupled, not independent: the flag is what stops the panic, and
+ * Both levers are coupled, not independent: the flag is what stops the panic, and
  * the `rm` only clears the copy Railpack restored. Re-enable the flag and the
  * `rm` goes with it, or every build deletes the store it just re-enabled.
- * Narrative: `DEPLOYMENT.md` and issue #932.
+ * `DEPLOYMENT.md` and issue #932 carry the narrative.
  */
 
 describe('the Turbopack build cache', () => {

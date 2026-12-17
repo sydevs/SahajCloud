@@ -7,19 +7,15 @@ import type { MailingListConfig } from '@/lib/mailingList/types'
 import { relationId } from '@/lib/utilities/relationId'
 
 /**
- * Deliver a subscribe submission: push the address to the target client's
- * mailing-list provider.
+ * Deliver a subscribe submission: push the address to the client's mailing-list provider.
  *
- * **The target list is resolved here, at delivery time, not stored on the row.**
- * Two reasons, and both bite: an operator moving a client between providers must
- * not have to rewrite every pending row, and a registration-spawned subscribe
- * row has no form of its own to name a list — it takes the list of whoever runs
- * the class (`mailingListClientFor`). A stored target column would have to be
- * kept in step with the client record by something, and nothing would.
+ * **The target list is resolved here, at delivery time, not stored on the row.** An
+ * operator moving a client between providers must not have to rewrite every pending row,
+ * and a registration-spawned row has no form of its own to name a list — it takes the
+ * list of whoever runs the class (`mailingListClientFor`).
  *
- * ⚠ **This only ever runs on a row that passed screening**, which is the whole
- * point of splitting screening from delivery: a list's quota and a sender's
- * reputation are spent on every address pushed to it, so a throwaway address
+ * ⚠ **This only ever runs on a row that passed screening.** A list's quota and a
+ * sender's reputation are spent on every address pushed to it, so a throwaway address
  * must never reach the provider.
  */
 export async function deliverSubscribe({
@@ -68,17 +64,10 @@ export async function deliverSubscribe({
 /**
  * Which client's list this address belongs on.
  *
- * The form's `client` when an authored form produced the row. A
- * registration-spawned row names its event instead, and goes to the list that
- * owns the event's region (`mailingListClientFor`, #1022), never to the site
- * that relayed it. Anything else goes to its provenance client. An app has no
- * list, whatever its row still holds from before it was one.
- *
- * ⚠ **Read from the `clients` document, never from `req.user`.** The API-key
- * strategy loads the whole client record onto the request — but
- * `managersOnlyFieldAccess` strips `mailingList` from it, so a self-targeting
- * row would silently see an unconfigured list and be refused as
- * `not_configured`. `overrideAccess: true` is what gets the group back.
+ * The form's `client` when an authored form produced the row. A registration-spawned row
+ * names its event instead and goes to the list owning the event's region
+ * (`mailingListClientFor`, #1022), never to the site that relayed it. An app has no list,
+ * whatever its row still holds from before it was one.
  */
 async function resolveMailingList(
   req: DeliveryContext['req'],
@@ -90,6 +79,10 @@ async function resolveMailingList(
     (eventId != null ? await clientIdFromEvent(req, eventId) : relationId(submission.client))
   if (clientId == null) return null
 
+  // ⚠ **Read from the `clients` document, never from `req.user`.** The API-key strategy
+  // loads the whole client record onto the request, but `managersOnlyFieldAccess` strips
+  // `mailingList` from it, so a self-targeting row would silently see an unconfigured
+  // list and be refused as `not_configured`. `overrideAccess: true` gets the group back.
   const client = await req.payload.findByID({
     collection: 'clients',
     id: clientId,

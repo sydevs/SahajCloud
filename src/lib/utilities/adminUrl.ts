@@ -8,10 +8,9 @@ import { getServerUrl } from '@/lib/utilities/serverUrl'
  * Absolute URL of an admin-panel path.
  *
  * `formatAdminURL` is Payload's own joiner, so a `NEXT_BASE_PATH` deploy keeps
- * working and the segment rules stay Payload's to change. `adminRoute` mirrors
- * the default this config never overrides — `routes.admin` is unset in
- * `payload.config.ts`, and Payload's own default is `/admin`, pinned by
- * `tests/int/admin-route-config.int.spec.ts` (#851).
+ * working and the segment rules stay Payload's to change. `adminRoute` repeats
+ * Payload's own default, which `routes.admin` in `payload.config.ts` leaves
+ * unset — pinned by `tests/int/admin-route-config.int.spec.ts` (#851).
  *
  * Only a URL that leaves the app — an email, a redirect target — needs this.
  * An in-panel `href` stays relative: Next prepends `basePath` itself, which is

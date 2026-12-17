@@ -72,11 +72,10 @@ describe('SUPPORTED_TIMEZONES', () => {
   })
 
   it('ignores the order the tzdb export happens to arrive in', async () => {
-    // The original defect: the list inherited its input's order. Feeding the
-    // same zones back reversed must change nothing at all, labels included.
-    // Nothing orders the zones before they are read, so a label follows that
-    // order wherever two zones claim one value. This is what goes red when a
-    // refresh re-introduces such a value.
+    // The original defect: the list inherited its input's order. Nothing orders
+    // the zones before they are read, so wherever two zones claim one value the
+    // label followed that order. Feeding the same zones back reversed must change
+    // nothing at all, labels included.
     const reordered = await rebuiltWith({ rawTimeZones: [...rawTimeZones].reverse() })
 
     // Deliberately NOT compared against the pinned digest — that is the first

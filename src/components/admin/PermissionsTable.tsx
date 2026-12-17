@@ -18,21 +18,10 @@ import {
 import type { PermissionLevel } from '@/plugins/access/types'
 
 /**
- * PermissionsTable Component
- *
- * Displays computed permissions in a table format for the admin UI.
- * Shows collections and their allowed operations as Pill badges.
- * For managers, also displays allowed projects in the table footer.
- *
- * This component is rendered as afterInput for the roles field.
- * Works for both managers (localized roles) and clients (non-localized roles),
- * and renders the same for both: the roles' projects, and so the collections
- * they read, in the footer.
- *
- * ⚠ The field's value holds the stored roles only, so the derived roles are
- * merged in here too, or a manager's table would omit access they hold.
- * They are read off the saved document's page, region and event joins — the same
- * source `virtualRoles` reads on the server, and the chips `RolesField` shows.
+ * Computed permissions for the roles field, as a table of Pill badges, for
+ * managers and clients alike. ⚠ The field's value holds the stored roles only,
+ * so the derived ones are merged in here too — off the saved document's page,
+ * region and event joins, the same source `virtualRoles` reads on the server.
  */
 const PermissionsTable: FieldClientComponent = () => {
   const { value: storedRoles } = useField<RoleSlug[]>()

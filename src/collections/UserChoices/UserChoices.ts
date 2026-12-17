@@ -100,14 +100,10 @@ export const UserChoices: CollectionConfig = {
         description: 'Tag color for UI theming (hex format)',
       },
     }),
-    // Parent category for single-level nesting.
-    //
-    // Note: condition is intentionally NOT user-gated (unlike sibling
-    // admin-only fields). Payload skips `validateFilterOptions` for any field
-    // whose `admin.condition` returns false, so hiding `parent` from
-    // non-admins would also disable the multi-level-nesting check on Local
-    // API writes that bypass access. Non-admins still see the dropdown but
-    // their edits are silently stripped by `access.update`.
+    // The condition is deliberately not user-gated, unlike the sibling admin-only fields:
+    // Payload skips `validateFilterOptions` for any field whose `admin.condition` returns
+    // false, so hiding `parent` from non-admins would also disable the multi-level-nesting
+    // check on Local API writes that bypass access. `access.update` strips their edits.
     {
       name: 'parent',
       type: 'relationship',
@@ -238,12 +234,10 @@ export const UserChoices: CollectionConfig = {
         description: 'The meditation offered for this category at night',
       },
     },
-    // Whether this tag has children (auto-maintained by hooks).
-    // Hooks update this on the *parent* tag when a child's parent relationship
-    // changes — they don't self-correct a doc that gets `isParent` flipped
-    // directly via API. The field-level access guards against that, so a
-    // non-admin editor with `user-choices` update permission can't corrupt
-    // the nesting tree by PATCHing `{ isParent: true }` themselves.
+    // Hooks maintain this on the *parent* tag when a child's parent relationship changes; they
+    // do not self-correct a doc whose `isParent` is flipped directly via the API. The
+    // field-level access is what guards that, so a non-admin editor holding `user-choices`
+    // update cannot corrupt the nesting tree by PATCHing `{ isParent: true }`.
     {
       name: 'isParent',
       type: 'checkbox',

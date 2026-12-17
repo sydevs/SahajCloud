@@ -5,12 +5,10 @@ import { PREVIEW_PROXY_SECRET_HEADER, previewNumberFromProxyHost } from '@/lib/p
 import { handle, type Env } from '../../preview-proxy/index'
 
 /**
- * The Worker in front of each Railway preview (`preview-proxy/index.ts`).
- *
- * Cloudflare Access runs ahead of it, so nothing here authenticates anyone.
- * What it owns is the three things nothing else can check: it never builds a
- * Railway host, it marks both hops uncacheable, and it does not buffer the
- * upstream body.
+ * The Worker in front of each Railway preview (`preview-proxy/index.ts`). Cloudflare Access runs
+ * ahead of it, so nothing here authenticates anyone. What it owns is the three things nothing else
+ * can check: it never builds a Railway host, it marks both hops uncacheable, and it does not
+ * buffer the upstream body.
  */
 const RAILWAY_HOST = 'sahajcloud-sahajcloud-pr-470.up.railway.app'
 

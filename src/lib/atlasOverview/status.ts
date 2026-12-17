@@ -24,14 +24,10 @@ import {
 const REMINDED_STAGES: VerificationStage[] = LADDER_STEPS.map((step) => step.to)
 
 /**
- * Overdue, as a reader meets it: a listing that has had a reminder and is
- * still on the map.
- *
- * ⚠ **Deliberately wider than {@link OVERDUE_QUERY_STAGES}**, and the two are
- * derived from the ladder rather than listed, so neither can drift from what
- * the job does. A `reminded` listing still counts as healthy for a region
- * manager, who does not join another manager's event until it escalates
- * (`docs/rules/access.md`). Resist merging them.
+ * Overdue, as a reader meets it: a listing reminded once and still on the map. ⚠ **Wider
+ * than {@link OVERDUE_QUERY_STAGES} on purpose, and never to be merged with it** — both
+ * derive from the ladder, so neither drifts from the job, and a `reminded` listing is still
+ * healthy for a region manager, who joins another's event at escalation (`docs/rules/access.md`).
  */
 const OVERDUE_STATUS_STAGES: VerificationStage[] = REMINDED_STAGES.filter(isPublishedStage)
 

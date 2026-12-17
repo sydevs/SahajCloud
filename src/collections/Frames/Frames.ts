@@ -65,11 +65,10 @@ export const Frames: CollectionConfig = {
       options: GENDER_OPTIONS,
       required: true,
     },
-    // Optional: a null `subtleSystemNode` is the "Other" bucket for frames
-    // that don't depict a specific chakra/nadi (e.g. bandhan, namaste). The
-    // legacy `category` enum was required, but its value space mixed chakras
-    // with non-chakra ritual gestures; splitting non-chakra values into `tags`
-    // means the relationship genuinely doesn't apply to every frame.
+    // Optional on purpose: the legacy `category` enum was required, but its value
+    // space mixed chakras with non-chakra ritual gestures. Those moved to `tags`, so
+    // the relationship genuinely does not apply to every frame — a null one is the
+    // "Other" bucket.
     {
       type: 'row',
       fields: [

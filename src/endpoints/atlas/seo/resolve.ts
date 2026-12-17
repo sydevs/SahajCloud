@@ -30,22 +30,18 @@ import {
 } from './seoDocument'
 
 /**
- * Resolve one atlas route into the SEO document that describes it — the one
- * resolution `GET /api/atlas/seo` and `GET /api/atlas/wix/route` (#1055) both
- * serialize, so no host's `<title>` and canonical describe different documents.
- *
- * Every read forwards the caller's `req` with `overrideAccess: false`, so
- * published-only access and project visibility apply.
+ * Resolve one atlas route into the SEO document both `GET /api/atlas/seo` and
+ * `GET /api/atlas/wix/route` (#1055) serialize, so no host's `<title>` and canonical
+ * describe different documents. Every read forwards the caller's `req` at
+ * `overrideAccess: false`, so published-only access and project visibility apply.
  */
 
 /**
  * How many classes a region's listing carries.
  *
- * A region page exists to be indexable, and a bounded list of its classes is
- * what makes it worth indexing — but a country resolves to every class beneath
- * it, and a `<head>` request should not become an unbounded feed. `eventCount`
- * always reports the true total, so a consumer can tell a full list from a
- * capped one instead of silently rendering a partial page as a complete one.
+ * A country resolves to every class beneath it, and a `<head>` request must not
+ * become an unbounded feed. `eventCount` still reports the true total, so a
+ * consumer can tell a capped list from a full one.
  */
 const REGION_EVENT_LIMIT = 50
 
@@ -89,10 +85,9 @@ const EVENT_SELECT: SelectType = {
 /**
  * The region ancestry as breadcrumb rungs, root first, each on `locale`'s page.
  *
- * Each rung resolves **its own** canonical URL rather than reusing the terminal
- * document's base: ownership is per-subtree, so `/gb` and `/gb/greater-london`
- * legitimately live on different domains. Both halves are per-request memoized
- * maps, so this costs no additional query however deep the chain.
+ * Each rung resolves **its own** canonical, because ownership is per-subtree and
+ * `/gb` and `/gb/greater-london` legitimately live on different domains. Both
+ * lookups are per-request memoized maps, so depth costs no extra query.
  */
 async function regionBreadcrumbs(
   req: PayloadRequest,
@@ -115,21 +110,10 @@ async function regionBreadcrumbs(
 }
 
 /**
- * Answer the atlas root — `/`, `/world`, and every bare view route (#739). Its copy is the
- * operator's, from `sy-atlas-translations` (see `./rootStrings`).
- *
- * **The bare page shows its home view** (sydevs/SahajAtlasWeb#667): the route the requesting
- * page's script names, else the region its service claims (`callerHomeRoute`). `/` then answers
- * that route's own document, and the world list is `/world`. Without a home view `/` and `/world`
- * are both the world list, whose route is `/`.
- *
- * The world list's canonical is **the caller's own page in `locale`**, else We Meditate's. Every
- * other route resolves its canonical through region ownership, because the document decides who
- * speaks for it; the world list names no document, so the only page it can describe is the one
- * asking. `canonicalOwnerForClient` is the one definition of when we will publish that page.
- * Falling through to the We Meditate surface is deliberate, and is **not** the region path's
- * fallback chain: the #652 fallback client speaks for regions nobody claims, and somebody else's
- * landing page is not one of those.
+ * Answer the atlas root — `/`, `/world`, and every bare view route (#739), its copy the
+ * operator's from `sy-atlas-translations` (see `./rootStrings`). **The bare page shows
+ * its home view** (sydevs/SahajAtlasWeb#667): the route the requesting page's script
+ * names, else the region its service claims; with none, `/` is the world list itself.
  */
 async function rootSeo(
   req: PayloadRequest,
@@ -148,6 +132,10 @@ async function rootSeo(
   const [strings, locales, owner, { pathById }] = await Promise.all([
     getRootSeoStrings(req, locale),
     getAtlasLocales(req),
+    // The world list names no document, so the only page it can describe is the one
+    // asking: its canonical is the caller's own page in `locale`, else We Meditate's.
+    // That fall-through is **not** the region path's chain — the #652 fallback client
+    // speaks for regions nobody claims, and somebody else's landing page is not one.
     canonicalOwnerForClient(req, req.user?.id).then((found) =>
       withRequestingPage(found, requesting),
     ),
@@ -180,14 +168,9 @@ async function regionSeo(
 ): Promise<AtlasSeoDocument | null> {
   // A route is looked up by its globally-unique slug: one indexed equality.
   //
-  // ⚠ **Not** `where['breadcrumbs.url'][equals]`, despite #640 having shipped
-  // `generateURL` to enable exactly that. `breadcrumbs` is an *array*, and
-  // Payload's `equals` on an array sub-field matches when **any** element
-  // matches — so `/gb/london` matches every descendant of London as well as
-  // London itself, and the row you get back is whichever the database returned
-  // first. `tests/int/atlas-seo.int.spec.ts` caught this resolving a city route
-  // to a venue two levels down. The stored `breadcrumbs.url` is still the right
-  // denormalization; it is just not a unique key, and the slug already is.
+  // ⚠ **Not** `where['breadcrumbs.url'][equals]` (#640): `equals` on an array sub-field
+  // matches when **any** element does, so `/gb/london` matches London's whole subtree and
+  // returns whichever row the database gave first (`tests/int/atlas-seo.int.spec.ts`).
   const { docs } = await req.payload.find({
     collection: 'regions',
     where: { slug: { equals: slug } },
@@ -262,13 +245,10 @@ async function eventSeo(
 ): Promise<AtlasSeoDocument | null> {
   let event: Event
   try {
-    // `depth: 0`, so `images` and `region` come back as ids. Letting Payload
-    // populate them costs a whole extra `regions` read for a document reduced
-    // to an id one line later, and an `images` read for the majority of classes
-    // that have no photos — the images are fetched below, only when there are
-    // any. `findByID` is exempt from the finished-event list filter, so an old
-    // inbound link to a finished class still resolves: the same contract
-    // `GET /api/events/{id}` keeps (#603).
+    // `depth: 0`: populating `images` and `region` costs a `regions` read for a document
+    // reduced to an id one line later, plus an `images` read for the majority of classes
+    // with no photos. `findByID` is exempt from the finished-event list filter, so an old
+    // link to a finished class still resolves, as `GET /api/events/{id}` does (#603).
     event = (await req.payload.findByID({
       collection: 'events',
       id: target.id,

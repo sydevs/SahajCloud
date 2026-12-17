@@ -11,12 +11,11 @@ import { globals } from '@/globals'
 import { TableOfContentsBlock } from '@/lib/richEditor/blocks/TableOfContentsBlock'
 
 /**
- * #726: one helper declares every JSON column in `src/`, deriving `uri`,
- * `fileMatch`, `$id` and `title` from a single title.
+ * #726: one helper declares every JSON column in `src/`, deriving `uri`, `fileMatch`, `$id` and
+ * `title` from a single title.
  *
- * The cases that matter are the two with a failure mode nothing else catches:
- * the emission target Ajv compiles under, and two columns colliding on one
- * derived URI.
+ * The two cases that matter have a failure mode nothing else catches: the emission target Ajv
+ * compiles under, and two columns colliding on one derived URI.
  */
 
 /** Payload's built-in validator, with the minimum context it reads. */
@@ -87,13 +86,10 @@ describe('jsonField', () => {
 
   describe('the Zod overload', () => {
     it('strips the $schema Zod emits, so both overloads emit one shape', () => {
-      // Measured with the strip removed: both `runSchema` calls below still
-      // pass — Ajv 8 resolves the draft-07 meta-schema — and
-      // `payload-types.ts` regenerates byte-identically. So the strip is a
-      // consistency choice, and the first assertion is the only one that
-      // reddens: a raw-overload schema carries no `$schema`, so neither may a
-      // Zod one. Under a draft-04 target the strip was a necessity instead;
-      // `fromZod` carries that story.
+      // Measured with the strip removed: both `runSchema` calls below still pass — Ajv 8 resolves
+      // the draft-07 meta-schema — and `payload-types.ts` regenerates byte-identically. So the
+      // strip is a consistency choice, and only the first assertion reddens: a raw-overload schema
+      // carries no `$schema`, so neither may a Zod one. `fromZod` carries the draft-04 story.
       const schema = built('ProbeShape', z.strictObject({ a: z.string() }))
 
       expect(schema.schema.$schema).toBeUndefined()
@@ -102,16 +98,10 @@ describe('jsonField', () => {
     })
 
     it('emits an exclusive bound Ajv can actually compile', () => {
-      // This pins the emission TARGET, which is the one setting with a failure
-      // mode nothing else catches. Ajv 8 carries no draft-04 meta-schema and
-      // spells exclusive bounds as numbers:
-      //
-      //   draft-04  .positive() -> { minimum: 0, exclusiveMinimum: true }
-      //             Ajv: schema is invalid: data/exclusiveMinimum must be number
-      //   draft-7   .positive() -> { exclusiveMinimum: 0 }
-      //
-      // Under draft-04 the throw lands on every save of the column, naming a
-      // keyword nobody wrote. Switching the target back turns this case red.
+      // This pins the emission TARGET: Ajv 8 carries no draft-04 meta-schema, where `.positive()`
+      // emits `{ minimum: 0, exclusiveMinimum: true }` and Ajv throws `data/exclusiveMinimum must
+      // be number` on every save of the column, naming a keyword nobody wrote. Draft-7 emits
+      // `{ exclusiveMinimum: 0 }`, so switching the target back turns this case red.
       const schema = built('ProbeBounds', z.strictObject({ n: z.number().positive() }))
       const n = (schema.schema.properties as Record<string, Record<string, unknown>>).n
 
@@ -181,10 +171,9 @@ describe('derived URIs across the config', () => {
   })
 
   it('gives one shape one object, so Payload names its interface once', () => {
-    // Payload names a generated interface off the schema OBJECT, not the
-    // title: hand two columns equal-but-separate objects and it emits
-    // `Subtitles` and `Subtitles1`, the same body under two names. Drop the
-    // interning in `jsonField` and this reddens — `subtitles` (×3),
+    // Payload names a generated interface off the schema OBJECT, not the title: hand two columns
+    // equal-but-separate objects and it emits `Subtitles` and `Subtitles1`, one body under two
+    // names. Drop the interning in `jsonField` and this reddens — `subtitles` (×3),
     // `upcomingDates` (×2) and the four Meditations join columns each split.
     const objectsByBody = new Map<string, Set<NonNullable<JSONField['jsonSchema']>>>()
     for (const { jsonSchema } of columns) {

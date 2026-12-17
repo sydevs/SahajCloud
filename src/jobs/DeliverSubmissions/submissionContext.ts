@@ -29,21 +29,16 @@ export async function messageSource(req: PayloadRequest, clientId: number | null
 }
 
 /**
- * Rebuild the `context` block the contact email renders, from the flat pairs it
- * now arrives as.
+ * Rebuild the `context` block the contact email renders, from the flat pairs it arrives as.
  *
- * The collection this replaced carried these five as a typed JSON column;
- * `user-submissions`
- * flattens them into `submissionData`, because they are the same on every type
- * and none of them is queried. This is the one place that reverses the
- * flattening, so the email template keeps its existing shape rather than
- * learning about pairs.
+ * `user-submissions` flattens these five into `submissionData`, because they are the same
+ * on every type and none of them is queried. This is the one place that reverses the
+ * flattening, so the email template keeps its shape rather than learning about pairs.
  *
- * ⚠ **Every value here is submitter-chosen text, and four of the five are
- * exempt from the URL scan** (`URL_EXEMPT_KEYS` — an issue report names the
- * page it happened on, and a host URL *is* a URL). The template must therefore
- * never turn them into anchors. That constraint is stated at the exemption and
- * repeated here because this is where the values meet a renderer.
+ * ⚠ **Every value here is submitter-chosen text, and four of the five are exempt from
+ * the URL scan** (`URL_EXEMPT_KEYS` — an issue report names the page it happened on, and
+ * a host URL *is* a URL). This is where the values meet a renderer, which must never turn
+ * them into anchors.
  */
 export function contextFromSubmissionData(entries: unknown): UserMessageContext | undefined {
   const context = {

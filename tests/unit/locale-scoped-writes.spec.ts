@@ -10,17 +10,10 @@ import {
 } from '@/plugins/access/localeScopedWrites'
 
 /**
- * A top-level `locale` column is the document's own language, so its presence
- * is what scopes a collection's writes (#980).
- *
- * ⚠ **Every list below is a `flattenedFields` list**, which is the only shape
- * the walk takes. Sanitization is what splices a row, a collapsible or an
- * unnamed group into the top level, so the lists that keep their own path are
- * exactly the ones whose `locale` is not this column.
- *
- * What keeps the invariant honest across the whole config is
- * `role-based-access.int.spec.ts`, which needs the booted config to see every
- * collection carrying the column.
+ * A top-level `locale` column is the document's own language, so its presence scopes
+ * a collection's writes (#980). ⚠ **Every list below is a `flattenedFields` list**:
+ * sanitization splices a row, a collapsible or an unnamed group into the top level,
+ * so a list that keeps its own path is one whose `locale` is not this column.
  */
 
 type HookArgs = Parameters<CollectionBeforeValidateHook>[0]

@@ -61,19 +61,15 @@ const WORKERS_PREVIEW_PARENT = '*.contact-c66.workers.dev'
 
 /**
  * Hosts allowed to frame the challenge before any client record is read: the two first-party
- * frontends with every subdomain under them, which is what admits each one's design playground;
- * our Workers preview subdomain; and loopback.
+ * frontends with every subdomain (each one's design playground), our Workers preview, loopback.
  *
- * ⚠ **Loopback and the preview subdomain are allowed in production on purpose.** What this list
- * protects is a token reaching a page in somebody else's visitor's browser, and neither is one. A
- * loopback page only ever runs on the solver's own machine, which can already open this page
- * directly and read its own token. A Workers preview is publishable only by someone who can
- * deploy to our Cloudflare account, who already holds both halves of the Turnstile credential.
+ * ⚠ **Loopback and the preview subdomain are allowed in production on purpose.** This list stops
+ * a token reaching a page in somebody else's visitor's browser; neither is one. Loopback runs on
+ * the solver's own machine, and a preview is publishable only by someone who already holds both
+ * halves of the Turnstile credential.
  *
- * Both earn their place: loopback keeps `pnpm dev` and `pnpm ladle` working against the production
- * CMS, and a preview build keeps `.env`'s `VITE_SAHAJCLOUD_URL`, so it frames THIS service rather
- * than its own PR's. Without the subdomain every Atlas preview shows the captcha-blocked screen,
- * which is the one place a consumer PR is reviewable in a browser.
+ * They earn it: loopback keeps `pnpm dev` and `pnpm ladle` working against the production CMS,
+ * and a preview keeps `.env`'s `VITE_SAHAJCLOUD_URL`, so it frames THIS service, not its own PR's.
  */
 export function builtInParentHosts(firstPartyUrls: readonly string[]): string[] {
   const hosts = firstPartyUrls

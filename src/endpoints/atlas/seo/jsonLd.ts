@@ -1,21 +1,13 @@
 /**
- * JSON-LD for an atlas route — serialized once, here, in a form that is safe to
- * drop into a `<script type="application/ld+json">` on somebody else's page.
+ * JSON-LD for an atlas route, in a form safe to drop into a
+ * `<script type="application/ld+json">` on somebody else's page.
  *
- * **Why the escaping lives here and not in each consumer.** The string this
- * module returns is echoed into a WordPress template and into a Vike SSR
- * response, neither of which sanitizes it: C5's plugin markup deliberately does
- * not pass through `wp_kses`. An HTML parser inside a `<script>` element ends
- * the element at the first `</script`, and treats `<!--` as the start of a
- * comment — so a CMS-authored event title containing either would break out of
- * the script and into the host's document. Escaping it in three consumers is
- * three chances to forget; escaping it in the producer is one place that is
- * either right or loudly wrong.
- *
- * The equivalent sink in the widget is inert only by accident — helmet writes it
- * via `innerHTML` on a *detached* script element, which never parses as markup
- * (sydevs/SahajAtlasWeb `.claude/reports/101-update-deps.md`). Nothing protects
- * a `<?php echo ?>`.
+ * **The producer escapes, not the consumers.** A WordPress template (markup that
+ * skips `wp_kses`) and a Vike SSR response echo this raw, and an HTML parser ends
+ * a `<script>` at the first `</script` or opens a comment at `<!--`, so a
+ * CMS-authored title carrying either escapes into the host's document. The widget's
+ * sink is inert only by accident — helmet's `innerHTML` on a detached script never
+ * parses as markup (sydevs/SahajAtlasWeb `.claude/reports/101-update-deps.md`).
  */
 
 /** U+2028 LINE SEPARATOR, named because it is invisible in an editor. */
@@ -27,20 +19,12 @@ const PARAGRAPH_SEPARATOR = ' '
  * Serialize a value as JSON that cannot terminate or comment out the `<script>`
  * element it is embedded in.
  *
- * `<`, `>` and `&` become `<` / `>` / `&`. Escaping `<` alone
- * would be enough for both `</script` and `<!--`, but all three go because the
- * set is what a reader can check at a glance, and because `&` closes off the
- * `&lt;`-decoding paths some template layers add on top.
- *
- * The two Unicode separators are escaped as well: JSON permits them raw inside
- * a string while ECMAScript once treated them as line terminators, so a
- * consumer that inlines this block into a script rather than parsing it as data
- * stays safe too.
- *
- * Every replacement is a **valid JSON escape for the same character**, so the
- * output still parses to a value deep-equal to the input — this is an encoding
- * change, never a content change. `JSON.stringify` returning `undefined` (for a
- * bare `undefined` input) collapses to `"null"` so the return type holds.
+ * `<` alone would cover both `</script` and `<!--`; `>` and `&` go too, `&` because
+ * it closes off the `&lt;`-decoding paths some template layers add. U+2028 and
+ * U+2029 are escaped for a consumer that inlines this into a script rather than
+ * parsing it as data: JSON permits them raw, ECMAScript once read them as line
+ * terminators. Each replacement is a valid JSON escape for the same character, so
+ * the output parses deep-equal to the input; `undefined` collapses to `"null"`.
  */
 export function jsonLdEscape(value: unknown): string {
   return (JSON.stringify(value) ?? 'null')

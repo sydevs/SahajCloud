@@ -508,12 +508,6 @@ describe('Schema Introspection Utilities', () => {
       expect(Array.isArray(fileRefs)).toBe(true)
       expect(Array.isArray(imageRefs)).toBe(true)
 
-      // The introspection should cover:
-      // 1. Simple upload fields
-      // 2. Array-nested fields
-      // 3. Tabbed fields
-      // 4. Lexical block fields
-
       // Verify we have references of different structural types
       const hasSimpleField = fileRefs.some((r) => !r.fieldPath.includes('*'))
       const hasArrayField = fileRefs.some((r) => r.fieldPath.includes('*'))

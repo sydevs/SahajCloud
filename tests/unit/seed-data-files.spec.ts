@@ -25,18 +25,10 @@ describe('seed data file registry', () => {
 })
 
 /**
- * The two registries TypeScript cannot check, and the one the route reads.
- *
- * `EXPECTED_COUNTS` and `SCRIPT_DESCRIPTIONS` are total over `ScriptName`, so a
- * missing entry is a build error. These three are not: `VALID_SCRIPTS` in
- * `run.ts` is an array, and `getImporter`'s `switch` falls through to `null`.
- * A script left out of either is accepted by `tsc` and then refused at run
- * time — by the CLI as "invalid script", or by the route as a 500 — which is
- * the same class of failure as an unregistered data file above, and the one
- * `seeds/AGENTS.md`'s checklist exists to prevent.
- *
- * Read as source text because importing either module runs it: `run.ts` is a
- * CLI with a top-level `main()`, and the route pulls in the Payload config.
+ * The two registries TypeScript cannot check, and the one the route reads. `VALID_SCRIPTS` in
+ * `run.ts` is an array and `getImporter`'s `switch` falls through to `null`, so a script left out
+ * of either is accepted by `tsc` and refused only at run time — what `seeds/AGENTS.md`'s checklist
+ * prevents. Read as source text: importing `run.ts` runs `main()`, and the route loads the config.
  */
 describe('the registries TypeScript cannot check', () => {
   const read = (relative: string) => readFileSync(path.resolve(process.cwd(), relative), 'utf-8')

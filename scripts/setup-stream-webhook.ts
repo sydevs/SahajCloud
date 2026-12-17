@@ -1,24 +1,14 @@
 #!/usr/bin/env node
 /**
- * One-off script to register (or delete) a Cloudflare Stream webhook.
- *
- * The Cloudflare Stream webhook is **account-scoped**. Only one
- * notification URL exists per account. Running this script against the
- * wrong URL will silently break production. Run it only from an
- * operator machine, pointing at the production deployment.
+ * One-off script to register (or delete) a Cloudflare Stream webhook. The webhook is
+ * **account-scoped** — one notification URL per account — so running this against the wrong
+ * URL silently breaks production: run it only from an operator machine, pointing at the
+ * production deployment. Needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_KEY` (Stream:Edit).
  *
  * Usage:
- *   pnpm tsx scripts/setup-stream-webhook.ts --url <https-url>
- *   pnpm tsx scripts/setup-stream-webhook.ts --url <https-url> --force
- *   pnpm tsx scripts/setup-stream-webhook.ts --delete
- *   pnpm tsx scripts/setup-stream-webhook.ts --get
+ *   pnpm tsx scripts/setup-stream-webhook.ts --url <https-url> [--force] | --delete | --get
  *
- * Env vars required:
- *   CLOUDFLARE_ACCOUNT_ID
- *   CLOUDFLARE_API_KEY  (token with Stream:Edit permission)
- *
- * After running with --url, copy the printed signing secret into
- * Railway:
+ * Then copy the printed signing secret into Railway:
  *   railway variables --set "CLOUDFLARE_STREAM_WEBHOOK_SECRET=<secret>"
  */
 import { z } from 'zod'

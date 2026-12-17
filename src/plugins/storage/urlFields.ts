@@ -57,35 +57,9 @@ interface VideoUrlFieldOptions {
 }
 
 /**
- * Creates a virtual URL field for upload collections
- *
- * This utility generates a consistent virtual URL field that:
- * - Returns Cloudflare CDN URLs in production
- * - Falls back to PayloadCMS static file serving in development
- *
- * @param options - Configuration for URL generation
- * @returns A Field configuration for the virtual URL field
- *
- * @example Cloudflare Images (for image collections)
- * ```typescript
- * fields: [
- *   virtualUrlField({
- *     collection: 'images',
- *     adapter: 'cloudflare-images',
- *   }),
- * ]
- * ```
- *
- * @example R2 Storage (for audio files)
- * ```typescript
- * fields: [
- *   virtualUrlField({
- *     collection: 'music',
- *     adapter: 'r2',
- *   }),
- * ]
- * ```
- *
+ * A virtual `url` field for a single-storage upload collection: the Cloudflare
+ * CDN URL, falling back to Payload's static file route where the backend is
+ * unconfigured.
  */
 export const virtualUrlField = (options: VirtualUrlFieldOptions): Field => {
   const { collection, adapter } = options
@@ -114,25 +88,8 @@ export const virtualUrlField = (options: VirtualUrlFieldOptions): Field => {
 }
 
 /**
- * Creates a virtual preview URL field for mixed media collections
- *
- * Handles both image and video content:
- * - Images: Cloudflare Images with size transformations
- * - Videos: Cloudflare Stream thumbnail endpoint
- *
- * @param options - Configuration for preview/thumbnail generation
- * @returns A Field configuration for the virtual preview URL field
- *
- * @example Frames collection with 320x320 previews
- * ```typescript
- * fields: [
- *   previewUrlField({
- *     collection: 'frames',
- *     width: 320,
- *     height: 320,
- *   }),
- * ]
- * ```
+ * A virtual `previewUrl` field: a Cloudflare Images variant at `width`×`height`
+ * for an image, the Cloudflare Stream thumbnail endpoint for a video.
  */
 export const previewUrlField = (options: PreviewUrlFieldOptions): Field => {
   const { collection, width = 320, height = 320, fileUrlField = 'url' } = options
@@ -179,33 +136,9 @@ export const previewUrlField = (options: PreviewUrlFieldOptions): Field => {
 }
 
 /**
- * Creates a virtual URL field for mixed media collections (images, videos, and other files)
- *
- * Returns downloadable file URLs based on content type:
- * - Images: Cloudflare Images URL (full resolution)
- * - Videos: Cloudflare Stream MP4 download URL
- * - Other (PDFs, audio, etc.): R2 Storage URL
- *
- * @param options - Configuration for URL generation
- * @returns A Field configuration for the virtual URL field
- *
- * @example Frames collection
- * ```typescript
- * fields: [
- *   mixedMediaUrlField({
- *     collection: 'frames',
- *   }),
- * ]
- * ```
- *
- * @example Files collection
- * ```typescript
- * fields: [
- *   mixedMediaUrlField({
- *     collection: 'files',
- *   }),
- * ]
- * ```
+ * A virtual `url` field for a mixed-media collection, carrying the downloadable
+ * file: the full-resolution Cloudflare Images URL for an image, the Stream MP4
+ * download for a video, the R2 object for anything else.
  */
 export const mixedMediaUrlField = (options: MixedMediaUrlFieldOptions): Field => {
   const { collection } = options

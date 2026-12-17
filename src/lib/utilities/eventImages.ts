@@ -20,21 +20,15 @@ export const EVENT_IMAGE_LIMIT = 7
 /**
  * A class's photos, **in the order the editor arranged them**.
  *
- * `images` is an ordered `hasMany` upload field, and the first entry is the lead
- * photo — it becomes `og:image`, which is the one a social card unfurls. A
- * `where: { id: { in: [...] } }` read returns rows in *database* order, so the
- * ids have to be re-applied afterwards; without this an event whose editor put
- * image 42 first would unfurl image 7 simply because 7 sorts lower. (Payload's
- * own `depth: 1` populate preserves the order, which is why reading the images
- * separately — cheaper for the many classes that have none — has to restore it.)
+ * `images` is an ordered `hasMany` upload field whose first entry is the lead
+ * photo — the `og:image` a social card unfurls.
  *
  * Ids with no surviving row (deleted, or not readable by this caller) drop out
  * rather than leaving a hole.
  *
- * `access` is spelled out at each call site because the two callers need
- * opposite things: the public endpoint reads as its client on the caller's
- * request, while a virtual field's projection reads committed state on its own
- * connection.
+ * `access` is spelled out at each call site: the public endpoint reads as its
+ * client on the caller's request, while a virtual field's projection reads
+ * committed state on its own connection.
  */
 export async function readEventImages(
   imageIds: number[],
@@ -49,6 +43,10 @@ export async function readEventImages(
     overrideAccess: access.overrideAccess,
     ...(access.req ? { req: access.req } : {}),
   })
+  // A `where: { id: { in: [...] } }` read returns rows in *database* order, so an
+  // event whose editor put image 42 first would unfurl image 7. Payload's own
+  // `depth: 1` populate preserves the order; reading the images separately —
+  // cheaper for the many classes that have none — has to restore it.
   const byId = new Map(docs.map((doc) => [doc.id, doc as EventImage]))
   return imageIds.map((id) => byId.get(id)).filter((doc): doc is EventImage => doc !== undefined)
 }

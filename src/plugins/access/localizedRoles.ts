@@ -1,22 +1,14 @@
 /**
  * Localized manager roles — producing the per-locale record, and collapsing it
  *
- * `Managers.roles` is a `localized` field, so a manager holds a different set of
- * roles in each locale. Every ordinary read resolves a localized field at ONE
- * locale, so an authenticated manager's `roles` arrives as a flat array for the
- * default locale — never the `Record<LocaleCode, RoleSlug[]>` that the rest of
- * this plugin is written against.
+ * `Managers.roles` is `localized`, so an ordinary read resolves ONE locale and a
+ * manager's `roles` arrives flat and default-locale, never the per-locale `Record`
+ * this plugin is written against — #665: English roles granted everywhere, a
+ * manager holding none in English locked out (`docs/rules/access.md`).
  *
- * That mismatch is the whole of #665, and it fails in both directions: English
- * roles are applied in every locale (over-grant), while a manager with no
- * English roles gets an empty array and is locked out (under-grant). Nothing in
- * `src/` performed the `locale: 'all'` read that produces the record, so the
- * per-locale model documented in `docs/rules/access.md` was inert at runtime.
- *
- * `hydrateLocalizedRoles` is that read. It runs once per authenticated request,
- * in the auth strategy on `Managers`, and again on the three auth responses
- * (`/me`, `refresh-token`, `login`) — which re-read the document themselves, so
- * a strategy-only fix is overwritten the moment the admin client calls `/me`.
+ * `hydrateLocalizedRoles` is the `locale: 'all'` read that produces the record,
+ * run by the auth strategy and by all three auth responses — which re-read the
+ * document themselves, so a strategy-only fix dies at the admin's first `/me`.
  */
 
 import type { Payload, PayloadRequest } from 'payload'
@@ -43,31 +35,14 @@ const LOCALE_ORDER: readonly string[] = LOCALE_CODES
 
 /**
  * The one translation from a request's `locale` to the scope a permission check
- * evaluates — `PayloadRequest['locale']` is a `string | undefined` that also
- * carries `'all'`, and a `LocaleCode` is not.
+ * evaluates. Written out per call site it drifts: of four copies, the fourth
+ * answered `?locale=all` with `'union'` where the rest denied it. `'all'` names no
+ * locale to evaluate roles in, so granting it is the #665 over-grant.
  *
- * It exists so the mapping is stated once instead of at every call site. It was
- * written out four times before, and the fourth disagreed with the other three:
- * `EventSubmissions` reviewed `?locale=all` under `'union'` (any role in any
- * locale grants) while collection, global and `Frames` access denied it. Same
- * request shape, opposite answer, decided by which file you happened to be in.
- *
- * **`'all'` denies.** A request for every locale at once names no locale to
- * evaluate roles in, and granting it means "any role in any locale grants every
- * locale" — the over-grant #665 exists to remove. `'union'` remains reachable,
- * but only where a caller states it deliberately: admin-UI nav visibility, which
- * Payload invokes with no locale at all.
- *
- * ⚠ **It returns a scope only for a CONFIGURED locale**, and that is a security
- * property rather than tidiness. `req.locale` carries a request-supplied string,
- * and `RoleScope` has one non-locale member — so a cast would let
- * `?locale=union` name the privileged scope directly and hand a manager their
- * roles from every locale at once. Nothing a request says may select `'union'`.
- *
- * ⚠ **The return type is `LocaleCode`, narrower than the `RoleScope` callers
- * pass it to, and deliberately.** A caller that scopes a `Where` on the answer
- * then has no unreachable `'union'` branch to write, and no reason to guess
- * what one would mean.
+ * ⚠ **Only a CONFIGURED locale gets a scope**, and the narrow `LocaleCode` return
+ * keeps callers from writing an unreachable `'union'` branch: `req.locale` is
+ * request-supplied and `RoleScope` has one non-locale member, so a cast would hand
+ * `?locale=union` a manager's roles from every locale at once.
  */
 export function roleScopeFromLocale(locale: string | undefined): LocaleCode | undefined {
   if (!locale || !LOCALE_ORDER.includes(locale)) return undefined
@@ -96,39 +71,21 @@ export function normalizeLocalizedRoles(value: unknown): LocalizedRoles {
 /**
  * Re-read a manager's roles at every locale.
  *
- * `overrideAccess` is deliberately left at its default: this runs while the user
- * is being authenticated, so there is no authenticated user to check against yet,
- * and the local API defaults to overriding access for exactly that reason.
+ * `overrideAccess` stays at its default: this runs while the user is still being
+ * authenticated, so there is no authenticated user to check against yet.
  *
- * ⚠ **Pass `req` whenever the caller has one, and pass it through
- * `localeIsolatedReq`.** Both halves of that matter, for opposite reasons:
- *
- * - **With no `req`, this takes its own pool connection.** The three auth-response
- *   hooks run INSIDE an open transaction (`login.js` opens at :190, runs
- *   `afterLogin` at :263, commits at :321; `refresh.js` likewise), so a
- *   connection-less read there holds a second connection while the first is still
- *   held. Under concurrency that exhausts the pool and the lane stops making
- *   progress rather than failing.
- * - **With the caller's own `req`, this would repoint their locale.**
- *   `createLocalReq` assigns `req.locale` onto the object it is given, so
- *   `locale: 'all'` would leak into every later step of that operation — the
- *   defect `src/collections/AGENTS.md` records as #609.
- *
- * `localeIsolatedReq` resolves both: `transactionID` carries by reference so the
- * read joins the existing transaction, while `locale` becomes the copy's own.
- *
- * The auth STRATEGY is the one caller that correctly passes nothing — it runs in
- * `executeAuthStrategies`, before any operation, so there is no transaction to
- * join and no caller locale to protect.
- *
- * Throws whatever the database throws. Callers must not let that fall through to
- * Payload's own JWT strategy — see `localizedRolesAuth`.
+ * Throws whatever the database throws, and a caller must not let that fall through
+ * to Payload's own JWT strategy — see `localizedRolesAuth`.
  */
 export async function hydrateLocalizedRoles(
   payload: Payload,
   managerId: number | string,
   req?: PayloadRequest,
 ): Promise<LocalizedRoles> {
+  // ⚠ Pass `req` when the caller has one, through `localeIsolatedReq`: with none,
+  // this takes a second pool connection while an auth-response hook's transaction
+  // still holds the first, and with the caller's own, `createLocalReq` repoints
+  // their `locale` to `'all'` for the rest of the operation (#609, `src/collections/AGENTS.md`).
   const doc = await payload.findByID({
     collection: 'managers',
     depth: 0,

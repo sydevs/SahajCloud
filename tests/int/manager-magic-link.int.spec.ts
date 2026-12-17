@@ -1,24 +1,14 @@
 /**
  * The passwordless sign-in loop, end to end (#837).
  *
- * Driven through `handleEndpoints` — Payload's real REST entry point —
- * **anonymously**, because both endpoints are anonymous by necessity: a manager
- * who cannot sign in is exactly who calls them. That is also why the assertions
- * below are as much about what the responses do *not* reveal as about what they
- * do.
- *
- * The token is read out of the captured EMAIL, not rebuilt from the stored
- * timestamp. Rebuilding it would pass even if the template embedded no link at
- * all, which is the failure the old `manager-verification.int.spec.ts` paid for
- * and `manager-invite.int.spec.ts` now carries.
+ * Driven through `handleEndpoints` **anonymously** — a manager who cannot sign
+ * in is exactly who calls these endpoints, so the assertions cover what the
+ * responses do *not* reveal as much as what they do.
  *
  * ⚠ **`activeManager()` is `_verified: true` on purpose, and every test that
  * asks for a LINK uses it.** An unaccepted manager is sent their invitation
- * instead (#839), so a request-link test built on a bare
- * `testData.createManager` would exercise `manager-invite.int.spec.ts`'s flow
- * while looking like this one. The bare fixtures below are the tests that never
- * reach that branch — an ineligible manager is refused before it, and the last
- * test mints its token directly.
+ * instead (#839), so a bare `testData.createManager` would exercise
+ * `manager-invite.int.spec.ts`'s flow while looking like this one.
  */
 import type { Payload } from 'payload'
 
@@ -74,7 +64,11 @@ describe('manager magic-link sign-in', () => {
   const consume = (token: string) =>
     anon(`${REDEEM_PATH}?token=${encodeURIComponent(token)}`, { method: 'POST' })
 
-  /** Ask for a link and hand back the token from the email that arrives. */
+  /**
+   * Ask for a link and hand back the token from the email that arrives. Reading
+   * it out of the EMAIL rather than rebuilding it is what makes a template that
+   * embedded no link fail here instead of pass.
+   */
   const linkTokenFor = async (email: string, redirect?: string): Promise<string> => {
     emailAdapter.clearCapturedEmails()
     await requestLinkFor(email, redirect)
@@ -141,14 +135,10 @@ describe('manager magic-link sign-in', () => {
     })
 
     it('refuses a sign-in link token presented as a session cookie', async () => {
-      // Both token families are signed with `payload.secret`, and
-      // `JWTAuthentication` pins neither an algorithm nor an audience — it
-      // accepts any HS256 token under that key. Two independent things refuse
-      // this one: the claim shape (`userId`, not `id`) and the missing `sid`
-      // that `useSessions` requires. Measured — adding an `id` claim alone
-      // does not flip this, the session check still holds. So this pins the
-      // property, not either mechanism. It is not vacuous: the cookie case
-      // above reaches `user.id` through this same client and read path.
+      // Both token families are signed with `payload.secret`, and `JWTAuthentication`
+      // pins neither an algorithm nor an audience, so two things refuse this one: the
+      // claim shape (`userId`, not `id`) and the missing `sid`. Measured — an added
+      // `id` alone does not flip it. Not vacuous: the cookie case above reads a user.
       const manager = await activeManager()
       const token = await linkTokenFor(manager.email)
 
@@ -501,12 +491,10 @@ describe('manager magic-link sign-in', () => {
       const manager = await activeManager()
       const token = await linkTokenFor(manager.email)
 
-      // ⚠ Two halves, and both are the defence. The emailed URL is the page, so
-      // what a scanner fetches writes nothing; and this path answers no GET, so
-      // a scanner that reached it anyway still spends nothing.
-      // 403, not 404: with no `get` handler here, Payload tries the collection's
-      // `findByID` route with `redeem` as the id and refuses the
-      // anonymous read. Either status says the same thing — nothing answered.
+      // ⚠ Two halves, both the defence: the emailed URL is the page, so a scanner
+      // fetches what writes nothing; and this path answers no GET either way.
+      // 403, not 404 — with no `get` handler Payload tries `findByID` with `redeem`
+      // as the id and refuses the anonymous read. Either says nothing answered.
       const scanned = await scan(token)
       expect(scanned.status).toBe(403)
       expect(scanned.headers.get('Set-Cookie')).toBeNull()

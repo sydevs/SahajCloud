@@ -315,19 +315,12 @@ function lexicalBlocks(editor: unknown): Block[] {
 }
 
 /**
- * Which references inside each of an editor's blocks point at the target
- * collection.
+ * Which references inside each of an editor's blocks point at the target collection.
  *
- * ⚠ A block stores a bare id, so nothing in the content says which collection
- * that id belongs to — only the block's own schema does. Reading every id as a
- * reference made each one count for `files` and `images` alike, and the two
- * sequences overlap, so one collection's live document held the other's trash
- * back from the Phase A delete it was due (#1118).
+ * ⚠ A block stores a bare id, so only the block's own schema says which collection it belongs
+ * to; the two sequences overlap, so reading every id as both held one collection's trash back (#1118).
  *
- * A block node's `fields` is shaped like a document of that block's own schema,
- * so these are ordinary references over it, read by `extractIdsFromDocument`.
- * They are not marked `isLexicalBlock` for that reason: the flag means "the ids
- * are in content somewhere", and here the path reaches them.
+ * Not `isLexicalBlock`: a block's `fields` is a document of its own schema, so the path reaches its ids.
  */
 function lexicalBlockReferences(
   editor: unknown,
@@ -383,15 +376,11 @@ export function discoverReferencesForCollection(
     }
   }
 
-  // ⚠ **A cascade child is not a user of its parent.** Its pointer is deleted
-  // *with* the parent, so it can never be the reason the parent is still in
-  // use — but it reads exactly like a reference to the walk above.
-  // `transcripts.source` is the live case: one cue row made a recording
-  // immortal, with no lesson referencing it in any locale (#1016).
+  // ⚠ **A cascade child is not a user of its parent**: its pointer goes *with* the parent. Yet
+  // it reads as one to the walk above — `transcripts.source` made a recording immortal (#1016).
   //
-  // The exact field, never the whole collection: another field on the same
-  // child would be a genuine reference, and dropping it would trash a file in
-  // use — the one direction of this job's mistakes that destroys something.
+  // The exact field, never the whole collection: another field on the same child would be a
+  // genuine reference, and dropping it would trash a file in use.
   return references.filter(
     (reference) => !dependents.has(`${reference.collection}.${reference.fieldPath}`),
   )
@@ -406,18 +395,12 @@ function isNumericString(str: string): boolean {
 }
 
 /**
- * The id a **polymorphic** reference's value carries for `targetCollection`, or
- * `null` where it names a different one.
+ * The id a **polymorphic** reference's value carries for `targetCollection`, else `null`.
  *
- * ⚠ Such a value is `{ relationTo, value }` at `depth: 0`, so `extractId`
- * reads `.id` and answers `null` — which would make a transcript's hold on its
- * recording invisible and let the sweep trash a file in use. Returning `value`
- * blind is worse than that bug: a `meditations`-sourced row would then protect
- * the file of the same number.
+ * ⚠ Such a value is `{ relationTo, value }` at `depth: 0`, where `extractId` answers `null` and
+ * hides a hold on a file; returning `value` blind would protect another collection's same id.
  *
- * Whether to ask this is the **walk's** answer, off `relationTo`'s own shape,
- * never a key sniffed from the stored value — the same discipline
- * `localeValues` states.
+ * Whether to ask is the walk's answer, off `relationTo`'s shape — never a sniffed key, as `localeValues`.
  */
 function polymorphicId(value: unknown, targetCollection: string): number | null {
   if (!valueIsValueWithRelation(value)) return null

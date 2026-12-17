@@ -1,27 +1,11 @@
 /**
  * Build a downloadable iCalendar (RFC 5545) document for an Event.
  *
- * `computeIcalRule` already exposes a DTSTART/RRULE/EXDATE *fragment* on the
- * schedule field, but a fragment is not importable — a calendar client needs
- * the full `VCALENDAR` envelope. This module wraps it, deriving every
- * recurrence value from `buildRRuleTemporal()` so timezone, `COUNT`/`UNTIL`
- * bounds, and `EXDATE` exclusions have exactly one source of truth.
- *
- * Two details are load-bearing for the "imports correctly into Google *and*
- * Apple Calendar" bar:
- *
- * 1. **VTIMEZONE.** A bare `DTSTART;TZID=Europe/London` with no matching
- *    VTIMEZONE component is under-specified per RFC 5545. Google resolves IANA
- *    names regardless; Apple is inconsistent and can fall back to floating
- *    local time, which drifts a weekly class by an hour across a DST boundary.
- *    `@touch4it/ical-timezones` supplies the real component.
- *
- * 2. **TZID-qualified EXDATE.** `RRuleTemporal.toString()` emits exclusions as
- *    UTC (`EXDATE:20260811T180000Z`) while DTSTART stays TZID-local. Clients
- *    match EXDATE against the recurrence instance, and a UTC value frequently
- *    fails to match a TZID-local series — the cancelled session then still
- *    shows. Passing exclusions through ical-generator's structured `repeating`
- *    with the event timezone set yields `EXDATE;TZID=...:20260811T190000`.
+ * `computeIcalRule` exposes a DTSTART/RRULE/EXDATE *fragment* on the schedule
+ * field, but a calendar client needs the full `VCALENDAR` envelope. This module
+ * wraps it, deriving every recurrence value from `buildRRuleTemporal()` so
+ * timezone, `COUNT`/`UNTIL` bounds and `EXDATE` exclusions have exactly one
+ * source of truth.
  *
  * @see https://icalendar.org/iCalendar-RFC-5545/
  */
@@ -68,8 +52,7 @@ export interface EventCalendarInput {
    * both `REFRESH-INTERVAL` and `X-PUBLISHED-TTL`.
    *
    * ⚠ **A hint, never a guarantee.** Apple's interval is a user setting, Google
-   * publishes none, and `[MS-OXCICAL]` says an importer SHOULD ignore
-   * `X-PUBLISHED-TTL`. Nothing may promise a refresh window from this.
+   * publishes none, and `[MS-OXCICAL]` says an importer SHOULD ignore it.
    */
   ttl?: number | null
   /** `STATUS` — `CANCELLED` is how a subscribed client clears a withdrawn class. */
@@ -85,7 +68,7 @@ export interface EventCalendarInput {
 }
 
 /**
- * Split ical-generator's `byDay` + `bySetPos` out of RFC 5545 `BYDAY` values.
+ * Split ical-generator's `byDay` + `bySetPos` out of iCalendar `BYDAY` values.
  *
  * `rrule-temporal` keeps the RFC's prefixed form (`['3TU']`), but
  * ical-generator validates `byDay` against a bare two-letter enum and throws on
@@ -122,10 +105,9 @@ function resolveEnd(start: Temporal.ZonedDateTime, endTime: string | null | unde
     const hour = Number(match[1])
     const minute = Number(match[2])
     // The Events schema validates endTime to 00:00–23:59, but this builder also
-    // serves imported/legacy rows that skipped it. Guard the range: an
-    // out-of-range value would make `start.with(...)` throw, and because the
-    // throw propagates past the send's best-effort boundary it would suppress
-    // the *whole* confirmation email, not just the attachment.
+    // serves imported rows that skipped it. An out-of-range value makes
+    // `start.with(...)` throw past the send's best-effort boundary, suppressing
+    // the *whole* confirmation email rather than just the attachment.
     if (hour <= 23 && minute <= 59) {
       const candidate = start.with({ hour, minute, second: 0 })
       // A wall-clock end at or before the start is data we can't interpret as
@@ -153,17 +135,15 @@ export function buildEventCalendar(input: EventCalendarInput): string | null {
 
   const calendar = ical({
     // ical-generator escapes the VEVENT TEXT fields (SUMMARY / LOCATION /
-    // DESCRIPTION) per RFC 5545, but NOT the calendar-level `name`
-    // (`NAME` / `X-WR-CALNAME`). A title with a raw CR/LF would therefore inject
-    // real calendar lines — e.g. a `BEGIN:VALARM` component — so strip line
-    // breaks here, at the one unescaped sink.
+    // DESCRIPTION), but NOT the calendar-level `name` (`NAME` / `X-WR-CALNAME`), so a
+    // title with a raw CR/LF injects real calendar lines — a `BEGIN:VALARM` component,
+    // say. This is the one unescaped sink.
     name: stripNewlines(input.title),
     prodId: '//Sahaj Cloud//Events//EN',
     // `name: null`, not the event's zone: ical-generator renders DTSTAMP and
-    // LAST-MODIFIED through the CALENDAR zone, and any non-null value drops
-    // their `Z` and reads the hours off the host clock (#1158). The generator
-    // still emits a VTIMEZONE per event zone, which DTSTART's TZID needs. It
-    // also drops the non-standard TIMEZONE-ID and X-WR-TIMEZONE headers.
+    // LAST-MODIFIED through the CALENDAR zone; a non-null value drops their `Z` and
+    // reads the hours off the host clock (#1158). It still emits a per-event
+    // VTIMEZONE for DTSTART's TZID — without one Apple floats a class off DST.
     timezone: { name: null, generator: getVtimezoneComponent },
     ...(input.ttl != null && { ttl: input.ttl }),
   })
@@ -193,6 +173,9 @@ export function buildEventCalendar(input: EventCalendarInput): string | null {
       ...(options.byMonthDay?.length && { byMonthDay: options.byMonthDay }),
       ...(options.count && { count: options.count }),
       ...(options.until && { until: options.until }),
+      // Structured `exclude` with the event timezone set yields `EXDATE;TZID=…`.
+      // `RRuleTemporal.toString()` emits UTC instead, which often fails to match a
+      // TZID-local series, leaving a cancelled session showing in the client.
       ...(options.exDate?.length && { exclude: options.exDate }),
     })
   }

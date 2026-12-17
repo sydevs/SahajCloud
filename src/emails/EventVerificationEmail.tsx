@@ -45,11 +45,10 @@ const openItem: CSSProperties = {
 }
 
 /**
- * The completed-listing note's box. Deliberately grey rather than another
- * `CALLOUT_COLORS` entry: those are keyed on how urgent verification is, and
- * this says the opposite. It's a box at all because the complete state carries
- * neither a section heading nor a progress bar, so without one it runs
- * straight into the class card above it.
+ * The completed-listing note's box. Grey rather than a `CALLOUT_COLORS` entry:
+ * those are keyed on how urgent verification is, and this says the opposite.
+ * A box at all because the complete state has neither heading nor progress bar,
+ * so without one it runs straight into the class card above it.
  */
 const completeCallout: CSSProperties = {
   backgroundColor: '#ffffff',
@@ -225,15 +224,11 @@ interface VariantCopy {
   callout: (vars: CopyVars) => ReactNode
 }
 
-/* ───────────────────────────────────────────────────────────────────────────
- * EMAIL COPY — edit everything here.
+/* EMAIL COPY — edit everything here.
  *
- * `COPY.variants[audience][level]` holds the entire wording for one variation
- * (heading, inbox preview, button label, body paragraph, and optional callout)
- * in a single block, so a variation can be reworded without hunting through the
- * component. `{values}` in a `body` come from CopyVars above. Shared lines
- * (greeting, footer, button hint) sit at the top.
- * ─────────────────────────────────────────────────────────────────────────── */
+ * `COPY.variants[audience][level]` holds one variation's whole wording, so it can be
+ * reworded in one place. `{values}` in a `body` come from `CopyVars` above.
+ */
 const COPY: {
   greeting: (name: string) => ReactNode
   /** The contact person's own answer, and the region manager's email to them. */
@@ -490,13 +485,10 @@ export function EventVerificationEmail({
     sinceLastVerified,
   }
 
-  // Shown to the event's own manager only. A region manager is here to nudge
-  // someone else into verifying — handing them a list of that volunteer's
-  // shortcomings sours a conversation they can't act on themselves.
-  //
-  // A `total` of 0 would mean every check bowed out (see `requiresHandWrittenTitle`
-  // / `dependsOn`), which leaves nothing to be a fraction of — suppress rather
-  // than render "0 of 0 complete" and an empty bar.
+  // Shown to the event's own manager only: a region manager is here to nudge someone else
+  // into verifying, and a list of that volunteer's shortcomings sours a conversation they
+  // cannot act on themselves. A `total` of 0 means every check bowed out
+  // (`requiresHandWrittenTitle`, `dependsOn`), so suppress rather than draw an empty bar.
   const progress = audience === 'manager' && listingProgress?.total ? listingProgress : null
   const hasOpen = (progress?.open.length ?? 0) > 0
   const listingCopy = hasOpen ? COPY.listing.open : COPY.listing.complete

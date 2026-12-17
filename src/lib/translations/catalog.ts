@@ -31,12 +31,10 @@ export interface StringPropertySchema extends RenamedFrom {
   type: 'string'
   description?: string
   /**
-   * Character limit for this key's on-screen UI slot (e.g. a status chip or
-   * action label). Advisory by default: the admin shows a per-row reference and
-   * a non-blocking over-length warning, but an over-length string still saves.
-   * Set `strict: true` beside it to make the limit block the save instead.
-   * Measures the raw stored string, so limit keys with `%{...}` placeholders
-   * generously — the placeholder expands or contracts at render time.
+   * Character limit for this key's on-screen UI slot. Advisory by default — the admin warns but
+   * an over-length string still saves; `strict: true` makes the limit block the save instead. It
+   * measures the raw stored string, so limit a key with `%{...}` placeholders generously: the
+   * placeholder expands or contracts at render time.
    */
   maxLength?: number
   /**
@@ -48,22 +46,17 @@ export interface StringPropertySchema extends RenamedFrom {
    */
   strict?: boolean
   /**
-   * Marks a quantity-dependent string. The one declared key expands into the
-   * CLDR plural family for storage (`<key>_one`/`_few`/`_many`/`_other`), and
-   * the admin renders one grouped row of per-category inputs sharing a single
-   * length counter. i18next reads the same expanded keys by their base key —
-   * see `docs/rules/email.md`.
+   * Marks a quantity-dependent string. The one declared key expands into the CLDR plural family
+   * for storage (`<key>_one`/`_few`/`_many`/`_other`), and the admin renders one grouped row of
+   * per-category inputs sharing a single length counter. i18next reads the same expanded keys by
+   * their base key — see `docs/rules/email.md`.
    */
   plural?: boolean
   /**
-   * The key's English copy, read from code by every reader beneath any English
-   * an editor stored (`src/lib/translations/AGENTS.md`). Nothing writes it into
-   * the database.
-   *
-   * A `plural` key declares an object of CLDR forms instead of a string —
-   * `{ "one": …, "other": … }`. English needs only those two; a category the
-   * declaration omits is left absent, and `pluralize()` resolves `few` and
-   * `many` to `other` at render.
+   * The key's English copy, read from code by every reader beneath any English an editor stored
+   * (`src/lib/translations/AGENTS.md`). Nothing writes it into the database. A `plural` key
+   * declares an object of CLDR forms instead — English needs only `one` and `other`, and
+   * `pluralize()` resolves `few` and `many` to `other` at render.
    */
   default?: string | PluralDefault
 }

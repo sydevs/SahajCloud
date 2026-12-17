@@ -43,23 +43,14 @@ const openapi = {
 /**
  * GET /api/lectures/for-audience
  *
- * Returns a feed of lectures whose attached audiences overlap the supplied
- * `audiences` ID list. Items with empty `audiences` are always excluded.
+ * A feed of lectures whose `audiences` overlap the supplied ID list; one with no
+ * `audiences` is always excluded. `priority > 0` pins a lecture ahead of the
+ * uniform-random pool, by priority descending with ties randomised.
  *
- * Lectures with `priority > 0` are always returned before the normal
- * random pool. Within the pinned group, lectures are sorted by priority
- * descending; ties are randomised. The normal pool (priority ≤ 0) preserves
- * the existing uniform-random behaviour.
- *
- * Audience eligibility is **not** evaluated here — clients are expected to
- * call `/api/audiences/for-user` once to resolve their eligible audience
- * IDs and pass the result back as the `audiences` query param. Splitting
- * the rule eval out keeps this endpoint cacheable behind Cloudflare's edge
- * (see #340).
- *
- * Response shape: `{ docs: LecturePlayerData[] }`. Subtitles are returned as
- * the full `{ [locale]: url }` map merged from NV metadata and per-locale
- * entries on the lecture's own `subtitles` array.
+ * Audience eligibility is **not** evaluated here: a client calls
+ * `/api/audiences/for-user` once and passes the result back as `audiences`.
+ * Splitting the rule eval out keeps this endpoint cacheable at Cloudflare's edge
+ * (#340).
  */
 export const lecturesForAudience: Endpoint = {
   path: '/for-audience',

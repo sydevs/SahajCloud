@@ -10,27 +10,11 @@ import { parseOptIn, readSubmissionValue, SUBSCRIBE_OPT_IN } from '../submission
  * box spawns a linked subscribe-type row, in the same request — one per
  * `(user, event)`, however many times that registrant signs up.
  *
- * **This replaces the `mailingListSubscribedAt` timestamp**, and the difference
- * is the whole point: a timestamp recorded that somebody had consented and
- * delivered nothing. The consent is now a real row with its own status, its own
- * screening, its own retries and its own activity log — so "did this person
- * actually reach the list" has an answer, and a provider outage is a `failed`
- * row somebody can see rather than a silence.
- *
  * ⚠ **The spawned row carries the registration's `event`, and that is its
- * link.** There is no separate parent column: `event` is what ties the consent
- * back to the registration that produced it, what exempts the row from needing
- * a form of its own (`perTypeForm` in `../fields.ts`), and what tells
- * `deliverSubscribe` to tag the subscription `event-registration`.
- *
- * ⚠ **The target list is resolved at delivery, not here**, from the event's
- * region (`mailingListClientFor`), so an operator moving a client between
- * providers does not have to rewrite pending rows. The provenance `client` it
- * inherits records who relayed the opt-in, not whose list it joins.
- *
- * Failure is swallowed and logged. The registrant *is* registered by the time
- * this runs, and a subscription that could not be recorded must not undo that
- * — same stance as the confirmation email, for the same reason.
+ * link.** There is no separate parent column: `event` ties the consent back to
+ * the registration, exempts the row from needing a form of its own
+ * (`perTypeForm` in `../fields.ts`), and tells `deliverSubscribe` to tag the
+ * subscription `event-registration`.
  */
 export const spawnSubscribeFromRegistration: CollectionAfterChangeHook = async ({
   data,
@@ -38,13 +22,10 @@ export const spawnSubscribeFromRegistration: CollectionAfterChangeHook = async (
   operation,
   req,
 }) => {
-  // ⚠ **Every input here comes from `data`, never from `doc`** (#1093). `doc`
-  // is the `afterRead` projection, and a create's `select` is a caller-set query
-  // parameter no gate polices — so `POST …?select[id]=true` emptied `doc` of
-  // `type` and `submissionData`, and the registrant's ticked box recorded
-  // nothing at all. That silence is what this row exists to stop. `doc.id` is
-  // the exception, and is safe: payload returns the new row's id whatever the
-  // projection asks for.
+  // ⚠ **Every input here comes from `data`, never from `doc`** (#1093). A
+  // caller-set `select` on the create narrows the `afterRead` projection, so
+  // `POST …?select[id]=true` emptied `doc` of `type` and `submissionData` and the
+  // registrant's ticked box recorded nothing. `doc.id` is the one safe exception.
   if (operation !== 'create' || data.type !== 'registration') return doc
   // A fixture registration's spawned row would be screened and sent on.
   if (req.context.fixture) return doc
@@ -60,23 +41,18 @@ export const spawnSubscribeFromRegistration: CollectionAfterChangeHook = async (
 
   // ⚠ **Every read below is inside the `try`, not just the create.** This hook
   // runs in the registration's own transaction, so anything thrown here rolls
-  // that registration back — and the docblock's promise is the opposite: the
-  // registrant is registered by now, and a consent row that could not be
-  // recorded must not undo that. A statement timeout on the existence check is
-  // as capable of throwing as the create is.
+  // that registration back — and the registrant is registered by now. A
+  // statement timeout on the existence check throws as readily as the create.
   try {
     // ⚠ **One consent row per `(user, event)`.** A repeat signup is a create —
     // `mergeRepeatRegistration` folds it in and then deletes the new row — so
-    // this hook fires again on every signup, and without the check the
-    // provider is asked to subscribe the same address once per attempt.
-    //
+    // this hook fires on every signup, and without the check the provider is
+    // asked to subscribe the same address once per attempt.
+
     // Any status counts, `failed`, `rejected` and `spam` included: each is an
     // answer about this person's consent, and a second row would neither
     // deliver what the first could not nor overturn a refusal.
-    //
-    // Above the `users` read, which a repeat signup then never pays for. Both
-    // inputs come from `data`, so nothing sequences it after that read.
-    //
+
     // shortcut: check-then-create, so two signups landing together can still
     // leave two rows. Turnstile's single-use token closes most of the window.
     // Upgrade to a partial unique index — this pair is nullable and the other
@@ -120,6 +96,10 @@ export const spawnSubscribeFromRegistration: CollectionAfterChangeHook = async (
     const senderEmail = sender?.email?.trim() ?? ''
     if (!senderEmail) return doc
 
+    // ⚠ **The target list is resolved at delivery, not here**, from the event's
+    // region (`mailingListClientFor`), so moving a client between providers does
+    // not rewrite pending rows. The `client` carried here records who relayed the
+    // opt-in, not whose list it joins.
     await req.payload.create({
       collection: 'user-submissions',
       data: {

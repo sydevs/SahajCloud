@@ -10,19 +10,10 @@ import {
 import { getRegionTree } from './regionTree'
 
 /**
- * Which client's mailing list a class's registrants join (#1022): the nearest
- * region up the class's chain whose client (`clients.region`) has a list, else
- * the `sy-atlas-config` fallback client's (We Meditate), else none.
- *
- * Opt-ins follow the class, not the site that embedded the widget: one class
- * is embedded on several hosts, and its registrants belong to whoever runs it.
- * The Events `offersMailingList` field and `deliverSubscribe` both answer from
- * {@link mailingListClientFor}, so the box a registrant ticks and the list the
- * job pushes to cannot disagree.
- *
- * ⚠ **Not canonical ownership.** A client owns a canonical URL only once its
- * embed verifies (`regionOwners.ts`); a mailing list needs no embed, so a client
- * with a list and no verified host still owns its region's opt-ins.
+ * Which client's list a class's registrants join (#1022): the nearest region up its chain whose
+ * client has a list, else the `sy-atlas-config` fallback client's, else none. Opt-ins follow the
+ * class, not the host that embedded it, and `offersMailingList` and `deliverSubscribe` both
+ * answer from {@link mailingListClientFor}. ⚠ **Not canonical ownership** (`regionOwners.ts`).
  */
 
 const OWNERS_MEMO_KEY = 'atlas:mailingListOwners'

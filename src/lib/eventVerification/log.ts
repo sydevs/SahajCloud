@@ -6,14 +6,10 @@ import { asLog, type LogCell } from '@/fields/logField'
 import type { ReminderAudience, ReminderLevel } from '@/lib/notifications'
 
 /**
- * The on-document `activityLog` — the **current verification cycle**.
- *
- * Reset on every verification, where the first entry records the verification
- * itself; each reminder the job sends appends one entry. The log is both the
- * audit trail (who was contacted, how) and the exactly-once delivery marker:
- * the job sends a stage's reminder only to recipients not already logged for
- * that stage this cycle, so a crashed mid-fan-out run resumes without
- * duplicating.
+ * The on-document `activityLog` — the **current verification cycle**: reset on every
+ * verification, whose first entry records it, then appended to per reminder sent. It is
+ * both the audit trail (who was contacted, how) and the exactly-once delivery marker — the
+ * job sends a stage's reminder only to recipients not already logged for it this cycle.
  */
 
 /** How a verification was triggered. */

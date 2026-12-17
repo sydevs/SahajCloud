@@ -31,13 +31,9 @@ function toSiblingPath(path: string, siblingName: string): string {
 
 /**
  * Searchable dropdown backed by a plain `text` column (no Postgres enum) — a
- * thin wrapper around Payload's `ReactSelect`. Mode comes from `admin.custom`:
- *
- *  - `{ source: 'country' }` — the full country list.
- *  - `{ source: 'region', dependsOn: 'country' }` — subdivisions of the sibling
- *    country; disabled with a "Select a country first" placeholder until one is
- *    chosen. The sibling path is derived from this field's own path, so it works
- *    nested inside a group (e.g. `address`).
+ * thin wrapper around Payload's `ReactSelect`. `admin.custom` picks the mode:
+ * `{ source: 'country' }` for the full list, or `{ source: 'region', dependsOn:
+ * 'country' }` for the sibling country's subdivisions, disabled until one is chosen.
  */
 const StringSelectField: TextFieldClientComponent = ({ field, path, readOnly }) => {
   const { label, localized, required, admin, admin: { description, custom } = {} } = field
@@ -48,6 +44,8 @@ const StringSelectField: TextFieldClientComponent = ({ field, path, readOnly }) 
 
   // Read the sibling country reactively. In country mode this resolves to our
   // own path (the value is unused) so the hook is still called unconditionally.
+  // The sibling path is derived from this field's own path, so the field works
+  // nested inside a group (e.g. `address`).
   const dependencyPath = isRegion ? toSiblingPath(path, config.dependsOn ?? 'country') : path
   const { value: countryValue } = useField<string | null>({ path: dependencyPath })
 

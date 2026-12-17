@@ -18,20 +18,16 @@ import type { Event } from '@/payload-types'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
 /**
- * Deliver a registration: the registrant's confirmation, then the manager's
- * notification.
+ * Deliver a registration: the registrant's confirmation, then the manager's notification.
  *
- * **Both were in-request best-effort before this**, sent by
- * `registerForEvent` inside the 201 and logged-and-swallowed on failure — so a
- * mail hiccup lost a confirmation silently, and the registrant learned nothing.
- * Moving them here is what buys retries and an activity-log entry per attempt.
+ * Queued rather than sent inside the 201: that buys retries and an activity-log entry
+ * per attempt, instead of losing a confirmation to a mail hiccup.
  *
- * **The two sends are independent, and the outcome is the confirmation's.** A
- * manager notification that fails must not make the registrant's confirmation
- * arrive twice on retry — so the notification is best-effort and logged, and
- * only the confirmation decides whether the delivery is retried. That
- * asymmetry is deliberate: one of the two emails goes to somebody who is
- * waiting for it.
+ * **The two sends are independent, and the outcome is the confirmation's.** A manager
+ * notification that fails must not make the registrant's confirmation arrive twice on
+ * retry, so the notification is best-effort and logged while only the confirmation
+ * decides whether the delivery is retried. That asymmetry is deliberate: one of the two
+ * emails goes to somebody who is waiting for it.
  */
 export async function deliverRegistration({
   req,
@@ -140,17 +136,15 @@ async function notifyManager(args: {
       startingAt: submission.startingAt,
       timeZone: submission.startingAt_tz || event.schedule?.firstDate_tz || 'UTC',
       answers: registrationAnswers(submission.submissionData),
-      // The merge puts the row back to `pending`, which re-queues this
-      // delivery, so the entry read here is seconds old — inside the log's cap.
-      //
-      // ⚠ **Not the `delivery` entry.** `DeliverSubmissions` logs one per
-      // *attempt*, failures included, so a retried first signup carries one and
-      // would be announced as an update.
-      //
-      // shortcut: this answers "was the row folded into", not "was this manager
-      // told", so a recipient switched from `Never` to `Immediate` between two
-      // signups reads "Updated" for their first notice. Upgrade when a manager
-      // notice logs its own entry to read back.
+      // The merge puts the row back to `pending` and re-queues this delivery, so the
+      // entry read here is seconds old — inside the log's cap. ⚠ **Not the `delivery`
+      // entry**: `DeliverSubmissions` logs one per *attempt*, failures included, so a
+      // retried first signup carries one and would be announced as an update.
+
+      // shortcut: this answers "was the row folded into", not "was this manager told",
+      // so a recipient switched from `Never` to `Immediate` between two signups reads
+      // "Updated" for their first notice. Upgrade when a manager notice logs its own
+      // entry to read back.
       isUpdate: hasLogEntryType(asLog(submission.activityLog), REGISTRATION_UPDATE_LOG_TYPE),
     })
   } catch (error) {

@@ -1,14 +1,12 @@
 /**
- * What a machine file owes its schema, the work list for one that falls
- * short, and the registry that imports them all — the pure half of
- * `pnpm translations:machine` and of `tests/unit/machine-check.spec.ts`, so
- * the CLI and CI cannot disagree.
+ * What a machine file owes its schema, the work list for one that falls short, and the
+ * registry that imports them all — the pure half of `pnpm translations:machine` and of
+ * `tests/unit/machine-check.spec.ts`, so the CLI and CI cannot disagree.
  *
- * A file is complete when every declared key with English has a value, each
- * value keeps its English's placeholders, links, line breaks and glossary
- * spellings, a `strict` limit holds, a plural key carries every form the
- * locale's grammar uses, and each source hash matches today's English. A key
- * the schema no longer declares is reported, so the file shrinks with it.
+ * A file is complete when every declared key with English has a value, each value keeps its
+ * English's placeholders, links, line breaks and glossary spellings, a `strict` limit holds,
+ * a plural key carries every form the locale's grammar uses, and each source hash matches
+ * today's English. A key the schema no longer declares is reported, so the file shrinks.
  */
 
 import glossary from '@/lib/glossary/glossary.json' with { type: 'json' }

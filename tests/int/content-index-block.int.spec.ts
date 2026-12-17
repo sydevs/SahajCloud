@@ -483,12 +483,10 @@ describe('ContentIndexBlock apiEndpoint (integration)', () => {
   })
 
   /**
-   * The block publishes a query string, so what it owes is that the string
-   * works. This sends the computed endpoint to Payload's own REST entry point
-   * as an API client, with the `depth` and `select` WeMeditate Web appends, and
-   * checks the answer: Payload parses the query, rather than the spec parsing
-   * it the way Payload would. Other cases in this file create user choices of
-   * their own, so it asserts over the rows it made rather than the whole page.
+   * The block publishes a query string, so what it owes is that the string works: Payload's
+   * own REST entry point parses the computed endpoint, with the `depth` and `select`
+   * WeMeditate Web appends, rather than the spec parsing it the way Payload would. Other
+   * cases here make their own user choices, so it asserts over the rows it made.
    */
   it('answers 200 with the featured moods, in order, when read as a client', async () => {
     const mood = (overrides: Parameters<typeof testData.createUserChoice>[1]) =>

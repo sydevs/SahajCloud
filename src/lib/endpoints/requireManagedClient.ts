@@ -13,12 +13,6 @@ import { requireActiveManager } from './requireActiveManager'
  * const found = await requireManagedClient(req)
  * if (!found.ok) return found.response
  * ```
- *
- * ⚠ **`overrideAccess: false`, with the caller's own `req`.** {@link requireActiveManager} admits
- * any active manager with no document check, so the row's own read access — the document-manager
- * path (`docs/rules/access.md`) — is what decides whether this manager may touch this service. An
- * unlisted manager gets the 404, and these endpoints each spend outbound fetches or write columns
- * no PATCH of theirs reaches.
  */
 export async function requireManagedClient(
   req: PayloadRequest,
@@ -32,6 +26,10 @@ export async function requireManagedClient(
   }
 
   try {
+    // ⚠ `overrideAccess: false`, with the caller's own `req`. `requireActiveManager`
+    // admits any active manager with no document check, so the row's own read access
+    // — the document-manager path (`docs/rules/access.md`) — is what decides whether
+    // this manager may touch this service. An unlisted manager gets the 404 below.
     const client = await req.payload.findByID({
       collection: 'clients',
       depth: 0,

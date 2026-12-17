@@ -40,11 +40,10 @@ const r2FilenameHooks = {
 }
 
 /**
- * ⚠️ When adding/removing an R2-backed collection in `STORAGE_BACKENDS`, also
- * update this map. The two registries must stay in sync: a collection that
- * uses the R2 adapter (directly or via mixedMediaAdapter for non-image/video
- * files) without an entry here will skip the preassignment hook and
- * reintroduce the DB↔R2 filename drift that this module exists to prevent.
+ * ⚠️ A second registry beside `STORAGE_BACKENDS`, and the two must stay in sync:
+ * an R2-backed collection with no entry here — directly, or through
+ * `mixedMediaAdapter` for non-image/video files — skips the preassignment hook
+ * and gets the DB↔R2 filename drift this module exists to prevent back.
  */
 const r2FilenameHookModes: Record<string, keyof typeof r2FilenameHooks> = {
   frames: 'other-only',
@@ -111,11 +110,9 @@ const createStorageAdapters = (): StorageAdapters | null => {
     deliveryUrl: streamDeliveryUrl,
   })
 
-  // R2 over the S3-compatible API. Defaults to the account-derived endpoint
-  // (https://<accountId>.r2.cloudflarestorage.com); a jurisdiction-specific
-  // bucket (e.g. EU → https://<accountId>.eu.r2.cloudflarestorage.com) must set
-  // R2_S3_ENDPOINT. The native R2 binding hid this; the S3 API needs the exact
-  // endpoint or it can't find the bucket.
+  // A jurisdiction-specific bucket (EU → https://<accountId>.eu.r2.cloudflarestorage.com)
+  // must set R2_S3_ENDPOINT. The native R2 binding hid the jurisdiction; the S3
+  // API needs the exact endpoint or it can't find the bucket.
   const r2Client = new S3Client({
     region: 'auto',
     endpoint: serverEnv.R2_S3_ENDPOINT || `https://${accountId}.r2.cloudflarestorage.com`,

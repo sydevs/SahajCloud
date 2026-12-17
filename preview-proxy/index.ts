@@ -1,22 +1,13 @@
 /**
- * The Cloudflare Worker in front of every Railway preview of this app.
- *
- * It is reached at one fixed hostname per pull request —
- * `pr-<n>.cloud-preview.sydevelopers.com`, a Workers Custom Domain created on
- * the PR's first push — looks the PR's Railway host up in KV, and passes the
- * request on with the shared-secret header the app's gate requires.
- *
- * Cloudflare Access sits **ahead** of this: for a Custom Domain, every request
- * is checked before the Worker runs, so nothing here authenticates anyone. A
- * worker-level Access app covers every address this Worker answers on, which is
- * why there is one app and not one per PR.
+ * The Cloudflare Worker in front of every Railway preview of this app. It answers
+ * `pr-<n>.cloud-preview.sydevelopers.com`, a Workers Custom Domain created on the
+ * PR's first push, looks that PR's Railway host up in KV, and passes the request
+ * on with the shared-secret header the app's gate requires. Cloudflare Access runs
+ * **ahead** of it on a Custom Domain, so nothing here authenticates anyone — one
+ * worker-level Access app covers every address, not one per PR.
  *
  * ⚠ **Deployed by hand, not from CI.** The pull request that ships this gate
- * gates its own preview, so a broken Worker deployed from inside that PR could
- * not be fixed from inside it. See the ticket's step 0.
- *
- * No dependency: `wrangler deploy` bundles this file, and the types below are
- * the slice of the Workers runtime it actually uses.
+ * gates its own preview, so a broken Worker could not be fixed from inside it.
  */
 import {
   PREVIEW_PROXY_SECRET_HEADER,
@@ -24,7 +15,11 @@ import {
   previewNumberFromProxyHost,
 } from '../src/lib/preview/proxy'
 
-/** The KV namespace binding, narrowed to the one read this Worker makes. */
+/**
+ * The KV namespace binding, narrowed to the one read this Worker makes. `wrangler
+ * deploy` bundles this file with no dependency, so every Workers type here is cut
+ * to what it uses.
+ */
 export interface PreviewHostStore {
   get(key: string): Promise<null | string>
 }
@@ -37,14 +32,10 @@ export interface Env {
 }
 
 /**
- * Cloudflare's `cf` request option. It is absent from `lib.dom`, and the
- * `cacheTtl: -1` below is half of never-cache: Workers run **ahead** of the
- * cache, so the zone's cache-phase rule is evaluated on this subrequest rather
- * than on the inbound request. The response header is the other half, and
- * neither alone covers both hops.
- *
- * ⚠ It needs the `request_cf_overrides_cache_rules` compatibility flag on the
- * account, or the override is ignored silently.
+ * Cloudflare's `cf` option, absent from `lib.dom`. `cacheTtl: -1` is half of
+ * never-cache — a Worker runs ahead of the cache, so the zone's rule is evaluated
+ * on this subrequest, not the inbound one; the response header is the other half.
+ * ⚠ It needs the `request_cf_overrides_cache_rules` flag, or it is ignored silently.
  */
 type ProxyInit = RequestInit & { cf?: { cacheTtl?: number } }
 
@@ -82,10 +73,9 @@ export async function handle(
   }
 
   // ⚠ **Never `new URL(path, base)`.** A relative reference beginning `//` is
-  // scheme-relative, so it REPLACES the base's authority: a request for
-  // `//evil.example/x` proxied to `https://evil.example/x`, carrying the shared
-  // secret, the caller's cookies and their Access assertion, and returned under
-  // this preview's own origin. Assigning the parts keeps the host.
+  // scheme-relative, so it REPLACES the base's authority: `//evil.example/x` would
+  // proxy to `https://evil.example/x` with the shared secret, the caller's cookies
+  // and their Access assertion, under this preview's origin. Assigning parts keeps it.
   const target = new URL(`https://${upstreamHost}`)
   target.pathname = url.pathname
   target.search = url.search

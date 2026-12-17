@@ -20,31 +20,9 @@ import { getPgPool } from '@/plugins/usage'
 /**
  * Re-verify the embeds that canonical URLs are built from (#633 follow-up).
  *
- * Only a mount the CMS has loaded *itself* and found the widget on may yield a canonical URL, and
- * that fact goes stale: sites are redesigned, pages move, plugins get deactivated. This walks the
- * services that own canonical URLs, re-renders each page the map runs on, and after three
- * consecutive definitive failures on the atlas address switches the ownership off.
- *
- * ⚠ **It sends no mail** (#1055). A miss is an open item from the first one —
- * "Map not found", read off `failureCount` and `releasedAt` by
- * `@/lib/atlasOverview/openItems` — in its managers' digest and an admin's
- * list.
- *
- * Four properties worth preserving if this is edited:
- *
- * - **Only `enabled` services are checked.** The work is bounded by the number of canonical
- *   *owners* (at most one per region), not by the client count, so it stays small as the client
- *   base grows.
- * - **`inconclusive` changes nothing.** Our token lapsing or a bot challenge is not evidence about
- *   their embed; it advances the watermark by an hour and leaves the counter and last-good snapshot
- *   alone. `nextVerificationState` owns that rule.
- * - **The routing probe never reaches `disable`.** It carries its own counter and its own limit
- *   (#644). A routing negative means the embed is present and publishing in `?atlas=` shape, not
- *   that it is gone, so sharing the failure budget would take a working canonical out of service.
- * - **Every page climbs the same ladder, and each is written on its own key** (#1396).
- *   `persistMapPage` is conditional on the record the fold was computed from, so the Check endpoint
- *   writing the atlas address cannot discard this run's other languages, nor they its verdict.
- *   Only the atlas address's pass carries the watermark, `disable` and the search checks.
+ * Only a mount the CMS has loaded *itself* and found the widget on may yield a canonical
+ * URL, and that fact goes stale: sites are redesigned, pages move, plugins get deactivated.
+ * Three consecutive definitive failures on the atlas address switch the ownership off.
  */
 
 /**
@@ -59,12 +37,10 @@ type DueClient = Pick<Client, 'id' | 'canonical' | 'site' | 'language' | 'embedM
 type VerifyResult = TaskVerifyEmbeds['output']
 
 /**
- * Services due for a check.
- *
- * Every active service with a primary page, not only the ones that own their region: a page
- * that is not running the atlas is worth knowing about whatever it owns. One indexed watermark,
- * the same shape `ExpireEvents` uses against `nextCheckAt`. A service that has never been checked has a null watermark, so it is picked up by
- * the `exists: false` arm rather than waiting for a backfill.
+ * Services due for a check: every active service with a primary page, not only the ones
+ * that own their region — a page that is not running the atlas is worth knowing about
+ * whatever it owns. One indexed watermark, the shape `ExpireEvents` uses against
+ * `nextCheckAt`, and a never-checked service is picked up by the `exists: false` arm.
  */
 async function dueClients(payload: Payload, req: PayloadRequest, now: Date): Promise<DueClient[]> {
   const { docs } = await payload.find({
@@ -158,6 +134,10 @@ export async function runVerifyEmbeds(args: {
     result.processed++
     const stored = client.canonical?.pages ?? {}
     const current = stored[setupKey] ?? null
+    // `inconclusive` changes nothing: our token lapsing or a bot challenge is no evidence
+    // about their embed, so it advances the watermark an hour and leaves the counter and
+    // last-good snapshot alone (`nextVerificationState` owns that). The routing probe keeps
+    // its own counter and limit (#644) — a routing negative means `?atlas=`, not a loss.
     const { outcome, transition, probeResult, record, seo } = await verifyMount({
       req,
       client,
@@ -171,6 +151,10 @@ export async function runVerifyEmbeds(args: {
 
     let written = false
     try {
+      // Every page is written on its own key (#1396): `persistMapPage` is conditional on the
+      // record the fold was computed from, so the Check endpoint writing the atlas address
+      // cannot discard this run's other languages, nor they its verdict. Only the atlas
+      // address's pass carries the watermark, `disable` and the search checks.
       written = await persistMapPage({
         req,
         clientId: client.id,
@@ -206,7 +190,9 @@ export async function runVerifyEmbeds(args: {
       await reclaimRegion(payload, client.id)
     }
 
-    // No mail: the open-items digest reads the snapshot just written.
+    // ⚠ **It sends no mail** (#1055). A miss is an open item — "Map not found", read off
+    // `failureCount` and `releasedAt` by `@/lib/atlasOverview/openItems` — in the service
+    // managers' "Your websites" digest and an admin's list, off the snapshot just written.
     if (seo.some((check) => check.status === 'fail')) result.seoFailing++
 
     // Counted after the write, not before: an owner whose row could not be
@@ -255,15 +241,11 @@ export async function runVerifyEmbeds(args: {
 }
 
 /**
- * Check the service's map pages beside its atlas address, and store what each page's own marker
- * said (sydevs/SahajAtlasWeb#667).
+ * Check the service's map pages beside its atlas address (sydevs/SahajAtlasWeb#667).
  *
  * ⚠ **Not on a press of Check.** Each page costs one to three renders, and the Check already
  * spends three against Cloudflare's 100-second origin limit (`docs/rules/clients.md`), so a new
  * page in another language counts from the next night.
- *
- * The record of a page that is no longer a candidate is pruned, so the list follows what the site
- * reports — never the atlas address's, which is no candidate and owns the region.
  */
 async function verifyLanguagePages(args: {
   req: PayloadRequest
@@ -310,6 +292,8 @@ async function verifyLanguagePages(args: {
     }
   }
 
+  // The pruned list follows what the site reports. The atlas address is no candidate and
+  // owns the region, so it is kept here rather than left to the candidates.
   const keep = new Set([setupKey, ...candidates])
   await pruneMapPages({
     req,

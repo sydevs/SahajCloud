@@ -8,18 +8,10 @@ import { createSession } from '@/plugins/login'
 type TestConfig = Awaited<ReturnType<typeof createTestEnvironment>>['config']
 
 /**
- * Drive Payload's REAL REST pipeline from the integration lane.
- *
- * `handleEndpoints` is Payload's public entry point for the REST API — the same
- * function `@payloadcms/next`'s `REST_GET` calls, which is what
- * `src/app/(payload)/api/[...slug]/route.ts` mounts. Going through it is the
- * only way a test reaches `routeError`, and therefore the only way to observe
- * anything that lives there: root `afterError` hooks (`databaseErrorPlugin`),
- * and the `config.debug` redaction that decides what an error body discloses.
- *
- * The local API (`payload.find`, …) that every other integration spec uses
- * throws straight past all of it, which is why `database-cast-errors.int.spec.ts`
- * can only assert the mapper against a caught error and says so in its docblock.
+ * Drive Payload's REAL REST pipeline, through the `handleEndpoints` that
+ * `src/app/(payload)/api/[...slug]/route.ts` mounts. Only this reaches
+ * `routeError` — root `afterError` hooks (`databaseErrorPlugin`), and the
+ * `config.debug` redaction of an error body. The local API throws past them.
  */
 interface RestRequestInit {
   method?: string
@@ -43,11 +35,10 @@ function buildRequest(path: string, init: RestRequestInit | undefined, auth: Hea
   const headers: Record<string, string> = { ...(auth as Record<string, string>) }
   if (init?.json !== undefined) headers['Content-Type'] = 'application/json'
 
-  // No `path` override: it is documented as *"Override path from the request"*
-  // and defaults to `new URL(req.url).pathname` (`handleEndpoints.js:106`),
-  // which already excludes the query string. The query travels on the Request,
-  // exactly as `REST_GET` passes it — which is the whole point for a spec whose
-  // credential is a query parameter.
+  // No `path` override: `handleEndpoints.js` defaults it to
+  // `new URL(req.url).pathname`, which already excludes the query string. The
+  // query travels on the Request exactly as `REST_GET` passes it — the whole point
+  // for a spec whose credential is a query parameter.
   return new Request(`http://localhost:3000${path}`, {
     method: init?.method ?? 'GET',
     headers,

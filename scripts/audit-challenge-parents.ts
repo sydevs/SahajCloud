@@ -2,19 +2,15 @@
 /**
  * Report every stored Atlas mount whose host `GET /api/atlas/challenge` refuses (#1077).
  *
- * A refused parent gets no captcha, so registration and issue reports are impossible on that
- * host's atlas, which otherwise renders. Each row needs a human decision: give an existing
- * service the right `site.domain`, give the host a service and key of its own, or re-enable the
- * disabled service a row already names as the host's owner.
+ * A refused parent gets no captcha, so registration and issue reports fail on that host's
+ * atlas, which otherwise renders. Each row needs a human decision: the right `site.domain` on an
+ * existing service, the host's own service and key, or re-enabling the disabled service it names.
  *
  * **Read-only, always.** There is no `--force`, and the boot runs no schema push, no pending
  * migration and no `onInit`, whatever `NODE_ENV` says.
  *
- * Usage:
- *   pnpm tsx scripts/audit-challenge-parents.ts
- *
- * Against production: `railway run --service SahajCloud -- env DATABASE_URL=<Postgres
- * DATABASE_PUBLIC_URL> pnpm tsx scripts/audit-challenge-parents.ts`.
+ * Usage: `pnpm tsx scripts/audit-challenge-parents.ts`. Against production, prefix
+ * `railway run --service SahajCloud -- env DATABASE_URL=<Postgres DATABASE_PUBLIC_URL>`.
  */
 import type { AuditedClient } from './challenge-mounts'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'

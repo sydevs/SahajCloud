@@ -5,16 +5,10 @@ import { readFileSync } from 'node:fs'
 import type { Image } from '@/payload-types'
 
 /**
- * What a smoke spec uploads for itself, and the bin that removes it again.
- *
- * A spec that only needs a row to exist reads the preview fixture's pinned ids
- * (`src/fixture/`), which CI waits for before this lane runs. A spec testing a
- * create or an upload makes its own row here, and `smokeTest.ts` empties the
- * bin in a fixture teardown.
- *
- * Field values are typed against `@/payload-types` rather than written as bare
- * literals, so `pnpm typecheck:tests` catches a renamed field or a dropped enum
- * value in seconds, instead of five minutes into a preview run.
+ * What a smoke spec uploads for itself, and the bin that removes it again. A spec needing only a
+ * row reads the fixture's pinned ids (`src/fixture/`); one testing a create or an upload makes
+ * its own row here, and `smokeTest.ts` empties the bin in a fixture teardown. Field values are
+ * typed against `@/payload-types`, so `pnpm typecheck:tests` catches field drift in seconds.
  */
 
 export type Id = number | string

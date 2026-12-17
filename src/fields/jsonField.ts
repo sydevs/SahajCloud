@@ -5,19 +5,10 @@ import { toKebabCase } from 'payload/shared'
 import { z } from 'zod'
 
 /**
- * Declares a Payload JSON column: its shape, and the four pieces of metadata
- * that shape implies.
- *
- * `uri`, `fileMatch`, `$id` and `title` all derive from `schemaTitle`, the only
- * one that is load-bearing: it names the interface Payload generates into
- * `payload-types.ts`. The other three reach nothing but the admin's Monaco
- * editor, which needs them merely unique. `title` is always set — without one
- * Payload names that interface off `$id`, which would pin the derived URI.
- *
- * **The whole field, not just its schema, is what this returns**, and there is
- * no way to obtain a bare `jsonSchema`: a JSON column's metadata is all fixed
- * the moment its shape is written down, so building the field elsewhere leaves
- * five lines a caller can only get wrong.
+ * Declares a Payload JSON column: its shape, and the four pieces of metadata that shape
+ * implies. Only `schemaTitle` is load-bearing — it names the interface Payload generates
+ * into `payload-types.ts`, and `title` is always set, or Payload names that interface off
+ * `$id` and pins the derived URI. `uri`, `fileMatch` and `$id` reach only Monaco.
  */
 
 /** Namespace every derived `$id` shares. Nothing dereferences it. */
@@ -43,31 +34,22 @@ function isZodType(shape: z.ZodType | JSONSchema4): shape is z.ZodType {
 /**
  * Convert a Zod type to the JSON Schema Payload can use.
  *
- * **The target is chosen for Ajv 8, which is what Payload compiles this object
- * with** — not for the `JSONSchema4` type the field is declared as, which never
- * reaches a validator. Ajv 8 implements draft-07 and carries no draft-04
- * meta-schema, and the two spell exclusive bounds differently:
- *
- * ```
- * draft-04  z.number().positive() -> { minimum: 0, exclusiveMinimum: true }
- *           Ajv 8: schema is invalid: data/exclusiveMinimum must be number
- * draft-7   z.number().positive() -> { exclusiveMinimum: 0 }          ok
- * ```
- *
- * So under draft-04 the first `.positive()`, `.gt()` or `.lt()` anyone writes
- * fails every save, naming a keyword nobody typed.
- *
- * `$schema` is deleted so both overloads emit one shape: what Payload stores
- * here is a field's shape rather than a standalone document, so `$id` and
- * `title` are the only metadata that earn their place.
+ * **Targeted at Ajv 8, which is what Payload compiles this object with** — not at the
+ * `JSONSchema4` type the field is declared as, which never reaches a validator.
  */
 function fromZod(shape: z.ZodType): JSONSchema4 {
   const emitted = z.toJSONSchema(shape, {
+    // Ajv 8 implements draft-07 and carries no draft-04 meta-schema, and the two spell
+    // exclusive bounds differently: draft-04 emits `{ minimum: 0, exclusiveMinimum: true }`
+    // for `z.number().positive()`, which Ajv refuses as `data/exclusiveMinimum must be
+    // number` — so the first `.positive()`, `.gt()` or `.lt()` written would fail every save.
     target: 'draft-7',
     reused: 'inline',
     override: stripSafeIntegerBounds,
   }) as Record<string, unknown>
 
+  // Both overloads then emit one shape. What Payload stores is a field's shape rather than
+  // a standalone document, so `$id` and `title` are the only metadata that earn their place.
   delete emitted.$schema
 
   return emitted as JSONSchema4
@@ -91,7 +73,13 @@ export type JsonFieldOptions = Omit<JSONField, 'jsonSchema' | 'type'> & {
   schemaTitle: string
 }
 
-/** Declare a JSON column — its shape, and everything that shape implies. */
+/**
+ * Declare a JSON column — its shape, and everything that shape implies.
+ *
+ * The whole field comes back and no bare `jsonSchema` is obtainable: a column's metadata
+ * settles the moment its shape is written down, so building the field elsewhere leaves
+ * five lines a caller can only get wrong.
+ */
 export function jsonField({ schema, schemaTitle, ...field }: JsonFieldOptions): JSONField {
   const slug = toKebabCase(schemaTitle)
   if (!slug)
@@ -104,14 +92,10 @@ export function jsonField({ schema, schemaTitle, ...field }: JsonFieldOptions): 
 }
 
 /**
- * One object per distinct shape, reused by every field that declares it.
- *
- * **Payload names its generated interfaces off object identity, not off the
- * `title`.** Two columns handed equal-but-separate `jsonSchema` objects get
- * `Subtitles` and `Subtitles1` — the same body under two names.
- *
- * Keyed by body as well as URI, so two *different* shapes on one URI stay two
- * objects and `tests/unit/json-field-helper.spec.ts` still catches them.
+ * One object per distinct shape, reused by every field that declares it: **Payload names its
+ * interfaces off object identity, not off `title`**, so two columns handed equal-but-separate
+ * objects get `Subtitles` and `Subtitles1`. Keyed by body as well as URI, so two *different*
+ * shapes on one URI stay two objects (`tests/unit/json-field-helper.spec.ts`).
  */
 const interned = new Map<string, NonNullable<JSONField['jsonSchema']>>()
 

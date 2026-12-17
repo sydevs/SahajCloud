@@ -16,21 +16,6 @@ import { createTestEnvironment } from '../utils/testHelpers'
  * route to a document, reading the canonical rather than rebuilding it, and
  * walking the region tree for breadcrumbs and a descendant-inclusive listing.
  * The pure shaping rules are in `tests/unit/atlas-seo-document.spec.ts`.
- *
- * The tree, built once for the suite:
- *
- *   united-kingdom      ← owned by an atlas client (path routing, mount `/map`)
- *   └─ greater-london       + one event
- *       └─ meeting-hall     + one event   ← a shared venue under the city
- *   france              ← unowned, so it falls back to the We Meditate surface
- *   └─ sandbox-city         ← where cases that create their own class put it
- *       └─ universität-trier  ← a native-letter slug, for the NFC cases
- *
- * Ownership at the country level and a venue under a city are both
- * load-bearing: the first proves the canonical is read per document rather than
- * composed from one base, and the second proves a city's page lists classes
- * held at its venues. `sandbox-city` keeps the UK listing counts independent of
- * which cases have run, so nothing here depends on declaration order.
  */
 
 type TestUser = {
@@ -160,6 +145,10 @@ describe('atlasSeo endpoint', () => {
     })
     managerId = manager.id
 
+    // A country owned by a client proves the canonical is read per document
+    // rather than composed from one base; a venue under a city proves a city's
+    // page lists the classes held at its venues. France stays unowned, so it
+    // falls back to the We Meditate surface.
     region.uk = await createRegion({
       name: 'United Kingdom',
       slug: 'united-kingdom',
@@ -374,10 +363,9 @@ describe('atlasSeo endpoint', () => {
     })
 
     // The parser composes a decoded segment and `slugify` composed the stored
-    // slug, so the two spellings of one word meet. The widget and We Meditate
-    // resolve the decomposed form; this endpoint answering nothing where they
-    // answer a region is what makes a canonical describe a document its own page
-    // does not (#1274). The matrix of spellings is the unit spec's.
+    // slug, so two spellings of one word meet. The widget and We Meditate resolve
+    // the decomposed form, so answering nothing here makes a canonical describe a
+    // document its own page does not (#1274). The spelling matrix is the unit spec's.
     it('resolves a decomposed (NFD) slug to the same region as its composed spelling', async () => {
       // The fixture's own assumption, asserted rather than trusted: Payload runs
       // a posted slug through `slugify` on create.
@@ -499,16 +487,11 @@ describe('atlasSeo endpoint', () => {
       expect(body.openGraph['og:image:alt']).toBe('Meditation hall')
     })
 
-    // The lead photo is what a social card unfurls, and `images` is an ordered
-    // field — so the editor's order has to survive the read. It is not free:
-    // the images are fetched with `id in (…)`, which returns rows in database
-    // order, and only Payload's own `depth: 1` populate preserves the field's.
+    // The lead photo is what a social card unfurls, but `id in (…)` returns database
+    // order — only Payload's own `depth: 1` populate preserves the ordered field's.
     //
-    // **Both directions are asserted deliberately.** Whatever the database
-    // happens to order by, one of the two cases must disagree with it — so this
-    // cannot pass vacuously the way a single fixed ordering can. The first
-    // version of this test did exactly that: it stayed green with the
-    // reordering deleted.
+    // Both directions run, so one must disagree with whatever the database orders
+    // by. Pinned to a single order, this stayed green with the reordering deleted.
     it.each([
       ['ascending', (low: number, high: number) => [low, high]],
       ['descending', (low: number, high: number) => [high, low]],
@@ -606,13 +589,11 @@ describe('atlasSeo endpoint', () => {
     // Isolated: these mutate a global every other case reads, so the set is
     // restored afterwards rather than left for whatever runs next to inherit.
     describe('operator-configured locales', () => {
-      // `availableLocales` is a `hasMany` select of bare locale codes (#705),
-      // replacing the `{ code }` array `languages` used to store.
+      // `availableLocales` is a `hasMany` select of bare locale codes (#705).
       //
       // `en` stays required, which is why every set below includes it. The
-      // unconfigured-column fallback is
-      // covered in `tests/unit/available-locales.spec.ts`, against the pure
-      // reader.
+      // unconfigured-column fallback is covered in
+      // `tests/unit/available-locales.spec.ts`.
       const setLocales = (locales: string[]) =>
         payload.updateGlobal({
           slug: 'sy-atlas-config',
@@ -735,10 +716,9 @@ describe('atlasSeo endpoint', () => {
   /**
    * The atlas root (#739) — `/` and every bare view route.
    *
-   * These are the routes most hosts mount, so before this the one page a host
-   * links from its own nav was the only page with no metadata of its own. The
-   * copy is seeded on `sy-atlas-translations`, which is why this
-   * block writes that global first.
+   * Most hosts mount these, so the one page a host links from its own nav had no
+   * metadata of its own. The copy lives on `sy-atlas-translations`, which is why
+   * this block writes that global first.
    */
   describe('the atlas root', () => {
     const EN_TITLE = 'Free Meditation Classes'
@@ -769,10 +749,9 @@ describe('atlasSeo endpoint', () => {
       await publishRootCopy('fr', { seo: { root_title: FR_TITLE } })
       // German is published with no landing copy of its own.
       //
-      // ⚠ `seo: {}` is load-bearing. `publishSpecificLocale` publishes the
-      // draft as that locale READS, and a draft read falls back to English, so
-      // omitting `seo` here writes the English landing copy into the German
-      // column and the fixture stops representing an unwritten locale.
+      // ⚠ `seo: {}` is load-bearing. `publishSpecificLocale` publishes the draft
+      // as that locale READS, and a draft read falls back to English — omitting
+      // `seo` writes the English landing copy into the German column.
       await publishRootCopy('de', { seo: {} })
     })
 
@@ -962,11 +941,10 @@ describe('atlasSeo endpoint', () => {
     })
 
     it('answers the fallback client as the root, and speaks for a region nobody claims', async () => {
-      // This one owns the remainder and no region of its own, so it has no
-      // home view to answer. Nothing exempts the fallback from the home rule:
-      // one that does claim a region gets the mount page like any other client,
-      // which `atlas-sitemap.int.spec.ts` covers. A worldwide service may own
-      // only once the config names it, so it is created, named, then verified.
+      // This one owns the remainder and no region of its own, so it has no home
+      // view to answer. A fallback that does claim a region gets the mount page
+      // like any other client, which `atlas-sitemap.int.spec.ts` covers. A
+      // worldwide service may own only once the config names it, hence the order.
       const DOMAIN = 'atlas-fallback.example.org'
       const doc = await testData.createClient(payload, managerId, {
         label: 'Fallback Atlas Client',

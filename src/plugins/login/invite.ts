@@ -1,3 +1,16 @@
+/**
+ * The responsibility email: what a manager was just given, how it is branded, and the
+ * links it carries. One sender, the queue (`invitations.ts`), when a manager is assigned
+ * something. A create sends nothing — see `suppressCreateMail` in `loginPlugin.ts`.
+ *
+ * ⚠ **Every link is the same for an account that has clicked before and one that never
+ * has.** Following any of them confirms the address (`reached.ts`), so there is no
+ * "Confirm your email" step to offer instead. Page links are reusable for 30 days; a
+ * public page is reached through the follow route, so that link never expires.
+ *
+ * ⚠ **One email per project**, each branded for and naming only its own part (`summarizeGrants`).
+ */
+
 import type { LoginCollectionConfig, LoginDocument } from './types'
 import type { CollectionSlug, Payload, PayloadRequest } from 'payload'
 
@@ -27,25 +40,6 @@ import {
 } from './grantSummary'
 import { followLinkUrl, pageLinkUrl } from './links'
 import { emailFrom } from './mail'
-
-/**
- * The responsibility email: what a manager was just given, how it is branded,
- * and the links it carries.
- *
- * One sender, the queue (`invitations.ts`), when a manager is assigned
- * something. A create sends nothing — see `suppressCreateMail` in
- * `loginPlugin.ts` — and nor does asking for a sign-in link: that gets a
- * sign-in link, whether or not any email has reached the account before.
- *
- * ⚠ **Every link is the same for an account that has clicked before and one
- * that never has.** Following any of them confirms the address (`reached.ts`),
- * so there is no "Confirm your email" step to offer instead. Page links are
- * reusable for 30 days; a public page is reached through the follow route, so
- * the click is recorded on the way out and the link never expires.
- *
- * ⚠ **One email per project.** Each is branded for, and names only, its own
- * project's part (`summarizeGrants`).
- */
 
 /** Who made the change, as the queue records them. */
 export interface Assigner {

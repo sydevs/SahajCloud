@@ -18,16 +18,11 @@ import { createData, testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
- * End-to-end wiring for `validateClientOriginHook` (added by the usage plugin to
- * every non-excluded collection). The pure matching/normalization logic is
- * covered in `tests/unit/origin-enforcement.spec.ts`. Here we prove the hook
- * fires through `payload.find` and the custom Atlas endpoints, and that a
- * disallowed origin yields a 403.
+ * End-to-end wiring for `validateClientOriginHook`: it fires through `payload.find` and the
+ * Atlas endpoints, 403ing a disallowed origin. Matching: `tests/unit/origin-enforcement.spec.ts`.
  *
- * `req.user.site.domain` is set on the mock user exactly as production provides
- * it — the API-key auth loads the full client doc as `req.user`, and the hook
- * only reads that field (it never re-queries). A service is one site: its domain
- * and that domain's www twin, and no other browser origin.
+ * `req.user.site.domain` is set on the mock user as production provides it: API-key auth loads
+ * the full client doc, and the hook reads that field alone — the domain and its www twin.
  */
 const SCHEDULE = {
   firstDate: '2025-01-06T10:00:00.000Z',

@@ -6,14 +6,10 @@ import { FOLLOW_PATH } from './endpoints/follow'
 import { signFollowToken, signLinkToken, signSigninToken } from './token'
 
 /**
- * The URLs the emailed links carry, one per token kind.
- *
- * ⚠ **A sign-in or page link addresses the sign-in page, never the redeem
- * route.** The page reads the token and records only that the email arrived
- * (`recordReached`), so a mail scanner's `GET` spends nothing and signs nobody
- * in; the session is minted only behind that page's form. Both use `?token=`:
- * the page tells the kinds apart by the token's own audience
- * (`readAnyLoginToken`). A follow link goes through its own route instead.
+ * ⚠ **A sign-in or page link addresses the sign-in page, never the redeem route.** The
+ * page reads the token and records only that the email arrived (`recordReached`), so a
+ * mail scanner's `GET` spends nothing and signs nobody in — the session is minted behind
+ * that page's form. Both use `?token=`, told apart by audience (`readAnyLoginToken`).
  */
 function pageUrl(config: LoginCollectionConfig, token: string) {
   return `${getServerUrl()}${config.requestPagePath}?token=${encodeURIComponent(token)}`

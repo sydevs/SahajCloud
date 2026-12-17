@@ -34,12 +34,10 @@ export const SUPPORTED_TIMEZONES: TimezoneOption[] = (() => {
   // ICU version, the same dependency this module exists to avoid.
   const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
   // Each zone brings its aliases, so legacy IANA names the Atlas data uses
-  // (`Europe/Kiev`, `Australia/Melbourne`, `America/Belem`, …) resolve too, not
-  // only the canonical `Europe/Kyiv` / `Australia/Sydney`.
+  // (`Europe/Kiev`, `America/Belem`, …) resolve too, not only the canonical ones.
   //
-  // Read in export order: it decides only whose `rawFormat` labels a value two
-  // zones both claim, and no value is claimed twice at the pinned data. A refresh
-  // that re-introduces one turns the reversal case in the spec red.
+  // Export order decides only whose `rawFormat` labels a value two zones both claim — none at
+  // the pinned data, and a refresh that re-introduces one turns the spec's reversal case red.
   for (const zone of rawTimeZones) {
     for (const value of [zone.name, ...zone.group]) {
       if (!byValue.has(value)) byValue.set(value, { label: zone.rawFormat, value })
@@ -62,10 +60,9 @@ export const SUPPORTED_TIMEZONES: TimezoneOption[] = (() => {
 /**
  * The lookup behind `isSupportedTimezone`, built once at load.
  *
- * ⚠ **Never trim or case-fold here.** Callers hand this very different strings —
- * a volunteer's CSV cell, an Atlas dump, a geocoder's answer — and a predicate
- * that quietly normalised would make the two halves of a narrowing disagree
- * about what the stored value is.
+ * ⚠ **Never trim or case-fold here.** Callers hand this very different strings — a CSV cell,
+ * an Atlas dump, a geocoder's answer — and a predicate that quietly normalised would make the
+ * two halves of a narrowing disagree about what the stored value is.
  */
 const SUPPORTED_TIMEZONE_VALUES = new Set<string>(SUPPORTED_TIMEZONES.map(({ value }) => value))
 

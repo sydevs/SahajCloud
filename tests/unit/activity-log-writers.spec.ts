@@ -2,14 +2,10 @@
  * Nothing writes an `activityLog` as a whole array except the one reset that
  * means to (#1116).
  *
- * The defect this guards is not in any one writer: it is that handing Payload
- * a whole log drops whatever another writer added since it was read, and the
- * spelling that does it — `data: { activityLog: [...log, entry] }` — compiles,
- * passes every other spec, and looks exactly like the nine call sites that
- * were converted. One row per entry did not retire it: Payload rewrites every
- * row of an array field on each save, so the whole-array spelling still
- * clobbers. `@/lib/atomicWrites/appendLogEntry` is the only append there is;
- * this is what keeps a tenth writer from inventing another.
+ * The defect is in no one writer: handing Payload a whole log drops whatever another
+ * writer added since it was read, and `data: { activityLog: [...log, entry] }`
+ * compiles and passes every other spec. Payload rewrites every row of an array field
+ * on each save, so `@/lib/atomicWrites/appendLogEntry` is the only append there is.
  *
  * Source text, in the mould of `lib-boundary.spec.ts`: the rule is about which
  * spelling appears in the repo, so there is nothing to run.

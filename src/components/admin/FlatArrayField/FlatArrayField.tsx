@@ -18,12 +18,9 @@ import { fieldId } from '@/components/admin/helpers/fieldId'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 
 /**
- * A flat array field that renders rows without individual Collapsible wrappers.
- * All rows are grouped inside a single Collapsible, with each row displaying
- * its fields inline alongside a remove button.
- *
- * Drop-in replacement for PayloadCMS ArrayField when rows don't need
- * per-row collapse/expand or drag-drop reordering.
+ * A drop-in replacement for PayloadCMS ArrayField where rows need no per-row
+ * collapse/expand or drag-drop reordering: all rows sit inside one Collapsible,
+ * each row's fields inline alongside a remove button.
  */
 const FlatArrayField: ArrayFieldClientComponent = ({
   field,

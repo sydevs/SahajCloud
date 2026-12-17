@@ -44,9 +44,7 @@ export function createLexicalWithTextBoxBlock(imageId: number): Page['content'] 
   } as unknown as Page['content']
 }
 
-/**
- * Create Lexical content with LayoutBlock containing images in items
- */
+/** Create Lexical content with LayoutBlock containing images in items */
 export function createLexicalWithLayoutBlock(imageIds: number[]): Page['content'] {
   return {
     root: {
@@ -76,9 +74,7 @@ export function createLexicalWithLayoutBlock(imageIds: number[]): Page['content'
   } as unknown as Page['content']
 }
 
-/**
- * Create Lexical content with QuoteBlock containing text, credit, and caption
- */
+/** Create Lexical content with QuoteBlock containing text, credit, and caption */
 export function createLexicalWithQuoteBlock(options: {
   text: string
   title?: string

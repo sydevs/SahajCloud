@@ -22,13 +22,9 @@ export const syncFullnessAfterChange: CollectionAfterChangeHook = async ({
   req,
 }) => {
   // ⚠ **`data` first, because `doc` is narrowable from the request** (#1093).
-  // A create's `select` is a caller-set query parameter no gate polices, and it
-  // shapes the `afterRead` projection this hook is handed — so
-  // `POST …?select[id]=true` left both reads undefined and the event's
-  // `registrationsFull` flag was never recomputed. `data` carries every column
-  // on a create; on an update it is only the patch, so `doc` still answers for a
-  // column that write did not touch. Clients hold no update here, so the
-  // narrowable half is the create.
+  // `POST …?select[id]=true` left both reads undefined and `registrationsFull`
+  // was never recomputed. `data` carries every column on a create; on an update
+  // it is only the patch, so `doc` still answers for a column it did not touch.
   if ((data.type ?? doc.type) !== 'registration') return doc
   const eventId = relationId(data.event ?? doc.event)
   if (eventId != null) {

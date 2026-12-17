@@ -4,17 +4,15 @@ import type { PlaceNames } from '@/lib/mapbox/geocoder'
 /**
  * The street and town an offline class shows in each locale.
  *
- * The street is the class's own language's name wherever the class is offered
- * in that language, and the English name everywhere else: a seeker who reads
- * neither the local script nor the class's language still finds the place. The
- * town is its name in each locale's language wherever Mapbox has one.
+ * The street is the class's own language's name wherever the class is offered in that
+ * language, and English everywhere else: a seeker who reads neither the local script nor the
+ * class's language still finds the place. The town is Mapbox's name for each locale.
  *
- * Every locale gets a value, English copied where it stands in, because the
- * admin reads a localized field without fallback: a locale left empty is an
- * empty Street field for a manager editing in it.
+ * Every locale gets a value, English copied where it stands in, because the admin reads a
+ * localized field without fallback: a locale left empty is an empty Street field for a manager
+ * editing in it.
  *
- * With no `found`, the address is the hand-typed `source` in every locale — a
- * manual address, or a manager's own edit, which wins everywhere.
+ * With no `found`, the hand-typed `source` is the address in every locale.
  */
 export function localizedNames(args: {
   /** The class's languages, ISO 639-1. */

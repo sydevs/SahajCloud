@@ -18,14 +18,11 @@ const parentFilterOptions: RelationshipField['filterOptions'] = async ({ id, req
 }
 
 /**
- * Refuse a parent in words an editor can act on, where Payload answers
- * "invalid selection" for every one of these alike.
+ * Refuse a parent in words an editor can act on; Payload says "invalid selection".
  *
- * ⚠ **The `relationship` tail is composed, never replaced.** Payload installs
- * its own validator only for a field that declares none, and that validator is
- * what applies `filterOptions` on save — so a field declaring both would narrow
- * the picker and enforce nothing, and an API `PATCH` naming any page id would be
- * accepted (`src/collections/AGENTS.md`).
+ * ⚠ **The `relationship` tail is composed, never replaced.** Payload installs its
+ * own validator only where a field declares none, and that one applies
+ * `filterOptions` on save (`src/collections/AGENTS.md`).
  */
 const validateParent: RelationshipFieldValidation = async (value, options) => {
   const parentId = relationId(value)

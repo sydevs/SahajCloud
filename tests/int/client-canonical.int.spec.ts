@@ -23,13 +23,11 @@ import { createData, testData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
- * Region ownership + observed embed metadata on Clients (#633), on the
- * one-site model: a service has one domain and one primary page (`site`), and
- * owns its region's links when `canonical.owned` is set and its page verified.
+ * Region ownership + observed embed metadata on Clients (#633): one domain and one
+ * page per service (`site`), owning its region's links when `canonical.owned` is set.
  *
- * Surfaces, one Payload bootstrap: the `validateCanonicalOwnership` hook, the
- * `POST /api/clients/report` write path, the VerifyEmbeds job, verify-on-demand
- * and the Install tab's claim.
+ * Surfaces, one bootstrap: the `validateCanonicalOwnership` hook, `POST /api/clients/report`,
+ * the VerifyEmbeds job, verify-on-demand and the Install tab's claim.
  */
 describe('client canonical ownership + embed metadata', () => {
   let payload: Payload
@@ -1071,11 +1069,9 @@ describe('client canonical ownership + embed metadata', () => {
 
     it('keeps a Check that lands while the nightly render is still running', async () => {
       // The interleave: both writers read the same page's record, spend seconds
-      // rendering, then write it back. Without the condition the second to
-      // finish discarded the other's attempt.
-      // A page of its own, so the stub can fail this one service and verify
-      // every other service the sweep finds — which is what makes `failed`
-      // below count this service alone.
+      // rendering, then write it back; without the condition the second to finish
+      // discarded the other's attempt. The page is this service's own, so the stub can
+      // fail it while verifying every other service, making `failed` below count one.
       const racedPage = 'https://raced.example/embed'
       const id = await createOwner('Verify Raced', 'verify-raced', racedPage)
       const pressedAt = daysAfter(300).toISOString()
@@ -1621,19 +1617,12 @@ describe('client canonical ownership + embed metadata', () => {
     })
 
     /**
-     * The case that was broken, and that nothing covered.
+     * The case nothing covered — and the normal path: every configured client has a domain.
      *
-     * The SEO checks resolve as the client being checked, and the audit request
-     * used to be a spread of the caller's — headers included. So
-     * `assertClientOriginAllowed` saw a `clients` user carrying the **admin
-     * panel's** `Origin`, found it outside the client's domain, and threw 403
-     * from inside the forwarded reads. Nothing caught it, so the verification
-     * result computed above was discarded and the row never written. Every
-     * correctly configured client has a domain, so this was the normal path;
-     * the nightly job sends no headers and never saw it.
+     * An audit request spread from the caller's carries the admin panel's `Origin`, so
+     * `assertClientOriginAllowed` throws 403 inside the forwarded reads and loses the result.
      *
-     * `verified` is seeded because an inconclusive run keeps the last good
-     * snapshot, which is what makes the checks run at all here.
+     * `verified` is seeded because an inconclusive run keeps the last good snapshot.
      */
     it('persists the run for a client with a domain set', async () => {
       const region = await createRegion('verify-origin-gate')
@@ -1734,12 +1723,8 @@ describe('client canonical ownership + embed metadata', () => {
    * The region claim `verify-embed` makes before it verifies (#1055) — so the
    * common case, the first site in its region, needs no decision from anyone.
    *
-   * Every case here is about a refusal, because the success path is one line and
-   * the refusals are what a volunteer actually meets. The uniqueness rule in
-   * particular is **not** re-implemented in the endpoint, so these assert that
-   * the hook's own refusal reaches the caller rather than that a second copy of
-   * it agrees. Run without Cloudflare credentials, so the verification half is
-   * `inconclusive` and changes nothing.
+   * Every case is a refusal, asserting the hook's own rule reaches the caller rather than
+   * a copy in the endpoint. No Cloudflare credentials, so verification is `inconclusive`.
    */
   describe('the region claim', () => {
     const DOMAIN = 'claimed.example'

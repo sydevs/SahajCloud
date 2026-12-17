@@ -26,9 +26,8 @@ import { SIZING_HELP, stepForCheck, TRACK_META } from './steps'
  * What the Install tab is showing, derived from the service's own record.
  *
  * Pure, so `tests/unit/install-model.spec.ts` drives every state the tab can be
- * in without a browser — including the two nobody can set up by hand: a report
- * arriving for the chosen page while the tab is open, and a check failing on one
- * page and passing on another.
+ * in — including a report arriving for the chosen page while the tab is open,
+ * and a check failing on one page while passing on another.
  */
 
 /**
@@ -78,16 +77,11 @@ export interface InstallModel {
   /** The card's light, and what needs fixing on those pages. Counted among the search problems. */
   mapPagesVerdict: { state: 'pass' | 'fail' | 'unknown'; problems: string[] }
   /**
-   * One line about an embed the widget verified in a box too small to browse in. Empty once
-   * there is no such box, which {@link problems} is what to test for.
-   *
-   * Not a step's message: the element's size is not a step any track names, and no check the
-   * volunteer can redo answers it. It belongs to the page, so the tab shows it as its own notice.
+   * One line about an embed verified in a box too small to browse in; empty once there is none.
    *
    * ⚠ **Not nullable, so {@link SITUATION_BANNERS} can read it as the text it is.** Every row
    * that does is reached only for a situation derived from the same box, so a null would be a
-   * branch no row can take — and two rows guarding against it is what put a banner outside that
-   * table.
+   * branch no row can take — and two rows guarding against one put a banner outside that table.
    */
   sizeWarning: string
   /**
@@ -100,13 +94,11 @@ export interface InstallModel {
 }
 
 /**
- * What a volunteer is told about an element too small for the inline atlas: the box it has, what
- * that costs a visitor, and the box it needs.
+ * What a volunteer is told about an element too small for the inline atlas. No step owns it.
  *
- * Both floors are quoted, because the marker carries the box and not which of the two it missed —
- * the height counts only where the page cannot let the element grow, and only the widget knows
- * whether it could. It names no fix: `SIZING_HELP`, at the foot of the tab, is where a volunteer
- * acts, so a sentence of advice here would be the same words one scroll apart.
+ * Both floors are quoted because the marker carries the box and not which of the two it missed;
+ * the height counts only where the page cannot let the element grow. It names no fix —
+ * `SIZING_HELP`, at the foot of the tab, is where a volunteer acts.
  */
 function sizeWarningFor(box: NonNullable<VerifiedEmbed['tooSmall']>): string {
   return (
@@ -219,12 +211,10 @@ export function buildInstallModel(args: {
   // (`nextVerificationState`), so reading `verified` alone told a released site
   // its atlas was live.
   const live = Boolean(verification?.verified) && !isAtFailureLimit(verification?.failureCount)
-  // ⚠ **The attempt list, not that counter.** `attempts` records an
-  // inconclusive result too — our quota, a bot challenge, checks not configured
-  // — and none of those is evidence about the install, so a service whose
-  // history holds nothing else is still only `seen`. The counter cannot answer
-  // this half: a press of Check never spends the budget, so a volunteer whose
-  // own press just failed would be told nothing had happened.
+  // ⚠ **The attempt list, not that counter.** `attempts` records an inconclusive result too
+  // — our quota, a bot challenge, checks not configured — so a service whose history holds
+  // nothing else is still only `seen`. The counter cannot answer this half either: a press of
+  // Check never spends the budget.
   const refused = verification?.attempts.some((attempt) => attempt.status === 'failed') ?? false
   // Only off a verification that still counts: a released service keeps its last-good snapshot,
   // and warning about the size of a box nobody confirmed is noise over a lost map.
@@ -264,11 +254,6 @@ export function buildInstallModel(args: {
 /**
  * Whether every class has an address of its own on the page being installed.
  *
- * Two observations, one per half of the step: the widget's report says the
- * snippet asks for `routing=path`, and the routing probe found the server
- * answering a made-up address under the page. The probe is of the canonical
- * mount, so it says nothing about any other page.
- *
  * ⚠ **A negative probe fails the step only once it is newer than the report.**
  * A snippet swapped since the last check reads `path` beside a probe taken
  * before the server was set up, which is not yet a failure.
@@ -283,6 +268,7 @@ function routingOutcome(args: {
   const probe = verification?.routingProbe
   const verifiedMount = verification?.verified?.mount
   if (asked !== 'path' || !probe || verifiedMount === undefined) return 'unknown'
+  // The probe is of the canonical mount, so it says nothing about any other page.
   if (!sameMount(verifiedMount, candidate.mount)) return 'unknown'
   if (probe.verdict === 'path') return 'pass'
   const probedSince = candidate.lastSeen === undefined || probe.at > candidate.lastSeen
@@ -310,8 +296,7 @@ export function alreadyVerified(
 }
 
 /**
- * Mark each step with no result of its own as done when a later step in the
- * same section passed.
+ * Mark a step with no result of its own as done when a later step in its section passed.
  *
  * ⚠ **A failure is never inferred over.** A step that failed keeps its red light
  * whatever passed after it, and a step after the last pass stays unmarked — it
@@ -377,13 +362,11 @@ export const INSTALL_PROBLEMS = ['room', 'search'] as const satisfies readonly I
 export type InstallProblem = (typeof INSTALL_PROBLEMS)[number]
 
 /**
- * The one name for what the tab is showing. Every banner is a row in {@link SITUATION_BANNERS},
- * so nothing downstream re-derives which problem leads.
+ * The one name for what the tab is showing. Every banner is a row in {@link SITUATION_BANNERS}.
  *
  * ⚠ **This is the derivation, and {@link InstallModel.stage} is its projection.** The ladder
- * groups the four live answers under `verified` and `warnings` for the progress table, which asks
- * how far the install got and not what is wrong with it. Add a situation and {@link STAGE_OF}
- * makes you say which rung it sits on.
+ * groups the four live answers under `verified` and `warnings`, because the progress table asks
+ * how far the install got and not what is wrong with it.
  */
 type InstallSituation =
   | 'waiting'
@@ -561,19 +544,16 @@ export interface RegionStanding {
 /**
  * The progress table: what is done, in the order it happens.
  *
- * Every label is a thing and its state ("Atlas detected"), and every status is
- * one of a few words, so the rows can be read down the column. What is specific
- * to one row — where the atlas was found, how many search problems — goes in
- * its note.
+ * Every label is a thing and its state, every status one of a few words, so the rows read down
+ * the column; what is specific to one row goes in its note.
  *
  * ⚠ **A row the site can never finish is left out**: a worldwide map claims no region, an iframe
  * has neither class addresses nor search listings, and a Squarespace page has addresses, as
  * `?atlas=` links, but no listings (`TrackMeta.classAddresses`, `TrackMeta.searchListings`). What
  * such a track gives up is its own caveat, shown where the track is chosen.
  *
- * **Class addresses are done in either shape.** A `?atlas=` link is an address a
- * visitor can share and land on; serving `/classes/ca/ontario` as well is what
- * search listings need, and that row says so.
+ * **Class addresses are done in either shape**: a `?atlas=` link is an address a visitor can
+ * share, and serving `/classes/ca/ontario` as well is what search listings need.
  */
 export function buildMilestones(args: {
   model: InstallModel

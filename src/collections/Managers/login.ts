@@ -11,18 +11,15 @@ export const MANAGER_INACTIVE: Manager['type'] = 'inactive'
 
 /**
  * The logged-out page that asks for a sign-in link: Payload's admin login
- * route, whose view `loginPlugin` replaces (`@/components/admin/SignIn`).
+ * route, whose view `loginPlugin` replaces (`@/components/admin/SignIn`). The
+ * one spelling of the path, read by the config below and by the tests.
  *
- * The one spelling of the path, read by the config below and by the tests.
- * ⚠ It is `routes.admin` plus `admin.routes.login`, both Payload's defaults —
- * `src/payload.config.ts` overrides neither. Overriding either needs this
- * changed by hand.
+ * ⚠ It is `routes.admin` plus `admin.routes.login`, both Payload's defaults, so
+ * overriding either in `src/payload.config.ts` needs this changed by hand.
  *
  * ⚠ **`/managers/signin`, the page before this one, is deliberately not
  * forwarded.** It shipped in #849, but production mailed no link to it before
- * #840 moved sign-in here, so nothing addresses it — the maintainer confirmed
- * that on #861 and asked for no redirect. Do not restore one on the premise
- * that links are outstanding.
+ * #840 moved sign-in here, and the maintainer asked for no redirect on #861.
  */
 export const MANAGER_SIGNIN_PATH = '/admin/login'
 

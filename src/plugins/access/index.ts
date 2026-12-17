@@ -1,18 +1,9 @@
 /**
  * Access Control for PayloadCMS
  *
- * This module provides:
- * - accessPlugin: Main plugin for unified RBAC and project visibility
- * - hasPermission: Static permission checking function
- * - bypassPermissions: Shared bypass function for accessPlugin and tests
- * - filterAvailableLocales: Locale filtering for admin UI
- * - Helper functions for projects, roles, and permissions (consolidated from projects.ts and data.ts)
- * - Utility types and functions
- *
- * Simplified Architecture:
- * - Static functions (no factory pattern)
- * - No exported constants (all access via functions)
- * - Bypass logic via shared bypassPermissions function
+ * The plugin's public surface: functions only, no exported constants — every
+ * access question is asked by calling one, so no consumer holds a permission
+ * table that can go stale against the plugin's own answer.
  */
 
 // --- PLUGIN (main export) ---

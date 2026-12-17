@@ -21,11 +21,8 @@ describe('Events collection', () => {
     await cleanup()
   })
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // Finished events drop out of API-client list reads (#603). They stay
-  // published so their Atlas pages keep resolving, so this filter is the only
-  // thing keeping them out of the listing.
-  // ──────────────────────────────────────────────────────────────────────────
+  // Finished events drop out of API-client list reads (#603). They stay published so their Atlas
+  // pages keep resolving, so this filter is the only thing keeping them out of the listing.
   describe('finished events in client list reads', () => {
     let clientUser: { id: number; collection: 'clients'; enabled: true; roles: string[] }
     let finishedId: number
@@ -165,12 +162,11 @@ describe('Events collection', () => {
     })
 
     /**
-     * The hook must decline a versions read: `schedule.lastDate` is not a
-     * queryable path on the versions collection (#745 — see
-     * `src/lib/utilities/versionsRead.ts`).
+     * The hook must decline a versions read: `schedule.lastDate` is not a queryable path on the
+     * versions collection (#745 — see `src/lib/utilities/versionsRead.ts`).
      *
-     * API clients must still declare a `select` on any read, versions included
-     * — that is `validateClientQueryParamsHook`, a separate `read` hook.
+     * API clients must still declare a `select` on any read, versions included — that is
+     * `validateClientQueryParamsHook`, a separate `read` hook.
      */
     describe('versions reads (#745)', () => {
       const versionSelect = { version: true } as const

@@ -49,15 +49,9 @@ function useEditingLanguage(): [string | null, (language: string) => void] {
 
 /**
  * One translatable field, edited a language at a time (`translatableFieldsPlugin`).
- *
- * Stored as rows of `{ language, value }`; this shows the label, a toggle per
- * language the document lists, and the one row in the language chosen. The
- * choice is shared by every such field on the page (`useEditingLanguage`).
- *
- * A language listed without a row — one just added to the document — gets an
- * empty row here; a save drops it again if it stays empty. A row whose language
- * is no longer listed stays in the form, unshown, so listing it again restores
- * its text.
+ * The chosen language is shared by every such field on the page. A listed language
+ * with no row gets an empty one, which a save drops if it stays empty; a row whose
+ * language is unlisted stays in the form, unshown, so re-listing restores its text.
  */
 const TranslatableField: ArrayFieldClientComponent = ({
   field,

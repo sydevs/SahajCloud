@@ -17,13 +17,9 @@ export function getPgPool(req: PayloadRequest): Pool | null {
 
 /**
  * The Postgres schema Payload's adapter is bound to — `public` in prod, an
- * isolated per-suite schema in tests. Raw `pool.query()` runs against the
- * connection's default search_path (public), so table names in raw SQL must be
- * qualified with this schema to resolve under a non-public schema (e.g. tests).
- *
- * Takes a `Payload` as well as a request, unlike {@link getPgPool}: a statement
- * on the caller's own transaction has a request, and one from a Server Action
- * has only the instance (`@/lib/atomicWrites/appendLogEntry`).
+ * isolated per-suite schema in tests. Raw `pool.query()` runs on the connection's
+ * default search_path, so raw SQL must qualify its table names with this schema.
+ * Takes a `Payload` too, for a caller with no request (`appendLogEntry`).
  */
 function getDbSchema(from: Payload | PayloadRequest): string {
   const payload = 'payload' in from ? from.payload : from

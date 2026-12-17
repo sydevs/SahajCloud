@@ -9,17 +9,10 @@ import { renderPage } from './browserRendering'
 import { parseReadinessMarker, READY_ATTR_SELECTOR, READY_FIT_SELECTOR } from './readinessMarker'
 
 /**
- * Verify that the embed an operator nominated is really on the page and working.
- *
- * Loads the mount in a real browser, waits for the widget's readiness marker, and turns what came
- * back into the `VerificationResult` the state machine folds in.
- *
- * The whole design rests on one split, so it is worth stating plainly: a **failed** result is
- * evidence about the customer's embed and counts toward the three-strikes budget; an
- * **inconclusive** one means we could not look and must change nothing. Cloudflare's REST API
- * reports both through the same error channel, so `classifyRenderError` biases every unrecognised
- * message to inconclusive — auto-disabling a working canonical because our token lapsed would
- * change live public URLs for no reason.
+ * Verify that the embed an operator nominated is really on the page and working. It all rests on
+ * one split: a **failed** result is evidence about the customer's embed, an **inconclusive** one
+ * means we could not look and must change nothing. Cloudflare reports both through one error
+ * channel, so `classifyRenderError` biases every unrecognised message to inconclusive.
  */
 
 /** Map a render outcome onto the verification vocabulary. Pure, so the split is testable. */
@@ -101,18 +94,15 @@ export async function verifyEmbed(
 }
 
 /**
- * The two URLs the routing probe loads, or `null` when this mount cannot
- * path-route at all.
+ * The two URLs the routing probe loads, or `null` when this mount cannot path-route at all.
  *
- * **One derivation, and both halves come off the mount key.** That is what
- * keeps an operator-typed string out of the renderer: `probe` is the mount's
- * own pathname plus one extra segment, `control` is the same token at the bare
- * origin, and nothing else can reach {@link renderPage} from here.
+ * **One derivation, and both halves come off the mount key.** That is what keeps an operator-typed
+ * string out of the renderer: `probe` is the mount's own pathname plus one extra segment, `control`
+ * is the same token at the bare origin, and nothing else can reach {@link renderPage} from here.
  *
- * A mount carrying a query string returns `null` rather than a URL: path
- * routing would have to append segments after the `?`, and `canonicalUrlBase`
- * refuses that combination outright. Spending a render to learn what the URL
- * builder already knows would be waste.
+ * A mount carrying a query string returns `null` rather than a URL: path routing would have to
+ * append segments after the `?`, and `canonicalUrlBase` refuses that combination outright, so a
+ * render would only learn what the URL builder already knows.
  */
 export function routingProbeUrls(
   mountKey: string,
@@ -129,10 +119,9 @@ export function routingProbeUrls(
 /**
  * A path segment no host could be serving on purpose.
  *
- * Random per run, and never a real region slug: a site could have hand-built
- * `/gb/london` as an ordinary page, and one working page proves nothing about
- * the subtree. The prefix is there so an operator reading their own access log
- * can tell what hit them.
+ * Random per run, and never a real region slug: a site could have hand-built `/gb/london` as an
+ * ordinary page, and one working page proves nothing about the subtree. The prefix lets an operator
+ * reading their own access log tell what hit them.
  */
 function probeToken(): string {
   return `${PROBE_SEGMENT_PREFIX}${randomBytes(8).toString('hex')}`
@@ -145,29 +134,16 @@ export interface RoutingProbeDeps extends RenderDeps {
 }
 
 /**
- * Does this host serve our atlas under the embed's whole subtree?
+ * Does this host serve our atlas under the embed's whole subtree? The deciding condition lives in
+ * the host's server (a rewrite rule, a WordPress permalink setting), so looking is the only answer.
  *
- * The one question that decides path routing, and the only way to answer it is
- * to look: the deciding condition lives in the host's server (a rewrite rule, a
- * WordPress permalink setting), and the widget cannot see it from the browser.
+ * **Positive only when the prefixed render carries the readiness marker and the control does not.**
+ * A host mounting the widget on its own 404 page answers *every* unknown path with a running
+ * widget, which looks identical to a working rewrite until you ask for a path outside the mount.
  *
- * **Positive only when the prefixed render carries the readiness marker and the
- * control render does not.** The control is what a host mounting the widget on
- * its own 404 page fails — such a site answers *every* unknown path with a
- * running widget, which looks identical to a working rewrite until you ask it
- * for a path outside the mount.
- *
- * **Both renders start together, and the verdict logic below is unchanged** —
- * it still reads the probe first, so only the latency differs. Sequentially the
- * promote path was three 45s renders end to end (mount, probe, control), and
- * Cloudflare abandons an origin response at 100s: the one "Verify now" press
- * that actually promoted a service answered the operator with a 524, after the
- * row had already been written. Overlapping the two probe renders keeps the
- * worst case under that ceiling.
- *
- * The cost is one render on a host that fails the probe, where the control used
- * to be skipped. #644 budgets three per enabled owner, and that is what this
- * spends.
+ * **Both renders start together**: sequentially the promote path was three 45s renders, and
+ * Cloudflare abandons an origin response at 100s — the one press that promoted a service answered
+ * a 524 after the row was written. The extra render on a failing host fits #644's three per owner.
  */
 export async function probeRouting(
   mountKey: string,
@@ -199,14 +175,10 @@ export async function probeRouting(
 }
 
 /**
- * One probe render, in the probe's vocabulary.
- *
- * Deliberately a **renaming** of {@link resultFromRender} rather than a second
- * classifier. The split it makes — the page answered and carried no marker
- * (evidence about their server) versus we could not look (evidence about
- * nothing) — is the one the whole design rests on, and it is pinned by the live
- * Cloudflare error-code fixtures. A parallel `switch` here could drift from it
- * silently, and only one of the two would be under test.
+ * Deliberately a **renaming** of {@link resultFromRender} rather than a second classifier: the
+ * split between "the page answered and carried no marker" (evidence about their server) and "we
+ * could not look" (evidence about nothing) is pinned by the live Cloudflare error-code fixtures,
+ * and a parallel `switch` here could drift from it with only one of the two under test.
  */
 function probeRenderVerdict(url: string, render: RenderResult): RoutingProbeResult {
   const result = resultFromRender(url, render)
@@ -218,11 +190,8 @@ function probeRenderVerdict(url: string, render: RenderResult): RoutingProbeResu
 }
 
 /**
- * Whether to probe this owner at all, and what a skipped probe means.
- *
- * Gated on the mount run's own outcome, which is what bounds the render budget
- * at three per enabled owner — and at **one** for an owner whose mount is not
- * working, the common failing case:
+ * Whether to probe this owner at all. Gated on the mount run's outcome, which bounds the render
+ * budget at three per enabled owner — and at **one** where the mount is not working.
  *
  * | mount outcome  | probe                                                      |
  * | -------------- | ---------------------------------------------------------- |
@@ -230,9 +199,7 @@ function probeRenderVerdict(url: string, render: RenderResult): RoutingProbeResu
  * | `failed`       | a negative, spending no render — the widget is not on the page at all, so the subtree cannot be serving it |
  * | `inconclusive` | nothing happens, exactly as the mount ladder does           |
  *
- * Shared by the nightly job and the on-demand endpoint, so a button press and a
- * scheduled run spend the same renders and fold in the same verdict. The probe
- * is a parameter because the job injects a stub for it.
+ * Shared by the nightly job and the on-demand endpoint, so both spend the same renders.
  */
 export async function probeForOutcome(
   mountKey: string,

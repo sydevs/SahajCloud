@@ -1,38 +1,14 @@
 /**
- * Operator script: send the registrant confirmation email in each of
- * its meaningful states to the Mailpit capture inbox, for visual
- * review. Prints a direct preview link per scenario.
+ * Operator script: send the registrant confirmation email in each of its meaningful states
+ * to the Mailpit capture inbox, and print a direct preview link per scenario. `FROM_DB=1`
+ * renders it against production-shaped content: long titles, other languages, gaps.
  *
  * Usage:
  *   pnpm tsx scripts/preview-registration-emails.ts             # in-memory fixtures
  *   FROM_DB=1 pnpm tsx scripts/preview-registration-emails.ts   # real services + events
  *
- * `FROM_DB=1` picks a representative spread of real published services
- * and events from the local database, and renders the email for each.
- * This is useful for seeing the template against production-shaped
- * content: long titles, other languages, missing optional fields. It
- * is read-only: the selection is query-driven, and nothing is created
- * or modified.
- *
- * It boots with a plain `getPayload`, not `lib/payloadBoot.ts`, on purpose: it only ever runs
- * locally, and the dev schema push is what keeps the local database current.
- *
- * Without the flag, no database is touched. The script drives the real
- * `sendRegistrationConfirmation()` composition path through a stub
- * `payload` object. That stub only covers `findGlobal`, `sendEmail`,
- * and `logger`, the only Payload calls this path makes. So what you
- * see is what the endpoint sends: the same subject, `From`,
- * `Reply-To`, HTML, plain-text part, and `.ics` attachment. Nothing
- * here is reimplemented, so this preview cannot drift from production
- * behavior.
- *
- * The `.ics` attachment rides along on each message. Download it from
- * Mailpit, and open it in Google Calendar or Apple Calendar, to check
- * the recurrence, timezone, and any excluded dates.
- *
- * Header logos use absolute URLs. `SAHAJCLOUD_URL` defaults to
- * production here, so the icon actually renders in the preview.
- * Override it to point elsewhere.
+ * Each message carries its `.ics`: download it from Mailpit and open it in a calendar
+ * app, to check the recurrence, the timezone and any excluded dates.
  */
 
 import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
@@ -54,17 +30,10 @@ loadEnvFiles()
 process.env.SAHAJCLOUD_URL ||= 'https://cloud.sydevelopers.com'
 
 /**
- * The next occurrence of `weekday` at `hour`:00 local time in `tz`, at
- * least three days out, as a UTC ISO string.
- *
- * Anchoring to a real weekday and wall-clock hour matters for two
- * reasons. A `now + N days` fixture inherits the current time of day,
- * so the preview reads "5:04 PM" and tells you nothing about
- * formatting. And an exclusion date that does not land on an
- * occurrence produces no EXDATE at all, silently turning the "course
- * with a cancelled session" scenario into a plain one.
- *
- * `dayOfWeek` is ISO-numbered: 1 is Monday, 7 is Sunday.
+ * The next occurrence of `weekday` (ISO-numbered, 1 is Monday) at `hour`:00 local time in
+ * `tz`, at least three days out, as a UTC ISO string. A `now + N days` fixture inherits the
+ * current time of day, so the preview reads "5:04 PM" and says nothing about formatting —
+ * and an exclusion date off an occurrence emits no EXDATE, flattening a cancelled session.
  */
 function nextLocalOccurrence(weekday: number, hour: number, tz: string): string {
   let zdt = Temporal.Now.zonedDateTimeISO(tz)
@@ -292,19 +261,14 @@ interface Scenario {
 }
 
 /**
- * Pick a representative spread of real services and events from the
- * local database (`FROM_DB=1`).
- *
- * Selection is query-driven, not based on hardcoded ids, so it works
- * against any database. This is read-only: nothing is created or
- * modified.
- *
- * The pairing between client and event is arbitrary, on purpose. A
- * registration's client is whoever holds the API key that called the
- * endpoint, not a property of the event. So this just round-robins
- * events across services.
+ * Pick a representative spread of real services and events from the local database
+ * (`FROM_DB=1`). Query-driven rather than keyed on ids, so it works against any database,
+ * and read-only. Client and event are paired by round-robin: a registration's client is
+ * whoever holds the API key that called the endpoint, never a property of the event.
  */
 async function selectFromDatabase(): Promise<Scenario[]> {
+  // A plain `getPayload`, not `lib/payloadBoot.ts`: this runs only locally, where the dev
+  // schema push is what keeps the database current.
   const { getPayload } = await import('payload')
   const { default: config } = await import('../src/payload.config')
   const payload = await getPayload({ config })

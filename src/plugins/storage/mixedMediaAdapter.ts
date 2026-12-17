@@ -25,21 +25,11 @@ export interface MixedMediaAdapterConfig {
 /**
  * Create mixed media storage adapter
  *
- * Routes files to different storage adapters based on MIME type prefix matching.
- * The provided R2 adapter is used as the default fallback for any files that don't match image/* or video/*.
- *
- * @param config - Mixed media adapter configuration with routes and R2 adapter
- * @returns PayloadCMS storage adapter
+ * Routes on MIME type prefix; anything matching no route goes to the R2 adapter.
  *
  * @example
  * ```ts
- * const adapter = mixedMediaAdapter({
- *   routes: {
- *     'image/': cloudflareImagesAdapter(imagesConfig),
- *     'video/': cloudflareStreamAdapter(streamConfig),
- *   },
- *   r2Adapter: r2NativeAdapter(r2Config),
- * })
+ * mixedMediaAdapter({ routes: { 'image/': imagesAdapter }, r2Adapter })
  * ```
  */
 export const mixedMediaAdapter = (config: MixedMediaAdapterConfig): Adapter => {

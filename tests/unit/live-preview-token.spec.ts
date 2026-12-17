@@ -97,13 +97,10 @@ describe('mintLivePreviewToken', () => {
 })
 
 /**
- * ⚠ **Stability is a feature, not an accident of the algorithm.**
- *
- * Payload compares the live-preview URL by value and reassigns the iframe's
- * `src` whenever it changes. The URL re-resolves on every save, and `pages`
- * autosaves every 60s — so a token that varied per mint would reload the panel
- * every minute: scroll lost, `appIsReady` reset, the postMessage stream stalled
- * until the consumer re-announces `ready`.
+ * ⚠ **Stability is a feature, not an accident of the algorithm.** Payload
+ * reassigns the iframe's `src` whenever the live-preview URL changes, and it
+ * re-resolves on every save. `pages` autosaves every 60s, so a per-mint token
+ * would reload the panel every minute — scroll lost, `appIsReady` reset.
  */
 describe('token stability', () => {
   it('is byte-identical for two mints inside the same window', async () => {

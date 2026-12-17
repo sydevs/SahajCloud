@@ -5,22 +5,11 @@
  * outline and every state's by ISO 3166-2 code. They come from Natural Earth (public domain) 10m
  * admin-0 and admin-1 GeoJSON, dissolved and simplified by mapshaper.
  *
- * A state is the admin-1 feature its code names (`iso_3166_2`), or every feature Natural Earth
- * groups under a code (`region_cod`, trimmed: some French values carry a tab), as France's and
- * Italy's regions are their departments and provinces. A country is every admin-0 feature whose
- * `ISO_A2_EH` names it: `ISO_A2` is -99 for France and Norway, and `CN-TW` for Taiwan. So
- * Australia takes in its external territories, which the atlas frames only when a class is there.
- *
- * Each outline keeps detail in proportion to its size, so a city-state is as recognisable as
- * Siberia; the cap keeps the largest (Nunavut) near 70 KB.
- *
  * Touches no database: commit the output, which ships with the next deploy. A re-run replaces
- * every file. mapshaper runs through `pnpm dlx` at a pinned version rather than as a dependency:
- * this runs about once a year, and its tree is ~80 packages.
+ * every file.
  *
- * Usage:
- *   pnpm tsx scripts/build-region-shapes.ts --adm0 <ne_10m_admin_0_countries.geojson> \
- *     --adm1 <ne_10m_admin_1_states_provinces.geojson>
+ * Usage: `pnpm tsx scripts/build-region-shapes.ts --adm0 <ne_10m_admin_0_countries.geojson>
+ *   --adm1 <ne_10m_admin_1_states_provinces.geojson>`
  */
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -32,6 +21,8 @@ import type { RegionShape } from '@/payload-types'
 
 import { type CountryShapes, SHAPES_DIR } from '../src/collections/Regions/shapeOf'
 
+// Run through `pnpm dlx` at a pinned version rather than as a dependency: this script runs about
+// once a year, and mapshaper's tree is ~80 packages.
 const MAPSHAPER = 'mapshaper@0.8.21'
 const ISO_3166_2 = '/^[A-Z]{2}-[A-Z0-9]{1,3}$/'
 
@@ -58,6 +49,9 @@ interface Outline {
 /**
  * One outline per `code`: the input's features, filtered, dissolved on the code, and simplified
  * to an interval (metres) of `1 / detail` of the outline's own width, capped at `cap`.
+ *
+ * Detail in proportion to size keeps a city-state as recognisable as Siberia; the cap keeps the
+ * largest (Nunavut) near 70 KB.
  */
 async function outlines(
   input: string,
@@ -105,7 +99,13 @@ async function main(): Promise<void> {
   }).values
   if (!adm0 || !adm1)
     throw new Error('Pass --adm0 and --adm1 <path to a Natural Earth GeoJSON file>.')
+  // A country is every admin-0 feature whose `ISO_A2_EH` names it: `ISO_A2` is -99 for France and
+  // Norway, and `CN-TW` for Taiwan. So Australia takes in its external territories, which the
+  // atlas frames only when a class is there.
   const countries = await outlines(adm0, 'ISO_A2_EH', '/^[A-Z]{2}$/', 60, 10_000)
+  // A state is the admin-1 feature its code names (`iso_3166_2`), or every feature Natural Earth
+  // groups under a code (`region_cod`, trimmed: some French values carry a tab), as France's and
+  // Italy's regions are their departments and provinces.
   const states = [
     ...(await outlines(adm1, 'iso_3166_2', ISO_3166_2, 130, 3_000)),
     ...(await outlines(adm1, 'String(region_cod || "").trim()', ISO_3166_2, 130, 3_000)),

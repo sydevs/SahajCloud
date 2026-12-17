@@ -67,22 +67,14 @@ const MESSAGES: Record<VerifyEmbedResponse['status'], (reason?: string) => strin
 /**
  * POST /api/clients/:id/verify-embed
  *
- * Run the embed verification for one service on demand, so an operator setting a service up is not
- * waiting for the nightly job to find out whether their choice works. Manager-authenticated: this
- * triggers an outbound page render, so it is not part of the public client surface.
+ * Run one service's embed verification on demand, so an operator setting it up is not waiting
+ * for the nightly job. Manager-authenticated: it triggers an outbound page render. It shares
+ * `verifyEmbed` and `nextVerificationState` with the job, and **claims the region first**
+ * ({@link claimRegion}), so the SEO checks compare against the canonical about to be published.
  *
- * Shares `verifyEmbed` and `nextVerificationState` with the job, so a button press and a scheduled
- * run see the same page the same way. **A press is never a strike**, though (`countsStrikes:
- * false`): three strikes is a judgement about a pattern over days, so a failed press is logged
- * like an inconclusive one, and this endpoint can neither run the budget down nor disable.
- *
- * **It claims the region first** ({@link claimRegion}), so the SEO checks compare the page against
- * the canonical this service is about to publish rather than the previous owner's.
- *
- * **The routing probe is the opposite case, and its demote does apply here** (#644). Demoting to
- * `query` degrades URLs that keep working, where disabling ownership removes them — so three
- * clicks is an operator's same-minute way back to `?atlas=`, with evidence rather than an
- * assertion. That is why no routing override field exists.
+ * **A press is never a strike** (`countsStrikes: false`) — three strikes judges a pattern over
+ * days — but **the routing probe's demote does apply** (#644): it degrades URLs that keep
+ * working, where disabling ownership removes them. That is why no routing override field exists.
  */
 export const verifyEmbedOnDemand: Endpoint = {
   path: '/:id/verify-embed',
@@ -158,22 +150,11 @@ export const verifyEmbedOnDemand: Endpoint = {
 }
 
 /**
- * Make a newly installed service's site the home for its region's atlas links,
- * when nothing else is (#1055) — on every check, so the common case, the first
- * site in its region, needs no decision from anyone.
+ * Make a newly installed service's site the home for its region's atlas links, when nothing
+ * else is (#1055) — on every check, so the first site in a region needs no decision.
  *
- * ⚠ **It designates; it does not attest.** Only `verification.verified`, which
- * this same check writes after loading the page itself, yields a public URL
- * (`regionOwners.ts`). The page must be one the widget has reported, and one that
- * can give a class its own link (`supportsClassAddresses`) — a page in a frame
- * owns nothing.
- *
- * The region is an admin's choice (`Clients.region`, write-locked), so a manager
- * claims only the region an admin gave the service. **The uniqueness refusal is
- * `validateCanonicalOwnership`'s**, and its words are passed through; the
- * worldwide case is answered here first, because the hook's words for it are
- * an admin's. The write runs `overrideAccess`, because `canonical.owned` is
- * admin-write-locked: this is the one door a manager has to it.
+ * ⚠ **It designates; it does not attest.** Only `verification.verified`, which this check
+ * writes after loading the page itself, yields a public URL (`regionOwners.ts`).
  */
 async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimResult> {
   if (client.canonical?.owned) {
@@ -200,6 +181,8 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
     }
   }
 
+  // The worldwide case is answered here rather than left to `validateCanonicalOwnership`,
+  // whose words for it are written for an admin.
   if (
     relationId(client.region) == null &&
     (await getCanonicalFallbackClientId(req)) !== client.id
@@ -211,6 +194,10 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
     }
   }
 
+  // `overrideAccess`, because `canonical.owned` is admin-write-locked: this is the one door a
+  // manager has to it. The region itself is an admin's choice (`Clients.region`, write-locked),
+  // so a manager claims only the region an admin gave the service. **The uniqueness refusal is
+  // `validateCanonicalOwnership`'s**, and its words are passed through.
   try {
     await req.payload.update({
       collection: 'clients',

@@ -8,8 +8,7 @@
  *
  * Frame timestamps and `duration` are both in seconds. A frame whose timestamp
  * equals the duration is still in range; only strictly-greater timestamps count
- * as drifted. Returns 0 when `duration` is missing or non-positive (there is
- * nothing meaningful to compare against).
+ * as drifted.
  */
 export function countFramesBeyondDuration(framesValue: unknown, duration: unknown): number {
   if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0) {

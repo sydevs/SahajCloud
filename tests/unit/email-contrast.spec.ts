@@ -1,20 +1,14 @@
 /**
- * Every manager email's text reads at WCAG AA on what it sits on, in every
- * project's brand (owner request, 2026-12-04).
+ * Every manager email's text reads at WCAG AA on what it sits on, in every project's
+ * brand (owner request, 2026-12-04). The emails are rendered and walked, not their style
+ * objects listed: a colour only fails against the surface an ancestor paints, and each
+ * text node takes its nearest declared `color`, `background-color`, size and weight.
  *
- * The emails are rendered and walked, not their style objects listed: a colour
- * only fails against the surface an ancestor paints, and only the rendered tree
- * knows which ancestor that is. Each text node takes its nearest declared
- * `color`, `background-color`, size and weight, as a client inheriting inline
- * styles would.
+ * ⚠ **The header is read on its painted stop alone**, `primary`, its `background-color` —
+ * `brandTextColor` answers the gradient's other stop, pinned by `email-templates.spec.ts`.
  *
- * ⚠ **The header is read on its painted stop alone**, `primary`, which is its
- * `background-color`. `brandTextColor` already answers for the gradient's other
- * stop, and `email-templates.spec.ts` pins that rule.
- *
- * ⚠ **A `JSDOM` of its own, not the jsdom environment.** That environment
- * defines `window`, and `getEmailBrand` reads the server env, which refuses to
- * load where `window` exists.
+ * ⚠ **A `JSDOM` of its own, not the jsdom environment.** That environment defines
+ * `window`, and `getEmailBrand` reads the server env, which refuses to load there.
  */
 // @ts-expect-error -- jsdom ships no types, and `@types/jsdom` is not a dependency.
 import { JSDOM } from 'jsdom'

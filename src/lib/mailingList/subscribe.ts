@@ -21,9 +21,8 @@ export function isMailingListConfigured(
  * Push one address to whichever provider a client has configured.
  *
  * The lookup is the whole of this function: every provider difference — opt-in
- * model, error vocabulary, whether a repeat address is an error — belongs in
- * its own `MailingListAdapter`, and the `MailingListResult` union is what they
- * agree on. A caller branches on the union, never on `config.provider`.
+ * model, error vocabulary, whether a repeat address is an error — belongs in its
+ * own `MailingListAdapter`. A caller branches on `MailingListResult`.
  *
  * ⚠ **This performs no captcha or origin check**, by design. It runs behind an
  * intake that has already passed both, from a job in which no caller is

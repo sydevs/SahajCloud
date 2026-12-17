@@ -22,10 +22,9 @@ const report = (error: unknown, options: unknown, row?: string): void => {
   const request = req as PayloadRequest | undefined
 
   // Save, Publish and autosave submit to the REST API, where `afterError`
-  // reports. `createLocalReq` **preserves** the `REST`/`GraphQL` stamp through
-  // a nested Local API call, so a write our hooks make mid-request stands down
-  // too. The admin page render and server functions read `local`.
-  // `tests/int/admin-write-capture.int.spec.ts` pins the preservation.
+  // reports; the admin page render and its server functions read `local`.
+  // `createLocalReq` **preserves** that stamp into a nested Local API call, so a
+  // hook's own write mid-request stands down (`tests/int/admin-write-capture.int.spec.ts`).
   if (request && request.payloadAPI !== 'local') return
 
   // ⚠ **`schedulePublishHandler` queues with no `req` at all**, so its acting

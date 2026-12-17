@@ -1,26 +1,14 @@
 /**
- * The languages the atlas is offered in, as an operator set them on the
- * `sy-atlas-config` global.
+ * The languages the atlas is offered in, from the `sy-atlas-config` global.
  *
- * **The global is the source of truth** (#645 follow-up). It used to be a
- * constant here, duplicating `supportedLanguages` in sydevs/SahajAtlasWeb — two
- * lists that could disagree, neither of which an operator could change. Now the
- * CMS holds it and the widget reads it, so enabling a language is a content
- * decision rather than a deploy in two repos.
+ * **The global is the source of truth** (#645 follow-up): it replaced a constant duplicating
+ * `supportedLanguages` in sydevs/SahajAtlasWeb, so enabling a language is a content decision.
+ * Since #705 `availableLocales` is gated on `hasMachineTranslations`, so one offered here is one the CMS can render.
  *
- * Since #705 the field is `availableLocales`, and it is gated: a locale can only
- * be offered once code carries machine translations for it
- * (`hasMachineTranslations`). Publishing a locale only releases its editors'
- * overrides. So an alternate published here now means the CMS really can render
- * that language.
- *
- * What that still does not cover, and what it costs: the widget must ship a UI
- * bundle for everything enabled here, and *it* is the only side that knows what
- * it shipped. A language enabled with no bundle renders the English fallback
- * while our `hreflang` tells a crawler that language has a page — a promise we
- * can't keep. SahajAtlasWeb asserts `bundles ⊇ enabled` in CI so that surfaces
- * at build time; there is deliberately no runtime guard here, because a silent
- * intersection would hide the misconfiguration instead of fixing it.
+ * The widget must ship a UI bundle for every language enabled here and alone knows what it
+ * shipped, so SahajAtlasWeb asserts `bundles ⊇ enabled` in CI. A language with no bundle renders
+ * English while our `hreflang` promises a crawler a page; no runtime guard here, deliberately,
+ * since a silent intersection would hide the misconfiguration.
  */
 
 import type { PayloadRequest } from 'payload'

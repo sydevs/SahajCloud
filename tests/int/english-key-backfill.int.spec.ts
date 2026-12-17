@@ -1,17 +1,14 @@
 /**
- * `addEnglishKey` / `dropEnglishKey` / `moveKey` — the jsonb writes a
- * translations global's data-only migrations are made of
- * (`@/lib/migrations/englishKeyBackfill`).
+ * `addEnglishKey` / `dropEnglishKey` / `moveKey` — the jsonb writes a translations global's
+ * data-only migrations are made of (`@/lib/migrations/englishKeyBackfill`).
  *
- * This is an integration spec because both guards are Postgres semantics, not
- * SQL text. `||` on a scalar builds an array and `-` on one raises
- * `cannot delete from scalar`, so a unit assertion on the generated statement
- * would pass with the guard intact and see nothing of what it prevents.
+ * Integration, because both guards are Postgres semantics, not SQL text: `||` on a scalar
+ * builds an array and `-` on one raises `cannot delete from scalar`, so a unit assertion on
+ * the generated statement would pass with the guard intact.
  *
- * The column shapes the guards exist for — a bare scalar, an array — are
- * refused by the field's own `jsonSchema`, so only raw SQL can store one. That
- * is also why they are stored in `en` here and the cases below run in order:
- * a seeded scalar stays in the column until the next case overwrites it.
+ * The column shapes the guards exist for — a bare scalar, an array — are refused by the
+ * field's own `jsonSchema`, so only raw SQL can store one; hence `en`, and the cases below
+ * run in order, a seeded scalar staying until the next case overwrites it.
  */
 import type { Payload } from 'payload'
 
@@ -24,11 +21,10 @@ import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
 /**
- * `common.general` on `wm-web-translations`, with the three table names and the
- * versions column spelled out rather than derived: they are what the module's
- * own derivation has to produce, so re-deriving them here would let both sides
- * be wrong together. Read off that global's `translationsSchema.json`, whose
- * `common` tab declares `general` alone.
+ * `common.general` on `wm-web-translations`, with the three table names and the versions
+ * column spelled out rather than derived: they are what the module's own derivation has to
+ * produce, so re-deriving them here would let both sides be wrong together. Read off that
+ * global's `translationsSchema.json`, whose `common` tab declares `general` alone.
  */
 const TABLE = 'wm_web_translations'
 const GROUP = 'common_general'
@@ -184,11 +180,10 @@ describe('English key backfill', () => {
   })
 
   /**
-   * `moveKey` spans two leaf groups, so it needs a fixture of its own: the
-   * `errors.general` column is the second group this global declares, and
-   * pairing the two groups' columns row by row is what the module has to get
-   * right. Each case seeds both columns raw, so none depends on the order
-   * above.
+   * `moveKey` spans two leaf groups, so it needs a fixture of its own: `errors.general` is
+   * the second group this global declares, and pairing the two groups' columns row by row
+   * is what the module has to get right. Each case seeds both columns raw, so none depends
+   * on the order above.
    */
   describe('moving a key into another group', () => {
     const TO_COLUMN = 'errors_general'

@@ -11,18 +11,15 @@ import { relationId } from '@/lib/utilities/relationId'
 import { capture } from '@/plugins/sentry/capture'
 
 /**
- * Deliver a proposal: email the responsible manager that there is something to
- * review.
+ * Deliver a proposal: email the responsible manager that there is something to review.
  *
- * **Routing is the target event's manager, then its region chain, then the
- * system contact.** An update proposal names an event, so its owner is the
- * person to ask; a managerless (unverified) target escalates up the region
- * chain.
+ * **Routing is the target event's manager, then its region chain, then the system
+ * contact.** An update proposal names an event, so its owner is the person to ask; a
+ * managerless (unverified) target escalates up the region chain.
  *
- * A brand-new-event proposal routes up the chain of the region intake placed
- * it in (`resolveProposalRegion`, #1021): its city, else the state or country
- * when the city is not on the atlas yet. Only a proposal placed nowhere falls
- * to the system contact.
+ * A brand-new-event proposal routes up the chain of the region intake placed it in
+ * (`resolveProposalRegion`, #1021): its city, else the state or country when the city
+ * is not on the atlas yet. Only a proposal placed nowhere falls to the system contact.
  */
 export async function deliverProposal({
   req,
@@ -35,12 +32,11 @@ export async function deliverProposal({
     : await managerUpChain(req, submissionRoutingRegionId(submission))
 
   if (!recipient) {
-    // Not a note on the row: who received the email is our problem, and the
-    // person reading the row is by definition the person reviewing it.
+    // Not a note on the row: who received the email is our problem, and whoever reads
+    // the row is by definition the person reviewing it.
     //
-    // `info`, not a warning: the system contact is the last rung of the routing
-    // ladder above rather than a failure of it, and the admin home already
-    // lists a proposal that reached it (`adminProposalsWhere`).
+    // `info`, not a warning: the system contact is the ladder's last rung, not a failure
+    // of it, and the admin home already lists such a proposal (`adminProposalsWhere`).
     capture({
       message: 'deliverProposal: no manager to notify',
       extra: { submissionId: submission.id, eventId },
@@ -156,12 +152,9 @@ interface ProposalRecipient {
 /**
  * The proposed patch as summary rows for the review email.
  *
- * ⚠ **Keys are rendered raw, not resolved to Events field labels.** The admin
- * diff labels them through `labelForPath`, which this job could now import —
- * the collection that once owned it is gone. A key like `address.city` is
- * legible on its own, and the review link goes to the document, which renders
- * the patch properly, so the labels buy wording in one email and a second
- * consumer for a formatter tied to the live Events config.
+ * ⚠ **Keys are rendered raw, not resolved to Events field labels.** `address.city` reads
+ * well enough, and the review link opens the document, which renders the patch properly;
+ * `labelForPath` would cost a second consumer for a formatter tied to the Events config.
  */
 function proposalDetails(proposed: unknown): { label: string; value: string }[] {
   if (typeof proposed !== 'object' || proposed === null || Array.isArray(proposed)) return []

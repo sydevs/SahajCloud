@@ -6,16 +6,9 @@ import React, { useEffect, useRef } from 'react'
 
 /**
  * Seeds a new region's `level` + `parent` from `?childLevel` / `?parent` in the
- * URL. The Atlas sidebar's "add child region" (+) buttons link to the create
- * form with those params, and Payload has no native query-param prefill — so
- * this `ui`-field component applies them once, on create only, then renders
- * nothing. No-op on an existing document or a plain create with no params.
- *
- * Waits until the form finishes initializing (an earlier write is clobbered by
- * the initial server form-state merge), seeds `parent` in the data via
- * `dispatchFields`, then sets `level` through its own `useField().setValue` —
- * which is what reveals the conditional `parent` field and re-syncs server form
- * state (preserving the seeded parent), exactly as `AddressSearchField` does.
+ * URL, which Payload has no native prefill for — once, on create only. Waits out
+ * form initialization, whose server form-state merge clobbers an earlier write,
+ * and sets `level` last: that reveals `parent` and re-syncs state, keeping it.
  */
 const RegionCreatePrefill: React.FC = () => {
   const { id } = useDocumentInfo()

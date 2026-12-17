@@ -107,6 +107,29 @@ commits that never touched its subject. These rules keep that cost down.
    places, wrap the call in a local helper (`renderHtml` in the email specs). When you delete a
    module, delete its spec in the same PR, and treat a module only tests import as dead code.
 
+### The usage-meter cases: which are regression tests, and which are contract pins
+
+`tests/int/usage-tracking-dedup.int.spec.ts` enumerates every client-reachable read route. Which
+of its cases would catch a regression was **measured**, by reverting each half of the fix — so it
+is not re-derivable from the file, and lives here.
+
+- **Remove the per-request cell** and seven go red, at 2, 2, 2, 4, 4, 2 and 6: related-lectures,
+  related-meditations, by-narrator, sitemap, the seo region route, the `webPath` read, and the
+  cell case itself.
+- **Remove the two root endpoints' `countClientRead`** and exactly one goes red, at 0: the seo
+  **root** route. The sitemap's own reads count it anyway, so its call is a floor rather than the
+  only count.
+- Five of the eleven route cases pass under **both** reverts: `/songs`, both `/for-audience`
+  feeds, `/for-user`, and `geojson`. With these fixtures each reaches exactly one metered read,
+  and `geojson` is meant to. They are **contract pins**, not regression tests: they go red if a
+  route ever counts 0 or 2, which is why the file names every route rather than only the ones
+  that were wrong.
+
+Two client-reachable routes are absent, for opposite reasons. `POST /api/clients/report` counts
+nothing by design, because `clients` is excluded from the usage plugin. A client's registration
+`POST /api/user-submissions` counts 1, through the gate's own events lookup, and is a write path
+the spec's reads do not cover (`docs/rules/api-clients.md`).
+
 ## Running tests locally
 
 **"Tests no tests" on a file you just edited means the spec doesn't

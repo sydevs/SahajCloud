@@ -1,23 +1,12 @@
 /**
  * Turns each CSV row into a draft class, as the uploader.
  *
- * Every row is checked and geocoded first (`locate.ts`), so the geocoder
- * being down fails the import before anything is written. Then, row by row in
- * file order: the city region under the target, created where the town has
- * none (`cities.ts`), the manager, the schedule, Payload's own field
- * validation, the duplicate check, and the class. A row that fails any step is
- * recorded on the run as skipped.
- *
- * ⚠ **One transaction per row.** The city and manager account a row opens
- * commit with its class or not at all, so a row any later step refuses leaves
- * no empty city or unused account behind. Rows commit in order, so each sees
- * the ones before it: a later row is filed under a city an earlier one
- * created, and the duplicate check catches a twin within the file as well as
- * one already listed.
- *
- * ⚠ **Only a miss or a refusal is about a row.** Anything else rolls the row
- * back and fails the whole import, keeping what was already created so it can
- * still be published or cleaned up.
+ * Every row is checked and geocoded first (`locate.ts`), so the geocoder being
+ * down fails the import before anything is written. Then, row by row in file
+ * order: the city region under the target, created where the town has none
+ * (`cities.ts`), the manager, the schedule, Payload's own field validation, the
+ * duplicate check, and the class. A row that fails any step is recorded on the
+ * run as skipped.
  */
 
 import type { CreatedCity } from './cities'
@@ -99,7 +88,12 @@ export async function importRows(
   }
 }
 
-/** Run one row's writes in a transaction of its own, committed only when it creates a class. */
+/**
+ * ⚠ **One transaction per row**, so a row a later step refuses leaves no empty
+ * city and no unused manager account behind. Rows commit in order, so a later row
+ * is filed under a city an earlier one created, and the duplicate check catches a
+ * twin inside the file as well as one already listed.
+ */
 async function inTransaction(
   req: PayloadRequest,
   work: (rowReq: PayloadRequest) => Promise<Created | Skip>,
@@ -115,6 +109,9 @@ async function inTransaction(
     return outcome
   } catch (error) {
     await killTransaction(rowReq)
+    // ⚠ Only a miss or a refusal is about a row. Anything else fails the whole
+    // import, keeping what earlier rows created so it can still be published or
+    // cleaned up.
     throw error
   }
 }

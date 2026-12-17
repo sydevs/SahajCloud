@@ -6,16 +6,10 @@ import { collections } from '@/collections'
 import { UPLOAD_NOTICE, withUploadNotice } from '@/plugins/storage/uploadNotice'
 
 /**
- * Every upload collection gets the uploading notice, with no per-collection
- * wiring (#888). That `storagePlugin` applies this on all three of its paths
- * is `upload-notice-storage.spec.ts`.
- *
- * It runs over the **real** collection array, not a fixture: a fixture would
- * assume the very thing under test — which collections declare `upload`. The
- * import boots no Payload instance, and 23 other unit specs already pay for
- * that module graph, so the marginal lane cost is nil. A synthetic collection
- * still earns its place for the cases the real array cannot show: a brand-new
- * upload collection, and one already using the slot.
+ * Every upload collection gets the uploading notice, with no per-collection wiring
+ * (#888); `upload-notice-storage.spec.ts` covers `storagePlugin`'s three paths.
+ * It runs over the **real** collection array because a fixture would assume the
+ * very thing under test — which collections declare `upload`.
  */
 
 const apply = (input: CollectionConfig[]): CollectionConfig[] =>

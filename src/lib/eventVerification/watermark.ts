@@ -76,61 +76,15 @@ export interface NextCheckAtInput {
 }
 
 /**
- * The next moment the ExpireEvents job must look at this event — `null` when
- * it never needs looking at again.
+ * The next moment the ExpireEvents job must look at this event — `null` when it never needs
+ * looking at again.
  *
- * `nextCheckAt` is a **watermark**, not a reminder date: the job's only query
- * is `nextCheckAt <= now`, so a stage transition is reachable if and only if
- * it's expressed here. That's what keeps the sweep cheap however large the
- * table grows — every non-actionable row is future-dated or null, so the
- * index range in the past holds only work that is genuinely due. (The
- * alternative, querying `schedule.lastDate < now`, matches every event that
- * ever ended, forever.)
- *
- * The four rules:
- *
- * - **Pre-adoption** (`unverified` / `denied`) — no manager, so no cadence;
- *   the only thing that can happen is the schedule running out.
- * - **`finished`** — the retention deadline, after which it's trashed.
- * - **A draft on a reminder stage** — nothing. A manager who hides a class is
- *   not letting it rot: the reminder ladder exists to ask whether a *listed*
- *   class is still running, and chasing someone about a class nobody can see
- *   is noise that ends in unpublishing what is already unpublished (#1120
- *   decision 3). Republishing re-verifies through the save hook, which restarts
- *   the cycle. `expired` is not a reminder stage and keeps its trash
- *   countdown — being unpublished is that stage's own doing.
- * - **Ladder stages** — the earlier of the stage's own deadline and the
- *   schedule's end, so an event is finished the day after its last occurrence
- *   rather than waiting up to a cadence for its next reminder.
- *
- * ## When this returns `null`, and why that's the whole point
- *
- * `null` means "no scheduled transition exists" — not "unknown". It's the
- * mechanism that keeps the sweep cheap, so it can't be designed away: making
- * the column non-nullable would mean inventing a fake deadline for every
- * dormant listing and waking each one up forever to do nothing, which is the
- * cost the watermark exists to avoid.
- *
- * What *can* be guaranteed, and is:
- *
- * - **Every managed stage** (`verified` → `expired`) always has a deadline —
- *   its own cadence — so it is never null.
- * - **`finished`** is never null either: retention runs from the schedule's end
- *   when there is one, and otherwise from `now` (an event can reach `finished`
- *   with no computable schedule end — the Atlas importer maps a dump status
- *   straight to the stage, dormant or open-ended recurrence included. Without
- *   this fallback those rows would keep a null watermark and never be trashed).
- *
- * So the contract narrows to two cases: **a pre-adoption stage with no schedule
- * end** (dormant, or an open-ended recurrence), and **a draft on a reminder
- * stage**. Both genuinely have nothing scheduled — adoption and republishing
- * are editor actions, not dates. `tests/unit/next-check-at.spec.ts` pins that
- * as an invariant over every stage.
- *
- * The schedule end is *computed* via `lastOccurrenceEnd` rather than read off
- * the stored `schedule.lastDate` column, for the reason `shouldFinish`
- * documents: a collection `beforeChange` hook runs before the field hook that
- * writes that column, and an un-backfilled NULL would read as "never ends".
+ * `nextCheckAt` is a **watermark**, not a reminder date: the job's only query is
+ * `nextCheckAt <= now`, so a stage transition is reachable only if it is expressed here, and
+ * every row not yet due is future-dated or null — querying `schedule.lastDate < now` instead
+ * would match every event that ever ended, forever. `null` means "no scheduled transition
+ * exists", never "unknown": only a pre-adoption stage with no schedule end and a draft on a
+ * reminder stage reach it, pinned over every stage by `tests/unit/next-check-at.spec.ts`.
  */
 export function resolveNextCheckAt(input: NextCheckAtInput): string | null {
   const { stage, stageDeadline, schedule, inactive, status, now = new Date() } = input
@@ -145,17 +99,26 @@ export function resolveNextCheckAt(input: NextCheckAtInput): string | null {
   // moment it finished — so a finished event always has a date to be trashed on.
   if (stage === 'finished') return retentionFrom(scheduleEnd ?? now)
 
-  // A hidden class is nobody's to chase. Only the reminder ladder is silenced:
-  // `expired` is unpublished by the ladder itself, and its trash countdown is
-  // what finally clears it.
+  // A hidden class is nobody's to chase: the ladder asks whether a *listed* class is still
+  // running, and chasing a class nobody can see ends in unpublishing what is already
+  // unpublished (#1120 decision 3). Only the ladder is silenced — `expired` is unpublished
+  // by the ladder itself, and its trash countdown is what finally clears it.
   if (remindersSilenced({ stage, status })) return null
 
+  // The earlier of the stage's own deadline and the schedule's end, so an event finishes
+  // the day after its last occurrence rather than waiting out a cadence.
   const deadlines = [stageDeadline, scheduleEnd].filter((date): date is Date => date != null)
   if (deadlines.length === 0) return null
   return new Date(Math.min(...deadlines.map((date) => date.getTime()))).toISOString()
 }
 
-/** End of the schedule's final occurrence, or null when it never ends. */
+/**
+ * End of the schedule's final occurrence, or null when it never ends.
+ *
+ * Computed through `lastOccurrenceEnd`, never read off the stored `schedule.lastDate`: a
+ * collection `beforeChange` runs before the field hook that writes that column, and an
+ * un-backfilled NULL would read as "never ends".
+ */
 function scheduleEndDate(schedule: Partial<EventSchedule> | null | undefined): Date | null {
   if (!schedule?.firstDate) return null
   const lastDate = lastOccurrenceEnd(schedule)

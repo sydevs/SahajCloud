@@ -308,14 +308,10 @@ describe('lectureRelatedMeditations endpoint', () => {
   })
 
   describe('bounded-select keeps the candidate-pool read flat (#541)', () => {
-    // The meditations `tagAssignments` virtual-join subfields each run a
-    // `payload.find('user-choices')` per row, and the `frames` afterRead runs a
-    // `payload.find('frames')` per row. Before #541 the endpoint fetched the
-    // candidate pool with no `select`, so those per-row hooks fired across the
-    // whole daily pool — an N+1 that grew with the number of candidates. The
-    // bounded `CANDIDATE_SELECT` omits both fields, so their afterReads are
-    // stripped before they run. Asserting the count stays at *zero* as the pool
-    // grows proves it is flat, not merely "smaller".
+    // `tagAssignments` and the `frames` afterRead each run a `payload.find` per
+    // row, so a pool read with no `select` is an N+1 over the whole daily pool
+    // (#541). `CANDIDATE_SELECT` omits both, stripping those afterReads before
+    // they run. Zero as the pool grows proves flat, not merely "smaller".
     it('fires no per-row user-choices / frames sub-queries, and stays flat as the pool grows', async () => {
       const findSpy = vi.spyOn(payload, 'find')
       try {

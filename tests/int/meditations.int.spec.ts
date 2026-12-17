@@ -292,16 +292,10 @@ describe('Meditations Collection', () => {
     })
 
     it('filters a find that leaves `draft` to Payload', async () => {
-      // The guard's FALSE branch, and the only case here that pins it. Every
-      // other case in this block passes `draft: true` by hand, which makes
-      // `'draft' in args` true whatever Payload does — but the argument the
-      // guard reads is the one Payload's own `find` supplies. If an upgrade
-      // stopped supplying it, locale filtering would switch off silently for
-      // ordinary reads, and only this case would notice.
-      //
-      // Published fixtures, because a `find` without `draft` sees published
-      // documents only, and the four above are drafts. Both halves matter: the
-      // German one must be excluded BY THE FILTER, not by being a draft.
+      // The guard's FALSE branch, and the only case here that pins it: every other case passes
+      // `draft: true` by hand, so an upgrade that stopped supplying the argument would switch
+      // locale filtering off silently for ordinary reads. The fixtures are published, because
+      // such a find sees only published rows — the German one must be excluded BY THE FILTER.
       const publishedCs = await testData.createMeditation(
         payload,
         { narrator: testNarrator.id, thumbnail: testImageMedia.id },
@@ -321,34 +315,17 @@ describe('Meditations Collection', () => {
     })
 
     /**
-     * The hook must decline a `findVersions`: `locale` is not a queryable path
-     * on the versions collection, so appending the filter 400s every caller
-     * (#745 — see `src/lib/utilities/versionsRead.ts`). Deleting the guard from
-     * the hook turns every case below red with "path cannot be queried".
-     * `findVersionByID` never reached that 400 — it carries an `id`, which the
-     * hook already skipped.
-     *
-     * Fixture assumption, checked rather than assumed: meditations enables
-     * `versions.drafts` (`src/collections/Meditations/Meditations.ts`), so each
-     * document above already has a version row. Every case asserts a non-zero
-     * count, so a fixture that stopped producing rows fails loudly instead of
-     * passing vacuously.
+     * The hook must decline a `findVersions`: `locale` is not a queryable path on the versions
+     * collection, so the appended filter 400s every caller (`src/lib/utilities/versionsRead.ts`,
+     * #745). Meditations enables `versions.drafts` (`src/collections/Meditations/Meditations.ts`),
+     * so a case asserting a non-zero count fails loudly instead of passing vacuously.
      */
     describe('Versions reads (#745)', () => {
       it('resolves for a manager with the access gate on', async () => {
-        // AC 1 of #745, and the shape the bug was reported on: the admin
-        // version-history tab, which reads as its logged-in manager. The two
-        // cases below pass `overrideAccess: true`, so they pin query validation
-        // while skipping `readVersions` entirely.
-        //
-        // `meditations-editor` grants meditations `update`, which
-        // `withDerivedGrants` derives `readVersions` from
-        // (`src/plugins/access/accessConfigs.ts`). Since #980 that grant
-        // carries a locale `Where`, so this case now pins the `version.`
-        // translation too: drop `appendVersionToQueryKey` and it queries a bare
-        // `locale` on the versions collection, which is the 400 this suite is
-        // about. `role-based-access.int.spec.ts` pins it on `pages` as well,
-        // and pins which meditations an editor's history reaches.
+        // AC 1 of #745: the version-history tab reads as its manager, while the two cases
+        // below pass `overrideAccess: true` and pin query validation alone. `withDerivedGrants`
+        // derives `readVersions` from meditations `update` (`src/plugins/access/accessConfigs.ts`),
+        // and since #980 it carries a locale `Where`, which `appendVersionToQueryKey` translates.
         const editor = await testData.createManager(payload, {
           name: 'Meditations Editor for Version History Test',
           roles: { en: ['meditations-editor'] },
@@ -462,13 +439,10 @@ describe('Meditations Collection', () => {
   })
 
   /**
-   * `durationMinutes` is computed from `duration`, and `title` from
-   * `subtleSystemNodeWeights`, and an include-mode `select` strips those
-   * inputs before the afterRead field hooks run. An API client must send a
-   * `select` (`docs/rules/api-clients.md`), so without the `beforeOperation`
-   * declaration `?select[durationMinutes]=true` answered null for every
-   * meditation (#1084). `MEDITATION_CARD_SELECT` compensates by hand; an
-   * external caller cannot.
+   * `durationMinutes` is computed from `duration` and `title` from `subtleSystemNodeWeights`;
+   * an include-mode `select` strips those inputs before the afterRead hooks run. A client must
+   * send one (`docs/rules/api-clients.md`), so without the `beforeOperation` declaration
+   * `?select[durationMinutes]=true` answered null (#1084), with no way for a caller to fix it.
    */
   describe('the computed fields survive a select', () => {
     it('answers the same durationMinutes and title as a read selecting nothing', async () => {
@@ -511,12 +485,10 @@ describe('Meditations Collection', () => {
   })
 
   describe('Admin list view select (#459)', () => {
-    // Mirrors the field `select` the admin list view builds when
-    // `enableListViewSelectAPI` is on: transformColumnsToSelect(defaultColumns)
-    // — label, thumbnail, _status, type, durationMinutes, duration — plus the
-    // upload thumbnail fields appended by appendUploadSelectFields. Replicated
-    // here because the select is assembled in @payloadcms/next's RSC List view,
-    // which an integration test cannot invoke directly.
+    // Mirrors the field `select` the admin list view builds with `enableListViewSelectAPI`
+    // on: transformColumnsToSelect(defaultColumns), plus the upload thumbnail fields
+    // appendUploadSelectFields adds. Replicated here because that select is assembled in
+    // @payloadcms/next's RSC List view, which an integration test cannot invoke directly.
     const LIST_VIEW_SELECT: MeditationsSelect<true> = {
       label: true,
       thumbnail: true,
@@ -665,15 +637,10 @@ describe('Meditations Collection', () => {
   })
 
   /**
-   * `thumbnail` declares `tagName: 'meditation'`. `filterOptions` narrows the
-   * admin picker; `mediaField`'s own `beforeValidate` field hook is what applies
-   * it on save, because a validator is skipped under a false `admin.condition`
-   * and `thumbnail` sits behind `!!id` — see `src/collections/AGENTS.md`
-   * (#1314, #1329). `required` still rides on that condition, deliberately.
-   *
-   * No create case goes over REST: `meditations` is an upload collection, so a
-   * REST create is multipart, which `createRestClient` does not send. The local
-   * API reaches the same operation.
+   * `thumbnail` declares `tagName: 'meditation'`: `filterOptions` narrows the admin picker, and
+   * `mediaField`'s `beforeValidate` applies it on save — a validator is skipped under a false
+   * `admin.condition`, and `thumbnail` sits behind `!!id` (`src/collections/AGENTS.md`, #1314,
+   * #1329). `required` rides on it deliberately. No create goes over REST — creates are multipart.
    */
   describe('thumbnail tag enforcement (#1314, #1329)', () => {
     let tagged: Image

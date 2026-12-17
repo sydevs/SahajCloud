@@ -18,12 +18,10 @@ interface PreviewUrlThumbnailCellProps extends DefaultCellComponentProps {
 }
 
 /**
- * Thumbnail cell for virtual URL fields (e.g., previewUrl)
- * cellData contains the URL directly from the virtual field's afterRead hook
+ * Thumbnail cell for a virtual URL field, such as `previewUrl`.
  *
- * Resolves which URL to link; BaseThumbnailCell owns the interaction priority.
- * A non-linked column has no document to open, so it points at the original
- * file and opens in a new tab.
+ * `BaseThumbnailCell` owns the interaction priority. A non-linked column has no
+ * document to open, so it points at the original file, in a new tab.
  */
 const PreviewUrlThumbnailCell: React.FC<PreviewUrlThumbnailCellProps> = ({
   cellData,

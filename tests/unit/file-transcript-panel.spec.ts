@@ -1,18 +1,15 @@
 /**
  * @vitest-environment jsdom
  *
- * A file's Transcript panel — on the file's page and under a Path Step's
- * upload field — reads along with a player framed with it, where a
- * meditation's follows the live preview (`meditation-transcript-tab.spec.ts`).
- * What this pins is the part between the two: which element plays, what a
- * click on a phrase does to it, and how the element's playhead moves the mark;
- * when a Path Step warns that the file is spoken in another language; and which
- * file shows a Spoken language select at all.
+ * A file's Transcript panel — on the file's page and under a Path Step's upload field —
+ * reads along with a player framed with it, where a meditation's follows the live preview
+ * (`meditation-transcript-tab.spec.ts`). What this pins is the part between the two: which
+ * element plays, what a click on a phrase does to it, how its playhead moves the mark, and
+ * which file warns about another spoken language or offers a Spoken language select.
  *
- * **Mocked at the Payload boundary only** — `@payloadcms/ui` and `swr`, with
- * the behaviours `meditation-transcript-tab.spec.ts` reads off the real thing.
- * jsdom implements no media playback, so each case gives the element a
- * writable `currentTime` and a `play` it can count.
+ * **Mocked at the Payload boundary only** — `@payloadcms/ui` and `swr`, with the behaviours
+ * `meditation-transcript-tab.spec.ts` reads off the real thing. jsdom implements no media
+ * playback, so each case gives the element a writable `currentTime` and a `play` it counts.
  */
 import type { ReactNode } from 'react'
 
