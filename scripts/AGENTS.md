@@ -47,8 +47,6 @@ document and its latest version before you write.
   `publishAllLocales`, which publishes languages nobody finished. Then read every other locale back and
   check that it did not change.
 - **Compare JSON without its key order.** Postgres reorders the keys of a `jsonb` column.
-- ⚠ **The installed app opens the first link on its lectures page as it is written**, so that link has
-  to stay absolute.
 
 ## Warnings by script
 

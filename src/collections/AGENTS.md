@@ -696,6 +696,13 @@ it cannot state from inside itself:
 - ⚠ **`parent` is an access-control opt-in** — see `docs/rules/access.md` §
   Document-level manager access.
 
+### The app opens the lectures page's first link
+
+⚠ The installed app opens the first link on the page
+`wm-app-config.lecturesPage` names, as it is written, so that link has to stay
+absolute. This binds whoever edits that content, in the admin panel as much as
+from a script.
+
 ### Page blocks (`src/lib/richEditor/blocks/`)
 
 Field notes and custom block icons → `src/lib/richEditor/blocks/AGENTS.md`.
