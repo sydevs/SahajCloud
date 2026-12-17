@@ -108,16 +108,16 @@ const APP_TRACKS: Record<AppTrackId, AppTrackSteps> = {
         snippet: { label: 'Map address', value: `${origin}/?key=`, kind: 'text' },
       },
       {
-        text: 'Handle what a WebView leaves to your app:',
+        text: 'Handle these in your app:',
         items: [
-          `**Links:** when the whole page would leave \`${new URL(origin).host}\`, open the link with the phone instead, \`tel:\`, \`mailto:\` and \`webcal:\` included. Leave the frames inside the map alone.`,
-          '**Back:** go back inside the WebView before you close the screen.',
+          `**Links:** open any link that leaves \`${new URL(origin).host}\` outside the WebView, \`tel:\`, \`mailto:\` and \`webcal:\` included. Do this for the page itself, not for the frames inside it.`,
+          '**Back:** go back in the WebView before you close the screen.',
           '**Keyboard, on Android:** shrink the WebView to the space above it.',
           '**Location, on Android:** answer the WebView’s request with your app’s own permission.',
         ],
       },
       {
-        text: 'For sharing and downloads, add an object `window.SahajAtlasHost` with a function `postMessage(text)` before the page loads. The map sends it JSON, and your app opens the phone’s share sheet:',
+        text: 'For sharing and downloads, add `window.SahajAtlasHost` with a function `postMessage(text)` before the page loads. The map sends it JSON. Open the phone’s share sheet with it:',
         items: [
           'A page: `{"type":"share","url":"…","title":"…"}`. The `title` may be missing.',
           'A file: `{"type":"file","name":"…","mimeType":"…","data":"…"}`. The `data` is base64.',
@@ -134,14 +134,14 @@ const TRY_IT: Step = {
   unobservable: true,
   actions: [
     {
-      text: 'Open the map in your app and try these. The screen you added already handles them:',
+      text: 'Open the map in your app and try these:',
       items: [
         '**Share**, on a class, opens the phone’s share sheet.',
         '**Add to calendar**, then **Download .ics file**, opens it too.',
         '**Find my location**, in the search field, asks for permission and moves the map.',
       ],
     },
-    'Within a few seconds, this page shows the map as opened.',
+    'Within a few seconds, this page shows that the map was opened.',
   ],
 }
 

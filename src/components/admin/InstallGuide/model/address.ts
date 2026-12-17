@@ -32,7 +32,7 @@ export function hostHints(args: {
     hints.push({
       tone: 'warning',
       title: `This moves your map to ${host}`,
-      text: `The map will only load on ${host} from now on. A second website needs its own entry in Websites / Apps, which an admin can add.`,
+      text: `The map will then work only on ${host}. For a second website, ask an admin to add another entry.`,
     })
   }
 
@@ -40,7 +40,7 @@ export function hostHints(args: {
     hints.push({
       tone: 'warning',
       title: 'Use the address that starts with https',
-      text: 'Search engines link to the secure (https) version of your page. Use it if your site has one.',
+      text: 'If your site has one, search engines will link to it.',
     })
   }
 
@@ -48,7 +48,7 @@ export function hostHints(args: {
     hints.push({
       tone: 'warning',
       title: 'This is a free Wix address',
-      text: 'The map needs Wix Premium and your own domain name. Until the site has both, use Iframe only.',
+      text: 'The map needs Wix Premium and your own domain. Until you have both, use Iframe only.',
       action: { label: 'Switch to Iframe only', to: 'iframe' },
     })
   }
@@ -56,7 +56,7 @@ export function hostHints(args: {
   if (platform === 'wordpress' && under('wordpress.com') && trackId !== 'wp-com') {
     hints.push({
       title: 'This is a WordPress.com site',
-      text: 'The steps for WordPress.com are slightly different.',
+      text: 'Its steps are slightly different.',
       action: { label: 'Switch to WordPress.com', to: 'wp-com' },
     })
   }
@@ -113,11 +113,11 @@ export function readAtlasAddress(
   const bare = trimmed.replace(/^\/+/, '')
   const looksLikeHost = !hasScheme && !trimmed.startsWith('/') && /^[^/?#]+\.[^/?#]+/.test(bare)
   if (!hasScheme && !looksLikeHost) {
-    return fail('Paste the whole address, with your domain — such as https://yoursite.org/classes.')
+    return fail('Paste the whole address, such as https://yoursite.org/classes.')
   }
   const url = URL.parse(hasScheme ? trimmed : `https://${bare}`)
   if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:') || !url.hostname) {
-    return fail('That does not look like a web address. Copy it from your browser’s address bar.')
+    return fail('That does not look like a web address. Copy it from your browser.')
   }
 
   const host = url.hostname
@@ -140,14 +140,11 @@ export function readAtlasAddress(
   const { oneLevel } = options
   if (oneLevel) {
     if (segments.length !== 1) {
-      return fail(
-        `On ${oneLevel}, the atlas page must come straight after your domain, like /classes — not inside another page.`,
-        url,
-      )
+      return fail(`On ${oneLevel}, use one word after your domain, like /classes.`, url)
     }
     if (!isValidWixPrefix(segments[0])) {
       return fail(
-        `On ${oneLevel}, use lowercase letters, numbers and hyphens only, like /free-classes.`,
+        `On ${oneLevel}, use only lowercase letters, numbers and hyphens, like /free-classes.`,
         url,
       )
     }

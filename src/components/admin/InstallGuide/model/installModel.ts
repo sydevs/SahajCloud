@@ -106,8 +106,7 @@ export interface InstallModel {
  */
 function sizeWarningFor(box: NonNullable<VerifiedEmbed['tooSmall']>): string {
   return (
-    `Your atlas is ${formatEmbedBox(box)} pixels on your page — too small for the map, so ` +
-    `visitors get its heading and an Expand map button instead. It needs at least ` +
+    `The map is ${formatEmbedBox(box)} pixels on your page. It needs at least ` +
     `${MIN_EMBED_BOX} pixels.`
   )
 }
@@ -203,7 +202,7 @@ export function buildInstallModel(args: {
       note(
         routingStep,
         'fail',
-        `Opening an address under ${candidate.mount}, such as ${candidate.mount.replace(/\/$/, '')}/ca/ontario, does not show the atlas yet.`,
+        `Addresses under this page, such as ${candidate.mount.replace(/\/$/, '')}/ca/ontario, do not show the atlas yet.`,
       )
     }
   }
@@ -332,7 +331,8 @@ function inferEarlierSteps(stepStatus: Partial<Record<StepId, StepStatus>>, step
 export interface BannerContent {
   type: InfoBannerType
   title: string
-  text: string
+  /** Absent where the title says it all. */
+  text?: string
   /** The section of the Install tab this banner's words lead to, and the words of the link. */
   anchor?: { id: string; label: string }
   /** Set where the headline names the verified page, which only a surface holding it can link. */
@@ -455,14 +455,14 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
     {
       type: 'default',
       title: 'Not installed yet',
-      text: 'Follow the install steps. We notice by ourselves as soon as someone opens the map.',
+      text: 'Follow the install steps. We will know as soon as someone opens the map.',
     },
   ],
   quiet: ({ lastSeen }) => [
     {
       type: 'warning',
       title: `No one has opened the map in your app since ${lastSeen}`,
-      text: 'Is it still working? Open it once in your app. If the map shows, this message goes away.',
+      text: 'Open it in your app to see if it still works. This message then goes away.',
     },
   ],
   seen: () => [{ type: 'default', title: 'Atlas found on your site', text: 'Confirming it now.' }],
@@ -473,7 +473,7 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
     {
       type: 'error',
       title: 'Could not confirm the install',
-      text: 'Your page reported the atlas, but we could not open the page ourselves. See the step marked in red.',
+      text: 'Someone opened the map on your page, but we could not open it ourselves. Is the page public?',
     },
   ],
   live: () => [
@@ -488,7 +488,6 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
     {
       type: 'success',
       title: 'Your atlas is live',
-      text: 'People can use it to find classes.',
       linkLive: true,
     },
   ],
@@ -496,14 +495,14 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
     {
       type: 'default',
       title: 'The map works in your app',
-      text: 'Share and downloads are not connected yet, so some buttons in the map may do nothing.',
+      text: 'Share and downloads are not connected yet, so those buttons may do nothing.',
     },
   ],
   'live-search-problems': () => [
     {
       type: 'warning',
       title: 'Live, with search problems',
-      text: 'Your atlas works for visitors, but search engines cannot read part of it. Fix what is marked in red.',
+      text: 'Visitors are not affected, but search engines cannot read part of it. Fix what is marked in red.',
     },
   ],
   // Alone, the size is one piece of news, so the headline is the notice: a summary above it would
@@ -515,11 +514,11 @@ const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => Banne
     {
       type: 'warning',
       title: 'Live, with problems to fix',
-      text: 'Your atlas is too small for visitors to browse, and search engines cannot read part of it.',
+      text: 'The map is too small to use, and search engines cannot read part of it.',
     },
     {
       type: 'warning',
-      title: 'The atlas needs more room',
+      title: 'The map needs more room',
       text: sizeWarning,
       anchor: SIZING_LINK,
     },
@@ -630,14 +629,9 @@ export function buildMilestones(args: {
   // Only a confirmed install has an answer about its size. Read off `problems`, so the row and the
   // banner agree; the banner is what quotes the measured box.
   const room: Milestone = model.problems.includes('room')
-    ? milestone(
-        'room',
-        'Map size',
-        'failed',
-        `Embed size must be increased to at least ${MIN_EMBED_BOX} pixels.`,
-      )
+    ? milestone('room', 'Map size', 'failed', `Needs at least ${MIN_EMBED_BOX} pixels`)
     : live
-      ? milestone('room', 'Map size', 'done', `The map has room where you put it on ${site}`)
+      ? milestone('room', 'Map size', 'done')
       : milestone('room', 'Map size', 'todo')
 
   const probe = verification?.routingProbe?.verdict
@@ -661,7 +655,7 @@ export function buildMilestones(args: {
                 'routing',
                 'Class addresses',
                 'done',
-                `Each class has its own shareable link on ${site}`,
+                `Each class has its own link on ${site}`,
               )
             : milestone('routing', 'Class addresses', 'todo'),
         ]),
@@ -681,7 +675,7 @@ export function buildMilestones(args: {
                   'search',
                   'Search listings',
                   'done',
-                  `Google can read information about your classes on ${site}`,
+                  'Search engines can read your class pages',
                 ),
         ]),
   ]
@@ -819,7 +813,7 @@ export function checkOutcome(args: {
     return {
       type: 'warning',
       title: 'Not found yet',
-      text: `We have not seen the atlas at ${path ?? 'this address'} yet. Publish the page, open it once in your browser, then check again.`,
+      text: `Publish the page at ${path ?? 'this address'}, open it once in your browser, then check again.`,
     }
   }
 

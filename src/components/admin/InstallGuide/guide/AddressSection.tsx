@@ -111,16 +111,16 @@ function regionHelp(region: RegionStanding, classAddresses: boolean): string {
       : heldBy
         ? `. Atlas links for ${name} lead to ${heldBy}`
         : `, and atlas links for ${name} lead to your site once it is confirmed`
-  return `${opens}${links}. Only an admin can change this.`
+  return `${opens}${links}. An admin can change this.`
 }
 
 /** What the address field asks for before anything is typed. */
 function addressHelp(platform: PlatformId): string {
   if (platform === 'wix' || platform === 'squarespace') {
-    return 'Choose the address your atlas page will have: your domain, then one lowercase word. You will create the page in step 3.'
+    return 'Your domain, then one lowercase word. You create the page in step 3.'
   }
   if (platform === 'wordpress') {
-    return 'Choose the address your atlas page will have. The plugin creates the page for you in step 3.'
+    return 'The plugin creates this page in step 3.'
   }
-  return 'Open the page where the map should appear, and copy its address from your browser’s address bar. No page yet? Type the address it will have.'
+  return 'The page where the map should appear. It does not need to exist yet.'
 }

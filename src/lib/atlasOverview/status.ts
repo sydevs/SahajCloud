@@ -450,7 +450,7 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
         lines: [`Last opened ${last}`],
         action,
         prompt: {
-          before: `No one has opened the map in this app since ${last}. Is it still working? `,
+          before: `No one has opened the map in this app since ${last}. `,
           link: 'Review the install',
           after: '.',
         },
@@ -482,9 +482,7 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
         lines: [`${box} pixels — needs at least ${MIN_EMBED_BOX}`, ...lines],
         action,
         prompt: {
-          before:
-            `Your atlas embed is too small. It’s currently ${box} pixels, but it needs to be ` +
-            `at least ${MIN_EMBED_BOX} pixels. Check `,
+          before: `The map is ${box} pixels on your page. It needs at least ${MIN_EMBED_BOX} pixels. Check `,
           link: 'your site',
           href: row.tooSmall.page,
           after: '.',

@@ -385,8 +385,7 @@ describe('openItem', () => {
       const { placing } = openItem(service({ searchProblem: false, tooSmall: BOX }), NOW)
       expect(actionPrompt(placing)).toEqual({
         after: '.',
-        before:
-          'Your atlas embed is too small. It’s currently 220×640 pixels, but it needs to be at least 280×360 pixels. Check ',
+        before: 'The map is 220×640 pixels on your page. It needs at least 280×360 pixels. Check ',
         href: PAGE,
         link: 'your site',
       })

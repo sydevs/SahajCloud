@@ -40,7 +40,7 @@ export function InstallLayout({
               title="No API key yet"
               type="error"
             >
-              Every value below needs one.
+              The steps below need one.
             </InfoBanner>
           </div>
         ) : null}
@@ -48,7 +48,7 @@ export function InstallLayout({
       </div>
 
       <aside className={styles.sidebar}>
-        <h3 className={styles.heading}>Where this install stands</h3>
+        <h3 className={styles.heading}>Progress</h3>
         <InstallProgress milestones={milestones} />
         {sidebar}
       </aside>

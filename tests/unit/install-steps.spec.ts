@@ -84,9 +84,9 @@ describe('the four platform choices', () => {
     expect(reachable.sort()).toEqual(TRACK_IDS.sort())
   })
 
-  it('tells the volunteer how to recognise their own site, per track', () => {
+  it('tells the volunteer how to recognise their own site, per website track', () => {
     for (const id of TRACK_IDS) {
-      expect(tracks[id].recognise.length, id).toBeGreaterThan(0)
+      expect(Boolean(tracks[id].recognise), id).toBe(tracks[id].platform !== 'app')
     }
   })
 })
@@ -356,7 +356,7 @@ describe('Squarespace', () => {
 
   it('names the plan that runs code, and offers the iframe track below it', () => {
     expect(track.requires?.title).toMatch(/Core/)
-    expect(track.requires?.text).toMatch(/Public/)
+    expect(JSON.stringify(track.steps)).toMatch(/choose Public/)
     expect(track.requires?.action).toMatchObject({ label: /Iframe only/, to: 'iframe' })
   })
 
@@ -541,7 +541,7 @@ describe('readAtlasAddress', () => {
   it('keeps a nested page anywhere but Wix', () => {
     expect(read('https://site.org/about/classes').path).toBe('/about/classes')
     expect(read('https://site.org/about/classes', true).problem).toMatch(
-      /straight after your domain/,
+      /one word after your domain/,
     )
   })
 

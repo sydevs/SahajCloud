@@ -2508,11 +2508,11 @@ export interface SubmissionScreeningResult {
 export interface Client {
   id: number;
   /**
-   * This can’t be changed later. A website and an app each need a record and an API key of their own.
+   * This can’t be changed later. A website and an app need separate records.
    */
   type: 'website' | 'app';
   /**
-   * How this website or app is known inside SahajCloud. Never shown to the public.
+   * Only shown inside SahajCloud.
    */
   label: string;
   /**
@@ -2520,7 +2520,7 @@ export interface Client {
    */
   enabled?: boolean | null;
   /**
-   * What it is for, and anything another admin should know.
+   * Anything another admin should know.
    */
   notes?: string | null;
   /**
@@ -2528,12 +2528,12 @@ export interface Client {
    */
   roles?: ('wemeditate-web-client' | 'wemeditate-app-client' | 'sahaj-atlas-client')[] | null;
   /**
-   * Managers who look after this website or app. Type an email address to invite someone who has no account yet.
+   * Who looks after this website or app. Type an email address to invite someone new.
    */
   managers: (number | Manager)[];
   region?: (number | null) | Region;
   /**
-   * This sets the Reply-To on registration emails, so replies reach you instead of us.
+   * Replies to registration emails go here.
    */
   supportEmail?: string | null;
   /**
@@ -2564,11 +2564,11 @@ export interface Client {
     doiFlowId?: string | null;
   };
   /**
-   * The name people see in the emails they get after registering. If empty, a website uses its domain and an app uses “We Meditate”.
+   * The name in registration emails. If empty, a website uses its domain and an app uses “We Meditate”.
    */
   title?: string | null;
   /**
-   * Logo shown in registrant emails.
+   * Shown in registration emails.
    */
   logo?: (number | null) | Image;
   color1?: string | null;

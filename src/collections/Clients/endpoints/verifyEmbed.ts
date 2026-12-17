@@ -163,7 +163,7 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
   if (client.canonical?.owned) {
     return {
       status: 'already',
-      message: 'Your site is already the home for its region’s atlas links.',
+      message: 'Atlas links for your region already lead to your site.',
     }
   }
 
@@ -181,7 +181,7 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
     return {
       status: 'no-class-addresses',
       message:
-        'This page cannot give each class its own link, so it cannot be the home for its region’s atlas links. Everything else about your install works.',
+        'This page cannot give each class its own link, so atlas links for your region cannot lead here.',
     }
   }
 
@@ -191,8 +191,7 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
   if (region == null && (await getCanonicalFallbackClientId(req)) !== client.id) {
     return {
       status: 'worldwide',
-      message:
-        'Your map shows the whole world, so your site is not the home for any one region’s links.',
+      message: 'Your map shows the whole world, so no region’s atlas links lead to your site.',
     }
   }
 
@@ -201,8 +200,7 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
   if (region != null && (await regionHolder(req, region, client.id))) {
     return {
       status: 'taken',
-      message:
-        'Another website already has this region’s atlas links, so nothing was changed. Ask an admin if that’s wrong.',
+      message: 'Nothing was changed. Ask an admin if that’s wrong.',
     }
   }
 
@@ -221,13 +219,12 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
     if (!(error instanceof APIError)) throw error
     return {
       status: 'not-claimed',
-      message: `We could not save that, so nothing was changed. Ask an admin to take a look. (${error.message})`,
+      message: `We could not save that. Ask an admin to take a look. (${error.message})`,
     }
   }
 
   return {
     status: 'claimed',
-    message:
-      'Your site is now the home for its region’s atlas links, so people looking for classes there will be sent to your pages.',
+    message: 'Atlas links for your region now lead to your site.',
   }
 }

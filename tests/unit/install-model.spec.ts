@@ -433,7 +433,7 @@ describe('buildMilestones', () => {
     expect(list.find((m) => m.id === 'room')).toMatchObject({
       state: 'failed',
       status: 'Needs fixing',
-      note: 'Embed size must be increased to at least 280×360 pixels.',
+      note: 'Needs at least 280×360 pixels',
     })
   })
 
@@ -497,8 +497,8 @@ describe('buildMilestones', () => {
     )
     expect(done).toMatchObject({
       region: 'Atlas links for Ontario lead to sahajayoga.ca',
-      routing: 'Each class has its own shareable link on sahajayoga.ca',
-      search: 'Google can read information about your classes on sahajayoga.ca',
+      routing: 'Each class has its own link on sahajayoga.ca',
+      search: 'Search engines can read your class pages',
     })
   })
 
@@ -558,7 +558,7 @@ describe('buildMilestones', () => {
     })
     expect(query.find((m) => m.id === 'routing')).toMatchObject({
       state: 'done',
-      note: 'Each class has its own shareable link on sahajayoga.ca',
+      note: 'Each class has its own link on sahajayoga.ca',
     })
   })
 
@@ -816,10 +816,8 @@ describe('a track with no search listings', () => {
     expect(model.situation).toBe('live-unlisted')
     const [banner, ...rest] = installBanners(model)
     expect(rest).toEqual([])
-    expect(banner).toMatchObject({
-      type: 'success',
-      text: 'People can use it to find classes.',
-    })
+    expect(banner.type).toBe('success')
+    expect(JSON.stringify(banner)).not.toMatch(/search/i)
   })
 
   it('reports a clean check, not search problems', () => {

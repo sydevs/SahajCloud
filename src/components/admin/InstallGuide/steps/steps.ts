@@ -87,12 +87,12 @@ export const SIZING_HELP: { anchor: string; intro: string; steps: string[]; titl
   anchor: 'install-sizing-help',
   title: 'Give the atlas more room',
   intro:
-    'Visitors see a heading and an **Expand map** button because the space the atlas sits in is too small for the map. Any one of these usually explains it.',
+    'The space for the map is too small, so visitors see only a heading and an **Expand map** button. One of these usually fixes it.',
   steps: [
-    'Look at where the atlas is on your page. A sidebar or a narrow column rarely has room for it — move it into the main part of the page, across the full width.',
-    'Check how wide your pages are. A design that keeps text in a narrow band keeps the atlas in that band too, so give this one page a full-width layout.',
-    'If you chose a height for the map when you added it, choose a taller one and save.',
-    'Open your page in your browser, then press **Check again**.',
+    'If the map is in a sidebar or a narrow column, move it to the main part of the page.',
+    'If your design keeps the whole page narrow, give this page a full-width layout.',
+    'If you set a height for the map, choose a taller one.',
+    'Open the page in your browser, then press **Check again**.',
   ],
 }
 
@@ -183,8 +183,8 @@ function allAt(step: StepId): CheckRouting {
 export interface TrackMeta {
   platform: PlatformId
   label: string
-  /** Shown under the sub-choice: how a volunteer recognises their own site. */
-  recognise: string
+  /** Shown under the sub-choice: how a volunteer recognises their own site. A developer needs none. */
+  recognise?: string
   /**
    * `false` where no class can have a search listing of its own — an iframe, or
    * a site whose own canonical tag sends every class address back to the page.
@@ -247,13 +247,12 @@ export const SITE_PLATFORMS = (Object.keys(PLATFORM_LABELS) as PlatformId[]).fil
   (platform) => platform !== 'app',
 )
 
-export const PLATFORM_RECOGNISE: Record<PlatformId, string> = {
-  wordpress: 'Your admin address ends in /wp-admin, and the dashboard says “WordPress”.',
-  wix: 'You edit the site in the Wix Editor or Wix Studio.',
-  custom: 'A developer built your site and can add code to it.',
-  squarespace: 'You edit the site at squarespace.com.',
-  iframe: 'You can paste an embed box on a page, but not add code to the page itself.',
-  app: 'Choose what your app is made with.',
+export const PLATFORM_RECOGNISE: Partial<Record<PlatformId, string>> = {
+  wordpress: 'Your admin address ends in /wp-admin.',
+  wix: 'You edit your site in the Wix Editor or Wix Studio.',
+  custom: 'A developer can add code to your site.',
+  squarespace: 'You edit your site at squarespace.com.',
+  iframe: 'You can paste an embed box on a page, but not add code to it.',
 }
 
 /** An app has no page of its own, so no class has an address or a search listing on one. */
@@ -264,7 +263,7 @@ export const TRACK_META: Record<TrackId, TrackMeta> = {
   'wp-selfhosted': {
     platform: 'wordpress',
     label: 'Self-hosted',
-    recognise: 'You can reach Plugins → Add New Plugin in your WordPress admin.',
+    recognise: 'Your WordPress admin has a Plugins → Add New Plugin page.',
   },
   'wp-com': {
     platform: 'wordpress',
@@ -277,8 +276,7 @@ export const TRACK_META: Record<TrackId, TrackMeta> = {
     recognise: PLATFORM_RECOGNISE.wix,
     // The router answers before Wix renders the page, and Multilingual leaves
     // the main language out of the address it hands over.
-    languageHelp:
-      'The language of your site’s main pages. Search engines read your class pages in it.',
+    languageHelp: 'Search engines read your class pages in this language.',
   },
   squarespace: {
     platform: 'squarespace',
@@ -294,25 +292,12 @@ export const TRACK_META: Record<TrackId, TrackMeta> = {
     searchListings: false,
     classAddresses: false,
     // A frame cannot read the page around it, so the snippet names the language.
-    languageHelp:
-      'The language the map shows in. Without it, the map follows each visitor’s browser.',
+    languageHelp: 'The map’s language. If empty, it follows each visitor’s browser.',
   },
-  'react-native': {
-    ...APP_META,
-    label: 'React Native',
-    recognise: 'One app for iPhone and Android, written in JavaScript.',
-  },
-  swift: { ...APP_META, label: 'Swift (iOS)', recognise: 'An iPhone app, made in Xcode.' },
-  kotlin: {
-    ...APP_META,
-    label: 'Kotlin (Android)',
-    recognise: 'An Android app, made in Android Studio.',
-  },
-  'other-app': {
-    ...APP_META,
-    label: 'Something else',
-    recognise: 'The steps say in words what your app has to do.',
-  },
+  'react-native': { ...APP_META, label: 'React Native' },
+  swift: { ...APP_META, label: 'Swift (iOS)' },
+  kotlin: { ...APP_META, label: 'Kotlin (Android)' },
+  'other-app': { ...APP_META, label: 'Something else' },
 }
 
 /** Which tracks sit under each platform, in the order they are offered. */
@@ -343,7 +328,7 @@ function wixSteps(values: InstallValues): Step[] {
   return [
     {
       id: 'add-router',
-      title: 'Turn on coding, and add the router',
+      title: 'Turn on coding and add a router',
       unobservable: true,
       notice: WIX_NO_CODING,
       actions: [
@@ -360,7 +345,7 @@ function wixSteps(values: InstallValues): Step[] {
           snippet: { label: 'URL prefix', value: values.prefix, kind: 'text' },
         },
         `If Wix says a page already uses that prefix, change that page’s address (its ⋯ menu → SEO Basics → URL slug), then try again.`,
-        `Wix creates a page called ${page}. Leave its name as it is — the code in the next step looks for it.`,
+        `Wix creates a page called ${page}. Do not rename it.`,
       ],
     },
     {
@@ -368,7 +353,7 @@ function wixSteps(values: InstallValues): Step[] {
       title: 'Paste the router code',
       actions: [
         {
-          text: 'Click the routers.js tab in the code panel at the bottom, select everything in it, and paste this in its place:',
+          text: 'In the code panel at the bottom, open the routers.js tab and replace everything in it with this:',
           snippet: {
             label: 'backend/routers.js',
             value: wixRoutersTemplate(values),
@@ -379,7 +364,7 @@ function wixSteps(values: InstallValues): Step[] {
     },
     {
       id: 'add-element',
-      title: 'Add the map, and publish',
+      title: 'Add the map and publish',
       actions: [
         {
           text: `On the ${page} page, add a Custom element:`,
@@ -389,21 +374,21 @@ function wixSteps(values: InstallValues): Step[] {
           ],
         },
         {
-          text: 'Click Choose Source. Server URL is already selected — replace the address in its box with this one:',
+          text: 'Click Choose Source, and replace the Server URL with:',
           snippet: { label: 'Server URL', value: element.serverUrl, kind: 'text' },
         },
         {
-          text: 'Replace the Tag name below it with:',
+          text: 'Replace the Tag name with:',
           snippet: { label: 'Tag name', value: element.tagName, kind: 'text' },
         },
         {
-          text: 'Make the map the full width of the page and about as tall as the screen. A box with no height shows nothing.',
+          text: 'Make the map as wide as the page and about as tall as the screen:',
           items: [
             'In the Wix Editor, click the ↔ button above it, then drag its bottom edge down.',
             'In Wix Studio, set its width (W) and height (H) in the panel on the right.',
           ],
         },
-        'Click Publish. The map shows only on your published site, not in the editor.',
+        'Click Publish. The map shows on your published site, not in the editor.',
       ],
     },
   ]
@@ -417,20 +402,19 @@ function wixMore(values: InstallValues): FollowOn {
   const page = wixRouterPageName(values.prefix)
   return {
     title: 'Let search engines read your classes',
-    intro:
-      'Every class already has its own address and title in search results. This last step adds each class’s description, so search engines can read that too.',
+    intro: 'Search engines can already find each class by its title. This adds its description.',
     steps: [
       {
         id: 'add-text',
-        title: 'Add the text search engines read',
+        title: 'Add the class descriptions',
         actions: [
-          `On the ${page} page, click Add Elements (+) → Text, and add a paragraph below the map. Its words do not matter — the code replaces them.`,
+          `On the ${page} page, click Add Elements (+) → Text, and add a paragraph below the map. The code will replace its words.`,
           {
             text: 'With the paragraph selected, set the ID box at the right of the code panel to:',
             snippet: { label: 'Element ID', value: CONTENT_ELEMENT_ID, kind: 'text' },
           },
           {
-            text: `Click the ${page} tab in the code panel, select everything in it, and paste this in its place:`,
+            text: `In the code panel, open the ${page} tab and replace everything in it with this:`,
             snippet: { label: 'Page code', value: wixPageCodeTemplate(), kind: 'javascript' },
           },
           'Click Publish.',
@@ -449,7 +433,7 @@ function wixMore(values: InstallValues): FollowOn {
  */
 const WIX_NO_CODING: Notice = {
   title: 'No Dev Mode or { } in your editor?',
-  text: 'Then your site was made with Wix Harmony or Studio Two, which cannot run the map’s code yet.',
+  text: 'Your site uses Wix Harmony or Studio Two, which cannot run the map’s code yet.',
   action: { label: 'Switch to Iframe only', to: 'iframe' },
 }
 
@@ -485,7 +469,7 @@ function wordpressSteps(values: InstallValues, options: { dotCom: boolean }): St
     slug && values.atlasUrl !== WORDPRESS_DEFAULT_PATH
       ? [
           {
-            text: `The page starts at ${WORDPRESS_DEFAULT_PATH}. To move it to ${values.atlasUrl}, open Pages, hover over “Find a meditation class”, click Quick Edit, set its Slug to the value below, and click Update.`,
+            text: `The page’s address is ${WORDPRESS_DEFAULT_PATH}. To change it to ${values.atlasUrl}, open Pages, hover over “Find a meditation class”, click Quick Edit, set the Slug to this, and click Update:`,
             snippet: { label: 'Slug', value: slug, kind: 'text' as const },
           },
         ]
@@ -501,19 +485,19 @@ function wordpressSteps(values: InstallValues, options: { dotCom: boolean }): St
           download: { label: 'Download sahaj-atlas.zip', url: WORDPRESS_PLUGIN_ZIP_URL },
         },
         `In WordPress, open ${uploadPath}, choose the file, and click Install Now.`,
-        'Click Activate. The plugin keeps itself up to date from then on.',
+        'Click Activate. The plugin updates itself.',
       ],
     },
     {
       id: 'set-up',
-      title: 'Connect it, and create the page',
+      title: 'Add your key and create the page',
       actions: [
         'Open Settings → Sahaj Atlas.',
         {
           text: 'Paste this key into the API key box, and click Save Changes:',
           snippet: { label: 'API key', value: values.apiKey, kind: 'text' },
         },
-        'Click Create the Atlas page. The plugin makes the page, sizes the map, and takes care of search engines for you.',
+        'Click Create the Atlas page.',
         ...rename,
         'Add the page to your site’s menu (Appearance → Menus).',
       ],
@@ -525,7 +509,7 @@ function wordpressSteps(values: InstallValues, options: { dotCom: boolean }): St
 const WORDPRESS_MORE: FollowOn = {
   title: 'Show the atlas inside other pages',
   intro:
-    'Optional — the page from step 3 is all most sites need. To also show the atlas inside another page, such as a classes section on your home page, use a shortcode or the Sahaj Atlas block. Each page can show one atlas.',
+    'Optional. Use one of these to show the atlas on another page too, such as your home page. Each page can show one atlas.',
   optional: true,
   steps: [
     {
@@ -533,7 +517,7 @@ const WORDPRESS_MORE: FollowOn = {
       title: 'With the shortcode',
       actions: [
         {
-          text: 'Type it into any page or post, or into a page builder’s Shortcode widget:',
+          text: 'Add this to any page or post, or to a page builder’s Shortcode widget:',
           snippet: { label: 'The map', value: '[sahaj_atlas]', kind: 'text' },
         },
         {
@@ -567,7 +551,7 @@ const WORDPRESS_MORE: FollowOn = {
             'Shape: the map’s proportions, such as 16:9. Leave it empty for a square.',
           ],
         },
-        'In Beaver Builder, add the Sahaj Atlas module instead. It has the same three settings.',
+        'In Beaver Builder, add the Sahaj Atlas module instead. It has the same settings.',
       ],
     },
   ],
@@ -592,7 +576,7 @@ function squarespaceSteps(values: InstallValues, snippet: string): Step[] {
       title: 'Add the atlas page',
       unobservable: true,
       actions: [
-        'In the Pages panel, click + next to Main Navigation, then + Add Blank → Page. Name it what visitors would look for, such as “Free classes”.',
+        'In the Pages panel, click + next to Main Navigation, then + Add Blank → Page. Give it a clear name, such as “Free classes”.',
         {
           text: 'Hover over the new page, click its gear icon, set the URL slug to this, and click Save:',
           snippet: { label: 'URL slug', value: slug, kind: 'text' },
@@ -601,23 +585,23 @@ function squarespaceSteps(values: InstallValues, snippet: string): Step[] {
     },
     {
       id: 'snippet',
-      title: 'Add the map, and save',
+      title: 'Add the map and save',
       notice: {
         title: 'On an older 7.0 template?',
-        text: 'If the bottom of your Pages panel shows a template name instead of “Version 7.1”, open Site styles and turn off Enable Ajax loading. Otherwise the map only appears after a page refresh.',
+        text: 'If the bottom of your Pages panel does not show “Version 7.1”, open Site styles and turn off Enable Ajax loading. Otherwise visitors must refresh the page to see the map.',
       },
       actions: [
         'Click Edit at the top left. Hover over the page, click Add Block, and search for Code.',
         'Click the Code block’s pencil icon. Set Mode to HTML, and leave Display Source off.',
         {
-          text: 'Choose how tall the map should be, then paste this into the block:',
+          text: 'Choose the map’s height, then paste this into the block:',
           choice: 'embed-height',
           snippet: { label: 'Embed snippet', value: snippet, kind: 'html' },
         },
         'Drag the block’s edges out to the full width of the section.',
         'Click Exit, then Save.',
-        'While you are logged in, Squarespace shows “Embedded scripts are disabled” instead of the map. To see the map, open the page in a private window.',
-        'If your site is not public yet, open Settings → Site availability and choose Public. We cannot see a private or password-protected site.',
+        'While you are logged in, Squarespace shows “Embedded scripts are disabled” instead of the map. Open the page in a private window to see it.',
+        'In Settings → Site availability, choose Public. We cannot see a private site.',
       ],
     },
   ]
@@ -649,7 +633,7 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
     'wp-com': track('wp-com', {
       requires: {
         title: 'Requires WordPress Business plan',
-        text: 'WordPress.com allows plugins on the Business plan and higher.',
+        text: 'WordPress.com does not allow plugins on cheaper plans.',
         action: { label: 'No Business plan? Switch to Iframe only', to: 'iframe' },
       },
       checks: WORDPRESS_CHECKS,
@@ -677,41 +661,40 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
           title: 'Add the map to the page',
           actions: [
             {
-              text: `Choose how tall the map should be, then paste this into the page at ${values.atlasUrl}, where the map should appear${values.embedHeight === 'window' ? '' : '. Keep its `style` attribute: that is what gives the map its height'}:`,
+              text: `Choose the map’s height, then paste this into the page at ${values.atlasUrl}, where the map should appear:`,
               choice: 'embed-height',
               snippet: { label: 'Embed snippet', value: snippetPlain, kind: 'html' },
             },
-            'Publish the change, then open the page once in your browser. That is how the map tells us where it is.',
+            'Publish the change, then open the page once in your browser so we can find the map.',
           ],
         },
       ],
       more: {
         title: SEO_TITLE,
-        intro:
-          'Your map works. To get each class into search results, give every class its own address, and have your server add each page’s title and text.',
+        intro: 'For your site’s developer. This gives each class its own page in search results.',
         steps: [
           {
             id: 'catch-all',
             title: 'Give every class its own address',
             actions: [
-              `Today a class opens at an address like ${values.atlasUrl}?atlas=/ca/ontario. This step changes that to ${values.atlasUrl}/ca/ontario: a clean address that search engines can list as a page of its own.`,
+              `Links now look like ${values.atlasUrl}?atlas=/ca/ontario. This step changes them to ${values.atlasUrl}/ca/ontario, which search engines can list.`,
               {
-                text: `Set up your server so that every address starting with ${values.atlasUrl}/ shows the same page as ${values.atlasUrl}, and keeps the address as it is, with no redirect. Without this, anyone who opens a shared class link gets a “Page not found” error. It is usually one of these:`,
+                text: `Make every address that starts with ${values.atlasUrl}/ show the same page as ${values.atlasUrl}, without a redirect. This is usually one of:`,
                 items: [
-                  'A catch-all route for the page, in a framework such as Next.js, Nuxt or Astro.',
+                  'A catch-all route, in a framework such as Next.js, Nuxt or Astro.',
                   'A rewrite rule, in Nginx, Apache or your hosting’s settings.',
                   'A rewrite with status 200, on Netlify or Cloudflare Pages.',
                 ],
               },
               {
-                text: 'Then swap the snippet from step 3 for this one. It shows each class’s own address in the browser’s address bar:',
+                text: 'Replace the snippet from step 3 with this one:',
                 snippet: {
                   label: 'Embed snippet, with class addresses',
                   value: snippetWithRouting,
                   kind: 'html',
                 },
               },
-              'From then on, links already shared in the ?atlas= form open the main atlas page.',
+              'Old ?atlas= links will open the main atlas page.',
             ],
           },
           {
@@ -719,7 +702,7 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
             title: 'Add each page’s title and text on your server',
             actions: [
               {
-                text: `Each time your server builds a page under ${values.atlasUrl}, have it ask Sahaj Atlas about that page first:`,
+                text: `When your server builds ${values.atlasUrl} or any page under it, request that page’s details:`,
                 snippet: {
                   label: 'Page details',
                   value: `GET ${cms}/api/atlas/seo?route=/ca/ontario&locale=en&page=${encodeURIComponent(values.pageUrl)}&home=\n${auth}`,
@@ -727,7 +710,7 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
                 },
               },
               {
-                text: 'Send these with it:',
+                text: 'Fill in these values:',
                 table: {
                   headings: ['Name', 'What to send'],
                   rows: [
@@ -737,41 +720,41 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
                     ],
                     [
                       '`locale`',
-                      `The page’s language, as one of: ${LOCALE_CODES.join(', ')}. Anything else gets an error, so send \`en\` for \`en-GB\`.`,
+                      `The page’s language, as one of: ${LOCALE_CODES.join(', ')}. Anything else returns an error, so send \`en\` for \`en-GB\`.`,
                     ],
                     [
                       '`page`',
-                      'The atlas page’s own address, without the route. If each language has its own atlas page, send the one being built.',
+                      'The atlas page’s full address, without the route. If each language has its own atlas page, send the one for that language.',
                     ],
                     [
                       '`home`',
-                      'Empty. If you add a `home` to the snippet from step 3, send the same value here.',
+                      'Leave this empty. If your snippet has a `home`, send the same value.',
                     ],
                   ],
                 },
               },
               {
-                text: 'Put what comes back into the page before your server sends it:',
+                text: 'Add the answer to the page’s HTML:',
                 items: [
                   '`title` in the page’s `<title>`.',
-                  '`description` in `<meta name="description">`. When it is empty, write a one-line description of your own.',
+                  '`description` in `<meta name="description">`. When it is empty, write your own.',
                   '`canonical` in `<link rel="canonical">`, and each of `alternates` as a `<link rel="alternate">`. When `canonical` is empty, use the page’s own address.',
-                  '`openGraph` as `<meta property>` tags, for link previews on social media.',
+                  '`openGraph` as `<meta property>` tags.',
                   '`jsonLd` inside `<script type="application/ld+json">`, exactly as it arrives.',
-                  '`content` as text in the page body, beside the map rather than inside it: class names, times and addresses, so search engines can read what the map shows.',
+                  '`content` as text beside the map, not inside it: class names, times and addresses.',
                 ],
               },
               {
-                text: 'Three answers need something else:',
+                text: 'Handle these answers differently:',
                 items: [
-                  'Status 404: there is no such class or place. Show your own “Page not found” page, with status 404.',
-                  `A \`canonical\` under ${values.pageUrl} that is not the address being built: the place has moved. Redirect there, with status 301.`,
-                  'Any other error, or no answer within four seconds: show the page with a title of your own, because the map still works. Unless it is the atlas page itself, add `<meta name="robots" content="noindex">`, so search engines come back for it later.',
+                  'Status 404: show your own “Page not found” page, with status 404.',
+                  `A \`canonical\` that is a different address under ${values.pageUrl}: redirect to it, with status 301.`,
+                  'Any other error, or no answer within four seconds: show the page with your own title. On every page but the atlas page itself, add `<meta name="robots" content="noindex">`.',
                 ],
               },
-              'Keep each answer for up to five minutes, for each address and language, instead of asking again on every visit.',
+              'Cache each answer for up to five minutes, per address and language.',
               {
-                text: 'Add every address this lists to your site’s own sitemap, so search engines find each class. Ask again once a day, and keep the last list when there is no answer:',
+                text: 'Once a day, add the addresses from this list to your sitemap. If there is no answer, keep the last list:',
                 snippet: {
                   label: 'Sitemap',
                   value: `GET ${cms}/api/atlas/sitemap?page=${encodeURIComponent(values.pageUrl)}&home=\n${auth}`,
@@ -779,7 +762,7 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
                 },
               },
               {
-                text: 'Here is all of it in JavaScript. In another language, the steps are the same:',
+                text: 'Here is all of it in JavaScript:',
                 snippet: {
                   label: 'Example server code',
                   value: customServerTemplate(values),
@@ -795,11 +778,11 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
     squarespace: track('squarespace', {
       caveat: {
         title: 'No search listings',
-        text: 'Each class has a link to share, but Squarespace shows search engines only your one atlas page, so classes do not get search results of their own.',
+        text: 'Visitors can share a link to each class, but search engines will list only your atlas page.',
       },
       requires: {
         title: 'Requires Squarespace Core or higher',
-        text: 'The map needs a paid Core, Plus or Advanced plan (or an older Business or Commerce plan), on a site set to Public.',
+        text: 'An older Business or Commerce plan works too.',
         action: { label: 'On Basic or Personal? Switch to Iframe only', to: 'iframe' },
       },
       checks: allAt('snippet'),
@@ -809,17 +792,17 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
     iframe: track('iframe', {
       caveat: {
         title: 'No search listings',
-        text: 'With an iframe, classes do not get their own links or search results. Use it only when nothing else works.',
+        text: 'Classes get no links or search results of their own. Choose this only if nothing else works.',
       },
       checks: allAt('snippet'),
       steps: [
         {
           id: 'snippet',
-          title: 'Paste the embed',
+          title: 'Add the map',
           actions: [
-            'Add an HTML or “embed code” block to the page where the map should appear.',
+            'Add an HTML or “embed code” block where the map should appear.',
             {
-              text: 'Paste this into it, and publish:',
+              text: 'Paste this into it and publish:',
               snippet: { label: 'Embed snippet', value: snippetFramed, kind: 'html' },
             },
           ],

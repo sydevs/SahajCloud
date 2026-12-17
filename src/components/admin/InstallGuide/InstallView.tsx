@@ -60,17 +60,10 @@ export default async function InstallView(
   )
 
   if (!Number.isInteger(clientId)) {
-    return notice(
-      'Not yet',
-      'Save this website or app first. There is nothing to install until it has a key.',
-    )
+    return notice('Not yet', 'Save this website or app first.')
   }
 
-  const unavailable = () =>
-    notice(
-      'Not available',
-      'You do not manage this website or app, so its install details are not shown.',
-    )
+  const unavailable = () => notice('Not available', 'You do not manage this website or app.')
 
   // The gate. `overrideAccess: false` with the caller's own `req` is what makes
   // the document-manager path decide, exactly as it does for the edit view.

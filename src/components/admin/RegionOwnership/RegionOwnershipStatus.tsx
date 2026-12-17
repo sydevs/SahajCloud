@@ -29,8 +29,8 @@ const MODAL_SLUG = 'move-links-here'
 
 const HELP = {
   website:
-    'Where the map opens, and the region whose atlas links this website can be the home for. Leave empty for a worldwide map.',
-  app: 'Where the map opens when the app sends no location. Leave empty for a worldwide map.',
+    'Where the map opens. Atlas links for this region can lead to this website. Leave empty for the whole world.',
+  app: 'Where the map opens. Leave empty for the whole world.',
 }
 
 /**
@@ -75,13 +75,13 @@ function LinksBanner({ links }: { links: RegionLinks }) {
     case 'unclaimed':
       return (
         <InfoBanner title={`No website holds ${links.regionName}’s atlas links`}>
-          They will lead here once this website’s map is confirmed on its Install tab.
+          They will lead here once the Install tab confirms the map.
         </InfoBanner>
       )
     case 'unable':
       return (
         <InfoBanner title={`Atlas links for ${links.regionName} can’t lead here`}>
-          An iframe can’t give each class an address of its own.
+          An iframe can’t give each class its own link.
         </InfoBanner>
       )
     case 'held': {
@@ -111,7 +111,7 @@ function LinksBanner({ links }: { links: RegionLinks }) {
           >
             {movable
               ? 'Only one website can hold them.'
-              : 'Only one website can hold them. You can move them here once this website’s map is confirmed on its Install tab.'}
+              : 'Only one website can hold them. You can move them here once the Install tab confirms the map.'}
           </InfoBanner>
           <ConfirmationModal
             body={

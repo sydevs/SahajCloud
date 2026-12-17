@@ -44,14 +44,9 @@ export function PlatformSection({ install, number }: { install: Install; number:
               value={platform ?? ''}
             />
           </div>
-          <FieldDescription
-            description={
-              platform
-                ? PLATFORM_RECOGNISE[platform]
-                : 'Choose how your site is built. A mobile app needs its own entry in Websites / Apps, which an admin can add.'
-            }
-            path="platform"
-          />
+          {platform ? (
+            <FieldDescription description={PLATFORM_RECOGNISE[platform]} path="platform" />
+          ) : null}
         </>
       ) : null}
 
@@ -59,18 +54,18 @@ export function PlatformSection({ install, number }: { install: Install; number:
         <>
           <div className={styles.choice}>
             <ToggleGroup
-              aria-label={hasPage ? 'Which version?' : question}
+              aria-label={hasPage ? 'Which version is it?' : question}
               onChange={(next) => install.setTrack(next as TrackId)}
               options={tracks.map((id) => ({ label: TRACK_META[id].label, value: id }))}
               value={track ?? ''}
             />
           </div>
-          <FieldDescription
-            description={
-              activeTrack?.recognise ?? (hasPage ? 'Which version is it?' : PLATFORM_RECOGNISE.app)
-            }
-            path="track"
-          />
+          {hasPage ? (
+            <FieldDescription
+              description={activeTrack?.recognise ?? 'Which version is it?'}
+              path="track"
+            />
+          ) : null}
         </>
       ) : null}
 

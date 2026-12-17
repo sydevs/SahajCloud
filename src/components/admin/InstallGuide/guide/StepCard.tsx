@@ -19,15 +19,15 @@ import styles from '../InstallGuide.module.css'
 const EMBED_HEIGHT_LABELS: Record<EmbedHeight, { label: string; description: string }> = {
   fixed: {
     label: '640 pixels',
-    description: 'A fixed box between your header and footer. Fits any page.',
+    description: 'The same height on every screen.',
   },
   screen: {
     label: '80% of screen',
-    description: 'Grows with the screen, leaving room for your header.',
+    description: 'Leaves room for your header.',
   },
   window: {
     label: 'Whole window',
-    description: 'Covers the browser window, your header included, like an app.',
+    description: 'Covers the whole window, your header included.',
   },
 }
 

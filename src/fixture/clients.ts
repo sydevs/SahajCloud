@@ -31,6 +31,7 @@ export const CLIENT_IDS = {
   quietApp: 1_022_012,
   unconnectedApp: 1_022_013,
   unopenedApp: 1_022_014,
+  otherApp: 1_022_015,
 } as const
 
 export default fixture('clients', [
@@ -698,7 +699,7 @@ export default fixture('clients', [
       embedMetadata: appOpened(at({ days: -2, hour: 10 })),
     },
   },
-  // Its framework is chosen and nobody has opened the map yet.
+  // Nobody has opened its map, and its framework is not chosen: the start of an app's Install tab.
   {
     id: CLIENT_IDS.unopenedApp,
     data: {
@@ -707,6 +708,19 @@ export default fixture('clients', [
       enabled: true,
       enableAPIKey: true,
       apiKey: 'fixture-client-key-1022014',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+    },
+  },
+  // Built with none of the listed frameworks, so its guide says what to do in words.
+  {
+    id: CLIENT_IDS.otherApp,
+    data: {
+      label: 'Fixture Low Meadow App',
+      type: 'app',
+      enabled: true,
+      enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022015',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager],
       site: { track: 'other-app' },

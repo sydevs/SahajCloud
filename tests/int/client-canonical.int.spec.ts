@@ -1837,7 +1837,7 @@ describe('client canonical ownership + embed metadata', () => {
 
       const { body } = await callClaim(challenger.id)
       expect(body.status).toBe('taken')
-      expect(body.message).toContain('Another website')
+      expect(body.message).toContain('Ask an admin')
       expect((await readClient(challenger.id)).canonical?.owned ?? false).toBe(false)
     })
 

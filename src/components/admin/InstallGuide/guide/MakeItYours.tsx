@@ -33,8 +33,8 @@ export function MakeItYours({
   const settings = [
     {
       id: 'replies',
-      label: 'Contact Email',
-      value: `${appearance.replyTo} — Seekers’ replies to emails are sent here`,
+      label: 'Replies go to',
+      value: appearance.replyTo,
     },
     ...(appearance.mailingList === undefined
       ? []
@@ -42,16 +42,14 @@ export function MakeItYours({
           {
             id: 'list',
             label: 'Mailing List',
-            value:
-              appearance.mailingList ??
-              'None configured — configure it to automatically subscribe new seekers to your mailing list',
+            value: appearance.mailingList ?? 'None yet',
           },
         ]),
   ]
   return (
     <Section
       heading="Make it yours"
-      intro="This is how your map and the emails people get after registering look right now. Anything you haven’t chosen yet uses a default."
+      intro="How your map and registration emails look now."
       number={number}
     >
       <div className={styles.appearance}>
@@ -102,7 +100,7 @@ export function MakeItYours({
       </div>
       <div>
         <Button buttonStyle="secondary" el="link" margin={false} url={editUrl}>
-          Customize Atlas appearance
+          Change these settings
         </Button>
       </div>
     </Section>

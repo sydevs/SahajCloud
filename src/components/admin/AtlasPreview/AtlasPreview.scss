@@ -12,9 +12,16 @@
     margin-top: calc(var(--base) / 4);
   }
 
+  // Pulled up into the gap under the colour fields, so it reads as theirs.
   &__reset {
-    margin-top: calc(var(--base) / 2);
+    display: block;
+    line-height: 1;
+    margin-top: calc(var(--base) / -2);
     text-decoration: underline;
+  }
+
+  &__banner + &__reset {
+    margin-top: calc(var(--base) / 2);
   }
 
   // Chromeless: each colour's light and dark swatch beside its line, and nothing else.

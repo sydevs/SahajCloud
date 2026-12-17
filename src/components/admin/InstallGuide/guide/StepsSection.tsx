@@ -31,7 +31,7 @@ export function InstallSection({
       intro={
         hasPage
           ? null
-          : `For your app’s developer. This adds one screen with the map, which opens on ${regionName ?? 'the whole world'}.`
+          : `For your app’s developer. This adds a full-screen map that opens on ${regionName ?? 'the whole world'}.`
       }
       number={number}
     >

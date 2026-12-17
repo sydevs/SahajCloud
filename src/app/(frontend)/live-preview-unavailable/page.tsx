@@ -11,16 +11,16 @@ import React from 'react'
 /** Explanations, keyed by the `reason` the URL builder passed. */
 const REASONS: Record<string, { title: string; body: string }> = {
   'atlas-tab-only': {
-    title: 'The preview belongs to the Atlas tab',
-    body: 'There is nothing on this tab for it to show. Open the Atlas tab to see the map, and the colours and logo as a visitor will.',
+    title: 'The preview is on the Atlas tab',
+    body: 'Open that tab to see the map as a visitor will.',
   },
   'no-atlas-role': {
     title: 'No atlas to preview',
-    body: 'An administrator can give this website or app the Sahaj Atlas role under Access. The map appears here once it has one.',
+    body: 'An admin can give this website or app the Sahaj Atlas role under Config → Access.',
   },
   'no-classes': {
     title: 'This region has no published classes yet',
-    body: 'The map shows the classes published in the region of this website or app, and there are none yet. Publish one under Events and it will appear here.',
+    body: 'Publish a class in this region under Events, and the map will appear here.',
   },
   'no-key': {
     title: 'Live preview is not configured',

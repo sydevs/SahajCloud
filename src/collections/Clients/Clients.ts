@@ -547,7 +547,7 @@ export const Clients: CollectionConfig = {
                 // permanent.
                 custom: { startEmpty: true },
                 description:
-                  'This can’t be changed later. A website and an app each need a record and an API key of their own.',
+                  'This can’t be changed later. A website and an app need separate records.',
               },
             },
             {
@@ -556,8 +556,7 @@ export const Clients: CollectionConfig = {
               required: true,
               label: 'Internal Name',
               admin: {
-                description:
-                  'How this website or app is known inside SahajCloud. Never shown to the public.',
+                description: 'Only shown inside SahajCloud.',
               },
             },
             {
@@ -573,7 +572,7 @@ export const Clients: CollectionConfig = {
               type: 'textarea',
               label: 'Notes',
               admin: {
-                description: 'What it is for, and anything another admin should know.',
+                description: 'Anything another admin should know.',
               },
             },
             // Roles field (non-localized multi-select)
@@ -602,7 +601,7 @@ export const Clients: CollectionConfig = {
               required: true,
               admin: {
                 description:
-                  'Managers who look after this website or app. Type an email address to invite someone who has no account yet.',
+                  'Who looks after this website or app. Type an email address to invite someone new.',
                 // As on `Regions.managers`: the empty `afterInput` is what re-renders the
                 // contacts table after a save.
                 components: {
@@ -649,8 +648,7 @@ export const Clients: CollectionConfig = {
               name: 'supportEmail',
               type: 'email',
               admin: {
-                description:
-                  'This sets the Reply-To on registration emails, so replies reach you instead of us.',
+                description: 'Replies to registration emails go here.',
                 // What a reply reaches with this left empty: the message's own sender.
                 placeholder: USER_EMAIL_FROM,
               },
@@ -671,7 +669,7 @@ export const Clients: CollectionConfig = {
                   label: 'Public Title',
                   admin: {
                     description:
-                      'The name people see in the emails they get after registering. If empty, a website uses its domain and an app uses “We Meditate”.',
+                      'The name in registration emails. If empty, a website uses its domain and an app uses “We Meditate”.',
                   },
                 },
                 {
@@ -679,7 +677,7 @@ export const Clients: CollectionConfig = {
                   type: 'upload',
                   relationTo: 'images',
                   admin: {
-                    description: 'Logo shown in registrant emails.',
+                    description: 'Shown in registration emails.',
                   },
                 },
                 {
@@ -908,7 +906,7 @@ export const Clients: CollectionConfig = {
                   admin: {
                     readOnly: true,
                     description:
-                      'Every map page the CMS loaded itself, the Atlas address included. A page counts for its language once verified. Its “routingProbe” verdict is whether the site was seen to serve addresses below the page, and it shapes public links: none yet means “query”.',
+                      'Every map page we loaded ourselves. “routingProbe” says whether addresses under the page work, which decides the shape of public links. None yet means “query”.',
                   },
                 }),
               ],
@@ -952,7 +950,7 @@ export const Clients: CollectionConfig = {
               admin: {
                 readOnly: true,
                 description:
-                  'What the widget said about each page it loaded on, in a visitor’s browser. Its “routing” is what the embed was asked to do, so it can differ from what our own check found.',
+                  'What the map said about each page it opened on. “routing” is what the embed asked for, so it can differ from our own check.',
               },
             }),
           ],
