@@ -34,15 +34,22 @@ const listed = (region: number, extra: Record<string, unknown> = {}) => ({
 const draft = (region: number) => listed(region, { _status: 'draft' })
 
 /**
- * One update, as Payload runs it: the remembered start, then the saved document. `data` is what
- * the write names, and `doc` what its response holds, which a caller's `select` may narrow.
+ * One update, as Payload runs it: the remembered start, then the saved document. `named` is what
+ * the write sends, and `doc` what its response holds, which a caller's `select` may narrow. Payload
+ * fills what a write does not name from the stored document before a hook runs.
  */
 const update = async (
   req: PayloadRequest,
   originalDoc: Record<string, unknown>,
-  data: Record<string, unknown>,
+  named: Record<string, unknown>,
   doc: Record<string, unknown> = { id: 7 },
 ) => {
+  const data = {
+    _status: originalDoc._status,
+    region: originalDoc.region,
+    deletedAt: originalDoc.deletedAt,
+    ...named,
+  }
   await rememberListing({ data, operation: 'update', originalDoc, req } as never)
   await stampRegionsOnListing({ data, doc, operation: 'update', req } as never)
 }
@@ -61,12 +68,19 @@ const stamped = (updateMany: ReturnType<typeof vi.fn>) =>
   updateMany.mock.calls.map(([args]) => args.where.id.in)
 
 describe('stampRegions hooks', () => {
-  it('reads and writes nothing for a write that names no listing field', async () => {
+  it('reads and writes nothing for a published class whose write keeps its list', async () => {
     const { req, find, findByID, updateMany } = request()
-    await update(req, draft(3), { qualityOpenCount: 2 })
     await update(req, listed(3), { qualityOpenCount: 2 })
+    await update(req, listed(3), { _status: 'published', region: 3 })
     expect(find).not.toHaveBeenCalled()
     expect(findByID).not.toHaveBeenCalled()
+    expect(updateMany).not.toHaveBeenCalled()
+  })
+
+  it('asks the row about a write to a class that is not published, and stamps nothing', async () => {
+    const { req, findByID, updateMany } = request(draft(3))
+    await update(req, draft(3), { qualityOpenCount: 2 })
+    expect(findByID).toHaveBeenCalledTimes(2)
     expect(updateMany).not.toHaveBeenCalled()
   })
 

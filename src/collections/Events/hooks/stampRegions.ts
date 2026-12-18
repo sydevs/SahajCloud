@@ -67,17 +67,21 @@ export const rememberListing: CollectionBeforeChangeHook = async ({
   req,
 }) => {
   if (req.context.fixture || operation !== 'update' || !originalDoc) return data
-  // A write naming none of these cannot move a class between lists, and reads nothing.
-  if (data._status === undefined && data.region === undefined && data.deletedAt === undefined) {
+  // Payload has merged the stored values into `data`, so a published class whose write keeps its
+  // status, region and trash state stays on its list, and nothing is read or remembered.
+  const published = originalDoc._status === 'published'
+  if (
+    published &&
+    data._status === originalDoc._status &&
+    relationId(data.region) === relationId(originalDoc.region) &&
+    Boolean(data.deletedAt) === Boolean(originalDoc.deletedAt)
+  ) {
     return data
   }
   const id = Number(originalDoc.id)
   // Each write remembers its own start, and `afterChange` forgets it: a request that outlives a
   // rolled-back write (a job) never carries a state the database did not hold.
-  remembered(req).set(
-    id,
-    originalDoc._status === 'published' ? listedIn(originalDoc) : await storedListing(req, id),
-  )
+  remembered(req).set(id, published ? listedIn(originalDoc) : await storedListing(req, id))
   return data
 }
 
