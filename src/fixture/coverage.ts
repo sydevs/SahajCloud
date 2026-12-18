@@ -6,7 +6,12 @@ import { isRecord } from '@/lib/utilities/isRecord'
 import { walkFieldValues } from '@/lib/utilities/walkFieldValues'
 
 import { ID } from './ids'
-import { FIXTURE_ID_FLOOR, type CollectionFixture } from './types'
+import {
+  FIXTURE_ID_FLOOR,
+  type CollectionFixture,
+  type FixtureData,
+  type FixtureSlug,
+} from './types'
 
 /** Each collection holds at least this many rows, so a list shows variety. */
 const MIN_ENTRIES = 3
@@ -51,7 +56,7 @@ type Values = Map<string, Set<string>>
  * A select a hook stamps from the rest of the row names its rule in `custom.derive`. An entry
  * declares what the rule reads, never the value, so the guard asks the rule what it will show.
  */
-type Derive = (data: never) => string
+type Derive = (data: FixtureData<FixtureSlug>) => string
 
 /** Record every select and radio value `data` holds, keyed by the field's dotted path. */
 function collectValues(fields: FlattenedField[], data: unknown, prefix: string, out: Values): void {
@@ -159,7 +164,7 @@ export function fixtureGaps({ collections, fixtures, components, views }: Covera
     for (const { path, options, derive } of selectFields(config.flattenedFields, '')) {
       if (isOpenVocabulary(config.slug, path)) continue
       const used = derive
-        ? new Set(entries.map(({ data }) => derive(data as never)))
+        ? new Set(entries.map(({ data }) => derive(data)))
         : (values.get(path) ?? new Set())
       for (const option of options) {
         if (!used.has(option)) gaps.push(`${config.slug}.${path}: no entry uses '${option}'`)
