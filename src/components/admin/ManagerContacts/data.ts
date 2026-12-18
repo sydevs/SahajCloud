@@ -1,13 +1,10 @@
-import type { PayloadRequest } from 'payload'
+import { type CollectionSlug, docAccessOperation, type PayloadRequest } from 'payload'
 
 import { formatShortDate } from '@/lib/datetime'
 import { type EmailBounceState, hasBouncedEmail } from '@/lib/notifications/emailBounced'
 import { humanDurationSince } from '@/lib/notifications/eventDetails'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
-import { mayReadManagerContacts } from '@/plugins/access'
 import { relationId } from '@/plugins/access/documentManagers'
-
-type ManagerContactsCollection = 'clients' | 'events' | 'regions'
 
 export type ManagerContactRow = {
   id: number
@@ -20,48 +17,6 @@ export type ManagerContactRow = {
   bounced: null | string
   /** `10 Nov 2026 - 3 weeks ago`, formatted against the server's "now". */
   lastSignIn: { text: string; stale: boolean } | null
-}
-
-/** The place the gate judges, and who is named there. */
-async function readPlace(
-  req: PayloadRequest,
-  collection: ManagerContactsCollection,
-  id: number,
-): Promise<null | { place: { region?: unknown; manager?: unknown }; managerIds: number[] }> {
-  // Server components render concurrently, so each read takes its own `req`.
-  if (collection !== 'events') {
-    const doc = await req.payload.findByID({
-      collection,
-      id,
-      depth: 0,
-      disableErrors: true,
-      overrideAccess: true,
-      select: { managers: true },
-      req: localeIsolatedReq(req),
-    })
-    if (!doc) return null
-    // No place for a client: its region is not whose managers look after it, so the gate
-    // below admits admins alone, as the Config tab does.
-    const place = collection === 'regions' ? { region: doc.id } : {}
-    return { place, managerIds: idsOf(doc.managers) }
-  }
-
-  const event = await req.payload.findByID({
-    collection: 'events',
-    id,
-    depth: 0,
-    disableErrors: true,
-    overrideAccess: true,
-    select: { manager: true, region: true },
-    // An archived class is trashed, and its manager is still someone to reach.
-    trash: true,
-    req: localeIsolatedReq(req),
-  })
-  if (!event) return null
-  return {
-    place: { region: event.region, manager: event.manager },
-    managerIds: idsOf(event.manager),
-  }
 }
 
 /** A relationship value's ids, in order, once each. */
@@ -93,19 +48,20 @@ function bounced(state: EmailBounceState): ManagerContactRow['bounced'] {
 }
 
 /**
- * The managers named on a region, a client or an event, with how to reach them — or
- * `null` when the caller may not see them.
+ * The managers a relationship field names on a stored document, with how to reach them — or `null`
+ * when the caller may not change that field, which is who may see their addresses.
  *
- * ⚠ It reads the stored row by id, never the form `data` Payload passes the
- * field: a posted form state could name any manager and any region. For an
- * event that is the published row, as the Registrations tab reads it.
+ * ⚠ It reads the stored row by id, never the form `data` Payload passes the field: a posted form
+ * state could name any manager and any place. `docAccessOperation` judges that row, with the
+ * collection's and the field's own update rules, so a trashed (archived) row is read too.
  *
- * ⚠ The manager rows are read after the gate, with `overrideAccess` past the
- * field locks, so the `select` is what keeps the rest of each row out.
+ * ⚠ The manager rows are read after the gate, with `overrideAccess` past the field locks, so the
+ * `select` is what keeps the rest of each row out. `field` is a top-level field's name.
  */
 export async function loadManagerContacts(
   req: PayloadRequest,
-  collection: ManagerContactsCollection,
+  collection: CollectionSlug,
+  field: string,
   docID: number | string | undefined,
   now: Date = new Date(),
 ): Promise<ManagerContactRow[] | null> {
@@ -113,22 +69,42 @@ export async function loadManagerContacts(
   const id = Number(docID)
   if (docID == null || !Number.isInteger(id)) return null
 
-  const read = await readPlace(req, collection, id)
-  if (!read || !(await mayReadManagerContacts(req, read.place))) return null
-  if (!read.managerIds.length) return []
+  // Server components render concurrently, so each read takes its own `req`.
+  const doc = await req.payload.findByID({
+    collection,
+    id,
+    depth: 0,
+    disableErrors: true,
+    overrideAccess: true,
+    trash: true,
+    req: localeIsolatedReq(req),
+  })
+  if (!doc) return null
+
+  const { fields } = await docAccessOperation({
+    collection: req.payload.collections[collection],
+    data: doc,
+    id,
+    req: localeIsolatedReq(req),
+  })
+  const permission = fields === true ? true : fields[field]
+  if (permission !== true && permission?.update !== true) return null
+
+  const managerIds = idsOf((doc as unknown as Record<string, unknown>)[field])
+  if (!managerIds.length) return []
 
   const { docs } = await req.payload.find({
     collection: 'managers',
-    where: { id: { in: read.managerIds } },
+    where: { id: { in: managerIds } },
     depth: 0,
     pagination: false,
     overrideAccess: true,
     select: { name: true, email: true, emailBouncedAt: true, lastLoginAt: true },
     req: localeIsolatedReq(req),
   })
-  const byId = new Map(docs.map((doc) => [doc.id, doc]))
+  const byId = new Map(docs.map((manager) => [manager.id, manager]))
 
-  return read.managerIds.flatMap((managerId) => {
+  return managerIds.flatMap((managerId) => {
     const manager = byId.get(managerId)
     if (!manager) return []
     return [

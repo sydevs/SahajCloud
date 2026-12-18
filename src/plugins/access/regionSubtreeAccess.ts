@@ -252,11 +252,11 @@ export function mayAssignManagers(req: PayloadRequest): Promise<boolean> {
  * Whether this request's user may see the contact details of the managers a
  * region or an event names: an admin, the event's own manager, or an active
  * manager whose owned subtree holds the region — so never a sub-region's
- * (#908). The one gate for the contacts table and `Events.activityLog`.
+ * (#908). The gate for `Events.activityLog`.
  *
  * `region` and `manager` are the stored row's, never what a form posted.
  */
-export async function mayReadManagerContacts(
+async function mayReadManagerContacts(
   req: PayloadRequest,
   place: { region?: unknown; manager?: unknown },
 ): Promise<boolean> {
