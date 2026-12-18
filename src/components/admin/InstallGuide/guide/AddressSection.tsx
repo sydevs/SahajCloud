@@ -2,7 +2,7 @@
 
 import type { Install } from './useInstall'
 import type { RegionStanding } from '../model/installModel'
-import type { PlatformId } from '../steps/steps'
+import type { PlatformId, Track } from '../steps/steps'
 
 import { FieldDescription, FieldError, SelectInput, TextInput } from '@payloadcms/ui'
 import React from 'react'
@@ -17,14 +17,15 @@ export function AddressSection({
   languageOptions,
   number,
   region,
+  track,
 }: {
   install: Install
   languageOptions: Array<{ label: string; value: string }>
   number: number
   region: RegionStanding
+  track: Track
 }) {
-  const { activeTrack, address, language, model } = install
-  if (!activeTrack) return null
+  const { address, language, model } = install
 
   return (
     <Section heading="Where should the atlas live?" number={number}>
@@ -38,7 +39,7 @@ export function AddressSection({
           Description={
             <FieldDescription
               className={address.problem ? styles.problem : undefined}
-              description={address.problem ?? addressHelp(activeTrack.platform)}
+              description={address.problem ?? addressHelp(track.platform)}
               path="atlasUrl"
             />
           }
@@ -55,10 +56,10 @@ export function AddressSection({
           value={address.input}
         />
       </div>
-      {activeTrack.languageHelp ? (
+      {track.languageHelp ? (
         <div className={styles.urlField}>
           <SelectInput
-            description={activeTrack.languageHelp}
+            description={track.languageHelp}
             Error={
               model.languageProblem ? (
                 <FieldError message={model.languageProblem} showError />
@@ -80,7 +81,7 @@ export function AddressSection({
         <TextInput
           Description={
             <FieldDescription
-              description={regionHelp(region, activeTrack.classAddresses !== false)}
+              description={regionHelp(region, track.classAddresses)}
               path="region"
             />
           }

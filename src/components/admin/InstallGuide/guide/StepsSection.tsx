@@ -1,7 +1,7 @@
 'use client'
 
 import type { Install } from './useInstall'
-import type { Step } from '../steps/steps'
+import type { FollowOn, Step, Track } from '../steps/steps'
 
 import React from 'react'
 
@@ -16,14 +16,15 @@ export function InstallSection({
   install,
   number,
   regionName,
+  track,
 }: {
   install: Install
   number: number
   regionName: string | null
+  track: Track
 }) {
-  const { activeTrack, hasPage } = install
-  if (!activeTrack) return null
-  const { requires, steps } = activeTrack
+  const { hasPage } = install
+  const { requires, steps } = track
 
   return (
     <Section
@@ -53,10 +54,16 @@ export function InstallSection({
 }
 
 /** What comes once the atlas works. Its steps are in no order, so they carry no number. */
-export function FollowOnSection({ install, number }: { install: Install; number: number }) {
+export function FollowOnSection({
+  install,
+  more,
+  number,
+}: {
+  install: Install
+  more: FollowOn
+  number: number
+}) {
   const { model } = install
-  const more = install.activeTrack?.more
-  if (!more) return null
 
   return (
     <Section heading={more.title} intro={more.intro} number={number}>

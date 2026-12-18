@@ -150,7 +150,7 @@ export interface Notice {
 }
 
 /** Step 4 of the tab: what comes once the atlas works. */
-interface FollowOn {
+export interface FollowOn {
   title: string
   intro: string
   /** Nothing in it is checked, so its steps carry no status at all. */
