@@ -12,6 +12,7 @@ import type { Appearance } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { EmbedHeight } from '@/lib/clients/site'
 import {
+  hasSearchListings,
   ownedHost,
   primaryPageUrl,
   reportedMountsFor,
@@ -323,7 +324,7 @@ export function useInstall(props: InstallGuideProps) {
       banner: checkOutcome({
         path: atlasPath,
         reported: Boolean(candidate),
-        searchListings: activeTrack?.searchListings !== false,
+        searchListings: hasSearchListings(track),
         ...answers,
       }),
     })

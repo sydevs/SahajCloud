@@ -92,12 +92,6 @@ describe('the four platform choices', () => {
 })
 
 describe('every track', () => {
-  it('agrees with the CMS about which tracks get search checks', () => {
-    for (const id of Object.keys(TRACK_META) as TrackId[]) {
-      expect(TRACK_META[id].searchListings !== false, id).toBe(hasSearchListings(id))
-    }
-  })
-
   it('asks for the language wherever the CMS checks the site against it', () => {
     // A language failure is marked on the picker, so a track without one would hide it.
     for (const id of Object.keys(TRACK_META) as TrackId[]) {
@@ -350,7 +344,7 @@ describe('Squarespace', () => {
 
   it('is one track, with no search listings to promise', () => {
     expect(TRACKS_BY_PLATFORM.squarespace).toEqual(['squarespace'])
-    expect(track.searchListings).toBe(false)
+    expect(hasSearchListings(track.id)).toBe(false)
     expect(track.more).toBeUndefined()
   })
 

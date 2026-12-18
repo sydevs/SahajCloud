@@ -404,7 +404,7 @@ describe('buildMilestones', () => {
     return buildMilestones({
       model,
       owned: args.owned ?? false,
-      track: args.trackId ? TRACK_META[args.trackId] : null,
+      track: args.trackId ? { id: args.trackId, ...TRACK_META[args.trackId] } : null,
       region: args.worldwide ? WORLDWIDE : ONTARIO,
     })
   }

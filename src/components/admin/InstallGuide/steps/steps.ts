@@ -186,15 +186,6 @@ export interface TrackMeta {
   /** Shown under the sub-choice: how a volunteer recognises their own site. A developer needs none. */
   recognise?: string
   /**
-   * `false` where no class can have a search listing of its own — an iframe, or
-   * a site whose own canonical tag sends every class address back to the page.
-   *
-   * The CMS skips its search checks on such a site (`hasSearchListings`, which
-   * must agree), and the tab ignores any stored from an earlier track and
-   * leaves the Search listings row out.
-   */
-  searchListings?: false
-  /**
    * `false` where the widget cannot put a class's address in the page's URL at
    * all — an iframe. Every other embed has class addresses, as `?atlas=` links
    * at the least, whether or not the site can also serve `/classes/ca/ontario`.
@@ -256,7 +247,7 @@ export const PLATFORM_RECOGNISE: Partial<Record<PlatformId, string>> = {
 }
 
 /** An app has no page of its own, so no class has an address or a search listing on one. */
-const APP_META = { platform: 'app', searchListings: false, classAddresses: false } as const
+const APP_META = { platform: 'app', classAddresses: false } as const
 
 /** Every track, in the order it is offered under its platform. */
 export const TRACK_META: Record<TrackId, TrackMeta> = {
@@ -282,14 +273,12 @@ export const TRACK_META: Record<TrackId, TrackMeta> = {
     platform: 'squarespace',
     label: 'Squarespace',
     recognise: PLATFORM_RECOGNISE.squarespace,
-    searchListings: false,
   },
   custom: { platform: 'custom', label: 'Custom site', recognise: PLATFORM_RECOGNISE.custom },
   iframe: {
     platform: 'iframe',
     label: 'Iframe only',
     recognise: PLATFORM_RECOGNISE.iframe,
-    searchListings: false,
     classAddresses: false,
     // A frame cannot read the page around it, so the snippet names the language.
     languageHelp: 'The map’s language. If empty, it follows each visitor’s browser.',

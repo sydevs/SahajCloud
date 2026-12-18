@@ -1,5 +1,5 @@
 import type { MapPageRow } from './mapPageRows'
-import type { Step, StepId, Track, TrackMeta } from '../steps/steps'
+import type { Step, StepId, Track } from '../steps/steps'
 
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
 import type { InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
@@ -145,11 +145,11 @@ export function buildInstallModel(args: {
 
   const reported = reportedMountsFor(embedMetadata, { domain: site?.domain, page: atlasUrl })
   const candidate = reported[0] ?? null
-  // A track with no search listings ignores the checks the CMS runs regardless.
-  const results = track?.searchListings === false ? [] : (verification?.seo?.results ?? [])
+  // A track with no search listings ignores any results stored from an earlier track.
+  const results = hasSearchListings(track?.id) ? (verification?.seo?.results ?? []) : []
   const failures = results.filter((result) => result.status === 'fail')
   const mapPages =
-    args.listMapPages && track?.searchListings !== false
+    args.listMapPages && hasSearchListings(track?.id)
       ? mapPageRows({
           site,
           language: args.language,
@@ -239,7 +239,7 @@ export function buildInstallModel(args: {
           ? refused
             ? 'failed'
             : 'seen'
-          : liveSituation(problems, track?.searchListings !== false)
+          : liveSituation(problems, hasSearchListings(track?.id))
 
   return {
     situation,
@@ -586,7 +586,7 @@ export interface RegionStanding {
  * column; what is specific to one row goes in its note.
  *
  * ⚠ **A row that can never be finished is left out** (`TrackMeta.classAddresses`,
- * `TrackMeta.searchListings`). What such a track gives up is its own caveat, shown where the track
+ * `hasSearchListings`). What such a track gives up is its own caveat, shown where the track
  * is chosen.
  *
  * **Class addresses are done in either shape**: a `?atlas=` link is an address a visitor can
@@ -598,7 +598,7 @@ export function buildMilestones(args: {
   /** Whether this website is the home for its region's links (`canonical.owned`). */
   owned: boolean
   /** `null` until one is chosen. */
-  track: TrackMeta | null
+  track: Pick<Track, 'id' | 'classAddresses'> | null
   region: RegionStanding
   /** The host the volunteer typed, for the notes, until a canonical embed names one. */
   host?: string | null
@@ -608,7 +608,7 @@ export function buildMilestones(args: {
   // Off the model, so the banners and the progress table cannot read two different records of
   // the same page.
   const verification = model.setupPage
-  const searchListings = track?.searchListings !== false
+  const searchListings = hasSearchListings(track?.id)
   const classAddresses = track?.classAddresses !== false
   const [first, ...rest] = model.reported
   const site = verification?.verified?.domain ?? args.host ?? first?.host ?? 'your site'
@@ -767,7 +767,7 @@ export function installForRecord(args: RecordArgs): {
       type,
       model,
       owned,
-      track: site?.track ? TRACK_META[site.track] : null,
+      track: site?.track ? { id: site.track, ...TRACK_META[site.track] } : null,
       region,
       host: site?.domain,
     }),
@@ -805,7 +805,7 @@ export function checkOutcome(args: {
   reported: boolean
   claim: ClaimResult | null
   verify: Pick<VerifyEmbedResponse, 'status' | 'message' | 'seo' | 'tooSmall'> | null
-  /** `false` for a track whose search checks say nothing (`TrackMeta.searchListings`). */
+  /** `false` for a track whose search checks say nothing (`hasSearchListings`). */
   searchListings?: boolean
 }): BannerContent {
   const { path, reported, claim, verify, searchListings = true } = args

@@ -45,7 +45,7 @@ const UNLISTED_TRACKS: SiteTrack[] = ['squarespace', 'iframe', ...APP_TRACK_IDS]
  * Whether a track can give a class a search listing of its own: not an app, not an iframe,
  * and not Squarespace, whose own canonical tag sends every class address back
  * to the page. The search checks run only where it can, since elsewhere they
- * could only fail. The Install tab's `TrackMeta.searchListings` agrees.
+ * could only fail, and the Install tab leaves its Search listings row out.
  */
 export function hasSearchListings(track: SiteTrack | null | undefined): boolean {
   return !track || !UNLISTED_TRACKS.includes(track)
