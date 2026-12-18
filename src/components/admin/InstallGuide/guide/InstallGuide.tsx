@@ -25,15 +25,9 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
   const install = useInstall(props)
   const { activeTrack, busy, hasPage, model, ready, result, working } = install
 
-  // In the order they show, which is where each one's number comes from.
-  const shown = [
-    'platform',
-    ...(hasPage && activeTrack ? ['address'] : []),
-    ...(ready ? ['install'] : []),
-    ...(ready && working && activeTrack?.more ? ['follow-on'] : []),
-    ...(ready ? ['appearance'] : []),
-  ]
-  const numberOf = (section: string) => shown.indexOf(section) + 1
+  // Sections are numbered as they render, top to bottom, so a hidden one takes no number.
+  let shown = 0
+  const next = () => ++shown
 
   return (
     <InstallLayout
@@ -58,30 +52,30 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
         ) : null
       }
     >
-      <PlatformSection install={install} number={numberOf('platform')} />
-      {activeTrack && shown.includes('address') ? (
+      <PlatformSection install={install} number={next()} />
+      {hasPage && activeTrack ? (
         <AddressSection
           install={install}
           languageOptions={languageOptions}
-          number={numberOf('address')}
+          number={next()}
           region={region}
           regionLinks={regionLinks}
           track={activeTrack}
         />
       ) : null}
-      {activeTrack && shown.includes('install') ? (
+      {ready && activeTrack ? (
         <InstallSection
           install={install}
-          number={numberOf('install')}
+          number={next()}
           regionName={region.name}
           track={activeTrack}
         />
       ) : null}
-      {activeTrack?.more && shown.includes('follow-on') ? (
-        <FollowOnSection install={install} more={activeTrack.more} number={numberOf('follow-on')} />
+      {ready && working && activeTrack?.more ? (
+        <FollowOnSection install={install} more={activeTrack.more} number={next()} />
       ) : null}
-      {shown.includes('appearance') ? (
-        <MakeItYours appearance={appearance} editUrl={editUrl} number={numberOf('appearance')} />
+      {ready ? (
+        <MakeItYours appearance={appearance} editUrl={editUrl} number={next()} />
       ) : null}
       {/* Last, and unnumbered: a problem to fix rather than a step in the install. */}
       {model.problems.includes('room') ? <SizingSection /> : null}
