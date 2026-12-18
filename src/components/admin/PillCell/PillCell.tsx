@@ -7,8 +7,6 @@ import { Pill } from '@payloadcms/ui'
 import { SelectableCell } from '@/components/admin/helpers/drawerRowSelect'
 import type { PillStyle } from '@/fields/pillCell'
 
-import styles from './PillCell.module.css'
-
 /** A select value as a coloured pill. `pillCell` (`@/fields/pillCell`) sets the colours. */
 const PillCell: React.FC<DefaultCellComponentProps<SelectFieldClient>> = ({
   cellData,
@@ -29,7 +27,7 @@ const PillCell: React.FC<DefaultCellComponentProps<SelectFieldClient>> = ({
   return (
     <SelectableCell collectionSlug={collectionSlug} link={link} rowData={rowData}>
       {value ? (
-        <Pill className={styles.pill} pillStyle={pills?.[value] ?? 'light-gray'} size="small">
+        <Pill pillStyle={pills?.[value] ?? 'light-gray'} size="small">
           {label}
         </Pill>
       ) : (

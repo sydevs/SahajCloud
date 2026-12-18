@@ -52,6 +52,20 @@
   --nav-trans-time: 200ms;
 }
 
+/* Every pill is one line of text tall. The base spacing above made Payload's
+   pills taller than a table row's text, so a column of them set the row
+   height. Both sizes keep their own side padding. */
+.pill {
+  --pill-icon-size: 20px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.pill--size-medium {
+  --pill-padding-block-start: 0px;
+  --pill-padding-block-end: 0px;
+}
+
 /* ============================================================================
    4. ADDRESS SEARCH FIELD (AddressSearchField — bound to the `mapboxId` field)
    ============================================================================ */
