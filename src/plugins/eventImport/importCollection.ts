@@ -17,6 +17,7 @@ import { z } from 'zod'
 import type { JobStageConfig } from '@/components/admin/JobStageView/stages'
 import { hideUntilCreated } from '@/fields/hideUntilCreated'
 import { jsonField } from '@/fields/jsonField'
+import { idFromQueryParam } from '@/fields/queryParamDefaults'
 import { requireManagerPermission } from '@/lib/endpoints'
 import { runQueueSoon } from '@/lib/jobs/runQueueSoon'
 import { baseLanguageOrDefault, getLanguageOptions } from '@/lib/locales'
@@ -96,10 +97,7 @@ const MAIN_FIELDS: Field[] = [
     validate: validateTargetRegion,
     // A region's "Import classes" link opens the create form as
     // `?targetRegion=<id>`; the validator still refuses one the uploader may not use.
-    defaultValue: ({ req }) => {
-      const id = Number(req.query?.targetRegion)
-      return Number.isInteger(id) && id > 0 ? id : undefined
-    },
+    defaultValue: idFromQueryParam('targetRegion'),
     admin: {
       position: 'sidebar',
       allowCreate: false,

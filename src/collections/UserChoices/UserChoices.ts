@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { colorField, hideUntilCreated, slugField } from '@/fields'
+import { colorField, hideUntilCreated, idFromQueryParam, slugField } from '@/fields'
 import { USER_CHOICE_TYPES } from '@/lib/userChoices'
 import {
   adminOnlyCondition,
@@ -110,6 +110,7 @@ export const UserChoices: CollectionConfig = {
       relationTo: 'user-choices',
       maxDepth: 1,
       access: { update: adminOnlyFieldAccess },
+      defaultValue: idFromQueryParam('parent'),
       admin: {
         condition: (data) => !data.isParent,
         position: 'sidebar',

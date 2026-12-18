@@ -65,7 +65,6 @@ import { default as default_5b9f746a67cd7e30e14588fc93c9d03a } from '@/component
 import { default as default_6d9b854e6fdb8fea981b4ce63c2d6380 } from '@/components/admin/FlatArrayField'
 import { default as default_694d4100fd066d11aca6d41604a80bc0 } from '@/components/admin/ScheduleSummary'
 import { default as default_7994614945cfe693dd6db5da6470f962 } from '@/components/admin/RangeSlider'
-import { default as default_b3cee161bebb1edefc1eda122400dd67 } from '@/components/admin/RegionCreatePrefill'
 import { default as default_ef5838f2c1b8d0747618a584b33f2f1e } from '@/components/admin/AddressSearchField'
 import { default as default_efabfd45ae44c926b547917c01146c1d } from '@/components/admin/RegionEvents'
 import { default as default_46882aaf441d90ba73c38c192dd736ce } from '@/components/admin/RegionAreas'
@@ -190,7 +189,6 @@ export const importMap = {
   "@/components/admin/FlatArrayField#default": default_6d9b854e6fdb8fea981b4ce63c2d6380,
   "@/components/admin/ScheduleSummary#default": default_694d4100fd066d11aca6d41604a80bc0,
   "@/components/admin/RangeSlider#default": default_7994614945cfe693dd6db5da6470f962,
-  "@/components/admin/RegionCreatePrefill#default": default_b3cee161bebb1edefc1eda122400dd67,
   "@/components/admin/AddressSearchField#default": default_ef5838f2c1b8d0747618a584b33f2f1e,
   "@/components/admin/RegionEvents#default": default_efabfd45ae44c926b547917c01146c1d,
   "@/components/admin/RegionAreas#default": default_46882aaf441d90ba73c38c192dd736ce,

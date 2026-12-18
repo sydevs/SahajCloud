@@ -3,10 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { adminCreatePath } from '@/lib/utilities/adminCreatePath'
 
 describe('adminCreatePath', () => {
-  // `RegionCreatePrefill` reads `parent` and `childLevel` by these names.
   it('names every param the caller gives it', () => {
-    expect(adminCreatePath('regions', { childLevel: 'city', parent: 42 })).toBe(
-      '/admin/collections/regions/create?childLevel=city&parent=42',
+    expect(adminCreatePath('regions', { level: 'city', parent: 42 })).toBe(
+      '/admin/collections/regions/create?level=city&parent=42',
     )
   })
 
