@@ -125,8 +125,8 @@ describe('custom cell row selection in a list drawer', () => {
     createElement(PillCell as never, {
       cellData: 'expired',
       collectionSlug: 'authors',
+      pills: { expired: 'error' },
       field: {
-        admin: { custom: { pills: { expired: 'error' } } },
         options: [
           { label: 'Expired', value: 'expired' },
           { label: 'Draft', value: 'draft' },
@@ -142,6 +142,11 @@ describe('custom cell row selection in a list drawer', () => {
       const pill = container.querySelector('[data-pill]')
       expect(pill?.textContent).toBe('Expired')
       expect(pill?.getAttribute('data-pill')).toBe('error')
+    })
+
+    it("colours `_status`'s values when the field names no colours", () => {
+      render(pillCell({ cellData: 'published', pills: undefined }))
+      expect(container.querySelector('[data-pill]')?.getAttribute('data-pill')).toBe('success')
     })
 
     it('greys a value with no colour, and dashes an empty one', () => {

@@ -193,7 +193,7 @@ const registersJobStageView = (collection: SanitizedCollectionConfig): boolean =
 }
 
 /**
- * `draftStatusField` declares `_status` to colour it, and leans on Payload merging the
+ * `draftStatusPlugin` declares `_status` to colour it, and leans on Payload merging the
  * declaration into the field it generates. A Payload that stopped merging, or labelled the
  * declaration first, would leave a second or a bare `_status`.
  */
@@ -209,7 +209,7 @@ describe('a declared `_status` merges into the generated one', { timeout: TIMEOU
         count: statuses.length,
         options: field?.options.map((o) => (typeof o === 'string' ? o : o.value)),
         labelled: typeof field?.label === 'function',
-        cell: field?.admin?.components?.Cell,
+        cell: (field?.admin?.components?.Cell as { path?: string } | undefined)?.path,
       }
     })
     expect(shapes).toEqual(

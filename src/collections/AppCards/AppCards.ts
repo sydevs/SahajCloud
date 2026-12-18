@@ -3,7 +3,6 @@ import type { CollectionConfig, Field } from 'payload'
 import { z } from 'zod'
 
 import { mediaField, scheduleFields, urlField } from '@/fields'
-import { draftStatusField } from '@/fields/draftStatusField'
 import { jsonField } from '@/fields/jsonField'
 import { isHHMM } from '@/lib/schedule/time'
 
@@ -556,6 +555,5 @@ export const AppCards: CollectionConfig = {
         },
       ],
     },
-    draftStatusField(),
   ],
 }

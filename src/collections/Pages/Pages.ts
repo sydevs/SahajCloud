@@ -1,7 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
 import { slugField, publicUrlFields } from '@/fields'
-import { draftStatusField } from '@/fields/draftStatusField'
 import { weMeditatePreviewUrl } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { loadServicePages, pagePlacement } from '@/lib/pageServices'
@@ -208,6 +207,5 @@ export const Pages: CollectionConfig = {
       exposeWhen: async ({ platform, data, req }) =>
         pagePlacement(data ?? {}, await loadServicePages(req, platform)) !== null,
     }),
-    draftStatusField(),
   ],
 }

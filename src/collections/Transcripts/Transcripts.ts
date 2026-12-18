@@ -118,10 +118,16 @@ export const Transcripts: CollectionConfig = {
       // is not served the whole `segments` column to hear it.
       custom: virtualFieldInputs('segmentCount', 'job'),
       options: [...TRANSCRIPT_STATUSES],
-      admin: pillCell<TranscriptStatus>(
-        { processing: 'light-gray', completed: 'success', failed: 'error' },
-        { readOnly: true },
-      ),
+      admin: {
+        readOnly: true,
+        components: {
+          Cell: pillCell<TranscriptStatus>({
+            processing: 'light-gray',
+            completed: 'success',
+            failed: 'error',
+          }),
+        },
+      },
       hooks: {
         afterRead: [
           async ({ data, req }) =>

@@ -6,7 +6,6 @@ import { z } from 'zod'
 import type { WorkflowButtonsProps } from '@/components/admin/WorkflowButtons/stages'
 import { CREATE_STAGE, WORKFLOW_BUTTONS } from '@/components/admin/WorkflowButtons/stages'
 import { hideUntilCreated, mediaField } from '@/fields'
-import { draftStatusField } from '@/fields/draftStatusField'
 import { jsonField } from '@/fields/jsonField'
 import { previewTargetField } from '@/fields/previewTargetField'
 import { extractAudioDuration } from '@/lib/audio/duration'
@@ -609,6 +608,5 @@ export const Meditations: CollectionConfig = {
         },
       ],
     },
-    draftStatusField(),
   ],
 }

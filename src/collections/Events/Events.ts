@@ -19,7 +19,6 @@ import {
   systemMetaField,
   urlField,
 } from '@/fields'
-import { draftStatusField } from '@/fields/draftStatusField'
 import { jsonField } from '@/fields/jsonField'
 import { pillCell } from '@/fields/pillCell'
 import { stateMachineField } from '@/fields/stateMachineField'
@@ -652,21 +651,23 @@ export const Events: CollectionConfig = {
               // Pinned so it never collides with the drafts `_status` enum
               // (`enum_events_status`).
               enumName: 'enum_events_verification_stage',
-              // Amber while the class is still up and needs someone, red once it is down or
-              // about to be.
-              admin: pillCell<VerificationStage>(
-                {
-                  unverified: 'warning',
-                  denied: 'error',
-                  verified: 'success',
-                  reminded: 'warning',
-                  escalated: 'warning',
-                  urgent: 'error',
-                  expired: 'error',
-                  finished: 'light-gray',
+              admin: {
+                components: {
+                  Field: '@/components/admin/VerificationStageField',
+                  // Amber while the class is still up and needs someone, red once it is
+                  // down or about to be.
+                  Cell: pillCell<VerificationStage>({
+                    unverified: 'warning',
+                    denied: 'error',
+                    verified: 'success',
+                    reminded: 'warning',
+                    escalated: 'warning',
+                    urgent: 'error',
+                    expired: 'error',
+                    finished: 'light-gray',
+                  }),
                 },
-                { components: { Field: '@/components/admin/VerificationStageField' } },
-              ),
+              },
             }),
             logField({
               // Resets on every verification, which is why it is its own field rather
@@ -762,21 +763,21 @@ export const Events: CollectionConfig = {
             { label: 'Trashed', value: 'trashed' },
           ],
           custom: { derive: publicStatusOf },
-          admin: pillCell<PublicStatus>(
-            {
-              public: 'success',
-              draft: 'light-gray',
-              expired: 'error',
-              denied: 'error',
-              finished: 'light-gray',
-              trashed: 'light-gray',
+          admin: {
+            disableBulkEdit: true,
+            readOnly: true,
+            description: 'Whether people can see this class, and if not, why.',
+            components: {
+              Cell: pillCell<PublicStatus>({
+                public: 'success',
+                draft: 'light-gray',
+                expired: 'error',
+                denied: 'error',
+                finished: 'light-gray',
+                trashed: 'light-gray',
+              }),
             },
-            {
-              disableBulkEdit: true,
-              readOnly: true,
-              description: 'Whether people can see this class, and if not, why.',
-            },
-          ),
+          },
         },
         {
           // Who sent this listing in: the registrant record that the public
@@ -903,7 +904,12 @@ export const Events: CollectionConfig = {
       ],
     },
     // Off the lists: `publicStatus` answers for it, and a second "Status" would contradict it.
-    draftStatusField({ disableListColumn: true, disableListFilter: true }),
+    {
+      name: '_status',
+      type: 'select',
+      options: [],
+      admin: { disableListColumn: true, disableListFilter: true },
+    },
     ...legacyMigrationFields(),
   ],
 }

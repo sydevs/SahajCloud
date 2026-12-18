@@ -314,15 +314,20 @@ const statusField: Field = stateMachineField(SUBMISSION_MACHINE, {
   labels: STATUS_LABELS,
   index: true,
   enumName: 'enum_user_submissions_status',
-  // Coloured by whether anyone must act. The Registrations view, for managers, colours by its filters.
-  admin: pillCell<UserSubmission['status']>({
-    pending: 'warning',
-    accepted: 'success',
-    rejected: 'light-gray',
-    spam: 'light-gray',
-    confirmed_spam: 'light-gray',
-    failed: 'error',
-  }),
+  admin: {
+    components: {
+      // Coloured by whether anyone must act. The Registrations view, for managers, colours by
+      // its filters.
+      Cell: pillCell<UserSubmission['status']>({
+        pending: 'warning',
+        accepted: 'success',
+        rejected: 'light-gray',
+        spam: 'light-gray',
+        confirmed_spam: 'light-gray',
+        failed: 'error',
+      }),
+    },
+  },
   access: systemFieldAccess,
 })
 

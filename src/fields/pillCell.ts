@@ -1,21 +1,15 @@
 import type { PillProps } from '@payloadcms/ui/elements/Pill'
-import type { SelectField } from 'payload'
 
 export type PillStyle = NonNullable<PillProps['pillStyle']>
 
+export const PILL_CELL = '@/components/admin/PillCell'
+
 /**
- * A select field's `admin`, drawn in lists as one coloured pill per value: `admin` with the cell
- * and its colours merged in.
+ * A select's list `Cell`, drawn as one coloured pill per value. With no colours it draws
+ * `_status`'s.
  *
  * Name the field's value union, so a value added later without a colour fails to compile.
  */
-export function pillCell<Value extends string>(
-  pills: Record<Value, PillStyle>,
-  admin: NonNullable<SelectField['admin']> = {},
-) {
-  return {
-    ...admin,
-    components: { ...admin.components, Cell: '@/components/admin/PillCell' },
-    custom: { ...admin.custom, pills },
-  }
+export function pillCell<Value extends string>(pills?: Record<Value, PillStyle>) {
+  return { path: PILL_CELL, clientProps: { pills } }
 }

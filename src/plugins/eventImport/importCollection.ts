@@ -201,16 +201,21 @@ const SIDEBAR_FIELDS: Field[] = [
     defaultValue: 'pending',
     required: true,
     access: { update: () => false },
-    admin: pillCell<NonNullable<Import['status']>>(
-      { pending: 'light-gray', review: 'warning', completed: 'success', failed: 'error' },
-      {
-        position: 'sidebar',
-        readOnly: true,
-        condition: hideUntilCreated,
-        custom: { descriptions: STATUS_DESCRIPTIONS },
-        components: { Description: '@/components/admin/SelectDescription' },
+    admin: {
+      position: 'sidebar',
+      readOnly: true,
+      condition: hideUntilCreated,
+      custom: { descriptions: STATUS_DESCRIPTIONS },
+      components: {
+        Description: '@/components/admin/SelectDescription',
+        Cell: pillCell<NonNullable<Import['status']>>({
+          pending: 'light-gray',
+          review: 'warning',
+          completed: 'success',
+          failed: 'error',
+        }),
       },
-    ),
+    },
   },
   {
     name: 'defaultLanguages',
