@@ -89,6 +89,11 @@ export interface OpenItemEvent {
   verificationStage: VerificationStage
   /** The latest version is a draft. */
   draft: boolean
+  /**
+   * When edits were saved and not published over a class that is still public. Like
+   * `recommendations`, the reader's own classes only.
+   */
+  unpublishedEditsAt?: null | string
   createdAt: string
   updatedAt: string
   nextCheckAt?: null | string
@@ -259,6 +264,14 @@ const STATUS_TABLE = {
     filter: 'recommendations',
     counts: false,
   },
+  // As optional as a recommendation, and beside it: the class is public either way.
+  'unpublished-edits': {
+    label: 'Unpublished edits',
+    pill: 'always-white',
+    rank: 4,
+    filter: 'recommendations',
+    counts: false,
+  },
   draft: { label: 'Draft', pill: 'light-gray', rank: 5, filter: 'review', counts: true },
   expired: { label: 'Expired', pill: 'error', rank: 6, filter: 'overdue', counts: true },
   'up-to-date': { label: 'Up to date', pill: 'check', rank: 7, filter: null, counts: false },
@@ -364,6 +377,15 @@ function eventStatuses(event: OpenItemEvent, now: Date): OpenItemStatus[] {
             : `${count} thing${count === 1 ? '' : 's'} would make this listing easier to find`,
         ],
         action: eventAction(event, 'Improve listing'),
+      }),
+    )
+  }
+
+  if (event.unpublishedEditsAt) {
+    statuses.push(
+      status('unpublished-edits', {
+        lines: [`Last edited ${shortDate(event.unpublishedEditsAt)}`],
+        action: eventAction(event, 'Continue editing'),
       }),
     )
   }
@@ -512,6 +534,7 @@ const PROMPTS: Partial<Record<OpenItemStatusKey, ActionPrompt>> = {
   'search-problem': { link: 'Review the install', after: ' so that Google can read your map.' },
   'no-manager': { link: 'Assign a manager', after: ' so someone keeps this listing up to date.' },
   recommendations: { link: 'Improve the listing', after: ' so it is easier to find.' },
+  'unpublished-edits': { link: 'Finish your edits', after: ' and publish them.' },
   draft: { link: 'Finish the draft', after: ' and publish it.' },
 }
 

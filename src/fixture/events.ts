@@ -408,6 +408,28 @@ export default fixture('events', [
       verificationStage: 'unverified',
     },
   },
+  // In the trash, where the status column reads Trashed.
+  {
+    id: 1_025_016,
+    data: {
+      _status: 'draft',
+      deletedAt: at({ days: -3, hour: 4 }),
+      title: 'Fixture Closed Harbour Class',
+      languages: ['en'],
+      region: ID.regions.city,
+      eventType: 'offline',
+      address: address(null, '9 Harbour Row', 'Fixture Harbourton', 51.507, -0.125, 'FX1 4EF'),
+      schedule: {
+        firstDate: at({ days: -200, hour: 19 }),
+        firstDate_tz: TZ,
+        recurrenceType: 'WEEKLY',
+        interval: 1,
+        weekdays: ['TU'],
+      },
+      registrationMode: 'sahaj-atlas',
+      verificationStage: 'expired',
+    },
+  },
   {
     id: EVENT_IDS.garden,
     data: {

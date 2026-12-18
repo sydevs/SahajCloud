@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * The three non-thumbnail custom cells select their row in a list drawer's linked
+ * The non-thumbnail custom cells select their row in a list drawer's linked
  * column (#944), and are untouched everywhere else.
  *
  * It needs a DOM for the reason `thumbnail-cell-drawer-select.spec.ts` gives: which hook
@@ -22,7 +22,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const drawer: { drawerSlug?: string; onSelect?: ReturnType<typeof vi.fn> } = {}
 
 vi.mock('@payloadcms/ui', () => ({
-  Pill: ({ children }: { children: unknown }) => createElement('span', null, children as never),
+  Pill: ({ children, pillStyle }: { children: unknown; pillStyle?: string }) =>
+    createElement('span', { 'data-pill': pillStyle }, children as never),
   useListDrawerContext: () => drawer,
 }))
 
@@ -34,6 +35,7 @@ vi.mock('next/link', () => ({
 // `vi.mock` is hoisted above these imports, so every cell sees the stand-in.
 import AbuseScoreCell from '@/components/admin/AbuseScore/AbuseScoreCell'
 import ColorCell from '@/components/admin/ColorField/ColorCell'
+import PillCell from '@/components/admin/PillCell'
 import RelationshipCountCell from '@/components/admin/RelationshipCountCell/RelationshipCountCell'
 
 /** An Authors row as the list view hands it to a cell. */
@@ -118,6 +120,50 @@ describe('custom cell row selection in a list drawer', () => {
       rowData: row,
       ...props,
     })
+
+  const pillCell = (props: Record<string, unknown>) =>
+    createElement(PillCell as never, {
+      cellData: 'expired',
+      collectionSlug: 'authors',
+      pills: { expired: 'error' },
+      field: {
+        options: [
+          { label: 'Expired', value: 'expired' },
+          { label: 'Draft', value: 'draft' },
+        ],
+      },
+      rowData: row,
+      ...props,
+    })
+
+  describe('PillCell', () => {
+    it("draws the option's label in the colour its field names", () => {
+      render(pillCell({}))
+      const pill = container.querySelector('[data-pill]')
+      expect(pill?.textContent).toBe('Expired')
+      expect(pill?.getAttribute('data-pill')).toBe('error')
+    })
+
+    it("colours `_status`'s values when the field names no colours", () => {
+      render(pillCell({ cellData: 'published', pills: undefined }))
+      expect(container.querySelector('[data-pill]')?.getAttribute('data-pill')).toBe('success')
+    })
+
+    it('greys a value with no colour, and dashes an empty one', () => {
+      render(pillCell({ cellData: 'draft' }))
+      expect(container.querySelector('[data-pill]')?.getAttribute('data-pill')).toBe('light-gray')
+      render(pillCell({ cellData: null }))
+      expect(container.querySelector('[data-pill]')).toBeNull()
+      expect(container.textContent).toBe('—')
+    })
+
+    it('selects the row from the linked column inside a drawer', () => {
+      const onSelect = openDrawer()
+      render(pillCell({ link: true }))
+      click()
+      expectSelectedRow(onSelect)
+    })
+  })
 
   describe('RelationshipCountCell', () => {
     it('selects the row from the linked column inside a drawer', () => {

@@ -348,7 +348,7 @@ export const Regions: CollectionConfig = {
               admin: {
                 // `level` is constant within a subtree only for a venue, so
                 // name the city or venue each class is actually held at.
-                defaultColumns: ['label', 'region', '_status'],
+                defaultColumns: ['label', 'region', 'publicStatus', 'verificationStage'],
                 components: { Field: '@/components/admin/RegionEvents' },
               },
             },
