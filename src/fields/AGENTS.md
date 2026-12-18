@@ -98,3 +98,13 @@ REST `PATCH` can still set the stored field directly — is the collection's own
 
 It supplies no `validate`, which would replace Payload's own `text` validator
 (`src/collections/AGENTS.md`).
+
+## Create-link prefill
+
+`idFromQueryParam` and `defaultFromQueryParam` (`src/fields/queryParamDefaults.ts`) are a field's `defaultValue`, filled from the
+admin create link (`regions/create?parent=12&level=venue`). The param is the field's own name, and a field
+opts in by calling one, so a link fills only what a collection chose to allow. `adminCreatePath` builds the
+link, and `NewChildDocumentButton` links to it.
+
+⚠ **A field hidden by its `admin.condition` is not judged on save.** Seed such a field only while its condition
+holds, as `Regions.parent` does by asking the level it is seeded with.

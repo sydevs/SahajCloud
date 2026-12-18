@@ -137,9 +137,6 @@ export const VIEWS: ViewRegistry = {
     doc('regions', REGION_COUNTRY),
     doc('regions', REGION_CITY),
   ),
-  '@/components/admin/RegionCreatePrefill#default': links(
-    `/admin/collections/regions/create?level=city&parent=${REGION_COUNTRY}`,
-  ),
   '@/components/admin/RegionEvents#default': links(
     doc('regions', REGION_COUNTRY),
     doc('regions', REGION_CITY),
