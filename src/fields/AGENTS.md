@@ -101,9 +101,10 @@ It supplies no `validate`, which would replace Payload's own `text` validator
 
 ## Create-link prefill
 
-`createLinkDefault(name, { kind, … }, fallback?)` is a field's `defaultValue` that reads the query param of
-its own name from the admin create link (`regions/create?parent=12&level=venue`). A field opts in by
-calling it, so a link fills only what a collection chose to allow. It accepts a positive id that fits an
-int4 for a relationship and a listed option for a select. It reads the query only on the admin's own render
-(`payloadAPI: 'local'`), never on a REST or GraphQL create, and only seeds the form: access, `filterOptions`
-and validators judge the value on save. `NewChildDocumentButton` and `adminCreatePath` build the link.
+`idFromLink` and `optionFromLink` (`src/fields/linkDefaults.ts`) are a field's `defaultValue`, filled from the
+admin create link (`regions/create?parent=12&level=venue`). The param is the field's own name, and a field
+opts in by calling one, so a link fills only what a collection chose to allow. `adminCreatePath` builds the
+link, and `NewChildDocumentButton` links to it.
+
+⚠ **A field its `admin.condition` hides is not judged on save.** Seed such a field only while its condition
+holds, as `Regions.parent` does by asking the level it is seeded with.

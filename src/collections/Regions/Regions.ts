@@ -1,13 +1,14 @@
-import type { CollectionConfig, RelationshipField } from 'payload'
+import type { CollectionConfig } from 'payload'
 
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 import { z } from 'zod'
 
 import type { NewChildDocument } from '@/components/admin/NewChildDocumentButton/NewChildDocumentButton'
 import {
-  createLinkDefault,
   hideUntilCreated,
+  idFromLink,
   legacyMigrationFields,
+  optionFromLink,
   publicUrlFields,
   slugField,
 } from '@/fields'
@@ -57,15 +58,8 @@ const childTabVisible =
   (data: Record<string, unknown>): boolean =>
     hideUntilCreated(data) && levels.some((level) => canParent(data?.level, level))
 
-const levelFromLink = createLinkDefault(
-  'level',
-  { kind: 'select', options: REGION_LEVEL_OPTIONS },
-  'country',
-)
-const idFromLink = createLinkDefault('parent', { kind: 'relationship' })
-// A parent beside a level that takes none would sit hidden in the form and be saved.
-const parentFromLink: NonNullable<RelationshipField['defaultValue']> = (args) =>
-  levelTakesParent(levelFromLink(args)) ? idFromLink(args) : undefined
+const levelFromLink = optionFromLink('level', REGION_LEVEL_OPTIONS, 'country')
+const parentFromLink = idFromLink('parent')
 
 /**
  * Regions: the nested Sahaj Atlas geo tree. `@payloadcms/plugin-nested-docs`
@@ -173,7 +167,9 @@ export const Regions: CollectionConfig = {
                   relationTo: 'regions',
                   maxDepth: 1,
                   hooks: { beforeValidate: [requireParent] },
-                  defaultValue: parentFromLink,
+                  // A parent beside a level that takes none sits hidden in the form, and `requireParent` lets it save.
+                  defaultValue: (args) =>
+                    levelTakesParent(levelFromLink(args)) ? parentFromLink(args) : undefined,
                   filterOptions: async (args) => {
                     // Exactly one level up, except City (Country or Region).
                     // See ALLOWED_PARENT_LEVELS. A Country, or an unset

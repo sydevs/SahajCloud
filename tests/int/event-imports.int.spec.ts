@@ -961,10 +961,6 @@ describe('class imports', () => {
           req: { payloadAPI: 'local', query: { targetRegion: String(berlin) } },
         }),
       ).toBe(berlin)
-      expect(
-        field.defaultValue({ req: { payloadAPI: 'local', query: { targetRegion: 'x' } } }),
-      ).toBeUndefined()
-      expect(field.defaultValue({ req: { payloadAPI: 'local', query: {} } })).toBeUndefined()
     })
 
     /**

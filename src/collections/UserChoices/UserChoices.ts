@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { colorField, createLinkDefault, hideUntilCreated, slugField } from '@/fields'
+import { colorField, hideUntilCreated, idFromLink, slugField } from '@/fields'
 import { USER_CHOICE_TYPES } from '@/lib/userChoices'
 import {
   adminOnlyCondition,
@@ -110,7 +110,7 @@ export const UserChoices: CollectionConfig = {
       relationTo: 'user-choices',
       maxDepth: 1,
       access: { update: adminOnlyFieldAccess },
-      defaultValue: createLinkDefault('parent', { kind: 'relationship' }),
+      defaultValue: idFromLink('parent'),
       admin: {
         condition: (data) => !data.isParent,
         position: 'sidebar',
