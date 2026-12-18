@@ -271,7 +271,8 @@ export const Regions: CollectionConfig = {
                   name: 'subtitle',
                   type: 'text',
                   admin: {
-                    description: 'Text that appears below the region name in listings',
+                    description:
+                      'An alternate name for this region, or the towns in this area, e.g. "Bangalore" or "Mississauga, Brampton".',
                     condition: (data) =>
                       ['city', 'venue'].includes(data?.level as string) && !!data.name,
                   },
