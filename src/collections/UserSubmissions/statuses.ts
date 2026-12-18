@@ -1,4 +1,3 @@
-import type { PillStyle } from '@/fields/pillCell'
 import type { UserSubmission } from '@/payload-types'
 
 /**
@@ -43,16 +42,6 @@ export const STATUS_LABELS: Record<UserSubmission['status'], string> = {
   spam: 'Spam',
   confirmed_spam: 'Confirmed spam',
   failed: 'Failed',
-}
-
-/** Coloured by whether anyone must act. The Registrations view, for managers, colours by its filters. */
-export const STATUS_PILLS: Record<UserSubmission['status'], PillStyle> = {
-  pending: 'warning',
-  accepted: 'success',
-  rejected: 'light-gray',
-  spam: 'light-gray',
-  confirmed_spam: 'light-gray',
-  failed: 'error',
 }
 
 /**

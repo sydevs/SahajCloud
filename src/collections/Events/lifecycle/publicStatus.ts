@@ -1,20 +1,7 @@
 import type { Event } from '@/payload-types'
 
-/**
- * Whether people can see a class and, where they cannot, why not.
- *
- * ⚠ **The order is the sort order**: Postgres sorts an enum by its declaration.
- */
-export const PUBLIC_STATUSES = [
-  'public',
-  'draft',
-  'expired',
-  'denied',
-  'finished',
-  'trashed',
-] as const
-
-export type PublicStatus = (typeof PUBLIC_STATUSES)[number]
+/** Whether people can see a class and, where they cannot, why not. */
+export type PublicStatus = NonNullable<Event['publicStatus']>
 
 type PublicStatusInput = Partial<Pick<Event, '_status' | 'deletedAt' | 'verificationStage'>>
 

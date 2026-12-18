@@ -20,7 +20,7 @@ import { asTrustedReq } from '@/plugins/usage/hooks'
 
 import { computePreviewEvent, computeProposedChanges } from './hooks/computeReviewFields'
 import { SUBMISSION_MACHINE } from './machine'
-import { STATUS_LABELS, STATUS_PILLS } from './statuses'
+import { STATUS_LABELS } from './statuses'
 
 /**
  * What a submission *is*. Every access rule, policy branch and retention window keys on this.
@@ -314,7 +314,15 @@ const statusField: Field = stateMachineField(SUBMISSION_MACHINE, {
   labels: STATUS_LABELS,
   index: true,
   enumName: 'enum_user_submissions_status',
-  admin: pillCell(STATUS_PILLS),
+  // Coloured by whether anyone must act. The Registrations view, for managers, colours by its filters.
+  admin: pillCell<UserSubmission['status']>({
+    pending: 'warning',
+    accepted: 'success',
+    rejected: 'light-gray',
+    spam: 'light-gray',
+    confirmed_spam: 'light-gray',
+    failed: 'error',
+  }),
   access: systemFieldAccess,
 })
 

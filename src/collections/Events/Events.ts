@@ -19,8 +19,9 @@ import {
   systemMetaField,
   urlField,
 } from '@/fields'
+import { draftStatusField } from '@/fields/draftStatusField'
 import { jsonField } from '@/fields/jsonField'
-import { pillCell, publishStatusField } from '@/fields/pillCell'
+import { pillCell } from '@/fields/pillCell'
 import { stateMachineField } from '@/fields/stateMachineField'
 import { mailingListClientFor } from '@/lib/atlas/mailingListOwners'
 import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
@@ -35,7 +36,11 @@ import {
 import { hasContactRoute } from '@/lib/events/contactRoute'
 import { communityFeedbackJsonSchema } from '@/lib/eventVerification/communityFeedback'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
-import { isPreAdoptionStage, isUnmanagedStage } from '@/lib/eventVerification/stages'
+import {
+  isPreAdoptionStage,
+  isUnmanagedStage,
+  type VerificationStage,
+} from '@/lib/eventVerification/stages'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { getLanguageOptions } from '@/lib/locales'
 import { EVENT_REGISTRATION_QUESTIONS } from '@/lib/registrations/questions'
@@ -59,10 +64,7 @@ import { verifyEventAction } from './endpoints/verifyEventAction'
 import {
   EVENT_REGISTRATION_MODE_OPTIONS,
   EVENT_TYPE_OPTIONS,
-  PUBLIC_STATUS_LABELS,
-  PUBLIC_STATUS_PILLS,
   VERIFICATION_STAGE_LABELS,
-  VERIFICATION_STAGE_PILLS,
 } from './eventOptions'
 import { computeEventQualityReport, stampEventQuality } from './hooks/eventQuality'
 import { eventTitleFallback, eventTitleValidate, stampEventLabel } from './hooks/eventTitle'
@@ -75,7 +77,7 @@ import { noteDraftSave, stampPublicStatus } from './hooks/stampPublicStatus'
 import { syncEventFullness } from './hooks/syncFullness'
 import { syncVerificationOnSave } from './hooks/syncVerificationOnSave'
 import { refuseContactWithoutBox, withheldUnlessAllowed } from './hooks/withholdContact'
-import { PUBLIC_STATUSES, publicStatusOf } from './lifecycle/publicStatus'
+import { type PublicStatus, publicStatusOf } from './lifecycle/publicStatus'
 import { buildEventWebPath } from './webPath'
 
 const TOGGLE_GROUP_FIELD = '@/components/admin/ToggleGroupField'
@@ -650,9 +652,21 @@ export const Events: CollectionConfig = {
               // Pinned so it never collides with the drafts `_status` enum
               // (`enum_events_status`).
               enumName: 'enum_events_verification_stage',
-              admin: pillCell(VERIFICATION_STAGE_PILLS, {
-                components: { Field: '@/components/admin/VerificationStageField' },
-              }),
+              // Amber while the class is still up and needs someone, red once it is down or
+              // about to be.
+              admin: pillCell<VerificationStage>(
+                {
+                  unverified: 'warning',
+                  denied: 'error',
+                  verified: 'success',
+                  reminded: 'warning',
+                  escalated: 'warning',
+                  urgent: 'error',
+                  expired: 'error',
+                  finished: 'light-gray',
+                },
+                { components: { Field: '@/components/admin/VerificationStageField' } },
+              ),
             }),
             logField({
               // Resets on every verification, which is why it is its own field rather
@@ -738,13 +752,31 @@ export const Events: CollectionConfig = {
           enumName: 'enum_events_public_status',
           defaultValue: 'draft',
           index: true,
-          options: PUBLIC_STATUSES.map((value) => ({ label: PUBLIC_STATUS_LABELS[value], value })),
+          // ⚠ The order is the sort order: Postgres sorts an enum by its declaration.
+          options: [
+            { label: 'Public', value: 'public' },
+            { label: 'Draft', value: 'draft' },
+            { label: 'Expired', value: 'expired' },
+            { label: 'Denied', value: 'denied' },
+            { label: 'Finished', value: 'finished' },
+            { label: 'Trashed', value: 'trashed' },
+          ],
           custom: { derive: publicStatusOf },
-          admin: pillCell(PUBLIC_STATUS_PILLS, {
-            disableBulkEdit: true,
-            readOnly: true,
-            description: 'Whether people can see this class, and if not, why.',
-          }),
+          admin: pillCell<PublicStatus>(
+            {
+              public: 'success',
+              draft: 'light-gray',
+              expired: 'error',
+              denied: 'error',
+              finished: 'light-gray',
+              trashed: 'light-gray',
+            },
+            {
+              disableBulkEdit: true,
+              readOnly: true,
+              description: 'Whether people can see this class, and if not, why.',
+            },
+          ),
         },
         {
           // Who sent this listing in: the registrant record that the public
@@ -871,7 +903,7 @@ export const Events: CollectionConfig = {
       ],
     },
     // Off the lists: `publicStatus` answers for it, and a second "Status" would contradict it.
-    publishStatusField({ disableListColumn: true, disableListFilter: true }),
+    draftStatusField({ disableListColumn: true, disableListFilter: true }),
     ...legacyMigrationFields(),
   ],
 }
