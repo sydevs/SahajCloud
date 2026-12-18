@@ -64,37 +64,30 @@ export default async function InstallView(
 
   const unavailable = () => notice('Not available', 'You do not manage this website or app.')
 
-  // The gate. `overrideAccess: false` with the caller's own `req` is what makes
-  // the document-manager path decide, exactly as it does for the edit view.
-  let client: Client
-  try {
-    client = await req.payload.findByID({
-      collection: 'clients',
-      id: clientId,
-      depth: 0,
-      overrideAccess: false,
-      req,
-    })
-  } catch {
-    return unavailable()
-  }
+  // ⚠ The #1126 gate: `loadInstallRecord` reads as the caller (`readAsRequestUser`) before any
+  // `overrideAccess` read, so nothing below it runs for a row the caller may not see.
+  const record = await loadInstallRecord(req, clientId)
+  if (!record) return unavailable()
+  const { client } = record
 
-  if (!client.roles?.includes('sahaj-atlas-client')) {
+  if (!record.atlas) {
     return notice(
       'No atlas to install',
       `This ${client.type} does not use the Sahaj Atlas yet. An admin can turn it on under Edit → Config → Access.`,
     )
   }
 
-  const record = await loadInstallRecord(req, clientId)
-  if (!record) return unavailable()
-
   // ⚠ **The key reaches the browser as a prop, not a POST response**, so no
   // `Cache-Control: no-store` guards it. What keeps that safe is a
   // cookie-authenticated — hence uncacheable — route and no session replay:
   // check both before changing either.
   const apiKey = await revealApiKey(props, clientId)
-  const appearance = await readAppearance(props, client)
+  let appearance: Appearance
+  try {
+    appearance = await readAppearance(props, clientId, client.type)
+  } catch {
+    return unavailable()
+  }
   const editUrl = formatAdminURL({
     adminRoute: req.payload.config.routes.admin,
     path: `/collections/clients/${clientId}`,
@@ -128,7 +121,27 @@ export default async function InstallView(
 }
 
 /** What the Install tab's "Make it yours" previews, as the record holds it. */
-async function readAppearance(props: DocumentViewServerProps, client: Client): Promise<Appearance> {
+async function readAppearance(
+  props: DocumentViewServerProps,
+  clientId: number,
+  type: Client['type'],
+): Promise<Appearance> {
+  // As the caller, so a field they may not read stays unread.
+  const client = await props.initPageResult.req.payload.findByID({
+    collection: 'clients',
+    id: clientId,
+    depth: 0,
+    select: {
+      logo: true,
+      color1: true,
+      color2: true,
+      color3: true,
+      supportEmail: true,
+      mailingList: true,
+    },
+    overrideAccess: false,
+    req: props.initPageResult.req,
+  })
   const list = client.mailingList
   return {
     logoUrl: await readLogoUrl(props, client.logo),
@@ -138,7 +151,7 @@ async function readAppearance(props: DocumentViewServerProps, client: Client): P
       color3: client.color3 ?? null,
     },
     replyTo: client.supportEmail || USER_EMAIL_FROM,
-    ...(client.type === 'app'
+    ...(type === 'app'
       ? {}
       : { mailingList: list?.provider ? MAILING_LIST_PROVIDER_LABELS[list.provider] : null }),
   }
