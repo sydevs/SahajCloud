@@ -3,8 +3,7 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 /**
  * Data only (#1427). A row older than "content_changed_at" takes its own "created_at": the
  * sitemap then dates it by a change that did happen, and the row corrects itself on its next
- * visible change. "_events_v" gets the same, so a save read from a version never writes a null
- * back over its main row.
+ * visible change. "_events_v" gets the same, so a version never disagrees with its class.
  */
 export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
