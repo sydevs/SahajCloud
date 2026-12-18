@@ -207,7 +207,7 @@ export function wixSitemapEntries(args: {
       url: url.route === resolution.mountRoute ? `/${prefix}` : `/${prefix}${url.route}`,
       // An empty `title` renders as a blank row in Wix's own sitemap.
       title: resolution.titleByRoute.get(url.route) ?? url.route,
-      ...(url.lastmod && { lastmod: url.lastmod }),
+      lastmod: url.lastmod,
     })
   }
   return entries

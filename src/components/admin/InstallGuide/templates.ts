@@ -208,7 +208,7 @@ export async function ${base}_SiteMap() {
     item.pageName = PAGE
     item.title = entry.title
     item.url = entry.url
-    if (entry.lastmod) item.lastModified = new Date(entry.lastmod)
+    item.lastModified = new Date(entry.lastmod)
     return item
   })
 }

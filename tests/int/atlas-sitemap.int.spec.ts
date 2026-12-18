@@ -1,5 +1,6 @@
 import type { Payload, PayloadRequest } from 'payload'
 
+import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { atlasSeo } from '@/endpoints/atlas/seo'
@@ -9,6 +10,7 @@ import type { Event } from '@/payload-types'
 
 import { createData, testData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
+import { withSchema } from '../utils/withSchema'
 
 /**
  * `GET /api/atlas/sitemap` (#650) — the half that needs a database: resolving
@@ -1349,7 +1351,7 @@ describe('atlasSitemap endpoint', () => {
       })
     })
 
-    it('lists a row with no recorded change without a lastmod', async () => {
+    it('dates a row a fixture load wrote without a date from its creation, and every row has a lastmod', async () => {
       const loaded = await payload
         .create({
           collection: 'events',
@@ -1377,8 +1379,26 @@ describe('atlasSitemap endpoint', () => {
       const rows = await rowsOf()
       const row = rows.get(`/netherlands/quiet-city/${loaded}`)
       expect(row).toBeDefined()
-      expect(row).not.toHaveProperty('lastmod')
-      expect(rows.get('/netherlands/quiet-city')).not.toHaveProperty('lastmod')
+      const stored = (
+        await payload.findByID({ collection: 'events', id: loaded, depth: 0, overrideAccess: true })
+      ).contentChangedAt
+      expect(stored).toEqual(expect.any(String))
+      expect(row?.lastmod).toBe(stored)
+      expect(rows.get('/netherlands/quiet-city')?.lastmod).toEqual(expect.any(String))
+      for (const [route, url] of rows) {
+        expect(url.lastmod, route).toEqual(expect.any(String))
+      }
+    })
+
+    it('dates a row written beneath the hooks by its creation', async () => {
+      const bare = await createEvent({ title: 'Beneath the hooks', region: quiet })
+      await withSchema(payload, (tx) =>
+        tx.execute(sql`UPDATE "events" SET "content_changed_at" = NULL WHERE "id" = ${bare}`),
+      )
+      const created = (
+        await payload.findByID({ collection: 'events', id: bare, depth: 0, overrideAccess: true })
+      ).createdAt
+      expect((await rowsOf()).get(`/netherlands/quiet-city/${bare}`)?.lastmod).toBe(created)
     })
 
     it('dates a region by the newest of itself and the classes beneath it', async () => {

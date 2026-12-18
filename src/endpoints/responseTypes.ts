@@ -197,10 +197,10 @@ export type AtlasSitemapUrl = {
    */
   loc: string
   /**
-   * ISO 8601 instant the page last changed in a way a visitor can see — `<lastmod>`. Absent when
-   * no change has been recorded (#1427): publish the row without one.
+   * ISO 8601 instant the page last changed in a way a visitor can see — `<lastmod>`. On every
+   * row (#1427): a page that never changed since it was created carries its creation.
    */
-  lastmod?: string
+  lastmod: string
   /**
    * The atlas route this URL is of, e.g. `/nl/amsterdam` — the `?atlas=` value
    * to pass back to `GET /api/atlas/seo`. ⚠ **Not unique**: a route has one row per language it

@@ -219,13 +219,54 @@ describe('stampContentChange', () => {
     expect(result.contentChangedAt).toBe(STORED)
   })
 
-  it('stamps nothing for a fixture load', async () => {
-    const { result } = await run({
+  it('keeps the date a fixture entry names, and dates a published one that names none', async () => {
+    const named = await run({
       data: { _status: 'published', contentChangedAt: STORED },
       operation: 'create',
       context: { fixture: true },
     })
-    expect(result).toEqual({ _status: 'published', contentChangedAt: STORED })
+    expect(named.result).toEqual({ _status: 'published', contentChangedAt: STORED })
+    const unnamed = await run({
+      data: { _status: 'published' },
+      operation: 'create',
+      context: { fixture: true },
+    })
+    expect(unnamed.result.contentChangedAt).toEqual(expect.any(String))
+    const draft = await run({
+      data: { _status: 'draft' },
+      operation: 'create',
+      context: { fixture: true },
+    })
+    expect(draft.result.contentChangedAt).toBeNull()
+  })
+
+  it('dates a fixture update from the row, never from the clock', async () => {
+    const { result } = await run({
+      originalDoc: row({ contentChangedAt: null, createdAt: '2026-11-01T00:00:00.000Z' }),
+      data: row({ contentChangedAt: null, website: 'https://example.com/new' }),
+      context: { fixture: true },
+    })
+    expect(result.contentChangedAt).toBe('2026-11-01T00:00:00.000Z')
+  })
+
+  it('dates a published row with no date by its creation when a save changes nothing', async () => {
+    const created = '2026-11-01T00:00:00.000Z'
+    const { result } = await run({
+      originalDoc: row({ contentChangedAt: null, createdAt: created }),
+      data: row({ contentChangedAt: null }),
+    })
+    expect(result.contentChangedAt).toBe(created)
+  })
+
+  it('dates a published row with no date by its creation when a pending draft changes nothing', async () => {
+    const created = '2026-11-01T00:00:00.000Z'
+    const { result } = await run({
+      originalDoc: row({ _status: 'draft', contentChangedAt: null, createdAt: created }),
+      data: row({ _status: 'published', contentChangedAt: null }),
+      published: row({ contentChangedAt: null }),
+      user: { collection: 'managers' },
+    })
+    expect(result.contentChangedAt).toBe(created)
   })
 
   it('dates a collection without drafts by its first save and its changes', async () => {

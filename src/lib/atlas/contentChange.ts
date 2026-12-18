@@ -25,9 +25,10 @@ import { asSystemReq } from '@/plugins/usage/hooks'
  *
  * Written by `stampContentChange`, and for a region also by a class joining or leaving its list
  * (`Events/hooks/stampRegions.ts`) or a region moving beneath it (`Regions/hooks/stampParentsOnMove.ts`).
- * A row with none has no recorded change and no `lastmod`: copying `updatedAt` across would
- * publish the wrong dates once more. A fresh object on each call: Payload's field sanitizer
- * mutates the one it is given, so two collections must not share it.
+ * Every published page has one: a draft has none until it is published, and a row older than the
+ * column took its `createdAt` (a migration), never `updatedAt`, which would publish the wrong dates
+ * once more. A fresh object on each call: Payload's field sanitizer mutates the one it is given,
+ * so two collections must not share it.
  */
 export const contentChangedAtField = (): DateField => ({
   name: 'contentChangedAt',
@@ -139,18 +140,26 @@ const writesRows = (data: unknown): boolean =>
  *
  * ⚠ **Only a published page has a date.** A draft save leaves it alone, and publishing a page that
  * was not published stamps it. A save is compared with the **published** row where `originalDoc`
- * is not what a visitor sees: a pending draft, or read with the language rows withheld. A fixture
- * load stamps nothing and keeps the date an entry names (`src/fixture`).
+ * is not what a visitor sees: a pending draft, or read with the language rows withheld. A save
+ * that changes nothing keeps the date, or the row's `createdAt` where it has none, so a published
+ * page is never left undated. A fixture load keeps the date an entry names (`src/fixture`).
  */
 export const stampContentChange =
   (page: SelectType): CollectionBeforeChangeHook =>
   async ({ collection, data, operation, originalDoc, req }) => {
-    if (req.context.fixture) return data
-
     const drafts = hasDraftsEnabled(collection)
     // Without drafts there is no status, whatever a body names: only a published page is dated.
     const status = drafts ? (data._status ?? originalDoc?._status ?? 'draft') : 'published'
     const stamp = (contentChangedAt: unknown) => ({ ...data, contentChangedAt })
+    // A load records no change of its own: an entry's date stands, and a row naming none is dated
+    // from its creation.
+    if (req.context.fixture) {
+      return stamp(
+        data.contentChangedAt ??
+          originalDoc?.contentChangedAt ??
+          (status === 'published' ? (originalDoc?.createdAt ?? new Date().toISOString()) : null),
+      )
+    }
     // Never the caller's value: a form sends back the one it read.
     if (status !== 'published') return stamp(originalDoc?.contentChangedAt ?? null)
     if (operation === 'create' || !originalDoc) return stamp(new Date().toISOString())
@@ -181,5 +190,9 @@ export const stampContentChange =
       watched.some(
         (field) => field.name in data && differs(data[field.name], row[field.name], field),
       )
-    return stamp(changed ? new Date().toISOString() : (row.contentChangedAt ?? null))
+    return stamp(
+      changed
+        ? new Date().toISOString()
+        : (row.contentChangedAt ?? originalDoc.createdAt ?? null),
+    )
   }

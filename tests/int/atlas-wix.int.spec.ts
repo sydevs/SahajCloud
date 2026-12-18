@@ -434,7 +434,7 @@ describe('atlas Wix endpoints', () => {
       expect(body.find((entry) => entry.url.endsWith('/canada/ontario'))?.title).toBe('Ontario')
     })
 
-    it('dates a page by its last visible change, and sends none where nothing is recorded (#1427)', async () => {
+    it('dates a page by its last visible change, and every entry carries one (#1427)', async () => {
       const event = await payload.findByID({
         collection: 'events',
         id: eventId,
@@ -446,7 +446,7 @@ describe('atlas Wix endpoints', () => {
       )
       expect(dated?.lastmod).toBe(event.contentChangedAt)
 
-      // Loaded as the preview fixture is: no change recorded.
+      // Loaded as the preview fixture is, naming no date.
       const quebec = await payload
         .create({
           collection: 'regions',
@@ -487,8 +487,8 @@ describe('atlas Wix endpoints', () => {
         .then((doc) => doc.id)
       const { body } = await callSitemap({ prefix: 'free-classes' })
       const row = body.find((entry) => entry.url.endsWith(`/canada/quiet-quebec/${quiet}`))
-      expect(row).toBeDefined()
-      expect(row).not.toHaveProperty('lastmod')
+      expect(row?.lastmod).toEqual(expect.any(String))
+      for (const entry of body) expect(entry.lastmod, entry.url).toEqual(expect.any(String))
     })
 
     it('answers nothing for a client with no site domain', async () => {

@@ -29,22 +29,31 @@ import { getAtlasLocales } from '../seo/atlasLocales'
  * `webPath` carries the publish gate, so a draft class still drops out. `name` and `title` are
  * Wix's (#1055): one more column, never a second query.
  */
-const REGION_SELECT: SelectType = { webPath: true, contentChangedAt: true, name: true }
+const REGION_SELECT: SelectType = {
+  webPath: true,
+  contentChangedAt: true,
+  createdAt: true,
+  name: true,
+}
 const EVENT_SELECT: SelectType = {
   webPath: true,
   contentChangedAt: true,
+  createdAt: true,
   region: true,
   title: true,
   languages: true,
 }
 
-/** The latest recorded change among `docs`, or `undefined` when none has one. */
-function newestOf(docs: readonly { contentChangedAt?: string | null }[]): string | undefined {
-  let newest: string | undefined
-  for (const { contentChangedAt } of docs) {
-    if (contentChangedAt && (!newest || contentChangedAt > newest)) newest = contentChangedAt
-  }
-  return newest
+/**
+ * The latest change among `docs`. Every published page carries `contentChangedAt`; `createdAt`
+ * stands in only for a row written beneath the hooks, which never claims a change that did not
+ * happen.
+ */
+function newestOf(docs: readonly { contentChangedAt?: string | null; createdAt: string }[]): string {
+  return docs.reduce((newest, doc) => {
+    const date = doc.contentChangedAt ?? doc.createdAt
+    return date > newest ? date : newest
+  }, '')
 }
 
 export interface AtlasSitemapResolution {
@@ -125,7 +134,7 @@ export async function resolveAtlasSitemap(args: {
     webPath: string
     /** Where the document lives, when not at `webPath`. */
     route?: string
-    lastmod: string | undefined
+    lastmod: string
     owner: CanonicalOwner | undefined
     languages?: ReadonlySet<string>
   }) => {
@@ -133,7 +142,7 @@ export async function resolveAtlasSitemap(args: {
     for (const page of listedPagesFor({ owner, pathById, webPath, locales, languages })) {
       // A page on no client's site is We Meditate's, which is the fallback client's to list.
       if ((page.clientId ?? fallback?.clientId) !== clientId) continue
-      urls.push({ loc: page.url, ...(lastmod && { lastmod }), route, locale: page.locale })
+      urls.push({ loc: page.url, lastmod, route, locale: page.locale })
     }
   }
 

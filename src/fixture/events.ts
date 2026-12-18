@@ -131,8 +131,7 @@ export default fixture('events', [
       manager: ID.managers.eventManager,
       verificationStage: 'verified',
       nextCheckAt: at({ days: 24, hour: 4 }),
-      // A recorded change, so the sitemap dates this class. The Garden class has none, and is listed
-      // without a `lastmod`.
+      // The sitemap's `lastmod` for this class. An entry naming none is dated from its creation.
       contentChangedAt: at({ days: -2, hour: 9 }),
       activityLog: [verification('verify-action', tamsin, -6)],
     },

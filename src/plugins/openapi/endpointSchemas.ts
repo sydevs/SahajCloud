@@ -555,7 +555,7 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
   /** One `<url>` element from `GET /api/atlas/sitemap`. */
   AtlasSitemapUrl: {
     type: 'object',
-    required: ['loc', 'route', 'locale'],
+    required: ['loc', 'lastmod', 'route', 'locale'],
     properties: {
       loc: {
         type: 'string',
@@ -567,7 +567,7 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
         type: 'string',
         format: 'date-time',
         description:
-          'When the page last changed in a way a visitor can see. Absent when no change has been recorded.',
+          'When the page last changed in a way a visitor can see.',
       },
       route: {
         type: 'string',
