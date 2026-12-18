@@ -14,7 +14,7 @@ import {
 
 import styles from '../InstallGuide.module.css'
 import { Section } from './parts'
-import { NoticeBanner } from './StepCard'
+import { NoticeBanner } from './parts'
 
 /** Which page the map lives on, with the language and the region that come with it. */
 export function AddressSection({

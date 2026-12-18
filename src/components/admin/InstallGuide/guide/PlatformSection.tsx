@@ -9,8 +9,7 @@ import React from 'react'
 import { ToggleGroup } from '@/components/admin/ToggleGroupField/ToggleGroup'
 
 import styles from '../InstallGuide.module.css'
-import { SaveState, Section } from './parts'
-import { NoticeBanner } from './StepCard'
+import { NoticeBanner, Section } from './parts'
 import {
   PLATFORM_LABELS,
   PLATFORM_RECOGNISE,
@@ -29,7 +28,18 @@ export function PlatformSection({ install, number }: { install: Install; number:
     <Section
       heading={
         <>
-          {question} <SaveState state={install.saveState} />
+          {question}{' '}
+          {install.saveState === 'idle' ? null : (
+            <span
+              className={install.saveState === 'error' ? styles.saveError : styles.saveState}
+            >
+              {install.saveState === 'saving'
+                ? 'Saving…'
+                : install.saveState === 'saved'
+                  ? 'Saved'
+                  : 'Could not save'}
+            </span>
+          )}
         </>
       }
       number={number}

@@ -4,7 +4,7 @@ import React from 'react'
 
 import styles from '../InstallGuide.module.css'
 import { Section } from './parts'
-import { Inline } from './StepCard'
+import { Inline } from './parts'
 import { SIZING_HELP } from '../steps/trackMeta'
 
 /** What to do about a box the widget reported as too small to browse in. */

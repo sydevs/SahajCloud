@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 
 import { sendJson } from '@/components/admin/helpers/payloadApi'
 
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 /**
  * Save part of the record, as the Install tab's choices are made.

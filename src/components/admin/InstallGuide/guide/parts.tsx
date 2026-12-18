@@ -1,10 +1,11 @@
 'use client'
 
-import type { SaveStatus } from './useSiteSave'
 import type { BannerContent } from '../model/banners'
+import type { Notice, TrackId } from '../steps/trackMeta'
 
-import { Button } from '@payloadcms/ui'
 import React from 'react'
+
+import InfoBanner from '@/components/admin/InfoBanner'
 
 import styles from '../InstallGuide.module.css'
 import { InstallBanners } from '../status/InstallBanners'
@@ -35,32 +36,55 @@ export function Section({
   )
 }
 
-/** A quiet word beside a heading, saying whether the last change was kept. */
-export function SaveState({ state }: { state: SaveStatus }) {
-  if (state === 'idle') return null
-  return (
-    <span className={state === 'error' ? styles.saveError : styles.saveState}>
-      {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : 'Could not save'}
-    </span>
-  )
-}
-
-/** A section's own Check button, the primary action at its foot. */
-export function CheckButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
-  return (
-    <div className={styles.checkRow}>
-      <Button buttonStyle="primary" disabled={busy} margin={false} onClick={onClick} size="large">
-        {busy ? 'Checking…' : 'Check my site'}
-      </Button>
-    </div>
-  )
-}
-
 /** What a press of a Check button found. */
 export function ResultBanner({ banner }: { banner: BannerContent }) {
   return (
     <div className={styles.result} role="status">
       <InstallBanners banners={[banner]} />
     </div>
+  )
+}
+
+/** A step's or a track's notice, with a button where it offers another track. */
+export function NoticeBanner({
+  notice,
+  onSwitch,
+}: {
+  notice: Notice
+  onSwitch?: (to: TrackId) => void
+}) {
+  const { action } = notice
+  return (
+    <InfoBanner
+      action={
+        action && onSwitch ? { label: action.label, onClick: () => onSwitch(action.to) } : undefined
+      }
+      title={notice.title}
+      type={notice.tone ?? 'default'}
+    >
+      {notice.text}
+    </InfoBanner>
+  )
+}
+
+/**
+ * Step text, with the two marks a step may carry: `**bold**` for a button the
+ * volunteer has to find, and `` `code` `` for a name a developer types.
+ */
+export function Inline({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((part, index) =>
+        part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
+          <strong key={index}>{part.slice(2, -2)}</strong>
+        ) : part.startsWith('`') && part.endsWith('`') && part.length > 2 ? (
+          <code className={styles.inlineMark} key={index}>
+            {part.slice(1, -1)}
+          </code>
+        ) : (
+          part
+        ),
+      )}
+    </>
   )
 }

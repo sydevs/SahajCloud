@@ -3,12 +3,13 @@
 import type { Install } from './useInstall'
 import type { FollowOn, Step, Track } from '../steps/trackMeta'
 
+import { Button } from '@payloadcms/ui'
 import React from 'react'
 
 import styles from '../InstallGuide.module.css'
 import { MapPages } from './MapPages'
-import { CheckButton, ResultBanner, Section } from './parts'
-import { NoticeBanner, StepBody, StepCard } from './StepCard'
+import { NoticeBanner, ResultBanner, Section } from './parts'
+import { StepBody, StepCard } from './StepCard'
 import { sectionConfirmed } from '../model/installModel'
 
 /** The steps that put the map on the site or in the app. */
@@ -142,7 +143,17 @@ function SectionCheck({
   return (
     <>
       {sectionConfirmed(steps, model.stepStatus) ? null : (
-        <CheckButton busy={busy} onClick={() => void recheck(from)} />
+        <div className={styles.checkRow}>
+          <Button
+            buttonStyle="primary"
+            disabled={busy}
+            margin={false}
+            onClick={() => void recheck(from)}
+            size="large"
+          >
+            {busy ? 'Checking…' : 'Check my site'}
+          </Button>
+        </div>
       )}
       {result?.from === from ? <ResultBanner banner={result.banner} /> : null}
     </>

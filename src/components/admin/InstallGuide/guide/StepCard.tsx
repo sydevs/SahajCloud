@@ -14,6 +14,7 @@ import { ToggleGroup } from '@/components/admin/ToggleGroupField/ToggleGroup'
 import type { EmbedHeight } from '@/lib/clients/site'
 
 import styles from '../InstallGuide.module.css'
+import { Inline, NoticeBanner } from './parts'
 
 /** What each map height does, in the volunteer's terms. */
 const EMBED_HEIGHT_LABELS: Record<EmbedHeight, { label: string; description: string }> = {
@@ -35,28 +36,6 @@ const EMBED_HEIGHT_LABELS: Record<EmbedHeight, { label: string; description: str
 interface HeightChoice {
   value: EmbedHeight
   onChange: (next: EmbedHeight) => void
-}
-
-/** A step's or a track's notice, with a button where it offers another track. */
-export function NoticeBanner({
-  notice,
-  onSwitch,
-}: {
-  notice: Notice
-  onSwitch?: (to: TrackId) => void
-}) {
-  const { action } = notice
-  return (
-    <InfoBanner
-      action={
-        action && onSwitch ? { label: action.label, onClick: () => onSwitch(action.to) } : undefined
-      }
-      title={notice.title}
-      type={notice.tone ?? 'default'}
-    >
-      {notice.text}
-    </InfoBanner>
-  )
 }
 
 /** One card in a section: its title, its light, and whatever a check says folds or opens it. */
@@ -211,28 +190,6 @@ function ActionTable({ table }: { table: ReferenceTable }) {
         rows={table.rows.map((row) => ({ id: row[0] }))}
       />
     </div>
-  )
-}
-
-/**
- * Step text, with the two marks a step may carry: `**bold**` for a button the
- * volunteer has to find, and `` `code` `` for a name a developer types.
- */
-export function Inline({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((part, index) =>
-        part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
-          <strong key={index}>{part.slice(2, -2)}</strong>
-        ) : part.startsWith('`') && part.endsWith('`') && part.length > 2 ? (
-          <code className={styles.inlineMark} key={index}>
-            {part.slice(1, -1)}
-          </code>
-        ) : (
-          part
-        ),
-      )}
-    </>
   )
 }
 
