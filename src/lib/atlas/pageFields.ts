@@ -17,6 +17,9 @@ export const REGION_SELECT: SelectType = {
   slug: true,
   subtitle: true,
   level: true,
+  // A move changes the page's path and breadcrumbs. A read derives both from the region tree, so
+  // this only dates the move.
+  parent: true,
   webPath: true,
 }
 

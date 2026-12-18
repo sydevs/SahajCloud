@@ -1009,7 +1009,7 @@ describe('atlasSitemap endpoint', () => {
       expect(otherAfter! > otherBefore!).toBe(true)
     })
 
-    it('dates a region by its own name, not by its shape, bbox or managers', async () => {
+    it('dates a region by its own name and parent, not by its shape, bbox or managers', async () => {
       const own = await payload.create({
         collection: 'regions',
         overrideAccess: true,
@@ -1047,7 +1047,23 @@ describe('atlasSitemap endpoint', () => {
         overrideAccess: true,
         data: { name: 'Own City Renamed' },
       })
-      expect((await dateOf())! > first!).toBe(true)
+      const renamed = await dateOf()
+      expect(renamed! > first!).toBe(true)
+
+      // A move changes its breadcrumbs and its path.
+      const land = await createRegion({
+        name: 'Lastmod Land',
+        slug: 'lastmod-land',
+        level: 'country',
+      })
+      await pause()
+      await payload.update({
+        collection: 'regions',
+        id: own.id,
+        overrideAccess: true,
+        data: { parent: land },
+      })
+      expect((await dateOf())! > renamed!).toBe(true)
     })
 
     describe('a class leaving or joining a region’s list stamps the regions', () => {
