@@ -830,7 +830,7 @@ describe('atlasSitemap endpoint', () => {
       })
       one = await createEvent({ title: 'Lastmod One', region: city })
       other = await createEvent({ title: 'Lastmod Other', region: city })
-      // Loaded the way the preview fixture is, which records no change.
+      // Loaded the way the preview fixture is, naming no date.
       quiet = await payload
         .create({
           collection: 'regions',
@@ -1281,7 +1281,7 @@ describe('atlasSitemap endpoint', () => {
         expect(after.country! > listed.country!).toBe(true)
       })
 
-      it('dates a class restored from the trash, and the regions above it', async () => {
+      it('dates a class restored from the trash', async () => {
         const back = await createEvent({ title: 'Brought back', region: b })
         await payload.update({
           collection: 'events',

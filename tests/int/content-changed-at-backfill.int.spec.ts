@@ -25,11 +25,15 @@ describe('contentChangedAt on every page', () => {
   let city: number
   let street = 0
 
-  const createEvent = (overrides: FixtureOverrides<Event> = {}) =>
+  const createEvent = (
+    overrides: FixtureOverrides<Event> = {},
+    context: Record<string, unknown> = {},
+  ) =>
     payload
       .create({
         collection: 'events',
         overrideAccess: true,
+        context,
         data: createData<'events'>({
           title: 'Dated class',
           languages: ['en'],
@@ -212,7 +216,12 @@ describe('contentChangedAt on every page', () => {
       expect(await dateOf('events', id)).toEqual(expect.any(String))
     })
 
-    it('dates a class and a region a fixture load writes without a date', async () => {
+    it('keeps the date a fixture entry names, and dates a class or a region that names none', async () => {
+      const named = await createEvent(
+        { title: 'Named class', contentChangedAt: KEPT },
+        { fixture: true },
+      )
+      const unnamed = await createEvent({ title: 'Unnamed class' }, { fixture: true })
       const region = await payload
         .create({
           collection: 'regions',
@@ -227,6 +236,8 @@ describe('contentChangedAt on every page', () => {
           } as never,
         })
         .then((doc) => doc.id)
+      expect(await dateOf('events', named)).toBe(KEPT)
+      expect(await dateOf('events', unnamed)).toEqual(expect.any(String))
       expect(await dateOf('regions', region)).toEqual(expect.any(String))
     })
   })
