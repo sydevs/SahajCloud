@@ -1,7 +1,14 @@
 import type { InstallValues } from './templates'
 
 import type { Snippet } from '@/components/admin/CopyBlock'
-import type { AppTrackId, SiteTrack } from '@/lib/clients/site'
+import {
+  type AppTrackId,
+  type Platform,
+  SITE_TRACKS,
+  type SiteTrack,
+  type TrackFacts,
+  TRACKS,
+} from '@/lib/clients/site'
 import type { SeoCheckId } from '@/lib/clients/verification'
 import { LOCALE_CODES } from '@/lib/locales'
 
@@ -28,7 +35,7 @@ import {
  * Which family of site this is: the volunteer's first and only real choice. `app` is a mobile app's
  * only one, which nobody picks, because the record's type settles it.
  */
-export type PlatformId = 'wordpress' | 'wix' | 'squarespace' | 'custom' | 'iframe' | 'app'
+export type PlatformId = Platform
 
 /**
  * The sub-choice inside a platform, or the platform itself where there is none:
@@ -179,18 +186,11 @@ function allAt(step: StepId): CheckRouting {
   return { noReport: step, head: step, body: step, sitemap: step }
 }
 
-/** What the tab knows of a track before building its steps. */
-export interface TrackMeta {
-  platform: PlatformId
+/** How the tab names a track. */
+interface TrackWording {
   label: string
   /** Shown under the sub-choice: how a volunteer recognises their own site. A developer needs none. */
   recognise?: string
-  /**
-   * `false` where the widget cannot put a class's address in the page's URL at
-   * all — an iframe. Every other embed has class addresses, as `?atlas=` links
-   * at the least, whether or not the site can also serve `/classes/ca/ontario`.
-   */
-  classAddresses?: false
   /**
    * Why the tab asks for the site's language, on a track where nothing else
    * can tell. Absent where the page declares its own (`<html lang>`), which
@@ -198,6 +198,9 @@ export interface TrackMeta {
    */
   languageHelp?: string
 }
+
+/** What the tab knows of a track before building its steps: its facts (`TRACKS`) and its wording. */
+export type TrackMeta = TrackFacts & TrackWording
 
 export interface Track extends TrackMeta {
   id: TrackId
@@ -246,23 +249,16 @@ export const PLATFORM_RECOGNISE: Partial<Record<PlatformId, string>> = {
   iframe: 'You can paste an embed box on a page, but not add code to it.',
 }
 
-/** An app has no page of its own, so no class has an address or a search listing on one. */
-const APP_META = { platform: 'app', classAddresses: false } as const
-
-/** Every track, in the order it is offered under its platform. */
-export const TRACK_META: Record<TrackId, TrackMeta> = {
+const TRACK_WORDING: Record<TrackId, TrackWording> = {
   'wp-selfhosted': {
-    platform: 'wordpress',
     label: 'Self-hosted',
     recognise: 'Your WordPress admin has a Plugins → Add New Plugin page.',
   },
   'wp-com': {
-    platform: 'wordpress',
     label: 'WordPress.com',
     recognise: 'Your site is hosted by WordPress.com.',
   },
   wix: {
-    platform: 'wix',
     label: 'Wix',
     recognise: PLATFORM_RECOGNISE.wix,
     // The router answers before Wix renders the page, and Multilingual leaves
@@ -270,24 +266,26 @@ export const TRACK_META: Record<TrackId, TrackMeta> = {
     languageHelp: 'Search engines read your class pages in this language.',
   },
   squarespace: {
-    platform: 'squarespace',
     label: 'Squarespace',
     recognise: PLATFORM_RECOGNISE.squarespace,
   },
-  custom: { platform: 'custom', label: 'Custom site', recognise: PLATFORM_RECOGNISE.custom },
+  custom: { label: 'Custom site', recognise: PLATFORM_RECOGNISE.custom },
   iframe: {
-    platform: 'iframe',
     label: 'Iframe only',
     recognise: PLATFORM_RECOGNISE.iframe,
-    classAddresses: false,
     // A frame cannot read the page around it, so the snippet names the language.
     languageHelp: 'The map’s language. If empty, it follows each visitor’s browser.',
   },
-  'react-native': { ...APP_META, label: 'React Native' },
-  swift: { ...APP_META, label: 'Swift (iOS)' },
-  kotlin: { ...APP_META, label: 'Kotlin (Android)' },
-  'other-app': { ...APP_META, label: 'Something else' },
+  'react-native': { label: 'React Native' },
+  swift: { label: 'Swift (iOS)' },
+  kotlin: { label: 'Kotlin (Android)' },
+  'other-app': { label: 'Something else' },
 }
+
+/** Every track, in the order it is offered under its platform. */
+export const TRACK_META = Object.fromEntries(
+  SITE_TRACKS.map((id) => [id, { ...TRACKS[id], ...TRACK_WORDING[id] }]),
+) as Record<TrackId, TrackMeta>
 
 /** Which tracks sit under each platform, in the order they are offered. */
 export const TRACKS_BY_PLATFORM = Object.fromEntries(

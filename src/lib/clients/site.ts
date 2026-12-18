@@ -21,45 +21,69 @@ import { splitMountKey } from '@/lib/clients/verification'
 import type { ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
-/** What a mobile app can be written in, as the Install tab offers it. */
-export const APP_TRACK_IDS = ['react-native', 'swift', 'kotlin', 'other-app'] as const
-
-export type AppTrackId = (typeof APP_TRACK_IDS)[number]
-
-/** Everything the Install tab has a track for, as `site.track` stores it. */
-export const SITE_TRACKS = [
-  'custom',
-  'wp-selfhosted',
-  'wp-com',
-  'wix',
-  'squarespace',
-  'iframe',
-  ...APP_TRACK_IDS,
-] as const
-
-export type SiteTrack = (typeof SITE_TRACKS)[number]
-
-const UNLISTED_TRACKS: SiteTrack[] = ['squarespace', 'iframe', ...APP_TRACK_IDS]
-
-/**
- * Whether a track can give a class a search listing of its own: not an app, not an iframe,
- * and not Squarespace, whose own canonical tag sends every class address back
- * to the page. The search checks run only where it can, since elsewhere they
- * could only fail, and the Install tab leaves its Search listings row out.
- */
-export function hasSearchListings(track: SiteTrack | null | undefined): boolean {
-  return !track || !UNLISTED_TRACKS.includes(track)
+/** What every part of the CMS knows of a track. The Install tab adds its wording (`TRACK_META`). */
+export interface TrackFacts {
+  platform: 'custom' | 'wordpress' | 'wix' | 'squarespace' | 'iframe' | 'app'
+  /**
+   * Whether a class can have a search listing of its own. Not in an app or an iframe, and not on
+   * Squarespace, whose own canonical tag sends every class address back to the page. The search
+   * checks run only where it can, since elsewhere they could only fail.
+   */
+  searchListings: boolean
+  /**
+   * Whether the widget can put a class's address in the page's URL at all: not in an iframe or an
+   * app. Every other embed has class addresses, as `?atlas=` links at the least.
+   */
+  classAddresses: boolean
+  /**
+   * Whether the host asks the CMS in `Clients.language` rather than in its page's own language:
+   * the Wix router answers before Wix renders the page, and Wix Multilingual leaves the main
+   * language out of the address it hands over. The search checks then compare in the setting.
+   */
+  asksInSiteLanguage: boolean
 }
 
-/**
- * Whether the host asks the CMS in `Clients.language` rather than in its page's
- * own language: the Wix router answers before Wix renders the page, and Wix
- * Multilingual leaves the main language out of the address it hands over. The
- * search checks then compare in the setting and check the setting against the
- * page. Every such track asks for the language (`TrackMeta.languageHelp`).
- */
+const SITE = { searchListings: true, classAddresses: true, asksInSiteLanguage: false } as const
+const APP = {
+  platform: 'app',
+  searchListings: false,
+  classAddresses: false,
+  asksInSiteLanguage: false,
+} as const
+
+/** Every track, as `site.track` stores it. Its order is the stored enum's. */
+export const TRACKS = {
+  custom: { ...SITE, platform: 'custom' },
+  'wp-selfhosted': { ...SITE, platform: 'wordpress' },
+  'wp-com': { ...SITE, platform: 'wordpress' },
+  wix: { ...SITE, platform: 'wix', asksInSiteLanguage: true },
+  squarespace: { ...SITE, platform: 'squarespace', searchListings: false },
+  iframe: { ...SITE, platform: 'iframe', searchListings: false, classAddresses: false },
+  'react-native': APP,
+  swift: APP,
+  kotlin: APP,
+  'other-app': APP,
+} as const satisfies Record<string, TrackFacts>
+
+export type SiteTrack = keyof typeof TRACKS
+
+export const SITE_TRACKS = Object.keys(TRACKS) as SiteTrack[]
+
+export type Platform = TrackFacts['platform']
+
+/** What a mobile app can be written in, as the Install tab offers it. */
+export type AppTrackId = {
+  [Id in SiteTrack]: (typeof TRACKS)[Id]['platform'] extends 'app' ? Id : never
+}[SiteTrack]
+
+/** `TrackFacts.searchListings`, for a track not chosen yet too. */
+export function hasSearchListings(track: SiteTrack | null | undefined): boolean {
+  return !track || TRACKS[track].searchListings
+}
+
+/** `TrackFacts.asksInSiteLanguage`, for a track not chosen yet too. */
 export function asksInSiteLanguage(track: SiteTrack | null | undefined): boolean {
-  return track === 'wix'
+  return Boolean(track && TRACKS[track].asksInSiteLanguage)
 }
 
 /**

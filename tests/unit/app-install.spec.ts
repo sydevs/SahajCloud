@@ -9,7 +9,7 @@ import {
 import { appSteps } from '@/components/admin/InstallGuide/steps/appSteps'
 import { mapSite } from '@/lib/clients/mapSite'
 import { APP_QUIET_DAYS, isQuiet } from '@/lib/clients/quietApp'
-import { APP_TRACK_IDS, type AppTrackId } from '@/lib/clients/site'
+import { type AppTrackId, SITE_TRACKS, TRACKS } from '@/lib/clients/site'
 
 const NOW = new Date()
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString()
@@ -82,7 +82,7 @@ describe('an app’s install', () => {
 })
 
 describe('appSteps', () => {
-  const tracks = [...APP_TRACK_IDS]
+  const tracks = SITE_TRACKS.filter((id): id is AppTrackId => TRACKS[id].platform === 'app')
   const text = (track: AppTrackId) =>
     JSON.stringify(appSteps(track, { apiKey: 'key-1', widgetUrl: 'https://atlas.test/' }))
 
