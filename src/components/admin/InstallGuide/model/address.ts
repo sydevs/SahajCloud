@@ -1,7 +1,13 @@
 import type { Notice, TrackId } from '../steps/trackMeta'
 
+import { PLATFORM_LABELS } from '../steps/trackMeta'
+
 import { isValidWixPrefix } from '@/lib/atlas/wixPrefix'
+import type { Platform } from '@/lib/clients/site'
 import { siteHosts, TRACKS } from '@/lib/clients/site'
+
+/** The platforms whose atlas address is one lowercase word after the domain. */
+const ONE_LEVEL_PLATFORMS: Platform[] = ['wix', 'squarespace']
 
 /**
  * What a site's own address already tells us, before anything is installed.
@@ -65,7 +71,7 @@ export function hostHints(args: {
 }
 
 /** The atlas address as the tab uses it, read off whatever the volunteer pasted. */
-export interface AtlasAddress {
+interface AtlasAddress {
   /**
    * The page's path, or `null` while there is a problem. This is what reports
    * are matched on and what the steps name, so a whole URL and a bare path for
@@ -90,16 +96,7 @@ export interface AtlasAddress {
  * mount's** — the route endpoint trusts that the router sits at the mount the client designated —
  * so the tab reopens on the saved address (`site`).
  */
-export function readAtlasAddress(
-  input: string,
-  options: {
-    /**
-     * The platform whose address is one lowercase word after the domain — a Wix
-     * router prefix, a Squarespace URL slug — named for the message.
-     */
-    oneLevel?: string
-  } = {},
-): AtlasAddress {
+export function readAtlasAddress(input: string, trackId?: TrackId): AtlasAddress {
   const trimmed = input.trim()
   const fail = (problem: string, url?: URL): AtlasAddress => ({
     path: null,
@@ -137,7 +134,8 @@ export function readAtlasAddress(
   // ⚠ **A Wix or Squarespace address is one lowercase segment.** A Wix router
   // prefix is exactly that, and a Squarespace URL slug takes no slash and no
   // capital, so any other address could never be the page the steps build.
-  const { oneLevel } = options
+  const platform = trackId ? TRACKS[trackId].platform : undefined
+  const oneLevel = platform && ONE_LEVEL_PLATFORMS.includes(platform) ? PLATFORM_LABELS[platform] : null
   if (oneLevel) {
     if (segments.length !== 1) {
       return fail(`On ${oneLevel}, use one word after your domain, like /classes.`, url)

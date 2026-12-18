@@ -29,7 +29,6 @@ import { alreadyVerified, buildInstallModel } from '../model/installModel'
 import { buildMilestones, type RegionStanding } from '../model/milestones'
 import { tracksFor } from '../steps/steps'
 import {
-  PLATFORM_LABELS,
   SURFACE_WORDING,
   TRACK_META,
   TRACKS_BY_PLATFORM,
@@ -108,12 +107,8 @@ export function useInstall(props: InstallGuideProps) {
   const lastRead = useRef<string | null>(null)
 
   const address = useMemo(
-    () =>
-      readAtlasAddress(addressInput, {
-        oneLevel:
-          platform === 'wix' || platform === 'squarespace' ? PLATFORM_LABELS[platform] : undefined,
-      }),
-    [addressInput, platform],
+    () => readAtlasAddress(addressInput, track ?? undefined),
+    [addressInput, track],
   )
   const atlasPath = address.path
 
