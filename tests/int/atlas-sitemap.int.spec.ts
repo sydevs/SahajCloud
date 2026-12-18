@@ -1249,7 +1249,10 @@ describe('atlasSitemap endpoint', () => {
       })
 
       it('stamps nothing for trashing a class that had already finished, and the old regions when an edit finishes one', async () => {
-        const over = { firstDate: '2020-05-01T10:00:00.000Z', firstDate_tz: 'Europe/London' }
+        const over = {
+          firstDate: '2020-05-01T10:00:00.000Z',
+          firstDate_tz: 'Europe/London' as const,
+        }
         const past = await createEvent({ title: 'Long over', region: b, schedule: over })
         const before = await regionDates()
         await pause5()
