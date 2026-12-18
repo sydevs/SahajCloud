@@ -49,7 +49,9 @@ const EVENT_SELECT: SelectType = {
  * stands in only for a row written beneath the hooks, which never claims a change that did not
  * happen.
  */
-function newestOf(docs: readonly { contentChangedAt?: string | null; createdAt: string }[]): string {
+function newestOf(
+  docs: readonly { contentChangedAt?: string | null; createdAt: string }[],
+): string {
   return docs.reduce((newest, doc) => {
     const date = doc.contentChangedAt ?? doc.createdAt
     return date > newest ? date : newest

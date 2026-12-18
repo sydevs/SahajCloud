@@ -191,8 +191,6 @@ export const stampContentChange =
         (field) => field.name in data && differs(data[field.name], row[field.name], field),
       )
     return stamp(
-      changed
-        ? new Date().toISOString()
-        : (row.contentChangedAt ?? originalDoc.createdAt ?? null),
+      changed ? new Date().toISOString() : (row.contentChangedAt ?? originalDoc.createdAt ?? null),
     )
   }

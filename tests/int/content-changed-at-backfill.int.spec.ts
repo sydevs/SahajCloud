@@ -9,11 +9,11 @@ import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { up } from '@/migrations/20261218_150500_backfill_content_changed_at'
+import type { Event } from '@/payload-types'
 
 import { createData, testData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
-import type { Event } from '@/payload-types'
 
 const KEPT = '2026-12-01T00:00:00.000Z'
 
