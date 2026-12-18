@@ -1,10 +1,12 @@
 import type { FieldPaths, PayloadRequest, ServerComponentProps } from 'payload'
 
+import { ownerForRegion } from '@/lib/atlas/regionOwners'
 import { canHoldRegion, cannotHoldRegion } from '@/lib/clients/regionClaim'
+import { primaryPageUrl } from '@/lib/clients/site'
 import { relationId } from '@/lib/utilities/relationId'
 import { isAdminManager } from '@/plugins/access'
 
-import { type RegionLinks, RegionOwnershipStatus } from './RegionOwnershipStatus'
+import { type RegionLinks, RegionOwnershipStatus, type SiteRef } from './RegionOwnershipStatus'
 import { loadInstallRecord } from '../InstallGuide/installRecord'
 
 /**
@@ -41,11 +43,26 @@ async function loadRegionLinks(
       regionName,
       state: 'held',
       clientId: id,
-      holder: holder.label,
+      holder: { name: holder.label, url: primaryPageUrl(holder.site) },
       movable: canHoldRegion(client),
     }
   }
-  return { region, regionName, state: 'unclaimed' }
+  return { region, regionName, state: 'unclaimed', opensOn: await opensOn(req, region, id) }
+}
+
+/** Where a region no website claims opens instead: its nearest claimed parent's site, else the fallback. */
+async function opensOn(req: PayloadRequest, region: number, self: number): Promise<SiteRef | null> {
+  const owner = await ownerForRegion(req, region)
+  if (!owner || owner.clientId === self) return null
+  const site = await req.payload.findByID({
+    collection: 'clients',
+    id: owner.clientId,
+    depth: 0,
+    select: { label: true },
+    overrideAccess: true,
+    disableErrors: true,
+  })
+  return { name: site?.label ?? owner.domain, url: `https://${owner.domain}${owner.mount}` }
 }
 
 /**

@@ -10,16 +10,19 @@ import styles from './RegionOwnership.module.css'
 import { refusalMessage, sendJson } from '../helpers/payloadApi'
 import InfoBanner from '../InfoBanner'
 
+/** Another website, by its internal name and the page the map is on. */
+export type SiteRef = { name: string; url: string | null }
+
 /** Who holds the saved region's atlas links. `region` is the id the answer is about. */
 export type RegionLinks = { region: number | null } & (
   | { state: 'owned'; regionName: string | null }
-  | { state: 'unclaimed' | 'unable'; regionName: string }
+  | { state: 'unable'; regionName: string }
+  | { state: 'unclaimed'; regionName: string; opensOn: SiteRef | null }
   | {
       state: 'held'
       regionName: string
       clientId: number
-      /** The internal name of the website holding them. */
-      holder: string
+      holder: SiteRef
       /** Whether this website's map is confirmed, so the links may move. */
       movable: boolean
     }
@@ -74,14 +77,23 @@ function LinksBanner({ links }: { links: RegionLinks }) {
           }
           type="success"
         >
-          {links.regionName === null
-            ? 'This covers every region that has no website of its own.'
-            : 'When someone picks one of these classes on the map, they come here.'}
+          Google will be told that this website is the official site for classes in{' '}
+          {links.regionName ?? 'regions without a website of their own'}.
         </InfoBanner>
       )
     case 'unclaimed':
       return (
-        <InfoBanner title={`Classes in ${links.regionName} don’t open on any website yet`}>
+        <InfoBanner
+          title={
+            links.opensOn ? (
+              <>
+                Classes in {links.regionName} open on <SiteName site={links.opensOn} /> for now
+              </>
+            ) : (
+              `Classes in ${links.regionName} don’t open on any website yet`
+            )
+          }
+        >
           They will open here once the Install tab shows this website’s map is working.
         </InfoBanner>
       )
@@ -113,7 +125,11 @@ function LinksBanner({ links }: { links: RegionLinks }) {
                 ? { label: 'Use this website instead', onClick: () => openModal(MODAL_SLUG) }
                 : undefined
             }
-            title={`Classes in ${regionName} open on ${holder}`}
+            title={
+              <>
+                Classes in {regionName} open on <SiteName site={holder} />
+              </>
+            }
             type="warning"
           >
             {movable
@@ -123,8 +139,8 @@ function LinksBanner({ links }: { links: RegionLinks }) {
           <ConfirmationModal
             body={
               <p>
-                Classes in {regionName} will open here instead of on {holder}. We don’t tell anyone
-                about this, so please let the people who look after {holder} know.
+                Classes in {regionName} will open here instead of on {holder.name}. We don’t tell
+                anyone about this, so please let the people who look after {holder.name} know.
               </p>
             }
             confirmingLabel="Switching…"
@@ -137,4 +153,18 @@ function LinksBanner({ links }: { links: RegionLinks }) {
       )
     }
   }
+}
+
+/** `We Meditate (wemeditate.com/map)`, the address a link to the page. */
+function SiteName({ site }: { site: SiteRef }) {
+  if (!site.url) return <>{site.name}</>
+  return (
+    <>
+      {site.name} (
+      <a href={site.url} rel="noreferrer" target="_blank">
+        {site.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+      </a>
+      )
+    </>
+  )
 }
