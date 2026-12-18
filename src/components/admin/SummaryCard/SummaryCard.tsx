@@ -16,17 +16,14 @@ export function SummaryCard({
   items,
   children,
   link,
-  stacked,
 }: {
   items: SummaryCardItem[]
   children?: React.ReactNode
   link?: { href: string; label: React.ReactNode }
-  /** Each label above its value, divided from the next — for a label as long as a question. */
-  stacked?: boolean
 }): React.ReactElement {
   return (
     <div className={styles.card}>
-      <dl className={stacked ? `${styles.list} ${styles.stacked}` : styles.list}>
+      <dl className={styles.list}>
         {items.map((item, index) => (
           <React.Fragment key={index}>
             <dt>{item.label}</dt>

@@ -16,7 +16,6 @@ import styles from './EventRegistrations.module.css'
 import { CenteredNotice } from '../CenteredNotice'
 import { FilterTabs, QueryPager } from '../helpers/listControls'
 import { StackedTable } from '../helpers/stackedTable'
-import { SummaryCard } from '../SummaryCard'
 
 const FILTERS: Record<RegistrationFilter, { label: string; icon: ReactNode; empty: string }> = {
   accepted: { label: 'Accepted', icon: <CheckIcon />, empty: 'No accepted registrations yet' },
@@ -82,7 +81,7 @@ export function RegistrationsList({
 }) {
   const { counts, eventCount, filter, registrations } = data
   const rows = registrations.docs
-  const { openModal } = useModal()
+  const { closeModal, openModal } = useModal()
   const [selected, setSelected] = useState<null | RegistrationRow>(null)
 
   // A filter with nothing under it is a tab that only ever opens an empty
@@ -196,7 +195,27 @@ export function RegistrationsList({
         )}
       </div>
       {/* Mounted whatever is selected, or it opens without its slide (docs/rules/admin-ui.md). */}
-      <Drawer className={styles.drawer} slug={DRAWER_SLUG} title={selected ? nameOf(selected) : ''}>
+      <Drawer
+        className={styles.drawer}
+        Header={
+          // Payload's own header markup, with the email under the name.
+          <div className="drawer__header">
+            <div className={styles.headerTitle}>
+              <h2 className="drawer__header__title">{selected ? nameOf(selected) : ''}</h2>
+              {selected?.email && <p className={styles.subheading}>{selected.email}</p>}
+            </div>
+            <button
+              aria-label="Close"
+              className="drawer__header__close"
+              onClick={() => closeModal(DRAWER_SLUG)}
+              type="button"
+            >
+              <XIcon />
+            </button>
+          </div>
+        }
+        slug={DRAWER_SLUG}
+      >
         {selected === null ? null : <RegistrationDetails row={selected} />}
       </Drawer>
     </>
@@ -213,13 +232,12 @@ function RegistrationDetails({ row }: { row: RegistrationRow }) {
   })
   return (
     <div className={styles.details}>
-      <SummaryCard
-        items={[
-          { label: 'Email', value: row.email },
-          ...row.answers.map(({ label, value }) => ({ label, value })),
-        ]}
-        stacked
-      />
+      {row.answers.map(({ label, value }) => (
+        <figure key={label} className={styles.answer}>
+          <figcaption>{label}</figcaption>
+          <blockquote>{value}</blockquote>
+        </figure>
+      ))}
       {row.email && (
         <Button buttonStyle="primary" el="anchor" margin={false} size="medium" url={replyHref}>
           Reply by email
