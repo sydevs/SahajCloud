@@ -11,7 +11,7 @@ import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
 
-import { type BannerContent, installBanners, installNeedsAttention } from './model/banners'
+import { type BannerContent, installBanners, SITUATIONS } from './model/banners'
 import { installForRecord } from './model/installModel'
 import { type Milestone, type RegionStanding } from './model/milestones'
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
@@ -111,7 +111,7 @@ export const loadInstallRecord = cache(
       region,
       holder,
       banners: installBanners(model),
-      attention: installNeedsAttention(model),
+      attention: !SITUATIONS[model.situation].healthy,
       milestones,
     }
   },

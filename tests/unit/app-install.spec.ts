@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  installBanners,
-  installNeedsAttention,
-} from '@/components/admin/InstallGuide/model/banners'
+import { installBanners, SITUATIONS } from '@/components/admin/InstallGuide/model/banners'
 import { buildInstallModel } from '@/components/admin/InstallGuide/model/installModel'
 import { buildMilestones } from '@/components/admin/InstallGuide/model/milestones'
 import { appSteps } from '@/components/admin/InstallGuide/steps/appSteps'
@@ -39,7 +36,7 @@ const read = (report: null | { channel?: boolean; lastSeen: string }) => {
     region: { name: null, fallback: false, heldBy: null },
   })
   return {
-    attention: installNeedsAttention(model),
+    attention: !SITUATIONS[model.situation].healthy,
     banner: installBanners(model)[0]?.type,
     states: milestones.map((milestone) => milestone.state),
   }

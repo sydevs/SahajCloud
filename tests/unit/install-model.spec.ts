@@ -7,8 +7,7 @@ import { describe, expect, it } from 'vitest'
 import {
   checkOutcome,
   installBanners,
-  installNeedsAttention,
-  installSettled,
+  SITUATIONS,
 } from '../../src/components/admin/InstallGuide/model/banners'
 import {
   alreadyVerified,
@@ -207,7 +206,7 @@ describe('buildInstallModel — the situation', () => {
       verification: verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) }),
     })
     expect(model.situation).toBe('live-search-problems')
-    expect(model.failures).toHaveLength(1)
+    expect(model.searchProblems).toBe(1)
   })
 
   it('reports a confirmed failure as failed, not as still waiting', () => {
@@ -337,7 +336,7 @@ describe('buildInstallModel — what each step says', () => {
     expect(model.stepStatus[TRACK.checks.body]).toBeUndefined()
     // The router-code step is implied by the detected map after it, never failed by the skip.
     expect(model.stepStatus[TRACK.checks.sitemap]).toEqual({ state: 'done', messages: [] })
-    expect(model.failures).toEqual([])
+    expect(model.searchProblems).toBe(0)
   })
 
   it('marks a language mismatch on the setting, not on a step', () => {
@@ -829,7 +828,7 @@ describe('a track with no search listings', () => {
       pages: atPage(failing),
     })
     expect(model.situation).toBe('live-unlisted')
-    expect(model.failures).toEqual([])
+    expect(model.searchProblems).toBe(0)
     expect(model.stepStatus.snippet?.state).toBe('pass')
   })
 
@@ -861,7 +860,7 @@ describe('a track with no search listings', () => {
       pages: atPage(failing),
     })
     expect(model.situation).toBe('live-unlisted')
-    expect(model.failures).toEqual([])
+    expect(model.searchProblems).toBe(0)
   })
 
   it('reports a clean check, not search problems', () => {
@@ -938,7 +937,7 @@ describe('buildInstallModel — an embed too small to browse in', () => {
   it('raises warnings with no search problem to redo', () => {
     const model = build(narrow())
     expect(model.situation).toBe('live-no-room')
-    expect(model.failures).toEqual([])
+    expect(model.searchProblems).toBe(0)
   })
 
   /**
@@ -955,13 +954,13 @@ describe('buildInstallModel — an embed too small to browse in', () => {
   // The box is the host page's own layout: no report and no check moves it, so the tab's poll
   // has nothing left to find and must stop, as it does for a clean install.
   it('lets the tab stop polling, since nothing it reads can change the box', () => {
-    expect(installSettled(build(narrow()))).toBe(true)
-    expect(installSettled(build(verified()))).toBe(true)
+    expect(SITUATIONS[build(narrow()).situation].settled).toBe(true)
+    expect(SITUATIONS[build(verified()).situation].settled).toBe(true)
   })
 
   it('keeps polling while a search check is failing', () => {
     const model = build(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) }))
-    expect(installSettled(model)).toBe(false)
+    expect(SITUATIONS[model.situation].settled).toBe(false)
   })
 
   it('warns about nothing for an embed the atlas has room in', () => {
@@ -1051,7 +1050,7 @@ describe('INSTALL_PROBLEMS — the banner order is the progress order', () => {
   })
 })
 
-describe('installNeedsAttention — what a surface outside the tab raises', () => {
+describe('SITUATIONS[…].healthy — what a surface outside the tab raises', () => {
   const build = (verification: MapPageRecord | null) =>
     buildInstallModel({
       nominatedPages: null,
@@ -1061,22 +1060,21 @@ describe('installNeedsAttention — what a surface outside the tab raises', () =
       pages: atPage(verification),
     })
 
+  const healthy = (verification: MapPageRecord | null) =>
+    SITUATIONS[build(verification).situation].healthy
+
   it('says nothing about an install that is live with nothing standing', () => {
-    expect(installNeedsAttention(build(verified()))).toBe(false)
+    expect(healthy(verified())).toBe(true)
   })
 
   it('raises an install that has not begun, and one with a problem standing', () => {
-    expect(installNeedsAttention(build(null))).toBe(true)
+    expect(healthy(null)).toBe(false)
     expect(
-      installNeedsAttention(
-        build(verified({ verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } } })),
-      ),
-    ).toBe(true)
-    expect(
-      installNeedsAttention(
-        build(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) })),
-      ),
-    ).toBe(true)
+      healthy(verified({ verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } } })),
+    ).toBe(false)
+    expect(healthy(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) }))).toBe(
+      false,
+    )
   })
 })
 

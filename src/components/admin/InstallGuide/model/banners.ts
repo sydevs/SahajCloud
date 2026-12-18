@@ -59,7 +59,17 @@ export const SITUATIONS: Record<
   InstallSituation,
   {
     live: boolean
+    /**
+     * Nothing the tab reads can change without a person, so its poll may stop. A confirmed
+     * install, or one whose only problem is the element's size — which no report and no check can
+     * move, since it is the host page's own layout. "Check again" is the way back from either.
+     */
     settled: boolean
+    /**
+     * Nothing here is worth raising where the volunteer did not come to look, so a surface outside
+     * the Install tab shows nothing. `verifying` never reaches such a surface: the busy flag is
+     * one visit's.
+     */
     healthy: boolean
     banners: (model: InstallModel) => BannerContent[]
   }
@@ -283,27 +293,4 @@ export function checkOutcome(args: {
     title: 'Could not run the check',
     text: 'Nothing was changed. Try again in a moment.',
   }
-}
-
-/**
- * Whether nothing the tab reads can change without a person, so its poll may stop.
- *
- * A confirmed install, or one whose only problem is the element's size — which no report and no
- * check can move, since it is the host page's own layout. Polling on would be hundreds of
- * document reads an hour saying the same thing, which is what the poll's settle test exists to
- * avoid. "Check again" is the way back from either.
- */
-export function installSettled(model: InstallModel): boolean {
-  return SITUATIONS[model.situation].settled
-}
-
-/**
- * Whether anything about this install is worth raising where the volunteer did not come to look.
- *
- * Everything but a live install with nothing broken — so a surface outside the Install tab
- * shows the same banners the tab does, and shows none once there is nothing to say. `verifying`
- * cannot reach such a surface: the busy flag is one visit's.
- */
-export function installNeedsAttention(model: InstallModel): boolean {
-  return !SITUATIONS[model.situation].healthy
 }

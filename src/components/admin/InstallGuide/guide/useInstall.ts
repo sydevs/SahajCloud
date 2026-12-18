@@ -24,7 +24,7 @@ import type { Client } from '@/payload-types'
 
 import { useSiteSave } from './useSiteSave'
 import { hostHints, readAtlasAddress } from '../model/address'
-import { type BannerContent, checkOutcome, installSettled } from '../model/banners'
+import { type BannerContent, checkOutcome, SITUATIONS } from '../model/banners'
 import { alreadyVerified, buildInstallModel } from '../model/installModel'
 import { buildMilestones, type RegionStanding } from '../model/milestones'
 import { tracksFor } from '../steps/steps'
@@ -282,8 +282,8 @@ export function useInstall(props: InstallGuideProps) {
 
   // The poll. Re-reading the record turns a report arriving on the volunteer's own
   // site into a confirmed install with nothing clicked. ⚠ It stops once nothing it reads can
-  // change without a person (`installSettled`), or an open tab costs 360 reads an hour.
-  const settled = installSettled(model)
+  // change without a person (`SITUATIONS[…].settled`), or an open tab costs 360 reads an hour.
+  const settled = SITUATIONS[model.situation].settled
   useEffect(() => {
     if (settled) return
     const timer = setInterval(() => void reread(), POLL_MS)
