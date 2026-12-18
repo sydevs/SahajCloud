@@ -106,5 +106,5 @@ admin create link (`regions/create?parent=12&level=venue`). The param is the fie
 opts in by calling one, so a link fills only what a collection chose to allow. `adminCreatePath` builds the
 link, and `NewChildDocumentButton` links to it.
 
-⚠ **A field its `admin.condition` hides is not judged on save.** Seed such a field only while its condition
+⚠ **A field hidden by its `admin.condition` is not judged on save.** Seed such a field only while its condition
 holds, as `Regions.parent` does by asking the level it is seeded with.

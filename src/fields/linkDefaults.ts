@@ -17,7 +17,7 @@ const param = ({ req }: Args, name: string): string | undefined => {
  *
  * ⚠ **A field opts in by calling this or `optionFromLink`, so a crafted link sets only what a
  * collection chose to allow.** It only seeds the form. Access and `filterOptions` judge the value
- * on save, but not for a field its `admin.condition` hides (`Regions.parent`), so seed a
+ * on save, but not for a field hidden by its `admin.condition` (`Regions.parent`), so seed a
  * conditional field only while its condition holds.
  */
 export const idFromLink =
