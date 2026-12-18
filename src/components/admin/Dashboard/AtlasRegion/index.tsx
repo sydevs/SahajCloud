@@ -2,13 +2,18 @@ import type { PayloadRequest } from 'payload'
 
 import { SetStepNav } from '@payloadcms/ui'
 
+import { managerRoles } from '@/lib/notifications/managerRoles'
+import { isManager } from '@/plugins/access/adminOnly'
+
 import { getAtlasRegionData } from './data'
 import { CenteredNotice } from '../../CenteredNotice'
+import { loadManagerRegistrations, parseRegistrationQuery } from '../../EventRegistrations/data'
 import styles from '../shared/Dashboard.module.css'
 import { AddProgramButton, HomeHeader } from '../shared/HomeHeader'
 import { parseDashboardQuery } from '../shared/model'
 import { OpenItemsList } from '../shared/OpenItemsList'
 import { RegionOverviewTable } from '../shared/RegionOverviewTable'
+import { RegistrationsSection } from '../shared/RegistrationsSection'
 import { SectionTabs } from '../shared/SectionTabs'
 import { StatTiles } from '../shared/StatTiles'
 
@@ -23,7 +28,15 @@ type AtlasRegionProps = {
  * anything is read.
  */
 export default async function AtlasRegion({ req, searchParams }: AtlasRegionProps) {
-  const data = await getAtlasRegionData(req, parseDashboardQuery(searchParams))
+  const query = parseDashboardQuery(searchParams)
+  // A region manager who runs classes of their own reads those registrants
+  // here; the region's other classes stay their own managers' (#1069).
+  const runsEvents = isManager(req.user) && managerRoles(req.user).includes('program')
+  const showRegistrations = runsEvents && query.section === 'registrations'
+  const [data, registrations] = await Promise.all([
+    getAtlasRegionData(req, query),
+    showRegistrations ? loadManagerRegistrations(req, parseRegistrationQuery(searchParams)) : null,
+  ])
   if (!data.allowed) {
     return (
       <CenteredNotice fullHeight title="You don’t look after this region">
@@ -45,15 +58,26 @@ export default async function AtlasRegion({ req, searchParams }: AtlasRegionProp
       <StatTiles label="Verification health" tiles={statistics.health} />
       <StatTiles label="Statistics" note="Last 30 days" tiles={statistics.analytics} />
       <SectionTabs
-        active={items.query.section}
+        active={
+          showRegistrations
+            ? 'registrations'
+            : items.query.section === 'regions'
+              ? 'regions'
+              : 'items'
+        }
         progress={items.progress}
         tabs={[
           { count: items.progress?.open ?? items.counts.all, label: 'Open items', value: 'items' },
           { count: null, label: 'Regions overview', value: 'regions' },
+          ...(runsEvents
+            ? [{ count: null, label: 'Registrations', value: 'registrations' as const }]
+            : []),
         ]}
       />
       {items.query.section === 'regions' ? (
         <RegionOverviewTable label="Region" rows={regions} subtree />
+      ) : showRegistrations ? (
+        <RegistrationsSection data={registrations} />
       ) : (
         <OpenItemsList
           data={items}

@@ -223,6 +223,13 @@ describe('Atlas overview', () => {
       ])
     })
 
+    /** `user-submissions` stays admin-only, so the tile opens the home's own list. */
+    it('links the Registrations tile to the home’s Registrations section', async () => {
+      const data = await getAtlasManagerData(await reqAs(programManager), QUERY)
+      const tile = data.statistics.analytics.find(({ key }) => key === 'registrations')
+      expect(tile?.path).toBe('?section=registrations')
+    })
+
     /** Recommendations are advice, so they never move the meter. */
     it('counts the overdue listing against progress and the recommendations against nothing', async () => {
       const data = await getAtlasManagerData(await reqAs(programManager), QUERY)

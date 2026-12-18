@@ -29,7 +29,7 @@ export const PAGE_LIMITS = [10, 25, 50, 100]
 const DEFAULT_LIMIT = 50
 
 /** The section a home is showing — its own tabs, not the filter row's. */
-const DASHBOARD_SECTIONS = ['items', 'regions'] as const
+const DASHBOARD_SECTIONS = ['items', 'regions', 'registrations'] as const
 export type DashboardSection = (typeof DASHBOARD_SECTIONS)[number]
 
 export type DashboardQuery = {
@@ -67,7 +67,8 @@ export function parseDashboardQuery(
 /**
  * A section tab's link. It keeps the rest of the query — `region` above all,
  * or a region home falls back to the reader's whole scope — and drops `page`,
- * which belongs to the section being left.
+ * which belongs to the section being left. A `filter` one section does not
+ * know falls back to its own first filter.
  */
 export function sectionHref(search: string, section: DashboardSection): string {
   const params = new URLSearchParams(search)

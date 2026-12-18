@@ -113,8 +113,11 @@ export interface StatTile {
   change: null | number
   /** Which way the change is good news, so a reader can tell better from worse. */
   better?: 'down' | 'up'
-  /** The admin list of what the tile counts, under the admin route; absent where the reader has none. */
-  path?: `/${string}`
+  /**
+   * The list of what the tile counts, under the admin route — a collection's
+   * list, or a section of the home itself; absent where the reader has none.
+   */
+  path?: `/${string}` | `?${string}`
 }
 
 /** How far back a missing day may be covered by an older snapshot. */
@@ -249,6 +252,9 @@ export async function loadStatistics(args: OverviewArgs): Promise<OverviewStatis
         label: 'Registrations',
         value: signupsNow,
         change: signupsNow - signupsPrevious,
+        // A program manager's tile opens their home's own list (#1069 keeps
+        // `user-submissions` admin-only); a region's spans other managers' classes.
+        ...(scope.role === 'program' && { path: '?section=registrations' as const }),
         ...(readsSubmissions && {
           path: listPath('user-submissions', [
             { type: { equals: 'registration' } },

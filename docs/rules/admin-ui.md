@@ -141,6 +141,8 @@ A module several components share, rather than one a collection registers, goes 
 
 **Every number on a tab is a `CountBadge`** (`helpers/CountBadge.tsx`): Payload's own Versions counter, `pill-version-count`, so a count matches the header's Versions count in every tab state, on a document tab, a Tabs field's tab (which its module shades, since Payload shades only a document tab's) and `FilterTabs` alike. One line in `custom.scss` gives Payload's own Versions count the same size. A `tone` paints it in that tone's surface. Its users are the Registrations tab, `FilterTabs`, the dashboard's `SectionTabs`, and a translations global's tabs.
 
+**The Registrations list is one component for two places** (`EventRegistrations/RegistrationsList.tsx`): an event's own tab, and a home's Registrations section across every event the reader runs, which adds the Event column. A row's answers sit behind an "N answers" button that opens a `Drawer` with the whole registration, since each answer runs to 2000 characters and `user-submissions` has no record page a manager may open.
+
 **A document tab's count is a `tab.Pill`** — a server component rendered beside the label, as the Versions tab's is. It is handed `req` but no document id, so it reads the id `Root` resolved from `req.routeParams`. The Registrations tab's pill (`EventRegistrations/RegistrationsPill.tsx`) counts **accepted** registrations — pending ones are not confirmed yet — behind the same gate as its view, which also serves the accepted rows as a CSV (`GET /api/events/:id/registrations/csv`, admin-panel only, so not in the OpenAPI spec).
 
 ## A server field component owes its own read gate (#1126)
