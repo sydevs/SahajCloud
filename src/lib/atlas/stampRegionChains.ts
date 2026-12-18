@@ -1,11 +1,12 @@
 import type { PayloadRequest } from 'payload'
 
-import { getRegionTree, reloadRegionTree } from '@/lib/atlas/regionTree'
+import { getRegionTree } from '@/lib/atlas/regionTree'
 
 /**
  * Stamp `regionIds` and every ancestor of each, in the write's transaction (`req`). The
- * region tree is read only once a region is named; one that cannot be read stamps the regions
- * named alone, and a region the request's tree predates is looked for in a fresh one.
+ * region tree is read only once a region is named, and a region it cannot place — one created
+ * after this request memoized it — is stamped on its own, as is every region if the tree cannot
+ * be read at all.
  */
 export async function stampRegionChains(
   req: PayloadRequest,
@@ -17,8 +18,7 @@ export async function stampRegionChains(
 
   let ids = leaves
   try {
-    let { chainById } = await getRegionTree(req)
-    if (leaves.some((id) => !chainById.has(id))) ({ chainById } = await reloadRegionTree(req))
+    const { chainById } = await getRegionTree(req)
     ids = leaves.flatMap((id) => chainById.get(id) ?? [id])
   } catch (error) {
     req.payload.logger.warn({ err: error, msg: 'Region ancestry unreadable; stamping the leaves' })

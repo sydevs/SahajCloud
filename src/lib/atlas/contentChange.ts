@@ -10,12 +10,7 @@ import type {
 import { hasDraftsEnabled } from 'payload/shared'
 
 import { isRecord } from '@/lib/utilities/isRecord'
-import {
-  isEmptyRichText,
-  isEmptyText,
-  ROWS_SUFFIX,
-  withholdsRows,
-} from '@/plugins/translatableFields/resolve'
+import { isEmptyRow, ROWS_SUFFIX, withholdsRows } from '@/plugins/translatableFields/resolve'
 import { asSystemReq } from '@/plugins/usage/hooks'
 
 /**
@@ -58,12 +53,6 @@ export async function readPublishedRow(
   })
   return row as unknown as Record<string, unknown>
 }
-
-/** A translation row with nothing in it: a manager's read pads one per language offered. */
-const isEmptyRow = (row: unknown): boolean =>
-  isRecord(row) &&
-  'language' in row &&
-  (typeof row.value === 'string' ? isEmptyText(row.value) : isEmptyRichText(row.value))
 
 /**
  * A value as a comparison sees it: no `undefined`, and a date as its instant (`…T10:00:00Z` and

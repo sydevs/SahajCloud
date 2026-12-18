@@ -189,15 +189,6 @@ export function getRegionTree(req: PayloadRequest): Promise<RegionTree> {
 }
 
 /**
- * {@link getRegionTree}, read afresh: for a caller that has just met a region the request's
- * memoized tree lacks, because it was created earlier in the same request.
- */
-export function reloadRegionTree(req: PayloadRequest): Promise<RegionTree> {
-  delete (req.context as Record<string, unknown>)[TREE_MEMO_KEY]
-  return getRegionTree(req)
-}
-
-/**
  * Every region's canonical web path, keyed by region id — the long-standing
  * entry point, now a thin projection of {@link getRegionTree} so a `webPath`
  * read still costs exactly one query and never touches canonical ownership.

@@ -33,6 +33,12 @@ export const isEmptyText = (value: unknown) => typeof value !== 'string' || valu
 export const isEmptyRichText = (value: unknown) =>
   !isRecord(value) || lexicalToPlainText(value).trim() === ''
 
+/** Whether a row holds nothing to read: a manager's read pads one per language offered. */
+export const isEmptyRow = (row: unknown): boolean =>
+  isRecord(row) &&
+  'language' in row &&
+  (typeof row.value === 'string' ? isEmptyText(row.value) : isEmptyRichText(row.value))
+
 /**
  * Whether a document listing `offered` is held in `language`. One listing no
  * language has not said, so it is held in every one.

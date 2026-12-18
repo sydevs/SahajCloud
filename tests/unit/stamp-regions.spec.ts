@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   rememberListing,
-  rememberListingOnDelete,
   stampRegionsOnDelete,
   stampRegionsOnListing,
 } from '@/collections/Events/hooks/stampRegions'
@@ -55,15 +54,9 @@ const update = async (
   await stampRegionsOnListing({ data, doc, operation: 'update', req } as never)
 }
 
-/** A delete, as Payload runs it: the remembered start, then the document it removed. */
-const remove = async (
-  req: PayloadRequest,
-  doc: Record<string, unknown>,
-  narrowed: Record<string, unknown> = doc,
-) => {
-  await rememberListingOnDelete({ id: doc.id, req } as never)
-  await stampRegionsOnDelete({ doc: narrowed, req } as never)
-}
+/** A delete, as Payload runs it: the listing is read from the row before it goes. */
+const remove = (req: PayloadRequest, doc: Record<string, unknown>) =>
+  stampRegionsOnDelete({ id: doc.id, req } as never)
 
 const stamped = (updateMany: ReturnType<typeof vi.fn>) =>
   updateMany.mock.calls.map(([args]) => args.where.id.in)
@@ -161,10 +154,6 @@ describe('stampRegions hooks', () => {
     const restored = request(listed(3))
     await update(restored.req, listed(3, { deletedAt: gone }), { deletedAt: null }, { id: 7 })
     expect(stamped(restored.updateMany)).toEqual([[3]])
-
-    const deleted = request(listed(3))
-    await remove(deleted.req, listed(3), { id: 7 })
-    expect(stamped(deleted.updateMany)).toEqual([[3]])
   })
 
   it('forgets a write once it is done, so a job sharing the request starts from the database', async () => {
