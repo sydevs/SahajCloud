@@ -1614,7 +1614,7 @@ export interface Region {
   mapboxId: string;
   name?: string | null;
   /**
-   * Text that appears below the region name in listings
+   * An alternate name for this region, or the towns in this area, e.g. "Bangalore" or "Mississauga, Brampton".
    */
   subtitle?: string | null;
   latitude?: number | null;
