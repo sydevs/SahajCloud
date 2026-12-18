@@ -46,14 +46,51 @@ const AdjustedColors: UIFieldClientComponent = ({ field }) => {
   const shifted = swatches?.some((swatch) => swatch.adjusted) ? swatches : null
   const custom = COLUMNS.some((column) => isBrandColor(fields[column].value))
   if (!shifted && !custom) return null
+  const suggestions = shifted?.filter((swatch) => swatch.suggested) ?? []
 
   return (
     <div className="field-type" style={mergeFieldStyles(field.admin)}>
       {shifted ? (
-        <ShiftedColors
-          onAccept={(column, color) => fields[column].setValue(color)}
-          swatches={shifted}
-        />
+        <Banner className="atlas-preview__banner" type="info">
+          <strong>Colors are being adjusted for visibility</strong>
+          <table className="atlas-preview__table">
+            <tbody>
+              {shifted.map((item) => (
+                <tr key={item.column}>
+                  <td>
+                    <SwatchTile adjusted={item.lightAdjusted} color={item.light} mode="light" />
+                  </td>
+                  <td>
+                    <SwatchTile adjusted={item.darkAdjusted} color={item.dark} mode="dark" />
+                  </td>
+                  <td>
+                    <strong>{BRAND_COLOR_LABELS[item.column]}</strong> —{' '}
+                    {item.adjusted ? reasonText(item) : 'This color is safe to use.'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {suggestions.length > 0 ? (
+            <div className="atlas-preview__banner-actions">
+              <Button
+                buttonStyle="secondary"
+                margin={false}
+                // ⚠ Never disabled while a report is pending: toggling it flickered on every
+                // pick. A press in that window applies nothing rather than a suggestion
+                // for a colour the field no longer holds.
+                onClick={() => {
+                  if (shifted.every((item) => item.current)) {
+                    suggestions.forEach((item) => fields[item.column].setValue(item.suggested))
+                  }
+                }}
+                size="small"
+              >
+                Use adjusted colors
+              </Button>
+            </div>
+          ) : null}
+        </Banner>
       ) : null}
       {custom ? (
         <Button
@@ -67,62 +104,6 @@ const AdjustedColors: UIFieldClientComponent = ({ field }) => {
         </Button>
       ) : null}
     </div>
-  )
-}
-
-type ReportedSwatch = Swatch & { column: BrandColorColumn }
-
-/** Each colour as the atlas shows it, and one action that takes every suggestion. */
-function ShiftedColors({
-  onAccept,
-  swatches,
-}: {
-  onAccept: (column: BrandColorColumn, color: null | string) => void
-  swatches: ReportedSwatch[]
-}) {
-  const suggestions = swatches.filter((swatch) => swatch.suggested)
-
-  return (
-    <Banner className="atlas-preview__banner" type="info">
-      <strong>Colors are being adjusted for visibility</strong>
-      <table className="atlas-preview__table">
-        <tbody>
-          {swatches.map((item) => (
-            <tr key={item.column}>
-              <td>
-                <SwatchTile adjusted={item.lightAdjusted} color={item.light} mode="light" />
-              </td>
-              <td>
-                <SwatchTile adjusted={item.darkAdjusted} color={item.dark} mode="dark" />
-              </td>
-              <td>
-                <strong>{BRAND_COLOR_LABELS[item.column]}</strong> —{' '}
-                {item.adjusted ? reasonText(item) : 'This color is safe to use.'}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {suggestions.length > 0 ? (
-        <div className="atlas-preview__banner-actions">
-          <Button
-            buttonStyle="secondary"
-            margin={false}
-            // ⚠ Never disabled while a report is pending: toggling it flickered on every
-            // pick. A press in that window applies nothing rather than a suggestion
-            // for a colour the field no longer holds.
-            onClick={() => {
-              if (swatches.every((item) => item.current)) {
-                suggestions.forEach((item) => onAccept(item.column, item.suggested))
-              }
-            }}
-            size="small"
-          >
-            Use adjusted colors
-          </Button>
-        </div>
-      ) : null}
-    </Banner>
   )
 }
 
