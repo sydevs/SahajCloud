@@ -80,7 +80,7 @@ A service's own **look** is `src/lib/clients/appearance.ts`, not `site.ts` — t
 
 ### `canonical.owned` — who owns a region's canonical URLs
 
-`client.region` alone can't identify an owner — several services can map to one country. Ownership is a flag the server writes, and only an admin may set by hand: a Check claims it when the region is unowned and the page has reported that it can give classes their own links, and the VerifyEmbeds job clears it after three failures. It is never a switch: the next Check claims a free region again, so a release by hand undid itself. `RegionOwnership`, the Description of `region`, shows who holds the links.
+`client.region` alone can't identify an owner — several services can map to one country. Ownership is a flag the server writes, and only an admin may set by hand: a Check claims it when the region is unowned and the page has reported that it can give classes their own links, and the VerifyEmbeds job clears it after three failures. It is never a switch: the next Check claims a free region again, so a release by hand undid itself. `RegionOwnership`, the Description of `region`, shows which website is the official site, and the Install tab shows its managers the same notice, without the button.
 
 **An admin moves a region between websites with Make this website official**, on the new website's Config tab : a plain `PATCH` of `canonical.owned`, which `validateCanonicalOwnership` accepts by releasing the other website once the new one's map is confirmed, and refuses before that. The old website's managers get no email (owner decision, 2026-12-16): their Install tab's "Official site" row names the new official site.
 

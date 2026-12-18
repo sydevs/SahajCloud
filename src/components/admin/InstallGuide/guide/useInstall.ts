@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/endpoints/verifyEmbed'
 import { payloadFetcher, sendJson } from '@/components/admin/helpers/payloadApi'
+import type { RegionLinks } from '@/components/admin/RegionOwnership/RegionOwnershipStatus'
 import type { Appearance } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { EmbedHeight } from '@/lib/clients/site'
@@ -64,6 +65,8 @@ export interface InstallGuideProps {
   initial: PolledClient
   /** Its region, and who holds that region's links. Set by an admin, read-only here. */
   region: RegionStanding
+  /** Which website is the official site for the region's classes, as the tab opened. */
+  regionLinks: RegionLinks | null
   /** What "Make it yours" previews, as stored — `null` where nothing is set. */
   appearance: Appearance
 }

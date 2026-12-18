@@ -21,7 +21,7 @@ import { installBanners } from '../model/banners'
  */
 
 export function InstallGuide(props: InstallGuideProps): React.ReactElement {
-  const { apiKey, appearance, editUrl, languageOptions, region } = props
+  const { apiKey, appearance, editUrl, languageOptions, region, regionLinks } = props
   const install = useInstall(props)
   const { activeTrack, busy, hasPage, model, ready, result, working } = install
 
@@ -65,6 +65,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
           languageOptions={languageOptions}
           number={numberOf('address')}
           region={region}
+          regionLinks={regionLinks}
           track={activeTrack}
         />
       ) : null}

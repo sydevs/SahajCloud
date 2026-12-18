@@ -19,6 +19,7 @@ import { CenteredNotice } from '../CenteredNotice'
 import { InstallGuide } from './guide/InstallGuide'
 import styles from './InstallGuide.module.css'
 import { loadInstallRecord } from './installRecord'
+import { loadRegionLinks } from '../RegionOwnership/regionLinks'
 
 /**
  * The Install tab's server half (#1055).
@@ -113,6 +114,7 @@ export default async function InstallView(
         languageOptions={getLanguageOptions()}
         appearance={appearance}
         region={record.region}
+        regionLinks={await loadRegionLinks(req, clientId)}
         type={client.type}
         widgetUrl={serverEnv.SAHAJATLAS_URL}
       />

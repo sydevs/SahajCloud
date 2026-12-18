@@ -4,6 +4,7 @@ import { ConfirmationModal, FieldDescription, toast, useFormFields, useModal } f
 import { useRouter } from 'next/navigation'
 import React from 'react'
 
+import { CONTACT_EMAIL } from '@/lib/contact'
 import { relationId } from '@/lib/utilities/relationId'
 
 import styles from './RegionOwnership.module.css'
@@ -13,8 +14,11 @@ import InfoBanner from '../InfoBanner'
 /** Another website, by its internal name and the page the map is on. */
 export type SiteRef = { name: string; url: string | null }
 
-/** Who holds the saved region's atlas links. `region` is the id the answer is about. */
-export type RegionLinks = { region: number | null } & (
+/**
+ * Which website is the official site for the saved region's classes. `region` is the id the answer
+ * is about; `admin` alone may move it.
+ */
+export type RegionLinks = { region: number | null; admin: boolean; installUrl: string } & (
   | { state: 'owned'; regionName: string | null }
   | { state: 'unable'; regionName: string }
   | { state: 'unclaimed'; regionName: string; officialSite: SiteRef | null }
@@ -30,7 +34,7 @@ export type RegionLinks = { region: number | null } & (
 
 const MODAL_SLUG = 'move-links-here'
 
-const OWNED = 'Google lists these classes here. They still show on every map that covers them.'
+const OWNED = 'Google lists those classes on this site.'
 
 const HELP = {
   website:
@@ -57,14 +61,24 @@ export function RegionOwnershipStatus({
       <FieldDescription description={type === 'app' ? HELP.app : HELP.website} path={path} />
       {links && links.region === region ? (
         <div className={styles.status}>
-          <LinksBanner links={links} />
+          <RegionLinksBanner links={links} />
         </div>
       ) : null}
     </>
   )
 }
 
-function LinksBanner({ links }: { links: RegionLinks }) {
+/**
+ * One banner for the region's official site. `onInstallTab` is the Install tab itself, where the
+ * words point at the tab without linking to it.
+ */
+export function RegionLinksBanner({
+  links,
+  onInstallTab = false,
+}: {
+  links: RegionLinks
+  onInstallTab?: boolean
+}) {
   const { openModal } = useModal()
   const router = useRouter()
 
@@ -88,11 +102,13 @@ function LinksBanner({ links }: { links: RegionLinks }) {
             </>
           }
         >
-          This website takes over once the Install tab shows its map is working.
+          The official status will move to this site once the map is verified in{' '}
+          <InstallTab links={links} onInstallTab={onInstallTab} />.
         </InfoBanner>
       ) : (
         <InfoBanner title={`Classes in ${links.regionName} have no official site yet`}>
-          This website becomes the official site once the Install tab shows its map is working.
+          This site will become the official site once the map is verified in{' '}
+          <InstallTab links={links} onInstallTab={onInstallTab} />.
         </InfoBanner>
       )
     case 'unable':
@@ -100,11 +116,12 @@ function LinksBanner({ links }: { links: RegionLinks }) {
         <InfoBanner
           title={`This website can’t be the official site for classes in ${links.regionName}`}
         >
-          This kind of map can’t give each class a page of its own, which Google needs.
+          Your website can’t give each class a page of its own, which Google needs. Contact us for
+          help at <ContactLink />.
         </InfoBanner>
       )
     case 'held': {
-      const { clientId, holder, movable, regionName } = links
+      const { admin, clientId, holder, movable, regionName } = links
       const move = async () => {
         const { body, ok } = await sendJson(`/api/clients/${clientId}?depth=0&select[id]=true`, {
           method: 'PATCH',
@@ -121,7 +138,7 @@ function LinksBanner({ links }: { links: RegionLinks }) {
         <>
           <InfoBanner
             action={
-              movable
+              admin && movable
                 ? { label: 'Make this website official', onClick: () => openModal(MODAL_SLUG) }
                 : undefined
             }
@@ -130,11 +147,18 @@ function LinksBanner({ links }: { links: RegionLinks }) {
                 <SiteName site={holder} /> is the official site for classes in {regionName}
               </>
             }
-            type="warning"
           >
-            {movable
-              ? 'Only one website can be the official site for a region.'
-              : 'Only one website can be the official site for a region. You can make this website official once the Install tab shows its map is working.'}
+            Only one website can be the official site for a region.{' '}
+            {!admin ? (
+              <>
+                Contact us at <ContactLink /> to change this.
+              </>
+            ) : movable ? null : (
+              <>
+                You can make this website official once the map is verified in{' '}
+                <InstallTab links={links} onInstallTab={onInstallTab} />.
+              </>
+            )}
           </InfoBanner>
           <ConfirmationModal
             body={<p>Google will list these classes here instead of on {holder.name}.</p>}
@@ -148,6 +172,14 @@ function LinksBanner({ links }: { links: RegionLinks }) {
       )
     }
   }
+}
+
+function InstallTab({ links, onInstallTab }: { links: RegionLinks; onInstallTab: boolean }) {
+  return onInstallTab ? <>the Install tab</> : <a href={links.installUrl}>the Install tab</a>
+}
+
+function ContactLink() {
+  return <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
 }
 
 /** `We Meditate (wemeditate.com/map)`, the address a link to the page. */

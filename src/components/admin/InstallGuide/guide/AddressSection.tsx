@@ -7,6 +7,11 @@ import type { PlatformId, Track } from '../steps/trackMeta'
 import { FieldDescription, FieldError, SelectInput, TextInput } from '@payloadcms/ui'
 import React from 'react'
 
+import {
+  type RegionLinks,
+  RegionLinksBanner,
+} from '@/components/admin/RegionOwnership/RegionOwnershipStatus'
+
 import styles from '../InstallGuide.module.css'
 import { Section } from './parts'
 import { NoticeBanner } from './StepCard'
@@ -17,15 +22,22 @@ export function AddressSection({
   languageOptions,
   number,
   region,
+  regionLinks,
   track,
 }: {
   install: Install
   languageOptions: Array<{ label: string; value: string }>
   number: number
   region: RegionStanding
+  regionLinks: RegionLinks | null
   track: Track
 }) {
   const { address, language, model } = install
+  // Loaded as the tab opened, so a map verified since has taken a free region over.
+  const links =
+    regionLinks && install.owned && regionLinks.state === 'unclaimed'
+      ? { ...regionLinks, state: 'owned' as const }
+      : regionLinks
 
   return (
     <Section heading="Where should the atlas live?" number={number}>
@@ -81,7 +93,7 @@ export function AddressSection({
         <TextInput
           Description={
             <FieldDescription
-              description={regionHelp(region, track.classAddresses, install.owned)}
+              description={`The map starts on ${region.name ?? 'the whole world'}. An admin can change this.`}
               path="region"
             />
           }
@@ -90,6 +102,11 @@ export function AddressSection({
           readOnly
           value={region.name ?? 'Worldwide'}
         />
+        {links ? (
+          <div className={styles.banners}>
+            <RegionLinksBanner links={links} onInstallTab />
+          </div>
+        ) : null}
       </div>
       {address.hints.length > 0 ? (
         <div className={styles.banners}>
@@ -100,21 +117,6 @@ export function AddressSection({
       ) : null}
     </Section>
   )
-}
-
-/** What the read-only region means for this site. */
-function regionHelp(region: RegionStanding, classAddresses: boolean, owned: boolean): string {
-  const { name, heldBy } = region
-  const opens = `The map starts on ${name ?? 'the whole world'}`
-  const links =
-    name === null || !classAddresses
-      ? ''
-      : owned
-        ? '. Your site is the official site for its classes'
-        : heldBy
-          ? `. ${heldBy} is the official site for its classes`
-          : `, and your site becomes the official site for its classes once its map is working`
-  return `${opens}${links}. An admin can change this.`
 }
 
 /** What the address field asks for before anything is typed. */
