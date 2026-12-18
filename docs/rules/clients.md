@@ -18,7 +18,7 @@ What a `clients` document holds beyond its key: where its atlas lives (`site`), 
 
 A record is one website or one app, chosen at creation and fixed after that: `type` refuses every update but one made with `overrideAccess`. In the admin and in emails it is a "website", an "app", or a "website / app" where either is meant; the slug, the API and the code keep `clients`, and the docs' word "service" covers both.
 
-An app holds no region links, mailing list or map pages, its `region` only says where the map opens, and its key is allowed the map's own host — `SAHAJATLAS_URL` and its www-or-bare twin — and no other browser origin. Each rule lives where it is enforced; `client-origin-enforcement.int.spec.ts` and `client-canonical.int.spec.ts` hold the two that matter most.
+An app holds no region links, mailing list or map pages. The admin offers it none, and the migration that added `type` cleared the two apps that had them, so no write refuses one (owner decision, 2026-12-17). Its `region` only says where the map opens, and its key is allowed the map's own host — `SAHAJATLAS_URL` and its www-or-bare twin — and no other browser origin (`client-origin-enforcement.int.spec.ts`).
 
 ⚠ **`managers` has a `type` too.** Both reach `req.user`, so read `collection` before `type`.
 
@@ -86,7 +86,7 @@ A service's own **look** is `src/lib/clients/appearance.ts`, not `site.ts` — t
 
 **One definition of ownership, read everywhere.** `CANONICAL_ELIGIBLE` plus `canonicalOwnerFrom` in `src/lib/atlas/regionOwners.ts`, with `ownedHost(row)` (`src/lib/clients/site.ts`) as the in-memory twin for a row already in hand. Canonical URLs, the sitemap, the SEO root, the fallback client, the registrant emails' site link and the Install tab all go through them — the emails link to the verified host only while the service owns its region.
 
-`validateCanonicalOwnership` (beforeChange) enforces the rest: a second owner of a region is rejected, naming the incumbent; an app never owns, so the flag is dropped; a Worldwide service cannot own unless it is the fallback; and **ownership does not follow a region change** — moving an owning service clears the flag, and the next Check claims the new region if it is free.
+`validateCanonicalOwnership` (beforeChange) enforces the rest: a claim releases the region's holder in the same transaction once the claimant's map is confirmed, and is refused naming the holder before that; a Worldwide service cannot own unless it is the fallback; and **ownership does not follow a region change** — moving an owning service clears the flag, and the next Check claims the new region if it is free.
 
 ### Verification — how a nomination becomes a canonical URL
 
@@ -252,7 +252,7 @@ the preview iframe on every change, so a key in form state would reach sahajatla
 
 Delivery resolves the target list **at delivery time**, from the subscribe form's `client` or, for a registration-spawned row, the client whose list owns the class's region (#1022). Nothing is stored on the row, so moving a service between providers does not strip pending rows.
 
-**A list owns a region through `clients.region`**, the same column canonical ownership reads — but not canonical ownership itself: it needs no verified embed. `mailingListClientFor` (`src/lib/atlas/mailingListOwners.ts`) walks the class's region chain to the nearest client whose list is complete, then falls back to `sy-atlas-config`'s `canonicalFallbackClient`, then answers none. An app's list is never chosen, as its region only says where its map opens. The Events `offersMailingList` field reads the same function, so the widget offers the opt-in exactly where a list will receive it.
+**A list owns a region through `clients.region`**, the same column canonical ownership reads — but not canonical ownership itself: it needs no verified embed. `mailingListClientFor` (`src/lib/atlas/mailingListOwners.ts`) walks the class's region chain to the nearest client whose list is complete, then falls back to `sy-atlas-config`'s `canonicalFallbackClient`, then answers none. The Events `offersMailingList` field reads the same function, so the widget offers the opt-in exactly where a list will receive it.
 
 Each provider reports only what it can actually justify — Klaviyo's subscribe job answers 202 with no per-profile result, so its adapter can tell none of the cases apart. ⚠ **An address that opted out is never re-added.** Mailchimp and Brevo each report it in their own words and the attempt is terminal, never retried; on Klaviyo the case cannot be detected inline, so the adapter uses the plain subscribe job and nothing that bypasses suppression.
 
