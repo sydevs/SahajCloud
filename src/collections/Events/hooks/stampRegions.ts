@@ -1,6 +1,5 @@
 import type {
   CollectionAfterChangeHook,
-  CollectionAfterDeleteHook,
   CollectionBeforeChangeHook,
   CollectionBeforeDeleteHook,
   PayloadRequest,
@@ -104,17 +103,12 @@ export const stampRegionsOnListing: CollectionAfterChangeHook = async ({
   return doc
 }
 
-/** `beforeDelete`: remember where the class stood, as `afterDelete`'s `doc` may be narrowed. */
-export const rememberListingOnDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
+/**
+ * `beforeDelete`: a listed class that is deleted for good leaves its region's list. The row is
+ * still there to read, and the stamp runs in the delete's own transaction, so a refused delete
+ * stamps nothing.
+ */
+export const stampRegionsOnDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
   if (req.context.fixture) return
-  remembered(req).set(Number(id), await storedListing(req, Number(id)))
-}
-
-/** `afterDelete`: a listed class that is deleted for good leaves its region's list. */
-export const stampRegionsOnDelete: CollectionAfterDeleteHook = async ({ doc, req }) => {
-  const id = Number(doc.id)
-  const before = remembered(req).get(id)
-  remembered(req).delete(id)
-  if (before !== undefined) await stampRegionChains(req, [before])
-  return doc
+  await stampRegionChains(req, [await storedListing(req, Number(id))])
 }
