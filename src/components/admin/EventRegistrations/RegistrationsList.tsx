@@ -61,17 +61,6 @@ const LIST_ID = 'registration-list'
 const nameOf = (row: RegistrationRow) => row.name || 'Name not given'
 const answerCount = (n: number) => `${n} answer${n === 1 ? '' : 's'}`
 
-function Status({ status }: { status: RegistrationRow['status'] }) {
-  return (
-    <div className={styles.lines}>
-      <Pill pillStyle={STATUS[status].pillStyle} size="small">
-        {STATUS_LABELS[status]}
-      </Pill>
-      <small>{STATUS[status].detail}</small>
-    </div>
-  )
-}
-
 /**
  * Registrations as a filtered, paged table — an event's own tab, and a home's
  * across every event the reader runs, which names each row's event once there
@@ -194,7 +183,14 @@ export function RegistrationsList({
                   : []),
                 {
                   accessor: 'status',
-                  cells: rows.map((row) => <Status key={row.id} status={row.status} />),
+                  cells: rows.map((row) => (
+                    <div key={row.id} className={styles.lines}>
+                      <Pill pillStyle={STATUS[row.status].pillStyle} size="small">
+                        {STATUS_LABELS[row.status]}
+                      </Pill>
+                      <small>{STATUS[row.status].detail}</small>
+                    </div>
+                  )),
                   heading: 'Status',
                 },
               ]}
