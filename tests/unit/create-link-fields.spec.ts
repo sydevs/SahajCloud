@@ -3,8 +3,8 @@ import type { CollectionConfig, Field } from 'payload'
 import { parse } from 'qs-esm'
 import { describe, expect, it } from 'vitest'
 
-import { Regions } from '@/collections/Regions/Regions'
 import { pageParentField } from '@/collections/Pages/parentField'
+import { Regions } from '@/collections/Regions/Regions'
 import { UserChoices } from '@/collections/UserChoices/UserChoices'
 import { importCollection } from '@/plugins/eventImport/importCollection'
 
@@ -13,7 +13,7 @@ type Run = (args: { req: { payloadAPI: 'local'; query: unknown } }) => unknown
 
 const find = (fields: Field[], name: string): Defaulted => {
   for (const field of fields) {
-    if ('name' in field && field.name === name) return field
+    if ('name' in field && field.name === name) return field as Defaulted
     const nested =
       'fields' in field ? field.fields : 'tabs' in field ? field.tabs.flatMap((t) => t.fields) : []
     if (nested.length) {
