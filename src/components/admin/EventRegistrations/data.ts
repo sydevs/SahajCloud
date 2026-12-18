@@ -232,12 +232,10 @@ function toRow(
 }
 
 /**
- * One page of the registrations for `events`, newest first, and each filter's
- * count.
+ * One page of the registrations for `events`, newest first, and each filter's count.
  *
- * ⚠ **Only ever called past a gate**: the rows are `user-submissions` —
- * restricted personal data — read with `overrideAccess: true`, because the
- * gate that chose `events`, not the collection's read access, is the authority.
+ * ⚠ **Only ever called past a gate**: the rows are restricted personal data, read with
+ * `overrideAccess: true` because the gate that chose `events` is the authority.
  */
 async function loadRegistrationList(
   req: PayloadRequest,
