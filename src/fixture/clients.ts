@@ -595,7 +595,7 @@ export default fixture('clients', [
       canonical: { owned: false },
     },
   },
-  // Confirmed for a region the first row still holds: an admin’s "Use this website instead".
+  // Confirmed for a region the first row still holds: an admin’s "Make this website official".
   {
     id: CLIENT_IDS.movedSite,
     data: {

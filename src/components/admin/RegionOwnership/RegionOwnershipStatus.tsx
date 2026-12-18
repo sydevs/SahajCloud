@@ -17,7 +17,7 @@ export type SiteRef = { name: string; url: string | null }
 export type RegionLinks = { region: number | null } & (
   | { state: 'owned'; regionName: string | null }
   | { state: 'unable'; regionName: string }
-  | { state: 'unclaimed'; regionName: string; opensOn: SiteRef | null }
+  | { state: 'unclaimed'; regionName: string; officialSite: SiteRef | null }
   | {
       state: 'held'
       regionName: string
@@ -30,9 +30,11 @@ export type RegionLinks = { region: number | null } & (
 
 const MODAL_SLUG = 'move-links-here'
 
+const OWNED = 'Google lists these classes here. They still show on every map that covers them.'
+
 const HELP = {
   website:
-    'Where the map starts. Leave empty for the whole world. Classes in this region can also open on this website.',
+    'Where the map starts. Leave empty for the whole world. This website can also be the official site for classes in this region.',
   app: 'Where the map starts. Leave empty for the whole world.',
 }
 
@@ -70,37 +72,35 @@ function LinksBanner({ links }: { links: RegionLinks }) {
     case 'owned':
       return (
         <InfoBanner
-          title={
-            links.regionName === null
-              ? 'Classes open on this website'
-              : `Classes in ${links.regionName} open on this website`
-          }
+          title={`This website is the official site for classes in ${links.regionName ?? 'regions without one of their own'}`}
           type="success"
         >
-          Google will be told that this website is the official site for classes in{' '}
-          {links.regionName ?? 'regions without a website of their own'}.
+          {OWNED}
         </InfoBanner>
       )
     case 'unclaimed':
-      return (
+      return links.officialSite ? (
         <InfoBanner
           title={
-            links.opensOn ? (
-              <>
-                Classes in {links.regionName} open on <SiteName site={links.opensOn} /> for now
-              </>
-            ) : (
-              `Classes in ${links.regionName} don’t open on any website yet`
-            )
+            <>
+              <SiteName site={links.officialSite} /> is the official site for classes in{' '}
+              {links.regionName} for now
+            </>
           }
         >
-          They will open here once the Install tab shows this website’s map is working.
+          This website takes over once the Install tab shows its map is working.
+        </InfoBanner>
+      ) : (
+        <InfoBanner title={`Classes in ${links.regionName} have no official site yet`}>
+          This website becomes the official site once the Install tab shows its map is working.
         </InfoBanner>
       )
     case 'unable':
       return (
-        <InfoBanner title={`Classes in ${links.regionName} can’t open here`}>
-          This kind of map can’t show each class on a page of its own.
+        <InfoBanner
+          title={`This website can’t be the official site for classes in ${links.regionName}`}
+        >
+          This kind of map can’t give each class a page of its own, which Google needs.
         </InfoBanner>
       )
     case 'held': {
@@ -111,10 +111,10 @@ function LinksBanner({ links }: { links: RegionLinks }) {
           body: { canonical: { owned: true } },
         })
         if (!ok) {
-          toast.error(refusalMessage(body) ?? 'The classes couldn’t be switched to this website.')
+          toast.error(refusalMessage(body) ?? 'This website couldn’t be made the official site.')
           return
         }
-        toast.success(`Classes in ${regionName} now open on this website.`)
+        toast.success(`This website is now the official site for classes in ${regionName}.`)
         router.refresh()
       }
       return (
@@ -122,30 +122,25 @@ function LinksBanner({ links }: { links: RegionLinks }) {
           <InfoBanner
             action={
               movable
-                ? { label: 'Use this website instead', onClick: () => openModal(MODAL_SLUG) }
+                ? { label: 'Make this website official', onClick: () => openModal(MODAL_SLUG) }
                 : undefined
             }
             title={
               <>
-                Classes in {regionName} open on <SiteName site={holder} />
+                <SiteName site={holder} /> is the official site for classes in {regionName}
               </>
             }
             type="warning"
           >
             {movable
-              ? 'Only one website can have them.'
-              : 'Only one website can have them. You can switch them to this website once the Install tab shows its map is working.'}
+              ? 'Only one website can be the official site for a region.'
+              : 'Only one website can be the official site for a region. You can make this website official once the Install tab shows its map is working.'}
           </InfoBanner>
           <ConfirmationModal
-            body={
-              <p>
-                Classes in {regionName} will open here instead of on {holder.name}. We don’t tell
-                anyone about this, so please let the people who look after {holder.name} know.
-              </p>
-            }
-            confirmingLabel="Switching…"
-            confirmLabel="Use this website"
-            heading={`Open classes in ${regionName} on this website?`}
+            body={<p>Google will list these classes here instead of on {holder.name}.</p>}
+            confirmingLabel="Saving…"
+            confirmLabel="Make it official"
+            heading={`Make this website the official site for classes in ${regionName}?`}
             modalSlug={MODAL_SLUG}
             onConfirm={move}
           />

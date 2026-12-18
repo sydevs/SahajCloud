@@ -33,7 +33,7 @@ export const MILESTONE_STATUS: Record<MilestoneState, string> = {
   done: 'Done',
   todo: 'Not yet',
   failed: 'Needs fixing',
-  elsewhere: 'Claimed by another website',
+  elsewhere: 'Another website',
   quiet: 'Still working?',
 }
 
@@ -159,7 +159,7 @@ export function buildMilestones(args: {
   ]
 }
 
-/** The Region claimed row, or none for a website that can never hold a region's links. */
+/** The Official site row, or none for a website that can never hold a region's links. */
 function regionMilestone(args: {
   classAddresses: boolean
   owned: boolean
@@ -169,18 +169,14 @@ function regionMilestone(args: {
   const { classAddresses, owned, region, site } = args
   const place = region.name ?? 'regions without a website of their own'
   const row = (state: MilestoneState, note: string) => [
-    milestone('region', 'Region claimed', state, note),
+    milestone('region', 'Official site', state, note),
   ]
-  if (owned) return row('done', `Classes in ${place} open on ${site}`)
+  if (owned) return row('done', `${site} is the official site for classes in ${place}`)
   if (!classAddresses || (region.name === null && !region.fallback)) return []
-  if (!region.heldBy) return row('todo', `Classes in ${place} will open on ${site}`)
-  const note = `Classes in ${place} open there. Ask an admin if that’s wrong.`
-  return [
-    {
-      ...milestone('region', 'Region claimed', 'elsewhere', note),
-      status: `Claimed by ${region.heldBy}`,
-    },
-  ]
+  if (!region.heldBy)
+    return row('todo', `${site} will become the official site for classes in ${place}`)
+  const note = `${region.heldBy} is the official site for classes in ${place}. Ask an admin if that’s wrong.`
+  return [milestone('region', 'Official site', 'elsewhere', note)]
 }
 
 /**

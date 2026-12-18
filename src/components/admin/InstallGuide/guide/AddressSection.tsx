@@ -81,7 +81,7 @@ export function AddressSection({
         <TextInput
           Description={
             <FieldDescription
-              description={regionHelp(region, track.classAddresses)}
+              description={regionHelp(region, track.classAddresses, install.owned)}
               path="region"
             />
           }
@@ -103,15 +103,17 @@ export function AddressSection({
 }
 
 /** What the read-only region means for this site. */
-function regionHelp(region: RegionStanding, classAddresses: boolean): string {
+function regionHelp(region: RegionStanding, classAddresses: boolean, owned: boolean): string {
   const { name, heldBy } = region
-  const opens = `The map opens on ${name ?? 'the whole world'}`
+  const opens = `The map starts on ${name ?? 'the whole world'}`
   const links =
     name === null || !classAddresses
       ? ''
-      : heldBy
-        ? `. Classes in ${name} open on ${heldBy}`
-        : `, and classes in ${name} will open on your site once its map is working`
+      : owned
+        ? '. Your site is the official site for its classes'
+        : heldBy
+          ? `. ${heldBy} is the official site for its classes`
+          : `, and your site becomes the official site for its classes once its map is working`
   return `${opens}${links}. An admin can change this.`
 }
 

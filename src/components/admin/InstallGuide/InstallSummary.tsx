@@ -37,8 +37,8 @@ const InstallSummary: UIFieldServerComponent = async ({ data, payload, req }) =>
           value: `${region.name ?? 'Worldwide'}${
             owned
               ? region.name === null
-                ? ' — classes in regions without a website of their own open here'
-                : ' — classes in this region open here'
+                ? ' — this website is the official site for classes in regions without one of their own'
+                : ' — this website is the official site for its classes'
               : ''
           }`,
         },

@@ -491,7 +491,9 @@ describe('buildMilestones', () => {
   it('names the region, and the site its links lead to', () => {
     const byId = (list: ReturnType<typeof milestones>) =>
       Object.fromEntries(list.map((milestone) => [milestone.id, milestone.note]))
-    expect(byId(milestones({})).region).toBe('Classes in Ontario will open on sahajayoga.ca')
+    expect(byId(milestones({})).region).toBe(
+      'sahajayoga.ca will become the official site for classes in Ontario',
+    )
     const done = byId(
       milestones({
         owned: true,
@@ -502,7 +504,7 @@ describe('buildMilestones', () => {
       }),
     )
     expect(done).toMatchObject({
-      region: 'Classes in Ontario open on sahajayoga.ca',
+      region: 'sahajayoga.ca is the official site for classes in Ontario',
       routing: 'Each class has its own link on sahajayoga.ca',
       search: 'Search engines can read your class pages',
     })
@@ -530,7 +532,7 @@ describe('buildMilestones', () => {
     )
     expect(region).toMatchObject({
       state: 'done',
-      note: 'Classes in regions without a website of their own open on sahajayoga.ca',
+      note: 'sahajayoga.ca is the official site for classes in regions without a website of their own',
     })
   })
 
@@ -565,7 +567,8 @@ describe('buildMilestones', () => {
     })
     const region = list.find((m) => m.id === 'region')
     expect(region?.state).toBe('elsewhere')
-    expect(region?.status).toBe('Claimed by yogaontario.ca')
+    expect(region?.status).toBe('Another website')
+    expect(region?.note).toContain('yogaontario.ca is the official site')
   })
 
   it('counts ?atlas= links as class addresses', () => {

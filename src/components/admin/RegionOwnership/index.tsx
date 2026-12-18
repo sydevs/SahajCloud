@@ -47,11 +47,20 @@ async function loadRegionLinks(
       movable: canHoldRegion(client),
     }
   }
-  return { region, regionName, state: 'unclaimed', opensOn: await opensOn(req, region, id) }
+  return {
+    region,
+    regionName,
+    state: 'unclaimed',
+    officialSite: await officialSite(req, region, id),
+  }
 }
 
-/** Where a region no website claims opens instead: its nearest claimed parent's site, else the fallback. */
-async function opensOn(req: PayloadRequest, region: number, self: number): Promise<SiteRef | null> {
+/** The official site of a region no website claims: its nearest claimed parent's, else the fallback. */
+async function officialSite(
+  req: PayloadRequest,
+  region: number,
+  self: number,
+): Promise<SiteRef | null> {
   const owner = await ownerForRegion(req, region)
   if (!owner || owner.clientId === self) return null
   const site = await req.payload.findByID({

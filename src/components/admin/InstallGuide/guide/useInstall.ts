@@ -402,6 +402,8 @@ export function useInstall(props: InstallGuideProps) {
     liveUrl: !hasPage ? null : verifiedPage ? verifiedPageUrl(verifiedPage) : primaryPageUrl(saved),
     milestones,
     model,
+    /** Whether this website is its region's official site now. */
+    owned,
     pickPage,
     platform,
     /** Whether enough is chosen for the steps to be about this site or app. */

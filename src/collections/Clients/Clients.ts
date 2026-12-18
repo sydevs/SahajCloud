@@ -878,7 +878,7 @@ export const Clients: CollectionConfig = {
               // The home for its region's atlas links, never a switch (`docs/rules/clients.md`).
               // `admin.disabled` keeps it out of form state, so saving a form opened
               // before a claim cannot write the older answer back. An admin sends it alone,
-              // from Use this website instead.
+              // from Make this website official.
               name: 'owned',
               type: 'checkbox',
               defaultValue: false,

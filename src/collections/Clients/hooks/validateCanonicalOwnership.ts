@@ -49,7 +49,7 @@ export const validateCanonicalOwnership: CollectionBeforeChangeHook = async ({
         {
           path: 'canonical.owned',
           message:
-            'A website with a worldwide map owns no region’s classes. Set a region first, or name it as the fallback on the Atlas config.',
+            'A website with a worldwide map can’t be the official site for a region’s classes. Set a region first, or name it as the fallback on the Atlas config.',
         },
       ],
     })
@@ -70,8 +70,8 @@ export const validateCanonicalOwnership: CollectionBeforeChangeHook = async ({
         {
           path: 'canonical.owned',
           message:
-            `Classes in this region already open on "${incumbent.label}". ` +
-            'They can open here once the Install tab shows this website’s map is working.',
+            `"${incumbent.label}" is already the official site for classes in this region. ` +
+            'This website can take over once the Install tab shows its map is working.',
         },
       ],
     })

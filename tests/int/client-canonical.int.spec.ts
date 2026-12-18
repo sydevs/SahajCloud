@@ -283,7 +283,7 @@ describe('client canonical ownership + embed metadata', () => {
         }),
         'canonical.owned',
       )
-      expect(message).toContain('worldwide map owns no region')
+      expect(message).toContain('worldwide map can’t be the official site')
     })
 
     it('lets the sy-atlas-config fallback own with no region of its own', async () => {
@@ -2076,7 +2076,7 @@ describe('client canonical ownership + embed metadata', () => {
       expect((await readClient(client.id)).canonical?.owned).toBe(true)
     })
 
-    describe('Use this website instead', () => {
+    describe('Make this website official', () => {
       const confirmed = {
         pages: {
           [MOUNT]: {
@@ -2121,7 +2121,7 @@ describe('client canonical ownership + embed metadata', () => {
       it('moves nothing to a website whose map was never confirmed', async () => {
         const { holder, site } = await contested('move-unconfirmed')
         expect(await fieldErrorMessage(move(site.id), 'canonical.owned')).toContain(
-          'once the Install tab shows this website’s map is working',
+          'can take over once the Install tab shows its map is working',
         )
         expect(await owns(holder.id)).toBe(true)
         expect(await owns(site.id)).toBe(false)
