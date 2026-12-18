@@ -24,8 +24,7 @@ interface SectionTab {
  * the row's far end.
  *
  * ⚠ **Links carrying Payload's tab classes, not `TabComponent`**, which renders
- * `WatchChildErrors` and needs a `Form`. A lone tab still renders: it is where
- * the program home shows its count, or the tick standing in for zero.
+ * `WatchChildErrors` and needs a `Form`.
  */
 export function SectionTabs({
   active,

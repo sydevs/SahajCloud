@@ -10,11 +10,11 @@ import { CenteredNotice } from '../CenteredNotice'
 
 /** A composition of native Payload controls; the rows and the gate stay on the server. */
 export function EventRegistrationsView({ data }: { data: EventRegistrationsData }) {
-  const { counts, csvUrl, filter } = data
+  const { counts, csvUrl, filter, total } = data
 
   // Counted across every filter, not this page: an event whose only signups
   // were withdrawn still has a history worth showing.
-  if (counts.accepted + counts.pending + counts.withdrawn === 0) {
+  if (total === 0) {
     return (
       <Gutter className={styles.registrations}>
         <NoRegistrationsYet data={data} />

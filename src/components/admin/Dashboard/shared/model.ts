@@ -70,11 +70,19 @@ export function parseDashboardQuery(
  * which belongs to the section being left. A `filter` one section does not
  * know falls back to its own first filter.
  */
-export function sectionHref(search: string, section: DashboardSection): string {
+export function sectionHref(search: string, section: DashboardSection): `?${string}` {
   const params = new URLSearchParams(search)
   params.set('section', section)
   params.delete('page')
   return `?${params.toString()}`
+}
+
+/** The query with its section narrowed to those a home offers; any other opens the first. */
+export function offerSections(
+  query: DashboardQuery,
+  sections: readonly DashboardSection[],
+): DashboardQuery {
+  return sections.includes(query.section) ? query : { ...query, section: sections[0]! }
 }
 
 /** One page of `items`, in Payload's own paginated shape; a page past the end clamps. */

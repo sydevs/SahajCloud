@@ -4,7 +4,17 @@ import type { RegistrationFilter, RegistrationListData, RegistrationRow } from '
 import type { PillProps } from '@payloadcms/ui/elements/Pill'
 import type { ReactNode } from 'react'
 
-import { Button, CalendarIcon, CheckIcon, Drawer, Pill, useModal, XIcon } from '@payloadcms/ui'
+import {
+  Button,
+  CalendarIcon,
+  CheckIcon,
+  Drawer,
+  Pill,
+  useDrawerSlug,
+  useModal,
+  useTranslation,
+  XIcon,
+} from '@payloadcms/ui'
 import { MessageSquareText } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -14,6 +24,7 @@ import { registrationReplyHref } from '@/lib/registrations/replyHref'
 
 import styles from './EventRegistrations.module.css'
 import { CenteredNotice } from '../CenteredNotice'
+import { LinkButton } from '../helpers/LinkButton'
 import { FilterTabs, QueryPager } from '../helpers/listControls'
 import { StackedTable } from '../helpers/stackedTable'
 
@@ -46,7 +57,6 @@ const STATUS: Record<
 }
 
 const LIST_ID = 'registration-list'
-const DRAWER_SLUG = 'registration-details'
 
 const nameOf = (row: RegistrationRow) => row.name || 'Name not given'
 const answerCount = (n: number) => `${n} answer${n === 1 ? '' : 's'}`
@@ -81,8 +91,13 @@ export function RegistrationsList({
 }) {
   const { counts, eventCount, filter, registrations } = data
   const rows = registrations.docs
-  const { closeModal, openModal } = useModal()
+  const { openModal } = useModal()
+  const drawerSlug = useDrawerSlug('registration-details')
   const [selected, setSelected] = useState<null | RegistrationRow>(null)
+  const open = (row: RegistrationRow) => {
+    setSelected(row)
+    openModal(drawerSlug)
+  }
 
   // A filter with nothing under it is a tab that only ever opens an empty
   // notice, so it is left out — unless it is the one the URL already chose,
@@ -141,19 +156,15 @@ export function RegistrationsList({
                         No answers
                       </span>
                     ) : (
-                      <button
+                      <LinkButton
                         key={row.id}
-                        aria-label={`${answerCount(row.answers.length)} from ${nameOf(row)}`}
                         className={styles.answersLink}
-                        onClick={() => {
-                          setSelected(row)
-                          openModal(DRAWER_SLUG)
-                        }}
-                        type="button"
+                        label={`${answerCount(row.answers.length)} from ${nameOf(row)}`}
+                        onClick={() => open(row)}
                       >
                         <MessageSquareText aria-hidden size={16} />
                         {answerCount(row.answers.length)}
-                      </button>
+                      </LinkButton>
                     ),
                   ),
                   heading: 'Answers',
@@ -194,55 +205,70 @@ export function RegistrationsList({
           <CenteredNotice icon={FILTERS[filter].icon} title={FILTERS[filter].empty} />
         )}
       </div>
-      {/* Mounted whatever is selected, or it opens without its slide (docs/rules/admin-ui.md). */}
-      <Drawer
-        className={styles.drawer}
-        Header={
-          // Payload's own header markup, with the email under the name.
-          <div className="drawer__header">
-            <div className={styles.headerTitle}>
-              <h2 className="drawer__header__title">{selected ? nameOf(selected) : ''}</h2>
-              {selected?.email && <p className={styles.subheading}>{selected.email}</p>}
-            </div>
-            <button
-              aria-label="Close"
-              className="drawer__header__close"
-              onClick={() => closeModal(DRAWER_SLUG)}
-              type="button"
-            >
-              <XIcon />
-            </button>
-          </div>
-        }
-        slug={DRAWER_SLUG}
-      >
-        {selected === null ? null : <RegistrationDetails row={selected} />}
-      </Drawer>
+      <RegistrationDrawer row={selected} slug={drawerSlug} />
     </>
   )
 }
 
-function RegistrationDetails({ row }: { row: RegistrationRow }) {
-  const replyHref = registrationReplyHref({
-    email: row.email,
-    registrantName: row.name || 'there',
-    eventTitle: row.event.title,
-    startDate: row.attending,
-    answers: row.answers,
-  })
+/**
+ * One registration in a sidebar: the registrant, each answer as a quotation,
+ * and a reply that quotes them back. Payload's header markup carries the email
+ * under the name, which its `title` cannot.
+ *
+ * ⚠ Mounted whatever is selected, or it opens without its slide (`docs/rules/admin-ui.md`).
+ */
+function RegistrationDrawer({ row, slug }: { row: null | RegistrationRow; slug: string }) {
+  const { closeModal } = useModal()
+  const { t } = useTranslation()
   return (
-    <div className={styles.details}>
-      {row.answers.map(({ label, value }) => (
-        <figure key={label} className={styles.answer}>
-          <figcaption>{label}</figcaption>
-          <blockquote>{value}</blockquote>
-        </figure>
-      ))}
-      {row.email && (
-        <Button buttonStyle="primary" el="anchor" margin={false} size="medium" url={replyHref}>
-          Reply by email
-        </Button>
+    <Drawer
+      className={styles.drawer}
+      Header={
+        <div className="drawer__header">
+          <div className={styles.headerTitle}>
+            <h2 className="drawer__header__title">{row ? nameOf(row) : ''}</h2>
+            {row?.email && <p className={styles.subheading}>{row.email}</p>}
+          </div>
+          <button
+            aria-label={t('general:close')}
+            className="drawer__header__close"
+            onClick={() => closeModal(slug)}
+            type="button"
+          >
+            <XIcon />
+          </button>
+        </div>
+      }
+      slug={slug}
+    >
+      {row && (
+        <div className={styles.details}>
+          {row.answers.map(({ label, value }, index) => (
+            <figure key={index} className={styles.answer}>
+              <figcaption>{label}</figcaption>
+              <blockquote>{value}</blockquote>
+            </figure>
+          ))}
+          {row.email && (
+            <Button
+              buttonStyle="primary"
+              el="anchor"
+              margin={false}
+              size="medium"
+              url={registrationReplyHref({
+                email: row.email,
+                // The notification email's own fallback, so both replies greet alike.
+                registrantName: row.name || row.email,
+                eventTitle: row.event.title,
+                startDate: row.attending,
+                answers: row.answers,
+              })}
+            >
+              Reply by email
+            </Button>
+          )}
+        </div>
       )}
-    </div>
+    </Drawer>
   )
 }

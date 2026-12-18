@@ -5,7 +5,7 @@ import { CalendarIcon } from '@payloadcms/ui'
 import { AskToAddButton } from './AskToAddButton'
 import { getAtlasManagerData } from './data'
 import { CenteredNotice } from '../../CenteredNotice'
-import { loadManagerRegistrations, parseRegistrationQuery } from '../../EventRegistrations/data'
+import { parseRegistrationQuery } from '../../EventRegistrations/data'
 import styles from '../shared/Dashboard.module.css'
 import { AddProgramButton, HomeHeader } from '../shared/HomeHeader'
 import { parseDashboardQuery } from '../shared/model'
@@ -21,13 +21,11 @@ type AtlasManagerProps = {
 
 /** The Sahaj Atlas home for a program manager: what is waiting on their own classes. */
 export default async function AtlasManager({ req, searchParams }: AtlasManagerProps) {
-  const query = parseDashboardQuery(searchParams)
-  const [{ canCreate, items, regionContacts, statistics }, registrations] = await Promise.all([
-    getAtlasManagerData(req, query),
-    query.section === 'registrations'
-      ? loadManagerRegistrations(req, parseRegistrationQuery(searchParams))
-      : null,
-  ])
+  const { canCreate, items, regionContacts, registrations, statistics } = await getAtlasManagerData(
+    req,
+    parseDashboardQuery(searchParams),
+    parseRegistrationQuery(searchParams),
+  )
 
   if (!statistics.analytics.find((tile) => tile.key === 'programs')?.value) {
     return (
@@ -75,14 +73,14 @@ export default async function AtlasManager({ req, searchParams }: AtlasManagerPr
       {/* Events counts the whole list, which is every event this manager runs;
           the meter beside it is what counts the open ones. */}
       <SectionTabs
-        active={query.section === 'registrations' ? 'registrations' : 'items'}
+        active={items.query.section}
         progress={items.progress}
         tabs={[
           { count: items.counts.all, label: 'Events', value: 'items' },
           { count: null, label: 'Registrations', value: 'registrations' },
         ]}
       />
-      {query.section === 'registrations' ? (
+      {items.query.section === 'registrations' ? (
         <RegistrationsSection data={registrations} />
       ) : (
         <OpenItemsList data={items} emptyBanner="All clear. Every event is on track." />

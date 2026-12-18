@@ -62,7 +62,8 @@ export async function loadHomeBase(args: {
     query.page,
     query.limit,
   )
-  const enriched = await withRecommendations(req, page.docs, now)
+  // Only the items section draws rows, and their recommendations cost a read.
+  const enriched = query.section === 'items' ? await withRecommendations(req, page.docs, now) : []
 
   const counts: OpenItemsData['counts'] = {
     all: result.items.length,

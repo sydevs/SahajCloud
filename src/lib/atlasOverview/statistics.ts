@@ -115,7 +115,7 @@ export interface StatTile {
   better?: 'down' | 'up'
   /**
    * The list of what the tile counts, under the admin route — a collection's
-   * list, or a section of the home itself; absent where the reader has none.
+   * list, or a section of the home showing it; absent where the reader has none.
    */
   path?: `/${string}` | `?${string}`
 }
@@ -252,9 +252,6 @@ export async function loadStatistics(args: OverviewArgs): Promise<OverviewStatis
         label: 'Registrations',
         value: signupsNow,
         change: signupsNow - signupsPrevious,
-        // A program manager's tile opens their home's own list (#1069 keeps
-        // `user-submissions` admin-only); a region's spans other managers' classes.
-        ...(scope.role === 'program' && { path: '?section=registrations' as const }),
         ...(readsSubmissions && {
           path: listPath('user-submissions', [
             { type: { equals: 'registration' } },

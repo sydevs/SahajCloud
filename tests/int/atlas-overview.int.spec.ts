@@ -384,6 +384,28 @@ describe('Atlas overview', () => {
       ])
     })
 
+    /** Their own class only: the region's other classes stay their own managers' (#1069). */
+    it('offers a Registrations section over the classes they run themselves', async () => {
+      const data = await load({ section: 'registrations' })
+      expect(data.runsEvents).toBe(true)
+      expect(data.items.query.section).toBe('registrations')
+      expect(data.registrations?.eventCount).toBe(1)
+    })
+
+    /** A section a home does not offer opens its first, so no tab is left unmarked. */
+    it('offers no Registrations section to a reader who runs no class', async () => {
+      const data = await getAtlasRegionData(
+        await reqAs(admin),
+        query_({ region: countryId, section: 'registrations' }),
+      )
+      if (!data.allowed) throw new Error('expected the region home, not the refusal')
+      expect(data.runsEvents).toBe(false)
+      expect(data.items.query.section).toBe('items')
+      expect(data.registrations).toBeNull()
+      const home = await getAtlasAdminData(await reqAs(admin), query_({ section: 'registrations' }))
+      expect(home.items.query.section).toBe('items')
+    })
+
     /** ⚠ `?region=` is a URL anyone can type, so the refusal carries no data at all. */
     it('refuses a region outside its subtree, and reads nothing from it', async () => {
       const data = await getAtlasRegionData(

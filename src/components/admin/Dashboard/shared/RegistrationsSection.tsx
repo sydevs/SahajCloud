@@ -10,7 +10,7 @@ import { RegistrationsList } from '../../EventRegistrations/RegistrationsList'
  * `null` is a reader who runs none.
  */
 export function RegistrationsSection({ data }: { data: null | RegistrationListData }) {
-  if (!data || data.counts.accepted + data.counts.pending + data.counts.withdrawn === 0) {
+  if (!data || data.total === 0) {
     return (
       <CenteredNotice icon={<CalendarIcon />} title="No registrations yet">
         <p>When someone registers for one of your events, they will appear here.</p>

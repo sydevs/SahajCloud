@@ -52,6 +52,8 @@ export type RegistrationListData = {
   /** How many events the list spans; past one, each row names its event. */
   eventCount: number
   filter: RegistrationFilter
+  /** Every registration under any filter: none at all is its own empty state. */
+  total: number
   counts: Record<RegistrationFilter, number>
   registrations: PaginatedDocs<RegistrationRow>
 }
@@ -111,12 +113,21 @@ const registrationsOf = (eventIds: number[], filter: RegistrationFilter): Where 
   ],
 })
 
-/** What a row needs from its event: the title, and the timezone its session is shown in. */
+/** `manager` for `readableEvent`'s gate; the title and the timezone its sessions are shown in for a row. */
 const EVENT_SELECT = { manager: true, title: true, schedule: { firstDate_tz: true } } as const
 
 type RegistrationEvent = Pick<Event, 'id' | 'title'> & {
   schedule?: { firstDate_tz?: null | string } | null
 }
+
+/** What every row of one event carries, worked out once per event rather than per row. */
+type RowEvent = RegistrationRow['event'] & { timeZone: string }
+
+const rowEvent = (event: RegistrationEvent): RowEvent => ({
+  title: event.title?.trim() || 'Untitled event',
+  href: adminDocPath('events', event.id, 'registrations'),
+  timeZone: event.schedule?.firstDate_tz || 'UTC',
+})
 
 /**
  * What the table shows. The name is a `submissionData` pair; `senderEmail` is
@@ -204,29 +215,21 @@ async function countRegistrations(
 
 function toRow(
   row: Pick<UserSubmission, 'id' | keyof typeof ROW_SELECT>,
-  events: Map<number, RegistrationEvent>,
+  { timeZone, ...event }: RowEvent,
 ): RegistrationRow {
-  const eventId = relationId(row.event)
-  const event = eventId === null ? undefined : events.get(eventId)
-  const eventTimeZone = event?.schedule?.firstDate_tz
   return {
     id: row.id,
     name: readSubmissionValue(row.submissionData, 'name')?.trim() ?? '',
     email: row.senderEmail?.trim() ?? '',
     registeredOn: formatShortDate(row.createdAt),
     attending: row.startingAt
-      ? formatShortDate(row.startingAt, row.startingAt_tz || eventTimeZone || 'UTC') || null
+      ? formatShortDate(row.startingAt, row.startingAt_tz || timeZone) || null
       : null,
     status: row.status,
     answers: registrationAnswers(row.submissionData),
-    event: {
-      title: event?.title?.trim() || 'Untitled event',
-      href: eventId === null ? '' : adminDocPath('events', eventId, 'registrations'),
-    },
+    event,
   }
 }
-
-const byId = (events: RegistrationEvent[]) => new Map(events.map((event) => [event.id, event]))
 
 /**
  * One page of the registrations for `events`, newest first, and each filter's
@@ -258,12 +261,17 @@ async function loadRegistrationList(
     countRegistrations(req, ids, 'pending'),
     countRegistrations(req, ids, 'withdrawn'),
   ])
-  const eventsById = byId(events)
+  const byId = new Map(events.map((event) => [event.id, rowEvent(event)]))
   return {
     eventCount: events.length,
     filter: query.filter,
     counts: { accepted, pending, withdrawn },
-    registrations: { ...page, docs: page.docs.map((row) => toRow(row, eventsById)) },
+    total: accepted + pending + withdrawn,
+    // The `where` admits these events' rows alone, so every row finds its own.
+    registrations: {
+      ...page,
+      docs: page.docs.map((row) => toRow(row, byId.get(relationId(row.event)!)!)),
+    },
   }
 }
 
@@ -286,7 +294,6 @@ export async function loadEventRegistrations(
   if (!event) return null
 
   const list = await loadRegistrationList(req, [event], query)
-  const { accepted, pending, withdrawn } = list.counts
   return {
     ...list,
     csvUrl: `${req.payload.config.routes.api}/events/${event.id}/registrations/csv`,
@@ -294,8 +301,7 @@ export async function loadEventRegistrations(
       adminRoute: req.payload.config.routes.admin,
       path: `/collections/events/${event.id}`,
     }),
-    recommendations:
-      accepted + pending + withdrawn === 0 ? await listingRecommendations(req, event.id) : null,
+    recommendations: list.total === 0 ? await listingRecommendations(req, event.id) : null,
   }
 }
 
@@ -391,7 +397,8 @@ export async function acceptedRegistrationsCsv(
     overrideAccess: true,
     req: localeIsolatedReq(req),
   })
-  const rows = docs.map((row) => toRow(row, byId([event])))
+  const csvEvent = rowEvent(event)
+  const rows = docs.map((row) => toRow(row, csvEvent))
   const questions = [...new Set(rows.flatMap((row) => row.answers.map(({ label }) => label)))]
 
   const header = ['Name', 'Email', 'Registered on', 'Attending', ...questions]
@@ -407,7 +414,7 @@ export async function acceptedRegistrationsCsv(
 
 /**
  * The registrations for every event the reader runs, for a dashboard's
- * Registrations tab — or `null` when they run none, which hides the tab.
+ * Registrations section — or `null` when they run none.
  *
  * The same rule as `readableEvent`: an event's own manager, while their account
  * is active, and nobody else — so a region manager sees their own classes'

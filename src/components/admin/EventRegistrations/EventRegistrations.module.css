@@ -1,4 +1,4 @@
-/* Layout for this tab alone. The tabs, buttons, table and pager come from the CMS theme. */
+/* The registrations list, on an event's tab and a home's section. The tabs, buttons, table and pager come from the CMS theme. */
 .registrations {
   margin: var(--base) 0 calc(var(--base) * 2);
 }
@@ -17,20 +17,12 @@
 .muted {
   color: var(--theme-elevation-500);
 }
-/* A button, since it opens the drawer, drawn as the table's other links are. */
+/* `LinkButton`, with an icon and weight so a row with answers stands out. */
 .answersLink {
   display: inline-flex;
   align-items: center;
   gap: calc(var(--base) / 4);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--theme-text);
-  font: inherit;
   font-weight: 550;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
 }
 .answersLink svg {
   flex: none;
@@ -58,11 +50,12 @@
   gap: calc(var(--base) * 0.75);
   padding-bottom: calc(var(--base) * 2);
 }
-/* One card per answer, bordered as `SummaryCard` is. */
 .answer {
-  composes: card from '../SummaryCard/SummaryCard.module.css';
   align-self: stretch;
   margin: 0;
+  padding: calc(var(--base) * 0.75) var(--base);
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-m);
 }
 .answer figcaption {
   margin-bottom: calc(var(--base) * 0.5);
