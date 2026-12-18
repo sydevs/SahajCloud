@@ -23,7 +23,10 @@ const collection = (drafts: boolean) =>
       {
         name: 'schedule',
         type: 'group',
-        flattenedFields: [{ name: 'firstDate', type: 'date' }],
+        flattenedFields: [
+          { name: 'firstDate', type: 'date' },
+          { name: 'upcomingDates', type: 'json', virtual: true },
+        ],
       },
     ],
   }) as never
@@ -105,6 +108,18 @@ describe('stampContentChange', () => {
     const { result } = await run({
       originalDoc: row({ label: 'a', title: 'x' }),
       data: row({ label: 'b', title: 'y' }),
+    })
+    expect(result.contentChangedAt).toBe(STORED)
+  })
+
+  it('ignores a computed field inside a group, as a whole-document save carries it stale', async () => {
+    const { result } = await run({
+      originalDoc: row({
+        schedule: { firstDate: '2026-12-17T10:00:00.000Z', upcomingDates: ['2026-12-20T10:00:00Z'] },
+      }),
+      data: row({
+        schedule: { firstDate: '2026-12-17T10:00:00.000Z', upcomingDates: ['2026-12-27T10:00:00Z'] },
+      }),
     })
     expect(result.contentChangedAt).toBe(STORED)
   })

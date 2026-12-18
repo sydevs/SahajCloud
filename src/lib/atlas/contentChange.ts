@@ -111,9 +111,12 @@ function differs(
     const keys = partial
       ? Object.keys(next)
       : [...new Set([...Object.keys(next), ...Object.keys(previous)])]
-    return keys.some(
-      (key) => key !== 'id' && differs(next[key], previous[key], fieldNamed(fields, key), partial),
-    )
+    return keys.some((key) => {
+      const member = fieldNamed(fields, key)
+      // A computed member (`schedule.upcomingDates`, read from now) is no stored change.
+      if (key === 'id' || (member && 'virtual' in member && member.virtual)) return false
+      return differs(next[key], previous[key], member, partial)
+    })
   }
   return next !== previous
 }
