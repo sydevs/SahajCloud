@@ -209,8 +209,9 @@ curl -I https://cloud.sydevelopers.com/admin                # Cache-Control: no-
 ## CI & Preview Environments
 
 `.github/workflows/ci.yml` runs on every PR: lint, typecheck, and `pnpm test` against a
-`mirror.gcr.io/library/postgres:18` service container. It then discovers that PR's Railway preview URL from Railway's
-GitHub commit status via `scripts/get-railway-preview-url.ts` (no Railway API token needed) and
+`mirror.gcr.io/library/postgres:18` service container. It then discovers that PR's Railway
+preview URL from Railway's GitHub commit status via `scripts/get-railway-preview-url.ts` (no
+Railway API token needed) and
 runs `pnpm test:smoke` against it. When a PR genuinely has no preview environment, the smoke step
 skips and the job stays green — treat that skip as "unit and integration passed," not "smoke
 passed." **When a deploy succeeds but publishes no URL, the job fails instead** (#661); see the
