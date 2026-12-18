@@ -1343,6 +1343,39 @@ describe('atlasSitemap endpoint', () => {
         expect((await stamp(newParent))! > before.next!).toBe(true)
       })
 
+      it('stamps nothing for a move that validation refuses, even in a bulk write', async () => {
+        const parent = await createRegion({
+          name: 'Refused Parent',
+          slug: 'refused-parent',
+          level: 'region',
+          parent: region.netherlands,
+        })
+        const child = await createRegion({
+          name: 'Refused Child',
+          slug: 'refused-child',
+          level: 'city',
+          parent,
+        })
+        // A city cannot sit beneath another city.
+        const other = await createRegion({
+          name: 'Refused Other',
+          slug: 'refused-other',
+          level: 'city',
+          parent,
+        })
+        const before = { parent: await stamp(parent), other: await stamp(other) }
+        await pause5()
+        const { errors } = await payload.update({
+          collection: 'regions',
+          where: { id: { equals: child } },
+          overrideAccess: true,
+          data: { parent: other },
+        })
+        expect(errors).toHaveLength(1)
+        expect(await stamp(parent)).toBe(before.parent)
+        expect(await stamp(other)).toBe(before.other)
+      })
+
       it('stamps the region of a class deleted for good', async () => {
         const before = await regionDates()
         await pause5()

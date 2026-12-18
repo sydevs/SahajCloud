@@ -113,12 +113,7 @@ export const Regions: CollectionConfig = {
     bbox: false,
   },
   hooks: {
-    beforeChange: [
-      fillRegionPoint,
-      requireCountryIsoCode,
-      stampContentChange(REGION_SELECT),
-      stampParentsOnMove,
-    ],
+    beforeChange: [fillRegionPoint, requireCountryIsoCode, stampContentChange(REGION_SELECT)],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [
@@ -127,7 +122,7 @@ export const Regions: CollectionConfig = {
     ],
     // Clear the Atlas manager sidebar cache (region tree and counts) on any
     // region write.
-    afterChange: [revalidateAtlasSidebarHook, queueEventLabelRefresh],
+    afterChange: [revalidateAtlasSidebarHook, queueEventLabelRefresh, stampParentsOnMove],
     afterDelete: [revalidateAtlasSidebarHook],
   },
   fields: [
