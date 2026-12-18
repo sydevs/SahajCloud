@@ -220,6 +220,7 @@ export const VIEWS: ViewRegistry = {
   '@/components/admin/RegionOwnership#default': links(
     doc('clients', CLIENT_FIRST),
     doc('clients', CLIENT_MOVED_SITE),
+    doc('clients', CLIENT_DORMANT),
     doc('clients', CLIENT_APP),
   ),
   '@/components/admin/AtlasPreview/AdjustedColors#default': links(

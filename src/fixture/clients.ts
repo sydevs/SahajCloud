@@ -478,6 +478,8 @@ export default fixture('clients', [
       apiKey: 'fixture-client-key-1022006',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.inactive],
+      // An iframe cannot give a class its own link, so its region's links can't lead here.
+      region: REGION_IDS.unmanagedCity,
       site: {
         domain: 'dormant-iframe.example.invalid',
         page: '/atlas',
