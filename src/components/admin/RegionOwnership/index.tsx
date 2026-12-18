@@ -1,6 +1,6 @@
 import type { FieldPaths, PayloadRequest, ServerComponentProps } from 'payload'
 
-import { canHoldRegion } from '@/lib/clients/regionClaim'
+import { canHoldRegion, cannotHoldRegion } from '@/lib/clients/regionClaim'
 import { relationId } from '@/lib/utilities/relationId'
 import { isAdminManager } from '@/plugins/access'
 
@@ -33,6 +33,7 @@ async function loadRegionLinks(
   const regionName =
     (typeof client.region === 'object' ? client.region?.name : null) ?? 'this region'
   if (owned) return { region, regionName, state: 'owned' }
+  if (cannotHoldRegion(client)) return { region, regionName, state: 'unable' }
 
   if (holder) {
     return {
@@ -44,11 +45,7 @@ async function loadRegionLinks(
       movable: canHoldRegion(client),
     }
   }
-  return {
-    region,
-    regionName,
-    state: client.site?.track === 'iframe' ? 'unable' : 'unclaimed',
-  }
+  return { region, regionName, state: 'unclaimed' }
 }
 
 /**

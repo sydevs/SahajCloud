@@ -44,6 +44,16 @@ export async function regionHolder(
 }
 
 /**
+ * Whether a website's map can never hold its region's links: an iframe, or a page whose latest
+ * report can't give each class its own address. Confirming the map would not change that.
+ */
+export function cannotHoldRegion(client: Pick<Client, 'site' | 'embedMetadata'>): boolean {
+  if (client.site?.track === 'iframe') return true
+  const [report] = reportedMountsFor(client.embedMetadata as EmbedMetadata | null, client.site)
+  return report !== undefined && !supportsClassAddresses(report.record)
+}
+
+/**
  * Whether a website can hold its region's links on its own page: one per region, confirmed by a
  * check that still counts, and able to give each class its own address.
  */

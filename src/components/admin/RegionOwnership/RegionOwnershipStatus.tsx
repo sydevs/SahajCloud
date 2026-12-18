@@ -81,7 +81,7 @@ function LinksBanner({ links }: { links: RegionLinks }) {
     case 'unable':
       return (
         <InfoBanner title={`Atlas links for ${links.regionName} can’t lead here`}>
-          An iframe can’t give each class its own link.
+          This website’s map can’t give each class its own link.
         </InfoBanner>
       )
     case 'held': {
