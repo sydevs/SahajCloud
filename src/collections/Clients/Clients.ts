@@ -436,7 +436,7 @@ export const Clients: CollectionConfig = {
   },
   labels: {
     singular: 'Website / App',
-    plural: 'Websites / Apps',
+    plural: 'Websites & Apps',
   },
   admin: {
     group: 'System',

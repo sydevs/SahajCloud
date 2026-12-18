@@ -184,7 +184,7 @@ export const Managers: CollectionConfig = {
             {
               name: 'managedClients',
               type: 'join',
-              label: 'Managed Websites / Apps',
+              label: 'Managed Websites & Apps',
               collection: 'clients',
               on: 'managers',
               // ⚠ Atlas keys only: this join is the `atlas-service-manager` role, and a

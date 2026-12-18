@@ -47,7 +47,7 @@ export default async function InstallView(
     <SetDocumentStepNav
       collectionSlug="clients"
       id={Number.isInteger(clientId) ? clientId : undefined}
-      pluralLabel="Websites / Apps"
+      pluralLabel="Websites & Apps"
       useAsTitle={req.payload.collections.clients.config.admin?.useAsTitle}
       view="Install"
     />

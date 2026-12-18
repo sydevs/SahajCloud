@@ -74,7 +74,7 @@ type Declared = {
 /**
  * payload-oapi tags a collection's generated operations with its plural label verbatim
  * (`naming.js`), so an endpoint naming anything else lands a section of its own in the published
- * spec — `'Services'` matched until the label became `Websites / Apps`. A collection declaring no
+ * spec — `'Services'` matched until the label became `Websites & Apps`. A collection declaring no
  * label takes the one Payload derives from its slug at sanitize, which is what oapi reads.
  */
 const taggedCollectionEndpoints = (): { endpoint: string; tag: string; label: string }[] =>
