@@ -131,6 +131,7 @@ export const stampContentChange =
           id: originalDoc.id,
           depth: 0,
           draft: false,
+          trash: true,
           overrideAccess: true,
           req: { ...localeIsolatedReq(req), user: null } as typeof req,
         })) as unknown as Record<string, unknown>

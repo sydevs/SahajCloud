@@ -1141,6 +1141,65 @@ describe('atlasSitemap endpoint', () => {
         expect(await regionDates()).toEqual(before)
       })
 
+      it('stamps a venue’s whole chain when a published class is created there, and on trash and restore', async () => {
+        const venue = await createRegion({
+          name: 'Move Venue',
+          slug: 'move-venue',
+          level: 'venue',
+          parent: b,
+        })
+        const chain = async () => ({
+          venue: await stamp(venue),
+          b: await stamp(b),
+          country: await stamp(region.netherlands),
+        })
+        const start = await chain()
+        await pause5()
+        const inVenue = await createEvent({ title: 'In the venue', region: venue })
+        const created = await chain()
+        expect(created.venue! > start.venue!).toBe(true)
+        expect(created.b! > start.b!).toBe(true)
+        expect(created.country! > start.country!).toBe(true)
+
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: inVenue,
+          overrideAccess: true,
+          data: { deletedAt: new Date().toISOString() },
+        })
+        const trashed = await chain()
+        expect(trashed.venue! > created.venue!).toBe(true)
+        expect(trashed.country! > created.country!).toBe(true)
+
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: inVenue,
+          overrideAccess: true,
+          trash: true,
+          data: { deletedAt: null },
+        })
+        const restored = await chain()
+        expect(restored.venue! > trashed.venue!).toBe(true)
+        expect(restored.b! > trashed.b!).toBe(true)
+      })
+
+      it('stays quiet for an autosave over a published class', async () => {
+        const live = await createEvent({ title: 'Autosaved', region: b })
+        const before = await regionDates()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: live,
+          draft: true,
+          autosave: true,
+          overrideAccess: true,
+          data: { title: 'Autosaved, edited' },
+        })
+        expect(await regionDates()).toEqual(before)
+      })
+
       it('stamps the region of a class deleted for good', async () => {
         const before = await regionDates()
         await pause5()

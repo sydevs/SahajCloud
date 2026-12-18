@@ -5,7 +5,7 @@ import type {
   PayloadRequest,
 } from 'payload'
 
-import { getRegionTree } from '@/lib/atlas/regionTree'
+import { getRegionTree, reloadRegionTree } from '@/lib/atlas/regionTree'
 import { relationId } from '@/lib/utilities/relationId'
 
 /**
@@ -57,19 +57,30 @@ async function storedListing(req: PayloadRequest, id: number): Promise<Listing> 
   return listingOf(row)
 }
 
-/** Stamp `regionIds` and every ancestor of each. */
+/**
+ * Stamp `regionIds` and every ancestor of each. Nothing to stamp costs nothing: the region tree is
+ * read only once a region is named. A tree that cannot be read stamps the regions named alone,
+ * and a region the request's tree predates is looked for in a fresh one.
+ */
 async function stampChains(req: PayloadRequest, regionIds: (number | null)[]): Promise<void> {
   if (req.context.fixture) return
-  const { chainById } = await getRegionTree(req)
-  const ids = new Set<number>()
-  for (const id of regionIds) {
-    if (id !== null) for (const member of chainById.get(id) ?? [id]) ids.add(member)
+  const leaves = regionIds.filter((id): id is number => id !== null)
+  if (leaves.length === 0) return
+
+  const ids = new Set(leaves)
+  try {
+    let tree = await getRegionTree(req)
+    if (leaves.some((id) => !tree.chainById.has(id))) tree = await reloadRegionTree(req)
+    for (const id of leaves) for (const member of tree.chainById.get(id) ?? []) ids.add(member)
+  } catch (error) {
+    req.payload.logger.warn({ err: error, msg: 'Region ancestry unreadable; stamping the leaves' })
   }
-  if (ids.size === 0) return
   await req.payload.db.updateMany({
     collection: 'regions',
     where: { id: { in: [...ids] } },
     data: { contentChangedAt: new Date().toISOString() },
+    // A fixed order, so two writes stamping overlapping chains take their row locks alike.
+    sort: 'id',
     returning: false,
     req,
   })
@@ -77,7 +88,8 @@ async function stampChains(req: PayloadRequest, regionIds: (number | null)[]): P
 
 /**
  * `beforeChange`: remember where the **published** row stood. With drafts on, `originalDoc` is the
- * latest version, which is a pending draft and not what a visitor's list holds.
+ * latest version, which is a pending draft and not what a visitor's list holds. A write touching
+ * neither `_status`, `region` nor `deletedAt` cannot change the list, and remembers nothing.
  */
 export const rememberListing: CollectionBeforeChangeHook = async ({
   data,
@@ -85,25 +97,39 @@ export const rememberListing: CollectionBeforeChangeHook = async ({
   originalDoc,
   req,
 }) => {
-  if (operation !== 'update' || !originalDoc) return data
+  if (req.context.fixture || operation !== 'update' || !originalDoc) return data
+  if (!['_status', 'region', 'deletedAt'].some((key) => key in data)) return data
   const before =
     originalDoc._status === 'published' && !originalDoc.deletedAt
       ? listingOf(originalDoc)
       : await storedListing(req, Number(originalDoc.id))
   const remembered = (req.context[BEFORE] ??= new Map<number, Listing>()) as Map<number, Listing>
-  // The first write of a request is the one that found the row as it was.
-  if (!remembered.has(Number(originalDoc.id))) remembered.set(Number(originalDoc.id), before)
+  // Each write remembers its own start, and `afterChange` forgets it: a request that outlives a
+  // rolled-back write (a job) never carries a state the database did not hold.
+  remembered.set(Number(originalDoc.id), before)
   return data
 }
 
 /** `afterChange`: stamp the regions a class left, and those it joined. */
 export const stampRegionsOnListing: CollectionAfterChangeHook = async ({ doc, operation, req }) => {
+  if (req.context.fixture) return doc
   const remembered = req.context[BEFORE] as Map<number, Listing> | undefined
-  const before = operation === 'create' ? undefined : remembered?.get(Number(doc.id))
-  // A draft save of a published class is a version, and leaves the row as it was.
+  const id = Number(doc.id)
+  const before = operation === 'create' ? undefined : remembered?.get(id)
+  // A new draft is on no list.
+  if (operation === 'create' && doc._status !== 'published') return doc
+  // An update that remembered nothing touched nothing the list shows.
+  if (operation === 'update' && !before) return doc
+  remembered?.delete(id)
+
+  // A draft save of a published class is a version, and leaves the row as it was: ask the row.
+  // A class that was not listed, and is not published now, is not listed.
   const after =
-    doc._status === 'published' ? listingOf(doc) : await storedListing(req, Number(doc.id))
-  remembered?.set(Number(doc.id), after)
+    doc._status === 'published'
+      ? listingOf(doc)
+      : before && !before.listed
+        ? { region: before.region, listed: false }
+        : await storedListing(req, id)
 
   const moved = before !== undefined && before.region !== after.region
   const stamp: (number | null)[] = []
