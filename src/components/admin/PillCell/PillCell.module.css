@@ -1,0 +1,8 @@
+/* Payload's smallest pill stands taller than a row's line of text, so a column of them set the
+   row height. A cell's pill is one line of text. */
+.pill {
+  font-size: 12px;
+  line-height: 20px;
+  --pill-padding-inline-start: 8px;
+  --pill-padding-inline-end: 8px;
+}
