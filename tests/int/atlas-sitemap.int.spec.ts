@@ -1276,6 +1276,36 @@ describe('atlasSitemap endpoint', () => {
         expect(after.country! > listed.country!).toBe(true)
       })
 
+      it('dates a class restored from the trash, and the regions above it', async () => {
+        const back = await createEvent({ title: 'Brought back', region: b })
+        await payload.update({
+          collection: 'events',
+          id: back,
+          overrideAccess: true,
+          data: { deletedAt: new Date().toISOString() },
+        })
+        const dateOf = async () =>
+          (
+            await payload.findByID({
+              collection: 'events',
+              id: back,
+              depth: 0,
+              overrideAccess: true,
+              trash: true,
+            })
+          ).contentChangedAt
+        const trashed = await dateOf()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: back,
+          overrideAccess: true,
+          trash: true,
+          data: { deletedAt: null },
+        })
+        expect((await dateOf())! > trashed!).toBe(true)
+      })
+
       it('stamps the region of a class deleted for good', async () => {
         const before = await regionDates()
         await pause5()
