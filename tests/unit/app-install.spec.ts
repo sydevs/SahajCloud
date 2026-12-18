@@ -19,6 +19,7 @@ const read = (report: null | { channel?: boolean; lastSeen: string }) => {
   const model = buildInstallModel({
     type: 'app',
     site: mapSite({ type: 'app', site: { track: 'swift' } }),
+    nominatedPages: null,
     embedMetadata: report && {
       [new URL('/', process.env.SAHAJATLAS_URL).href]: {
         mode: 'inline',

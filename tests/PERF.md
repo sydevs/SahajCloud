@@ -54,7 +54,7 @@ lines used until 2026-10-20 and which the routine containers do not ship
 (exit 127, which reads as a broken command rather than a missing binary).
 
 `pnpm test:int` connects to `DATABASE_URL` — the dev Postgres locally, a
-`postgres:18` service container in CI. Each suite gets an isolated
+PostgreSQL 18 service container in CI. Each suite gets an isolated
 `test_<rand>` schema, created via Drizzle `push` and dropped on cleanup.
 `pnpm test:unit` needs neither.
 

@@ -734,6 +734,18 @@ export type ClientLanguagePageChoices = {
    */
   [k: string]: string;
 } | null;
+export type ClientNominatedPages = {
+  [k: string]: {
+    /**
+     * The language the site publishes this page in.
+     */
+    locale: string;
+    /**
+     * ISO 8601 stamp of the most recent report naming this page.
+     */
+    lastSeen: string;
+  };
+} | null;
 export type DigestWatermarks = {
   [k: string]: {
     /**
@@ -2821,6 +2833,7 @@ export interface Client {
     embed?: string | null;
   };
   embedMetadata?: ClientEmbedMetadata;
+  nominatedPages?: ClientNominatedPages;
   /**
    * Public identifier. Auto-generated, or the Atlas public key for an imported one.
    */
@@ -5142,6 +5155,7 @@ export interface ClientsSelect<T extends boolean = true> {
         embed?: T;
       };
   embedMetadata?: T;
+  nominatedPages?: T;
   clientId?: T;
   legacyId?: T;
   legacyData?: T;

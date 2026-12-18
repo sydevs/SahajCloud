@@ -4,7 +4,11 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { mapPageRows, mapPagesVerdict } from '@/components/admin/InstallGuide/model/mapPageRows'
+import {
+  mapPageRows,
+  mapPagesVerdict,
+  pageStatus,
+} from '@/components/admin/InstallGuide/model/mapPageRows'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { CANONICAL_FAILURE_LIMIT } from '@/lib/clients/verification'
 import type { ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
@@ -136,5 +140,35 @@ describe('mapPageRows', () => {
     })
     expect(mapPagesVerdict(list).problems).toEqual([])
     expect(mapPagesVerdict(list).state).toBe('unknown')
+  })
+})
+
+describe('a page the site named', () => {
+  it('gets its own language row, Pending, with no visit to it', () => {
+    const rows = mapPageRows({
+      site: SITE,
+      language: 'en',
+      embedMetadata: { 'https://sahajayoga.ca/classes': report('en') },
+      nominatedPages: {
+        'https://sahajayoga.ca/nl/lessen': { locale: 'nl', lastSeen: '2026-12-09' },
+      },
+    })
+    const dutch = rows.find(({ locale }) => locale === 'nl')
+    expect(dutch?.selected.address).toBe('sahajayoga.ca/nl/lessen')
+    expect(dutch && pageStatus(dutch)).toMatchObject({ word: 'Pending', tone: 'quiet' })
+  })
+
+  it('is not a problem the volunteer has to answer', () => {
+    // Tonight's check answers it, so the card must not light up for a page nobody
+    // has been asked to do anything about.
+    const rows = mapPageRows({
+      site: SITE,
+      language: 'en',
+      embedMetadata: { 'https://sahajayoga.ca/classes': report('en') },
+      nominatedPages: {
+        'https://sahajayoga.ca/nl/lessen': { locale: 'nl', lastSeen: '2026-12-09' },
+      },
+    })
+    expect(mapPagesVerdict(rows).problems).toEqual([])
   })
 })

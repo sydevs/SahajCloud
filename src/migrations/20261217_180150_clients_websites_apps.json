@@ -7934,6 +7934,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "nominated_pages": {
+          "name": "nominated_pages",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "client_id": {
           "name": "client_id",
           "type": "varchar",

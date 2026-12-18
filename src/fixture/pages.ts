@@ -140,6 +140,7 @@ export default fixture('pages', [
           link('our guide to technique', 'https://example.invalid/technique'),
           '.',
         ),
+        heading('h2', 'Terms & Conditions'),
         block('button', 'welcome-button', {
           text: 'Start the first meditation',
           url: 'https://example.invalid/start',
@@ -149,6 +150,9 @@ export default fixture('pages', [
           headings: [
             { slug: 'where-to-begin', text: 'Where to begin', level: 2, occurrence: 0 },
             { slug: 'where-to-begin', text: 'Where to begin?', level: 2, occurrence: 1 },
+            // Stored under the slug recipe before #1269 (`&` as `and`). The editor
+            // still ticks it by its text, and rewrites the slug on the next save.
+            { slug: 'terms-and-conditions', text: 'Terms & Conditions', level: 2 },
           ],
         }),
       ),

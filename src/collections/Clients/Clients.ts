@@ -955,6 +955,43 @@ export const Clients: CollectionConfig = {
             }),
           ],
         },
+        {
+          type: 'collapsible',
+          label: 'Pages the site says it has',
+          admin: { initCollapsed: true },
+          fields: [
+            jsonField({
+              // Named by the site rather than observed on it — written only by
+              // `POST /api/clients/report`, from the pages the host page lists
+              // as its own translations. Keyed by origin + pathname, as the
+              // reports beside it are; `mergeNominations` in
+              // @/lib/clients/embedMetadata is the merge.
+              name: 'nominatedPages',
+              label: false,
+              access: adminWrites,
+              schemaTitle: 'ClientNominatedPages',
+              // Closed, and both keys required, as `embedMetadata`'s records are:
+              // the report endpoint is the column's one writer, so a record
+              // missing a key or inventing one is a bug rather than an old row.
+              schema: z
+                .record(
+                  z.string(),
+                  z.strictObject({
+                    locale: z.string().describe('The language the site publishes this page in.'),
+                    lastSeen: z
+                      .string()
+                      .describe('ISO 8601 stamp of the most recent report naming this page.'),
+                  }),
+                )
+                .nullable(),
+              admin: {
+                readOnly: true,
+                description:
+                  'Pages the site named as translations of a page the map runs on, before anyone opened them. Each counts for its language once the nightly check has loaded it.',
+              },
+            }),
+          ],
+        },
       ],
     },
     ...legacyMigrationFields([

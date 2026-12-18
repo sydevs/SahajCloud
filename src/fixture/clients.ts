@@ -273,6 +273,19 @@ export default fixture('clients', [
           lastSeen: at({ days: -6, hour: 14 }),
         },
       },
+      // Pages the site itself names, which nobody has opened (#1414). Dutch has no report
+      // at all, so "Your map pages" lists it as Pending from the nomination alone; German's
+      // page is also nominated and already verified, so it must still be listed once.
+      nominatedPages: {
+        'https://classes.fixture-vasanta.example.invalid/nl/lessen': {
+          locale: 'nl',
+          lastSeen: at({ days: 0, hour: 7 }),
+        },
+        'https://classes.fixture-vasanta.example.invalid/de/kurse': {
+          locale: 'de',
+          lastSeen: at({ days: 0, hour: 7 }),
+        },
+      },
       usage: {
         dailyRequests: 140,
         peakDailyRequests: 920,

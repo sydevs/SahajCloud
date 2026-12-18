@@ -110,6 +110,7 @@ export default async function InstallView(
         cmsUrl={getServerUrl()}
         editUrl={editUrl}
         initialEmbedMetadata={(client.embedMetadata ?? null) as EmbedMetadata | null}
+        initialNominatedPages={client.nominatedPages}
         initialLanguage={client.language ?? null}
         initialPages={client.canonical?.pages ?? null}
         initialOwned={record.owned}

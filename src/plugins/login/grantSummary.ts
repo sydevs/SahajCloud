@@ -576,6 +576,7 @@ function describeClient(client: Client): ItemDetails {
   const { problems, situation } = buildInstallModel({
     type: client.type,
     embedMetadata: client.embedMetadata,
+    nominatedPages: client.nominatedPages,
     site: mapSite(client),
     pages: client.canonical?.pages,
     track: null,

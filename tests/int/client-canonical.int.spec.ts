@@ -1,13 +1,13 @@
 import type { FieldAccess, Payload, PayloadRequest } from 'payload'
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { Clients } from '@/collections/Clients/Clients'
 import { forgetMapPage } from '@/collections/Clients/endpoints/forgetPage'
 import { clientEmbedReport } from '@/collections/Clients/endpoints/report'
 import { verifyEmbedOnDemand } from '@/collections/Clients/endpoints/verifyEmbed'
 import { runVerifyEmbeds } from '@/jobs/VerifyEmbeds/VerifyEmbeds'
-import { MAX_EMBED_MOUNTS } from '@/lib/clients/embedMetadata'
+import { MAX_EMBED_MOUNTS, MAX_NOMINATED_PAGES } from '@/lib/clients/embedMetadata'
 import { setupPageRecord } from '@/lib/clients/site'
 import {
   EMPTY_PAGE_RECORD,
@@ -575,6 +575,7 @@ describe('client canonical ownership + embed metadata', () => {
       type?: Client['type']
       page?: string | null
       embedMetadata?: unknown
+      nominatedPages?: unknown
       origin?: string
       body?: unknown
       enabled?: boolean
@@ -601,6 +602,7 @@ describe('client canonical ownership + embed metadata', () => {
             page: opts.page ?? null,
           },
           embedMetadata: opts.embedMetadata,
+          nominatedPages: opts.nominatedPages,
         },
       } as unknown as PayloadRequest
     }
@@ -613,6 +615,16 @@ describe('client canonical ownership + embed metadata', () => {
         overrideAccess: true,
       })
       return doc.embedMetadata
+    }
+
+    const storedNominations = async (id: number) => {
+      const doc = await payload.findByID({
+        collection: 'clients',
+        id,
+        select: { nominatedPages: true },
+        overrideAccess: true,
+      })
+      return doc.nominatedPages
     }
 
     it('refuses an inactive client', async () => {
@@ -728,6 +740,178 @@ describe('client canonical ownership + embed metadata', () => {
       expect(res.status).toBe(400)
       expect(await res.json()).toMatchObject({
         errors: [{ code: 'query_or_fragment' }],
+      })
+    })
+
+    // ── alternates: the pages a host page names as its own translations (#1414) ──
+
+    describe('alternates', () => {
+      const ALTERNATE = { locale: 'nl' as const, origin: 'https://sahajayoga.nl' }
+
+      it('stores a named page, and says so even when the mount itself is unchanged', async () => {
+        // The whole point of widening the early return: the widget reports on every page
+        // load, so a translation named on an already-reported page takes this path.
+        const client = await createClient('Alternate Reporter')
+        const fresh = new Date().toISOString()
+        const res = await clientEmbedReport.handler(
+          reportReq({
+            clientId: client.id,
+            embedMetadata: {
+              'https://sahajayoga.nl/x': { ...OBSERVATION, lastSeen: fresh },
+            },
+            body: {
+              origin: 'https://sahajayoga.nl',
+              pathname: '/x',
+              ...OBSERVATION,
+              alternates: [{ ...ALTERNATE, pathname: '/nl/lessen' }],
+            },
+          }),
+        )
+        expect(res.status).toBe(200)
+        expect(await res.json()).toMatchObject({ ok: true, updated: true })
+        expect(await storedNominations(client.id)).toEqual({
+          'https://sahajayoga.nl/nl/lessen': { locale: 'nl', lastSeen: expect.any(String) },
+        })
+      })
+
+      it('drops an entry off the domain, one it cannot address, and one in no locale', async () => {
+        const client = await createClient('Alternate Refuser')
+        const res = await clientEmbedReport.handler(
+          reportReq({
+            clientId: client.id,
+            body: {
+              origin: 'https://sahajayoga.nl',
+              pathname: '/x',
+              ...OBSERVATION,
+              alternates: [
+                { ...ALTERNATE, origin: 'https://evil.example', pathname: '/nl/lessen' },
+                { ...ALTERNATE, origin: 'not-a-url', pathname: '/nl/lessen' },
+                { ...ALTERNATE, pathname: '/nl/lessen?token=secret' },
+                { locale: 'kl', origin: 'https://sahajayoga.nl', pathname: '/kl/kort' },
+                { ...ALTERNATE, pathname: '/nl/lessen' },
+              ],
+            },
+          }),
+        )
+        // The report still succeeds and the mount is still stored: the host page's own
+        // `<link>` rows are nobody's contract.
+        expect(res.status).toBe(200)
+        expect(Object.keys((await storedMetadata(client.id)) ?? {})).toEqual([
+          'https://sahajayoga.nl/x',
+        ])
+        expect(Object.keys((await storedNominations(client.id)) ?? {})).toEqual([
+          'https://sahajayoga.nl/nl/lessen',
+        ])
+      })
+
+      it.each([
+        [
+          'longer than the cap',
+          Array.from({ length: MAX_NOMINATED_PAGES + 1 }, (_, i) => i),
+          MAX_NOMINATED_PAGES + 1,
+        ],
+        ['not a list at all', 'nl', 1],
+      ])('stores no nomination for a list %s, and says so once', async (label, raw, refused) => {
+        const client = await createClient(`Alternate Cap ${label}`)
+        const alternates = Array.isArray(raw)
+          ? raw.map((i) => ({ ...ALTERNATE, pathname: `/nl/p${i}` }))
+          : raw
+        // The schema recovers from a refused list by erasing it to `undefined`, so
+        // the count comes off the body. Without that the warn reports 0 refused and
+        // never fires, and a widget capping elsewhere disables nominations unseen.
+        const warn = vi.spyOn(payload.logger, 'warn').mockImplementation(() => payload.logger)
+        try {
+          const res = await clientEmbedReport.handler(
+            reportReq({
+              clientId: client.id,
+              body: {
+                origin: 'https://sahajayoga.nl',
+                pathname: '/x',
+                ...OBSERVATION,
+                alternates,
+              },
+            }),
+          )
+          expect(res.status).toBe(200)
+          expect(warn).toHaveBeenCalledWith(
+            expect.objectContaining({ refusedNominations: refused }),
+          )
+        } finally {
+          warn.mockRestore()
+        }
+        expect(Object.keys((await storedMetadata(client.id)) ?? {})).toEqual([
+          'https://sahajayoga.nl/x',
+        ])
+        // The mount's own write still runs, so the nomination half writes its empty
+        // object — which is the no-op this statement's two halves are built on.
+        expect(Object.keys((await storedNominations(client.id)) ?? {})).toEqual([])
+      })
+
+      it('writes nothing of the mount when only the nomination changed', async () => {
+        // Either half can make the one statement run, so the quiet half must say
+        // nothing: writing the snapshot read at authentication time back would merge
+        // it over whatever landed since. Here the stored column holds a mount the
+        // handler's own `req.user` snapshot does not.
+        const client = await createClient('Alternate Quiet Half')
+        const stale = new Date(Date.now() - 60_000).toISOString()
+        const landed = new Date().toISOString()
+        await payload.update({
+          collection: 'clients',
+          id: client.id,
+          data: {
+            embedMetadata: { 'https://sahajayoga.nl/x': { ...OBSERVATION, lastSeen: landed } },
+          },
+          overrideAccess: true,
+        })
+
+        const res = await clientEmbedReport.handler(
+          reportReq({
+            clientId: client.id,
+            // The snapshot authentication loaded, now a minute behind the row: another
+            // report of the same mount landed in between.
+            embedMetadata: { 'https://sahajayoga.nl/x': { ...OBSERVATION, lastSeen: stale } },
+            body: {
+              origin: 'https://sahajayoga.nl',
+              pathname: '/x',
+              ...OBSERVATION,
+              alternates: [{ ...ALTERNATE, pathname: '/nl/lessen' }],
+            },
+          }),
+        )
+        expect(await res.json()).toMatchObject({ updated: true })
+        expect(await storedNominations(client.id)).toHaveProperty('https://sahajayoga.nl/nl/lessen')
+        // The newer stamp stands: the nomination's write said nothing about the mount.
+        expect(
+          ((await storedMetadata(client.id)) as Record<string, { lastSeen: string }>)[
+            'https://sahajayoga.nl/x'
+          ].lastSeen,
+        ).toBe(landed)
+      })
+
+      it('leaves the no-read-no-write repeat path exactly as it was', async () => {
+        const client = await createClient('Alternate Quiet')
+        const fresh = new Date().toISOString()
+        const res = await clientEmbedReport.handler(
+          reportReq({
+            clientId: client.id,
+            embedMetadata: {
+              'https://sahajayoga.nl/x': { ...OBSERVATION, lastSeen: fresh },
+            },
+            nominatedPages: {
+              'https://sahajayoga.nl/nl/lessen': { locale: 'nl', lastSeen: fresh },
+            },
+            body: {
+              origin: 'https://sahajayoga.nl',
+              pathname: '/x',
+              ...OBSERVATION,
+              alternates: [{ ...ALTERNATE, pathname: '/nl/lessen' }],
+            },
+          }),
+        )
+        expect(await res.json()).toMatchObject({ updated: false })
+        // Nothing was written, so the row still holds neither value.
+        expect(await storedMetadata(client.id)).toBeFalsy()
+        expect(await storedNominations(client.id)).toBeFalsy()
       })
     })
 
@@ -1424,6 +1608,10 @@ describe('client canonical ownership + embed metadata', () => {
             'https://www.forget.example/fr/cours/': { ...report, lastSeen: '2026-12-01' },
             'https://forget.example/de/kurse': { ...report, lastSeen: '2026-12-01' },
           },
+          nominatedPages: {
+            'https://forget.example/fr/cours': { locale: 'fr', lastSeen: '2026-12-01' },
+            'https://forget.example/de/kurse': { locale: 'de', lastSeen: '2026-12-01' },
+          },
         },
         overrideAccess: true,
       })
@@ -1436,11 +1624,16 @@ describe('client canonical ownership + embed metadata', () => {
           json: async () => ({ page }),
         } as unknown as PayloadRequest)
 
-      expect((await forget('https://forget.example/fr/cours')).status).toBe(200)
+      const dropped = await forget('https://forget.example/fr/cours')
+      expect(dropped.status).toBe(200)
+      expect(await dropped.json()).toMatchObject({
+        nominations: ['https://forget.example/fr/cours'],
+      })
       // The setup page is the Atlas address, and is never dropped here.
       expect(await (await forget('https://forget.example/classes')).json()).toEqual({
         pages: [],
         reports: [],
+        nominations: [],
       })
 
       const doc = await payload.findByID({
@@ -1454,6 +1647,9 @@ describe('client canonical ownership + embed metadata', () => {
         'https://forget.example/classes',
         'https://forget.example/de/kurse',
       ])
+      // The nomination goes with the page: a site that still names it nominates it
+      // again on the next report, and the row is not left claiming a page nobody has.
+      expect(Object.keys(doc.nominatedPages ?? {})).toEqual(['https://forget.example/de/kurse'])
     })
   })
 

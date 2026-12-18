@@ -19,7 +19,7 @@ import {
   sameMount,
   verifiedPageUrl,
 } from '@/lib/clients/site'
-import type { Client, ClientMapPages } from '@/payload-types'
+import type { Client, ClientMapPages, ClientNominatedPages } from '@/payload-types'
 
 import { useSiteSave } from './useSiteSave'
 import { hostHints, readAtlasAddress } from '../model/address'
@@ -39,7 +39,10 @@ const POLL_MS = 10_000
 const ADDRESS_SAVE_DELAY_MS = 800
 
 /** What `GET /api/clients/:id` gives the tab, narrowed to what it reads. */
-type PolledClient = Pick<Client, 'embedMetadata' | 'canonical' | 'enabled' | 'site'>
+type PolledClient = Pick<
+  Client,
+  'embedMetadata' | 'nominatedPages' | 'canonical' | 'enabled' | 'site'
+>
 
 /** Which Check button asked, so its answer shows beside it. */
 type CheckSource = 'sidebar' | 'section3' | 'section4'
@@ -58,6 +61,8 @@ export interface InstallGuideProps {
   initialLanguage: string | null
   languageOptions: Array<{ label: string; value: string }>
   initialEmbedMetadata: EmbedMetadata | null
+  /** The pages in other languages the site named but nobody has opened (`nominatedPages`). */
+  initialNominatedPages: ClientNominatedPages | undefined
   /** The pages in other languages the nightly check found (`canonical.pages`). */
   initialPages: ClientMapPages | null
   /** Whether this website is the home for its region's links. */
@@ -87,6 +92,7 @@ export function useInstall(props: InstallGuideProps) {
   const [language, setLanguageState] = useState(props.initialLanguage)
   const [owned, setOwned] = useState(props.initialOwned)
   const [embedMetadata, setEmbedMetadata] = useState(props.initialEmbedMetadata)
+  const [nominatedPages, setNominatedPages] = useState(props.initialNominatedPages)
   const [mapPageRecords, setMapPageRecords] = useState(props.initialPages)
   const [pageChoices, setPageChoices] = useState(saved.languagePages ?? null)
   const { state: saveState, save, report } = useSiteSave(clientId)
@@ -145,6 +151,7 @@ export function useInstall(props: InstallGuideProps) {
       buildInstallModel({
         type,
         embedMetadata,
+        nominatedPages,
         site,
         pages: mapPageRecords,
         language,
@@ -152,7 +159,17 @@ export function useInstall(props: InstallGuideProps) {
         busy,
         listMapPages: hasPage,
       }),
-    [type, embedMetadata, site, mapPageRecords, language, activeTrack, busy, hasPage],
+    [
+      type,
+      embedMetadata,
+      nominatedPages,
+      site,
+      mapPageRecords,
+      language,
+      activeTrack,
+      busy,
+      hasPage,
+    ],
   )
 
   const milestones = buildMilestones({
@@ -233,13 +250,13 @@ export function useInstall(props: InstallGuideProps) {
 
   /**
    * Re-read the record — the one thing that makes this tab live. A volunteer is told to leave it
-   * open, so it asks for the four fields the tab reads, and leaves state untouched when the answer
+   * open, so it asks for the five fields the tab reads, and leaves state untouched when the answer
    * is byte-for-byte the previous one.
    */
   const reread = useCallback(async (): Promise<PolledClient | null> => {
     try {
       const body = await payloadFetcher<PolledClient>(
-        `/api/clients/${clientId}?depth=0&select[embedMetadata]=true&select[canonical]=true&select[enabled]=true&select[site]=true`,
+        `/api/clients/${clientId}?depth=0&select[embedMetadata]=true&select[nominatedPages]=true&select[canonical]=true&select[enabled]=true&select[site]=true`,
       )
       // The answer re-serialized, not its own bytes: Payload spells a given
       // document the same way every poll, so this compares what changed.
@@ -247,6 +264,7 @@ export function useInstall(props: InstallGuideProps) {
       if (text !== lastRead.current) {
         lastRead.current = text
         setEmbedMetadata((body.embedMetadata ?? null) as EmbedMetadata | null)
+        setNominatedPages(body.nominatedPages)
         setMapPageRecords(body.canonical?.pages ?? null)
         setOwned(ownedHost(body) !== null)
       }

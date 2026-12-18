@@ -24,7 +24,11 @@ jobs:
     timeout-minutes: 40
     services:
       postgres:
-        image: postgres:18
+        # Docker Hub's anonymous pull limit reds this required check before any
+        # step runs (#1431), so pull the same official image from Google's
+        # mirror. The major is production parity (Railway runs PostgreSQL 18,
+        # DEPLOYMENT.md), not a repo requirement. Keep the tag, never a digest.
+        image: mirror.gcr.io/library/postgres:18
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

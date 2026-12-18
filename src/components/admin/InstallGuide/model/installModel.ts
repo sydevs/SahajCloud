@@ -19,7 +19,7 @@ import {
 import type { MapPageRecord, SeoCheckResult, VerifiedEmbed } from '@/lib/clients/verification'
 import { isAtFailureLimit } from '@/lib/clients/verification'
 import { formatShortDate } from '@/lib/datetime'
-import type { Client, ClientMapPages } from '@/payload-types'
+import type { Client, ClientMapPages, ClientNominatedPages } from '@/payload-types'
 
 import { mapPageRows, mapPagesVerdict } from './mapPageRows'
 import { SIZING_HELP, stepForCheck, TRACK_META } from '../steps/steps'
@@ -125,6 +125,8 @@ function sizeWarningFor(box: NonNullable<VerifiedEmbed['tooSmall']>): string {
 export function buildInstallModel(args: {
   type: Client['type']
   embedMetadata: EmbedMetadata | null | undefined
+  /** `nominatedPages` — a page listed from the site naming it, before any visit to it. */
+  nominatedPages: ClientNominatedPages | undefined
   /** Where the map runs (`mapSite`): as saved, or overlaid with what is being typed. */
   site: MapPagesClient['site']
   /** `canonical.pages` — every page's record, the atlas address's included. */
@@ -154,6 +156,7 @@ export function buildInstallModel(args: {
           site,
           language: args.language,
           embedMetadata,
+          nominatedPages: args.nominatedPages,
           canonical: { pages: args.pages },
         })
       : []
@@ -732,6 +735,8 @@ interface RecordArgs {
   /** `canonical.pages`, what the checks found on every map page, the atlas address included. */
   pages: ClientMapPages | null | undefined
   embedMetadata: EmbedMetadata | null | undefined
+  /** `nominatedPages`, the pages the site named but nobody has opened yet. */
+  nominatedPages: ClientNominatedPages | undefined
   owned: boolean
   region: RegionStanding
 }
@@ -755,6 +760,7 @@ export function installForRecord(args: RecordArgs): {
   const model = buildInstallModel({
     type,
     embedMetadata,
+    nominatedPages: args.nominatedPages,
     site,
     pages,
     language: args.language,
