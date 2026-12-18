@@ -501,6 +501,51 @@ describe('group blocks', () => {
     expect(change.after).toBe('Repeats: Monthly')
   })
 
+  it('puts each changed line directly above its replacement', () => {
+    // A line diff emits a changed run as every removal, then every addition, so
+    // two edited fields read as two blocks apart. Lines align by their label.
+    const [change] = buildProposedChanges({
+      before: {
+        address: {
+          mapboxId: 'x',
+          venueName: 'Lantern Hall',
+          street: '14 Blossom Lane',
+          city: 'Berlin',
+        },
+      },
+      after: {
+        address: {
+          mapboxId: 'x',
+          venueName: 'Lantern Annexe',
+          street: '16 Blossom Lane',
+          city: 'Berlin',
+        },
+      },
+      fields: EVENT_FIELDS,
+    })
+    expect(change.lines).toEqual([
+      { kind: 'removed', text: 'Venue Name: Lantern Hall' },
+      { kind: 'added', text: 'Venue Name: Lantern Annexe' },
+      { kind: 'removed', text: 'Street: 14 Blossom Lane' },
+      { kind: 'added', text: 'Street: 16 Blossom Lane' },
+      { kind: 'same', text: 'City: Berlin' },
+    ])
+  })
+
+  it('keeps a field only one side has as a lone addition or removal', () => {
+    const [change] = buildProposedChanges({
+      before: { address: { street: '14 Blossom Lane', city: 'Berlin' } },
+      after: { address: { mapboxId: 'x', venueName: 'Lantern Hall', street: '16 Blossom Lane' } },
+      fields: EVENT_FIELDS,
+    })
+    expect(change.lines).toEqual([
+      { kind: 'added', text: 'Venue Name: Lantern Hall' },
+      { kind: 'removed', text: 'Street: 14 Blossom Lane' },
+      { kind: 'added', text: 'Street: 16 Blossom Lane' },
+      { kind: 'removed', text: 'City: Berlin' },
+    ])
+  })
+
   it('shows translated copy as the text it reads, not as its rows', () => {
     const rows = [{ id: '6b25bc8f', language: 'en', value: 'Hall A' }]
     const [change] = buildProposedChanges({

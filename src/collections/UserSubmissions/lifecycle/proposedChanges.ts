@@ -1,6 +1,6 @@
 import type { FlattenedField } from 'payload'
 
-import { diffLines, diffWords } from 'diff'
+import { diffArrays, diffWords } from 'diff'
 import diff from 'microdiff'
 import { toWords } from 'payload/shared'
 
@@ -70,14 +70,55 @@ function wordSegments(before: string, after: string): DiffSegment[] {
   }))
 }
 
-function lineSegments(before: string, after: string): DiffSegment[] {
-  return diffLines(before, after).flatMap((part) => {
-    const kind = part.added ? 'added' : part.removed ? 'removed' : 'same'
-    return part.value
-      .replace(/\n$/, '')
-      .split('\n')
-      .map((text) => ({ text, kind }) as const)
-  })
+interface Line {
+  /** What aligns the two sides: a group line's `Label:`, or a schedule line's position. */
+  key: string
+  text: string
+}
+
+/**
+ * Line-level diff that pairs each changed line with its replacement. jsdiff, like
+ * `git diff`, emits a changed run as all its removals then all its additions, so
+ * two edited fields read as two blocks apart. Its `comparator` aligns the sides by
+ * `key` instead, and a matched pair whose text differs is emitted old over new.
+ */
+function lineSegments(before: string, after: string, block: boolean): DiffSegment[] {
+  const keyed = (text: string): Line[] =>
+    text.split('\n').map((line, index) => ({
+      // A line with no label, such as a multi-line value's continuation, aligns only with itself.
+      key: block ? (/^(\s*[^:]+):/.exec(line)?.[1] ?? line) : String(index),
+      text: line,
+    }))
+  const old = keyed(before)
+  const next = keyed(after)
+
+  let oldPos = 0
+  let newPos = 0
+  return diffArrays(old, next, { comparator: (a, b) => a.key === b.key }).flatMap(
+    (part): DiffSegment[] => {
+      if (part.removed) {
+        oldPos += part.count
+        return part.value.map(({ text }) => ({ kind: 'removed', text }))
+      }
+      if (part.added) {
+        newPos += part.count
+        return part.value.map(({ text }) => ({ kind: 'added', text }))
+      }
+      const pairs = part.value.flatMap((_, offset): DiffSegment[] => {
+        const was = old[oldPos + offset]!.text
+        const now = next[newPos + offset]!.text
+        return was === now
+          ? [{ kind: 'same', text: now }]
+          : [
+              { kind: 'removed', text: was },
+              { kind: 'added', text: now },
+            ]
+      })
+      oldPos += part.count
+      newPos += part.count
+      return pairs
+    },
+  )
 }
 
 /**
@@ -440,7 +481,7 @@ export function buildProposedChanges(args: {
       // `+`/`−` side with nothing to compare it against.
       ...(before !== null && after !== null
         ? grouped
-          ? { lines: lineSegments(before, after) }
+          ? { lines: lineSegments(before, after, block) }
           : { segments: wordSegments(before, after) }
         : {}),
     })

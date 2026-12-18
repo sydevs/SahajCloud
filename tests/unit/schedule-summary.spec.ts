@@ -39,7 +39,11 @@ describe('describeSchedule', () => {
   })
 
   it('names a series’ first date only while it is still ahead', () => {
-    const weekly = { recurrenceType: 'WEEKLY', interval: 1, weekdays: ['TU'] } as const
+    const weekly: Partial<EventSchedule> = {
+      recurrenceType: 'WEEKLY',
+      interval: 1,
+      weekdays: ['TU'],
+    }
     expect(describe_({ ...weekly, ...BERLIN })?.notes).toEqual(['Berlin time'])
     expect(
       describe_({ ...weekly, firstDate: '2027-01-05T17:30:00.000Z', firstDate_tz: 'Europe/Berlin' })
