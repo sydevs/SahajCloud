@@ -28,6 +28,7 @@ import {
 } from '@/plugins/access'
 import { cachePlugin } from '@/plugins/cache'
 import { databaseErrorPlugin } from '@/plugins/databaseErrors'
+import { draftStatusPlugin } from '@/plugins/draftStatus'
 import { buildSmtpTransportOptions, resendAdapter, warnEmailDisabled } from '@/plugins/email'
 import { eventImportPlugin } from '@/plugins/eventImport'
 import { formsPlugin } from '@/plugins/formBuilder'
@@ -97,6 +98,11 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     // `versions.drafts.localizeStatus` differs. It grants no access, hides no field.
     experimental: {
       localizeStatus: true,
+    },
+    // The list's `_status` pill for a draft over a published version, worded like
+    // the Atlas dashboard's item for the same state. Only that cell reads the key.
+    i18n: {
+      translations: { en: { version: { draftHasPublishedVersion: 'Unpublished edits' } } },
     },
     // CORS is open because preflight is anonymous — the browser omits
     // Authorization — so no per-client allowlist can be returned then. Enforcement
@@ -355,6 +361,9 @@ const payloadConfig = (overrides?: Partial<Config>) => {
       // `admin.livePreview` (#1204). After `formsPlugin`, which declares
       // `user-submissions`' own preview, and before `accessPlugin`.
       previewNoticePlugin,
+      // `_status` as a pill in the lists of every collection with drafts. After every plugin
+      // that adds a collection.
+      draftStatusPlugin,
       // Passwordless sign-in (#837): the magic-link field, plus the request and
       // consume endpoints for every collection the option names. `managersLoginHere`
       // resolves the preview exchange (#840) and carries support impersonation

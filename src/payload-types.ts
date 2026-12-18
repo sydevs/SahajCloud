@@ -2080,6 +2080,10 @@ export interface Event {
   confidenceScore?: number | null;
   qualityReport?: EventQualityReport;
   /**
+   * Whether people can see this class, and if not, why.
+   */
+  publicStatus: 'public' | 'draft' | 'expired' | 'denied' | 'finished' | 'trashed';
+  /**
    * Who submitted this listing (record-keeping only).
    */
   submitter?: (number | null) | User;
@@ -5416,6 +5420,7 @@ export interface EventsSelect<T extends boolean = true> {
       };
   confidenceScore?: T;
   qualityReport?: T;
+  publicStatus?: T;
   submitter?: T;
   nextCheckAt?: T;
   registrationsFull?: T;

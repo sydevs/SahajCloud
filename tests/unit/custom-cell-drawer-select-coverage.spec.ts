@@ -33,6 +33,7 @@ describe('every registered custom Cell handles list-drawer selection', () => {
     expect(cells.resolved.map((path) => relative(SRC, path))).toEqual([
       'components/admin/AbuseScore/AbuseScoreCell.tsx',
       'components/admin/ColorField/ColorCell.tsx',
+      'components/admin/PillCell/index.ts',
       'components/admin/RelationshipCountCell/index.ts',
       'components/admin/ThumbnailCell/PreviewUrlThumbnailCell.tsx',
       'components/admin/ThumbnailCell/RelationshipThumbnailCell.tsx',
