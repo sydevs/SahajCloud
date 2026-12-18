@@ -951,10 +951,20 @@ describe('class imports', () => {
     it('opens the create form on the region a Regions page links it to', () => {
       const field = payload.collections.imports.config.fields.find(
         (candidate) => 'name' in candidate && candidate.name === 'targetRegion',
-      ) as { defaultValue: (args: { req: { query: Record<string, unknown> } }) => unknown }
-      expect(field.defaultValue({ req: { query: { targetRegion: String(berlin) } } })).toBe(berlin)
-      expect(field.defaultValue({ req: { query: { targetRegion: 'x' } } })).toBeUndefined()
-      expect(field.defaultValue({ req: { query: {} } })).toBeUndefined()
+      ) as {
+        defaultValue: (args: {
+          req: { payloadAPI: 'local'; query: Record<string, unknown> }
+        }) => unknown
+      }
+      expect(
+        field.defaultValue({
+          req: { payloadAPI: 'local', query: { targetRegion: String(berlin) } },
+        }),
+      ).toBe(berlin)
+      expect(
+        field.defaultValue({ req: { payloadAPI: 'local', query: { targetRegion: 'x' } } }),
+      ).toBeUndefined()
+      expect(field.defaultValue({ req: { payloadAPI: 'local', query: {} } })).toBeUndefined()
     })
 
     /**

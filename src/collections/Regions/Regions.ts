@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, RelationshipField } from 'payload'
 
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 import { z } from 'zod'
@@ -62,6 +62,12 @@ const childTabVisible =
  * injects `parent` and `breadcrumbs` (configured in payload.config.ts). All
  * fields apply uniformly to every level, venues included.
  */
+const levelFromLink = createLinkDefault('level', { kind: 'select', options: REGION_LEVEL_OPTIONS })
+const idFromLink = createLinkDefault('parent', { kind: 'relationship' })
+const parentFromLink: NonNullable<RelationshipField['defaultValue']> = (args) =>
+  // A parent beside a level that takes none would sit hidden in the form and be saved.
+  levelTakesParent(levelFromLink(args)) ? idFromLink(args) : undefined
+
 export const Regions: CollectionConfig = {
   slug: 'regions',
   labels: { singular: 'Region', plural: 'Regions' },
@@ -167,7 +173,7 @@ export const Regions: CollectionConfig = {
                   relationTo: 'regions',
                   maxDepth: 1,
                   hooks: { beforeValidate: [requireParent] },
-                  defaultValue: createLinkDefault('parent', { kind: 'relationship' }),
+                  defaultValue: parentFromLink,
                   filterOptions: async (args) => {
                     // Exactly one level up, except City (Country or Region).
                     // See ALLOWED_PARENT_LEVELS. A Country, or an unset

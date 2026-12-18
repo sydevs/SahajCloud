@@ -45,8 +45,13 @@ describe('createLinkDefault', () => {
     expect(ask(level, { parent: '5' })).toBe('country')
   })
 
-  it('ignores the query on a REST create', () => {
-    expect(ask(parent, { parent: '5' }, 'REST')).toBeUndefined()
-    expect(ask(level, { level: 'venue' }, 'REST')).toBe('country')
+  it.each(['REST', 'GraphQL'] as const)('ignores the query on a %s request', (api) => {
+    expect(ask(parent, { parent: '5' }, api)).toBeUndefined()
+    expect(ask(level, { level: 'venue' }, api)).toBe('country')
+  })
+
+  it('ignores an id past the id column', () => {
+    expect(ask(parent, { parent: '2147483647' })).toBe(2147483647)
+    expect(ask(parent, { parent: '2147483648' })).toBeUndefined()
   })
 })
