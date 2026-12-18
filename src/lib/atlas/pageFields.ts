@@ -8,8 +8,9 @@ import type { SelectType } from 'payload'
 
 /**
  * Fields a region's own read needs. `webPath` is virtual and derives from the document id alone,
- * so nothing extra has to be co-selected for it. Not `webUrl`: every URL here is resolved below,
- * through the same resolver its hook runs, so selecting it would resolve each one twice (#1386).
+ * so nothing extra has to be co-selected for it. Not `webUrl`: `GET /api/atlas/seo` resolves every
+ * URL itself, through the same resolver its hook runs, so selecting it would resolve each one
+ * twice (#1386).
  */
 export const REGION_SELECT: SelectType = {
   name: true,

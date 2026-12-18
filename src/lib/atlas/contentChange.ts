@@ -10,7 +10,12 @@ import type {
 import { hasDraftsEnabled } from 'payload/shared'
 
 import { isRecord } from '@/lib/utilities/isRecord'
-import { isEmptyRichText, isEmptyText, withholdsRows } from '@/plugins/translatableFields/resolve'
+import {
+  isEmptyRichText,
+  isEmptyText,
+  ROWS_SUFFIX,
+  withholdsRows,
+} from '@/plugins/translatableFields/resolve'
 import { asSystemReq } from '@/plugins/usage/hooks'
 
 /**
@@ -21,16 +26,14 @@ import { asSystemReq } from '@/plugins/usage/hooks'
  * Written by `stampContentChange` alone, and for a region also by a class joining or leaving its
  * list (`Events/hooks/stampRegions.ts`, which says what the date does not follow). A row with none
  * has had no change recorded, and its sitemap row carries no `lastmod`: copying `updatedAt` across
- * would publish the wrong dates once more.
+ * would publish the wrong dates once more. A fresh object on each call: Payload's field sanitizer
+ * mutates the one it is given, so two collections must not share it.
  */
-export const contentChangedAtField: DateField = {
+export const contentChangedAtField = (): DateField => ({
   name: 'contentChangedAt',
   type: 'date',
   admin: { hidden: true, readOnly: true },
-}
-
-/** The suffix `translatableFieldsPlugin` gives a translatable field's rows. */
-const ROWS = 'Translations'
+})
 
 /**
  * The published row of `id`: what a visitor's page is built from, where `originalDoc` is the latest
@@ -81,9 +84,6 @@ function plain(value: unknown, field: FlattenedField | undefined): unknown {
 const fieldNamed = (fields: readonly FlattenedField[] | undefined, name: string) =>
   fields?.find((field) => field.name === name)
 
-const fieldsOf = (field: FlattenedField | undefined): readonly FlattenedField[] | undefined =>
-  field && 'flattenedFields' in field ? field.flattenedFields : undefined
-
 /**
  * Whether `next` leaves `previous` as it finds it. An object is **partial** — a write names only
  * the keys it sets, so a missing key is not a removal — except in an array, whose rows are the whole
@@ -107,7 +107,7 @@ function differs(
   }
   if (isRecord(next)) {
     if (!isRecord(previous)) return true
-    const fields = fieldsOf(field)
+    const fields = field && 'flattenedFields' in field ? field.flattenedFields : undefined
     const keys = partial
       ? Object.keys(next)
       : [...new Set([...Object.keys(next), ...Object.keys(previous)])]
@@ -118,10 +118,15 @@ function differs(
   return next !== previous
 }
 
-/** Whether `data` writes a language's rows anywhere — the copy a client's read withholds. */
+/**
+ * Whether `data` carries a language's rows anywhere — the copy a client's read withholds. Payload
+ * gives every field a key on `data`, so it is an array that says the write named them.
+ */
 const writesRows = (data: unknown): boolean =>
   isRecord(data) &&
-  Object.entries(data).some(([key, value]) => key.endsWith(ROWS) || writesRows(value))
+  Object.entries(data).some(
+    ([key, value]) => (key.endsWith(ROWS_SUFFIX) && Array.isArray(value)) || writesRows(value),
+  )
 
 /**
  * `beforeChange` for a document with a public atlas page: stamp `contentChangedAt` when the save
@@ -136,10 +141,9 @@ const writesRows = (data: unknown): boolean =>
  * language rows withheld. A fixture load stamps nothing and keeps the value an entry names
  * (`src/fixture`).
  */
-export const stampContentChange = (page: SelectType): CollectionBeforeChangeHook => {
-  // The stored fields a page shows: a computed one (`webPath`, a title) is read from its rows.
-  let watched: FlattenedField[] | undefined
-  return async ({ collection, data, operation, originalDoc, req }) => {
+export const stampContentChange =
+  (page: SelectType): CollectionBeforeChangeHook =>
+  async ({ collection, data, operation, originalDoc, req }) => {
     if (req.context.fixture) return data
 
     const drafts = hasDraftsEnabled(collection)
@@ -149,8 +153,9 @@ export const stampContentChange = (page: SelectType): CollectionBeforeChangeHook
     if (status !== 'published') return stamp(originalDoc?.contentChangedAt ?? null)
     if (operation === 'create' || !originalDoc) return stamp(new Date().toISOString())
 
-    watched ??= Object.keys(page)
-      .flatMap((key) => [key, `${key}${ROWS}`])
+    // The stored fields a page shows: a computed one (`webPath`, a title) is read from its rows.
+    const watched = Object.keys(page)
+      .flatMap((key) => [key, `${key}${ROWS_SUFFIX}`])
       .flatMap((name) => fieldNamed(collection.flattenedFields, name) ?? [])
       .filter((field) => !('virtual' in field && field.virtual))
 
@@ -173,4 +178,3 @@ export const stampContentChange = (page: SelectType): CollectionBeforeChangeHook
       )
     return stamp(changed ? new Date().toISOString() : (row.contentChangedAt ?? null))
   }
-}

@@ -166,6 +166,18 @@ describe('stampContentChange', () => {
     expect(result.contentChangedAt).toBe(STORED)
   })
 
+  it('reads nothing for a client write that names no rows, which has none to misjudge', async () => {
+    // Payload gives every field a key on `data`; a withheld row is one with no value.
+    const withheld = row({ titleTranslations: undefined })
+    const { result, findByID } = await run({
+      originalDoc: withheld,
+      data: { ...withheld, registrationsFull: true },
+      user: { collection: 'clients' },
+    })
+    expect(findByID).not.toHaveBeenCalled()
+    expect(result.contentChangedAt).toBe(STORED)
+  })
+
   it('reads nothing extra for a job, which has every row', async () => {
     const { result, findByID } = await run({ originalDoc: row(), data: row(), user: null })
     expect(findByID).not.toHaveBeenCalled()

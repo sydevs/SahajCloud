@@ -476,7 +476,7 @@ export const Regions: CollectionConfig = {
       // every `select` returns, and there is no `_status` to gate on.
       inputs: [],
     }),
-    contentChangedAtField,
+    contentChangedAtField(),
     ...legacyMigrationFields(),
   ],
 }

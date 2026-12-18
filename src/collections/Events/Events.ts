@@ -738,7 +738,7 @@ export const Events: CollectionConfig = {
             description: 'Who submitted this listing (record-keeping only).',
           },
         },
-        contentChangedAtField,
+        contentChangedAtField(),
         {
           // The `should_update_status_at` analog that the job filters on
           // (`nextCheckAt <= now`). This watermark makes every lifecycle
