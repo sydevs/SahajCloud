@@ -6,6 +6,7 @@ import {
   reportedMountsFor,
   setupPageRecord,
   supportsClassAddresses,
+  TRACKS,
   verifiedHomeHost,
 } from '@/lib/clients/site'
 import { isAtFailureLimit } from '@/lib/clients/verification'
@@ -44,28 +45,25 @@ export async function regionHolder(
 }
 
 /**
- * Whether a website's map can never hold its region's links: an iframe, or a page whose latest
- * report can't give each class its own address. Confirming the map would not change that.
+ * Where a website stands on holding its region's atlas links.
+ *
+ * `never`: an iframe, or a page whose latest report can't give each class its own address —
+ * confirming the map would not change that. `ready`: one region, confirmed by a check that still
+ * counts, and able to give each class its own address. `not-yet`: everything else.
  */
-export function cannotHoldRegion(client: Pick<Client, 'site' | 'embedMetadata'>): boolean {
-  if (client.site?.track === 'iframe') return true
-  const [report] = reportedMountsFor(client.embedMetadata as EmbedMetadata | null, client.site)
-  return report !== undefined && !supportsClassAddresses(report.record)
-}
-
-/**
- * Whether a website can hold its region's links on its own page: one per region, confirmed by a
- * check that still counts, and able to give each class its own address.
- */
-export function canHoldRegion(
+export function regionClaim(
   client: Pick<Client, 'enabled' | 'region' | 'site' | 'canonical' | 'embedMetadata'>,
-): boolean {
-  if (client.enabled !== true || relationId(client.region) == null) return false
+): 'never' | 'not-yet' | 'ready' {
+  const track = client.site?.track
   const [report] = reportedMountsFor(client.embedMetadata as EmbedMetadata | null, client.site)
-  return (
-    report !== undefined &&
-    supportsClassAddresses(report.record) &&
+  const classAddresses = report !== undefined && supportsClassAddresses(report.record)
+  if ((track && !TRACKS[track].classAddresses) || (report !== undefined && !classAddresses)) {
+    return 'never'
+  }
+  if (client.enabled !== true || relationId(client.region) == null) return 'not-yet'
+  return classAddresses &&
     verifiedHomeHost(client) !== null &&
     !isAtFailureLimit(setupPageRecord(client)?.failureCount)
-  )
+    ? 'ready'
+    : 'not-yet'
 }

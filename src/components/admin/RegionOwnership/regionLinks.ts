@@ -4,7 +4,7 @@ import type { PayloadRequest } from 'payload'
 import { formatAdminURL } from 'payload/shared'
 
 import { ownerForRegion } from '@/lib/atlas/regionOwners'
-import { canHoldRegion, cannotHoldRegion } from '@/lib/clients/regionClaim'
+import { regionClaim } from '@/lib/clients/regionClaim'
 import { primaryPageUrl } from '@/lib/clients/site'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
@@ -44,7 +44,8 @@ export async function loadRegionLinks(
   const regionName =
     (typeof client.region === 'object' ? client.region?.name : null) ?? 'this region'
   if (owned) return { ...base, region, regionName, state: 'owned' }
-  if (cannotHoldRegion(client)) return { ...base, region, regionName, state: 'unable' }
+  const claim = regionClaim(client)
+  if (claim === 'never') return { ...base, region, regionName, state: 'unable' }
 
   if (holder) {
     return {
@@ -54,7 +55,7 @@ export async function loadRegionLinks(
       state: 'held',
       clientId: id,
       holder: { name: siteName(holder, admin), url: primaryPageUrl(holder.site) },
-      movable: canHoldRegion(client),
+      movable: claim === 'ready',
     }
   }
   return {

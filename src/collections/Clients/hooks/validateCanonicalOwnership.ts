@@ -3,7 +3,7 @@ import type { CollectionBeforeChangeHook } from 'payload'
 import { ValidationError } from 'payload'
 
 import { getCanonicalFallbackClientId } from '@/lib/atlas/regionOwners'
-import { canHoldRegion, regionHolder } from '@/lib/clients/regionClaim'
+import { regionClaim, regionHolder } from '@/lib/clients/regionClaim'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
@@ -63,7 +63,7 @@ export const validateCanonicalOwnership: CollectionBeforeChangeHook = async ({
     return data
   }
 
-  if (!canHoldRegion(data as Client)) {
+  if (regionClaim(data as Client) !== 'ready') {
     throw new ValidationError({
       collection: 'clients',
       errors: [

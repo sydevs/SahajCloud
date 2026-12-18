@@ -2,7 +2,7 @@ import type { EmbedMountObservation } from '../../src/lib/clients/embedMetadata'
 
 import { describe, expect, it } from 'vitest'
 
-import { cannotHoldRegion } from '../../src/lib/clients/regionClaim'
+import { regionClaim } from '../../src/lib/clients/regionClaim'
 
 const SITE = { domain: 'sahajayoga.ca', page: '/free-classes' }
 
@@ -18,21 +18,20 @@ const reported = (observed: Partial<EmbedMountObservation>) => ({
   },
 })
 
-describe('cannotHoldRegion', () => {
-  it('is true for an iframe, reported or not', () => {
-    expect(cannotHoldRegion({ site: { ...SITE, track: 'iframe' }, embedMetadata: undefined })).toBe(
-      true,
-    )
+const claim = (client: Partial<Parameters<typeof regionClaim>[0]>) =>
+  regionClaim({ enabled: false, region: null, canonical: undefined, ...client })
+
+describe('regionClaim', () => {
+  it('is never for an iframe, reported or not', () => {
+    expect(claim({ site: { ...SITE, track: 'iframe' }, embedMetadata: undefined })).toBe('never')
   })
 
-  it('is true for a page whose latest report cannot give each class its own link', () => {
-    expect(cannotHoldRegion({ site: SITE, embedMetadata: reported({ urlWritable: false }) })).toBe(
-      true,
-    )
+  it('is never for a page whose latest report cannot give each class its own link', () => {
+    expect(claim({ site: SITE, embedMetadata: reported({ urlWritable: false }) })).toBe('never')
   })
 
-  it('is false before any report, and for a map that can', () => {
-    expect(cannotHoldRegion({ site: SITE, embedMetadata: undefined })).toBe(false)
-    expect(cannotHoldRegion({ site: SITE, embedMetadata: reported({}) })).toBe(false)
+  it('is not-yet before any report, and for a map that can but is not confirmed', () => {
+    expect(claim({ site: SITE, embedMetadata: undefined })).toBe('not-yet')
+    expect(claim({ site: SITE, embedMetadata: reported({}) })).toBe('not-yet')
   })
 })
