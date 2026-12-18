@@ -169,7 +169,7 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
         name: 'Jo',
         project,
         bounced: { email: 'x@example.test', name: 'Maria', url: URL },
-        items: [{ kind: 'class', title: 'Lyon', url: URL }],
+        items: [{ collection: 'events', title: 'Lyon', url: URL }],
         region: 'Pune',
         supportEmail: 'help@example.test',
       }),
