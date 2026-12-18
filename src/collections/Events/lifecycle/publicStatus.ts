@@ -16,7 +16,7 @@ export const PUBLIC_STATUSES = [
 
 export type PublicStatus = (typeof PUBLIC_STATUSES)[number]
 
-export type PublicStatusInput = Partial<Pick<Event, '_status' | 'deletedAt' | 'verificationStage'>>
+type PublicStatusInput = Partial<Pick<Event, '_status' | 'deletedAt' | 'verificationStage'>>
 
 /**
  * ⚠ A finished class is not `public` although its page still opens from an old link (#603):
