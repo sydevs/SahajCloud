@@ -103,7 +103,7 @@ It supplies no `validate`, which would replace Payload's own `text` validator
 
 `createLinkDefault(name, { kind, … }, fallback?)` is a field's `defaultValue` that reads the query param of
 its own name from the admin create link (`regions/create?parent=12&level=venue`). A field opts in by
-calling it, so a link fills only what a collection chose to allow. It accepts a positive integer for a
-relationship and a listed option for a select, ignores the query on a REST create, and only seeds the
-form: access, `filterOptions` and validators judge the value on save. `NewChildDocumentButton` and
-`adminCreatePath` build the link.
+calling it, so a link fills only what a collection chose to allow. It accepts a positive id that fits an
+int4 for a relationship and a listed option for a select. It reads the query only on the admin's own render
+(`payloadAPI: 'local'`), never on a REST or GraphQL create, and only seeds the form: access, `filterOptions`
+and validators judge the value on save. `NewChildDocumentButton` and `adminCreatePath` build the link.

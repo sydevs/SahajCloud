@@ -57,17 +57,21 @@ const childTabVisible =
   (data: Record<string, unknown>): boolean =>
     hideUntilCreated(data) && levels.some((level) => canParent(data?.level, level))
 
+const levelFromLink = createLinkDefault(
+  'level',
+  { kind: 'select', options: REGION_LEVEL_OPTIONS },
+  'country',
+)
+const idFromLink = createLinkDefault('parent', { kind: 'relationship' })
+// A parent beside a level that takes none would sit hidden in the form and be saved.
+const parentFromLink: NonNullable<RelationshipField['defaultValue']> = (args) =>
+  levelTakesParent(levelFromLink(args)) ? idFromLink(args) : undefined
+
 /**
  * Regions: the nested Sahaj Atlas geo tree. `@payloadcms/plugin-nested-docs`
  * injects `parent` and `breadcrumbs` (configured in payload.config.ts). All
  * fields apply uniformly to every level, venues included.
  */
-const levelFromLink = createLinkDefault('level', { kind: 'select', options: REGION_LEVEL_OPTIONS })
-const idFromLink = createLinkDefault('parent', { kind: 'relationship' })
-const parentFromLink: NonNullable<RelationshipField['defaultValue']> = (args) =>
-  // A parent beside a level that takes none would sit hidden in the form and be saved.
-  levelTakesParent(levelFromLink(args)) ? idFromLink(args) : undefined
-
 export const Regions: CollectionConfig = {
   slug: 'regions',
   labels: { singular: 'Region', plural: 'Regions' },
@@ -142,11 +146,7 @@ export const Regions: CollectionConfig = {
                   type: 'select',
                   label: 'Type',
                   required: true,
-                  defaultValue: createLinkDefault(
-                    'level',
-                    { kind: 'select', options: REGION_LEVEL_OPTIONS },
-                    'country',
-                  ),
+                  defaultValue: levelFromLink,
                   options: [...REGION_LEVEL_OPTIONS],
                   admin: {
                     components: { Field: '@/components/admin/ToggleGroupField' },

@@ -28,7 +28,7 @@ export const createLinkDefault = (
 
   return ({ req }) => {
     if (req.payloadAPI !== 'local') return fallback
-    // A repeated param arrives as an array, which `Number` would read as its one element.
+    // A repeated or nested param is an array or object, never a string.
     const raw = req.query?.[name]
     if (typeof raw !== 'string') return fallback
 
