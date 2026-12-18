@@ -193,6 +193,8 @@ A **server** cell keeps its `payload` prop by splitting rather than converting: 
 
 `tests/unit/custom-cell-drawer-select-coverage.spec.ts` walks every `Cell:` registration and fails on one that reaches no `SelectableCell`, so a new custom cell cannot forget this quietly.
 
+**A status column's cell is `PillCell`** (`src/components/admin/PillCell/`), never a cell of its own: `Cell: { path: '@/components/admin/PillCell', clientProps: { pills: { <option value>: <pill style> } } satisfies PillCellProps<Value> }`. The label comes from the field's options. `draftStatusPlugin` (`src/plugins/draftStatus/`) gives `_status` the pill on every collection with drafts, in `PillCell`'s default colours.
+
 ## Component wrapper pattern (pure UI + field wrapper)
 
 For a complex interactive component, separate a stateless, PayloadCMS-free **pure UI component** (independently testable) from a **field wrapper** that calls `useField`, fetches data, and wraps the UI in field markup.
