@@ -15,7 +15,7 @@ import { describeSchedule } from '@/lib/schedule/summary'
 import type { EventSchedule } from '@/types/schedule'
 
 const NOW = new Date('2026-12-18T00:00:00.000Z')
-const describe_ = (schedule: Partial<EventSchedule>) => describeSchedule(schedule, { now: NOW })
+const described = (schedule: Partial<EventSchedule>) => describeSchedule(schedule, { now: NOW })
 
 /** 6:30 PM in Berlin, a Monday in winter. */
 const BERLIN = { firstDate: '2026-01-05T17:30:00.000Z', firstDate_tz: 'Europe/Berlin' } as const
@@ -24,7 +24,7 @@ describe('describeSchedule', () => {
   it('reads a weekly series in its own zone, with the end time', () => {
     // The case that prompted it: the diff showed `23:00 UTC` for 6 PM in New York.
     expect(
-      describe_({
+      described({
         firstDate: '2025-01-19T23:00:00.000Z',
         firstDate_tz: 'America/New_York',
         endTime: '18:30',
@@ -33,7 +33,7 @@ describe('describeSchedule', () => {
         weekdays: ['SU', 'TU'],
       }),
     ).toEqual({
-      sentence: 'Every week on Sunday and Tuesday at 6:00–6:30 PM',
+      sentence: 'Every week on Sunday, Tuesday at 6:00–6:30 PM',
       notes: ['New York time'],
     })
   })
@@ -44,16 +44,16 @@ describe('describeSchedule', () => {
       interval: 1,
       weekdays: ['TU'],
     }
-    expect(describe_({ ...weekly, ...BERLIN })?.notes).toEqual(['Berlin time'])
+    expect(described({ ...weekly, ...BERLIN })?.notes).toEqual(['Berlin time'])
     expect(
-      describe_({ ...weekly, firstDate: '2027-01-05T17:30:00.000Z', firstDate_tz: 'Europe/Berlin' })
+      described({ ...weekly, firstDate: '2027-01-05T17:30:00.000Z', firstDate_tz: 'Europe/Berlin' })
         ?.notes,
     ).toEqual(['Berlin time', 'Starting 5 Jan 2027'])
   })
 
   it('names the single date of a one-off', () => {
     expect(
-      describe_({ firstDate: '2026-06-10T09:00:00.000Z', firstDate_tz: 'Asia/Tokyo' }),
+      described({ firstDate: '2026-06-10T09:00:00.000Z', firstDate_tz: 'Asia/Tokyo' }),
     ).toEqual({ sentence: 'Once, on 10 Jun 2026 at 6:00 PM', notes: ['Tokyo time'] })
   })
 
@@ -61,7 +61,7 @@ describe('describeSchedule', () => {
     // 6 PM Tuesdays in Tokyo, ending 31 March. End of day in UTC would carry
     // the rule into 1 April there and name that instead.
     expect(
-      describe_({
+      described({
         firstDate: '2026-01-06T09:00:00.000Z',
         firstDate_tz: 'Asia/Tokyo',
         recurrenceType: 'WEEKLY',
@@ -73,7 +73,6 @@ describe('describeSchedule', () => {
     ).toBe('Every week on Tuesday at 6:00 PM until 31 Mar 2026')
   })
 
-  // Each pins one of `polish`'s rewrites of rrule-temporal's own English.
   it.each([
     [
       {
@@ -92,24 +91,47 @@ describe('describeSchedule', () => {
     [{ monthlyMode: 'date', monthDay: 15 }, 'Every month on the 15th at 6:30 PM'],
   ] as const)('words a monthly series plainly: %j', (monthly, sentence) => {
     expect(
-      describe_({ ...BERLIN, recurrenceType: 'MONTHLY', interval: 1, ...monthly })?.sentence,
+      described({ ...BERLIN, recurrenceType: 'MONTHLY', interval: 1, ...monthly })?.sentence,
     ).toBe(sentence)
   })
 
-  it('keeps the days of a fortnightly weekday series, which rrule drops', () => {
+  it('keeps the days of a fortnightly weekday series', () => {
     expect(
-      describe_({
+      described({
         ...BERLIN,
         recurrenceType: 'WEEKLY',
         interval: 2,
         weekdays: ['MO', 'TU', 'WE', 'TH', 'FR'],
       })?.sentence,
-    ).toBe('Every 2 weeks on Monday, Tuesday, Wednesday, Thursday and Friday at 6:30 PM')
+    ).toBe('Every 2 weeks on Monday, Tuesday, Wednesday, Thursday, Friday at 6:30 PM')
+  })
+
+  it('falls back to the first date for a day the fields leave out', () => {
+    expect(described({ ...BERLIN, recurrenceType: 'WEEKLY', interval: 1 })?.sentence).toBe(
+      'Every week on Monday at 6:30 PM',
+    )
+    expect(
+      described({ ...BERLIN, recurrenceType: 'MONTHLY', interval: 1, monthlyMode: 'date' })
+        ?.sentence,
+    ).toBe('Every month on the 5th at 6:30 PM')
+  })
+
+  it('reads the start time on a day daylight saving skips midnight', () => {
+    // Havana springs forward at midnight, so 8 March 2026 has no 00:00 to anchor a rule on.
+    expect(
+      described({
+        firstDate: '2026-03-08T23:30:00.000Z',
+        firstDate_tz: 'America/Havana',
+        recurrenceType: 'WEEKLY',
+        interval: 1,
+        weekdays: ['SU'],
+      })?.sentence,
+    ).toBe('Every week on Sunday at 7:30 PM')
   })
 
   it('lists the breaks with their dates and reasons', () => {
     expect(
-      describe_({
+      described({
         ...BERLIN,
         recurrenceType: 'WEEKLY',
         interval: 1,
@@ -126,13 +148,13 @@ describe('describeSchedule', () => {
     ['Etc/GMT-3', 'UTC+3'],
     ['America/Argentina/Buenos_Aires', 'Buenos Aires time'],
   ])('names the zone %s as %s', (zone, name) => {
-    expect(describe_({ firstDate: BERLIN.firstDate, firstDate_tz: zone as 'UTC' })?.notes).toEqual([
+    expect(described({ firstDate: BERLIN.firstDate, firstDate_tz: zone as 'UTC' })?.notes).toEqual([
       name,
     ])
   })
 
   it('has nothing to say about an unparseable first date', () => {
-    expect(describe_({ firstDate: 'not-a-date', firstDate_tz: 'Asia/Tokyo' })).toBeNull()
+    expect(described({ firstDate: 'not-a-date', firstDate_tz: 'Asia/Tokyo' })).toBeNull()
   })
 })
 
