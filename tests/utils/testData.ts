@@ -945,16 +945,14 @@ export const testData = {
   /**
    * Create a lecture, with every field the `populateFromNirmalaVidya` hook would
    * fill. The hook still runs, so a spec calling this stubs the API client with
-   * vi.mock('@/lib/lectures/nirmalaVidyaApi', ...) at the top of the file — without
-   * it, `fetchNirmalaVidyaVideo` reaches the real service over the network.
+   * vi.mock('@/lib/lectures/nirmalaVidyaApi', ...) at the top of the file, and
+   * this throws when it does not.
    */
   async createLecture(
     payload: Payload,
     deps?: { thumbnail?: number },
     overrides: FixtureOverrides<Lecture> = {},
   ): Promise<Lecture> {
-    // Refused rather than left to the doc comment: an unmocked spec would make a
-    // live call to Nirmala Vidya from the test lane.
     if (!vi.isMockFunction(fetchNirmalaVidyaVideo)) {
       throw new Error(
         "createLecture needs vi.mock('@/lib/lectures/nirmalaVidyaApi', ...) in the spec: its `nirmalVidyaVimeoUrl` makes `populateFromNirmalaVidya` call the real service.",

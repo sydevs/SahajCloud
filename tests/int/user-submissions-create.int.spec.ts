@@ -809,20 +809,18 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
     })
 
     it.each([
-      ['a number', 123, /not a value of type number/],
-      ['an object', {}, /not a value of type object/],
-      ['an array', [], /not an array/],
-      ['a boolean', true, /not a value of type boolean/],
-      ['null', null, /not null/],
-    ])('refuses a non-string type (%s) rather than filing a contact', async (_l, type, message) => {
-      // Only an *omitted* `type` falls back to `contact`; a present non-string
-      // used to take the same branch and was accepted as a contact message.
-      const error = await send({ type, senderEmail: 'a@example.com' } as never).catch(
-        (e: unknown) => e as { status?: number; data?: { code?: string }; message?: string },
-      )
-      expect(error).toMatchObject({ status: 400, data: { code: 'submission_data_invalid' } })
-      expect((error as { message: string }).message).toMatch(message)
-      expect((error as { message: string }).message).toMatch(/`type`/)
+      ['a number', 123, 'number'],
+      ['an object', {}, 'object'],
+      ['an array', [], 'array'],
+      ['a boolean', true, 'boolean'],
+      ['null', null, 'null'],
+    ])('refuses %s as the type rather than filing a contact', async (_label, type, kind) => {
+      // The whole message, so a caller's own value cannot be echoed back in it.
+      await expect(send({ type, senderEmail: 'a@example.com' })).rejects.toMatchObject({
+        status: 400,
+        data: { code: 'submission_data_invalid' },
+        message: `\`type\` must be a string, got ${kind}.`,
+      })
     })
 
     it('still files an omitted type as a contact', async () => {
