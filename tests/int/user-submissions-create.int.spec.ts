@@ -808,6 +808,31 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
       await expect(send({ type: 'bogus', senderEmail: 'a@example.com' })).rejects.toThrow(/bogus/)
     })
 
+    it.each([
+      ['a number', 123],
+      ['an object', {}],
+      ['an array', []],
+      ['a boolean', true],
+      ['null', null],
+    ])('refuses a non-string type (%s) rather than filing a contact', async (_label, type) => {
+      // Only an *omitted* `type` falls back to `contact`; a present non-string
+      // used to take the same branch and was accepted as a contact message.
+      const error = await send({ type, senderEmail: 'a@example.com' } as never).catch(
+        (e: unknown) => e as { status?: number; data?: { code?: string }; message?: string },
+      )
+      expect(error).toMatchObject({ status: 400, data: { code: 'submission_data_invalid' } })
+      expect((error as { message: string }).message).toMatch(/`type`/)
+    })
+
+    it('still files an omitted type as a contact', async () => {
+      const doc = await send({
+        form: contactForm.id,
+        senderEmail: 'omitted@example.com',
+        submissionData: [{ field: 'message', value: 'No type key at all.' }],
+      })
+      expect(doc.type).toBe('contact')
+    })
+
     it("refuses a type that disagrees with the form's actionType", async () => {
       // The form is the authority on what a submission against it is. A caller
       // and a form disagreeing is a bug in the caller, and every per-type rule

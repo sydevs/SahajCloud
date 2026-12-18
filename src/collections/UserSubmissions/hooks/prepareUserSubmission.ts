@@ -43,10 +43,10 @@ export const prepareUserSubmission: CollectionBeforeValidateHook = async ({
   // options, so an unrecognised string spreads `undefined` from
   // `TYPE_SUBMISSION_KEYS[type]` and 500s where the caller should have had a
   // 400 naming the field.
-  const raw = typeof data.type === 'string' ? data.type : 'contact'
-  if (!SUBMISSION_TYPES.includes(raw as UserSubmission['type'])) {
+  const raw: unknown = data.type === undefined ? 'contact' : data.type
+  if (typeof raw !== 'string' || !SUBMISSION_TYPES.includes(raw as UserSubmission['type'])) {
     throw new APIError(
-      `\`${raw}\` is not a submission type.`,
+      `\`type\` must be a submission type, not \`${typeof raw === 'string' ? raw : JSON.stringify(raw)}\`.`,
       400,
       { code: 'submission_data_invalid' },
       true,

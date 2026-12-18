@@ -4,9 +4,12 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+import { vi } from 'vitest'
+
 import { ALLOWED_PARENT_LEVELS } from '@/collections/Regions/regionLevels'
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
+import { fetchNirmalaVidyaVideo } from '@/lib/lectures/nirmalaVidyaApi'
 import type { LocaleCode } from '@/lib/locales'
 import { withActor } from '@/lib/stateMachine/actor'
 import { subtleSystemNodeLabel } from '@/lib/subtleSystem'
@@ -950,6 +953,13 @@ export const testData = {
     deps?: { thumbnail?: number },
     overrides: FixtureOverrides<Lecture> = {},
   ): Promise<Lecture> {
+    // Refused rather than left to the doc comment: an unmocked spec would make a
+    // live call to Nirmala Vidya from the test lane.
+    if (!vi.isMockFunction(fetchNirmalaVidyaVideo)) {
+      throw new Error(
+        "createLecture needs vi.mock('@/lib/lectures/nirmalaVidyaApi', ...) in the spec: its `nirmalVidyaVimeoUrl` makes `populateFromNirmalaVidya` call the real service.",
+      )
+    }
     // Thumbnail is an optional editor override — only set it when the caller asks.
     const thumbnail = deps?.thumbnail
     // Generate a numeric vimeo id per call so each lecture lands on a distinct
