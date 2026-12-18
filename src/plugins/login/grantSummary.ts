@@ -582,8 +582,10 @@ function describeClient(client: Client): ItemDetails {
     track: null,
   })
   const issues: InstallIssue[] =
-    situation === 'waiting' || situation === 'failed' || situation === 'quiet'
-      ? [situation]
-      : problems
+    situation === 'waiting'
+      ? [client.type === 'app' ? 'unopened' : 'waiting']
+      : situation === 'failed' || situation === 'quiet'
+        ? [situation]
+        : problems
   return { kind: 'client', type: client.type, domain, issues, mapPage: primaryPageUrl(client.site) }
 }

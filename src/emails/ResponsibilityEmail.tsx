@@ -54,18 +54,15 @@ interface RegionEntry {
 
 /**
  * What a website's or app's map still needs, in the Install tab's own vocabulary:
- * `waiting` before the widget has reported it, `failed` when we could not open
- * the page it reported from, `quiet` once nobody has opened an app's map for a
- * while, then that tab's standing problems.
+ * `waiting` before a website's widget has reported it and `unopened` before an app's has,
+ * `failed` when we could not open the page it reported from, `quiet` once nobody has opened an
+ * app's map for a while, then that tab's standing problems.
  */
-export type InstallIssue = 'waiting' | 'failed' | 'quiet' | InstallProblem
+export type InstallIssue = 'waiting' | 'unopened' | 'failed' | 'quiet' | InstallProblem
 
-const WAITING_TEXT: Record<Client['type'], string> = {
-  website: 'We can’t find the map on your site yet. The install guide shows how to add it.',
-  app: 'No one has opened the map in the app yet. The install guide shows how to add it.',
-}
-
-const INSTALL_ISSUE_TEXT: Record<Exclude<InstallIssue, 'waiting'>, string> = {
+const INSTALL_ISSUE_TEXT: Record<InstallIssue, string> = {
+  waiting: 'We can’t find the map on your site yet. The install guide shows how to add it.',
+  unopened: 'No one has opened the map in the app yet. The install guide shows how to add it.',
   quiet: 'No one has opened the map in the app for a long while.',
   failed: 'Your site reported the map, but we couldn’t open the page to confirm it.',
   room: 'The map is too small for visitors to browse.',
@@ -314,11 +311,7 @@ function websiteSection(
                     </span>
                   ) : (
                     <span style={notFound}>
-                      {lines(
-                        site.issues.map((issue) =>
-                          issue === 'waiting' ? WAITING_TEXT[site.type] : INSTALL_ISSUE_TEXT[issue],
-                        ),
-                      )}
+                      {lines(site.issues.map((issue) => INSTALL_ISSUE_TEXT[issue]))}
                     </span>
                   ),
               },
