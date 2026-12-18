@@ -191,8 +191,8 @@ export function useInstall(props: InstallGuideProps) {
 
   // Each choice is saved as it is made. The address waits for a pause in typing
   // and for an address with no problem, so a half-typed one is never stored.
-  // `stored` is the address last sent: a save carries the typed address while it
-  // has no problem, and the stored one otherwise.
+  // `stored` is the address last sent. A save names the address only when the typed one differs
+  // from it, so an app's choices never write the address keys.
   const stored = useRef(
     hasPage
       ? { domain: saved.domain ?? null, page: saved.page ?? null }
@@ -200,18 +200,19 @@ export function useInstall(props: InstallGuideProps) {
   )
   const saveSite = useCallback(
     (patch: Partial<NonNullable<Client['site']>> = {}) => {
-      const site = {
-        ...(address.problem === null
-          ? { domain: address.host, page: address.path }
-          : stored.current),
-        track,
-        embedHeight,
-        ...patch,
+      const typed = address.problem === null ? { domain: address.host, page: address.path } : null
+      const changed =
+        hasPage &&
+        typed !== null &&
+        (typed.domain !== stored.current.domain || typed.page !== stored.current.page)
+      const site = { ...(changed ? typed : {}), track, embedHeight, ...patch }
+      stored.current = {
+        domain: site.domain ?? stored.current.domain,
+        page: site.page ?? stored.current.page,
       }
-      stored.current = { domain: site.domain ?? null, page: site.page ?? null }
       save({ site })
     },
-    [address, track, embedHeight, save],
+    [address, hasPage, track, embedHeight, save],
   )
   /** Store the typed address now, when it has no problem and differs from the stored one. */
   const saveAddress = useCallback(() => {
