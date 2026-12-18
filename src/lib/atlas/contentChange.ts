@@ -134,7 +134,7 @@ const writesRows = (data: unknown): boolean =>
 /**
  * `beforeChange` for a document with a public atlas page: stamp `contentChangedAt` when the save
  * changes a field of `page` (`@/lib/atlas/pageFields`, the list `GET /api/atlas/seo` reads the page
- * from, so a field added to a page is dated with it), or publishes the page. A class's copy is
+ * from, so a field added to a page is dated with it), publishes the page, or restores it from the trash. A class's copy is
  * also stored as rows per language (`titleTranslations` and siblings), so those are compared too.
  *
  * ⚠ **Only a published page has a date.** A draft save leaves it alone, and publishing a page that
@@ -173,7 +173,10 @@ export const stampContentChange =
 
     // `data` is the whole document, the stored one with this write laid over it, so a draft's
     // edits are in it when the publish names only `_status`.
+    // A restore from the trash puts the page back in front of visitors, as publishing does.
+    const restored = Boolean(originalDoc.deletedAt) && !data.deletedAt
     const changed =
+      restored ||
       (drafts && row._status !== 'published') ||
       watched.some(
         (field) => field.name in data && differs(data[field.name], row[field.name], field),

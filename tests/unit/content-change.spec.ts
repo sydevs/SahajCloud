@@ -115,13 +115,33 @@ describe('stampContentChange', () => {
   it('ignores a computed field inside a group, as a whole-document save carries it stale', async () => {
     const { result } = await run({
       originalDoc: row({
-        schedule: { firstDate: '2026-12-17T10:00:00.000Z', upcomingDates: ['2026-12-20T10:00:00Z'] },
+        schedule: {
+          firstDate: '2026-12-17T10:00:00.000Z',
+          upcomingDates: ['2026-12-20T10:00:00Z'],
+        },
       }),
       data: row({
-        schedule: { firstDate: '2026-12-17T10:00:00.000Z', upcomingDates: ['2026-12-27T10:00:00Z'] },
+        schedule: {
+          firstDate: '2026-12-17T10:00:00.000Z',
+          upcomingDates: ['2026-12-27T10:00:00Z'],
+        },
       }),
     })
     expect(result.contentChangedAt).toBe(STORED)
+  })
+
+  it('stamps a page restored from the trash, and not a save that leaves it there', async () => {
+    const gone = '2026-12-18T00:00:00.000Z'
+    const restored = await run({
+      originalDoc: row({ deletedAt: gone }),
+      data: row({ deletedAt: null }),
+    })
+    expect(restored.result.contentChangedAt).not.toBe(STORED)
+    const still = await run({
+      originalDoc: row({ deletedAt: gone }),
+      data: row({ deletedAt: gone }),
+    })
+    expect(still.result.contentChangedAt).toBe(STORED)
   })
 
   it('leaves a draft save alone, whatever it changes', async () => {
