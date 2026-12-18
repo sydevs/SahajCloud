@@ -98,6 +98,11 @@ const payloadConfig = (overrides?: Partial<Config>) => {
     experimental: {
       localizeStatus: true,
     },
+    // The list's `_status` pill for a draft over a published version, worded like
+    // the Atlas dashboard's item for the same state. Only that cell reads the key.
+    i18n: {
+      translations: { en: { version: { draftHasPublishedVersion: 'Unpublished edits' } } },
+    },
     // CORS is open because preflight is anonymous — the browser omits
     // Authorization — so no per-client allowlist can be returned then. Enforcement
     // is server-side in `validateClientOriginHook`, and Payload omits
