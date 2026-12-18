@@ -2076,7 +2076,7 @@ describe('client canonical ownership + embed metadata', () => {
       expect((await readClient(client.id)).canonical?.owned).toBe(true)
     })
 
-    describe('Move links here', () => {
+    describe('Use this website instead', () => {
       const confirmed = {
         pages: {
           [MOUNT]: {
@@ -2121,7 +2121,7 @@ describe('client canonical ownership + embed metadata', () => {
       it('moves nothing to a website whose map was never confirmed', async () => {
         const { holder, site } = await contested('move-unconfirmed')
         expect(await fieldErrorMessage(move(site.id), 'canonical.owned')).toContain(
-          'once this website’s map is confirmed',
+          'once the Install tab shows this website’s map is working',
         )
         expect(await owns(holder.id)).toBe(true)
         expect(await owns(site.id)).toBe(false)

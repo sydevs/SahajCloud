@@ -110,8 +110,8 @@ function regionHelp(region: RegionStanding, classAddresses: boolean): string {
     name === null || !classAddresses
       ? ''
       : heldBy
-        ? `. Atlas links for ${name} lead to ${heldBy}`
-        : `, and atlas links for ${name} lead to your site once it is confirmed`
+        ? `. Classes in ${name} open on ${heldBy}`
+        : `, and classes in ${name} will open on your site once its map is working`
   return `${opens}${links}. An admin can change this.`
 }
 

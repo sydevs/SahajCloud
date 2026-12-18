@@ -491,7 +491,7 @@ describe('buildMilestones', () => {
   it('names the region, and the site its links lead to', () => {
     const byId = (list: ReturnType<typeof milestones>) =>
       Object.fromEntries(list.map((milestone) => [milestone.id, milestone.note]))
-    expect(byId(milestones({})).region).toBe('Atlas links for Ontario will lead to sahajayoga.ca')
+    expect(byId(milestones({})).region).toBe('Classes in Ontario will open on sahajayoga.ca')
     const done = byId(
       milestones({
         owned: true,
@@ -502,7 +502,7 @@ describe('buildMilestones', () => {
       }),
     )
     expect(done).toMatchObject({
-      region: 'Atlas links for Ontario lead to sahajayoga.ca',
+      region: 'Classes in Ontario open on sahajayoga.ca',
       routing: 'Each class has its own link on sahajayoga.ca',
       search: 'Search engines can read your class pages',
     })
@@ -530,7 +530,7 @@ describe('buildMilestones', () => {
     )
     expect(region).toMatchObject({
       state: 'done',
-      note: 'Atlas links for regions without a website of their own lead to sahajayoga.ca',
+      note: 'Classes in regions without a website of their own open on sahajayoga.ca',
     })
   })
 

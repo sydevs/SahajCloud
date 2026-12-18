@@ -163,7 +163,7 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
   if (client.canonical?.owned) {
     return {
       status: 'already',
-      message: 'Atlas links for your region already lead to your site.',
+      message: 'Classes in your region already open on your site.',
     }
   }
 
@@ -181,7 +181,7 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
     return {
       status: 'no-class-addresses',
       message:
-        'This page cannot give each class its own link, so atlas links for your region cannot lead here.',
+        'This page can’t show each class on a page of its own, so classes in your region can’t open here.',
     }
   }
 
@@ -191,12 +191,12 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
   if (region == null && (await getCanonicalFallbackClientId(req)) !== client.id) {
     return {
       status: 'worldwide',
-      message: 'Your map shows the whole world, so no region’s atlas links lead to your site.',
+      message: 'Your map shows the whole world, so no region’s classes open on your site.',
     }
   }
 
   // ⚠ Answered here, never left to the hook: a confirmed website's write takes the region from
-  // its holder, and only an admin's Move links here may do that.
+  // its holder, and only an admin's Use this website instead may do that.
   if (region != null && (await regionHolder(req, region, client.id))) {
     return {
       status: 'taken',
@@ -225,6 +225,6 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
 
   return {
     status: 'claimed',
-    message: 'Atlas links for your region now lead to your site.',
+    message: 'Classes in your region now open on your site.',
   }
 }

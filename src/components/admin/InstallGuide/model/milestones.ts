@@ -171,10 +171,10 @@ function regionMilestone(args: {
   const row = (state: MilestoneState, note: string) => [
     milestone('region', 'Region claimed', state, note),
   ]
-  if (owned) return row('done', `Atlas links for ${place} lead to ${site}`)
+  if (owned) return row('done', `Classes in ${place} open on ${site}`)
   if (!classAddresses || (region.name === null && !region.fallback)) return []
-  if (!region.heldBy) return row('todo', `Atlas links for ${place} will lead to ${site}`)
-  const note = `Atlas links for ${place} lead there. Ask an admin if that’s wrong.`
+  if (!region.heldBy) return row('todo', `Classes in ${place} will open on ${site}`)
+  const note = `Classes in ${place} open there. Ask an admin if that’s wrong.`
   return [
     {
       ...milestone('region', 'Region claimed', 'elsewhere', note),

@@ -29,8 +29,8 @@ const MODAL_SLUG = 'move-links-here'
 
 const HELP = {
   website:
-    'Where the map opens. Atlas links for this region can lead to this website. Leave empty for the whole world.',
-  app: 'Where the map opens. Leave empty for the whole world.',
+    'Where the map starts. Leave empty for the whole world. Classes in this region can also open on this website.',
+  app: 'Where the map starts. Leave empty for the whole world.',
 }
 
 /**
@@ -66,22 +66,29 @@ function LinksBanner({ links }: { links: RegionLinks }) {
   switch (links.state) {
     case 'owned':
       return (
-        <InfoBanner title="Atlas links lead to this website" type="success">
+        <InfoBanner
+          title={
+            links.regionName === null
+              ? 'Classes open on this website'
+              : `Classes in ${links.regionName} open on this website`
+          }
+          type="success"
+        >
           {links.regionName === null
-            ? 'Classes in regions without a website of their own open here.'
-            : `Every class in ${links.regionName} opens here.`}
+            ? 'This covers every region that has no website of its own.'
+            : 'When someone picks one of these classes on the map, they come here.'}
         </InfoBanner>
       )
     case 'unclaimed':
       return (
-        <InfoBanner title={`No website holds ${links.regionName}’s atlas links`}>
-          They will lead here once the Install tab confirms the map.
+        <InfoBanner title={`Classes in ${links.regionName} don’t open on any website yet`}>
+          They will open here once the Install tab shows this website’s map is working.
         </InfoBanner>
       )
     case 'unable':
       return (
-        <InfoBanner title={`Atlas links for ${links.regionName} can’t lead here`}>
-          This website’s map can’t give each class its own link.
+        <InfoBanner title={`Classes in ${links.regionName} can’t open here`}>
+          This kind of map can’t show each class on a page of its own.
         </InfoBanner>
       )
     case 'held': {
@@ -92,10 +99,10 @@ function LinksBanner({ links }: { links: RegionLinks }) {
           body: { canonical: { owned: true } },
         })
         if (!ok) {
-          toast.error(refusalMessage(body) ?? 'The links could not be moved.')
+          toast.error(refusalMessage(body) ?? 'The classes couldn’t be switched to this website.')
           return
         }
-        toast.success(`Atlas links for ${regionName} now lead here.`)
+        toast.success(`Classes in ${regionName} now open on this website.`)
         router.refresh()
       }
       return (
@@ -103,26 +110,26 @@ function LinksBanner({ links }: { links: RegionLinks }) {
           <InfoBanner
             action={
               movable
-                ? { label: 'Move links here', onClick: () => openModal(MODAL_SLUG) }
+                ? { label: 'Use this website instead', onClick: () => openModal(MODAL_SLUG) }
                 : undefined
             }
-            title={`Atlas links for ${regionName} lead to ${holder}`}
+            title={`Classes in ${regionName} open on ${holder}`}
             type="warning"
           >
             {movable
-              ? 'Only one website can hold them.'
-              : 'Only one website can hold them. You can move them here once the Install tab confirms the map.'}
+              ? 'Only one website can have them.'
+              : 'Only one website can have them. You can switch them to this website once the Install tab shows its map is working.'}
           </InfoBanner>
           <ConfirmationModal
             body={
               <p>
-                Every class in {regionName} will open on this website instead of {holder}. We don’t
-                email anyone about this, so tell the people who look after {holder}.
+                Classes in {regionName} will open here instead of on {holder}. We don’t tell anyone
+                about this, so please let the people who look after {holder} know.
               </p>
             }
-            confirmingLabel="Moving…"
-            confirmLabel="Move links here"
-            heading={`Move atlas links for ${regionName}?`}
+            confirmingLabel="Switching…"
+            confirmLabel="Use this website"
+            heading={`Open classes in ${regionName} on this website?`}
             modalSlug={MODAL_SLUG}
             onConfirm={move}
           />
