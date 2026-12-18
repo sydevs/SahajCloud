@@ -63,12 +63,10 @@ export function stampOccurrences(detected: TableOfContentsHeadings): TableOfCont
 /**
  * Which detected headings a stored list stands for, as positions in `detected`.
  *
- * Each entry claims an unclaimed heading by the first preference below that
- * finds one. An exact occurrence of its own slug survives any other heading
- * moving. Matching by text places an entry stored before the key existed, and
- * one stored under an older slug recipe, since text is what still identifies a
- * heading across a respelling. The last resort, a heading of the entry's own
- * slug, places an entry whose own occurrence has since been deleted.
+ * Each entry claims an unclaimed heading by the first preference that finds
+ * one: its own slug and occurrence, then its text, which still names a heading
+ * after a respelling, then its slug alone for an entry whose occurrence was
+ * deleted.
  *
  * shortcut: a heading inserted above two that slugify alike shifts their
  * occurrences, so the ticks move until the next save. Upgrade when an editor
