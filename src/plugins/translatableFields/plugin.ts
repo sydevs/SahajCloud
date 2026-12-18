@@ -188,6 +188,7 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
         components: { Field: TRANSLATABLE_FIELD },
         custom: { languagesPath: LANGUAGES },
       },
+      custom: { [ROWS_OF]: name },
       hooks: {
         afterRead: [padRows],
         beforeChange: [dropEmptyRows(entry)],
@@ -235,6 +236,18 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
 
     return [rows, reader]
   })
+}
+
+const ROWS_OF = 'translationRowsOf'
+
+/**
+ * The name of the field whose translations `field` holds, if it is one of this
+ * plugin's rows arrays. Its reader, a virtual field of that name, is what a
+ * reader of the document sees, and the rows carry the declared `admin.condition`.
+ */
+export function translationRowsOf(field: { custom?: Record<string, unknown> }): string | undefined {
+  const of = field.custom?.[ROWS_OF]
+  return typeof of === 'string' ? of : undefined
 }
 
 /** The row a reader of `doc` in `language` sees (`pickTranslation`). */

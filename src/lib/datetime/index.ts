@@ -150,7 +150,7 @@ export function formatClockRange(startMinutes: number, endMinutes?: number | nul
  * ⚠ **POSIX inverts the sign in the name**: `Etc/GMT-3` is UTC+3.
  */
 export function formatZoneName(timeZone: string): string {
-  if (timeZone === 'UTC' || timeZone === 'Etc/UTC' || timeZone === 'Etc/GMT') return 'UTC'
+  if (timeZone === 'UTC' || timeZone === 'Etc/GMT') return 'UTC'
   const posix = /^Etc\/GMT([+-])(\d+)$/.exec(timeZone)
   if (posix) return `UTC${posix[1] === '+' ? '−' : '+'}${posix[2]}`
   return `${(timeZone.split('/').pop() ?? timeZone).replace(/_/g, ' ')} time`

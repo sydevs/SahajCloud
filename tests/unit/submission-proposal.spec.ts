@@ -46,6 +46,7 @@ const EVENT_FIELDS = [
         name: 'roomTranslations',
         type: 'array',
         label: 'Room',
+        custom: { translationRowsOf: 'room' },
         admin: {
           condition: (_data: unknown, sibling: Record<string, unknown>) =>
             Boolean(sibling?.mapboxId),
@@ -441,28 +442,36 @@ describe('group blocks', () => {
     })
     expect(change.segments).toBeUndefined()
     expect(change.lines).toEqual([
-      { kind: 'removed', text: 'Street: Hauptstr. 19' },
-      { kind: 'added', text: 'Street: Hauptstr. 15' },
-      { kind: 'same', text: 'City: Berlin' },
+      { kind: 'removed', label: 'Street', text: 'Hauptstr. 19' },
+      { kind: 'added', label: 'Street', text: 'Hauptstr. 15' },
+      { kind: 'same', label: 'City', text: 'Berlin' },
     ])
   })
 
-  it('leaves a wholly-new group as one plain `+` side', () => {
-    // It was briefly segmented so the renderer could bold its keys off the
-    // segments — which made a pure addition look like a partial edit. The
-    // renderer bolds off `block` instead, and this side stays whole.
+  it('lists a wholly-new group line by line, every line added', () => {
     const [change] = buildProposedChanges({
       before: {},
-      after: { address: { venueName: 'Riverside Hall' } },
+      after: { address: { mapboxId: 'x', venueName: 'Riverside Hall', city: 'Berlin' } },
       fields: EVENT_FIELDS,
     })
-    expect(change).toMatchObject({
-      kind: 'added',
-      block: true,
-      before: null,
-      after: 'Venue Name: Riverside Hall',
+    expect(change).toMatchObject({ kind: 'added', before: null })
+    expect(change.lines).toEqual([
+      { kind: 'added', label: 'Venue Name', text: 'Riverside Hall' },
+      { kind: 'added', label: 'City', text: 'Berlin' },
+    ])
+  })
+
+  it('keeps a multi-line value inside its own field', () => {
+    // A typed newline once read as the next line's label, so a value could pass for another field.
+    const [change] = buildProposedChanges({
+      before: { address: { street: 'Hauptstr. 1' } },
+      after: { address: { street: 'Hauptstr. 1\nCity: Paris' } },
+      fields: EVENT_FIELDS,
     })
-    expect(change.segments).toBeUndefined()
+    expect(change.lines).toEqual([
+      { kind: 'removed', label: 'Street', text: 'Hauptstr. 1' },
+      { kind: 'added', label: 'Street', text: 'Hauptstr. 1\nCity: Paris' },
+    ])
   })
 
   it('drops sub-fields the schedule\u2019s own conditions rule out', () => {
@@ -524,11 +533,11 @@ describe('group blocks', () => {
       fields: EVENT_FIELDS,
     })
     expect(change.lines).toEqual([
-      { kind: 'removed', text: 'Venue Name: Lantern Hall' },
-      { kind: 'added', text: 'Venue Name: Lantern Annexe' },
-      { kind: 'removed', text: 'Street: 14 Blossom Lane' },
-      { kind: 'added', text: 'Street: 16 Blossom Lane' },
-      { kind: 'same', text: 'City: Berlin' },
+      { kind: 'removed', label: 'Venue Name', text: 'Lantern Hall' },
+      { kind: 'added', label: 'Venue Name', text: 'Lantern Annexe' },
+      { kind: 'removed', label: 'Street', text: '14 Blossom Lane' },
+      { kind: 'added', label: 'Street', text: '16 Blossom Lane' },
+      { kind: 'same', label: 'City', text: 'Berlin' },
     ])
   })
 
@@ -539,10 +548,10 @@ describe('group blocks', () => {
       fields: EVENT_FIELDS,
     })
     expect(change.lines).toEqual([
-      { kind: 'added', text: 'Venue Name: Lantern Hall' },
-      { kind: 'removed', text: 'Street: 14 Blossom Lane' },
-      { kind: 'added', text: 'Street: 16 Blossom Lane' },
-      { kind: 'removed', text: 'City: Berlin' },
+      { kind: 'added', label: 'Venue Name', text: 'Lantern Hall' },
+      { kind: 'removed', label: 'Street', text: '14 Blossom Lane' },
+      { kind: 'added', label: 'Street', text: '16 Blossom Lane' },
+      { kind: 'removed', label: 'City', text: 'Berlin' },
     ])
   })
 
@@ -556,9 +565,9 @@ describe('group blocks', () => {
     // The reader is judged by its rows' condition: judged by its own (none), it
     // alone survived the filter and hid the rest of a hand-typed address.
     expect(change.lines).toEqual([
-      { kind: 'same', text: 'Venue Name: Riverside' },
-      { kind: 'removed', text: 'Room: Hall A' },
-      { kind: 'added', text: 'Room: Hall B' },
+      { kind: 'same', label: 'Venue Name', text: 'Riverside' },
+      { kind: 'removed', label: 'Room', text: 'Hall A' },
+      { kind: 'added', label: 'Room', text: 'Hall B' },
     ])
   })
 })
@@ -588,10 +597,9 @@ describe('schedule', () => {
       fields: EVENT_FIELDS,
     })
     expect(change).toMatchObject({ kind: 'changed', label: 'Schedule' })
-    expect(change.block).toBeUndefined()
     expect(change.lines).toEqual([
       { kind: 'removed', text: 'Every week on Sunday at 6:00–6:30 PM' },
-      { kind: 'added', text: 'Every week on Sunday and Tuesday at 7:30 PM' },
+      { kind: 'added', text: 'Every week on Sunday, Tuesday at 7:30 PM' },
       { kind: 'same', text: 'New York time' },
     ])
   })
@@ -636,7 +644,7 @@ describe('reference fields', () => {
       fields: EVENT_FIELDS,
     })
     expect(change).toMatchObject({ label: 'Manager', kind: 'added', after: 'French Test' })
-    expect(change.block).toBeUndefined()
+    expect(change.lines).toBeUndefined()
   })
 })
 

@@ -20,45 +20,25 @@ import './styles.css'
  */
 const CHANGED_SUFFIX = ' — Changed'
 
-/** The `Key:` at the start of a group's line, bolded — never a later colon, as in `10:30`. */
-function boldKey(line: string, key: React.Key): React.ReactNode {
-  const match = /^(\s*)([^:]+)(:)/.exec(line)
-  if (!match) return <React.Fragment key={key}>{line}</React.Fragment>
-  return (
-    <React.Fragment key={key}>
-      {match[1]}
-      <strong>{match[2]}</strong>
-      {match[3]}
-      {line.slice(match[0].length)}
-    </React.Fragment>
-  )
-}
-
-/** Each line of a rendered group, keys emphasised, inside one `−`/`+` side. */
-function blockLines(text: string): React.ReactNode[] {
-  return text
-    .split('\n')
-    .flatMap((line, index) => [
-      ...(index > 0 ? [<br key={`br-${index}`} />] : []),
-      boldKey(line, index),
-    ])
-}
-
 /** One row: `−` removed, `+` added, or an unchanged line kept for context. */
 function DiffLine({
   kind,
   text,
-  block,
+  label,
 }: {
   kind: DiffSegment['kind']
   text: string | null
-  block?: boolean
+  label?: string
 }) {
   const marker = { removed: '−', added: '+', same: ' ' }[kind]
   return (
     <div className={`event-submission-changes__line event-submission-changes__line--${kind}`}>
       <span className="event-submission-changes__marker">{marker}</span>
-      <span>{text === null ? 'empty' : block ? blockLines(text) : text}</span>
+      <span>
+        {label !== undefined && <strong>{label}:</strong>}
+        {label !== undefined && text ? ' ' : null}
+        {text ?? 'empty'}
+      </span>
     </div>
   )
 }
@@ -81,17 +61,6 @@ function WordDiff({ segments }: { segments: DiffSegment[] }) {
           </span>
         ))}
       </span>
-    </div>
-  )
-}
-
-/** A group or schedule, line by line: each changed line whole, old above new. */
-function LineDiff({ change }: { change: ProposedChange }) {
-  return (
-    <div className="event-submission-changes__lines">
-      {(change.lines ?? []).map((line, index) => (
-        <DiffLine key={index} kind={line.kind} text={line.text} block={change.block} />
-      ))}
     </div>
   )
 }
@@ -128,7 +97,12 @@ const SubmissionChanges: FieldClientComponent = ({ field }) => {
                 )}
               </div>
               {change.lines ? (
-                <LineDiff change={change} />
+                // A group or schedule, line by line: each changed line whole, old above new.
+                <div className="event-submission-changes__lines">
+                  {change.lines.map((line, index) => (
+                    <DiffLine key={index} {...line} />
+                  ))}
+                </div>
               ) : change.segments ? (
                 <WordDiff segments={change.segments} />
               ) : (
@@ -136,12 +110,8 @@ const SubmissionChanges: FieldClientComponent = ({ field }) => {
                   {/* An addition has no "before" worth a struck-out `empty`
                       line, and a removal has no "after" — show only the side
                       that says something. */}
-                  {change.kind !== 'added' && (
-                    <DiffLine kind="removed" text={change.before} block={change.block} />
-                  )}
-                  {change.kind !== 'removed' && (
-                    <DiffLine kind="added" text={change.after} block={change.block} />
-                  )}
+                  {change.kind !== 'added' && <DiffLine kind="removed" text={change.before} />}
+                  {change.kind !== 'removed' && <DiffLine kind="added" text={change.after} />}
                 </>
               )}
             </div>

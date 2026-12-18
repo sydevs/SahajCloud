@@ -7,6 +7,7 @@ import { toWords } from 'payload/shared'
 import { formatDateTime } from '@/lib/datetime'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { describeSchedule } from '@/lib/schedule/summary'
+import { translationRowsOf } from '@/plugins/translatableFields'
 import type { EventSchedule } from '@/types/schedule'
 
 /**
@@ -20,6 +21,8 @@ import type { EventSchedule } from '@/types/schedule'
 export interface DiffSegment {
   text: string
   kind: 'same' | 'added' | 'removed'
+  /** A group line's field label, indented by depth; `text` is then its value. */
+  label?: string
 }
 
 /** One field's before/after, already formatted for display. */
@@ -38,16 +41,10 @@ export interface ProposedChange {
    */
   segments?: DiffSegment[]
   /**
-   * Line-level diff of a two-sided group or schedule: each line whole, so an
-   * edit never reads as old and new fragments run together (`1915 Jan`).
+   * A group or schedule line by line: each line whole, so an edit never reads
+   * as old and new fragments run together (`1915 Jan`).
    */
   lines?: DiffSegment[]
-  /**
-   * This entry is a rendered group (`key: value` lines), not prose — so the
-   * renderer can emphasise the keys. Flagged here rather than sniffed from the
-   * text, which would mistake any multi-line description for a group.
-   */
-  block?: true
 }
 
 /**
@@ -71,10 +68,20 @@ function wordSegments(before: string, after: string): DiffSegment[] {
 }
 
 interface Line {
-  /** What aligns the two sides: a group line's `Label:`, or a schedule line's position. */
+  /** What aligns the two sides: the field's path, or the schedule line's role. */
   key: string
+  label?: string
   text: string
 }
+
+const display = (line: Line): string =>
+  line.label === undefined ? line.text : `${line.label}:${line.text ? ` ${line.text}` : ''}`
+
+const asSegment = (line: Line, kind: DiffSegment['kind']): DiffSegment => ({
+  kind,
+  text: line.text,
+  ...(line.label === undefined ? {} : { label: line.label }),
+})
 
 /**
  * Line-level diff that pairs each changed line with its replacement. jsdiff, like
@@ -82,37 +89,25 @@ interface Line {
  * two edited fields read as two blocks apart. Its `comparator` aligns the sides by
  * `key` instead, and a matched pair whose text differs is emitted old over new.
  */
-function lineSegments(before: string, after: string, block: boolean): DiffSegment[] {
-  const keyed = (text: string): Line[] =>
-    text.split('\n').map((line, index) => ({
-      // A line with no label, such as a multi-line value's continuation, aligns only with itself.
-      key: block ? (/^(\s*[^:]+):/.exec(line)?.[1] ?? line) : String(index),
-      text: line,
-    }))
-  const old = keyed(before)
-  const next = keyed(after)
-
+function lineSegments(old: Line[], next: Line[]): DiffSegment[] {
   let oldPos = 0
   let newPos = 0
   return diffArrays(old, next, { comparator: (a, b) => a.key === b.key }).flatMap(
     (part): DiffSegment[] => {
       if (part.removed) {
         oldPos += part.count
-        return part.value.map(({ text }) => ({ kind: 'removed', text }))
+        return part.value.map((line) => asSegment(line, 'removed'))
       }
       if (part.added) {
         newPos += part.count
-        return part.value.map(({ text }) => ({ kind: 'added', text }))
+        return part.value.map((line) => asSegment(line, 'added'))
       }
       const pairs = part.value.flatMap((_, offset): DiffSegment[] => {
-        const was = old[oldPos + offset]!.text
-        const now = next[newPos + offset]!.text
-        return was === now
-          ? [{ kind: 'same', text: now }]
-          : [
-              { kind: 'removed', text: was },
-              { kind: 'added', text: now },
-            ]
+        const was = old[oldPos + offset]!
+        const now = next[newPos + offset]!
+        return display(was) === display(now)
+          ? [asSegment(now, 'same')]
+          : [asSegment(was, 'removed'), asSegment(now, 'added')]
       })
       oldPos += part.count
       newPos += part.count
@@ -184,6 +179,19 @@ function formatInstant(value: string): string | null {
   return text ? `${text} UTC` : null
 }
 
+function fieldNamed(
+  fields: FlattenedField[] | undefined,
+  name: string,
+): FlattenedField | undefined {
+  return fields?.find((entry) => 'name' in entry && entry.name === name)
+}
+
+function nestedFields(field: FlattenedField | undefined): FlattenedField[] | undefined {
+  return field && 'flattenedFields' in field
+    ? (field.flattenedFields as FlattenedField[])
+    : undefined
+}
+
 /**
  * Only a string label is readable here. A label function needs an i18n context,
  * and this module is pure — it takes the field list, never a `req`.
@@ -227,10 +235,9 @@ export function labelForPath(path: (string | number)[], fields?: FlattenedField[
       current = undefined
       continue
     }
-    const field = current?.find((entry) => 'name' in entry && entry.name === segment)
+    const field = fieldNamed(current, segment)
     parts.push(fieldLabel(field, segment))
-    current =
-      field && 'flattenedFields' in field ? (field.flattenedFields as FlattenedField[]) : undefined
+    current = nestedFields(field)
   }
 
   return parts.join(' › ')
@@ -258,6 +265,10 @@ function isReference(field: FlattenedField | undefined): boolean {
   return field?.type === 'relationship' || field?.type === 'upload'
 }
 
+function translationRows(fields: FlattenedField[] | undefined, name: string) {
+  return fields?.find((entry) => translationRowsOf(entry) === name)
+}
+
 /**
  * Values the system computes or the UI hides — noise inside a rendered group.
  * The schedule alone carries `icalRule`, `upcomingDates` and `lastDate`, all
@@ -271,11 +282,10 @@ function isNoiseField(
 ): boolean {
   if (key === 'mapboxId') return true
   if (!field) return false
-  // A translatable field (`translatableFieldsPlugin`): its rows print as row ids,
-  // and a proposal writes the computed field beside them, so the computed one is shown.
-  const declares = (name: string) => fields?.some((entry) => 'name' in entry && entry.name === name)
-  if (key.endsWith('Translations') && declares(key.slice(0, -'Translations'.length))) return true
-  if ('virtual' in field && field.virtual) return !declares(`${key}Translations`)
+  // A translatable field: its rows print as row ids, and a proposal writes the
+  // reader beside them, so the reader is shown.
+  if (translationRowsOf(field)) return true
+  if ('virtual' in field && field.virtual) return !translationRows(fields, key)
   return Boolean(field.admin?.hidden)
 }
 
@@ -342,37 +352,36 @@ function orderedKeys(value: Record<string, unknown>, fields?: FlattenedField[]):
 }
 
 /**
- * Render a group as YAML-ish `label: value` lines. Hand-rolled, not a YAML
- * library: the point is not to serialise the stored object but to print the
- * Events field labels and `formatValue` renderings the reviewer already reads
- * elsewhere in the diff. Empty leaves are dropped.
+ * Render a group as `label: value` lines: the Events field labels and
+ * `formatValue` renderings the reviewer already reads elsewhere in the diff.
+ * Empty leaves are dropped.
  */
-function renderGroupYaml(
-  value: unknown,
-  fields?: FlattenedField[],
+function renderGroup(
+  value: Record<string, unknown>,
+  path: string,
+  fields: FlattenedField[] | undefined,
   /** The whole document, for `admin.condition` — which reads both. */
-  data: Record<string, unknown> = {},
-  depth = 0,
-): string {
-  const filtered = renderLines(value, fields, data, depth, true)
-  if (filtered) return filtered
+  data: Record<string, unknown>,
+): Line[] {
+  const filtered = renderLines(value, path, fields, data, 0, true)
+  if (filtered.length > 0) return filtered
   // Not every condition means "does not apply" — the address group's mean
   // "don't reveal these until a place is picked", so a hand-typed submission
   // (no `mapboxId`) had its whole address filtered away. A condition trims
   // noise; it is never a reason to show the reviewer nothing.
-  return renderLines(value, fields, data, depth, false)
+  return renderLines(value, path, fields, data, 0, false)
 }
 
 function renderLines(
-  value: unknown,
+  value: Record<string, unknown>,
+  path: string,
   fields: FlattenedField[] | undefined,
   data: Record<string, unknown>,
   depth: number,
   respectConditions: boolean,
-): string {
-  if (!isBlockValue(value)) return formatValue(value) ?? ''
+): Line[] {
   const pad = '  '.repeat(depth)
-  const lines: string[] = []
+  const lines: Line[] = []
 
   // Ordered by the collection, not by the object's own keys: a proposal's patch
   // and a stored event enumerate theirs in different orders, so insertion order
@@ -380,28 +389,34 @@ function renderLines(
   // word diff reported the reshuffle as a change.
   for (const key of orderedKeys(value, fields)) {
     const child = value[key]
-    const field = fields?.find((entry) => 'name' in entry && entry.name === key)
+    const field = fieldNamed(fields, key)
     if (isNoiseField(field, key, fields)) continue
     // Only inside a rendered group, where an inapplicable key is noise in a
     // block the reviewer still sees. Hiding a top-level field would drop a
     // proposed change from the diff entirely.
     // A translatable reader carries no condition; its rows hold the declared one.
-    const rows = fields?.find((entry) => 'name' in entry && entry.name === `${key}Translations`)
-    if (respectConditions && isInapplicable(rows ?? field, data, value)) continue
-    const label = fieldLabel(field, key)
-    const nested =
-      field && 'flattenedFields' in field ? (field.flattenedFields as FlattenedField[]) : undefined
+    const condition = translationRows(fields, key) ?? field
+    if (respectConditions && isInapplicable(condition, data, value)) continue
+    const label = `${pad}${fieldLabel(field, key)}`
+    const childPath = `${path}.${key}`
 
     if (isBlockValue(child)) {
-      const block = renderLines(child, nested, data, depth + 1, respectConditions)
-      if (block.trim()) lines.push(`${pad}${label}:`, block)
+      const nested = renderLines(
+        child,
+        childPath,
+        nestedFields(field),
+        data,
+        depth + 1,
+        respectConditions,
+      )
+      if (nested.length > 0) lines.push({ key: childPath, label, text: '' }, ...nested)
       continue
     }
     const rendered = formatValue(child, field)
-    if (rendered !== null) lines.push(`${pad}${label}: ${rendered}`)
+    if (rendered !== null) lines.push({ key: childPath, label, text: rendered })
   }
 
-  return lines.join('\n')
+  return lines
 }
 
 /**
@@ -418,9 +433,9 @@ function fieldAtPath(
   let found: FlattenedField | undefined
   for (const segment of path) {
     if (typeof segment === 'number') continue
-    found = current?.find((entry) => 'name' in entry && entry.name === segment)
+    found = fieldNamed(current, segment)
     if (!found) return undefined
-    current = 'flattenedFields' in found ? (found.flattenedFields as FlattenedField[]) : undefined
+    current = nestedFields(found)
   }
   return found
 }
@@ -448,42 +463,44 @@ export function buildProposedChanges(args: {
   const changes: ProposedChange[] = []
 
   for (const key of wholeKeys) {
-    const field = args.fields?.find((entry) => 'name' in entry && entry.name === key)
-    const nested =
-      field && 'flattenedFields' in field ? (field.flattenedFields as FlattenedField[]) : undefined
+    const field = fieldNamed(args.fields, key)
     // A group renders as labelled lines; a list or a reference renders as one
     // value, which is already the shortest honest way to show it.
-    const expandable = !isReference(field)
-    const render = (side: Record<string, unknown>) => {
+    const grouped =
+      !isReference(field) && (isBlockValue(args.before[key]) || isBlockValue(args.after[key]))
+    const render = (side: Record<string, unknown>): Line[] => {
       const value = side[key]
-      if (!expandable || !isBlockValue(value)) return formatValue(value, field)
-      if (key === 'schedule') {
-        const described = describeSchedule(value as Partial<EventSchedule>)
-        if (described) return [described.sentence, described.notes.join(' · ')].join('\n')
+      if (!isBlockValue(value)) {
+        const text = formatValue(value, field)
+        return text === null ? [] : [{ key, text }]
       }
-      return renderGroupYaml(value, nested, side) || null
+      const schedule = key === 'schedule' && describeSchedule(value as Partial<EventSchedule>)
+      if (schedule) {
+        return [
+          { key: 'sentence', text: schedule.sentence },
+          { key: 'notes', text: schedule.notes.join(' · ') },
+        ]
+      }
+      return renderGroup(value, key, nestedFields(field), side)
     }
-    const before = render(args.before)
-    const after = render(args.after)
+    const beforeLines = grouped ? render(args.before) : []
+    const afterLines = grouped ? render(args.after) : []
+    const joined = (lines: Line[]) => (lines.length > 0 ? lines.map(display).join('\n') : null)
+    const before = grouped ? joined(beforeLines) : formatValue(args.before[key], field)
+    const after = grouped ? joined(afterLines) : formatValue(args.after[key], field)
     if (before === after) continue
 
-    const grouped = expandable && (isBlockValue(args.before[key]) || isBlockValue(args.after[key]))
-    // A schedule sentence is prose: bolding up to its first colon would split `7:30`.
-    const block = grouped && key !== 'schedule'
     changes.push({
       path: key,
       label: labelForPath([key], args.fields),
       kind: before === null ? 'added' : after === null ? 'removed' : 'changed',
       before,
       after,
-      ...(block ? { block: true as const } : {}),
-      // Only a two-sided edit is diffed. An addition or a removal is one whole
-      // `+`/`−` side with nothing to compare it against.
-      ...(before !== null && after !== null
-        ? grouped
-          ? { lines: lineSegments(before, after, block) }
-          : { segments: wordSegments(before, after) }
-        : {}),
+      ...(grouped
+        ? { lines: lineSegments(beforeLines, afterLines) }
+        : before !== null && after !== null
+          ? { segments: wordSegments(before, after) }
+          : {}),
     })
   }
 
