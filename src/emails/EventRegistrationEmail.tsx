@@ -1,7 +1,7 @@
 import { Link, Section, Text } from 'react-email'
 
 import type { RegistrationAnswer } from '@/lib/registrations/questions'
-import { mailtoHref } from '@/lib/utilities/mailto'
+import { registrationReplyHref } from '@/lib/registrations/replyHref'
 import type { ProjectSlug } from '@/payload-types'
 import { getEmailBrand } from '@/plugins/email'
 
@@ -14,40 +14,6 @@ import {
   SectionHeading,
   styles,
 } from './EmailLayout'
-
-/**
- * The pre-filled reply body: a greeting, blank room for the manager to write,
- * then a quoted recap of the registration (event, start date, answers) so the
- * seeker sees the context. A `mailto:` can't set `In-Reply-To`/`References`
- * headers — the manager's own client sends the reply — so it can't thread into
- * the confirmation email; this quote stands in for the chain instead.
- */
-export function buildReplyBody(args: {
-  registrantName: string
-  eventTitle: string
-  startDate?: string | null
-  answers: RegistrationAnswer[]
-}): string {
-  const { registrantName, eventTitle, startDate, answers } = args
-
-  // One block per topic: the event facts, then one per Q&A. Blocks are joined by
-  // a blank line and every line is `> `-quoted, so the recap reads as a clean,
-  // spaced quote in the reply.
-  const facts = [
-    `Your registration for ${eventTitle}`,
-    startDate ? `Start date: ${startDate}` : null,
-  ].filter((line): line is string => line !== null)
-
-  const blocks = [facts.join('\n'), ...answers.map((answer) => `${answer.label}\n${answer.value}`)]
-
-  const quoted = blocks
-    .join('\n\n')
-    .split('\n')
-    .map((line) => (line ? `> ${line}` : '>'))
-    .join('\n')
-
-  return `Hello ${registrantName},\n\n\n${quoted}\n`
-}
 
 interface EventRegistrationEmailProps {
   /** Recipient display name (the manager); omitted, the greeting is neutral. */
@@ -97,11 +63,13 @@ export function EventRegistrationEmail({
 
   // Pre-fill a reply to the registrant (with a quoted recap) so the manager can
   // welcome them in one click.
-  const replyHref = mailtoHref(
-    registrantEmail,
-    `Re: Your registration for ${eventTitle}`,
-    buildReplyBody({ registrantName, eventTitle, startDate, answers }),
-  )
+  const replyHref = registrationReplyHref({
+    email: registrantEmail,
+    registrantName,
+    eventTitle,
+    startDate,
+    answers,
+  })
 
   return (
     <EmailLayout

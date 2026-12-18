@@ -5,10 +5,12 @@ import type { PillProps } from '@payloadcms/ui/elements/Pill'
 import type { ReactNode } from 'react'
 
 import { Button, CalendarIcon, CheckIcon, Drawer, Pill, useModal, XIcon } from '@payloadcms/ui'
+import { MessageSquareText } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 
 import { STATUS_LABELS } from '@/collections/UserSubmissions/statuses'
+import { registrationReplyHref } from '@/lib/registrations/replyHref'
 
 import styles from './EventRegistrations.module.css'
 import { CenteredNotice } from '../CenteredNotice'
@@ -61,24 +63,23 @@ function Status({ status }: { status: RegistrationRow['status'] }) {
 }
 
 /**
- * Registrations as a filtered, paged table — an event's own tab, and a
- * dashboard's across every event the reader runs, which adds the Event column.
- * A row's answers open in a drawer, as they run to 2000 characters each.
+ * Registrations as a filtered, paged table — an event's own tab, and a home's
+ * across every event the reader runs, which names each row's event once there
+ * is more than one. A row's answers open in a drawer, as each runs to 2000
+ * characters.
  *
- * ⚠ `name`, `email` and every answer are text a visitor typed: rendered as
- * text, never put in an `href` (`data.ts`).
+ * ⚠ The name and every answer are text a visitor typed: rendered as text, and
+ * only ever percent-encoded into the reply link (`data.ts`).
  */
 export function RegistrationsList({
   children,
   data,
-  showEvent,
 }: {
   /** Sits at the filter row's far end. */
   children?: ReactNode
   data: RegistrationListData
-  showEvent?: boolean
 }) {
-  const { counts, filter, registrations } = data
+  const { counts, eventCount, filter, registrations } = data
   const rows = registrations.docs
   const { openModal } = useModal()
   const [selected, setSelected] = useState<null | RegistrationRow>(null)
@@ -132,7 +133,42 @@ export function RegistrationsList({
                   cells: rows.map((row) => <span key={row.id}>{row.email}</span>),
                   heading: 'Email',
                 },
-                ...(showEvent
+                {
+                  accessor: 'answers',
+                  cells: rows.map((row) =>
+                    row.answers.length === 0 ? (
+                      <span key={row.id} className={styles.muted}>
+                        No answers
+                      </span>
+                    ) : (
+                      <button
+                        key={row.id}
+                        aria-label={`${answerCount(row.answers.length)} from ${nameOf(row)}`}
+                        className={styles.answersLink}
+                        onClick={() => {
+                          setSelected(row)
+                          openModal(DRAWER_SLUG)
+                        }}
+                        type="button"
+                      >
+                        <MessageSquareText aria-hidden size={16} />
+                        {answerCount(row.answers.length)}
+                      </button>
+                    ),
+                  ),
+                  heading: 'Answers',
+                },
+                {
+                  accessor: 'registered',
+                  cells: rows.map((row) => (
+                    <div key={row.id} className={styles.lines}>
+                      {row.registeredOn}
+                      {row.attending && <small>Attending {row.attending}</small>}
+                    </div>
+                  )),
+                  heading: 'Registered on',
+                },
+                ...(eventCount > 1
                   ? [
                       {
                         accessor: 'event',
@@ -146,42 +182,9 @@ export function RegistrationsList({
                     ]
                   : []),
                 {
-                  accessor: 'registered',
-                  cells: rows.map((row) => (
-                    <div key={row.id} className={styles.lines}>
-                      {row.registeredOn}
-                      {row.attending && <small>Attending {row.attending}</small>}
-                    </div>
-                  )),
-                  heading: 'Registered on',
-                },
-                {
                   accessor: 'status',
                   cells: rows.map((row) => <Status key={row.id} status={row.status} />),
                   heading: 'Status',
-                },
-                {
-                  accessor: 'answers',
-                  // No answers is left empty rather than "0 answers", so a
-                  // stacked row names no blank line.
-                  cells: rows.map((row) =>
-                    row.answers.length === 0 ? null : (
-                      <Button
-                        key={row.id}
-                        aria-label={`${answerCount(row.answers.length)} from ${nameOf(row)}`}
-                        buttonStyle="secondary"
-                        margin={false}
-                        onClick={() => {
-                          setSelected(row)
-                          openModal(DRAWER_SLUG)
-                        }}
-                        size="small"
-                      >
-                        {answerCount(row.answers.length)}
-                      </Button>
-                    ),
-                  ),
-                  heading: 'Answers',
                 },
               ]}
             />
@@ -192,7 +195,7 @@ export function RegistrationsList({
         )}
       </div>
       {/* Mounted whatever is selected, or it opens without its slide (docs/rules/admin-ui.md). */}
-      <Drawer slug={DRAWER_SLUG} title={selected ? nameOf(selected) : ''}>
+      <Drawer className={styles.drawer} slug={DRAWER_SLUG} title={selected ? nameOf(selected) : ''}>
         {selected === null ? null : <RegistrationDetails row={selected} />}
       </Drawer>
     </>
@@ -200,22 +203,29 @@ export function RegistrationsList({
 }
 
 function RegistrationDetails({ row }: { row: RegistrationRow }) {
-  const details: [string, ReactNode][] = [
-    ['Email', row.email],
-    ['Event', row.event.title],
-    ['Registered on', row.registeredOn],
-    ...(row.attending ? ([['Attending', row.attending]] as [string, ReactNode][]) : []),
-    ['Status', <Status key="status" status={row.status} />],
-    ...row.answers.map(({ label, value }): [string, ReactNode] => [label, value]),
-  ]
+  const replyHref = registrationReplyHref({
+    email: row.email,
+    registrantName: row.name || 'there',
+    eventTitle: row.event.title,
+    startDate: row.attending,
+    answers: row.answers,
+  })
   return (
-    <dl className={styles.answers}>
-      {details.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className={styles.details}>
+      <p>{row.email}</p>
+      <dl className={styles.answers}>
+        {row.answers.map(({ label, value }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {row.email && (
+        <Button buttonStyle="primary" el="anchor" margin={false} size="medium" url={replyHref}>
+          Reply by email
+        </Button>
+      )}
+    </div>
   )
 }

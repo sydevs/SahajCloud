@@ -17,5 +17,5 @@ export function RegistrationsSection({ data }: { data: null | RegistrationListDa
       </CenteredNotice>
     )
   }
-  return <RegistrationsList data={data} showEvent />
+  return <RegistrationsList data={data} />
 }

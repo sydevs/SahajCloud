@@ -28,9 +28,10 @@ export type RegistrationQuery = { filter: RegistrationFilter; page: number }
 /**
  * One registrant, from the registration row's own columns.
  *
- * ⚠ `name`, `email` and every answer are text the visitor typed, so a renderer
- * must escape them and must never put one in an `href`
- * (`submissionData.ts`, `URL_EXEMPT_KEYS`).
+ * ⚠ `name` and every answer are text the visitor typed, so a renderer must
+ * escape them and must never make one an `href` (`submissionData.ts`,
+ * `URL_EXEMPT_KEYS`) — the reply link percent-encodes them into its body.
+ * `email` passed `users.email`'s validator, which is what lets that link carry it.
  */
 export type RegistrationRow = {
   id: number
@@ -48,6 +49,8 @@ export type RegistrationRow = {
 
 /** One page of registrations across a set of events, and each filter's count. */
 export type RegistrationListData = {
+  /** How many events the list spans; past one, each row names its event. */
+  eventCount: number
   filter: RegistrationFilter
   counts: Record<RegistrationFilter, number>
   registrations: PaginatedDocs<RegistrationRow>
@@ -257,6 +260,7 @@ async function loadRegistrationList(
   ])
   const eventsById = byId(events)
   return {
+    eventCount: events.length,
     filter: query.filter,
     counts: { accepted, pending, withdrawn },
     registrations: { ...page, docs: page.docs.map((row) => toRow(row, eventsById)) },
