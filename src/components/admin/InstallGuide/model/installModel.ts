@@ -8,18 +8,19 @@ import type { ReportedMount } from '@/lib/clients/site'
 import {
   hasSearchListings,
   isPrimaryPage,
+  isQuiet,
   reportedMountsFor,
   sameMount,
   setupPageRecord,
 } from '@/lib/clients/site'
-import type { MapPageRecord, SeoCheckResult } from '@/lib/clients/verification'
+import type { MapPageRecord } from '@/lib/clients/verification'
 import { isAtFailureLimit } from '@/lib/clients/verification'
 import { formatShortDate } from '@/lib/datetime'
 import type { Client, ClientMapPages, ClientNominatedPages } from '@/payload-types'
 
 import { sizeWarningFor } from './banners'
 import { mapPageRows, mapPagesVerdict } from './mapPageRows'
-import { appInstall, buildMilestones, type RegionStanding } from './milestones'
+import { buildMilestones, type RegionStanding } from './milestones'
 import { TRACK_META, stepForCheck } from '../steps/trackMeta'
 
 /**
@@ -46,8 +47,6 @@ export interface StepStatus {
 export interface InstallModel {
   /** What the tab is showing. {@link installBanners} is a table on it, and nothing else decides. */
   situation: InstallSituation
-  /** An app's progress table, which no website's depends on; `null` for a website. */
-  appMilestones: Milestone[] | null
   /** The mount this install will claim as canonical, newest report first. */
   candidate: ReportedMount | null
   /** The day {@link candidate} last reported, for a line that names it. Empty until it has. */
@@ -61,8 +60,8 @@ export interface InstallModel {
   setupPage: MapPageRecord | null
   /** Keyed by step, so each step renders its own result. */
   stepStatus: Partial<Record<StepId, StepStatus>>
-  /** Failures the volunteer has to act on, in step order. */
-  failures: SeoCheckResult[]
+  /** How many search problems the volunteer has to act on, across the atlas page and the map pages. */
+  searchProblems: number
   /**
    * The service's map pages, one row per language (`mapPageRows.ts`), for step 4's card. Empty
    * while the setup page is the only one, and on a track with no search listings.
@@ -125,7 +124,6 @@ export function buildInstallModel(args: {
   const candidate = reported[0] ?? null
   // A track with no search listings ignores any results stored from an earlier track.
   const results = searchListings ? (verification?.seo?.results ?? []) : []
-  const failures = results.filter((result) => result.status === 'fail')
   const mapPages = searchListings
     ? mapPageRows({
         site,
@@ -136,6 +134,8 @@ export function buildInstallModel(args: {
       })
     : []
   const pages = mapPagesVerdict(mapPages)
+  const searchProblems =
+    results.filter((result) => result.status === 'fail').length + pages.problems.length
 
   const stepStatus: Partial<Record<StepId, StepStatus>> = {}
   const note = (step: StepId, state: StepStatus['state'], message?: string) => {
@@ -203,32 +203,31 @@ export function buildInstallModel(args: {
   const tooSmall = live ? verification?.verified?.tooSmall : undefined
   const standing: Record<InstallProblem, boolean> = {
     room: Boolean(tooSmall),
-    search: failures.length + pages.problems.length > 0,
+    search: searchProblems > 0,
   }
   const problems = INSTALL_PROBLEMS.filter((problem) => standing[problem])
 
-  const app = args.type === 'app' ? appInstall(candidate, busy) : null
   const situation: InstallSituation =
-    app?.situation ??
-    (busy
-      ? 'verifying'
-      : candidate === null
-        ? 'waiting'
-        : !live
-          ? refused
-            ? 'failed'
-            : 'seen'
-          : liveSituation(problems, searchListings))
+    args.type === 'app'
+      ? appSituation(candidate, busy)
+      : busy
+        ? 'verifying'
+        : candidate === null
+          ? 'waiting'
+          : !live
+            ? refused
+              ? 'failed'
+              : 'seen'
+            : liveSituation(problems, searchListings)
 
   return {
     situation,
-    appMilestones: app?.milestones ?? null,
     candidate,
     lastSeen: candidate ? formatShortDate(candidate.record.lastSeen) : '',
     reported,
     setupPage: verification,
     stepStatus,
-    failures,
+    searchProblems,
     mapPages,
     mapPagesVerdict: pages,
     sizeWarning: tooSmall ? sizeWarningFor(tooSmall) : '',
@@ -362,6 +361,20 @@ function liveSituation(
   if (room) return 'live-no-room'
   if (search) return 'live-search-problems'
   return searchListings ? 'live' : 'live-unlisted'
+}
+
+/**
+ * What an app's map has come to. Opening the map is the whole proof, since there is no page here
+ * that a check could load.
+ *
+ * ⚠ **Quiet is a question, never a failure**: an app nobody opened for a while and an app whose
+ * map broke look the same from here.
+ */
+function appSituation(candidate: ReportedMount | null, busy: boolean): InstallSituation {
+  if (busy) return 'verifying'
+  if (candidate === null) return 'waiting'
+  if (isQuiet(candidate.record.lastSeen, new Date())) return 'quiet'
+  return candidate.record.channel ? 'live-unlisted' : 'live-unconnected'
 }
 
 /** What the record alone says, for a surface that is not the tab. */

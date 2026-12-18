@@ -1,9 +1,7 @@
-import type { InstallConcern, InstallModel, InstallSituation } from './installModel'
+import type { InstallConcern, InstallModel } from './installModel'
 import type { Track } from '../steps/trackMeta'
 
-import type { ReportedMount } from '@/lib/clients/site'
-import { hasSearchListings, isQuiet, MIN_EMBED_BOX } from '@/lib/clients/site'
-import { formatShortDate } from '@/lib/datetime'
+import { hasSearchListings, MIN_EMBED_BOX } from '@/lib/clients/site'
 import type { Client } from '@/payload-types'
 
 import { SITUATIONS } from './banners'
@@ -82,7 +80,7 @@ export function buildMilestones(args: {
   host?: string | null
 }): Milestone[] {
   const { model, owned, region, track } = args
-  if (model.appMilestones) return model.appMilestones
+  if (args.type === 'app') return appMilestones(model)
   // Off the model, so the banners and the progress table cannot read two different records of
   // the same page.
   const verification = model.setupPage
@@ -90,7 +88,7 @@ export function buildMilestones(args: {
   const classAddresses = track?.classAddresses !== false
   const [first, ...rest] = model.reported
   const site = verification?.verified?.domain ?? args.host ?? first?.host ?? 'your site'
-  const problems = model.failures.length + model.mapPagesVerdict.problems.length
+  const problems = model.searchProblems
   // Off the situation, never `verification.verified` again: that one reads a
   // released website as confirmed.
   const live = SITUATIONS[model.situation].live
@@ -180,44 +178,20 @@ function regionMilestone(args: {
 }
 
 /**
- * An app's whole install: what its map has come to and the progress table that says so. Opening
- * the map is the whole proof, since there is no page here that a check could load.
- *
- * ⚠ **Quiet is a question, never a failure**: an app nobody opened for a while and an app whose map
- * broke look the same from here.
+ * An app's progress table. Opening the map is the whole proof, since there is no page here that a
+ * check could load, and the situation already says what the map reported.
  */
-export function appInstall(
-  candidate: ReportedMount | null,
-  busy: boolean,
-): { situation: InstallSituation; milestones: Milestone[] } {
-  const quiet = candidate !== null && isQuiet(candidate.record.lastSeen, new Date())
-  const situation: InstallSituation = busy
-    ? 'verifying'
-    : candidate === null
-      ? 'waiting'
-      : quiet
-        ? 'quiet'
-        : candidate.record.channel
-          ? 'live-unlisted'
-          : 'live-unconnected'
-  const opened = candidate ? (situation === 'quiet' ? 'quiet' : 'done') : 'todo'
-  const lastSeen = candidate ? formatShortDate(candidate.record.lastSeen) : ''
-  return {
-    situation,
-    milestones: [
-      milestone(
-        'seen',
-        'Atlas opened with your key',
-        opened,
-        lastSeen ? `Last opened ${lastSeen}` : undefined,
-      ),
-      milestone(
-        'channel',
-        'Share and downloads connected',
-        candidate?.record.channel ? 'done' : 'todo',
-      ),
-    ],
-  }
+function appMilestones(model: InstallModel): Milestone[] {
+  const { candidate, lastSeen, situation } = model
+  return [
+    milestone(
+      'seen',
+      'Atlas opened with your key',
+      candidate ? (situation === 'quiet' ? 'quiet' : 'done') : 'todo',
+      lastSeen ? `Last opened ${lastSeen}` : undefined,
+    ),
+    milestone('channel', 'Share and downloads connected', candidate?.record.channel ? 'done' : 'todo'),
+  ]
 }
 
 /** How many of the milestones are done. A row another website holds is in neither count. */
