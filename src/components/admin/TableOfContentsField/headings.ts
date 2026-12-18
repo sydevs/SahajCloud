@@ -63,10 +63,10 @@ export function stampOccurrences(detected: TableOfContentsHeadings): TableOfCont
 /**
  * Which detected headings a stored list stands for, as positions in `detected`.
  *
- * Each entry claims an unclaimed heading of its own slug, by the first
- * preference below that finds one. An exact occurrence survives any other
- * heading moving. The two fallbacks place an entry stored before the key
- * existed, and one whose own occurrence has since been deleted.
+ * Each entry claims an unclaimed heading by the first preference that finds
+ * one: its own slug and occurrence, then its text, which still names a heading
+ * after a respelling, then its slug alone for an entry whose occurrence was
+ * deleted.
  *
  * shortcut: a heading inserted above two that slugify alike shifts their
  * occurrences, so the ticks move until the next save. Upgrade when an editor
@@ -79,16 +79,16 @@ export function resolveStored(
   const claimed = new Set<number>()
 
   for (const entry of stored) {
-    /** The first heading of this entry's slug that nothing has claimed yet. */
+    /** The first heading that nothing has claimed yet and `matches` accepts. */
     const firstFree = (matches: (candidate: TableOfContentsHeadings[number]) => boolean) =>
-      detected.findIndex(
-        (candidate, i) => !claimed.has(i) && candidate.slug === entry.slug && matches(candidate),
-      )
+      detected.findIndex((candidate, i) => !claimed.has(i) && matches(candidate))
 
     let position =
-      entry.occurrence === undefined ? -1 : firstFree((c) => c.occurrence === entry.occurrence)
+      entry.occurrence === undefined
+        ? -1
+        : firstFree((c) => c.slug === entry.slug && c.occurrence === entry.occurrence)
     if (position === -1) position = firstFree((c) => c.text === entry.text)
-    if (position === -1) position = firstFree(() => true)
+    if (position === -1) position = firstFree((c) => c.slug === entry.slug)
 
     if (position !== -1) claimed.add(position)
   }

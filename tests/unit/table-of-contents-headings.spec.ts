@@ -74,6 +74,25 @@ describe('resolveStored', () => {
     expect([...resolveStored(doc('2Begin'), [ALIKE[1]])]).toEqual([0])
   })
 
+  it('places an entry stored under an older slug recipe, by text', () => {
+    const terms = doc('2Terms & Conditions')
+    const respelled = [{ slug: 'terms-and-conditions', text: 'Terms & Conditions', level: 2 }]
+    expect([...resolveStored(terms, respelled)]).toEqual([0])
+  })
+
+  it('gives two respelled entries that slugify alike one heading each', () => {
+    const respelled = [
+      { slug: 'old', text: 'Begin!', level: 2, occurrence: 0 },
+      { slug: 'old', text: 'Begin', level: 2, occurrence: 0 },
+    ]
+    expect([...resolveStored(ALIKE, respelled)]).toEqual([1, 0])
+  })
+
+  it('drops a respelled entry whose heading is gone', () => {
+    const respelled = [{ slug: 'old', text: 'Gone', level: 2, occurrence: 0 }]
+    expect([...resolveStored(ALIKE, respelled)]).toEqual([])
+  })
+
   it('drops an entry whose heading is gone', () => {
     expect([...resolveStored(doc('2Other'), [ALIKE[0]])]).toEqual([])
   })
@@ -83,6 +102,13 @@ describe('rebuildStored', () => {
   it('re-emits a stored list carrying no occurrence with one', () => {
     const legacy = [{ slug: 'begin', text: 'Begin', level: 2 }]
     expect(rebuildStored(ALIKE, legacy)).toEqual(rows(ALIKE, 0))
+  })
+
+  it("re-emits a respelled entry carrying the heading's current slug", () => {
+    const terms = doc('2Terms & Conditions')
+    const respelled = [{ slug: 'terms-and-conditions', text: 'Terms & Conditions', level: 2 }]
+    expect(rebuildStored(terms, respelled)).toEqual(terms)
+    expect(rebuildStored(terms, respelled)[0].slug).toBe('terms-conditions')
   })
 
   it('drops a child whose own parent dropped out', () => {
