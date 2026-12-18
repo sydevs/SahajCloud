@@ -15,12 +15,14 @@ import { ValidationError } from 'payload'
 import { z } from 'zod'
 
 import type { JobStageConfig } from '@/components/admin/JobStageView/stages'
+import type { PillCellProps } from '@/components/admin/PillCell'
 import { hideUntilCreated } from '@/fields/hideUntilCreated'
 import { jsonField } from '@/fields/jsonField'
 import { idFromQueryParam } from '@/fields/queryParamDefaults'
 import { requireManagerPermission } from '@/lib/endpoints'
 import { runQueueSoon } from '@/lib/jobs/runQueueSoon'
 import { baseLanguageOrDefault, getLanguageOptions } from '@/lib/locales'
+import type { Import } from '@/payload-types'
 import { isAdminManager, isManager, resolveOwnedRegionIds } from '@/plugins/access'
 import type { PurgeWindow, RetentionConfig } from '@/types/retention'
 
@@ -202,7 +204,20 @@ const SIDEBAR_FIELDS: Field[] = [
       readOnly: true,
       condition: hideUntilCreated,
       custom: { descriptions: STATUS_DESCRIPTIONS },
-      components: { Description: '@/components/admin/SelectDescription' },
+      components: {
+        Description: '@/components/admin/SelectDescription',
+        Cell: {
+          path: '@/components/admin/PillCell',
+          clientProps: {
+            pills: {
+              pending: 'light-gray',
+              review: 'warning',
+              completed: 'success',
+              failed: 'error',
+            },
+          } satisfies PillCellProps<NonNullable<Import['status']>>,
+        },
+      },
     },
   },
   {

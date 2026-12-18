@@ -343,6 +343,14 @@ export const VIEWS: ViewRegistry = {
   ),
 
   // List cells.
+  '@/components/admin/PillCell#default': links(
+    list('events'),
+    list('user-submissions'),
+    list('imports'),
+    list('pages'),
+    list('meditations'),
+    list('app-cards'),
+  ),
   '@/components/admin/RelationshipCountCell#default': links(
     list('albums'),
     list('audiences'),

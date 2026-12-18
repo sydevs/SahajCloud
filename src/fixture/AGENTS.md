@@ -123,7 +123,8 @@ path reaches — a Cloudflare Stream clip (`stream.ts`), a vendor's verdict. Say
 1. a collection has fewer than 3 entries;
 2. a state of any lifecycle a collection mounts has no entry;
 3. a `select` or `radio` option of any field has no entry using it — except an open vocabulary
-   (timezones, locales, languages, countries, job task slugs; `coverage.ts` says which);
+   (timezones, locales, languages, countries, job task slugs; `coverage.ts` says which). A select
+   a hook stamps names its rule in `custom.derive`, and is judged by what the rule makes of each entry;
 4. a custom component in `src/app/(payload)/admin/importMap.js` is missing from `views.ts`, which
    maps it to the fixture pages that render it, or says why it has none;
 5. a fixture email does not end in `.invalid`, or an `ids.ts` anchor has no row.

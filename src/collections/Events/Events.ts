@@ -9,6 +9,7 @@ import {
 } from '@payloadcms/richtext-lexical'
 import { checkbox, email, text } from 'payload/shared'
 
+import type { PillCellProps } from '@/components/admin/PillCell'
 import {
   addressFields,
   hideUntilCreated,
@@ -34,7 +35,11 @@ import {
 import { hasContactRoute } from '@/lib/events/contactRoute'
 import { communityFeedbackJsonSchema } from '@/lib/eventVerification/communityFeedback'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
-import { isPreAdoptionStage, isUnmanagedStage } from '@/lib/eventVerification/stages'
+import {
+  isPreAdoptionStage,
+  isUnmanagedStage,
+  type VerificationStage,
+} from '@/lib/eventVerification/stages'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { getLanguageOptions } from '@/lib/locales'
 import { EVENT_REGISTRATION_QUESTIONS } from '@/lib/registrations/questions'
@@ -67,9 +72,11 @@ import { keepRegionInSubtree } from './hooks/keepRegionInSubtree'
 import { queueAddressLocalization } from './hooks/queueAddressLocalization'
 import { refuseDuplicateClass } from './hooks/refuseDuplicateClass'
 import { requireRegion } from './hooks/requireRegion'
+import { noteDraftSave, stampPublicStatus } from './hooks/stampPublicStatus'
 import { syncEventFullness } from './hooks/syncFullness'
 import { syncVerificationOnSave } from './hooks/syncVerificationOnSave'
 import { refuseContactWithoutBox, withheldUnlessAllowed } from './hooks/withholdContact'
+import { type PublicStatus, publicStatusOf } from './lifecycle/publicStatus'
 import { buildEventWebPath } from './webPath'
 
 const TOGGLE_GROUP_FIELD = '@/components/admin/ToggleGroupField'
@@ -130,7 +137,7 @@ export const Events: CollectionConfig = {
   admin: {
     group: 'Classes',
     useAsTitle: 'label',
-    defaultColumns: ['label', 'region', 'manager', 'verificationStage', '_status'],
+    defaultColumns: ['label', 'region', 'manager', 'publicStatus', 'verificationStage'],
     components: {
       views: {
         edit: {
@@ -181,7 +188,7 @@ export const Events: CollectionConfig = {
     // their pages resolve, but should not be listed. See excludeFinishedEvents.
     // The `select` repair in front of it is `virtualFieldsPlugin`'s, built from
     // the inputs this collection's own computed fields declare.
-    beforeOperation: [excludeFinishedEvents],
+    beforeOperation: [excludeFinishedEvents, noteDraftSave],
     // A class that repeats one already listed is refused before anything else
     // runs, drafts included — see refuseDuplicateClass. `keepRegionInSubtree`
     // goes first: it refuses for less, and the restore and proposal-accept
@@ -189,8 +196,14 @@ export const Events: CollectionConfig = {
     beforeValidate: [keepRegionInSubtree, refuseDuplicateClass],
     // syncVerificationOnSave must run first: it decides the stage this save lands on,
     // and names the writer the stage column's own guard then judges. The stamping hooks
-    // follow because `stampEventQuality`'s skip rules read `verificationStage`.
-    beforeChange: [syncVerificationOnSave, syncEventFullness, stampEventLabel, stampEventQuality],
+    // follow because `stampEventQuality`'s skip rules and `stampPublicStatus` read the stage.
+    beforeChange: [
+      syncVerificationOnSave,
+      syncEventFullness,
+      stampEventLabel,
+      stampEventQuality,
+      stampPublicStatus,
+    ],
     // Clear the Atlas manager sidebar cache (event list and region counts)
     // whenever an event changes, or is trashed or restored.
     afterChange: [revalidateAtlasSidebarHook, queueAddressLocalization],
@@ -633,12 +646,33 @@ export const Events: CollectionConfig = {
               },
             },
             stateMachineField(EVENT_MACHINE, {
-              label: 'Verification Process',
+              label: 'Verification',
               labels: VERIFICATION_STAGE_LABELS,
               // Pinned so it never collides with the drafts `_status` enum
               // (`enum_events_status`).
               enumName: 'enum_events_verification_stage',
-              admin: { components: { Field: '@/components/admin/VerificationStageField' } },
+              admin: {
+                components: {
+                  Field: '@/components/admin/VerificationStageField',
+                  // Amber while the class is still up and needs someone, red once it is
+                  // down or about to be.
+                  Cell: {
+                    path: '@/components/admin/PillCell',
+                    clientProps: {
+                      pills: {
+                        unverified: 'warning',
+                        denied: 'error',
+                        verified: 'success',
+                        reminded: 'warning',
+                        escalated: 'warning',
+                        urgent: 'error',
+                        expired: 'error',
+                        finished: 'light-gray',
+                      },
+                    } satisfies PillCellProps<VerificationStage>,
+                  },
+                },
+              },
             }),
             logField({
               // Resets on every verification, which is why it is its own field rather
@@ -716,6 +750,46 @@ export const Events: CollectionConfig = {
       type: 'collapsible',
       admin: { initCollapsed: true },
       fields: [
+        {
+          // `stampPublicStatus` writes it on every save, so a value sent here is overwritten.
+          name: 'publicStatus',
+          label: 'Status',
+          type: 'select',
+          enumName: 'enum_events_public_status',
+          required: true,
+          defaultValue: 'draft',
+          index: true,
+          // ⚠ The order is the sort order: Postgres sorts an enum by its declaration.
+          options: [
+            { label: 'Public', value: 'public' },
+            { label: 'Draft', value: 'draft' },
+            { label: 'Expired', value: 'expired' },
+            { label: 'Denied', value: 'denied' },
+            { label: 'Finished', value: 'finished' },
+            { label: 'Trashed', value: 'trashed' },
+          ],
+          custom: { derive: publicStatusOf },
+          admin: {
+            disableBulkEdit: true,
+            readOnly: true,
+            description: 'Whether people can see this class, and if not, why.',
+            components: {
+              Cell: {
+                path: '@/components/admin/PillCell',
+                clientProps: {
+                  pills: {
+                    public: 'success',
+                    draft: 'light-gray',
+                    expired: 'error',
+                    denied: 'error',
+                    finished: 'light-gray',
+                    trashed: 'light-gray',
+                  },
+                } satisfies PillCellProps<PublicStatus>,
+              },
+            },
+          },
+        },
         {
           // Who sent this listing in: the registrant record that the public
           // submission flow upserts, or the system user for bulk imports.
@@ -839,6 +913,13 @@ export const Events: CollectionConfig = {
           },
         }),
       ],
+    },
+    // Off the lists: `publicStatus` answers for it, and a second "Status" would contradict it.
+    {
+      name: '_status',
+      type: 'select',
+      options: [],
+      admin: { disableListColumn: true, disableListFilter: true },
     },
     ...legacyMigrationFields(),
   ],

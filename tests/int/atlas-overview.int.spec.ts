@@ -260,6 +260,46 @@ describe('Atlas overview', () => {
     })
   })
 
+  it('lists edits saved over a public class and not published, as optional work', async () => {
+    const editor = await testData.createManager(payload, {
+      currentProject: 'sahaj-atlas',
+      roles: [],
+      type: 'manager',
+    })
+    const edited = await testData.createEvent(payload, {
+      _status: 'published',
+      manager: editor.id,
+      // Its own region, so no count below moves.
+      region: (await testData.createRegion(payload)).id,
+      title: 'Edited class',
+    })
+    const user = await testData.authUser(payload, editor)
+    const row = async () => {
+      const data = await getAtlasManagerData(await reqAs(user), QUERY)
+      return {
+        keys: data.items.rows.docs[0]!.statuses.map((status) => status.key),
+        open: data.items.progress!.open,
+      }
+    }
+    expect((await row()).keys).not.toContain('unpublished-edits')
+
+    const save = (draft: boolean) =>
+      payload.update({
+        collection: 'events',
+        id: edited.id,
+        data: draft ? { title: 'Edited again' } : { _status: 'published' },
+        draft,
+      })
+    await save(true)
+    const pending = await row()
+    expect(pending.keys).toContain('unpublished-edits')
+    expect(pending.keys).not.toContain('draft')
+    expect(pending.open).toBe(0)
+
+    await save(false)
+    expect((await row()).keys).not.toContain('unpublished-edits')
+  })
+
   /** ⚠ A join carries at most its own `limit` (default 10), so every owned set comes from a query. */
   describe('a manager with more events than a join carries', () => {
     it('sees all of them', async () => {

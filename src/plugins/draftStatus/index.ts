@@ -1,0 +1,1 @@
+export { draftStatusPlugin } from './plugin'

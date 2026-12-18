@@ -2,10 +2,16 @@ import type { ViewRegistry } from './views'
 import type { FlattenedField, SanitizedCollectionConfig } from 'payload'
 
 import { mountedLifecycle } from '@/fields/stateMachineField'
+import { isRecord } from '@/lib/utilities/isRecord'
 import { walkFieldValues } from '@/lib/utilities/walkFieldValues'
 
 import { ID } from './ids'
-import { FIXTURE_ID_FLOOR, type CollectionFixture } from './types'
+import {
+  FIXTURE_ID_FLOOR,
+  type CollectionFixture,
+  type FixtureData,
+  type FixtureSlug,
+} from './types'
 
 /** Each collection holds at least this many rows, so a list shows variety. */
 const MIN_ENTRIES = 3
@@ -46,6 +52,12 @@ const isOpenVocabulary = (slug: string, path: string): boolean =>
 
 type Values = Map<string, Set<string>>
 
+/**
+ * A select a hook stamps from the rest of the row names its rule in `custom.derive`. An entry
+ * declares what the rule reads, never the value, so the guard asks the rule what it will show.
+ */
+type Derive = (data: FixtureData<FixtureSlug>) => string
+
 /** Record every select and radio value `data` holds, keyed by the field's dotted path. */
 function collectValues(fields: FlattenedField[], data: unknown, prefix: string, out: Values): void {
   walkFieldValues(
@@ -65,8 +77,8 @@ function collectValues(fields: FlattenedField[], data: unknown, prefix: string, 
 function selectFields(
   fields: FlattenedField[],
   prefix: string,
-): { path: string; options: string[] }[] {
-  const found: { path: string; options: string[] }[] = []
+): { path: string; options: string[]; derive?: Derive }[] {
+  const found: { path: string; options: string[]; derive?: Derive }[] = []
   for (const field of fields) {
     if (!('name' in field)) continue
     const path = prefix ? `${prefix}.${field.name}` : field.name
@@ -75,6 +87,7 @@ function selectFields(
       found.push({
         path,
         options: field.options.map((o) => (typeof o === 'string' ? o : o.value)),
+        derive: isRecord(field.custom) ? (field.custom.derive as Derive | undefined) : undefined,
       })
     } else if (field.type === 'blocks') {
       for (const block of field.blocks ?? []) {
@@ -148,9 +161,11 @@ export function fixtureGaps({ collections, fixtures, components, views }: Covera
         }
       }
     }
-    for (const { path, options } of selectFields(config.flattenedFields, '')) {
+    for (const { path, options, derive } of selectFields(config.flattenedFields, '')) {
       if (isOpenVocabulary(config.slug, path)) continue
-      const used = values.get(path) ?? new Set()
+      const used = derive
+        ? new Set(entries.map(({ data }) => derive(data)))
+        : (values.get(path) ?? new Set())
       for (const option of options) {
         if (!used.has(option)) gaps.push(`${config.slug}.${path}: no entry uses '${option}'`)
       }

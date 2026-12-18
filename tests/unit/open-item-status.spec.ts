@@ -212,6 +212,18 @@ describe('openItem', () => {
       expect(status.action?.label).toBe('Continue editing')
     })
 
+    it('offers unpublished edits as optionally as a recommendation', () => {
+      const status = only(event({ unpublishedEditsAt: '2026-11-02T00:00:00.000Z' }))
+      expect(status).toMatchObject({
+        counts: false,
+        filter: 'recommendations',
+        key: 'unpublished-edits',
+        label: 'Unpublished edits',
+      })
+      expect(status.lines).toEqual(['Last edited 2 Nov 2026'])
+      expect(status.action?.label).toBe('Continue editing')
+    })
+
     it('says when an expired listing will be deleted', () => {
       const status = only(
         event({ nextCheckAt: '2026-11-19T00:00:00.000Z', verificationStage: 'expired' }),

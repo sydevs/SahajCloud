@@ -10,7 +10,7 @@
 
 import type { JsonObject, PayloadRequest, RequestContext, ValidationFieldError } from 'payload'
 
-import { beforeChangeTraverseFields } from 'payload'
+import { beforeChangeTraverseFields, getDefaultValue } from 'payload'
 
 import { plainValuesAsRows } from '@/plugins/translatableFields'
 
@@ -50,6 +50,19 @@ export async function fieldErrors(
   // Payload's field pass checks the stored shape, so a plain title lands as
   // its row first, as the create's own operation hook will land it.
   const copy = plainValuesAsRows(collection, structuredClone(data), req.locale) as JsonObject
+  // ⚠ Payload fills a `defaultValue` in its beforeValidate pass, which this one skips.
+  // Without this, a required field no spreadsheet column carries — `publicStatus`, stamped
+  // on save — is reported missing on every row, and the whole import fails.
+  for (const field of collection.flattenedFields) {
+    if (copy[field.name] !== undefined) continue
+    if (!('defaultValue' in field) || field.defaultValue === undefined) continue
+    copy[field.name] = await getDefaultValue({
+      defaultValue: field.defaultValue,
+      locale: req.locale || '',
+      req,
+      user: req.user,
+    })
+  }
   const errors: ValidationFieldError[] = []
   await beforeChangeTraverseFields({
     collection,
