@@ -283,3 +283,158 @@ describe('mapPages', () => {
     expect(homeAt('/nl')).toBeUndefined()
   })
 })
+
+/**
+ * A page the site named rather than one the widget was seen on (#1414): listed at once as
+ * pending, checked under the same window, and counting for nobody until a check has loaded it.
+ */
+describe('nominated pages', () => {
+  const named = (locale: string, lastSeen = '2026-12-09') => ({ locale, lastSeen })
+
+  const site = {
+    ...NO_PAGES,
+    embedMetadata: {
+      'https://sahajayoga.fr/en/map': report('2026-12-09', { locale: 'en' }),
+    } satisfies EmbedMetadata,
+    nominatedPages: {
+      'https://sahajayoga.fr/nl/kaart': named('nl'),
+    },
+  }
+
+  it('lists a named page as pending, with no visit to it and nothing for it to count on', () => {
+    expect(
+      findMapPage(mapPages(site), { host: 'sahajayoga.fr', mount: '/nl/kaart' }),
+    ).toMatchObject({
+      locale: 'nl',
+      health: 'unchecked',
+      verifiedAt: null,
+      home: null,
+      routing: 'query',
+    })
+  })
+
+  it('lists a page that is both named and verified once, under what the check found', () => {
+    const both = mapPages({
+      ...site,
+      nominatedPages: { ...site.nominatedPages, 'https://sahajayoga.fr/de': named('nl') },
+      canonical: {
+        pages: { 'https://sahajayoga.fr/de': page('/de', '2026-12-01', { locale: 'de' }) },
+      },
+    })
+    expect(both.filter(({ mount }) => mount === '/de')).toHaveLength(1)
+    // The check attested German; the nomination claimed Dutch, and loses.
+    expect(both.find(({ mount }) => mount === '/de')).toMatchObject({
+      locale: 'de',
+      health: 'live',
+    })
+  })
+
+  it('takes a reported page’s language over a nomination of the same page', () => {
+    const pages = mapPages({
+      ...site,
+      nominatedPages: { 'https://sahajayoga.fr/en/map': named('nl') },
+    })
+    expect(pages.filter(({ mount }) => mount === '/en/map')).toHaveLength(1)
+    expect(pages.find(({ mount }) => mount === '/en/map')?.locale).toBe('en')
+  })
+
+  it('offers a named page to the nightly pass', () => {
+    expect(languagePageCandidates(site)).toContain('https://sahajayoga.fr/nl/kaart')
+  })
+
+  it('takes the language from a nomination where the report carried none', () => {
+    // `EmbedMountRecord.locale` is optional, so a page can be reported with no language.
+    // Deduping on "the key is in embedMetadata" rather than on "a candidate was accepted"
+    // threw the nomination away and left the page in no language at all.
+    const client = {
+      ...NO_PAGES,
+      embedMetadata: {
+        'https://sahajayoga.fr/nl/kaart': report('2026-12-09'),
+      } satisfies EmbedMetadata,
+      nominatedPages: { 'https://sahajayoga.fr/nl/kaart': named('nl') },
+    }
+    expect(languagePageCandidates(client)).toEqual(['https://sahajayoga.fr/nl/kaart'])
+    expect(
+      findMapPage(mapPages(client), { host: 'sahajayoga.fr', mount: '/nl/kaart' }),
+    ).toMatchObject({ locale: 'nl' })
+  })
+
+  it('spends one slot on a page that is both reported and named, not two', () => {
+    // `pageKeys` dedupes what it is handed, so the listing hides this — but the window
+    // is a slice of this array, and a key counted twice costs another language its turn.
+    const candidates = languagePageCandidates({
+      ...site,
+      nominatedPages: { ...site.nominatedPages, 'https://sahajayoga.fr/en/map': named('en') },
+    })
+    expect(candidates).toEqual([...new Set(candidates)])
+    expect(candidates).toHaveLength(2)
+  })
+
+  it('drops a named page off the service’s domain, and one naming no language', () => {
+    const pages = mapPages({
+      ...site,
+      nominatedPages: {
+        'https://elsewhere.example/nl/kaart': named('nl'),
+        'https://sahajayoga.fr/no-language': { lastSeen: '2026-12-09' } as never,
+      },
+    })
+    // `/carte` is the atlas address, always listed; neither refused nomination joins it.
+    expect(pages.map(({ mount }) => mount)).toEqual(['/carte', '/en/map'])
+  })
+
+  it('never takes the turn of a reported page in the same language', () => {
+    // One report stamps every page it names with its own instant, so the nomination
+    // here is the freshest thing on the site — ranked on `lastSeen` alone it would
+    // displace the page the map is demonstrably running on.
+    const candidates = languagePageCandidates({
+      ...NO_PAGES,
+      embedMetadata: {
+        'https://sahajayoga.fr/en/map': report('2026-12-01', { locale: 'en' }),
+      },
+      nominatedPages: { 'https://sahajayoga.fr/en/plan': named('en', '2026-12-31') },
+    })
+    expect(candidates).toEqual(['https://sahajayoga.fr/en/map', 'https://sahajayoga.fr/en/plan'])
+  })
+
+  it('still gives every language a turn before any language a second page', () => {
+    const nominatedPages = Object.fromEntries(
+      Array.from({ length: MAX_LANGUAGE_PAGE_CANDIDATES }, (_, i) => [
+        `https://sahajayoga.fr/en/p${i}`,
+        named('en', `2026-12-0${i + 1}`),
+      ]),
+    )
+    const candidates = languagePageCandidates({
+      ...NO_PAGES,
+      nominatedPages: { ...nominatedPages, 'https://sahajayoga.fr/nl/kaart': named('nl') },
+    })
+    expect(candidates).toContain('https://sahajayoga.fr/nl/kaart')
+    expect(candidates).toHaveLength(MAX_LANGUAGE_PAGE_CANDIDATES)
+  })
+
+  it('counts for no language until a check has loaded it', () => {
+    // The whole trust boundary: a key holder can name a page, and naming it must buy
+    // no canonical, no `<link rel="alternate">` and no sitemap row.
+    const onlyNamed = {
+      ...NO_PAGES,
+      nominatedPages: { 'https://sahajayoga.fr/nl/kaart': named('nl') },
+    }
+    expect(chosenPages(onlyNamed).get('nl')).toBeUndefined()
+    expect(countingPages(onlyNamed).get('nl')).toBeUndefined()
+
+    const verified = {
+      ...onlyNamed,
+      canonical: {
+        pages: {
+          'https://sahajayoga.fr/nl/kaart': page('/nl/kaart', '2026-12-10', { locale: 'nl' }),
+        },
+      },
+    }
+    expect(countingPages(verified).get('nl')).toMatchObject({ mount: '/nl/kaart', health: 'live' })
+  })
+
+  it('is invisible to a read that selected neither store, as the resolvers’ does', () => {
+    // `regionOwners.ts` selects `canonical`, `site`, `region` and `language` only, so a
+    // nomination cannot reach a public URL even if a later reader forgets to exclude it.
+    expect(languagePageCandidates({ site: SITE, language: 'fr' })).toEqual([])
+  })
+})

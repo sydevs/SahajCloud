@@ -31,7 +31,10 @@ import { getPgPool } from '@/plugins/usage'
  * Not `Client` — a selected read returns only what it asked for, and typing it as the full document
  * would let a later edit reach for a field this query never fetched.
  */
-type DueClient = Pick<Client, 'id' | 'canonical' | 'site' | 'language' | 'embedMetadata'>
+type DueClient = Pick<
+  Client,
+  'id' | 'canonical' | 'site' | 'language' | 'embedMetadata' | 'nominatedPages'
+>
 
 /** The task's output, off its `outputSchema` below. */
 type VerifyResult = TaskVerifyEmbeds['output']
@@ -64,8 +67,10 @@ async function dueClients(payload: Payload, req: PayloadRequest, now: Date): Pro
       site: true,
       // The SEO checks resolve expectations in it.
       language: true,
-      // The pages in other languages are found among the reports.
+      // The pages in other languages are found among the reports, and among the
+      // translations a reported page named (#1414).
       embedMetadata: true,
+      nominatedPages: true,
     },
     pagination: false,
     overrideAccess: true,
@@ -245,10 +250,12 @@ export async function runVerifyEmbeds(args: {
  * ⚠ **Not on a press of Check.** Each page costs one to three renders, and the Check already
  * spends three against Cloudflare's 100-second origin limit (`docs/rules/clients.md`), so a new
  * page in another language counts from the next night.
+ *
+ * A page the site stops naming is pruned exactly as one that stops reporting is.
  */
 async function verifyLanguagePages(args: {
   req: PayloadRequest
-  client: Pick<Client, 'id' | 'canonical' | 'embedMetadata' | 'language' | 'site'>
+  client: DueClient
   setupKey: string
   now: Date
   verify: (mount: string) => Promise<VerificationResult>

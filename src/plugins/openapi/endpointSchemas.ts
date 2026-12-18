@@ -216,7 +216,9 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       },
       updated: {
         type: 'boolean',
-        description: 'False when the report repeated a recent, identical observation.',
+        description:
+          'False when the report repeated a recent, identical observation and named no page ' +
+          'that was not already stored.',
       },
     },
   },

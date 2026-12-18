@@ -8,10 +8,13 @@
  * and filters in memory. ⚠ Revisit that if the client count grows by an order of magnitude.
  *
  * `POST /api/clients/report` (`./endpoints/report.ts`) is the only writer, a thin transport
- * shell around {@link parseMountKey} and {@link mergeEmbedReport}.
+ * shell around {@link parseMountKey}, {@link mergeEmbedReport} and {@link mergeNominations}.
  */
+
 import type { RoutingMode } from './canonical'
 import type { JSONSchema4 } from 'json-schema'
+
+import type { ClientNominatedPages } from '@/payload-types'
 
 import { ROUTING_MODES } from './canonical'
 
@@ -182,14 +185,14 @@ function isEmbedMountRecord(value: unknown): value is EmbedMountRecord {
 }
 
 /**
- * Narrow the stored column to well-formed records, reporting how many were
- * dropped.
+ * Narrow the stored column to well-formed records, reporting how many were dropped.
  *
- * The field's JSON Schema rejects a malformed *write*, which is exactly why
- * reads have to be defensive: one bad sibling record — a row written before the
- * schema shipped, or a hand-edit — would make every later report fail
- * validation and the endpoint would 500 forever. Dropping it repairs the column
- * on the next write instead.
+ * One bad sibling record — a row written before the schema shipped, or a hand-edit — would make
+ * every later report fail validation and the endpoint 500 forever.
+ *
+ * ⚠ **It does not repair the column**, though `dropped` reads as though it does: the write is
+ * `(col || $1) - $2` and a dropped key is in neither argument, so every later report counts it
+ * again and writes. Repairing it means naming it in `$2`.
  */
 export function sanitizeEmbedMetadata(stored: unknown): {
   metadata: EmbedMetadata
@@ -237,25 +240,31 @@ function isRecentlySeen(lastSeen: string, at: string): boolean {
 }
 
 /**
- * Drop least-recently-seen mounts until at most {@link MAX_EMBED_MOUNTS} remain, sparing `kept`:
- * a clock running behind would make the mount just reported look oldest, deleting the write we
- * came to make. Evicts the whole overflow, since a record written before the cap existed can
- * start above it. No NaN reaches the comparator: {@link sanitizeEmbedMetadata} refuses one.
+ * Drop least-recently-seen records until at most `cap` remain, sparing `keep`: a clock running
+ * behind would make the record just written look oldest, deleting the write we came to make.
+ * Evicts the whole overflow, since a record written before the cap existed can start above it.
+ * **Equal stamps break by key**: one report stamps every page it names at the same instant.
  */
-function evictOldest(metadata: EmbedMetadata, kept: string): string[] {
-  const keys = Object.keys(metadata)
-  if (keys.length <= MAX_EMBED_MOUNTS) return []
+function evictOldest<T extends { lastSeen: string }>(
+  records: Record<string, T>,
+  args: { cap: number; keep: readonly string[] },
+): string[] {
+  const keys = Object.keys(records)
+  if (keys.length <= args.cap) return []
 
   const evicted = keys
-    .filter((key) => key !== kept)
-    .sort((a, b) => Date.parse(metadata[a].lastSeen) - Date.parse(metadata[b].lastSeen))
-    .slice(0, keys.length - MAX_EMBED_MOUNTS)
+    .filter((key) => !args.keep.includes(key))
+    .sort(
+      (a, b) =>
+        Date.parse(records[a].lastSeen) - Date.parse(records[b].lastSeen) || a.localeCompare(b),
+    )
+    .slice(0, keys.length - args.cap)
 
-  for (const key of evicted) delete metadata[key]
+  for (const key of evicted) delete records[key]
   return evicted
 }
 
-export interface MergeEmbedReportArgs {
+interface MergeEmbedReportArgs {
   /** The column as read back — untrusted, possibly malformed. */
   stored: unknown
   /** Normalized mount key from {@link parseMountKey}. */
@@ -265,7 +274,7 @@ export interface MergeEmbedReportArgs {
   at: string
 }
 
-export interface MergeEmbedReportResult {
+interface MergeEmbedReportResult {
   metadata: EmbedMetadata
   /**
    * `false` when the stored record already says exactly this and was seen
@@ -296,5 +305,90 @@ export function mergeEmbedReport(args: MergeEmbedReportArgs): MergeEmbedReportRe
   }
 
   const metadata: EmbedMetadata = { ...current, [key]: { ...observation, lastSeen: at } }
-  return { metadata, changed: true, evicted: evictOldest(metadata, key) }
+  return {
+    metadata,
+    changed: true,
+    evicted: evictOldest(metadata, { cap: MAX_EMBED_MOUNTS, keep: [key] }),
+  }
+}
+
+// ── Nominated pages: what the host page named, rather than what the widget saw ──
+//
+// One report says two things, so this module holds two stores (#1414): the mount the widget
+// observed above, and the translations the host page named below. Both cap and evict alike,
+// so they share `evictOldest` and `isRecentlySeen`.
+
+// ⚠ **A nomination must never reach `embedMetadata`.** Two surfaces read that column as proof
+// the widget ran — `reportedMountsFor` (`./site.ts`) turns the Install tab's "not installed
+// yet" step green, and `loadOpenItems` turns `not-detected` into `unconfirmed`. A named page
+// there would say a page nobody has visited is serving the map.
+
+/** Local shorthand: the `nominatedPages` column's own shape, named throughout below. */
+type NominatedPages = NonNullable<ClientNominatedPages>
+
+/**
+ * Upper bound on stored nominations per service. A forged report can name keys
+ * on the service's own domain, and this caps what that costs us — far above the
+ * languages any real site publishes in. A bound on *storage*, never on which
+ * pages are nameable: at the cap a fresh nomination still lands, evicting the
+ * least recently named, exactly as {@link MAX_EMBED_MOUNTS} does for a mount.
+ *
+ * `POST /api/clients/report` bounds one report's `alternates` by this same constant, so a single
+ * report can never evict names it is not itself replacing.
+ */
+export const MAX_NOMINATED_PAGES = 20
+
+interface MergeNominationsResult {
+  pages: NominatedPages
+  /**
+   * `false` when every named page is already stored in the same language and was
+   * named recently — the caller answers without touching the database. The widget
+   * reports on every page load and names the same translations each time, so this
+   * is the path nearly every request takes.
+   */
+  changed: boolean
+  /** Keys dropped by the {@link MAX_NOMINATED_PAGES} cap. */
+  evicted: string[]
+}
+
+/**
+ * Merge the pages one report named into the keyed record set. Merges — never
+ * replaces — so a second page of the same site naming a different set adds to it,
+ * and a page the site stops naming ages out under the cap rather than vanishing
+ * on the next report from elsewhere on the site.
+ */
+export function mergeNominations(args: {
+  /** The column as read back — untrusted, possibly malformed. */
+  stored: unknown
+  /** The pages this report named, each address already through {@link parseMountKey}. */
+  entries: readonly { key: string; locale: string }[]
+  /** ISO timestamp to stamp as `lastSeen`. */
+  at: string
+}): MergeNominationsResult {
+  const { stored, entries, at } = args
+  // Narrowed, never sanitized per record: a non-object would reach `evictOldest`'s
+  // comparator.
+  const current =
+    typeof stored === 'object' && stored !== null && !Array.isArray(stored)
+      ? (stored as NominatedPages)
+      : {}
+
+  const stale = entries.filter((entry) => {
+    const existing = current[entry.key]
+    return !existing || existing.locale !== entry.locale || !isRecentlySeen(existing.lastSeen, at)
+  })
+  if (stale.length === 0) return { pages: current, changed: false, evicted: [] }
+
+  const pages: NominatedPages = { ...current }
+  for (const entry of stale) pages[entry.key] = { locale: entry.locale, lastSeen: at }
+  return {
+    pages,
+    changed: true,
+    // Every key this report named is spared, not only the ones rewritten: one
+    // named again inside the refresh window is as live as the rest.
+    evicted: evictOldest(pages, {
+      cap: MAX_NOMINATED_PAGES,
+      keep: entries.map((entry) => entry.key),
+    }),
+  }
 }

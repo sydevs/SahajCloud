@@ -106,6 +106,7 @@ export default async function InstallView(
           path: `/collections/clients/${clientId}`,
         })}
         initialEmbedMetadata={(client.embedMetadata ?? null) as EmbedMetadata | null}
+        initialNominatedPages={client.nominatedPages}
         initialLanguage={client.language ?? null}
         initialPages={client.canonical?.pages ?? null}
         initialOwned={ownedHost(client) !== null}
