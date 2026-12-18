@@ -1,11 +1,19 @@
 'use client'
 
+import type { PillProps } from '@payloadcms/ui/elements/Pill'
 import type { DefaultCellComponentProps, SelectFieldClient } from 'payload'
 
 import { Pill } from '@payloadcms/ui'
 
 import { SelectableCell } from '@/components/admin/helpers/drawerRowSelect'
-import type { PillStyle } from '@/fields/pillCell'
+
+export type PillStyle = NonNullable<PillProps['pillStyle']>
+
+/**
+ * A field's colours, passed as the `Cell`'s `clientProps`. Name the field's value union, so a
+ * value added later without a colour fails to compile.
+ */
+export type PillCellProps<Value extends string = string> = { pills?: Record<Value, PillStyle> }
 
 /** `_status`'s colours. `changed` is the list view's own value: a published row with a newer draft. */
 const DRAFT_STATUS_PILLS: Record<string, PillStyle> = {
@@ -14,11 +22,9 @@ const DRAFT_STATUS_PILLS: Record<string, PillStyle> = {
   changed: 'warning',
 }
 
-type Props = DefaultCellComponentProps<SelectFieldClient> & {
-  pills?: Record<string, PillStyle>
-}
+type Props = DefaultCellComponentProps<SelectFieldClient> & PillCellProps
 
-/** A select value as a coloured pill. `pillCell` (`@/fields/pillCell`) registers it. */
+/** A select value as a coloured pill. With no `pills` it draws `_status`'s colours. */
 const PillCell: React.FC<Props> = ({
   cellData,
   collectionSlug,

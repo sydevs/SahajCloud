@@ -1,7 +1,7 @@
 import type { Event } from '@/payload-types'
 
 /** Whether people can see a class and, where they cannot, why not. */
-export type PublicStatus = NonNullable<Event['publicStatus']>
+export type PublicStatus = Event['publicStatus']
 
 type PublicStatusInput = Partial<Pick<Event, '_status' | 'deletedAt' | 'verificationStage'>>
 

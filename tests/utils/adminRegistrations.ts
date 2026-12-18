@@ -11,8 +11,6 @@
  */
 import { readFileSync } from 'node:fs'
 
-import { PILL_CELL } from '@/fields/pillCell'
-
 import { resolveSpec, sourceFiles, SRC } from './importGraph'
 
 export { resolveSpec, sourceFiles, SRC }
@@ -31,9 +29,6 @@ const registrationPattern = (kind: 'Cell' | 'Field') =>
 
 const RELATIVE_IMPORT = /from\s+'(\.[^']+)'/g
 
-/** A registration written as a call, `Cell: pillCell({…})`, by the path its factory returns. */
-const FACTORIES: Record<string, string> = { pillCell: PILL_CELL }
-
 /**
  * A registration's specifier, with an identifier resolved against its `const`.
  *
@@ -46,7 +41,6 @@ function pathFor(match: RegExpMatchArray, source: string): string | null {
   if (literal) return literal
 
   const identifier = match[2] ?? match[4]!
-  if (identifier in FACTORIES) return FACTORIES[identifier]!
   const declaration = new RegExp(`\\b${identifier}\\s*(?::[^=]+)?=\\s*'([^']+)'`).exec(source)
   return declaration?.[1] ?? null
 }

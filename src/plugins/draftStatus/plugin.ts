@@ -1,7 +1,5 @@
 import type { CollectionConfig, Field, Plugin, SelectField } from 'payload'
 
-import { pillCell } from '@/fields/pillCell'
-
 const hasDrafts = (collection: CollectionConfig): boolean =>
   typeof collection.versions === 'object' && Boolean(collection.versions.drafts)
 
@@ -23,7 +21,7 @@ function withStatusPill(collection: CollectionConfig): CollectionConfig {
     type: 'select',
     admin: {
       ...declared?.admin,
-      components: { Cell: pillCell(), ...declared?.admin?.components },
+      components: { Cell: '@/components/admin/PillCell', ...declared?.admin?.components },
     },
   }
   // Last, never first: `seoPlugin` looks for the tabs at `fields[0]`.

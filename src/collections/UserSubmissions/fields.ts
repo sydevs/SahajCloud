@@ -10,9 +10,9 @@ import type {
 import { relationship as relationshipValidation } from 'payload/shared'
 import { z } from 'zod'
 
+import type { PillCellProps } from '@/components/admin/PillCell'
 import { logField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
-import { pillCell } from '@/fields/pillCell'
 import { previewTargetField } from '@/fields/previewTargetField'
 import { stateMachineField } from '@/fields/stateMachineField'
 import type { UserSubmission } from '@/payload-types'
@@ -318,14 +318,19 @@ const statusField: Field = stateMachineField(SUBMISSION_MACHINE, {
     components: {
       // Coloured by whether anyone must act. The Registrations view, for managers, colours by
       // its filters.
-      Cell: pillCell<UserSubmission['status']>({
-        pending: 'warning',
-        accepted: 'success',
-        rejected: 'light-gray',
-        spam: 'light-gray',
-        confirmed_spam: 'light-gray',
-        failed: 'error',
-      }),
+      Cell: {
+        path: '@/components/admin/PillCell',
+        clientProps: {
+          pills: {
+            pending: 'warning',
+            accepted: 'success',
+            rejected: 'light-gray',
+            spam: 'light-gray',
+            confirmed_spam: 'light-gray',
+            failed: 'error',
+          },
+        } satisfies PillCellProps<UserSubmission['status']>,
+      },
     },
   },
   access: systemFieldAccess,

@@ -15,9 +15,9 @@ import { ValidationError } from 'payload'
 import { z } from 'zod'
 
 import type { JobStageConfig } from '@/components/admin/JobStageView/stages'
+import type { PillCellProps } from '@/components/admin/PillCell'
 import { hideUntilCreated } from '@/fields/hideUntilCreated'
 import { jsonField } from '@/fields/jsonField'
-import { pillCell } from '@/fields/pillCell'
 import { requireManagerPermission } from '@/lib/endpoints'
 import { runQueueSoon } from '@/lib/jobs/runQueueSoon'
 import { baseLanguageOrDefault, getLanguageOptions } from '@/lib/locales'
@@ -208,12 +208,17 @@ const SIDEBAR_FIELDS: Field[] = [
       custom: { descriptions: STATUS_DESCRIPTIONS },
       components: {
         Description: '@/components/admin/SelectDescription',
-        Cell: pillCell<NonNullable<Import['status']>>({
-          pending: 'light-gray',
-          review: 'warning',
-          completed: 'success',
-          failed: 'error',
-        }),
+        Cell: {
+          path: '@/components/admin/PillCell',
+          clientProps: {
+            pills: {
+              pending: 'light-gray',
+              review: 'warning',
+              completed: 'success',
+              failed: 'error',
+            },
+          } satisfies PillCellProps<NonNullable<Import['status']>>,
+        },
       },
     },
   },

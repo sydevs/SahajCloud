@@ -9,6 +9,7 @@ import {
 } from '@payloadcms/richtext-lexical'
 import { checkbox, email, text } from 'payload/shared'
 
+import type { PillCellProps } from '@/components/admin/PillCell'
 import {
   addressFields,
   hideUntilCreated,
@@ -20,7 +21,6 @@ import {
   urlField,
 } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
-import { pillCell } from '@/fields/pillCell'
 import { stateMachineField } from '@/fields/stateMachineField'
 import { mailingListClientFor } from '@/lib/atlas/mailingListOwners'
 import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
@@ -656,16 +656,21 @@ export const Events: CollectionConfig = {
                   Field: '@/components/admin/VerificationStageField',
                   // Amber while the class is still up and needs someone, red once it is
                   // down or about to be.
-                  Cell: pillCell<VerificationStage>({
-                    unverified: 'warning',
-                    denied: 'error',
-                    verified: 'success',
-                    reminded: 'warning',
-                    escalated: 'warning',
-                    urgent: 'error',
-                    expired: 'error',
-                    finished: 'light-gray',
-                  }),
+                  Cell: {
+                    path: '@/components/admin/PillCell',
+                    clientProps: {
+                      pills: {
+                        unverified: 'warning',
+                        denied: 'error',
+                        verified: 'success',
+                        reminded: 'warning',
+                        escalated: 'warning',
+                        urgent: 'error',
+                        expired: 'error',
+                        finished: 'light-gray',
+                      },
+                    } satisfies PillCellProps<VerificationStage>,
+                  },
                 },
               },
             }),
@@ -751,6 +756,7 @@ export const Events: CollectionConfig = {
           label: 'Status',
           type: 'select',
           enumName: 'enum_events_public_status',
+          required: true,
           defaultValue: 'draft',
           index: true,
           // ⚠ The order is the sort order: Postgres sorts an enum by its declaration.
@@ -768,14 +774,19 @@ export const Events: CollectionConfig = {
             readOnly: true,
             description: 'Whether people can see this class, and if not, why.',
             components: {
-              Cell: pillCell<PublicStatus>({
-                public: 'success',
-                draft: 'light-gray',
-                expired: 'error',
-                denied: 'error',
-                finished: 'light-gray',
-                trashed: 'light-gray',
-              }),
+              Cell: {
+                path: '@/components/admin/PillCell',
+                clientProps: {
+                  pills: {
+                    public: 'success',
+                    draft: 'light-gray',
+                    expired: 'error',
+                    denied: 'error',
+                    finished: 'light-gray',
+                    trashed: 'light-gray',
+                  },
+                } satisfies PillCellProps<PublicStatus>,
+              },
             },
           },
         },

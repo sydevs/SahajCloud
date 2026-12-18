@@ -1,8 +1,8 @@
 import type { CollectionConfig } from 'payload'
 
 import type { JobStageConfig } from '@/components/admin/JobStageView/stages'
+import type { PillCellProps } from '@/components/admin/PillCell'
 import { jsonField } from '@/fields/jsonField'
-import { pillCell } from '@/fields/pillCell'
 import { TRANSCRIPTION_STALL_MS } from '@/lib/transcripts/bounds'
 import {
   TRANSCRIPT_PROVIDERS,
@@ -121,11 +121,16 @@ export const Transcripts: CollectionConfig = {
       admin: {
         readOnly: true,
         components: {
-          Cell: pillCell<TranscriptStatus>({
-            processing: 'light-gray',
-            completed: 'success',
-            failed: 'error',
-          }),
+          Cell: {
+            path: '@/components/admin/PillCell',
+            clientProps: {
+              pills: {
+                processing: 'light-gray',
+                completed: 'success',
+                failed: 'error',
+              },
+            } satisfies PillCellProps<TranscriptStatus>,
+          },
         },
       },
       hooks: {

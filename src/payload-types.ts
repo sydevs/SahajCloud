@@ -2082,7 +2082,7 @@ export interface Event {
   /**
    * Whether people can see this class, and if not, why.
    */
-  publicStatus?: ('public' | 'draft' | 'expired' | 'denied' | 'finished' | 'trashed') | null;
+  publicStatus: 'public' | 'draft' | 'expired' | 'denied' | 'finished' | 'trashed';
   /**
    * Who submitted this listing (record-keeping only).
    */

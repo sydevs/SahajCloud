@@ -209,7 +209,7 @@ describe('a declared `_status` merges into the generated one', { timeout: TIMEOU
         count: statuses.length,
         options: field?.options.map((o) => (typeof o === 'string' ? o : o.value)),
         labelled: typeof field?.label === 'function',
-        cell: (field?.admin?.components?.Cell as { path?: string } | undefined)?.path,
+        cell: parsePayloadComponent(field?.admin?.components?.Cell as never).path,
       }
     })
     expect(shapes).toEqual(
