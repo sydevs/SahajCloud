@@ -202,6 +202,8 @@ export function useInstall(props: InstallGuideProps) {
         hasPage &&
         typed !== null &&
         (typed.domain !== stored.current.domain || typed.page !== stored.current.page)
+      // Nothing to say: the typed address matches the stored one and no choice came with it.
+      if (!changed && Object.keys(patch).length === 0) return
       const site = { ...(changed ? typed : {}), track, embedHeight, ...patch }
       stored.current = {
         domain: site.domain ?? stored.current.domain,
@@ -211,20 +213,14 @@ export function useInstall(props: InstallGuideProps) {
     },
     [address, hasPage, track, embedHeight, save],
   )
-  /** Store the typed address now, when it has no problem and differs from the stored one. */
-  const saveAddress = useCallback(() => {
-    if (address.problem !== null) return
-    if (address.host === stored.current.domain && address.path === stored.current.page) return
-    saveSite()
-  }, [address, saveSite])
   useEffect(() => {
     // ⚠ A stored address is live: `site.domain` is the key's whole origin
     // allowlist, so a half-typed edit saved on a pause turns away every visitor.
     // Changing one waits for the field to lose focus, or for Check.
     if (stored.current.domain) return
-    const timer = setTimeout(saveAddress, ADDRESS_SAVE_DELAY_MS)
+    const timer = setTimeout(() => saveSite(), ADDRESS_SAVE_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [saveAddress])
+  }, [saveSite])
   const setTrack = (next: TrackId | null) => {
     setTrackState(next)
     if (next) saveSite({ track: next })
@@ -274,7 +270,7 @@ export function useInstall(props: InstallGuideProps) {
     try {
       // The check reads the stored address, so a pending one is sent and the
       // queue flushed first.
-      saveAddress()
+      saveSite()
       await save.flush()
       const verify = await post<VerifyEmbedResponse>(`/api/clients/${clientId}/verify-embed`)
       await reread()
@@ -282,7 +278,7 @@ export function useInstall(props: InstallGuideProps) {
     } finally {
       setBusy(false)
     }
-  }, [clientId, reread, save, saveAddress])
+  }, [clientId, reread, save, saveSite])
 
   // The poll. Re-reading the record turns a report arriving on the volunteer's own
   // site into a confirmed install with nothing clicked. ⚠ It stops once nothing it reads can
@@ -392,7 +388,7 @@ export function useInstall(props: InstallGuideProps) {
     address: {
       hints,
       input: addressInput,
-      onBlur: saveAddress,
+      onBlur: () => saveSite(),
       onChange: setAddressInput,
       problem: addressInput.trim() === '' ? null : address.problem,
     },
