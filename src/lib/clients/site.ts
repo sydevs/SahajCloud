@@ -18,6 +18,7 @@ import type {
 } from '@/lib/clients/embedMetadata'
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { splitMountKey } from '@/lib/clients/verification'
+import { addDays } from '@/lib/eventVerification/periods'
 import type { ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
@@ -305,6 +306,16 @@ export interface ReportedMount {
   lastSeen?: string
   record: EmbedMountRecord
 }
+
+/**
+ * How long an app's map may go unopened before anyone is asked about it. Two months, because a
+ * small app has quiet weeks, and the question is only worth an email once it probably broke.
+ */
+export const APP_QUIET_DAYS = 60
+
+/** Whether an app's map was last opened long enough ago to ask about. */
+export const isQuiet = (lastSeen: string, now: Date): boolean =>
+  new Date(lastSeen) < addDays(now, -APP_QUIET_DAYS)
 
 /**
  * The widget's reports from one page, newest first — the live host wins over a

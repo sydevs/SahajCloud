@@ -9,9 +9,9 @@ import { OPEN_REVIEW_STATUSES, VERDICT_LABELS } from '@/collections/UserSubmissi
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import { getRegionManagers, getRegionTree, type RegionTree } from '@/lib/atlas/regionTree'
 import { mapSite } from '@/lib/clients/mapSite'
-import { isQuiet } from '@/lib/clients/quietApp'
 import {
   hasSearchListings,
+  isQuiet,
   ownedHost,
   primaryPageUrl,
   reportedMountsFor,

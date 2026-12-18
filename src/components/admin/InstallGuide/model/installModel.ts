@@ -5,12 +5,12 @@ import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/end
 import type { InfoBannerType } from '@/components/admin/InfoBanner/InfoBanner'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { MapPagesClient } from '@/lib/clients/mapPages'
-import { isQuiet } from '@/lib/clients/quietApp'
 import type { ReportedMount } from '@/lib/clients/site'
 import {
   formatEmbedBox,
   hasSearchListings,
   isPrimaryPage,
+  isQuiet,
   MIN_EMBED_BOX,
   reportedMountsFor,
   sameMount,

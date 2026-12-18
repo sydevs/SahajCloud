@@ -8,8 +8,7 @@ import {
 } from '@/components/admin/InstallGuide/model/installModel'
 import { appSteps } from '@/components/admin/InstallGuide/steps/appSteps'
 import { mapSite } from '@/lib/clients/mapSite'
-import { APP_QUIET_DAYS, isQuiet } from '@/lib/clients/quietApp'
-import { type AppTrackId, SITE_TRACKS, TRACKS } from '@/lib/clients/site'
+import { APP_QUIET_DAYS, type AppTrackId, isQuiet, SITE_TRACKS, TRACKS } from '@/lib/clients/site'
 
 const NOW = new Date()
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString()
