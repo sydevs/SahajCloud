@@ -98,3 +98,12 @@ REST `PATCH` can still set the stored field directly — is the collection's own
 
 It supplies no `validate`, which would replace Payload's own `text` validator
 (`src/collections/AGENTS.md`).
+
+## Create-link prefill
+
+`createLinkDefault(name, { kind, … }, fallback?)` is a field's `defaultValue` that reads the query param of
+its own name from the admin create link (`regions/create?parent=12&level=venue`). A field opts in by
+calling it, so a link fills only what a collection chose to allow. It accepts a positive integer for a
+relationship and a listed option for a select, ignores the query on a REST create, and only seeds the
+form: access, `filterOptions` and validators judge the value on save. `NewChildDocumentButton` and
+`adminCreatePath` build the link.

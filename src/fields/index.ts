@@ -37,6 +37,8 @@ export { addressFields } from './addressFields'
 
 export { legacyMigrationFields } from './legacyFields'
 
+export { createLinkDefault } from './createLinkDefault'
+
 export { hideUntilCreated } from './hideUntilCreated'
 
 // `secretFieldEndpoints` is deliberately NOT re-exported here: the routes reach
