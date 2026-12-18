@@ -7,7 +7,7 @@ import type {
 } from 'payload'
 
 import { readPublishedRow } from '@/lib/atlas/contentChange'
-import { getRegionTree, reloadRegionTree } from '@/lib/atlas/regionTree'
+import { stampRegionChains } from '@/lib/atlas/stampRegionChains'
 import type { FinishCheckInput } from '@/lib/schedule/scheduleStatus'
 import { shouldFinish } from '@/lib/schedule/scheduleStatus'
 import { relationId } from '@/lib/utilities/relationId'
@@ -40,38 +40,6 @@ async function storedListing(req: PayloadRequest, id: number): Promise<number | 
       schedule: true,
     }),
   )
-}
-
-/**
- * Stamp `regionIds` and every ancestor of each, in the class write's transaction (`req`). The
- * region tree is read only once a region is named; one that cannot be read stamps the regions
- * named alone, and a region the request's tree predates is looked for in a fresh one.
- */
-export async function stampChains(
-  req: PayloadRequest,
-  regionIds: (number | null)[],
-): Promise<void> {
-  if (req.context.fixture) return
-  const leaves = regionIds.filter((id): id is number => id !== null)
-  if (leaves.length === 0) return
-
-  let ids = leaves
-  try {
-    let { chainById } = await getRegionTree(req)
-    if (leaves.some((id) => !chainById.has(id))) ({ chainById } = await reloadRegionTree(req))
-    ids = leaves.flatMap((id) => chainById.get(id) ?? [id])
-  } catch (error) {
-    req.payload.logger.warn({ err: error, msg: 'Region ancestry unreadable; stamping the leaves' })
-  }
-  await req.payload.db.updateMany({
-    collection: 'regions',
-    where: { id: { in: [...new Set(ids)] } },
-    data: { contentChangedAt: new Date().toISOString() },
-    // A fixed order, so two writes stamping overlapping chains take their row locks alike.
-    sort: 'id',
-    returning: false,
-    req,
-  })
 }
 
 /** Each class's listing as its write began, by id: set before the write, forgotten after it. */
@@ -132,7 +100,7 @@ export const stampRegionsOnListing: CollectionAfterChangeHook = async ({
   // A create is whole in `data`. An update is asked of the row, which a draft save leaves as it
   // was. Never `doc`: a caller's `select` narrows it (#1093).
   const after = operation === 'create' ? listedIn(data) : await storedListing(req, id)
-  if (before !== after) await stampChains(req, [before, after])
+  if (before !== after) await stampRegionChains(req, [before, after])
   return doc
 }
 
@@ -147,6 +115,6 @@ export const stampRegionsOnDelete: CollectionAfterDeleteHook = async ({ doc, req
   const id = Number(doc.id)
   const before = remembered(req).get(id)
   remembered(req).delete(id)
-  if (before !== undefined) await stampChains(req, [before])
+  if (before !== undefined) await stampRegionChains(req, [before])
   return doc
 }

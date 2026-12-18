@@ -1,6 +1,6 @@
 import type { CollectionBeforeChangeHook } from 'payload'
 
-import { stampChains } from '@/collections/Events/hooks/stampRegions'
+import { stampRegionChains } from '@/lib/atlas/stampRegionChains'
 import { relationId } from '@/lib/utilities/relationId'
 
 /**
@@ -19,6 +19,6 @@ export const stampParentsOnMove: CollectionBeforeChangeHook = async ({
   if (operation !== 'update' || !originalDoc || data.parent === undefined) return data
   const from = relationId(originalDoc.parent)
   const to = relationId(data.parent)
-  if (from !== to) await stampChains(req, [from, to])
+  if (from !== to) await stampRegionChains(req, [from, to])
   return data
 }
