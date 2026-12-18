@@ -145,7 +145,8 @@ export const stampContentChange =
     if (req.context.fixture) return data
 
     const drafts = hasDraftsEnabled(collection)
-    const status = data._status ?? originalDoc?._status ?? (drafts ? 'draft' : 'published')
+    // Without drafts there is no status, whatever a body names: only a published page is dated.
+    const status = drafts ? (data._status ?? originalDoc?._status ?? 'draft') : 'published'
     const stamp = (contentChangedAt: unknown) => ({ ...data, contentChangedAt })
     // Never the caller's value: a form sends back the one it read.
     if (status !== 'published') return stamp(originalDoc?.contentChangedAt ?? null)

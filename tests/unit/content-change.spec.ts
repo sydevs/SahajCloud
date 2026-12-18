@@ -203,4 +203,14 @@ describe('stampContentChange', () => {
     })
     expect(resaved.result.contentChangedAt).toBe(STORED)
   })
+
+  it('takes a status a body names for no status where the collection has no drafts', async () => {
+    // A region has no `_status`, but a body may carry one, and a draft would freeze its date.
+    const { result } = await run({
+      drafts: false,
+      originalDoc: { id: 7, website: 'a', contentChangedAt: STORED },
+      data: { website: 'b', _status: 'draft' },
+    })
+    expect(result.contentChangedAt).not.toBe(STORED)
+  })
 })
