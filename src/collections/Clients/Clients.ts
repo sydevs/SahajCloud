@@ -838,6 +838,35 @@ export const Clients: CollectionConfig = {
                   'What the widget said about each page it loaded on, in a visitor’s browser. Its “routing” is what the embed was asked to do, so it can differ from what our own check found.',
               },
             }),
+            jsonField({
+              // Named by the site rather than observed on it — written only by
+              // `POST /api/clients/report`, from the pages the host page lists
+              // as its own translations. Keyed by origin + pathname, as the
+              // reports beside it are; `mergeNominations` in
+              // @/lib/clients/embedMetadata is the merge.
+              name: 'nominatedPages',
+              label: 'Pages the site says it has',
+              schemaTitle: 'ClientNominatedPages',
+              // Closed, and both keys required, as `embedMetadata`'s records are:
+              // the report endpoint is the column's one writer, so a record
+              // missing a key or inventing one is a bug rather than an old row.
+              schema: z
+                .record(
+                  z.string(),
+                  z.strictObject({
+                    locale: z.string().describe('The language the site publishes this page in.'),
+                    lastSeen: z
+                      .string()
+                      .describe('ISO 8601 stamp of the most recent report naming this page.'),
+                  }),
+                )
+                .nullable(),
+              admin: {
+                readOnly: true,
+                description:
+                  'Pages the site named as translations of a page the widget runs on, before anyone has visited them. Listed as pending and checked on the next nightly pass; a page counts for its language only once that check has loaded it.',
+              },
+            }),
           ],
         },
       ]),

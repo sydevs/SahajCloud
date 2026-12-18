@@ -728,6 +728,18 @@ export type EventQualityReport =
        */
       openCount: number;
     };
+export type ClientNominatedPages = {
+  [k: string]: {
+    /**
+     * The language the site publishes this page in.
+     */
+    locale: string;
+    /**
+     * ISO 8601 stamp of the most recent report naming this page.
+     */
+    lastSeen: string;
+  };
+} | null;
 export type ClientLanguagePageChoices = {
   /**
    * The chosen page, as a path on the domain.
@@ -2619,6 +2631,7 @@ export interface Client {
     embed?: string | null;
   };
   embedMetadata?: ClientEmbedMetadata;
+  nominatedPages?: ClientNominatedPages;
   site?: {
     domain?: string | null;
     page?: string | null;
@@ -5123,6 +5136,7 @@ export interface ClientsSelect<T extends boolean = true> {
         embed?: T;
       };
   embedMetadata?: T;
+  nominatedPages?: T;
   site?:
     | T
     | {

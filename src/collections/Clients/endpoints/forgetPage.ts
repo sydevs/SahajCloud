@@ -37,12 +37,13 @@ export function keysForPage(
  * POST /api/clients/:id/forget-page
  *
  * Drop a map page the volunteer took off their site (Install tab, "Your map pages"): the
- * check's record and the widget's report. One the map loads on again reports itself again.
+ * check's record, the widget's report and any nomination of it. One the map loads on again
+ * reports itself again, and a site still naming it nominates it again.
  *
  * Manager-only, gated like `verify-embed` through `requireManagedClient`: on `clients` the
  * document-manager path grants read and update together.
  *
- * ⚠ **Raw SQL, because both columns are the system’s** (`persistMapPage`, the report
+ * ⚠ **Raw SQL, because all three columns are the system’s** (`persistMapPage`, the report
  * endpoint): they sit on the admin-locked Diagnostics tab, so no manager's PATCH reaches
  * them. `jsonb - text[]` deletes keys only, so a write landing meanwhile keeps the rest.
  */
@@ -63,17 +64,19 @@ export const forgetMapPage: Endpoint = {
       parsed.data.page,
       client.site,
     )
-    if (pages.length + reports.length > 0) {
+    const nominations = keysForPage(client.nominatedPages, parsed.data.page, client.site)
+    if (pages.length + reports.length + nominations.length > 0) {
       const pool = getPgPool(req)
       if (!pool) throw new Error('forget-page: Postgres pool unavailable')
       await pool.query(
         `UPDATE ${quotedDbSchema(req)}.clients
          SET canonical_pages = canonical_pages - $1::text[],
-             embed_metadata = embed_metadata - $2::text[]
-         WHERE id = $3`,
-        [pages, reports, client.id],
+             embed_metadata = embed_metadata - $2::text[],
+             nominated_pages = nominated_pages - $3::text[]
+         WHERE id = $4`,
+        [pages, reports, nominations, client.id],
       )
     }
-    return Response.json({ pages, reports })
+    return Response.json({ pages, reports, nominations })
   },
 }

@@ -7,7 +7,7 @@ import { z } from 'zod'
  * without re-deriving the `400` shape. On failure, `response` is a ready-to-return
  * `400` carrying the Zod issues; on success, `data` is the schema's parsed output.
  */
-export type ParseQueryResult<T> = { ok: true; data: T } | { ok: false; response: Response }
+type ParseQueryResult<T> = { ok: true; data: T } | { ok: false; response: Response }
 
 /**
  * Validate `req.query` against a Zod `schema`, collapsing the repeated

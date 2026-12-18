@@ -7894,6 +7894,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "nominated_pages": {
+          "name": "nominated_pages",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "site_domain": {
           "name": "site_domain",
           "type": "varchar",
@@ -13142,6 +13148,14 @@
           "primaryKey": false,
           "notNull": false
         },
+        "public_status": {
+          "name": "public_status",
+          "type": "enum_events_public_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'draft'"
+        },
         "submitter_id": {
           "name": "submitter_id",
           "type": "integer",
@@ -13178,14 +13192,6 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
-        },
-        "public_status": {
-          "name": "public_status",
-          "type": "enum_events_public_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "'draft'"
         },
         "legacy_id": {
           "name": "legacy_id",
@@ -13319,6 +13325,21 @@
           "method": "btree",
           "with": {}
         },
+        "events_public_status_idx": {
+          "name": "events_public_status_idx",
+          "columns": [
+            {
+              "expression": "public_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "events_submitter_idx": {
           "name": "events_submitter_idx",
           "columns": [
@@ -13354,21 +13375,6 @@
           "columns": [
             {
               "expression": "quality_open_count",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "events_public_status_idx": {
-          "name": "events_public_status_idx",
-          "columns": [
-            {
-              "expression": "public_status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -14859,6 +14865,14 @@
           "primaryKey": false,
           "notNull": false
         },
+        "version_public_status": {
+          "name": "version_public_status",
+          "type": "enum_events_public_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'draft'"
+        },
         "version_submitter_id": {
           "name": "version_submitter_id",
           "type": "integer",
@@ -14895,14 +14909,6 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
-        },
-        "version_public_status": {
-          "name": "version_public_status",
-          "type": "enum_events_public_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "'draft'"
         },
         "version_legacy_id": {
           "name": "version_legacy_id",
@@ -15082,6 +15088,21 @@
           "method": "btree",
           "with": {}
         },
+        "_events_v_version_version_public_status_idx": {
+          "name": "_events_v_version_version_public_status_idx",
+          "columns": [
+            {
+              "expression": "version_public_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "_events_v_version_version_submitter_idx": {
           "name": "_events_v_version_version_submitter_idx",
           "columns": [
@@ -15117,21 +15138,6 @@
           "columns": [
             {
               "expression": "version_quality_open_count",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "_events_v_version_version_public_status_idx": {
-          "name": "_events_v_version_version_public_status_idx",
-          "columns": [
-            {
-              "expression": "version_public_status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
