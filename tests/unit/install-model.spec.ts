@@ -163,7 +163,7 @@ describe('alreadyVerified', () => {
   })
 })
 
-describe('buildInstallModel — the stage', () => {
+describe('buildInstallModel — the situation', () => {
   const build = (args: {
     embedMetadata?: EmbedMetadata | null
     verification?: MapPageRecord | null
@@ -179,14 +179,14 @@ describe('buildInstallModel — the stage', () => {
     })
 
   it('waits while nothing has reported itself', () => {
-    expect(build({}).stage).toBe('waiting')
+    expect(build({}).situation).toBe('waiting')
   })
 
   it('says the atlas has been seen the moment a report arrives', () => {
     const model = build({
       embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
     })
-    expect(model.stage).toBe('seen')
+    expect(model.situation).toBe('seen')
     expect(model.candidate?.key).toBe('https://sahajayoga.ca/free-classes')
   })
 
@@ -195,8 +195,8 @@ describe('buildInstallModel — the stage', () => {
       build({
         embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
         verification: verified({ seo: seo([{ route: '/', check: 'title', status: 'pass' }]) }),
-      }).stage,
-    ).toBe('verified')
+      }).situation,
+    ).toBe('live')
   })
 
   it('warns when it is live and a search engine cannot read part of it', () => {
@@ -205,7 +205,7 @@ describe('buildInstallModel — the stage', () => {
       embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
       verification: verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) }),
     })
-    expect(model.stage).toBe('warnings')
+    expect(model.situation).toBe('live-search-problems')
     expect(model.failures).toHaveLength(1)
   })
 
@@ -217,12 +217,12 @@ describe('buildInstallModel — the stage', () => {
           ...EMPTY_PAGE_RECORD,
           attempts: [{ at: '2026-10-01T00:00:00.000Z', status: 'failed', reason: 'marker-absent' }],
         },
-      }).stage,
+      }).situation,
     ).toBe('failed')
   })
 
   it('says it is checking while it is checking', () => {
-    expect(build({ busy: true }).stage).toBe('verifying')
+    expect(build({ busy: true }).situation).toBe('verifying')
   })
 
   it('reads a history of nothing but inconclusive attempts as still seen', () => {
@@ -239,7 +239,7 @@ describe('buildInstallModel — the stage', () => {
             { at: '2026-10-01T00:00:00.000Z', status: 'inconclusive', reason: 'bot-challenge' },
           ],
         },
-      }).stage,
+      }).situation,
     ).toBe('seen')
   })
 
@@ -254,7 +254,7 @@ describe('buildInstallModel — the stage', () => {
           attempts: [{ at: '2026-10-05T00:00:00.000Z', status: 'failed', reason: 'http' }],
           seo: seo([{ route: '/', check: 'title', status: 'pass' }]),
         }),
-      }).stage,
+      }).situation,
     ).toBe('failed')
   })
 })
@@ -369,7 +369,7 @@ describe('buildInstallModel — before the volunteer has chosen', () => {
       pages: atPage(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) })),
     })
     expect(model.candidate?.key).toBe('https://sahajayoga.ca/free-classes')
-    expect(model.stage).toBe('warnings')
+    expect(model.situation).toBe('live-search-problems')
     expect(model.stepStatus).toEqual({})
   })
 
@@ -824,7 +824,7 @@ describe('a track with no search listings', () => {
       embedMetadata,
       pages: atPage(failing),
     })
-    expect(model.stage).toBe('verified')
+    expect(model.situation).toBe('live-unlisted')
     expect(model.failures).toEqual([])
     expect(model.stepStatus.snippet?.state).toBe('pass')
   })
@@ -933,7 +933,7 @@ describe('buildInstallModel — an embed too small to browse in', () => {
 
   it('raises warnings with no search problem to redo', () => {
     const model = build(narrow())
-    expect(model.stage).toBe('warnings')
+    expect(model.situation).toBe('live-no-room')
     expect(model.failures).toEqual([])
   })
 
@@ -963,7 +963,7 @@ describe('buildInstallModel — an embed too small to browse in', () => {
   it('warns about nothing for an embed the atlas has room in', () => {
     const model = build(verified())
     expect(model.sizeWarning).toBe('')
-    expect(model.stage).toBe('verified')
+    expect(model.situation).toBe('live')
   })
 
   // A service past its failure budget keeps its last-good snapshot, so the box in it is the size

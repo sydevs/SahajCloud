@@ -33,14 +33,6 @@ import { SIZING_HELP, stepForCheck, TRACK_META } from '../steps/steps'
  */
 
 /**
- * How far along the install is, for the progress table and the poll.
- *
- * The coarse half of {@link InstallSituation}: `warnings` is "live, with something standing", and
- * which thing is {@link InstallModel.problems}. Nothing words a banner off this.
- */
-type InstallStage = 'waiting' | 'seen' | 'verifying' | 'verified' | 'warnings' | 'failed'
-
-/**
  * What one step's light says, and why.
  *
  * `done` is inferred, never checked: a step nothing can observe, sitting before
@@ -56,8 +48,6 @@ export interface StepStatus {
 export interface InstallModel {
   /** What the tab is showing. {@link installBanners} is a table on it, and nothing else decides. */
   situation: InstallSituation
-  /** How far along the install is — {@link STAGE_OF} of {@link situation}, for the progress table. */
-  stage: InstallStage
   /** The mount this install will claim as canonical, newest report first. */
   candidate: ReportedMount | null
   /** The day {@link candidate} last reported, for a line that names it. Empty until it has. */
@@ -83,7 +73,7 @@ export interface InstallModel {
   /**
    * One line about an embed verified in a box too small to browse in; empty once there is none.
    *
-   * ⚠ **Not nullable, so {@link SITUATION_BANNERS} can read it as the text it is.** Every row
+   * ⚠ **Not nullable, so {@link SITUATIONS} can read it as the text it is.** Every row
    * that does is reached only for a situation derived from the same box, so a null would be a
    * branch no row can take — and two rows guarding against one put a banner outside that table.
    */
@@ -114,7 +104,7 @@ function sizeWarningFor(box: NonNullable<VerifiedEmbed['tooSmall']>): string {
 /**
  * The whole tab's state, from the record and the chosen address.
  *
- * **The stage ladder is deliberately not the verification ladder.** A volunteer
+ * **The situation is deliberately not the verification ladder.** A volunteer
  * does not care whether the mount ladder counted a strike; they care which of
  * four things is true: nothing has shown up yet, it has shown up, it is
  * confirmed, or it is confirmed and a search engine cannot read it. `warnings`
@@ -133,7 +123,7 @@ export function buildInstallModel(args: {
   pages?: ClientMapPages | null
   /** `Clients.language`, which names the atlas address's language until a check has. */
   language?: string | null
-  /** `null` until the volunteer has chosen one; the stage needs none, the steps do. */
+  /** `null` until the volunteer has chosen one; the situation needs none, the steps do. */
   track: Track | null
   /** True while the tab is running verification or the checks. */
   busy?: boolean
@@ -245,7 +235,6 @@ export function buildInstallModel(args: {
 
   return {
     situation,
-    stage: STAGE_OF[situation],
     candidate,
     lastSeen: candidate ? formatShortDate(candidate.record.lastSeen) : '',
     reported,
@@ -373,11 +362,7 @@ export const INSTALL_PROBLEMS = ['room', 'search'] as const satisfies readonly I
 export type InstallProblem = (typeof INSTALL_PROBLEMS)[number]
 
 /**
- * The one name for what the tab is showing. Every banner is a row in {@link SITUATION_BANNERS}.
- *
- * ⚠ **This is the derivation, and {@link InstallModel.stage} is its projection.** The ladder
- * groups the four live answers under `verified` and `warnings`, because the progress table asks
- * how far the install got and not what is wrong with it.
+ * The one name for what the tab is showing. Every fact about one is a row in {@link SITUATIONS}.
  */
 type InstallSituation =
   | 'waiting'
@@ -391,21 +376,6 @@ type InstallSituation =
   | 'live-no-room'
   | 'live-search-problems'
   | 'live-no-room-and-search'
-
-/** Which rung of the ladder each situation sits on. */
-const STAGE_OF: Record<InstallSituation, InstallStage> = {
-  waiting: 'waiting',
-  quiet: 'seen',
-  seen: 'seen',
-  verifying: 'verifying',
-  failed: 'failed',
-  live: 'verified',
-  'live-unlisted': 'verified',
-  'live-unconnected': 'verified',
-  'live-no-room': 'warnings',
-  'live-search-problems': 'warnings',
-  'live-no-room-and-search': 'warnings',
-}
 
 /**
  * Which of the four live answers a confirmed install has come to.
@@ -444,92 +414,159 @@ const NO_ROOM_TITLE = 'Live, but too small to use'
 const SIZING_LINK = { id: SIZING_HELP.anchor, label: SIZING_HELP.title }
 
 /**
- * What the tab says, one row per situation — the whole vocabulary, with nothing patched after it.
+ * What the tab says and how it counts, one row per situation — the whole vocabulary, with nothing
+ * patched after it. `live` is a confirmed install, `settled` lets the poll stop, and `healthy`
+ * raises nothing outside the tab.
  *
  * ⚠ **A row owns every banner its situation shows, the second one included.** The measured box
  * belongs under a headline that does not carry it and inside one that does, so how many banners
  * show is this table's answer and never a condition in the view.
  */
-const SITUATION_BANNERS: Record<InstallSituation, (model: InstallModel) => BannerContent[]> = {
+const SITUATIONS: Record<
+  InstallSituation,
+  {
+    live: boolean
+    settled: boolean
+    healthy: boolean
+    banners: (model: InstallModel) => BannerContent[]
+  }
+> = {
   // No positional words in any row: the edit form shows these banners too, where "below" names
   // nothing. What to go and do is the surface's own control.
-  waiting: () => [
-    {
-      type: 'default',
-      title: 'Not installed yet',
-      text: 'Follow the install steps. We will know as soon as someone opens the map.',
-    },
-  ],
-  quiet: ({ lastSeen }) => [
-    {
-      type: 'warning',
-      title: `No one has opened the map in your app since ${lastSeen}`,
-      text: 'Open it in your app to see if it still works. This message then goes away.',
-    },
-  ],
-  seen: () => [{ type: 'default', title: 'Atlas found on your site', text: 'Confirming it now.' }],
-  verifying: () => [
-    { type: 'default', title: 'Checking your site…', text: 'This takes a few seconds.' },
-  ],
-  failed: () => [
-    {
-      type: 'error',
-      title: 'Could not confirm the install',
-      text: 'Someone opened the map on your page, but we could not open it ourselves. Is the page public?',
-    },
-  ],
-  live: () => [
-    {
-      type: 'success',
-      title: 'Your atlas is live',
-      text: 'Visitors can use it, and search engines can read your class pages.',
-      linkLive: true,
-    },
-  ],
-  'live-unlisted': () => [
-    {
-      type: 'success',
-      title: 'Your atlas is live',
-      linkLive: true,
-    },
-  ],
-  'live-unconnected': () => [
-    {
-      type: 'default',
-      title: 'The map works in your app',
-      text: 'Share and downloads are not connected yet, so those buttons may do nothing.',
-    },
-  ],
-  'live-search-problems': () => [
-    {
-      type: 'warning',
-      title: 'Live, with search problems',
-      text: 'Visitors are not affected, but search engines cannot read part of it. Fix what is marked in red.',
-    },
-  ],
+  waiting: {
+    live: false,
+    settled: false,
+    healthy: false,
+    banners: () => [
+      {
+        type: 'default',
+        title: 'Not installed yet',
+        text: 'Follow the install steps. We will know as soon as someone opens the map.',
+      },
+    ],
+  },
+  quiet: {
+    live: false,
+    settled: false,
+    healthy: false,
+    banners: ({ lastSeen }) => [
+      {
+        type: 'warning',
+        title: `No one has opened the map in your app since ${lastSeen}`,
+        text: 'Open it in your app to see if it still works. This message then goes away.',
+      },
+    ],
+  },
+  seen: {
+    live: false,
+    settled: false,
+    healthy: false,
+    banners: () => [
+      { type: 'default', title: 'Atlas found on your site', text: 'Confirming it now.' },
+    ],
+  },
+  verifying: {
+    live: false,
+    settled: false,
+    healthy: false,
+    banners: () => [
+      { type: 'default', title: 'Checking your site…', text: 'This takes a few seconds.' },
+    ],
+  },
+  failed: {
+    live: false,
+    settled: false,
+    healthy: false,
+    banners: () => [
+      {
+        type: 'error',
+        title: 'Could not confirm the install',
+        text: 'Someone opened the map on your page, but we could not open it ourselves. Is the page public?',
+      },
+    ],
+  },
+  live: {
+    live: true,
+    settled: true,
+    healthy: true,
+    banners: () => [
+      {
+        type: 'success',
+        title: 'Your atlas is live',
+        text: 'Visitors can use it, and search engines can read your class pages.',
+        linkLive: true,
+      },
+    ],
+  },
+  'live-unlisted': {
+    live: true,
+    settled: true,
+    healthy: true,
+    banners: () => [
+      {
+        type: 'success',
+        title: 'Your atlas is live',
+        linkLive: true,
+      },
+    ],
+  },
+  'live-unconnected': {
+    live: true,
+    settled: false,
+    healthy: true,
+    banners: () => [
+      {
+        type: 'default',
+        title: 'The map works in your app',
+        text: 'Share and downloads are not connected yet, so those buttons may do nothing.',
+      },
+    ],
+  },
+  'live-search-problems': {
+    live: true,
+    settled: false,
+    healthy: false,
+    banners: () => [
+      {
+        type: 'warning',
+        title: 'Live, with search problems',
+        text: 'Visitors are not affected, but search engines cannot read part of it. Fix what is marked in red.',
+      },
+    ],
+  },
   // Alone, the size is one piece of news, so the headline is the notice: a summary above it would
   // say the same thing twice on one screen.
-  'live-no-room': ({ sizeWarning }) => [
-    { type: 'warning', title: NO_ROOM_TITLE, text: sizeWarning, anchor: SIZING_LINK },
-  ],
-  'live-no-room-and-search': ({ sizeWarning }) => [
-    {
-      type: 'warning',
-      title: 'Live, with problems to fix',
-      text: 'The map is too small to use, and search engines cannot read part of it.',
-    },
-    {
-      type: 'warning',
-      title: 'The map needs more room',
-      text: sizeWarning,
-      anchor: SIZING_LINK,
-    },
-  ],
+  'live-no-room': {
+    live: true,
+    settled: true,
+    healthy: false,
+    banners: ({ sizeWarning }) => [
+      { type: 'warning', title: NO_ROOM_TITLE, text: sizeWarning, anchor: SIZING_LINK },
+    ],
+  },
+  'live-no-room-and-search': {
+    live: true,
+    settled: false,
+    healthy: false,
+    banners: ({ sizeWarning }) => [
+      {
+        type: 'warning',
+        title: 'Live, with problems to fix',
+        text: 'The map is too small to use, and search engines cannot read part of it.',
+      },
+      {
+        type: 'warning',
+        title: 'The map needs more room',
+        text: sizeWarning,
+        anchor: SIZING_LINK,
+      },
+    ],
+  },
 }
 
 /** Every banner at the top of the tab, in the order it shows them. */
 export function installBanners(model: InstallModel): BannerContent[] {
-  return SITUATION_BANNERS[model.situation](model)
+  return SITUATIONS[model.situation].banners(model)
 }
 
 /**
@@ -615,17 +652,17 @@ export function buildMilestones(args: {
   const [first, ...rest] = model.reported
   const site = verification?.verified?.domain ?? args.host ?? first?.host ?? 'your site'
   const problems = model.failures.length + model.mapPagesVerdict.problems.length
-  // Off the stage, never `verification.verified` again: that one reads a
-  // released website as confirmed, which is the defect the stage above fixes.
-  const live = model.stage === 'verified' || model.stage === 'warnings'
+  // Off the situation, never `verification.verified` again: that one reads a
+  // released website as confirmed.
+  const live = SITUATIONS[model.situation].live
 
   const confirmed: Milestone = live
     ? milestone('confirmed', 'Install confirmed', 'done')
-    : model.stage === 'failed'
+    : model.situation === 'failed'
       ? milestone('confirmed', 'Install confirmed', 'failed', 'We could not open your page')
       : {
           ...milestone('confirmed', 'Install confirmed', 'todo'),
-          ...(model.stage === 'verifying' ? { status: 'Checking…' } : {}),
+          ...(model.situation === 'verifying' ? { status: 'Checking…' } : {}),
         }
 
   // Only a confirmed install has an answer about its size. Read off `problems`, so the row and the
@@ -870,8 +907,6 @@ export function checkOutcome(args: {
   }
 }
 
-const SETTLED: InstallSituation[] = ['live', 'live-unlisted', 'live-no-room']
-
 /**
  * Whether nothing the tab reads can change without a person, so its poll may stop.
  *
@@ -881,11 +916,8 @@ const SETTLED: InstallSituation[] = ['live', 'live-unlisted', 'live-no-room']
  * avoid. "Check again" is the way back from either.
  */
 export function installSettled(model: InstallModel): boolean {
-  return SETTLED.includes(model.situation)
+  return SITUATIONS[model.situation].settled
 }
-
-/** The map works and nothing is broken. */
-const HEALTHY: InstallSituation[] = ['live', 'live-unlisted', 'live-unconnected']
 
 /**
  * Whether anything about this install is worth raising where the volunteer did not come to look.
@@ -895,7 +927,7 @@ const HEALTHY: InstallSituation[] = ['live', 'live-unlisted', 'live-unconnected'
  * cannot reach such a surface: the busy flag is one visit's.
  */
 export function installNeedsAttention(model: InstallModel): boolean {
-  return !HEALTHY.includes(model.situation)
+  return !SITUATIONS[model.situation].healthy
 }
 
 /**
