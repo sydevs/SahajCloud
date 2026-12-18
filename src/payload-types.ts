@@ -2038,7 +2038,7 @@ export interface Event {
    */
   registrationLimit?: number | null;
   /**
-   * Optional questions to ask registrants — each enabled question appears on the registration form. Email tamsin.okaforreyes@fixture.invalid to ask for another question option.
+   * Optional questions to ask registrants — each enabled question appears on the registration form. Email contact@sydevelopers.com to ask for another question option.
    */
   registrationQuestions?: {
     experience?: boolean | null;
@@ -3067,7 +3067,7 @@ export interface Form {
    */
   actionType: 'contact' | 'subscribe';
   /**
-   * Who receives messages from this form. Leave blank to send to tamsin.okaforreyes@fixture.invalid.
+   * Who receives messages from this form. Leave blank to send to contact@sydevelopers.com.
    */
   recipient?: (number | null) | Manager;
   /**
