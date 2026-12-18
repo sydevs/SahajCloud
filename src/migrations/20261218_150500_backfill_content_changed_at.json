@@ -11722,8 +11722,7 @@
           "type": "enum_regions_level",
           "typeSchema": "public",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'country'"
+          "notNull": true
         },
         "parent_id": {
           "name": "parent_id",
@@ -31249,6 +31248,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "20e274d6-3c18-447a-810d-25016444d18e",
+  "id": "674566e0-ae2d-43df-994d-bbb64cd39308",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
