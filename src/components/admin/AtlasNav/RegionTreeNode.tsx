@@ -140,7 +140,7 @@ export function RegionTreeNode({
             <Link
               aria-label={`Add a new ${regionLevelLabel(childLevel)} under ${name}`}
               className={styles.addChild}
-              href={adminCreatePath('regions', { childLevel, parent: id })}
+              href={adminCreatePath('regions', { level: childLevel, parent: id })}
               onClick={(event: React.MouseEvent) => event.stopPropagation()}
               onMouseDown={(event: React.MouseEvent) => event.stopPropagation()}
               prefetch={false}

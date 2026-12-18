@@ -11722,8 +11722,7 @@
           "type": "enum_regions_level",
           "typeSchema": "public",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'country'"
+          "notNull": true
         },
         "parent_id": {
           "name": "parent_id",
@@ -11789,12 +11788,6 @@
         "iso_code": {
           "name": "iso_code",
           "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "content_changed_at": {
-          "name": "content_changed_at",
-          "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -13157,12 +13150,6 @@
         "submitter_id": {
           "name": "submitter_id",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "content_changed_at": {
-          "name": "content_changed_at",
-          "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -14857,12 +14844,6 @@
         "version_submitter_id": {
           "name": "version_submitter_id",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version_content_changed_at": {
-          "name": "version_content_changed_at",
-          "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -31249,6 +31230,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "20e274d6-3c18-447a-810d-25016444d18e",
+  "id": "b022037f-626d-4f8d-95a3-9ffdd6c28463",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

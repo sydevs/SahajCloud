@@ -63,7 +63,7 @@ const RegionAreas: UIFieldClientComponent = ({ field, path }) => {
           collectionSlug="regions"
           key={child}
           label={`New ${regionLevelLabel(child)}`}
-          params={{ childLevel: child }}
+          params={{ level: child }}
           parentId={id}
         />
       ))}
