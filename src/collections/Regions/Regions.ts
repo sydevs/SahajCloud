@@ -25,6 +25,7 @@ import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryIsoCode } from './hooks/requireCountryIsoCode'
 import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
+import { stampParentsOnMove } from './hooks/stampParentsOnMove'
 import {
   ALLOWED_PARENT_LEVELS,
   AREA_LEVELS,
@@ -105,7 +106,12 @@ export const Regions: CollectionConfig = {
     bbox: false,
   },
   hooks: {
-    beforeChange: [fillRegionPoint, requireCountryIsoCode, stampContentChange(REGION_SELECT)],
+    beforeChange: [
+      fillRegionPoint,
+      requireCountryIsoCode,
+      stampContentChange(REGION_SELECT),
+      stampParentsOnMove,
+    ],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [

@@ -47,7 +47,10 @@ async function storedListing(req: PayloadRequest, id: number): Promise<number | 
  * region tree is read only once a region is named; one that cannot be read stamps the regions
  * named alone, and a region the request's tree predates is looked for in a fresh one.
  */
-async function stampChains(req: PayloadRequest, regionIds: (number | null)[]): Promise<void> {
+export async function stampChains(
+  req: PayloadRequest,
+  regionIds: (number | null)[],
+): Promise<void> {
   if (req.context.fixture) return
   const leaves = regionIds.filter((id): id is number => id !== null)
   if (leaves.length === 0) return

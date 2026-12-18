@@ -1306,6 +1306,38 @@ describe('atlasSitemap endpoint', () => {
         expect((await dateOf())! > trashed!).toBe(true)
       })
 
+      it('dates the old and the new parent when a region holding a class moves', async () => {
+        const oldParent = await createRegion({
+          name: 'Reparent Old',
+          slug: 'reparent-old',
+          level: 'region',
+          parent: region.netherlands,
+        })
+        const newParent = await createRegion({
+          name: 'Reparent New',
+          slug: 'reparent-new',
+          level: 'region',
+          parent: region.netherlands,
+        })
+        const mid = await createRegion({
+          name: 'Reparent Mid',
+          slug: 'reparent-mid',
+          level: 'city',
+          parent: oldParent,
+        })
+        await createEvent({ title: 'Under the move', region: mid })
+        const before = { old: await stamp(oldParent), next: await stamp(newParent) }
+        await pause5()
+        await payload.update({
+          collection: 'regions',
+          id: mid,
+          overrideAccess: true,
+          data: { parent: newParent },
+        })
+        expect((await stamp(oldParent))! > before.old!).toBe(true)
+        expect((await stamp(newParent))! > before.next!).toBe(true)
+      })
+
       it('stamps the region of a class deleted for good', async () => {
         const before = await regionDates()
         await pause5()

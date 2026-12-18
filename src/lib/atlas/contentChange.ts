@@ -24,7 +24,8 @@ import { asSystemReq } from '@/plugins/usage/hooks'
  * a quality count, a label refresh, a script's rewrite.
  *
  * Written by `stampContentChange` alone, and for a region also by a class joining or leaving its
- * list (`Events/hooks/stampRegions.ts`, which says what the date does not follow). A row with none
+ * list (`Events/hooks/stampRegions.ts`, which says what the date does not follow) or a region
+ * moving beneath it (`Regions/hooks/stampParentsOnMove.ts`). A row with none
  * has had no change recorded, and its sitemap row carries no `lastmod`: copying `updatedAt` across
  * would publish the wrong dates once more. A fresh object on each call: Payload's field sanitizer
  * mutates the one it is given, so two collections must not share it.

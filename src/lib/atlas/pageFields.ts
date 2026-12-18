@@ -18,7 +18,8 @@ export const REGION_SELECT: SelectType = {
   subtitle: true,
   level: true,
   // A move changes the page's path and breadcrumbs. A read derives both from the region tree, so
-  // this only dates the move.
+  // this only dates the move. The parents it leaves and joins are dated by
+  // `stampParentsOnMove`.
   parent: true,
   webPath: true,
 }

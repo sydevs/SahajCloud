@@ -8,6 +8,7 @@ import {
   stampRegionsOnDelete,
   stampRegionsOnListing,
 } from '@/collections/Events/hooks/stampRegions'
+import { stampParentsOnMove } from '@/collections/Regions/hooks/stampParentsOnMove'
 
 /**
  * Which regions a class's write stamps (#1427): the one it left and the one it joined, only when
@@ -225,5 +226,31 @@ describe('stampRegions hooks', () => {
     const { req, updateMany } = request(listed(3, { schedule: OVER }))
     await update(req, listed(3, { schedule: ONGOING }), { schedule: OVER })
     expect(stamped(updateMany)).toEqual([[3]])
+  })
+
+  it('stamps the old and the new parent when a region moves, and nothing for a save that does not', async () => {
+    const moved = request()
+    await stampParentsOnMove({
+      data: { parent: 5 },
+      operation: 'update',
+      originalDoc: { id: 9, parent: 3 },
+      req: moved.req,
+    } as never)
+    expect(stamped(moved.updateMany)).toEqual([[3, 5]])
+
+    const kept = request()
+    await stampParentsOnMove({
+      data: { parent: 3, name: 'Renamed' },
+      operation: 'update',
+      originalDoc: { id: 9, parent: 3 },
+      req: kept.req,
+    } as never)
+    await stampParentsOnMove({
+      data: { name: 'Renamed' },
+      operation: 'update',
+      originalDoc: { id: 9, parent: 3 },
+      req: kept.req,
+    } as never)
+    expect(kept.updateMany).not.toHaveBeenCalled()
   })
 })
