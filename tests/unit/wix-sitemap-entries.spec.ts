@@ -51,6 +51,16 @@ describe('wixSitemapEntries', () => {
     ])
   })
 
+  it('sends no lastmod for a page with no recorded change', () => {
+    const { lastmod: _lastmod, ...undated } = row('/ca/ontario')
+    const [entry] = wixSitemapEntries({
+      resolution: resolution([undated]),
+      prefix: 'free-classes',
+      hosts: ['sahajayoga.ca'],
+    })
+    expect(entry).not.toHaveProperty('lastmod')
+  })
+
   it('drops a page on another host, however it got into the answer', () => {
     // A shared key or a mis-set site; Wix would republish it as this site's own
     // page. The www twin is the same site, and stays.

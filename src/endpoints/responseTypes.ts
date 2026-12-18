@@ -196,8 +196,11 @@ export type AtlasSitemapUrl = {
    * `GET /api/atlas/seo` returns for the `route` and `locale` beside it.
    */
   loc: string
-  /** ISO 8601 instant the document was last edited — `<lastmod>`. */
-  lastmod: string
+  /**
+   * ISO 8601 instant the page last changed in a way a visitor can see — `<lastmod>`. Absent when
+   * no change has been recorded (#1427): publish the row without one.
+   */
+  lastmod?: string
   /**
    * The atlas route this URL is of, e.g. `/nl/amsterdam` — the `?atlas=` value
    * to pass back to `GET /api/atlas/seo`. ⚠ **Not unique**: a route has one row per language it

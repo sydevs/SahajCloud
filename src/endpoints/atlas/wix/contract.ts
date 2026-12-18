@@ -146,10 +146,14 @@ export const wixSitemapEntry = z.object({
       'Relative to the site root, **with** the router prefix — `/free-classes/ca/ontario`.',
     ),
   title: z.string().describe('The document’s display name, falling back to its route.'),
-  lastmod: z.string().meta({
-    format: 'date-time',
-    description: 'When the document was last edited — its `updatedAt`.',
-  }),
+  lastmod: z
+    .string()
+    .meta({
+      format: 'date-time',
+      description:
+        'When the page last changed in a way a visitor can see. Absent when no change has been recorded.',
+    })
+    .optional(),
 })
 
 export type AtlasWixSitemapEntry = z.infer<typeof wixSitemapEntry>

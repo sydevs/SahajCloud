@@ -6,7 +6,9 @@ import { z } from 'zod'
 import type { NewChildDocument } from '@/components/admin/NewChildDocumentButton/NewChildDocumentButton'
 import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
+import { contentChangedAtField, stampContentChange } from '@/lib/atlas/contentChange'
 import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
+import { REGION_SELECT } from '@/lib/atlas/pageFields'
 import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'
@@ -103,7 +105,7 @@ export const Regions: CollectionConfig = {
     bbox: false,
   },
   hooks: {
-    beforeChange: [fillRegionPoint, requireCountryIsoCode],
+    beforeChange: [fillRegionPoint, requireCountryIsoCode, stampContentChange(REGION_SELECT)],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [
@@ -474,6 +476,8 @@ export const Regions: CollectionConfig = {
       // every `select` returns, and there is no `_status` to gate on.
       inputs: [],
     }),
+    // When the public page last changed, for the sitemap's `lastmod`.
+    contentChangedAtField,
     ...legacyMigrationFields(),
   ],
 }

@@ -21,8 +21,10 @@ import {
 } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
 import { stateMachineField } from '@/fields/stateMachineField'
+import { contentChangedAtField, stampContentChange } from '@/lib/atlas/contentChange'
 import { mailingListClientFor } from '@/lib/atlas/mailingListOwners'
 import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
+import { EVENT_SELECT } from '@/lib/atlas/pageFields'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { serverEnv } from '@/lib/env/server'
@@ -190,7 +192,13 @@ export const Events: CollectionConfig = {
     // syncVerificationOnSave must run first: it decides the stage this save lands on,
     // and names the writer the stage column's own guard then judges. The stamping hooks
     // follow because `stampEventQuality`'s skip rules read `verificationStage`.
-    beforeChange: [syncVerificationOnSave, syncEventFullness, stampEventLabel, stampEventQuality],
+    beforeChange: [
+      syncVerificationOnSave,
+      syncEventFullness,
+      stampEventLabel,
+      stampEventQuality,
+      stampContentChange(EVENT_SELECT),
+    ],
     // Clear the Atlas manager sidebar cache (event list and region counts)
     // whenever an event changes, or is trashed or restored.
     afterChange: [revalidateAtlasSidebarHook, queueAddressLocalization],
@@ -728,6 +736,8 @@ export const Events: CollectionConfig = {
             description: 'Who submitted this listing (record-keeping only).',
           },
         },
+        // When the public page last changed, for the sitemap's `lastmod`.
+        contentChangedAtField,
         {
           // The `should_update_status_at` analog that the job filters on
           // (`nextCheckAt <= now`). This watermark makes every lifecycle

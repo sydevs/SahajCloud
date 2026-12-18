@@ -376,18 +376,6 @@ describe('atlasSitemap endpoint', () => {
       expect(doc._status).toBe('published')
       expect(doc.webUrl).toBeTruthy()
     })
-
-    it('carries each document’s own updatedAt as lastmod', async () => {
-      const { body } = await callSitemap(nlClient)
-      const row = body.urls.find((url) => url.route === '/netherlands/amsterdam')!
-      const doc = await payload.findByID({
-        collection: 'regions',
-        id: region.amsterdam,
-        depth: 0,
-        overrideAccess: true,
-      })
-      expect(row.lastmod).toBe(doc.updatedAt)
-    })
   })
 
   /**
@@ -800,6 +788,190 @@ describe('atlasSitemap endpoint', () => {
       )
       expect(published?.loc).toBeTruthy()
       expect(amsterdam.webUrl).not.toBe(published?.loc)
+    })
+  })
+
+  /** #1427: `lastmod` is the page's last change a visitor can see, never `updatedAt`. */
+  describe('lastmod', () => {
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 5))
+    let city: number
+    let quiet: number
+    let one: number
+    let other: number
+
+    const rowsOf = async () =>
+      new Map((await callSitemap(nlClient)).body.urls.map((url) => [url.route, url] as const))
+    const lastmodsOf = async () => {
+      const rows = await rowsOf()
+      return {
+        event: rows.get(`/netherlands/lastmod-city/${one}`)?.lastmod,
+        city: rows.get('/netherlands/lastmod-city')?.lastmod,
+        country: rows.get('/netherlands')?.lastmod,
+      }
+    }
+    const updatedAtOf = async (id: number) =>
+      (
+        await payload.findByID({
+          collection: 'events',
+          id,
+          depth: 0,
+          overrideAccess: true,
+        })
+      ).updatedAt
+
+    beforeAll(async () => {
+      city = await createRegion({
+        name: 'Lastmod City',
+        slug: 'lastmod-city',
+        level: 'city',
+        parent: region.netherlands,
+      })
+      one = await createEvent({ title: 'Lastmod One', region: city })
+      other = await createEvent({ title: 'Lastmod Other', region: city })
+      // Loaded the way the preview fixture is, which records no change.
+      quiet = await payload
+        .create({
+          collection: 'regions',
+          overrideAccess: true,
+          context: { fixture: true },
+          data: {
+            name: 'Quiet City',
+            slug: 'quiet-city',
+            level: 'city',
+            mapboxId: 'sitemap-quiet-city',
+            parent: region.netherlands,
+          } as never,
+        })
+        .then((doc) => doc.id)
+    })
+
+    it.each([
+      ['title', { title: 'Lastmod One, renamed' }],
+      ['schedule', { schedule: { ...SCHEDULE, weekdays: ['TU'] as ['TU'] } }],
+      [
+        'address',
+        {
+          address: {
+            street: '99 Moved St',
+            city: 'Amsterdam',
+            country: 'NL',
+            latitude: 52.37,
+            longitude: 4.89,
+          },
+        },
+      ],
+    ])('moves with a change to the %s, and every region above', async (_name, data) => {
+      const before = await lastmodsOf()
+      await pause()
+      await payload.update({ collection: 'events', id: one, data, overrideAccess: true })
+      const after = await lastmodsOf()
+      expect(after.event! > before.event!).toBe(true)
+      expect(after.city).toBe(after.event)
+      expect(after.country).toBe(after.event)
+    })
+
+    it('does not move for a verification, a reminder, a quality count or a plain re-save', async () => {
+      const before = await lastmodsOf()
+      const updatedAt = await updatedAtOf(one)
+      const doc = await payload.findByID({
+        collection: 'events',
+        id: one,
+        depth: 0,
+        overrideAccess: true,
+      })
+      await pause()
+      await payload.update({
+        collection: 'events',
+        id: one,
+        overrideAccess: true,
+        data: {
+          qualityOpenCount: 4,
+          nextCheckAt: '2030-01-01T00:00:00.000Z',
+          verificationStage: 'reminded',
+        },
+      })
+      // A script rewriting what a page shows with what it already shows.
+      await payload.update({
+        collection: 'events',
+        id: one,
+        overrideAccess: true,
+        data: {
+          titleTranslations: doc.titleTranslations,
+          address: doc.address,
+          schedule: doc.schedule,
+          languages: doc.languages,
+          region: doc.region,
+          eventType: doc.eventType,
+        },
+      })
+      expect(await lastmodsOf()).toEqual(before)
+      // `updatedAt` is as it was: any write moves it.
+      expect((await updatedAtOf(one)) > updatedAt).toBe(true)
+    })
+
+    it('does not move for a draft save, and moves on publishing it', async () => {
+      const before = await lastmodsOf()
+      await pause()
+      await payload.update({
+        collection: 'events',
+        id: one,
+        draft: true,
+        overrideAccess: true,
+        data: { title: 'Lastmod One, drafted', _status: 'draft' },
+      })
+      expect(await lastmodsOf()).toEqual(before)
+      await pause()
+      await payload.update({
+        collection: 'events',
+        id: one,
+        overrideAccess: true,
+        data: { _status: 'published' },
+      })
+      expect((await lastmodsOf()).event! > before.event!).toBe(true)
+    })
+
+    it('lists a row with no recorded change without a lastmod', async () => {
+      const loaded = await payload
+        .create({
+          collection: 'events',
+          overrideAccess: true,
+          context: { fixture: true },
+          data: createData<'events'>({
+            title: 'Unrecorded',
+            languages: ['en'],
+            registrationMode: 'sahaj-atlas',
+            manager: managerId,
+            schedule: SCHEDULE,
+            eventType: 'offline',
+            region: quiet,
+            address: {
+              street: '1 Quiet St',
+              city: 'Utrecht',
+              country: 'NL',
+              latitude: 52.09,
+              longitude: 5.12,
+            },
+            _status: 'published',
+          }),
+        })
+        .then((doc) => doc.id)
+      const rows = await rowsOf()
+      const row = rows.get(`/netherlands/quiet-city/${loaded}`)
+      expect(row).toBeDefined()
+      expect(row).not.toHaveProperty('lastmod')
+      expect(rows.get('/netherlands/quiet-city')).not.toHaveProperty('lastmod')
+    })
+
+    it('dates a region by the newest of itself and the classes beneath it', async () => {
+      const rows = await rowsOf()
+      const newest = [
+        rows.get(`/netherlands/lastmod-city/${one}`),
+        rows.get(`/netherlands/lastmod-city/${other}`),
+      ]
+        .map((row) => row!.lastmod!)
+        .sort()
+        .at(-1)
+      expect(rows.get('/netherlands/lastmod-city')?.lastmod).toBe(newest)
     })
   })
 
