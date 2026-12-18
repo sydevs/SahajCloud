@@ -4,7 +4,8 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
  * Every client becomes a website or an app. The apps are the two that existed on 2026-12-16, named
  * by id because nothing on the record said which it was. An app has no site, owns no region's links
  * and keeps no mailing list, so what either held of a website's is cleared rather than left for
- * every reader to ignore (owner decision, 2026-12-17).
+ * every reader to ignore (owner decision, 2026-12-17). A primary contact missing from `managers`
+ * becomes one, so dropping the column takes nobody's access.
  */
 export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
@@ -24,6 +25,13 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     "canonical_owned" = false, "canonical_pages" = NULL, "canonical_next_verify_at" = NULL, "embed_metadata" = NULL
     WHERE "type" = 'app';
   ALTER TABLE "clients" ALTER COLUMN "type" SET NOT NULL;
+  INSERT INTO "clients_rels" ("order", "parent_id", "path", "managers_id")
+    SELECT COALESCE((SELECT max(r."order") FROM "clients_rels" r WHERE r."parent_id" = c."id" AND r."path" = 'managers'), 0) + 1,
+      c."id", 'managers', c."primary_contact_id"
+    FROM "clients" c
+    WHERE c."primary_contact_id" IS NOT NULL AND NOT EXISTS (
+      SELECT 1 FROM "clients_rels" r
+      WHERE r."parent_id" = c."id" AND r."path" = 'managers' AND r."managers_id" = c."primary_contact_id");
   ALTER TABLE "clients" DROP COLUMN "primary_contact_id";`)
 }
 
