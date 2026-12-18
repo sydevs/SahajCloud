@@ -67,6 +67,10 @@ const remove = async (
 const stamped = (updateMany: ReturnType<typeof vi.fn>) =>
   updateMany.mock.calls.map(([args]) => args.where.id.in)
 
+// A one-off class long past, and a weekly one with no end: what the map's not-finished test reads.
+const OVER = { firstDate: '2020-01-01T10:00:00.000Z', firstDate_tz: 'UTC' }
+const ONGOING = { ...OVER, recurrenceType: 'WEEKLY', interval: 1, weekdays: ['WE'] }
+
 describe('stampRegions hooks', () => {
   it('reads and writes nothing for a published class whose write keeps its list', async () => {
     const { req, find, findByID, updateMany } = request()
@@ -207,5 +211,19 @@ describe('stampRegions hooks', () => {
     expect(find).not.toHaveBeenCalled()
     expect(findByID).not.toHaveBeenCalled()
     expect(updateMany).not.toHaveBeenCalled()
+  })
+
+  it('stamps nothing for trashing a class that had already finished, as it was off the list', async () => {
+    const gone = '2026-12-18T00:00:00.000Z'
+    const finished = listed(3, { schedule: OVER })
+    const { req, updateMany } = request(listed(3, { schedule: OVER, deletedAt: gone }))
+    await update(req, finished, { deletedAt: gone })
+    expect(updateMany).not.toHaveBeenCalled()
+  })
+
+  it('stamps the old listing when an edit finishes a listed class', async () => {
+    const { req, updateMany } = request(listed(3, { schedule: OVER }))
+    await update(req, listed(3, { schedule: ONGOING }), { schedule: OVER })
+    expect(stamped(updateMany)).toEqual([[3]])
   })
 })

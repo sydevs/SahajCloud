@@ -8,18 +8,37 @@ import type {
 
 import { readPublishedRow } from '@/lib/atlas/contentChange'
 import { getRegionTree, reloadRegionTree } from '@/lib/atlas/regionTree'
+import type { FinishCheckInput } from '@/lib/schedule/scheduleStatus'
+import { shouldFinish } from '@/lib/schedule/scheduleStatus'
 import { relationId } from '@/lib/utilities/relationId'
 
 const BEFORE = 'listingBefore'
 
-/** The region whose list a class is on: it is published and not trashed. None otherwise. */
-const listedIn = (doc: { _status?: unknown; deletedAt?: unknown; region?: unknown }) =>
-  doc._status === 'published' && !doc.deletedAt ? relationId(doc.region) : null
+/**
+ * The region whose list a class is on: it is published, not trashed and not finished, which is
+ * what the map draws (`drawnOnMapWhere`; `shouldFinish` is that test's twin). None otherwise.
+ */
+const listedIn = (doc: {
+  _status?: unknown
+  deletedAt?: unknown
+  inactive?: unknown
+  region?: unknown
+  schedule?: unknown
+}) =>
+  doc._status === 'published' && !doc.deletedAt && !shouldFinish(doc as FinishCheckInput)
+    ? relationId(doc.region)
+    : null
 
 /** The published row's listing, which is what a visitor's list is built from. */
 async function storedListing(req: PayloadRequest, id: number): Promise<number | null> {
   return listedIn(
-    await readPublishedRow(req, 'events', id, { region: true, _status: true, deletedAt: true }),
+    await readPublishedRow(req, 'events', id, {
+      region: true,
+      _status: true,
+      deletedAt: true,
+      inactive: true,
+      schedule: true,
+    }),
   )
 }
 
@@ -67,14 +86,14 @@ export const rememberListing: CollectionBeforeChangeHook = async ({
   req,
 }) => {
   if (req.context.fixture || operation !== 'update' || !originalDoc) return data
-  // Payload has merged the stored values into `data`, so a published class whose write keeps its
-  // status, region and trash state stays on its list, and nothing is read or remembered.
+  // Payload has merged the stored values into `data`, so a published class whose write leaves its
+  // listing as it was (same status, region, trash state and finished state) stays on its list,
+  // and nothing is read or remembered.
   const published = originalDoc._status === 'published'
   if (
     published &&
     data._status === originalDoc._status &&
-    relationId(data.region) === relationId(originalDoc.region) &&
-    Boolean(data.deletedAt) === Boolean(originalDoc.deletedAt)
+    listedIn(data) === listedIn(originalDoc)
   ) {
     return data
   }
@@ -87,7 +106,8 @@ export const rememberListing: CollectionBeforeChangeHook = async ({
 
 /**
  * `afterChange`: stamp the regions a class left and those it joined, and every ancestor of each,
- * when it moves, is published, unpublished, trashed or restored. A region's sitemap `lastmod` is
+ * when it moves, is published, unpublished, trashed, restored or finished by an edit. Trashing a
+ * class that had already finished stamps nothing: it was off the list. A region's sitemap `lastmod` is
  * the newer of its own date and its listed classes' (#1427), so a class leaving a list would lower
  * it: the region takes a date of its own at that moment. The regions are written beneath their
  * hooks (`payload.db.updateMany`), so `stampContentChange` never sees them and cannot loop.

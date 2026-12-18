@@ -1248,6 +1248,34 @@ describe('atlasSitemap endpoint', () => {
         expect((await stamp(b))! > restored!).toBe(true)
       })
 
+      it('stamps nothing for trashing a class that had already finished, and the old regions when an edit finishes one', async () => {
+        const over = { firstDate: '2020-05-01T10:00:00.000Z', firstDate_tz: 'Europe/London' }
+        const past = await createEvent({ title: 'Long over', region: b, schedule: over })
+        const before = await regionDates()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: past,
+          overrideAccess: true,
+          data: { deletedAt: new Date().toISOString() },
+        })
+        expect(await regionDates()).toEqual(before)
+
+        // Ending a listed class by an edit takes it off the map, so its city is dated.
+        const live = await createEvent({ title: 'About to end', region: b })
+        const listed = await regionDates()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: live,
+          overrideAccess: true,
+          data: { schedule: { ...SCHEDULE, endingType: 'count', count: 1 } },
+        })
+        const after = await regionDates()
+        expect(after.b! > listed.b!).toBe(true)
+        expect(after.country! > listed.country!).toBe(true)
+      })
+
       it('stamps the region of a class deleted for good', async () => {
         const before = await regionDates()
         await pause5()
