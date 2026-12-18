@@ -321,110 +321,6 @@ const PROVIDER_SETUP: Record<MailingListProvider, string> = {
     'In CleverReach, open Account → Extras → REST API and create an app. Copy its Client ID here and use its Client Secret as the API key. The List ID is your group’s ID.',
 }
 
-/**
- * Where a client's mailing-list provider is configured. Choosing a provider is what
- * turns the list on. **Shown on the Atlas tab, so only to a service with the atlas
- * role** — delivery reads a stored list whatever the roles, so a service without the
- * role keeps one it already has and simply cannot edit it here.
- */
-const mailingListGroup: Field = {
-  name: 'mailingList',
-  type: 'group',
-  label: 'Mailing List',
-  // ⚠ **The security boundary, not a nicety.** Self-access lets a published key read
-  // its own row whole over `GET /api/clients/me`, which project membership never
-  // reaches, so without this lock a service would read back its own provider secret.
-  // `admin.condition` covers only the UI.
-  access: {
-    read: managersOnlyFieldAccess,
-    create: managersOnlyFieldAccess,
-    update: managersOnlyFieldAccess,
-  },
-  admin: {
-    // A list is reached through the region its website claims, and an app claims none.
-    condition: (data) => data?.type !== 'app',
-    description: 'Add people who sign up for news on this site to your own mailing list.',
-  },
-  // `required` plus a false `admin.condition` is the whole "required once a provider
-  // is chosen" rule: Payload skips `required` while the condition is false.
-  fields: [
-    {
-      type: 'row',
-      fields: [
-        {
-          name: 'provider',
-          type: 'select',
-          label: 'Mailing List Provider',
-          options: MAILING_LIST_PROVIDERS.map((value) => ({
-            label: MAILING_LIST_PROVIDER_LABELS[value],
-            value,
-          })),
-          enumName: 'enum_clients_mailing_list_provider',
-          admin: {
-            // Half the row beside CleverReach's Client ID; the whole row when that is hidden.
-            width: '50%',
-            style: { flexGrow: 1 },
-            description: 'Leave empty if this website has no mailing list.',
-            custom: { descriptions: PROVIDER_SETUP },
-            components: { Description: '@/components/admin/SelectDescription' },
-          },
-        },
-        {
-          name: 'clientId',
-          type: 'text',
-          label: 'Client ID',
-          required: true,
-          admin: {
-            width: '50%',
-            condition: (data) => providerShows(data, 'clientId'),
-            description: 'From your CleverReach app.',
-          },
-        },
-      ],
-    },
-    {
-      name: 'listId',
-      type: 'text',
-      label: 'List ID',
-      required: true,
-      admin: {
-        condition: (data) => hasMailingList(data),
-        description: 'The list new subscribers are added to.',
-      },
-    },
-    ...secretField({
-      name: 'apiKey',
-      label: 'API Key',
-      writeAccess: managersOnlyFieldAccess,
-      verify: verifyMailingListKey,
-      dependsOn: CREDENTIAL_KEYS.filter((key) => key !== 'apiKey'),
-      setDescription: 'We check this key with your mailing list provider first.',
-      admin: { condition: (data) => hasMailingList(data) },
-    }),
-    {
-      name: 'doubleOptIn',
-      type: 'checkbox',
-      defaultValue: true,
-      label: 'Email a confirmation link first',
-      admin: {
-        condition: (data) => providerShows(data, 'doubleOptIn'),
-        description: 'People are only added after they click the link in that email.',
-      },
-    },
-    {
-      name: 'doiFlowId',
-      type: 'text',
-      label: 'Confirmation flow ID',
-      required: true,
-      admin: {
-        condition: (data) =>
-          providerShows(data, 'doiFlowId') && data?.mailingList?.doubleOptIn !== false,
-        description: 'The CleverReach form that sends the confirmation email. Copy its Flow ID.',
-      },
-    },
-  ],
-}
-
 export const Clients: CollectionConfig = {
   slug: 'clients',
   auth: {
@@ -542,10 +438,9 @@ export const Clients: CollectionConfig = {
               enumName: 'enum_clients_type',
               access: { update: () => false },
               admin: {
+                // No `defaultValue`, so nothing is chosen until the admin picks: a choice
+                // they did not make would be permanent.
                 components: { Field: '@/components/admin/ToggleGroupField' },
-                // Unset until the admin picks: a first choice they did not make would be
-                // permanent.
-                custom: { startEmpty: true },
                 description:
                   'This can’t be changed later. A website and an app need separate records.',
               },
@@ -653,7 +548,108 @@ export const Clients: CollectionConfig = {
                 placeholder: USER_EMAIL_FROM,
               },
             },
-            mailingListGroup,
+            // Choosing a provider is what turns the list on. Shown on the Atlas tab, so only to a
+            // website with the atlas role: delivery reads a stored list whatever the roles, so one
+            // without the role keeps the list it has and cannot edit it here.
+            {
+              name: 'mailingList',
+              type: 'group',
+              label: 'Mailing List',
+              // ⚠ **The security boundary, not a nicety.** Self-access lets a published key read
+              // its own row whole over `GET /api/clients/me`, which project membership never
+              // reaches, so without this lock a service would read back its own provider secret.
+              // `admin.condition` covers only the UI.
+              access: {
+                read: managersOnlyFieldAccess,
+                create: managersOnlyFieldAccess,
+                update: managersOnlyFieldAccess,
+              },
+              admin: {
+                // A list is reached through the region its website claims, and an app claims none.
+                condition: (data) => data?.type !== 'app',
+                description:
+                  'Add people who sign up for news on this site to your own mailing list.',
+              },
+              // `required` plus a false `admin.condition` is the whole "required once a provider
+              // is chosen" rule: Payload skips `required` while the condition is false.
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    {
+                      name: 'provider',
+                      type: 'select',
+                      label: 'Mailing List Provider',
+                      options: MAILING_LIST_PROVIDERS.map((value) => ({
+                        label: MAILING_LIST_PROVIDER_LABELS[value],
+                        value,
+                      })),
+                      enumName: 'enum_clients_mailing_list_provider',
+                      admin: {
+                        // Half the row beside CleverReach's Client ID; the whole row when that is hidden.
+                        width: '50%',
+                        style: { flexGrow: 1 },
+                        description: 'Leave empty if this website has no mailing list.',
+                        custom: { descriptions: PROVIDER_SETUP },
+                        components: { Description: '@/components/admin/SelectDescription' },
+                      },
+                    },
+                    {
+                      name: 'clientId',
+                      type: 'text',
+                      label: 'Client ID',
+                      required: true,
+                      admin: {
+                        width: '50%',
+                        condition: (data) => providerShows(data, 'clientId'),
+                        description: 'From your CleverReach app.',
+                      },
+                    },
+                  ],
+                },
+                {
+                  name: 'listId',
+                  type: 'text',
+                  label: 'List ID',
+                  required: true,
+                  admin: {
+                    condition: (data) => hasMailingList(data),
+                    description: 'The list new subscribers are added to.',
+                  },
+                },
+                ...secretField({
+                  name: 'apiKey',
+                  label: 'API Key',
+                  writeAccess: managersOnlyFieldAccess,
+                  verify: verifyMailingListKey,
+                  dependsOn: CREDENTIAL_KEYS.filter((key) => key !== 'apiKey'),
+                  setDescription: 'We check this key with your mailing list provider first.',
+                  admin: { condition: (data) => hasMailingList(data) },
+                }),
+                {
+                  name: 'doubleOptIn',
+                  type: 'checkbox',
+                  defaultValue: true,
+                  label: 'Email a confirmation link first',
+                  admin: {
+                    condition: (data) => providerShows(data, 'doubleOptIn'),
+                    description: 'People are only added after they click the link in that email.',
+                  },
+                },
+                {
+                  name: 'doiFlowId',
+                  type: 'text',
+                  label: 'Confirmation flow ID',
+                  required: true,
+                  admin: {
+                    condition: (data) =>
+                      providerShows(data, 'doiFlowId') && data?.mailingList?.doubleOptIn !== false,
+                    description:
+                      'The CleverReach form that sends the confirmation email. Copy its Flow ID.',
+                  },
+                },
+              ],
+            },
             {
               // Unnamed, so it groups the fields on screen and stores nothing of its own:
               // the title, logo and colours stay top-level columns.
