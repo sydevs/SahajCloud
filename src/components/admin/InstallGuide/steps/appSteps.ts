@@ -3,17 +3,7 @@ import type { Action, Step } from './trackMeta'
 
 import type { AppTrackId } from '@/lib/clients/site'
 
-import {
-  ANDROID_FILE_PATHS,
-  ANDROID_KEY,
-  ANDROID_MANIFEST,
-  ANDROID_PERMISSIONS,
-  IOS_KEY,
-  IOS_PERMISSIONS,
-  kotlinScreen,
-  reactNativeScreen,
-  swiftScreen,
-} from './appTemplates'
+import { kotlinScreen, reactNativeScreen, swiftScreen } from './appTemplates'
 
 /**
  * For a developer adding the map to an app they already have, so never how to start a project. The
@@ -36,6 +26,47 @@ interface AppTrackSteps {
 }
 
 /** What differs per framework. `other-app` says in words what the pasted screens do. */
+/** The app's own build setting, where the pasted screen can read it. */
+const IOS_KEY = `<key>SahajAtlasKey</key>
+<string>$(SAHAJ_ATLAS_KEY)</string>`
+
+/** Location is for the map's "Find my location"; Photos is for saving a class's poster. */
+const IOS_PERMISSIONS = `<key>NSLocationWhenInUseUsageDescription</key>
+<string>Shows meditation classes near you.</string>
+<key>NSPhotoLibraryAddUsageDescription</key>
+<string>Saves a class poster to your photos.</string>`
+
+/** ⚠ `property()` fails a build with no key. Without it the map opens under its own default key. */
+const ANDROID_KEY = `android {
+    buildFeatures.buildConfig = true
+    defaultConfig.buildConfigField("String", "SAHAJ_ATLAS_KEY", "\\"\${property("SAHAJ_ATLAS_KEY")}\\"")
+}`
+
+const ANDROID_PERMISSIONS = `<!-- Above <application> -->
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />`
+
+const ANDROID_MANIFEST = `${ANDROID_PERMISSIONS}
+
+<!-- Inside <application> -->
+<activity
+    android:name=".AtlasActivity"
+    android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+    android:windowSoftInputMode="adjustResize" />
+<provider
+    android:name=".AtlasFileProvider"
+    android:authorities="\${applicationId}.atlas"
+    android:exported="false"
+    android:grantUriPermissions="true">
+    <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/atlas_files" />
+</provider>`
+
+const ANDROID_FILE_PATHS = `<paths>
+    <cache-path name="atlas" path="atlas/" />
+</paths>`
+
 const APP_TRACKS: Record<AppTrackId, AppTrackSteps> = {
   'react-native': {
     keyPlace: 'your `.env` file',
