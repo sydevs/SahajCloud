@@ -193,24 +193,22 @@ export interface Track extends TrackMeta {
   caveat?: Notice
 }
 
-/** In the order they are offered. */
-const SITE_PLATFORM_LABELS = {
+/** In the order they are offered, a website's first. */
+export const PLATFORM_LABELS: Record<PlatformId, string> = {
   custom: 'Custom site',
   wordpress: 'WordPress',
   wix: 'Wix',
   squarespace: 'Squarespace',
   iframe: 'Iframe only',
-} as const
-
-/** What a website chooses between: every platform but a mobile app's, which nobody picks. */
-export type SitePlatformId = keyof typeof SITE_PLATFORM_LABELS
-
-export const PLATFORM_LABELS: Record<PlatformId, string> = {
-  ...SITE_PLATFORM_LABELS,
   app: 'Mobile app',
 }
 
-export const SITE_PLATFORMS = Object.keys(SITE_PLATFORM_LABELS) as SitePlatformId[]
+/** What a website chooses between: every platform but a mobile app's, which nobody picks. */
+export type SitePlatformId = Exclude<PlatformId, 'app'>
+
+export const SITE_PLATFORMS = (Object.keys(PLATFORM_LABELS) as PlatformId[]).filter(
+  (id): id is SitePlatformId => id !== 'app',
+)
 
 export const PLATFORM_RECOGNISE: Partial<Record<PlatformId, string>> = {
   wordpress: 'Your admin address ends in /wp-admin.',
@@ -292,16 +290,9 @@ export const TRACKS_BY_PLATFORM = Object.fromEntries(
 ) as Record<PlatformId, TrackId[]>
 
 /** The checks a step answers: `language` belongs to the site's language setting. */
-export type StepCheckId = Exclude<SeoCheckId, 'language'>
+type StepCheckId = Exclude<SeoCheckId, 'language'>
 
-/** Which of the three signals a failing SEO check belongs to. */
-export function signalFor(check: StepCheckId): 'head' | 'body' | 'sitemap' {
-  if (check === 'sitemap') return 'sitemap'
-  if (check === 'body') return 'body'
-  return 'head'
-}
-
-/** The step a failing check tells the volunteer to redo. */
+/** The step a failing check tells the volunteer to redo: one of the three signals it belongs to. */
 export function stepForCheck(track: Track, check: StepCheckId): StepId {
-  return track.checks[signalFor(check)]
+  return track.checks[check === 'body' || check === 'sitemap' ? check : 'head']
 }

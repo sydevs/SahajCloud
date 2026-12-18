@@ -11,7 +11,6 @@ import {
   type Action,
   type PlatformId,
   PLATFORM_LABELS,
-  signalFor,
   SIZING_HELP,
   type Step,
   stepForCheck,
@@ -384,7 +383,7 @@ describe('Squarespace', () => {
 
 describe('readAtlasAddress — a Squarespace slug', () => {
   it('holds a Squarespace address to one lowercase word, naming Squarespace', () => {
-    const read = (input: string) => readAtlasAddress(input, { oneLevel: 'Squarespace' })
+    const read = (input: string) => readAtlasAddress(input, 'squarespace')
     expect(read('https://site.org/classes').path).toBe('/classes')
     expect(read('https://site.org/about/classes').problem).toMatch(/On Squarespace/)
     expect(read('https://site.org/Classes').problem).toMatch(/lowercase/)
@@ -408,13 +407,6 @@ describe('stepForCheck', () => {
     expect(stepForCheck(track, 'sitemap')).toBe('paste-routers')
   })
 
-  it('groups the three head checks into one signal', () => {
-    expect(signalFor('title')).toBe('head')
-    expect(signalFor('canonical')).toBe('head')
-    expect(signalFor('json-ld')).toBe('head')
-    expect(signalFor('body')).toBe('body')
-    expect(signalFor('sitemap')).toBe('sitemap')
-  })
 })
 
 /**
@@ -438,7 +430,7 @@ describe('SIZING_HELP', () => {
 describe('hostHints', () => {
   const hints = (url: string, trackId: TrackId, options: { saved?: string | null } = {}) =>
     hostHints({
-      address: readAtlasAddress(url, { oneLevel: trackId === 'wix' ? 'Wix' : undefined }),
+      address: readAtlasAddress(url, trackId),
       trackId,
       savedDomain: options.saved === undefined ? URL.parse(url)?.hostname : options.saved,
     })
@@ -503,7 +495,7 @@ describe('hostHints', () => {
 
 describe('readAtlasAddress', () => {
   const read = (input: string, wix = false) =>
-    readAtlasAddress(input, { oneLevel: wix ? 'Wix' : undefined })
+    readAtlasAddress(input, wix ? 'wix' : undefined)
 
   it('takes the path out of a whole address, which is what a volunteer copies', () => {
     expect(read('https://www.sahajayoga.org.uk/classes')).toEqual({
