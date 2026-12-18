@@ -890,17 +890,24 @@ describe('atlasSitemap endpoint', () => {
           verificationStage: 'reminded',
         },
       })
-      // A script rewriting what a page shows with what it already shows.
+      // A script rewriting what a page shows with what it already shows, spelled afresh: the same
+      // instant without milliseconds, a number as a string, rows with new ids.
       await payload.update({
         collection: 'events',
         id: one,
         overrideAccess: true,
         data: {
-          titleTranslations: doc.titleTranslations,
-          address: doc.address,
-          schedule: doc.schedule,
-          languages: doc.languages,
-          region: doc.region,
+          titleTranslations: (doc.titleTranslations ?? []).map(({ language, value }) => ({
+            language,
+            value,
+          })),
+          address: { ...doc.address, latitude: String(doc.address?.latitude) as never },
+          schedule: {
+            ...doc.schedule!,
+            firstDate: doc.schedule!.firstDate.replace('.000Z', '+00:00'),
+          },
+          languages: [...doc.languages!],
+          region: city,
           eventType: doc.eventType,
         },
       })
@@ -928,6 +935,119 @@ describe('atlasSitemap endpoint', () => {
         data: { _status: 'published' },
       })
       expect((await lastmodsOf()).event! > before.event!).toBe(true)
+    })
+
+    it('does not move for a manager re-saving the same rows, padded as their read pads them', async () => {
+      const before = await lastmodsOf()
+      const stored = await payload.findByID({
+        collection: 'events',
+        id: one,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const manager = await testData.authUser(
+        payload,
+        await testData.createManager(payload, { type: 'admin' }),
+      )
+      await pause()
+      await payload.update({
+        collection: 'events',
+        id: one,
+        overrideAccess: true,
+        user: manager,
+        data: {
+          titleTranslations: [
+            ...(stored.titleTranslations ?? []).map(({ language, value }) => ({ language, value })),
+            { language: 'fr', value: null },
+          ],
+          address: { street: stored.address?.street },
+        },
+      })
+      expect(await lastmodsOf()).toEqual(before)
+    })
+
+    it('does not move on publishing a draft that changed nothing a visitor sees', async () => {
+      const before = await lastmodsOf()
+      await pause()
+      await payload.update({
+        collection: 'events',
+        id: one,
+        draft: true,
+        overrideAccess: true,
+        data: { qualityOpenCount: 9, _status: 'draft' },
+      })
+      await payload.update({
+        collection: 'events',
+        id: one,
+        overrideAccess: true,
+        data: { _status: 'published' },
+      })
+      expect(await lastmodsOf()).toEqual(before)
+    })
+
+    it('treats a bulk rewrite like any other: only a visible change moves a date', async () => {
+      const where = { id: { in: [one, other] } }
+      const before = await lastmodsOf()
+      const otherBefore = (await rowsOf()).get(`/netherlands/lastmod-city/${other}`)?.lastmod
+      await pause()
+      await payload.update({
+        collection: 'events',
+        where,
+        overrideAccess: true,
+        data: { qualityOpenCount: 1 },
+      })
+      expect(await lastmodsOf()).toEqual(before)
+      await payload.update({
+        collection: 'events',
+        where,
+        overrideAccess: true,
+        data: { onlineUrl: 'https://example.com/bulk' },
+      })
+      const after = await lastmodsOf()
+      expect(after.event! > before.event!).toBe(true)
+      const otherAfter = (await rowsOf()).get(`/netherlands/lastmod-city/${other}`)?.lastmod
+      expect(otherAfter! > otherBefore!).toBe(true)
+    })
+
+    it('dates a region by its own name, not by its shape, bbox or managers', async () => {
+      const own = await payload.create({
+        collection: 'regions',
+        overrideAccess: true,
+        data: {
+          name: 'Own City',
+          slug: 'own-city',
+          level: 'city',
+          mapboxId: 'sitemap-own-city',
+          parent: region.netherlands,
+        } as never,
+      })
+      const dateOf = async () =>
+        (
+          await payload.findByID({
+            collection: 'regions',
+            id: own.id,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).contentChangedAt
+      const first = await dateOf()
+      expect(first).toBeTruthy()
+      await pause()
+      await payload.update({
+        collection: 'regions',
+        id: own.id,
+        overrideAccess: true,
+        data: { managers: [managerId], bbox: [4, 52, 5, 53] } as never,
+      })
+      expect(await dateOf()).toBe(first)
+      await pause()
+      await payload.update({
+        collection: 'regions',
+        id: own.id,
+        overrideAccess: true,
+        data: { name: 'Own City Renamed' },
+      })
+      expect((await dateOf())! > first!).toBe(true)
     })
 
     it('lists a row with no recorded change without a lastmod', async () => {
