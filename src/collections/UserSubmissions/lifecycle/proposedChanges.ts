@@ -1,11 +1,13 @@
 import type { FlattenedField } from 'payload'
 
-import { diffWords } from 'diff'
+import { diffLines, diffWords } from 'diff'
 import diff from 'microdiff'
 import { toWords } from 'payload/shared'
 
 import { formatDateTime } from '@/lib/datetime'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
+import { describeSchedule } from '@/lib/schedule/summary'
+import type { EventSchedule } from '@/types/schedule'
 
 /**
  * What a submission would change, field by field — the reviewer's whole job in
@@ -14,7 +16,7 @@ import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
  * the only place both sides exist: the browser holds no copy of the target.
  */
 
-/** A run of text within a word-level diff of one long value. */
+/** A run of text within a word-level diff, or one line of a line-level diff. */
 export interface DiffSegment {
   text: string
   kind: 'same' | 'added' | 'removed'
@@ -35,6 +37,11 @@ export interface ProposedChange {
    * already the clearest thing to read.
    */
   segments?: DiffSegment[]
+  /**
+   * Line-level diff of a two-sided group or schedule: each line whole, so an
+   * edit never reads as old and new fragments run together (`1915 Jan`).
+   */
+  lines?: DiffSegment[]
   /**
    * This entry is a rendered group (`key: value` lines), not prose — so the
    * renderer can emphasise the keys. Flagged here rather than sniffed from the
@@ -61,6 +68,16 @@ function wordSegments(before: string, after: string): DiffSegment[] {
     text: part.value,
     kind: part.added ? 'added' : part.removed ? 'removed' : 'same',
   }))
+}
+
+function lineSegments(before: string, after: string): DiffSegment[] {
+  return diffLines(before, after).flatMap((part) => {
+    const kind = part.added ? 'added' : part.removed ? 'removed' : 'same'
+    return part.value
+      .replace(/\n$/, '')
+      .split('\n')
+      .map((text) => ({ text, kind }) as const)
+  })
 }
 
 /**
@@ -118,8 +135,8 @@ export function formatValue(value: unknown, field?: FlattenedField): string | nu
 /**
  * `3 Sep 2026, 16:30 UTC` — fixed locale and zone on purpose. Server-side,
  * anything locale- or machine-timezone-dependent renders differently per
- * deploy; and the stored value *is* a UTC instant (the event's own zone sits
- * beside it in `firstDate_tz`), so saying so beats reinterpreting it silently.
+ * deploy. The one dated group with a zone of its own, the schedule, is read
+ * by `describeSchedule` instead.
  */
 function formatInstant(value: string): string | null {
   const text = formatDateTime(value, 'UTC')
@@ -206,10 +223,18 @@ function isReference(field: FlattenedField | undefined): boolean {
  * derived from the dates beside them, plus the opaque Mapbox id behind the
  * address search box.
  */
-function isNoiseField(field: FlattenedField | undefined, key: string): boolean {
+function isNoiseField(
+  field: FlattenedField | undefined,
+  key: string,
+  fields: FlattenedField[] | undefined,
+): boolean {
   if (key === 'mapboxId') return true
   if (!field) return false
-  if ('virtual' in field && field.virtual) return true
+  // A translatable field (`translatableFieldsPlugin`): its rows print as row ids,
+  // and a proposal writes the computed field beside them, so the computed one is shown.
+  const declares = (name: string) => fields?.some((entry) => 'name' in entry && entry.name === name)
+  if (key.endsWith('Translations') && declares(key.slice(0, -'Translations'.length))) return true
+  if ('virtual' in field && field.virtual) return !declares(`${key}Translations`)
   return Boolean(field.admin?.hidden)
 }
 
@@ -315,11 +340,13 @@ function renderLines(
   for (const key of orderedKeys(value, fields)) {
     const child = value[key]
     const field = fields?.find((entry) => 'name' in entry && entry.name === key)
-    if (isNoiseField(field, key)) continue
+    if (isNoiseField(field, key, fields)) continue
     // Only inside a rendered group, where an inapplicable key is noise in a
     // block the reviewer still sees. Hiding a top-level field would drop a
     // proposed change from the diff entirely.
-    if (respectConditions && isInapplicable(field, data, value)) continue
+    // A translatable reader carries no condition; its rows hold the declared one.
+    const rows = fields?.find((entry) => 'name' in entry && entry.name === `${key}Translations`)
+    if (respectConditions && isInapplicable(rows ?? field, data, value)) continue
     const label = fieldLabel(field, key)
     const nested =
       field && 'flattenedFields' in field ? (field.flattenedFields as FlattenedField[]) : undefined
@@ -386,15 +413,22 @@ export function buildProposedChanges(args: {
     // A group renders as labelled lines; a list or a reference renders as one
     // value, which is already the shortest honest way to show it.
     const expandable = !isReference(field)
-    const render = (side: Record<string, unknown>) =>
-      expandable && isBlockValue(side[key])
-        ? renderGroupYaml(side[key], nested, side) || null
-        : formatValue(side[key], field)
+    const render = (side: Record<string, unknown>) => {
+      const value = side[key]
+      if (!expandable || !isBlockValue(value)) return formatValue(value, field)
+      if (key === 'schedule') {
+        const described = describeSchedule(value as Partial<EventSchedule>)
+        if (described) return [described.sentence, described.notes.join(' · ')].join('\n')
+      }
+      return renderGroupYaml(value, nested, side) || null
+    }
     const before = render(args.before)
     const after = render(args.after)
     if (before === after) continue
 
-    const block = expandable && (isBlockValue(args.before[key]) || isBlockValue(args.after[key]))
+    const grouped = expandable && (isBlockValue(args.before[key]) || isBlockValue(args.after[key]))
+    // A schedule sentence is prose: bolding up to its first colon would split `7:30`.
+    const block = grouped && key !== 'schedule'
     changes.push({
       path: key,
       label: labelForPath([key], args.fields),
@@ -402,11 +436,13 @@ export function buildProposedChanges(args: {
       before,
       after,
       ...(block ? { block: true as const } : {}),
-      // Only a two-sided edit is word-diffed. An addition or a removal is one
-      // whole `+`/`−` side with nothing to compare it against, and segmenting
-      // it just to carry the renderer's key emphasis made it look like a
-      // partial edit — the renderer bolds keys off `block` instead.
-      ...(before !== null && after !== null ? { segments: wordSegments(before, after) } : {}),
+      // Only a two-sided edit is diffed. An addition or a removal is one whole
+      // `+`/`−` side with nothing to compare it against.
+      ...(before !== null && after !== null
+        ? grouped
+          ? { lines: lineSegments(before, after) }
+          : { segments: wordSegments(before, after) }
+        : {}),
     })
   }
 

@@ -40,6 +40,19 @@ const EVENT_FIELDS = [
             Boolean(sibling?.mapboxId),
         },
       },
+      { name: 'street', type: 'text', label: 'Street' },
+      // A translatable field (`translatableFieldsPlugin`): stored rows, and a computed reader.
+      {
+        name: 'roomTranslations',
+        type: 'array',
+        label: 'Room',
+        admin: {
+          condition: (_data: unknown, sibling: Record<string, unknown>) =>
+            Boolean(sibling?.mapboxId),
+        },
+      },
+      { name: 'room', type: 'text', label: 'Room', virtual: true },
+      { name: 'city', type: 'text', label: 'City' },
     ],
   },
   { name: 'verificationStage', type: 'select', admin: { readOnly: true } },
@@ -413,27 +426,25 @@ describe('group blocks', () => {
     // submission and another on an update — and the diff called the reshuffle
     // a change.
     const scrambled = {
-      schedule: {
-        recurrenceType: 'WEEKLY',
-        endTime: '20:00',
-        firstDate: '2026-09-03T16:30:00.000Z',
-      },
+      address: { city: 'Berlin', mapboxId: 'x', street: 'Hauptstr. 1', venueName: 'Hall' },
     }
     const [change] = buildProposedChanges({ before: {}, after: scrambled, fields: EVENT_FIELDS })
     const keys = (change.after ?? '').split('\n').map((line) => line.split(':')[0])
-    expect(keys).toEqual(['First Date & Time', 'End Time', 'Repeats'])
+    expect(keys).toEqual(['Venue Name', 'Street', 'City'])
   })
 
-  it('formats a date so the diff lands on parts a human reads', () => {
+  it('diffs a group by whole lines, never by run-together fragments', () => {
     const [change] = buildProposedChanges({
-      before: { schedule: { firstDate: '2026-07-18T16:00:00.000Z' } },
-      after: { schedule: { firstDate: '2026-09-03T16:30:00.000Z' } },
+      before: { address: { street: 'Hauptstr. 19', city: 'Berlin' } },
+      after: { address: { street: 'Hauptstr. 15', city: 'Berlin' } },
       fields: EVENT_FIELDS,
     })
-    expect(change.before).toContain('18 Jul 2026, 16:00 UTC')
-    expect(change.after).toContain('3 Sept 2026, 16:30 UTC')
-    // Not `2026-«-07»«+09»-«-18T16»` — whole date parts, not digits.
-    expect(change.segments?.some((segment) => segment.text.includes('Jul'))).toBe(true)
+    expect(change.segments).toBeUndefined()
+    expect(change.lines).toEqual([
+      { kind: 'removed', text: 'Street: Hauptstr. 19' },
+      { kind: 'added', text: 'Street: Hauptstr. 15' },
+      { kind: 'same', text: 'City: Berlin' },
+    ])
   })
 
   it('leaves a wholly-new group as one plain `+` side', () => {
@@ -488,6 +499,77 @@ describe('group blocks', () => {
     })
     expect(change.before).toBe('Repeats: Weekly')
     expect(change.after).toBe('Repeats: Monthly')
+  })
+
+  it('shows translated copy as the text it reads, not as its rows', () => {
+    const rows = [{ id: '6b25bc8f', language: 'en', value: 'Hall A' }]
+    const [change] = buildProposedChanges({
+      before: { address: { venueName: 'Riverside', roomTranslations: rows, room: 'Hall A' } },
+      after: { address: { venueName: 'Riverside', roomTranslations: rows, room: 'Hall B' } },
+      fields: EVENT_FIELDS,
+    })
+    // The reader is judged by its rows' condition: judged by its own (none), it
+    // alone survived the filter and hid the rest of a hand-typed address.
+    expect(change.lines).toEqual([
+      { kind: 'same', text: 'Venue Name: Riverside' },
+      { kind: 'removed', text: 'Room: Hall A' },
+      { kind: 'added', text: 'Room: Hall B' },
+    ])
+  })
+})
+
+describe('schedule', () => {
+  /** 6 PM Sundays in New York, the shape the atlas wizard sends. */
+  const SUNDAYS = {
+    firstDate: '2025-01-19T23:00:00.000Z',
+    firstDate_tz: 'America/New_York',
+    endTime: '18:30',
+    recurrenceType: 'WEEKLY',
+    interval: 1,
+    weekdays: ['SU'],
+  }
+
+  it('reads as old and new sentences in the event’s zone', () => {
+    const [change] = buildProposedChanges({
+      before: { schedule: SUNDAYS },
+      after: {
+        schedule: {
+          ...SUNDAYS,
+          firstDate: '2025-01-15T00:30:00.000Z',
+          endTime: null,
+          weekdays: ['SU', 'TU'],
+        },
+      },
+      fields: EVENT_FIELDS,
+    })
+    expect(change).toMatchObject({ kind: 'changed', label: 'Schedule' })
+    expect(change.block).toBeUndefined()
+    expect(change.lines).toEqual([
+      { kind: 'removed', text: 'Every week on Sunday at 6:00–6:30 PM' },
+      { kind: 'added', text: 'Every week on Sunday and Tuesday at 7:30 PM' },
+      { kind: 'same', text: 'New York time' },
+    ])
+  })
+
+  it('reports no change when only a running series’ anchor moved', () => {
+    // The wizard re-anchors the first date whenever a weekday is picked.
+    const moved = { ...SUNDAYS, firstDate: '2025-01-12T23:00:00.000Z' }
+    expect(
+      buildProposedChanges({
+        before: { schedule: SUNDAYS },
+        after: { schedule: moved },
+        fields: EVENT_FIELDS,
+      }),
+    ).toEqual([])
+  })
+
+  it('falls back to labelled lines when there is no first date to read', () => {
+    const [change] = buildProposedChanges({
+      before: {},
+      after: { schedule: { recurrenceType: 'WEEKLY' } },
+      fields: EVENT_FIELDS,
+    })
+    expect(change.after).toBe('Repeats: Weekly')
   })
 })
 
