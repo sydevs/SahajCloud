@@ -1217,7 +1217,7 @@ describe('atlasSitemap endpoint', () => {
       })
 
       it('stamps the region of a class whose write names a narrow select', async () => {
-        // `select` narrows the response a hook is handed to `{ id }`; the listing is not read from it.
+        // `select: {}` leaves a hook's `doc` as `{ id }`, so the listing cannot be read from it.
         const narrowed = await createEvent({ title: 'Narrowed', region: b })
         await payload.update({
           collection: 'events',
@@ -1232,7 +1232,7 @@ describe('atlasSitemap endpoint', () => {
           id: narrowed,
           overrideAccess: true,
           trash: true,
-          select: { id: true },
+          select: {},
           data: { deletedAt: null },
         })
         const restored = await stamp(b)
@@ -1243,7 +1243,7 @@ describe('atlasSitemap endpoint', () => {
           collection: 'events',
           id: narrowed,
           overrideAccess: true,
-          select: { id: true },
+          select: {},
         })
         expect((await stamp(b))! > restored!).toBe(true)
       })

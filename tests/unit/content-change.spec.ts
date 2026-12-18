@@ -1,4 +1,4 @@
-import type { PayloadRequest } from 'payload'
+import type { PayloadRequest, SelectType } from 'payload'
 
 import { describe, expect, it, vi } from 'vitest'
 
@@ -28,7 +28,7 @@ const collection = (drafts: boolean) =>
     ],
   }) as never
 
-const PAGE = { title: true, website: true, schedule: true }
+const PAGE: SelectType = { title: true, website: true, schedule: true }
 
 const row = (extra: Record<string, unknown> = {}) => ({
   id: 7,
