@@ -1,3 +1,5 @@
+import type { PayloadRequest } from 'payload'
+
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { isRecord } from '@/lib/utilities/isRecord'
 
@@ -13,6 +15,13 @@ export interface PickedTranslation<V = unknown> {
   value: V
   language: string
 }
+
+/**
+ * Whether a read by this request has the language rows taken out of it: a signed-in caller who is
+ * not a manager. A job, with no user, reads them all.
+ */
+export const withholdsRows = (req: Pick<PayloadRequest, 'user'>): boolean =>
+  Boolean(req.user) && req.user?.collection !== 'managers'
 
 /** Whether a text row holds nothing to read. */
 export const isEmptyText = (value: unknown) => typeof value !== 'string' || value.trim() === ''

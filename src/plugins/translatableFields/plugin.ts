@@ -25,6 +25,7 @@ import {
   pickTranslation,
   type TranslationRow,
   upsertTranslation,
+  withholdsRows,
   writeLanguage,
 } from './resolve'
 
@@ -344,7 +345,7 @@ function writePlainValues(slug: string, found: Translatable[]): CollectionBefore
 /** API clients get the computed fields, never the rows. */
 function withholdRows(found: Translatable[]): CollectionAfterReadHook {
   return ({ doc, req }) => {
-    if (!req.user || req.user.collection === 'managers') return doc
+    if (!withholdsRows(req)) return doc
     for (const entry of found) deletePath(doc as Record<string, unknown>, entry.rowsPath)
     return doc
   }

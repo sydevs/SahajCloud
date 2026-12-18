@@ -738,7 +738,6 @@ export const Events: CollectionConfig = {
             description: 'Who submitted this listing (record-keeping only).',
           },
         },
-        // When the public page last changed, for the sitemap's `lastmod`.
         contentChangedAtField,
         {
           // The `should_update_status_at` analog that the job filters on

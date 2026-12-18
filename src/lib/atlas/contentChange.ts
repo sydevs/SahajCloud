@@ -1,19 +1,27 @@
-import type { CollectionBeforeChangeHook, DateField, FlattenedField, SelectType } from 'payload'
+import type {
+  CollectionBeforeChangeHook,
+  CollectionSlug,
+  DateField,
+  FlattenedField,
+  PayloadRequest,
+  SelectType,
+} from 'payload'
+
+import { hasDraftsEnabled } from 'payload/shared'
 
 import { isRecord } from '@/lib/utilities/isRecord'
-import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
-import { isEmptyRichText } from '@/plugins/translatableFields/resolve'
+import { isEmptyRichText, isEmptyText, withholdsRows } from '@/plugins/translatableFields/resolve'
+import { asSystemReq } from '@/plugins/usage/hooks'
 
 /**
  * When an atlas page last changed in a way a visitor can see (#1427) — the `lastmod` of
  * `GET /api/atlas/sitemap`, where `updatedAt` would move on any write: a verification, a reminder,
  * a quality count, a label refresh, a script's rewrite.
  *
- * Stored on the document and written by `stampContentChange` alone — and, for a region, by a class
- * joining or leaving its list (`Events/hooks/stampRegions.ts`), which also says what the date does
- * not follow: a class ending by the clock, and a rename's effect on what lies beneath it. A row with none has had no
- * change recorded, and its sitemap row carries no `lastmod`: copying `updatedAt` across would
- * publish the wrong dates once more.
+ * Written by `stampContentChange` alone, and for a region also by a class joining or leaving its
+ * list (`Events/hooks/stampRegions.ts`, which says what the date does not follow). A row with none
+ * has had no change recorded, and its sitemap row carries no `lastmod`: copying `updatedAt` across
+ * would publish the wrong dates once more.
  */
 export const contentChangedAtField: DateField = {
   name: 'contentChangedAt',
@@ -21,28 +29,51 @@ export const contentChangedAtField: DateField = {
   admin: { hidden: true, readOnly: true },
 }
 
-/** A translation row with nothing in it: a manager's read pads one per language offered. */
-const isEmptyRow = (row: unknown): boolean => {
-  if (!isRecord(row) || !('language' in row)) return false
-  const value = row.value
-  if (value === undefined || value === null) return true
-  return typeof value === 'string' ? value.trim() === '' : isEmptyRichText(value)
-}
+/** The suffix `translatableFieldsPlugin` gives a translatable field's rows. */
+const ROWS = 'Translations'
 
 /**
- * A value as a comparison sees it, by its field's type: no `undefined`, a date as its instant
- * (`…T10:00:00Z` and `….000+00:00` are one), a number as a number (`'4'` is 4).
+ * The published row of `id`: what a visitor's page is built from, where `originalDoc` is the latest
+ * *version*, a pending draft. Read as the system, so no language row is withheld.
+ */
+export async function readPublishedRow(
+  req: PayloadRequest,
+  collection: CollectionSlug,
+  id: number | string,
+  select: SelectType,
+): Promise<Record<string, unknown>> {
+  const row = await req.payload.findByID({
+    collection,
+    id,
+    depth: 0,
+    draft: false,
+    trash: true,
+    overrideAccess: true,
+    select,
+    req: asSystemReq(req),
+  })
+  return row as unknown as Record<string, unknown>
+}
+
+/** A translation row with nothing in it: a manager's read pads one per language offered. */
+const isEmptyRow = (row: unknown): boolean =>
+  isRecord(row) &&
+  'language' in row &&
+  (typeof row.value === 'string' ? isEmptyText(row.value) : isEmptyRichText(row.value))
+
+/**
+ * A value as a comparison sees it: no `undefined`, and a date as its instant (`…T10:00:00Z` and
+ * `….000+00:00` are one). Payload has already turned a numeric string into a number and a populated
+ * relation into its id before a `beforeChange` hook runs, and reads at depth 0.
  */
 function plain(value: unknown, field: FlattenedField | undefined): unknown {
   if (value === undefined || value === '') return null
-  if (value instanceof Date) return value.getTime()
-  if (field?.type === 'date' && (typeof value === 'string' || typeof value === 'number')) {
+  if (
+    field?.type === 'date' &&
+    (typeof value === 'string' || typeof value === 'number' || value instanceof Date)
+  ) {
     const time = new Date(value).getTime()
     return Number.isNaN(time) ? value : time
-  }
-  if (field?.type === 'number' && typeof value === 'string' && value.trim() !== '') {
-    const number = Number(value)
-    return Number.isNaN(number) ? value : number
   }
   return value
 }
@@ -75,9 +106,6 @@ function differs(
     return rows.some((row, index) => differs(row, before[index], field, false))
   }
   if (isRecord(next)) {
-    // A populated relation and its bare id are one value.
-    if (typeof next.id === 'number')
-      return next.id !== (isRecord(previous) ? previous.id : previous)
     if (!isRecord(previous)) return true
     const fields = fieldsOf(field)
     const keys = partial
@@ -87,83 +115,62 @@ function differs(
       (key) => key !== 'id' && differs(next[key], previous[key], fieldNamed(fields, key), partial),
     )
   }
-  if (isRecord(previous) && typeof previous.id === 'number') return next !== previous.id
   return next !== previous
 }
 
 /** Whether `data` writes a language's rows anywhere — the copy a client's read withholds. */
 const writesRows = (data: unknown): boolean =>
   isRecord(data) &&
-  Object.entries(data).some(([key, value]) => key.endsWith('Translations') || writesRows(value))
+  Object.entries(data).some(([key, value]) => key.endsWith(ROWS) || writesRows(value))
 
 /**
  * `beforeChange` for a document with a public atlas page: stamp `contentChangedAt` when the save
  * changes a field of `page`, or publishes the page. `page` is the list `GET /api/atlas/seo` reads
- * the page from (`@/lib/atlas/pageFields`), so a field added to a page is dated with it.
+ * the page from (`@/lib/atlas/pageFields`), so a field added to a page is dated with it. A
+ * class's copy is stored as rows per language (`titleTranslations` and its siblings), so those are
+ * compared as well as the one-language value a read answers.
  *
- * A class's copy is stored as rows per language (`titleTranslations` and its siblings), so those
- * are compared as well as the one-language value a read answers.
- *
- * ⚠ **Only a published page has a date.** A draft save leaves it alone. The page is compared with
- * the **published** row, never with `originalDoc`: with drafts on, Payload hands the hook the
- * latest *version*, which is the pending draft, and a client's read of it has the language rows
- * withheld. The row is read only when one of those two holds. A document not yet published
- * stamps on publishing. A fixture load stamps nothing and keeps the value an entry names
+ * ⚠ **Only a published page has a date.** A draft save leaves it alone, and publishing a page that
+ * was not published stamps it. A save is compared with the **published** row where `originalDoc`
+ * is not what a visitor sees: it is the latest version, a pending draft, or it was read with the
+ * language rows withheld. A fixture load stamps nothing and keeps the value an entry names
  * (`src/fixture`).
  */
-export const stampContentChange =
-  (page: SelectType): CollectionBeforeChangeHook =>
-  async ({ collection, data, operation, originalDoc, req }) => {
+export const stampContentChange = (page: SelectType): CollectionBeforeChangeHook => {
+  // The stored fields a page shows: a computed one (`webPath`, a title) is read from its rows.
+  let watched: FlattenedField[] | undefined
+  return async ({ collection, data, operation, originalDoc, req }) => {
     if (req.context.fixture) return data
 
-    const drafts = Boolean(collection.versions && collection.versions.drafts)
+    const drafts = hasDraftsEnabled(collection)
     const status = data._status ?? originalDoc?._status ?? (drafts ? 'draft' : 'published')
-    const isCreate = operation === 'create' || !originalDoc
+    const stamp = (contentChangedAt: unknown) => ({ ...data, contentChangedAt })
+    // Never the caller's value: a form sends back the one it read.
+    if (status !== 'published') return stamp(originalDoc?.contentChangedAt ?? null)
+    if (operation === 'create' || !originalDoc) return stamp(new Date().toISOString())
 
-    let published: Record<string, unknown> | undefined = isCreate ? undefined : originalDoc
-    if (!isCreate && status === 'published') {
-      const pendingDraft = drafts && originalDoc._status !== 'published'
-      const rowsWithheld = req.user?.collection !== 'managers' && writesRows(data)
-      if (pendingDraft || rowsWithheld) {
-        // No user, so nothing is withheld; the row itself, not the latest version.
-        published = (await req.payload.findByID({
-          collection: collection.slug,
-          id: originalDoc.id,
-          depth: 0,
-          draft: false,
-          trash: true,
-          overrideAccess: true,
-          req: { ...localeIsolatedReq(req), user: null } as typeof req,
-        })) as unknown as Record<string, unknown>
-      }
-    }
+    watched ??= Object.keys(page)
+      .flatMap((key) => [key, `${key}${ROWS}`])
+      .flatMap((name) => fieldNamed(collection.flattenedFields, name) ?? [])
+      .filter((field) => !('virtual' in field && field.virtual))
 
-    // A computed field (`webPath`, a title) is not stored: its rows or its inputs are compared.
-    const compare = (next: Record<string, unknown>) =>
-      Object.keys(page).some((key) =>
-        [key, `${key}Translations`].some((name) => {
-          const field = fieldNamed(collection.flattenedFields, name)
-          return (
-            name in next &&
-            !(field && 'virtual' in field && field.virtual) &&
-            differs(next[name], published![name], field)
-          )
-        }),
-      )
+    const pendingDraft = drafts && originalDoc._status !== 'published'
+    const row: Record<string, unknown> =
+      pendingDraft || (withholdsRows(req) && writesRows(data))
+        ? await readPublishedRow(req, collection.slug, originalDoc.id, {
+            ...Object.fromEntries(watched.map((field) => [field.name, true])),
+            _status: true,
+            contentChangedAt: true,
+          })
+        : originalDoc
 
+    // `data` is the whole document, the stored one with this write laid over it, so a draft's
+    // edits are in it when the publish names only `_status`.
     const changed =
-      status === 'published' &&
-      (!published ||
-        (drafts && published._status !== 'published') ||
-        compare(data) ||
-        // What the pending draft holds goes live with this publish.
-        (published !== originalDoc && compare(originalDoc)))
-
-    // Never the caller's: a form sends back the value it read.
-    return {
-      ...data,
-      contentChangedAt: changed
-        ? new Date().toISOString()
-        : (published?.contentChangedAt ?? originalDoc?.contentChangedAt ?? null),
-    }
+      (drafts && row._status !== 'published') ||
+      watched.some(
+        (field) => field.name in data && differs(data[field.name], row[field.name], field),
+      )
+    return stamp(changed ? new Date().toISOString() : (row.contentChangedAt ?? null))
   }
+}

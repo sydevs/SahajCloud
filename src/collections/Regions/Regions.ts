@@ -476,7 +476,6 @@ export const Regions: CollectionConfig = {
       // every `select` returns, and there is no `_status` to gate on.
       inputs: [],
     }),
-    // When the public page last changed, for the sitemap's `lastmod`.
     contentChangedAtField,
     ...legacyMigrationFields(),
   ],
