@@ -58,9 +58,6 @@ const childTabVisible =
   (data: Record<string, unknown>): boolean =>
     hideUntilCreated(data) && levels.some((level) => canParent(data?.level, level))
 
-const levelFromQueryParam = defaultFromQueryParam('level', REGION_LEVEL_OPTIONS, 'country')
-const parentFromQueryParam = idFromQueryParam('parent')
-
 /**
  * Regions: the nested Sahaj Atlas geo tree. `@payloadcms/plugin-nested-docs`
  * injects `parent` and `breadcrumbs` (configured in payload.config.ts). All
@@ -140,7 +137,7 @@ export const Regions: CollectionConfig = {
                   type: 'select',
                   label: 'Type',
                   required: true,
-                  defaultValue: levelFromQueryParam,
+                  defaultValue: defaultFromQueryParam('level', REGION_LEVEL_OPTIONS, 'country'),
                   options: [...REGION_LEVEL_OPTIONS],
                   admin: {
                     components: { Field: '@/components/admin/ToggleGroupField' },
@@ -169,8 +166,10 @@ export const Regions: CollectionConfig = {
                   hooks: { beforeValidate: [requireParent] },
                   // A parent beside a level that takes none sits hidden in the form, and `requireParent` lets it save.
                   defaultValue: (args) =>
-                    levelTakesParent(levelFromQueryParam(args))
-                      ? parentFromQueryParam(args)
+                    levelTakesParent(
+                      defaultFromQueryParam('level', REGION_LEVEL_OPTIONS, 'country')(args),
+                    )
+                      ? idFromQueryParam('parent')(args)
                       : undefined,
                   filterOptions: async (args) => {
                     // Exactly one level up, except City (Country or Region).
