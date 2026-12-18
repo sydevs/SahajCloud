@@ -1,7 +1,7 @@
 'use client'
 
 import type { MapPageRow, PageOption } from '../model/mapPageRows'
-import type { PlatformId, TrackId } from '../steps/steps'
+import type { SitePlatformId, TrackId } from '../steps/steps'
 import type { InstallValues } from '../steps/templates'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -79,9 +79,9 @@ export function useInstall(props: InstallGuideProps) {
 
   const saved = props.initialSite
   const [track, setTrackState] = useState<TrackId | null>(saved.track ?? null)
-  const [platform, setPlatform] = useState<PlatformId | null>(
-    hasPage ? (saved.track ? TRACK_META[saved.track].platform : null) : 'app',
-  )
+  // Only for a platform chosen before its version: once there is a track, it names the platform.
+  const [pickedPlatform, setPickedPlatform] = useState<SitePlatformId | null>(null)
+  const platform = !hasPage ? 'app' : track ? TRACK_META[track].platform : pickedPlatform
   const [addressInput, setAddressInput] = useState(() => (hasPage && primaryPageUrl(saved)) || '')
   const [embedHeight, setEmbedHeightState] = useState<EmbedHeight>(saved.embedHeight ?? 'screen')
   const [language, setLanguageState] = useState(props.initialLanguage)
@@ -178,11 +178,9 @@ export function useInstall(props: InstallGuideProps) {
   const working = confirmedNow || (busy && lastWorking)
 
   const savedDomain = saved.domain ?? null
-  const hasTrack = activeTrack !== null
   const hints = useMemo(
-    () =>
-      platform && hasTrack ? hostHints({ address, platform, trackId: track, savedDomain }) : [],
-    [address, platform, hasTrack, track, savedDomain],
+    () => (track ? hostHints({ address, trackId: track, savedDomain }) : []),
+    [address, track, savedDomain],
   )
 
   // Each choice is saved as it is made. The address waits for a pause in typing
@@ -333,18 +331,14 @@ export function useInstall(props: InstallGuideProps) {
     })
   }
 
-  const choosePlatform = (next: PlatformId) => {
-    setPlatform(next)
+  const choosePlatform = (next: SitePlatformId) => {
+    setPickedPlatform(next)
     setResult(null)
     const choices = TRACKS_BY_PLATFORM[next]
     setTrack(choices.length === 1 ? choices[0] : null)
   }
   const switchTo = (to: TrackId) => {
-    const next = TRACK_META[to].platform
-    if (next !== platform) {
-      setPlatform(next)
-      setResult(null)
-    }
+    if (TRACK_META[to].platform !== platform) setResult(null)
     setTrack(to)
   }
 

@@ -1,7 +1,7 @@
-import type { Notice, PlatformId, TrackId } from '../steps/steps'
+import type { Notice, TrackId } from '../steps/steps'
 
 import { isValidWixPrefix } from '@/lib/atlas/wixPrefix'
-import { siteHosts } from '@/lib/clients/site'
+import { siteHosts, TRACKS } from '@/lib/clients/site'
 
 /**
  * What a site's own address already tells us, before anything is installed.
@@ -17,11 +17,11 @@ import { siteHosts } from '@/lib/clients/site'
  */
 export function hostHints(args: {
   address: AtlasAddress
-  platform: PlatformId
-  trackId: TrackId | null
+  trackId: TrackId
   savedDomain?: string | null
 }): Notice[] {
-  const { address, platform, trackId, savedDomain } = args
+  const { address, trackId, savedDomain } = args
+  const { platform } = TRACKS[trackId]
   const host = address.host?.toLowerCase()
   if (!host) return []
   const hints: Notice[] = []

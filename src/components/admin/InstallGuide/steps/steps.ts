@@ -227,19 +227,23 @@ export interface Track extends TrackMeta {
 }
 
 /** In the order they are offered. */
-export const PLATFORM_LABELS: Record<PlatformId, string> = {
+const SITE_PLATFORM_LABELS = {
   custom: 'Custom site',
   wordpress: 'WordPress',
   wix: 'Wix',
   squarespace: 'Squarespace',
   iframe: 'Iframe only',
+} as const
+
+/** What a website chooses between: every platform but a mobile app's, which nobody picks. */
+export type SitePlatformId = keyof typeof SITE_PLATFORM_LABELS
+
+export const PLATFORM_LABELS: Record<PlatformId, string> = {
+  ...SITE_PLATFORM_LABELS,
   app: 'Mobile app',
 }
 
-/** What a website chooses between. */
-export const SITE_PLATFORMS = (Object.keys(PLATFORM_LABELS) as PlatformId[]).filter(
-  (platform) => platform !== 'app',
-)
+export const SITE_PLATFORMS = Object.keys(SITE_PLATFORM_LABELS) as SitePlatformId[]
 
 export const PLATFORM_RECOGNISE: Partial<Record<PlatformId, string>> = {
   wordpress: 'Your admin address ends in /wp-admin.',

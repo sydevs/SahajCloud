@@ -434,15 +434,10 @@ describe('SIZING_HELP', () => {
 })
 
 describe('hostHints', () => {
-  const hints = (
-    url: string,
-    platform: PlatformId,
-    options: { trackId?: TrackId | null; saved?: string | null } = {},
-  ) =>
+  const hints = (url: string, trackId: TrackId, options: { saved?: string | null } = {}) =>
     hostHints({
-      address: readAtlasAddress(url, { oneLevel: platform === 'wix' ? 'Wix' : undefined }),
-      platform,
-      trackId: options.trackId ?? null,
+      address: readAtlasAddress(url, { oneLevel: trackId === 'wix' ? 'Wix' : undefined }),
+      trackId,
       savedDomain: options.saved === undefined ? URL.parse(url)?.hostname : options.saved,
     })
   const titles = (list: ReturnType<typeof hints>) => list.map((hint) => hint.title)
@@ -493,10 +488,10 @@ describe('hostHints', () => {
 
   it('points a WordPress.com address at the WordPress.com track, until it is chosen', () => {
     const url = 'https://sahajayoga.wordpress.com/classes'
-    const [hint] = hints(url, 'wordpress', { trackId: 'wp-selfhosted' })
+    const [hint] = hints(url, 'wp-selfhosted')
     expect(hint).toMatchObject({ action: { label: 'Switch to WordPress.com', to: 'wp-com' } })
     expect(hint.tone).toBeUndefined()
-    expect(hints(url, 'wordpress', { trackId: 'wp-com' })).toEqual([])
+    expect(hints(url, 'wp-com')).toEqual([])
   })
 
   it('is not fooled by a lookalike domain', () => {

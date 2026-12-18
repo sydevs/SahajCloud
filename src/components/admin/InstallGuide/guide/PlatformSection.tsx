@@ -1,7 +1,7 @@
 'use client'
 
 import type { Install } from './useInstall'
-import type { PlatformId, TrackId } from '../steps/steps'
+import type { SitePlatformId, TrackId } from '../steps/steps'
 
 import { FieldDescription } from '@payloadcms/ui'
 import React from 'react'
@@ -39,7 +39,7 @@ export function PlatformSection({ install, number }: { install: Install; number:
           <div className={styles.choice}>
             <ToggleGroup
               aria-label={question}
-              onChange={(next) => install.choosePlatform(next as PlatformId)}
+              onChange={(next) => install.choosePlatform(next as SitePlatformId)}
               options={SITE_PLATFORMS.map((id) => ({ label: PLATFORM_LABELS[id], value: id }))}
               value={platform ?? ''}
             />
