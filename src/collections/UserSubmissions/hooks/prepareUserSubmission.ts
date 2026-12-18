@@ -45,7 +45,7 @@ export const prepareUserSubmission: CollectionBeforeValidateHook = async ({
   // 400 naming the field. An omitted `type` has taken its default by now.
   const raw: unknown = data.type
   if (typeof raw !== 'string' || !SUBMISSION_TYPES.includes(raw as UserSubmission['type'])) {
-    // A non-string is named by kind, not echoed: an object or array has no size cap.
+    // A non-string is named by its kind, never echoed back.
     const got = Array.isArray(raw) ? 'array' : raw === null ? 'null' : typeof raw
     throw new APIError(
       typeof raw === 'string'
