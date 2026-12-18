@@ -4,9 +4,12 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+import { vi } from 'vitest'
+
 import { ALLOWED_PARENT_LEVELS } from '@/collections/Regions/regionLevels'
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
+import { fetchNirmalaVidyaVideo } from '@/lib/lectures/nirmalaVidyaApi'
 import type { LocaleCode } from '@/lib/locales'
 import { withActor } from '@/lib/stateMachine/actor'
 import { subtleSystemNodeLabel } from '@/lib/subtleSystem'
@@ -942,14 +945,19 @@ export const testData = {
   /**
    * Create a lecture, with every field the `populateFromNirmalaVidya` hook would
    * fill. The hook still runs, so a spec calling this stubs the API client with
-   * vi.mock('@/lib/lectures/nirmalaVidyaApi', ...) at the top of the file — without
-   * it, `fetchNirmalaVidyaVideo` reaches the real service over the network.
+   * vi.mock('@/lib/lectures/nirmalaVidyaApi', ...) at the top of the file, and
+   * this throws when it does not.
    */
   async createLecture(
     payload: Payload,
     deps?: { thumbnail?: number },
     overrides: FixtureOverrides<Lecture> = {},
   ): Promise<Lecture> {
+    if (!vi.isMockFunction(fetchNirmalaVidyaVideo)) {
+      throw new Error(
+        "createLecture needs vi.mock('@/lib/lectures/nirmalaVidyaApi', ...) in the spec: its `nirmalVidyaVimeoUrl` makes `populateFromNirmalaVidya` call the real service.",
+      )
+    }
     // Thumbnail is an optional editor override — only set it when the caller asks.
     const thumbnail = deps?.thumbnail
     // Generate a numeric vimeo id per call so each lecture lands on a distinct

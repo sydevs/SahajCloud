@@ -808,6 +808,30 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
       await expect(send({ type: 'bogus', senderEmail: 'a@example.com' })).rejects.toThrow(/bogus/)
     })
 
+    it.each([
+      ['a number', 123, 'number'],
+      ['an object', {}, 'object'],
+      ['an array', [], 'array'],
+      ['a boolean', true, 'boolean'],
+      ['null', null, 'null'],
+    ])('refuses %s as the type rather than filing a contact', async (_label, type, kind) => {
+      // The whole message, so a caller's own value cannot be echoed back in it.
+      await expect(send({ type, senderEmail: 'a@example.com' })).rejects.toMatchObject({
+        status: 400,
+        data: { code: 'submission_data_invalid' },
+        message: `\`type\` must be a string, got ${kind}.`,
+      })
+    })
+
+    it('still files an omitted type as a contact', async () => {
+      const doc = await send({
+        form: contactForm.id,
+        senderEmail: 'omitted@example.com',
+        submissionData: [{ field: 'message', value: 'No type key at all.' }],
+      })
+      expect(doc.type).toBe('contact')
+    })
+
     it("refuses a type that disagrees with the form's actionType", async () => {
       // The form is the authority on what a submission against it is. A caller
       // and a form disagreeing is a bug in the caller, and every per-type rule
