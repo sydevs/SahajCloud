@@ -15,7 +15,6 @@ import {
 } from './templates'
 import {
   allAt,
-  type CheckRouting,
   type FollowOn,
   type Notice,
   type Step,
@@ -47,9 +46,6 @@ export const WORDPRESS_PLUGIN_ZIP_URL =
 
 /** Where the plugin puts the page it creates, before anyone renames it. */
 export const WORDPRESS_DEFAULT_PATH = '/find-a-class'
-
-/** Step 4's title wherever it is search listings. */
-const SEO_TITLE = 'Let search engines list your classes'
 
 /**
  * The router and the map on it, from the start, in the Wix Editor and Wix Studio alike.
@@ -175,14 +171,6 @@ const WIX_NO_CODING: Notice = {
   title: 'No Dev Mode or { } in your editor?',
   text: 'Your site uses Wix Harmony or Studio Two, which cannot run the map’s code yet.',
   action: { label: 'Switch to Iframe only', to: 'iframe' },
-}
-
-/** The Wix track's checks. The sitemap is the router code's own `_SiteMap`, so a missing entry points there. */
-const WIX_CHECKS: CheckRouting = {
-  noReport: 'add-element',
-  head: 'paste-routers',
-  body: 'add-text',
-  sitemap: 'paste-routers',
 }
 
 /**
@@ -347,15 +335,6 @@ function squarespaceSteps(values: InstallValues, snippet: string): Step[] {
   ]
 }
 
-/** The custom track's checks: the snippet answers for the report, the server for the search signals. */
-const CUSTOM_CHECKS: CheckRouting = {
-  noReport: 'snippet',
-  head: 'render-seo',
-  body: 'render-seo',
-  sitemap: 'render-seo',
-  routing: 'catch-all',
-}
-
 /** The custom track's steps: paste the snippet in. */
 function customSteps(values: InstallValues): Step[] {
   const snippet = widgetSnippet(values, { routing: false })
@@ -381,7 +360,7 @@ function customMore(values: InstallValues): FollowOn {
   const auth = `Authorization: clients API-Key ${values.apiKey}`
   const snippetWithRouting = widgetSnippet(values, { routing: true })
   return {
-    title: SEO_TITLE,
+    title: 'Let search engines list your classes',
     intro: 'For your site’s developer. This gives each class its own page in search results.',
     steps: [
       {
@@ -515,13 +494,26 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
     }),
 
     wix: track('wix', {
-      checks: WIX_CHECKS,
+      // The sitemap is the router code's own `_SiteMap`, so a missing entry points there.
+      checks: {
+        noReport: 'add-element',
+        head: 'paste-routers',
+        body: 'add-text',
+        sitemap: 'paste-routers',
+      },
       steps: wixSteps(values),
       more: wixMore(values),
     }),
 
     custom: track('custom', {
-      checks: CUSTOM_CHECKS,
+      // The snippet answers for the report, the server for the search signals.
+      checks: {
+        noReport: 'snippet',
+        head: 'render-seo',
+        body: 'render-seo',
+        sitemap: 'render-seo',
+        routing: 'catch-all',
+      },
       steps: customSteps(values),
       more: customMore(values),
     }),
