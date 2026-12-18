@@ -42,28 +42,10 @@
   max-width: calc(var(--base) * 24);
 }
 .details {
-  display: flex;
-  flex-direction: column;
-  gap: var(--base);
-  align-items: flex-start;
   padding-bottom: calc(var(--base) * 2);
-}
-.details p {
-  margin: 0;
-}
-.answers {
-  margin: 0;
-}
-.answers dt {
-  color: var(--theme-elevation-650);
-}
-.answers dd {
-  margin: 0 0 calc(var(--base) * 0.75);
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-.answers div:last-child dd {
-  margin-bottom: 0;
+  /* Answers are read rather than scanned, so the drawer sets them a step up. */
+  font-size: calc(var(--admin-body-size) * 1.1);
+  line-height: 1.5;
 }
 .recommendations {
   margin: 0;

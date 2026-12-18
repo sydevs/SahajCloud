@@ -16,6 +16,7 @@ import styles from './EventRegistrations.module.css'
 import { CenteredNotice } from '../CenteredNotice'
 import { FilterTabs, QueryPager } from '../helpers/listControls'
 import { StackedTable } from '../helpers/stackedTable'
+import { SummaryCard } from '../SummaryCard'
 
 const FILTERS: Record<RegistrationFilter, { label: string; icon: ReactNode; empty: string }> = {
   accepted: { label: 'Accepted', icon: <CheckIcon />, empty: 'No accepted registrations yet' },
@@ -212,15 +213,13 @@ function RegistrationDetails({ row }: { row: RegistrationRow }) {
   })
   return (
     <div className={styles.details}>
-      <p>{row.email}</p>
-      <dl className={styles.answers}>
-        {row.answers.map(({ label, value }) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <SummaryCard
+        items={[
+          { label: 'Email', value: row.email },
+          ...row.answers.map(({ label, value }) => ({ label, value })),
+        ]}
+        stacked
+      />
       {row.email && (
         <Button buttonStyle="primary" el="anchor" margin={false} size="medium" url={replyHref}>
           Reply by email
