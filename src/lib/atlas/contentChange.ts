@@ -9,7 +9,9 @@ import { isEmptyRichText } from '@/plugins/translatableFields/resolve'
  * `GET /api/atlas/sitemap`, where `updatedAt` would move on any write: a verification, a reminder,
  * a quality count, a label refresh, a script's rewrite.
  *
- * Stored on the document and written by `stampContentChange` alone. A row with none has had no
+ * Stored on the document and written by `stampContentChange` alone — and, for a region, by a class
+ * joining or leaving its list (`Events/hooks/stampRegions.ts`), which also says what the date does
+ * not follow: a class ending by the clock, and a rename's effect on what lies beneath it. A row with none has had no
  * change recorded, and its sitemap row carries no `lastmod`: copying `updatedAt` across would
  * publish the wrong dates once more.
  */

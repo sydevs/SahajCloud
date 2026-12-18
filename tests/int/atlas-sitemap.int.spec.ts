@@ -1050,6 +1050,105 @@ describe('atlasSitemap endpoint', () => {
       expect((await dateOf())! > first!).toBe(true)
     })
 
+    describe('a class leaving or joining a region’s list stamps the regions', () => {
+      let a: number
+      let b: number
+      let mover: number
+      const pause5 = () => new Promise((resolve) => setTimeout(resolve, 5))
+      const stamp = async (id: number) =>
+        (
+          await payload.findByID({
+            collection: 'regions',
+            id,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).contentChangedAt
+      const regionDates = async () => ({
+        a: await stamp(a),
+        b: await stamp(b),
+        country: await stamp(region.netherlands),
+      })
+
+      beforeAll(async () => {
+        a = await createRegion({
+          name: 'Move A',
+          slug: 'move-a',
+          level: 'city',
+          parent: region.netherlands,
+        })
+        b = await createRegion({
+          name: 'Move B',
+          slug: 'move-b',
+          level: 'city',
+          parent: region.netherlands,
+        })
+        mover = await createEvent({ title: 'Mover', region: a })
+      })
+
+      it('moves both chains when a class moves from one city to another', async () => {
+        const before = await regionDates()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: mover,
+          overrideAccess: true,
+          data: { region: b },
+        })
+        const after = await regionDates()
+        expect(after.a! > before.a!).toBe(true)
+        expect(after.b! > before.b!).toBe(true)
+        expect(after.country! > before.country!).toBe(true)
+      })
+
+      it('does not lower a city’s date when its newest class is unpublished', async () => {
+        // An older class stays listed, so the city keeps a row.
+        await createEvent({ title: 'Stays', region: b })
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: mover,
+          overrideAccess: true,
+          data: { title: 'Mover, newest', _status: 'published' },
+        })
+        const before = (await rowsOf()).get('/netherlands/move-b')?.lastmod
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: mover,
+          overrideAccess: true,
+          data: { _status: 'draft' },
+        })
+        const after = (await rowsOf()).get('/netherlands/move-b')?.lastmod
+        expect(after! >= before!).toBe(true)
+      })
+
+      it('stamps no region for a write a visitor does not see', async () => {
+        await payload.update({
+          collection: 'events',
+          id: mover,
+          overrideAccess: true,
+          data: { _status: 'published' },
+        })
+        const before = await regionDates()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: mover,
+          overrideAccess: true,
+          data: { qualityOpenCount: 7, verificationStage: 'reminded' },
+        })
+        expect(await regionDates()).toEqual(before)
+      })
+
+      it('stamps the region of a class deleted for good', async () => {
+        const before = await regionDates()
+        await pause5()
+        await payload.delete({ collection: 'events', id: mover, overrideAccess: true })
+        expect((await stamp(b))! > before.b!).toBe(true)
+      })
+    })
+
     it('lists a row with no recorded change without a lastmod', async () => {
       const loaded = await payload
         .create({

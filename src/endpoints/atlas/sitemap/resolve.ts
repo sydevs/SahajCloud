@@ -144,7 +144,9 @@ export async function resolveAtlasSitemap(args: {
     if (doc.name) titleByRoute.set(doc.webPath, doc.name)
     list({
       webPath: doc.webPath,
-      // Its page lists the classes beneath it, so it changes when one does.
+      // Its page lists the classes beneath it, so it changes when one does. A class leaving the
+      // list stamps the region (`stampRegions.ts`), so the date does not fall on a write; one that
+      // ends by the clock may lower it.
       lastmod: newestOf([doc, ...held]),
       owner: ownerOf(doc.id),
       languages: languagesOf(held),
