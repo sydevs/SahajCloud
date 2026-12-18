@@ -9,14 +9,11 @@ import styles from './CopyBlock.module.css'
 export interface Snippet {
   label: string
   value: string
-  /** `text` is a single value, like a key or a tag name. The rest name the code's language. */
-  kind: 'html' | 'javascript' | 'kotlin' | 'swift' | 'text' | 'xml'
+  /** `text` is a single value, like a key or a tag name. Anything else is `CodeEditor`'s language. */
+  kind: 'text' | NonNullable<React.ComponentProps<typeof CodeEditor>['language']>
 }
 
-/** Languages a whole file is written in, rather than a few lines to add to one. */
-const FILE_KINDS: Snippet['kind'][] = ['javascript', 'kotlin', 'swift']
-
-/** Past this, a whole file scrolls inside its box rather than pushing the content off the page. */
+/** Past this, a long file scrolls inside its box rather than pushing the content off the page. */
 const FILE_MAX_HEIGHT = 384
 
 /**
@@ -49,7 +46,7 @@ export function CopyBlock({ snippet }: { snippet: Snippet }): React.ReactElement
       </div>
       <CodeEditor
         language={snippet.kind}
-        maxHeight={FILE_KINDS.includes(snippet.kind) ? FILE_MAX_HEIGHT : undefined}
+        maxHeight={FILE_MAX_HEIGHT}
         // `CodeEditor` sizes itself by counting lines, so a wrapped one would be cut off.
         options={{ wordWrap: 'off' }}
         readOnly
