@@ -623,13 +623,146 @@ function squarespaceSteps(values: InstallValues, snippet: string): Step[] {
   ]
 }
 
-/** Every track, prefilled from one record's own key and, for a website, its chosen address. */
-export function tracksFor(values: InstallValues): Record<TrackId, Track> {
-  const snippetWithRouting = widgetSnippet(values, { routing: true })
-  const snippetPlain = widgetSnippet(values, { routing: false })
-  const snippetFramed = widgetSnippet(values, { routing: false, locale: true })
+/** The custom track's checks: the snippet answers for the report, the server for the search signals. */
+const CUSTOM_CHECKS: CheckRouting = {
+  noReport: 'snippet',
+  head: 'render-seo',
+  body: 'render-seo',
+  sitemap: 'render-seo',
+  routing: 'catch-all',
+}
+
+/** The custom track's steps: paste the snippet in. */
+function customSteps(values: InstallValues): Step[] {
+  const snippet = widgetSnippet(values, { routing: false })
+  return [
+    {
+      id: 'snippet',
+      title: 'Add the map to the page',
+      actions: [
+        {
+          text: `Choose the map’s height, then paste this into the page at ${values.atlasUrl}, where the map should appear:`,
+          choice: 'embed-height',
+          snippet: { label: 'Embed snippet', value: snippet, kind: 'html' },
+        },
+        'Publish the change, then open the page once in your browser so we can find the map.',
+      ],
+    },
+  ]
+}
+
+/** The custom track's step 4: the server-side half that gives each class its own page. */
+function customMore(values: InstallValues): FollowOn {
   const cms = values.cmsUrl.replace(/\/+$/, '')
   const auth = `Authorization: clients API-Key ${values.apiKey}`
+  const snippetWithRouting = widgetSnippet(values, { routing: true })
+  return {
+    title: SEO_TITLE,
+    intro: 'For your site’s developer. This gives each class its own page in search results.',
+    steps: [
+      {
+        id: 'catch-all',
+        title: 'Give every class its own address',
+        actions: [
+          `Links now look like ${values.atlasUrl}?atlas=/ca/ontario. This step changes them to ${values.atlasUrl}/ca/ontario, which search engines can list.`,
+          {
+            text: `Make every address that starts with ${values.atlasUrl}/ show the same page as ${values.atlasUrl}, without a redirect. This is usually one of:`,
+            items: [
+              'A catch-all route, in a framework such as Next.js, Nuxt or Astro.',
+              'A rewrite rule, in Nginx, Apache or your hosting’s settings.',
+              'A rewrite with status 200, on Netlify or Cloudflare Pages.',
+            ],
+          },
+          {
+            text: 'Replace the snippet from step 3 with this one:',
+            snippet: {
+              label: 'Embed snippet, with class addresses',
+              value: snippetWithRouting,
+              kind: 'html',
+            },
+          },
+          'Old ?atlas= links will open the main atlas page.',
+        ],
+      },
+      {
+        id: 'render-seo',
+        title: 'Add each page’s title and text on your server',
+        actions: [
+          {
+            text: `When your server builds ${values.atlasUrl} or any page under it, request that page’s details:`,
+            snippet: {
+              label: 'Page details',
+              value: `GET ${cms}/api/atlas/seo?route=/ca/ontario&locale=en&page=${encodeURIComponent(values.pageUrl)}&home=\n${auth}`,
+              kind: 'text',
+            },
+          },
+          {
+            text: 'Fill in these values:',
+            table: {
+              headings: ['Name', 'What to send'],
+              rows: [
+                [
+                  '`route`',
+                  `The part of the address after ${values.atlasUrl}, such as \`/ca/ontario\`. For the atlas page itself, send \`/\`.`,
+                ],
+                [
+                  '`locale`',
+                  `The page’s language, as one of: ${LOCALE_CODES.join(', ')}. Anything else returns an error, so send \`en\` for \`en-GB\`.`,
+                ],
+                [
+                  '`page`',
+                  'The atlas page’s full address, without the route. If each language has its own atlas page, send the one for that language.',
+                ],
+                ['`home`', 'Leave this empty. If your snippet has a `home`, send the same value.'],
+              ],
+            },
+          },
+          {
+            text: 'Add the answer to the page’s HTML:',
+            items: [
+              '`title` in the page’s `<title>`.',
+              '`description` in `<meta name="description">`. When it is empty, write your own.',
+              '`canonical` in `<link rel="canonical">`, and each of `alternates` as a `<link rel="alternate">`. When `canonical` is empty, use the page’s own address.',
+              '`openGraph` as `<meta property>` tags.',
+              '`jsonLd` inside `<script type="application/ld+json">`, exactly as it arrives.',
+              '`content` as text beside the map, not inside it: class names, times and addresses.',
+            ],
+          },
+          {
+            text: 'Handle these answers differently:',
+            items: [
+              'Status 404: show your own “Page not found” page, with status 404.',
+              `A \`canonical\` that is a different address under ${values.pageUrl}: redirect to it, with status 301.`,
+              'Any other error, or no answer within four seconds: show the page with your own title. On every page but the atlas page itself, add `<meta name="robots" content="noindex">`.',
+            ],
+          },
+          'Cache each answer for up to five minutes, per address and language.',
+          {
+            text: 'Once a day, add the addresses from this list to your sitemap. If there is no answer, keep the last list:',
+            snippet: {
+              label: 'Sitemap',
+              value: `GET ${cms}/api/atlas/sitemap?page=${encodeURIComponent(values.pageUrl)}&home=\n${auth}`,
+              kind: 'text',
+            },
+          },
+          {
+            text: 'Here is all of it in JavaScript:',
+            snippet: {
+              label: 'Example server code',
+              value: customServerTemplate(values),
+              kind: 'javascript',
+            },
+          },
+        ],
+      },
+    ],
+  }
+}
+
+/** Every track, prefilled from one record's own key and, for a website, its chosen address. */
+export function tracksFor(values: InstallValues): Record<TrackId, Track> {
+  const snippetPlain = widgetSnippet(values, { routing: false })
+  const snippetFramed = widgetSnippet(values, { routing: false, locale: true })
   const track = (id: TrackId, rest: Omit<Track, 'id' | keyof TrackMeta>): Track => ({
     id,
     ...TRACK_META[id],
@@ -664,131 +797,9 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
     }),
 
     custom: track('custom', {
-      checks: {
-        noReport: 'snippet',
-        head: 'render-seo',
-        body: 'render-seo',
-        sitemap: 'render-seo',
-        routing: 'catch-all',
-      },
-      steps: [
-        {
-          id: 'snippet',
-          title: 'Add the map to the page',
-          actions: [
-            {
-              text: `Choose the map’s height, then paste this into the page at ${values.atlasUrl}, where the map should appear:`,
-              choice: 'embed-height',
-              snippet: { label: 'Embed snippet', value: snippetPlain, kind: 'html' },
-            },
-            'Publish the change, then open the page once in your browser so we can find the map.',
-          ],
-        },
-      ],
-      more: {
-        title: SEO_TITLE,
-        intro: 'For your site’s developer. This gives each class its own page in search results.',
-        steps: [
-          {
-            id: 'catch-all',
-            title: 'Give every class its own address',
-            actions: [
-              `Links now look like ${values.atlasUrl}?atlas=/ca/ontario. This step changes them to ${values.atlasUrl}/ca/ontario, which search engines can list.`,
-              {
-                text: `Make every address that starts with ${values.atlasUrl}/ show the same page as ${values.atlasUrl}, without a redirect. This is usually one of:`,
-                items: [
-                  'A catch-all route, in a framework such as Next.js, Nuxt or Astro.',
-                  'A rewrite rule, in Nginx, Apache or your hosting’s settings.',
-                  'A rewrite with status 200, on Netlify or Cloudflare Pages.',
-                ],
-              },
-              {
-                text: 'Replace the snippet from step 3 with this one:',
-                snippet: {
-                  label: 'Embed snippet, with class addresses',
-                  value: snippetWithRouting,
-                  kind: 'html',
-                },
-              },
-              'Old ?atlas= links will open the main atlas page.',
-            ],
-          },
-          {
-            id: 'render-seo',
-            title: 'Add each page’s title and text on your server',
-            actions: [
-              {
-                text: `When your server builds ${values.atlasUrl} or any page under it, request that page’s details:`,
-                snippet: {
-                  label: 'Page details',
-                  value: `GET ${cms}/api/atlas/seo?route=/ca/ontario&locale=en&page=${encodeURIComponent(values.pageUrl)}&home=\n${auth}`,
-                  kind: 'text',
-                },
-              },
-              {
-                text: 'Fill in these values:',
-                table: {
-                  headings: ['Name', 'What to send'],
-                  rows: [
-                    [
-                      '`route`',
-                      `The part of the address after ${values.atlasUrl}, such as \`/ca/ontario\`. For the atlas page itself, send \`/\`.`,
-                    ],
-                    [
-                      '`locale`',
-                      `The page’s language, as one of: ${LOCALE_CODES.join(', ')}. Anything else returns an error, so send \`en\` for \`en-GB\`.`,
-                    ],
-                    [
-                      '`page`',
-                      'The atlas page’s full address, without the route. If each language has its own atlas page, send the one for that language.',
-                    ],
-                    [
-                      '`home`',
-                      'Leave this empty. If your snippet has a `home`, send the same value.',
-                    ],
-                  ],
-                },
-              },
-              {
-                text: 'Add the answer to the page’s HTML:',
-                items: [
-                  '`title` in the page’s `<title>`.',
-                  '`description` in `<meta name="description">`. When it is empty, write your own.',
-                  '`canonical` in `<link rel="canonical">`, and each of `alternates` as a `<link rel="alternate">`. When `canonical` is empty, use the page’s own address.',
-                  '`openGraph` as `<meta property>` tags.',
-                  '`jsonLd` inside `<script type="application/ld+json">`, exactly as it arrives.',
-                  '`content` as text beside the map, not inside it: class names, times and addresses.',
-                ],
-              },
-              {
-                text: 'Handle these answers differently:',
-                items: [
-                  'Status 404: show your own “Page not found” page, with status 404.',
-                  `A \`canonical\` that is a different address under ${values.pageUrl}: redirect to it, with status 301.`,
-                  'Any other error, or no answer within four seconds: show the page with your own title. On every page but the atlas page itself, add `<meta name="robots" content="noindex">`.',
-                ],
-              },
-              'Cache each answer for up to five minutes, per address and language.',
-              {
-                text: 'Once a day, add the addresses from this list to your sitemap. If there is no answer, keep the last list:',
-                snippet: {
-                  label: 'Sitemap',
-                  value: `GET ${cms}/api/atlas/sitemap?page=${encodeURIComponent(values.pageUrl)}&home=\n${auth}`,
-                  kind: 'text',
-                },
-              },
-              {
-                text: 'Here is all of it in JavaScript:',
-                snippet: {
-                  label: 'Example server code',
-                  value: customServerTemplate(values),
-                  kind: 'javascript',
-                },
-              },
-            ],
-          },
-        ],
-      },
+      checks: CUSTOM_CHECKS,
+      steps: customSteps(values),
+      more: customMore(values),
     }),
 
     squarespace: track('squarespace', {
