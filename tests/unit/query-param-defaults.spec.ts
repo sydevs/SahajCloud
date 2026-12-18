@@ -1,9 +1,13 @@
+import type { PayloadRequest } from 'payload'
+
 import { describe, expect, it } from 'vitest'
 
 import { defaultFromQueryParam, idFromQueryParam } from '@/fields/queryParamDefaults'
 
-type Api = 'GraphQL' | 'local' | 'REST'
-const req = (query: Record<string, unknown>, payloadAPI: Api = 'local') => ({
+const req = (
+  query: Record<string, unknown>,
+  payloadAPI: PayloadRequest['payloadAPI'] = 'local',
+) => ({
   req: { payloadAPI, query },
 })
 

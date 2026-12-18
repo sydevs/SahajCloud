@@ -32,5 +32,7 @@ export const idFromQueryParam =
 /** A field's `defaultValue`: the one of its `options` the link names (`?level=venue`), else `fallback`. */
 export const defaultFromQueryParam =
   (name: string, options: ReadonlyArray<{ value: string }>, fallback: string) =>
-  (args: Args): string =>
-    options.find((option) => option.value === param(args, name))?.value ?? fallback
+  (args: Args): string => {
+    const raw = param(args, name)
+    return options.find((option) => option.value === raw)?.value ?? fallback
+  }
