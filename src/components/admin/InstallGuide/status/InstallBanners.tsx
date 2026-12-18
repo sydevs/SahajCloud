@@ -1,6 +1,6 @@
 'use client'
 
-import type { BannerContent } from '../model/installModel'
+import type { BannerContent } from '../model/banners'
 
 import React from 'react'
 

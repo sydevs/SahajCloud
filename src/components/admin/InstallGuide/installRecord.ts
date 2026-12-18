@@ -11,14 +11,9 @@ import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Client } from '@/payload-types'
 
-import {
-  type BannerContent,
-  installBanners,
-  installForRecord,
-  installNeedsAttention,
-  type Milestone,
-  type RegionStanding,
-} from './model/installModel'
+import { type BannerContent, installBanners, installNeedsAttention } from './model/banners'
+import { installForRecord } from './model/installModel'
+import { type Milestone, type RegionStanding } from './model/milestones'
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
 
 interface InstallRecord {

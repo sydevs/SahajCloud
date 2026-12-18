@@ -1,8 +1,8 @@
 'use client'
 
 import type { Install } from './useInstall'
-import type { RegionStanding } from '../model/installModel'
-import type { PlatformId, Track } from '../steps/steps'
+import type { RegionStanding } from '../model/milestones'
+import type { PlatformId, Track } from '../steps/trackMeta'
 
 import { FieldDescription, FieldError, SelectInput, TextInput } from '@payloadcms/ui'
 import React from 'react'

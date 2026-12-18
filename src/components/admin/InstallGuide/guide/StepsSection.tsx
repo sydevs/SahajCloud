@@ -1,7 +1,7 @@
 'use client'
 
 import type { Install } from './useInstall'
-import type { FollowOn, Step, Track } from '../steps/steps'
+import type { FollowOn, Step, Track } from '../steps/trackMeta'
 
 import React from 'react'
 

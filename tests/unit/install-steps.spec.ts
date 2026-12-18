@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import { hostHints, readAtlasAddress } from '../../src/components/admin/InstallGuide/model/address'
 import {
+  tracksFor,
+  WORDPRESS_DEFAULT_PATH,
+  WORDPRESS_PLUGIN_ZIP_URL,
+} from '../../src/components/admin/InstallGuide/steps/steps'
+import { CONTENT_ELEMENT_ID } from '../../src/components/admin/InstallGuide/steps/templates'
+import {
   type Action,
   type PlatformId,
   PLATFORM_LABELS,
@@ -13,11 +19,7 @@ import {
   TRACK_META,
   type TrackId,
   TRACKS_BY_PLATFORM,
-  tracksFor,
-  WORDPRESS_DEFAULT_PATH,
-  WORDPRESS_PLUGIN_ZIP_URL,
-} from '../../src/components/admin/InstallGuide/steps/steps'
-import { CONTENT_ELEMENT_ID } from '../../src/components/admin/InstallGuide/steps/templates'
+} from '../../src/components/admin/InstallGuide/steps/trackMeta'
 import { asksInSiteLanguage, hasSearchListings } from '../../src/lib/clients/site'
 
 /**

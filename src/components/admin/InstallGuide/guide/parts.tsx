@@ -1,7 +1,7 @@
 'use client'
 
 import type { SaveStatus } from './useSiteSave'
-import type { BannerContent } from '../model/installModel'
+import type { BannerContent } from '../model/banners'
 
 import { Button } from '@payloadcms/ui'
 import React from 'react'

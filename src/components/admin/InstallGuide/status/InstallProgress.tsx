@@ -1,6 +1,6 @@
 'use client'
 
-import type { Milestone, MilestoneState } from '../model/installModel'
+import type { Milestone, MilestoneState } from '../model/milestones'
 
 import React from 'react'
 
@@ -11,7 +11,7 @@ import { NumberBadge } from '@/components/admin/NumberBadge'
 import { Progress } from '@/components/admin/Progress'
 
 import styles from '../InstallGuide.module.css'
-import { installProgress } from '../model/installModel'
+import { installProgress } from '../model/milestones'
 
 /**
  * One look per state, shared by the row's badge and its status word: filled in

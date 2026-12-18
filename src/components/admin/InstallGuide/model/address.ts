@@ -1,4 +1,4 @@
-import type { Notice, TrackId } from '../steps/steps'
+import type { Notice, TrackId } from '../steps/trackMeta'
 
 import { isValidWixPrefix } from '@/lib/atlas/wixPrefix'
 import { siteHosts, TRACKS } from '@/lib/clients/site'

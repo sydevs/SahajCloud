@@ -1,7 +1,7 @@
 'use client'
 
 import type { StepStatus } from '../model/installModel'
-import type { Action, Notice, ReferenceTable, Step, TrackId } from '../steps/steps'
+import type { Action, Notice, ReferenceTable, Step, TrackId } from '../steps/trackMeta'
 
 import { Button, Collapsible, FieldDescription } from '@payloadcms/ui'
 import React, { useState } from 'react'

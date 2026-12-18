@@ -5,25 +5,26 @@ import type { ClientMapPages } from '../../src/payload-types'
 import { describe, expect, it } from 'vitest'
 
 import {
+  checkOutcome,
+  installBanners,
+  installNeedsAttention,
+  installSettled,
+} from '../../src/components/admin/InstallGuide/model/banners'
+import {
   alreadyVerified,
   buildInstallModel as buildModel,
-  buildMilestones as buildRows,
-  checkOutcome,
   INSTALL_CONCERNS,
   INSTALL_PROBLEMS,
-  installBanners,
   installForRecord as readRecord,
-  installNeedsAttention,
-  installProgress,
-  installSettled,
-  MILESTONE_STATUS,
   sectionConfirmed,
 } from '../../src/components/admin/InstallGuide/model/installModel'
 import {
-  SIZING_HELP,
-  TRACK_META,
-  tracksFor,
-} from '../../src/components/admin/InstallGuide/steps/steps'
+  buildMilestones as buildRows,
+  installProgress,
+  MILESTONE_STATUS,
+} from '../../src/components/admin/InstallGuide/model/milestones'
+import { tracksFor } from '../../src/components/admin/InstallGuide/steps/steps'
+import { SIZING_HELP, TRACK_META } from '../../src/components/admin/InstallGuide/steps/trackMeta'
 import { reportedMountsFor } from '../../src/lib/clients/site'
 import { CANONICAL_FAILURE_LIMIT, EMPTY_PAGE_RECORD } from '../../src/lib/clients/verification'
 

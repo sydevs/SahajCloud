@@ -1,8 +1,8 @@
 'use client'
 
 import type { MapPageRow, PageOption } from '../model/mapPageRows'
-import type { SitePlatformId, TrackId } from '../steps/steps'
 import type { InstallValues } from '../steps/templates'
+import type { SitePlatformId, TrackId } from '../steps/trackMeta'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -23,22 +23,16 @@ import type { Client } from '@/payload-types'
 
 import { useSiteSave } from './useSiteSave'
 import { hostHints, readAtlasAddress } from '../model/address'
-import {
-  alreadyVerified,
-  type BannerContent,
-  buildInstallModel,
-  buildMilestones,
-  checkOutcome,
-  installSettled,
-  type RegionStanding,
-} from '../model/installModel'
+import { type BannerContent, checkOutcome, installSettled } from '../model/banners'
+import { alreadyVerified, buildInstallModel } from '../model/installModel'
+import { buildMilestones, type RegionStanding } from '../model/milestones'
+import { tracksFor } from '../steps/steps'
 import {
   PLATFORM_LABELS,
   SURFACE_WORDING,
   TRACK_META,
   TRACKS_BY_PLATFORM,
-  tracksFor,
-} from '../steps/steps'
+} from '../steps/trackMeta'
 
 const POLL_MS = 10_000
 

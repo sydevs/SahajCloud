@@ -11,7 +11,7 @@ import { PlatformSection } from './PlatformSection'
 import { SizingSection } from './SizingSection'
 import { FollowOnSection, InstallSection } from './StepsSection'
 import { type InstallGuideProps, useInstall } from './useInstall'
-import { installBanners } from '../model/installModel'
+import { installBanners } from '../model/banners'
 
 /**
  * The Install tab: how one volunteer gets the atlas onto their own site, or a developer into their

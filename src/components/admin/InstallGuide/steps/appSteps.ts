@@ -1,5 +1,5 @@
-import type { Action, Step } from './steps'
 import type { InstallValues } from './templates'
+import type { Action, Step } from './trackMeta'
 
 import type { AppTrackId } from '@/lib/clients/site'
 

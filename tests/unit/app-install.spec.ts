@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  buildInstallModel,
-  buildMilestones,
   installBanners,
   installNeedsAttention,
-} from '@/components/admin/InstallGuide/model/installModel'
+} from '@/components/admin/InstallGuide/model/banners'
+import { buildInstallModel } from '@/components/admin/InstallGuide/model/installModel'
+import { buildMilestones } from '@/components/admin/InstallGuide/model/milestones'
 import { appSteps } from '@/components/admin/InstallGuide/steps/appSteps'
 import { mapSite } from '@/lib/clients/mapSite'
 import { APP_QUIET_DAYS, type AppTrackId, isQuiet, SITE_TRACKS, TRACKS } from '@/lib/clients/site'

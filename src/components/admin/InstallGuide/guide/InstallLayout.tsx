@@ -1,6 +1,7 @@
 'use client'
 
-import type { BannerContent, Milestone } from '../model/installModel'
+import type { BannerContent } from '../model/banners'
+import type { Milestone } from '../model/milestones'
 
 import React from 'react'
 

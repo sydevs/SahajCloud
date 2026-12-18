@@ -1,7 +1,7 @@
 'use client'
 
 import type { Install } from './useInstall'
-import type { SitePlatformId, TrackId } from '../steps/steps'
+import type { SitePlatformId, TrackId } from '../steps/trackMeta'
 
 import { FieldDescription } from '@payloadcms/ui'
 import React from 'react'
@@ -17,7 +17,7 @@ import {
   SITE_PLATFORMS,
   TRACK_META,
   TRACKS_BY_PLATFORM,
-} from '../steps/steps'
+} from '../steps/trackMeta'
 
 /** What the map goes into: the kind of site and its version, or what an app is written in. */
 export function PlatformSection({ install, number }: { install: Install; number: number }) {
