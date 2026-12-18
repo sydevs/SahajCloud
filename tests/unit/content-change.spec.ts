@@ -2,7 +2,7 @@ import type { PayloadRequest, SelectType } from 'payload'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { stampContentChange } from '@/lib/atlas/contentChange'
+import { contentChangedAtField, stampContentChange } from '@/lib/atlas/contentChange'
 
 /**
  * `contentChangedAt` (#1427): stamped only for a change a visitor can see, and read against the
@@ -67,6 +67,14 @@ const run = async (args: {
   } as never)
   return { result: result as Record<string, unknown>, findByID }
 }
+
+describe('contentChangedAtField', () => {
+  it('is written by the hook alone: no API caller creates or updates it', async () => {
+    const { access } = contentChangedAtField()
+    expect(await access?.create?.({} as never)).toBe(false)
+    expect(await access?.update?.({} as never)).toBe(false)
+  })
+})
 
 describe('stampContentChange', () => {
   it('stamps a page created published, and not a draft', async () => {

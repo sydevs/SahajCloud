@@ -168,6 +168,59 @@ describe('contentChangedAt on every page', () => {
     })
   })
 
+  describe('a caller who may write the page', () => {
+    const FORGED = '2000-01-01T00:00:00.000Z'
+
+    it('never sets the date, and the hook still stamps the write', async () => {
+      const user = await testData.authUser(
+        payload,
+        await testData.createManager(payload, { type: 'admin' }),
+      )
+      const as = { user, overrideAccess: false } as const
+      const id = await payload
+        .create({
+          collection: 'events',
+          ...as,
+          data: createData<'events'>({
+            title: 'Forged class',
+            languages: ['en'],
+            registrationMode: 'sahaj-atlas',
+            manager: managerId,
+            schedule: {
+              firstDate: '2026-01-06T10:00:00.000Z',
+              firstDate_tz: 'Europe/London',
+              recurrenceType: 'WEEKLY',
+              interval: 1,
+              weekdays: ['MO'],
+            },
+            eventType: 'offline',
+            region: city,
+            address: {
+              street: '77 Forged St',
+              city: 'Amsterdam',
+              country: 'NL',
+              latitude: 52.37,
+              longitude: 4.89,
+            },
+            _status: 'published',
+            contentChangedAt: FORGED,
+          }),
+        })
+        .then((doc) => doc.id)
+      const created = await dateOf('events', id)
+      expect(created).toEqual(expect.any(String))
+      expect(created).not.toBe(FORGED)
+
+      await payload.update({
+        collection: 'events',
+        id,
+        ...as,
+        data: { contentChangedAt: FORGED } as never,
+      })
+      expect(await dateOf('events', id)).toBe(created)
+    })
+  })
+
   describe('each way a page appears', () => {
     it('dates a class created published, and a region created', async () => {
       expect(await dateOf('events', await createEvent())).toEqual(expect.any(String))

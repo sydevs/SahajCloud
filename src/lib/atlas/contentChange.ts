@@ -31,6 +31,8 @@ export const contentChangedAtField = (): DateField => ({
   // A fresh object per call: Payload's sanitizer mutates it, so collections cannot share one.
   name: 'contentChangedAt',
   type: 'date',
+  // ⚠ `admin.readOnly` locks the form only. Only hooks write this, so the API is locked too.
+  access: { create: () => false, update: () => false },
   admin: { hidden: true, readOnly: true },
 })
 
