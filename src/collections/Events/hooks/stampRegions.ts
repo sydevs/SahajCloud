@@ -2,6 +2,7 @@ import type {
   CollectionAfterChangeHook,
   CollectionAfterDeleteHook,
   CollectionBeforeChangeHook,
+  CollectionBeforeDeleteHook,
   PayloadRequest,
 } from 'payload'
 
@@ -51,6 +52,10 @@ async function stampChains(req: PayloadRequest, regionIds: (number | null)[]): P
   })
 }
 
+/** Each class's listing as its write began, by id: set before the write, forgotten after it. */
+const remembered = (req: PayloadRequest) =>
+  (req.context[BEFORE] ??= new Map<number, number | null>()) as Map<number, number | null>
+
 /**
  * `beforeChange`: remember where the **published** row stood. With drafts on, `originalDoc` is the
  * latest version, which is a pending draft and not what a visitor's list holds.
@@ -62,17 +67,17 @@ export const rememberListing: CollectionBeforeChangeHook = async ({
   req,
 }) => {
   if (req.context.fixture || operation !== 'update' || !originalDoc) return data
-  const before =
-    originalDoc._status === 'published'
-      ? listedIn(originalDoc)
-      : await storedListing(req, Number(originalDoc.id))
-  const remembered = (req.context[BEFORE] ??= new Map<number, number | null>()) as Map<
-    number,
-    number | null
-  >
+  // A write naming none of these cannot move a class between lists, and reads nothing.
+  if (data._status === undefined && data.region === undefined && data.deletedAt === undefined) {
+    return data
+  }
+  const id = Number(originalDoc.id)
   // Each write remembers its own start, and `afterChange` forgets it: a request that outlives a
   // rolled-back write (a job) never carries a state the database did not hold.
-  remembered.set(Number(originalDoc.id), before)
+  remembered(req).set(
+    id,
+    originalDoc._status === 'published' ? listedIn(originalDoc) : await storedListing(req, id),
+  )
   return data
 }
 
@@ -86,26 +91,35 @@ export const rememberListing: CollectionBeforeChangeHook = async ({
  * ⚠ **Accepted by the owner:** a class that ends by the clock leaves its list with no write, and
  * may lower the date. A region's rename does not cascade to the pages beneath it.
  */
-export const stampRegionsOnListing: CollectionAfterChangeHook = async ({ doc, operation, req }) => {
-  const remembered = req.context[BEFORE] as Map<number, number | null> | undefined
+export const stampRegionsOnListing: CollectionAfterChangeHook = async ({
+  data,
+  doc,
+  operation,
+  req,
+}) => {
   const id = Number(doc.id)
-  const before = operation === 'create' ? null : remembered?.get(id)
-  remembered?.delete(id)
+  const before = operation === 'create' ? null : remembered(req).get(id)
+  remembered(req).delete(id)
   if (before === undefined) return doc
 
-  // A draft save of a published class is a version, and leaves the row as it was: ask the row.
-  const after =
-    doc._status === 'published'
-      ? listedIn(doc)
-      : before === null
-        ? null
-        : await storedListing(req, id)
+  // A create is whole in `data`. An update is asked of the row, which a draft save leaves as it
+  // was. Never `doc`: a caller's `select` narrows it (#1093).
+  const after = operation === 'create' ? listedIn(data) : await storedListing(req, id)
   if (before !== after) await stampChains(req, [before, after])
   return doc
 }
 
+/** `beforeDelete`: remember where the class stood, as `afterDelete`'s `doc` may be narrowed. */
+export const rememberListingOnDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  if (req.context.fixture) return
+  remembered(req).set(Number(id), await storedListing(req, Number(id)))
+}
+
 /** `afterDelete`: a listed class that is deleted for good leaves its region's list. */
 export const stampRegionsOnDelete: CollectionAfterDeleteHook = async ({ doc, req }) => {
-  await stampChains(req, [listedIn(doc)])
+  const id = Number(doc.id)
+  const before = remembered(req).get(id)
+  remembered(req).delete(id)
+  if (before !== undefined) await stampChains(req, [before])
   return doc
 }

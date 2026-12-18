@@ -1216,6 +1216,38 @@ describe('atlasSitemap endpoint', () => {
         expect(await regionDates()).toEqual(before)
       })
 
+      it('stamps the region of a class whose write names a narrow select', async () => {
+        // `select` narrows the response a hook is handed to `{ id }`; the listing is not read from it.
+        const narrowed = await createEvent({ title: 'Narrowed', region: b })
+        await payload.update({
+          collection: 'events',
+          id: narrowed,
+          overrideAccess: true,
+          data: { deletedAt: new Date().toISOString() },
+        })
+        const trashed = await stamp(b)
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: narrowed,
+          overrideAccess: true,
+          trash: true,
+          select: { id: true },
+          data: { deletedAt: null },
+        })
+        const restored = await stamp(b)
+        expect(restored! > trashed!).toBe(true)
+
+        await pause5()
+        await payload.delete({
+          collection: 'events',
+          id: narrowed,
+          overrideAccess: true,
+          select: { id: true },
+        })
+        expect((await stamp(b))! > restored!).toBe(true)
+      })
+
       it('stamps the region of a class deleted for good', async () => {
         const before = await regionDates()
         await pause5()

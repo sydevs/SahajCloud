@@ -69,7 +69,12 @@ import { keepRegionInSubtree } from './hooks/keepRegionInSubtree'
 import { queueAddressLocalization } from './hooks/queueAddressLocalization'
 import { refuseDuplicateClass } from './hooks/refuseDuplicateClass'
 import { requireRegion } from './hooks/requireRegion'
-import { rememberListing, stampRegionsOnDelete, stampRegionsOnListing } from './hooks/stampRegions'
+import {
+  rememberListing,
+  rememberListingOnDelete,
+  stampRegionsOnDelete,
+  stampRegionsOnListing,
+} from './hooks/stampRegions'
 import { syncEventFullness } from './hooks/syncFullness'
 import { syncVerificationOnSave } from './hooks/syncVerificationOnSave'
 import { refuseContactWithoutBox, withheldUnlessAllowed } from './hooks/withholdContact'
@@ -204,6 +209,7 @@ export const Events: CollectionConfig = {
     // Clear the Atlas manager sidebar cache (event list and region counts)
     // whenever an event changes, or is trashed or restored.
     afterChange: [revalidateAtlasSidebarHook, queueAddressLocalization, stampRegionsOnListing],
+    beforeDelete: [rememberListingOnDelete],
     afterDelete: [revalidateAtlasSidebarHook, stampRegionsOnDelete],
   },
   endpoints: [verifyEventAction, eventsGeoJson, registrationsCsv, eventCalendarFeed],
