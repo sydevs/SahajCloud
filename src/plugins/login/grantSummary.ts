@@ -573,6 +573,7 @@ function describeClient(client: Client): ItemDetails {
   const domain = client.site?.domain?.trim() || null
   const { problems, situation } = buildInstallModel({
     embedMetadata: client.embedMetadata,
+    nominatedPages: client.nominatedPages,
     site: client.site,
     pages: client.canonical?.pages,
     track: null,

@@ -3,10 +3,11 @@
  * Install tab's "Your map pages", the requesting page's home view, and each language's page.
  *
  * **One store lies behind it** (#1396): `canonical.pages` holds one record per page, the atlas
- * address included, written only by a check that loaded that page. A page the widget reported but
- * no check has loaded is listed as unchecked, from its report. A page speaks the language a check
- * saw the map run in; until one has, the record names `Clients.language` for the atlas address
- * ({@link setupPageLocale}), else the maintainer's pick (`site.languagePages`), else its report.
+ * address included, written only by a check that loaded that page. A page no check has loaded is
+ * listed as unchecked — from its report, or from the site naming it (`nominatedPages`, #1414). A
+ * page speaks the language a check saw the map run in; until one has, the record names
+ * `Clients.language` for the atlas address ({@link setupPageLocale}), else the maintainer's pick
+ * (`site.languagePages`), else its report.
  *
  * Pure, and free of server imports: the Install tab shows the same answer the resolvers use.
  */
@@ -25,6 +26,7 @@ import {
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
 import { isValidLocale, localeForLanguage } from '@/lib/locales'
+import type { ClientNominatedPages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /**
@@ -59,6 +61,7 @@ export interface MapPage {
 export interface MapPagesClient extends MapPageRow {
   language?: string | null
   embedMetadata?: EmbedMetadata | null
+  nominatedPages?: ClientNominatedPages
 }
 
 /**
@@ -191,11 +194,12 @@ function pageFrom(
 
 /**
  * Each page's key and the language it speaks, once: the page chosen for each language, then every
- * page a check has loaded, then — where `reported` is given — the pages tonight's check will load.
+ * page a check has loaded, then — where `candidates` is given — the pages tonight's check will
+ * load, whether the widget reported them or the site merely named them.
  *
  * A key off the service's own domain is dropped here, so nothing below parses it again.
  */
-function pageKeys(client: MapPagesClient, reported: readonly string[] = []): PageKey[] {
+function pageKeys(client: MapPagesClient, candidates: readonly string[] = []): PageKey[] {
   const hosts = siteHosts(client.site?.domain)
   const keys = new Map<string, PageKey>()
   const add = (key: null | string, locale: string | null | undefined) => {
@@ -211,16 +215,19 @@ function pageKeys(client: MapPagesClient, reported: readonly string[] = []): Pag
     add(mapPageKey(client.site?.domain, mount), locale)
   for (const [key, record] of Object.entries(client.canonical?.pages ?? {}))
     add(key, record.verified?.locale)
-  for (const key of reported) add(key, client.embedMetadata?.[key]?.locale)
+  // A report is an observation and a nomination only a claim, so where both name one page the
+  // report's language wins — `add` keeps the first answer for a key.
+  for (const key of candidates)
+    add(key, client.embedMetadata?.[key]?.locale ?? client.nominatedPages?.[key]?.locale)
   return [...keys.values()]
 }
 
 /** The store and the reports, read once for however many passes a caller makes over them. */
-function pageReader(client: MapPagesClient): (reported?: readonly string[]) => MapPage[] {
+function pageReader(client: MapPagesClient): (candidates?: readonly string[]) => MapPage[] {
   const stored = client.canonical?.pages ?? {}
   const homes = reportedHomes(client, siteHosts(client.site?.domain))
-  return (reported = []) =>
-    pageKeys(client, reported).map((page) => pageFrom(client.site, homes, page, stored[page.key]))
+  return (candidates = []) =>
+    pageKeys(client, candidates).map((page) => pageFrom(client.site, homes, page, stored[page.key]))
 }
 
 /**
@@ -311,50 +318,68 @@ export function findMapPage(
 }
 
 /**
- * The reported pages worth loading: on the service's domain, not the setup page, and reporting a
- * language.
+ * The pages worth loading: on the service's domain, not the setup page, and carrying a language —
+ * every page the widget reported, and every page the site named as a translation of one (#1414).
  *
- * ⚠ **The page a language rests on is checked first, and the languages then take turns.** The
- * job prunes the keys no pass checked, so a page crowded out of the window loses its stored
- * record — and its language loses the canonical and the alternate built on it. Report order alone
- * let one busy language spend the whole window on its own pages.
+ * ⚠ **The page a language rests on is checked first, and the languages then take turns.** The job
+ * prunes the keys no pass checked, so a page crowded out loses its stored record, and its language
+ * the canonical built on it. Report order alone let one busy language spend the whole window.
  *
- * shortcut: a site reporting pages in more than {@link MAX_LANGUAGE_PAGE_CANDIDATES} languages
- * still drops the last ones. Carry an unchecked stored page through the prune once one does.
+ * ⚠ **Being named is its own tier, behind every reported page.** One report stamps all the pages
+ * it names alike, so on recency a page nobody has opened ranks with the site's freshest report.
+ *
+ * shortcut: nothing ages an unchecked page upward, so a site with pages in more than
+ * {@link MAX_LANGUAGE_PAGE_CANDIDATES} languages has the same first eight checked nightly and the
+ * rest never — reachable at eight languages now, where it took eight reporting ones. Upgrade when
+ * a service publishes in more: order the window by when each page was last checked, and carry a
+ * page it drops through the prune.
  */
 export function languagePageCandidates(
   client: MapPagesClient,
   stored: readonly MapPage[] = storedPages(client),
 ): string[] {
-  const { embedMetadata, site } = client
-  if (!embedMetadata || !site?.domain) return []
+  const { embedMetadata, nominatedPages, site } = client
+  // A narrow read that selected neither store — the ownership resolvers' — answers before
+  // `chosenPages` is computed, as it did when reports were the only source.
+  if (!site?.domain || (!embedMetadata && !nominatedPages)) return []
   const hosts = siteHosts(site.domain)
   const choices = languageChoices(client)
   const counting = chosenPages(client, stored)
 
-  const reported = Object.entries(embedMetadata)
-    .flatMap(([key, record]) => {
-      const parts = splitMountKey(key)
-      if (!parts || typeof record.locale !== 'string') return []
-      if (!hosts.includes(normalizeHost(parts.domain) ?? '')) return []
-      if (isPrimaryPage(site, parts.domain, parts.mount)) return []
-      // The maintainer's pick, then the page counting today: one serves the canonical now, the
-      // other is what a check would promote to it.
-      const ranked = [choices[record.locale], counting.get(record.locale)?.counting?.mount]
-      const rank = ranked.findIndex((mount) => sameMount(mount, parts.mount))
-      return [
-        {
-          key,
-          locale: record.locale,
-          lastSeen: record.lastSeen,
-          rank: rank < 0 ? ranked.length : rank,
-        },
-      ]
-    })
-    .sort((a, b) => a.rank - b.rank || b.lastSeen.localeCompare(a.lastSeen))
+  const candidate = (key: string, locale: unknown, lastSeen: string) => {
+    const parts = splitMountKey(key)
+    if (!parts || typeof locale !== 'string') return []
+    if (!hosts.includes(normalizeHost(parts.domain) ?? '')) return []
+    if (isPrimaryPage(site, parts.domain, parts.mount)) return []
+    // The maintainer's pick, then the page counting today: one serves the canonical now, the
+    // other is what a check would promote to it.
+    const ranked = [choices[locale], counting.get(locale)?.counting?.mount]
+    const rank = ranked.findIndex((mount) => sameMount(mount, parts.mount))
+    return [{ key, locale, lastSeen, rank: rank < 0 ? ranked.length : rank }]
+  }
 
+  const order = (a: { rank: number; lastSeen: string; key: string }, b: typeof a) =>
+    a.rank - b.rank ||
+    b.lastSeen.localeCompare(a.lastSeen) ||
+    // One report stamps every page it names alike, so without this the order among a site's
+    // nominations — and so which of them the window takes — would be arbitrary.
+    a.key.localeCompare(b.key)
+
+  const reported = Object.entries(embedMetadata ?? {}).flatMap(([key, record]) =>
+    candidate(key, record.locale, record.lastSeen),
+  )
+  // Keyed on what was accepted, not on what the column holds: a page reported with no language
+  // yields no candidate, and the nomination is then the only thing saying which language it is
+  // in — the same precedence `pageKeys` applies to the listing.
+  const reportedKeys = new Set(reported.map(({ key }) => key))
+  const named = Object.entries(nominatedPages ?? {}).flatMap(([key, record]) =>
+    reportedKeys.has(key) ? [] : candidate(key, record.locale, record.lastSeen),
+  )
+
+  // Sorted apart and concatenated, which **is** the tier: being named is the whole of what puts
+  // an entry behind every reported page, so no entry carries a flag saying so.
   const taken = new Map<string, number>()
-  return reported
+  return [...reported.sort(order), ...named.sort(order)]
     .map((entry) => {
       const turn = taken.get(entry.locale) ?? 0
       taken.set(entry.locale, turn + 1)
