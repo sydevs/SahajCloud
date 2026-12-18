@@ -48,6 +48,8 @@ export interface StepStatus {
 export interface InstallModel {
   /** What the tab is showing. {@link installBanners} is a table on it, and nothing else decides. */
   situation: InstallSituation
+  /** An app's progress table, which no website's depends on; `null` for a website. */
+  appMilestones: Milestone[] | null
   /** The mount this install will claim as canonical, newest report first. */
   candidate: ReportedMount | null
   /** The day {@link candidate} last reported, for a line that names it. Empty until it has. */
@@ -221,20 +223,22 @@ export function buildInstallModel(args: {
   }
   const problems = INSTALL_PROBLEMS.filter((problem) => standing[problem])
 
-  const situation: InstallSituation = busy
-    ? 'verifying'
-    : candidate === null
-      ? 'waiting'
-      : args.type === 'app'
-        ? openedSituation(candidate)
+  const app = args.type === 'app' ? appInstall(candidate, busy) : null
+  const situation: InstallSituation =
+    app?.situation ??
+    (busy
+      ? 'verifying'
+      : candidate === null
+        ? 'waiting'
         : !live
           ? refused
             ? 'failed'
             : 'seen'
-          : liveSituation(problems, searchListings)
+          : liveSituation(problems, searchListings))
 
   return {
     situation,
+    appMilestones: app?.milestones ?? null,
     candidate,
     lastSeen: candidate ? formatShortDate(candidate.record.lastSeen) : '',
     reported,
@@ -396,15 +400,44 @@ function liveSituation(
 }
 
 /**
- * What an app's map has come to, once somebody opened it. Opening it is the whole proof: there is
- * no page here that a check could load.
+ * An app's whole install: what its map has come to and the progress table that says so. Opening
+ * the map is the whole proof, since there is no page here that a check could load.
  *
  * ⚠ **Quiet is a question, never a failure**: an app nobody opened for a while and an app whose map
  * broke look the same from here.
  */
-function openedSituation({ record }: ReportedMount): InstallSituation {
-  if (isQuiet(record.lastSeen, new Date())) return 'quiet'
-  return record.channel ? 'live-unlisted' : 'live-unconnected'
+function appInstall(
+  candidate: ReportedMount | null,
+  busy: boolean,
+): { situation: InstallSituation; milestones: Milestone[] } {
+  const quiet = candidate !== null && isQuiet(candidate.record.lastSeen, new Date())
+  const situation: InstallSituation = busy
+    ? 'verifying'
+    : candidate === null
+      ? 'waiting'
+      : quiet
+        ? 'quiet'
+        : candidate.record.channel
+          ? 'live-unlisted'
+          : 'live-unconnected'
+  const opened = candidate ? (situation === 'quiet' ? 'quiet' : 'done') : 'todo'
+  const lastSeen = candidate ? formatShortDate(candidate.record.lastSeen) : ''
+  return {
+    situation,
+    milestones: [
+      milestone(
+        'seen',
+        'Atlas opened with your key',
+        opened,
+        lastSeen ? `Last opened ${lastSeen}` : undefined,
+      ),
+      milestone(
+        'channel',
+        'Share and downloads connected',
+        candidate?.record.channel ? 'done' : 'todo',
+      ),
+    ],
+  }
 }
 
 /** The headline for a box too small to browse in, on the tab and on the Check button's banner. */
@@ -643,7 +676,7 @@ export function buildMilestones(args: {
   host?: string | null
 }): Milestone[] {
   const { model, owned, region, track } = args
-  if (args.type === 'app') return appMilestones(model)
+  if (model.appMilestones) return model.appMilestones
   // Off the model, so the banners and the progress table cannot read two different records of
   // the same page.
   const verification = model.setupPage
@@ -717,23 +750,6 @@ export function buildMilestones(args: {
                   'Search engines can read your class pages',
                 ),
         ]),
-  ]
-}
-
-function appMilestones({ candidate, lastSeen, situation }: InstallModel): Milestone[] {
-  const opened = candidate ? (situation === 'quiet' ? 'quiet' : 'done') : 'todo'
-  return [
-    milestone(
-      'seen',
-      'Atlas opened with your key',
-      opened,
-      lastSeen ? `Last opened ${lastSeen}` : undefined,
-    ),
-    milestone(
-      'channel',
-      'Share and downloads connected',
-      candidate?.record.channel ? 'done' : 'todo',
-    ),
   ]
 }
 

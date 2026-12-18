@@ -23,7 +23,7 @@ import {
 export function PlatformSection({ install, number }: { install: Install; number: number }) {
   const { activeTrack, hasPage, platform, track } = install
   const tracks = platform ? TRACKS_BY_PLATFORM[platform] : []
-  const question = hasPage ? 'What kind of site is it?' : 'What is your app written in?'
+  const { platformQuestion: question, versionQuestion } = install.wording
 
   return (
     <Section
@@ -54,7 +54,7 @@ export function PlatformSection({ install, number }: { install: Install; number:
         <>
           <div className={styles.choice}>
             <ToggleGroup
-              aria-label={hasPage ? 'Which version is it?' : question}
+              aria-label={versionQuestion}
               onChange={(next) => install.setTrack(next as TrackId)}
               options={tracks.map((id) => ({ label: TRACK_META[id].label, value: id }))}
               value={track ?? ''}

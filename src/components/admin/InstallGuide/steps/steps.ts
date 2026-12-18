@@ -291,6 +291,31 @@ export const TRACK_META = Object.fromEntries(
   SITE_TRACKS.map((id) => [id, { ...TRACKS[id], ...TRACK_WORDING[id] }]),
 ) as Record<TrackId, TrackMeta>
 
+/** What the tab calls what it installs into, for a website and for an app. */
+export const SURFACE_WORDING: Record<
+  'website' | 'app',
+  {
+    platformQuestion: string
+    versionQuestion: string
+    installHeading: string
+    installIntro: (regionName: string | null) => string | null
+  }
+> = {
+  website: {
+    platformQuestion: 'What kind of site is it?',
+    versionQuestion: 'Which version is it?',
+    installHeading: 'Get the atlas on your site',
+    installIntro: () => null,
+  },
+  app: {
+    platformQuestion: 'What is your app written in?',
+    versionQuestion: 'What is your app written in?',
+    installHeading: 'Add the atlas to your app',
+    installIntro: (regionName) =>
+      `For your app’s developer. This adds a full-screen map that opens on ${regionName ?? 'the whole world'}.`,
+  },
+}
+
 /** Which tracks sit under each platform, in the order they are offered. */
 export const TRACKS_BY_PLATFORM = Object.fromEntries(
   (Object.keys(PLATFORM_LABELS) as PlatformId[]).map((platform) => [

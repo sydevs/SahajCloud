@@ -23,17 +23,13 @@ export function InstallSection({
   regionName: string | null
   track: Track
 }) {
-  const { hasPage } = install
+  const { hasPage, wording } = install
   const { requires, steps } = track
 
   return (
     <Section
-      heading={hasPage ? 'Get the atlas on your site' : 'Add the atlas to your app'}
-      intro={
-        hasPage
-          ? null
-          : `For your app’s developer. This adds a full-screen map that opens on ${regionName ?? 'the whole world'}.`
-      }
+      heading={wording.installHeading}
+      intro={wording.installIntro(regionName)}
       number={number}
     >
       {requires ? <NoticeBanner notice={requires} onSwitch={install.switchTo} /> : null}

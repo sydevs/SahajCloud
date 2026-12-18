@@ -32,7 +32,13 @@ import {
   installSettled,
   type RegionStanding,
 } from '../model/installModel'
-import { PLATFORM_LABELS, TRACK_META, TRACKS_BY_PLATFORM, tracksFor } from '../steps/steps'
+import {
+  PLATFORM_LABELS,
+  SURFACE_WORDING,
+  TRACK_META,
+  TRACKS_BY_PLATFORM,
+  tracksFor,
+} from '../steps/steps'
 
 const POLL_MS = 10_000
 
@@ -412,6 +418,7 @@ export function useInstall(props: InstallGuideProps) {
     setTrack,
     switchTo,
     track,
+    wording: SURFACE_WORDING[type],
     working,
   }
 }
