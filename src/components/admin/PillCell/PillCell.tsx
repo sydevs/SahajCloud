@@ -7,7 +7,7 @@ import { Pill } from '@payloadcms/ui'
 
 import { SelectableCell } from '@/components/admin/helpers/drawerRowSelect'
 
-export type PillStyle = NonNullable<PillProps['pillStyle']>
+type PillStyle = NonNullable<PillProps['pillStyle']>
 
 /**
  * A field's colours, passed as the `Cell`'s `clientProps`. Name the field's value union, so a
