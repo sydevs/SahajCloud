@@ -233,7 +233,7 @@ describe('stampRegions hooks', () => {
     await stampParentsOnMove({
       data: { parent: 5 },
       operation: 'update',
-      originalDoc: { id: 9, parent: 3 },
+      previousDoc: { id: 9, parent: 3 },
       req: moved.req,
     } as never)
     expect(stamped(moved.updateMany)).toEqual([[3, 5]])
@@ -242,13 +242,13 @@ describe('stampRegions hooks', () => {
     await stampParentsOnMove({
       data: { parent: 3, name: 'Renamed' },
       operation: 'update',
-      originalDoc: { id: 9, parent: 3 },
+      previousDoc: { id: 9, parent: 3 },
       req: kept.req,
     } as never)
     await stampParentsOnMove({
       data: { name: 'Renamed' },
       operation: 'update',
-      originalDoc: { id: 9, parent: 3 },
+      previousDoc: { id: 9, parent: 3 },
       req: kept.req,
     } as never)
     expect(kept.updateMany).not.toHaveBeenCalled()
