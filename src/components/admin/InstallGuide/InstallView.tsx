@@ -7,7 +7,6 @@ import { formatAdminURL } from 'payload/shared'
 import React from 'react'
 
 import type { Appearance } from '@/lib/clients/appearance'
-import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { mapSite } from '@/lib/clients/mapSite'
 import { serverEnv } from '@/lib/env/server'
 import { getLanguageOptions } from '@/lib/locales'
@@ -109,11 +108,14 @@ export default async function InstallView(
         clientId={clientId}
         cmsUrl={getServerUrl()}
         editUrl={editUrl}
-        initialEmbedMetadata={(client.embedMetadata ?? null) as EmbedMetadata | null}
-        initialNominatedPages={client.nominatedPages}
+        initial={{
+          embedMetadata: client.embedMetadata,
+          nominatedPages: client.nominatedPages,
+          canonical: client.canonical,
+          enabled: client.enabled,
+          site: client.site,
+        }}
         initialLanguage={client.language ?? null}
-        initialPages={client.canonical?.pages ?? null}
-        initialOwned={record.owned}
         initialSite={mapSite(client)}
         languageOptions={getLanguageOptions()}
         appearance={appearance}

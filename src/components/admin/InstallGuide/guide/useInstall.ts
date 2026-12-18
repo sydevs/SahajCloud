@@ -19,7 +19,7 @@ import {
   sameMount,
   verifiedPageUrl,
 } from '@/lib/clients/site'
-import type { Client, ClientMapPages, ClientNominatedPages } from '@/payload-types'
+import type { Client } from '@/payload-types'
 
 import { useSiteSave } from './useSiteSave'
 import { hostHints, readAtlasAddress } from '../model/address'
@@ -60,13 +60,8 @@ export interface InstallGuideProps {
   initialSite: NonNullable<Client['site']>
   initialLanguage: string | null
   languageOptions: Array<{ label: string; value: string }>
-  initialEmbedMetadata: EmbedMetadata | null
-  /** The pages in other languages the site named but nobody has opened (`nominatedPages`). */
-  initialNominatedPages: ClientNominatedPages | undefined
-  /** The pages in other languages the nightly check found (`canonical.pages`). */
-  initialPages: ClientMapPages | null
-  /** Whether this website is the home for its region's links. */
-  initialOwned: boolean
+  /** The record as the tab opened: the reports, the pages the checks found, and who owns the region. */
+  initial: PolledClient
   /** Its region, and who holds that region's links. Set by an admin, read-only here. */
   region: RegionStanding
   /** What "Make it yours" previews, as stored — `null` where nothing is set. */
@@ -90,10 +85,14 @@ export function useInstall(props: InstallGuideProps) {
   const [addressInput, setAddressInput] = useState(() => (hasPage && primaryPageUrl(saved)) || '')
   const [embedHeight, setEmbedHeightState] = useState<EmbedHeight>(saved.embedHeight ?? 'screen')
   const [language, setLanguageState] = useState(props.initialLanguage)
-  const [owned, setOwned] = useState(props.initialOwned)
-  const [embedMetadata, setEmbedMetadata] = useState(props.initialEmbedMetadata)
-  const [nominatedPages, setNominatedPages] = useState(props.initialNominatedPages)
-  const [mapPageRecords, setMapPageRecords] = useState(props.initialPages)
+  const [polled, setPolled] = useState(props.initial)
+  const owned = useMemo(() => ownedHost(polled) !== null, [polled])
+  const embedMetadata = useMemo(
+    () => (polled.embedMetadata ?? null) as EmbedMetadata | null,
+    [polled],
+  )
+  const { nominatedPages } = polled
+  const mapPageRecords = useMemo(() => polled.canonical?.pages ?? null, [polled])
   const [pageChoices, setPageChoices] = useState(saved.languagePages ?? null)
   const { state: saveState, save, report } = useSiteSave(clientId)
   const [busy, setBusy] = useState(false)
@@ -252,10 +251,7 @@ export function useInstall(props: InstallGuideProps) {
       const text = JSON.stringify(body)
       if (text !== lastRead.current) {
         lastRead.current = text
-        setEmbedMetadata((body.embedMetadata ?? null) as EmbedMetadata | null)
-        setNominatedPages(body.nominatedPages)
-        setMapPageRecords(body.canonical?.pages ?? null)
-        setOwned(ownedHost(body) !== null)
+        setPolled(body)
       }
       return body
     } catch {
@@ -318,9 +314,9 @@ export function useInstall(props: InstallGuideProps) {
    */
   const recheck = async (from: CheckSource): Promise<void> => {
     setResult(null)
-    const polled = await reread()
+    const fresh = await reread()
     const candidate = reportedMountsFor(
-      (polled?.embedMetadata ?? embedMetadata) as EmbedMetadata | null,
+      (fresh?.embedMetadata ?? embedMetadata) as EmbedMetadata | null,
       { domain: address.host, page: atlasPath },
     )[0]
     // Marked as confirmed, so the poll's effect does not confirm it a second time.
