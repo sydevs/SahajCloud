@@ -130,16 +130,14 @@ const writesRows = (data: unknown): boolean =>
 
 /**
  * `beforeChange` for a document with a public atlas page: stamp `contentChangedAt` when the save
- * changes a field of `page`, or publishes the page. `page` is the list `GET /api/atlas/seo` reads
- * the page from (`@/lib/atlas/pageFields`), so a field added to a page is dated with it. A
- * class's copy is stored as rows per language (`titleTranslations` and its siblings), so those are
- * compared as well as the one-language value a read answers.
+ * changes a field of `page` (`@/lib/atlas/pageFields`, the list `GET /api/atlas/seo` reads the page
+ * from, so a field added to a page is dated with it), or publishes the page. A class's copy is
+ * also stored as rows per language (`titleTranslations` and siblings), so those are compared too.
  *
  * ⚠ **Only a published page has a date.** A draft save leaves it alone, and publishing a page that
  * was not published stamps it. A save is compared with the **published** row where `originalDoc`
- * is not what a visitor sees: it is the latest version, a pending draft, or it was read with the
- * language rows withheld. A fixture load stamps nothing and keeps the value an entry names
- * (`src/fixture`).
+ * is not what a visitor sees: a pending draft, or read with the language rows withheld. A fixture
+ * load stamps nothing and keeps the date an entry names (`src/fixture`).
  */
 export const stampContentChange =
   (page: SelectType): CollectionBeforeChangeHook =>

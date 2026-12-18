@@ -9,32 +9,9 @@ import { readPublishedRow } from '@/lib/atlas/contentChange'
 import { getRegionTree, reloadRegionTree } from '@/lib/atlas/regionTree'
 import { relationId } from '@/lib/utilities/relationId'
 
-/**
- * A region's page lists the classes beneath it, so its sitemap `lastmod` is the newer of its own
- * `contentChangedAt` and its listed classes' (`resolveAtlasSitemap`). A class that leaves a
- * region's list takes its date with it, so this hands the region a stamp of its own at that
- * moment: the date never falls on a write (owner decision, #1427, 2026-12-17).
- *
- * Stamped, on the old and the new region and every ancestor of each, when a class:
- * - moves to another region,
- * - is published, unpublished, trashed, restored or deleted (any change to whether it is listed).
- *
- * ⚠ **Accepted, by the owner:**
- * - A class that simply **ends by the clock** drops off the list with no write, and may lower the
- *   date. Nothing runs at that moment, and the nightly sweep records no change.
- * - A region's **rename does not cascade**: its own date moves (`stampContentChange`), and the
- *   classes and child regions beneath it keep theirs, though their pages name it.
- *
- * The regions are written with `payload.db.updateMany`, beneath their hooks, so the visible-change
- * diff (`stampContentChange`) never sees them and cannot loop. It carries `req`, so the write
- * belongs to the class write's transaction.
- *
- * A class's listing is the region whose list it is on, or `null` for none: published, and not
- * trashed. Only that changes what a region's page lists.
- */
-
 const BEFORE = 'listingBefore'
 
+/** The region whose list a class is on: it is published and not trashed. None otherwise. */
 const listedIn = (doc: { _status?: unknown; deletedAt?: unknown; region?: unknown }) =>
   doc._status === 'published' && !doc.deletedAt ? relationId(doc.region) : null
 
@@ -46,9 +23,9 @@ async function storedListing(req: PayloadRequest, id: number): Promise<number | 
 }
 
 /**
- * Stamp `regionIds` and every ancestor of each. Nothing to stamp costs nothing: the region tree is
- * read only once a region is named. A tree that cannot be read stamps the regions named alone,
- * and a region the request's tree predates is looked for in a fresh one.
+ * Stamp `regionIds` and every ancestor of each, in the class write's transaction (`req`). The
+ * region tree is read only once a region is named; one that cannot be read stamps the regions
+ * named alone, and a region the request's tree predates is looked for in a fresh one.
  */
 async function stampChains(req: PayloadRequest, regionIds: (number | null)[]): Promise<void> {
   if (req.context.fixture) return
@@ -99,7 +76,16 @@ export const rememberListing: CollectionBeforeChangeHook = async ({
   return data
 }
 
-/** `afterChange`: stamp the regions a class left, and those it joined. */
+/**
+ * `afterChange`: stamp the regions a class left and those it joined, and every ancestor of each,
+ * when it moves, is published, unpublished, trashed or restored. A region's sitemap `lastmod` is
+ * the newer of its own date and its listed classes' (#1427), so a class leaving a list would lower
+ * it: the region takes a date of its own at that moment. The regions are written beneath their
+ * hooks (`payload.db.updateMany`), so `stampContentChange` never sees them and cannot loop.
+ *
+ * ⚠ **Accepted by the owner:** a class that ends by the clock leaves its list with no write, and
+ * may lower the date. A region's rename does not cascade to the pages beneath it.
+ */
 export const stampRegionsOnListing: CollectionAfterChangeHook = async ({ doc, operation, req }) => {
   const remembered = req.context[BEFORE] as Map<number, number | null> | undefined
   const id = Number(doc.id)
